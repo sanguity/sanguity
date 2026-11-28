@@ -31607,7 +31607,11 @@ def main():
             doc342 = js("""(async () => { const e = EV.find(e => e.k === 'document' && !e.hidden); await loadDetails([e.id]);
                 await fetch(DATA.details[e.id].url.split('#')[0]); return e.title; })()""")
             page.goto(base + "/sharing.html?profile=1#activity")
-            page.wait_for_function("[...document.querySelectorAll('#actBody .activity tbody tr')].some(r => r.textContent.includes('opened the records'))", timeout=10000)
+            # (Opened the records: logged once a session, so this session's may be older than the newest 50 of everything
+            # by now, as a document's is below)
+            page.wait_for_selector("#actBody .activity tbody tr", timeout=10000)
+            page.locator("#actBody .activity select").nth(1).select_option("view")
+            page.wait_for_function("(rs => rs.length > 0 && rs.every(r => r.textContent.includes('opened the records')))([...document.querySelectorAll('#actBody .activity tbody tr')])", timeout=10000)
             check("profile activity shows the records being opened", js(display, "activity") != "none" and js(display, "people") == "none")
             page.locator("#actBody .activity select").nth(1).select_option("document")
             page.wait_for_function("[...document.querySelectorAll('#actBody .activity tbody tr')].every(r => r.textContent.includes('opened') && !r.textContent.includes('opened the records'))", timeout=10000)
