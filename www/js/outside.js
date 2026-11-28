@@ -130,23 +130,36 @@ const SgOutside = (() => {
         el("span", {class: "hint", text: " It applies at the next restart, and is kept once the server runs healthy with it."}))];
   }
 
-  /* (#1167) recent contacts, filtered by kind, host and date; an admin may clear them (asked first) */
+  /* (#1167) recent contacts, filtered by kind, host and date; an admin may clear them (asked first). The filter is kept
+     across the section's redraws (a switch changed, a host blocked), and only the latest answer is drawn, marked with
+     what it's for (data-shown), so an earlier, slower one never replaces it */
+  const LOG = {kind: "", host: "", from: "", to: "", seq: 0};
   function history(v) {
     const kinds = v.switches?.kinds || [];
-    const kind = el("select", {id: "outLogKind"}, el("option", {value: "", text: "Every kind"}),
-      ...kinds.map(k => el("option", {value: k.kind, text: k.name})), el("option", {value: "test", text: "Tests from here"}));
-    const host = el("input", {id: "outLogHost", autocomplete: "off", spellcheck: "false", autocapitalize: "none"});
-    const from = el("input", {type: "date", id: "outLogFrom"}), to = el("input", {type: "date", id: "outLogTo"});
+    const kind = el("select", {id: "outLogKind", onchange: () => { LOG.kind = kind.value; }}, el("option", {value: "", text: "Every kind"}),
+      ...kinds.map(k => el("option", {value: k.kind, text: k.name, selected: k.kind === LOG.kind || null})),
+      el("option", {value: "test", text: "Tests from here", selected: LOG.kind === "test" || null}));
+    const host = el("input", {id: "outLogHost", autocomplete: "off", spellcheck: "false", autocapitalize: "none", value: LOG.host || null,
+      oninput: () => { LOG.host = host.value; }});
+    const from = el("input", {type: "date", id: "outLogFrom", value: LOG.from || null, onchange: () => { LOG.from = from.value; }});
+    const to = el("input", {type: "date", id: "outLogTo", value: LOG.to || null, onchange: () => { LOG.to = to.value; }});
     const out = el("div", {id: "outLog", "aria-live": "polite"});
     const show = async () => {
-      const q = new URLSearchParams({kind: kind.value, host: host.value.trim()});
+      Object.assign(LOG, {kind: kind.value, host: host.value, from: from.value, to: to.value});
+      const q = new URLSearchParams({kind: kind.value, host: host.value.trim()}), mine = ++LOG.seq;
       if (from.value) q.set("since", Math.floor(new Date(from.value + "T00:00").getTime() / 1000));
       if (to.value) q.set("until", Math.floor(new Date(to.value + "T23:59:59").getTime() / 1000));
+      out.setAttribute("aria-busy", "true");
+      let drawn;
       try {
         const r = await call("outside/log?" + q);
-        out.replaceChildren(r.contacts.length ? el("ul", {class: "out-list"}, ...r.contacts.map(c => el("li", {}, code(c.host), ` · ${profileOf(c)} · ${c.purpose} · ${when(c.at)}`)))
-          : none("No contact matches."));
-      } catch (e) { out.replaceChildren(el("p", {class: "msg bad", text: e.message})); }
+        drawn = r.contacts.length ? el("ul", {class: "out-list"}, ...r.contacts.map(c => el("li", {}, code(c.host), ` · ${profileOf(c)} · ${c.purpose} · ${when(c.at)}`)))
+          : none("No contact matches.");
+      } catch (e) { drawn = el("p", {class: "msg bad", text: e.message}); }
+      if (mine !== LOG.seq) return;   // a later one was asked for meanwhile: it draws
+      out.replaceChildren(drawn);
+      out.dataset.shown = q.toString();
+      out.removeAttribute("aria-busy");
     };
     const clear = async () => {
       try {

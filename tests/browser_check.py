@@ -4518,7 +4518,7 @@ def notify_check(check, browser, base, cookies):
         page.select_option("#outLogKind", "notifications")
         page.fill("#outLogHost", ntfy.host.split(":")[0])
         page.click("#outsideBody button:has-text('Show')")
-        page.wait_for_function("document.querySelectorAll('#outLog li').length > 0", timeout=10000)
+        page.wait_for_function("(o => o && o.dataset.shown?.startsWith('kind=notifications&host=') && !o.hasAttribute('aria-busy'))(document.getElementById('outLog'))", timeout=10000)
         shown = js("[...document.querySelectorAll('#outLog li')].map(li => li.textContent)")
         check("Outside connections (#1167): a host tested (its name and a connection), blocked and unblocked, Notifications off and on, "
               "focus kept; the recent contacts filtered by kind and host", "its name worked" in tested[0] and tested[1] == f"Test {ntfy.host}"
@@ -31584,7 +31584,7 @@ def main():
                   and tf499["Cancel"][1] == "Your password" and tf499["I've saved them"][1] == "Two-factor sign-in", tf499)
             check("with 2FA on, Sign-in and security says Install is open again, its link to Accounts (#991)", js("document.getElementById('tfMsg').textContent").endswith("Install is open to you again: go to Accounts and sign-in."))
             page.click("#tfMsg a")
-            page.wait_for_function("!document.getElementById('adminTools').hidden && document.querySelector('#userList').textContent.includes('alex')", timeout=10000)
+            page.wait_for_function("document.getElementById('adminTools')?.hidden === false && document.querySelector('#userList')?.textContent.includes('alex')", timeout=10000)   # (null while the page loads)
             check("with 2FA on, the account tools are back", js("document.getElementById('adminTf').hidden && !document.querySelector('.adm-gate')"))
             # #287: each account a row with badges (admin, two-factor, disabled) and a ⋯ menu of what can be done to it, none
             # on your own (none of it can be done to your own account here); on a phone each value under its column's
