@@ -128,6 +128,9 @@ def shape(compose):
     return out
 
 
+OPTIONAL_PORTS = {"app": {8443}}   # (#1159) compose.release.yaml has its mapping commented out; a template's field may publish it
+
+
 def compare(label, want, got, same=None):
     same = same or {}
     check(f"{label}: the same services as compose.release.yaml", set(got) == set(want), sorted(got))
@@ -144,7 +147,9 @@ def compare(label, want, got, same=None):
               f"missing {sorted(set(w['mounts']) - set(gm))}, extra {sorted(set(gm) - set(w['mounts']))}")
         wrong = sorted(t for t in set(gm) & set(w["mounts"]) if gm[t] != w["mounts"][t])
         check(f"{label}: {name}'s read-only mounts are read-only (and the rest writable)", not wrong, wrong)
-        check(f"{label}: {name} publishes the same container ports", g["ports"] == w["ports"], sorted(g["ports"]))
+        extra = set(g["ports"]) - set(w["ports"])   # (#1159) built-in HTTPS's 8443, published from its own field where it's on
+        check(f"{label}: {name} publishes the same container ports", set(g["ports"]) - extra == set(w["ports"])
+              and extra <= OPTIONAL_PORTS.get(name, set()), sorted(g["ports"]))
         check(f"{label}: {name} runs the same command", g["command"] == w["command"], g["command"])
         check(f"{label}: {name} has a read-only root filesystem", bool(g["read_only"]) == bool(w["read_only"]))
 

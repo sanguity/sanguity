@@ -4976,7 +4976,7 @@ def main():
             got1159["fits"] = p1159.evaluate("document.documentElement.scrollWidth <= innerWidth")
             p1159.goto(base + "/settings.html?profile=1#gen-restart")
             p1159.wait_for_selector("#rs-log-level", timeout=20000)
-            p1159.wait_for_selector("#outPxPw", timeout=20000)
+            p1159.wait_for_selector("#outPxPw", state="attached", timeout=20000)   # (on Outside connections, another group)
             got1159["restart"] = p1159.evaluate("""[[...document.querySelectorAll('#rs-log-level option')].map(o => o.textContent),
                 !!document.querySelector('#genRsBody [data-name=OUTBOUND_PROXY]'), !!document.querySelector('#outPx-OUTBOUND_PROXY'), !!document.querySelector('#outPxPw')]""")
         except Exception as e:
@@ -20700,7 +20700,7 @@ def main():
             page.wait_for_function(f"{waiting_item}[1].startsWith('Waiting for you ') && !{waiting_item}[0]", timeout=10000)
             item = js(waiting_item)
             page.click("#waitingLink")
-            page.wait_for_function("location.pathname.endsWith('/sources.html') && location.hash === '#waiting' && document.activeElement.textContent === 'Waiting for you'", timeout=10000)
+            page.wait_for_function("location.pathname.endsWith('/sources.html') && location.hash === '#waiting' && document.activeElement?.textContent === 'Waiting for you'", timeout=10000)   # (no active element while the page loads)
             rows = js("[...document.querySelectorAll('#srcWait > li[data-job]')].map(li => [li.dataset.job, li.querySelector('b').textContent, li.querySelector('p').textContent])")
             ids = [r[0] for r in rows]
             check("a preview left open is waiting for you: under Add, first of its Records, with how many, opening Sources' Overview, focus on Waiting for you (#283)",

@@ -93,7 +93,8 @@ const SgOutside = (() => {
       sub("Blocked hosts"),
       blocked.length ? el("ul", {class: "out-list"}, ...blocked.map(h => el("li", {}, code(h), " ", btn("Unblock", () => block(h, false), {"aria-label": `Unblock ${h}`}))))
         : none("None blocked."),
-      el("div", {class: "form inline"}, el("label", {for: "outBlockHost", text: "Block a host"}), typed, btn("Block", () => typed.value.trim() && block(typed.value.trim(), true))),
+      el("div", {class: "form inline"}, el("label", {for: "outBlockHost", text: "Block a host"}), typed,
+        btn("Block", () => typed.value.trim() && block(typed.value.trim(), true), {class: "btn"})),   // (#352: a field's height)
       el("p", {class: "hint", id: "outBlockH", text: "Sanguity refuses a blocked host before anything is sent, whatever else allows it, until it's unblocked."})];
   }
 
@@ -123,7 +124,8 @@ const SgOutside = (() => {
       ...rows.map((st, i) => setRow([el("label", {for: inputs[i].id, text: st.label}), el("p", {class: "hint", id: `outPx-${st.name}-h`, text: st.help})], inputs[i])),
       setRow([el("label", {for: "outPxPw", text: "Proxy password"}), el("p", {class: "hint", id: "outPxPwH", text: env ? `Managed by the environment (${pw.env}): change it there.`
         : pw.source ? "Set, and never shown. Type a new one to replace it, or Remove it." : "None set. Only if the proxy asks for one; kept for this proxy alone, never shown."})],
-        env ? null : el("div", {class: "form inline"}, box, btn("Set password", () => setPw(box.value)), pw.source ? btn("Remove", () => setPw("")) : null)),
+        env ? null : el("div", {class: "form inline"}, box, btn("Set password", () => setPw(box.value), {class: "btn"}),   // (#352: a field's height)
+          pw.source ? btn("Remove", () => setPw(""), {class: "btn"}) : null)),
       el("div", {class: "row"}, el("button", {type: "button", class: "btn primary", id: "outPxSave", text: "Save proxy", onclick: save}),
         el("span", {class: "hint", text: " It applies at the next restart, and is kept once the server runs healthy with it."}))];
   }
