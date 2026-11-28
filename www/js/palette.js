@@ -259,7 +259,8 @@ const SgPalette = (() => {
         const up = {icon: g.icon, title: g.title, ctx: P.title, at: g.place, words: g.words, here, go: () => goTo(P, g.id)};
         out.push(up);
         const off = g.csHas && !sgConnected(ME);   // (#1153) the parts of a group that are connected sources', only while they're on
-        for (const [title, id, words, needs] of g.finds || []) if ((!needs || role >= RANK[needs]) && !(off && g.csHas.includes(id))) out.push({icon: sgIcon(P.page.replace(".html", "/") + id), title, ctx: `${P.title} › ${g.title}`, at: g.place, words, here, up, go: () => goTo(P, id, true)});
+        // (a part with a fact whose home is another page's, groups.js's copy: after that home unless on its own page)
+        for (const [title, id, words, needs, copy] of g.finds || []) if ((!needs || role >= RANK[needs]) && !(off && g.csHas.includes(id))) out.push({icon: sgIcon(P.page.replace(".html", "/") + id), title, ctx: `${P.title} › ${g.title}`, at: g.place, words, here, up, later: !!copy && !here, go: () => goTo(P, id, true)});
       }
     }
     if (page !== "guide.html") out.push({icon: sgIcon("guide"), title: "Getting started", ctx: "Page", words: "guide first records", go: () => { location.href = "guide.html" + (pid() ? "?profile=" + pid() : ""); }});
@@ -350,7 +351,7 @@ const SgPalette = (() => {
      Rename or delete”, before Rename or delete) */
   const where = x => x.at ? `${x.ctx} ${x.at}` : x.ctx;
   function scored(x, words) {
-    const n = score(x.title, x.words || "", words, where(x)), g = x.up, own = flat(x.title) + flat(x.words || "");
+    const s = score(x.title, x.words || "", words, where(x)), n = s >= 0 && x.later ? s + 1.5 : s, g = x.up, own = flat(x.title) + flat(x.words || "");
     if (n < 0 || !g || !kept(words).some(w => !at(own, w) && at(flat(g.title) + flat(g.words || ""), w))) return n;
     const above = score(g.title, g.words || "", words, where(g));
     return above < 0 ? n : Math.max(n, above + .25);

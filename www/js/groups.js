@@ -75,7 +75,8 @@ const SG_PAGES = {
      words: "emergency ice in case of emergency wallet card lock screen image phone allergies blood type contacts medications print printable pdf png download ambulance paramedic " +
        // (#1162) the editor's: a suggestion's Use, Save the card, its fields, a line of your own for each section, the print's
        "use suggestion save full legal name preferred language hospital organ donor weight line own critical alerts current conditions care team devices implants insurance key documents format paper size letter a4 qr code fold",
-     finds: [["Date of birth", "emergency", "born dob age"]]},   // (the card's own: Settings' About this person's Birth date is Settings')
+     // the card's own date of birth, a copy of About this person's: that comes first, but on Sharing (palette.js later)
+     finds: [["Date of birth", "emergency", "born dob age", null, "about"]]},
     {id: "export", title: "Export everything", icon: "download", has: ["export"], needs: "editor", why: "A profile's owners and editors can export it.",
      words: "download backup zip copy"},
     {id: "activity", title: "Activity", icon: "scroll-text", has: ["activity"], needs: "owner", why: "A profile's activity is for its owners.",
@@ -126,7 +127,7 @@ const SG_PAGES = {
        ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed restore replaced"],
        ["Notifications", "gen-notify", "notification server ntfy topic push access token test send"],   // (#1130)
        ["Needs a restart", "gen-restart", "restart now upload limits file size files journal photo sync attachment pulls timeout health links password checks at once hash parallel trusted proxies forwarded time zone unclaimed restore replaced kept server-settings " +
-        "ones most unpacked zip ratio records fetches data wait vendor answer each request what brings between connection"],   // (#1121; its rows' labels, #524: "ones", so "one" is found but "one-time password" stays Accounts', #502)
+        "ones most unpacked zip ratio records fetches data wait vendor answer each request what brings between connection provider directory lists"],   // (#1121; its rows' labels, #524: "ones", so "one" is found but "one-time password" stays Accounts', #502)
        ["Text recognition", "gen-ocr", "ocr tesseract scanned documents scans searchable search text languages language file traineddata import download tessdata"],   // (#1129)
        ["Demo profile", "gen-demo", "demo sample example fictional made-up look around try add remove demo"]]},   // (#1101)
     // (#1119, the owner's decision) Accounts and sign-in: People, then Sign-in rules and Sign-in provider (General's
