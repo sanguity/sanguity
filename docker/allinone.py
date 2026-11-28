@@ -3,8 +3,9 @@
 (the Unraid template in deploy/unraid/; also `docker run ghcr.io/sanguity/sanguity`).
 
 It does what compose.release.yaml's four services do: setup (secrets, folders and the built data, as root so it
-can hand every file to PUID:PGID), then the app, nginx and the watch receiver as PUID:PGID. If any of them stops,
-the others are stopped too and the container exits, so Docker's restart policy starts it all again.
+can hand every file to PUID:PGID), then the app, nginx and the watch receiver as PUID:PGID. One that stops by itself
+with no error (the receiver given new settings, the app's Restart now) is started again; if one fails, the others
+are stopped too and the container exits, so Docker's restart policy starts it all again.
 
   Port 8080   the web app (nginx; /api/ goes to the app on 127.0.0.1:8000, which is not published)
   Port 8081   the watch receiver the phone app uploads to
@@ -73,10 +74,15 @@ def main():
         "receiver": (["python3", "-I", "/app/receiver.py"], {**base, "DATA": WATCH, "PORT": "8081",
                                                           "SECRET_FILE": os.path.join(AUTH, "watch_secret")}),
     }
-    procs = {}
-    for name, (cmd, env) in services.items():
+    procs, began = {}, {name: [] for name in services}   # (when each was started)
+
+    def start(name):
+        cmd, env = services[name]
         procs[name] = subprocess.Popen(cmd, env=env, cwd="/app", user=UID, group=GID, extra_groups=[])
+        began[name].append(time.monotonic())
         log(f"started {name} as {UID}:{GID}")
+    for name in services:
+        start(name)
 
     stopping = []
 
@@ -88,8 +94,19 @@ def main():
     code = 0
     while not stopping:
         ended = [(n, p.returncode) for n, p in procs.items() if p.poll() is not None]
+        # one that ended by itself with no error is started again on its own, as compose's
+        # restart policy does (#1158): the receiver once the app has given it new settings (#1121; the app's first start
+        # takes TZ in, so every first start), the app after Restart now or a fall back to its last settings
+        # (not one that keeps ending: a fifth time in a minute, it's a failure)
+        now = time.monotonic()
+        again = [n for n, c in ended if c == 0 and len([t for t in began[n] if now - t < 60]) < 5]
+        if ended and len(again) == len(ended):
+            for name in again:
+                log(f"{name} stopped by itself (exit code 0); starting it again")
+                start(name)
+            continue
         if ended:
-            name, code = ended[0]
+            name, code = next((n, c) for n, c in ended if n not in again)
             log(f"{name} stopped (exit code {code}); stopping the rest")
             code = code or 1
             break
