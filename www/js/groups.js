@@ -122,13 +122,14 @@ const SG_PAGES = {
     // Install: the Admin page's groups (#167: admin.js, admin-sources.js, admin-backups.js, outside.js, activity.js),
     // admins only. General (#998) first: the server's own settings, each of its sections (#1000-#1005) a part in its has
     {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-restart", "gen-ocr", "gen-demo"], place: "admin", words: "server install configuration",
-     finds: [["This server", "gen-instance", "name instance title update check new version release github defaults new people time zone date format units"],   // (#1159)
+     finds: [["This server", "gen-instance", "name save instance title update check new version release github defaults new people time zone date format units"],   // (#1159)
        ["Host", "gen-host", "public addresses origins reverse proxy domain url passkey names published web port forwarded request " +
         "taken from the environment env once got"],   // (#1158: what the first start took, its Got it)
        ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed restore replaced"],
        ["Notifications", "gen-notify", "notification server ntfy topic push access token test send"],   // (#1130)
        ["Needs a restart", "gen-restart", "restart now upload limits file size files journal photo sync attachment pulls timeout health links password checks at once hash parallel trusted proxies forwarded time zone unclaimed restore replaced kept server-settings " +
-        "ones most unpacked zip ratio records fetches data wait vendor answer each request what brings between connection provider directory lists"],   // (#1121; its rows' labels, #524: "ones", so "one" is found but "one-time password" stays Accounts', #502)
+        "ones most unpacked zip ratio records fetches data wait vendor answer each request what brings between connection provider directory lists " +
+        "url base path certificate key file built-in https port log level debug"],   // (#1159)   // (#1121; its rows' labels, #524: "ones", so "one" is found but "one-time password" stays Accounts', #502)
        ["Text recognition", "gen-ocr", "ocr tesseract scanned documents scans searchable search text languages language file traineddata import download tessdata"],   // (#1129)
        ["Demo profile", "gen-demo", "demo sample example fictional made-up look around try add remove demo"]]},   // (#1101)
     // (#1119, the owner's decision) Accounts and sign-in: People, then Sign-in rules and Sign-in provider (General's
@@ -162,7 +163,8 @@ const SG_PAGES = {
         "new return address redirect uri sandbox use add another notes name people see fhir base how signs scopes ask"],   // (#506: a source's buttons; #510: its form's; #515: delete; #519: its return address)
        ["Sync defaults", "sec-sync", "attachments"],
        ["Provider directory", "directory", "providers epic oracle cerner hospitals lists add the update now download keep them up to date weekly"]]},
-    {id: "outside", title: "Outside connections", icon: "globe", part: "Install", admin: true, has: ["outside"], place: "admin", words: "network internet block host proxy socks test reachability switch no outside connections log history clear"},
+    {id: "outside", title: "Outside connections", icon: "globe", part: "Install", admin: true, has: ["outside"], place: "admin", words: "network internet block host proxy socks test reachability switch no outside connections log history clear " +
+       "save username password reached without kind filter"},   // (#1167: the proxy's fields, and what bypasses it)
     {id: "install-about", title: "About", icon: "info", part: "Install", admin: true, has: ["install-about"], place: "admin",
      words: "version release releases what's new schema database deployed deployment truenas unraid casaos docker folders runs as user uid gid configuration limits upload size zip journal photo sync attachment timeout health links " +
         "server internal port bind secure session cookie"},   // (#1004; Host's and Security's before, #1119)
