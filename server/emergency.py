@@ -22,7 +22,8 @@ neither file, left out), and its QR code's text (qr_text) when it has one.
 render_pdf(view, paper, form, qr) lays it out on Letter or A4, black and grey only, so it reads the same in greyscale:
 form "page" (everything on the printed card, in type that reads at arm's length, onto more pages only if it must) or
 "wallet" (a strip a bank card wide, four panels to fold like a fan into one, the cut and folds drawn; what doesn't fit
-said as "and N more"). qr: the modules of the page's QR code of the view's qr text (www/js/qr.js, the app's one
+said as "and N more"); on both, a heading goes with its first line and a line stays whole past a fold or a page's end
+(#1174). qr: the modules of the page's QR code of the view's qr text (www/js/qr.js, the app's one
 encoder), drawn dark on the paper. The PDF's information dictionary holds its title only (pdfdoc.Document(author=None)).
 The lock-screen image is drawn on the page (www/js/emergency.js) from the same view's lock parts.
 """
@@ -302,27 +303,37 @@ def filename(v, kind, form="page"):
 
 
 def _rows(parts, shown, size, room, more):
-    """The parts as rows to draw at size within room points: [(x offset, text, size, bold, grey, space above)]; shown
-    is how many lines of each part, the rest said as "and N more: <more>". A critical alert is in bold."""
+    """The parts as rows to draw at size within room points: [(x offset, text, size, bold, grey, space above, keep)]; shown
+    is how many lines of each part, the rest said as "and N more: <more>". A critical alert is in bold. keep: the row
+    stays with the next one (#1174): a heading with its part's first line, a line wrapped onto more rows with the rest
+    of itself, so neither is parted by a fold or a page's end."""
     out = []
     for p, k in zip(parts, shown):
-        out.append((0, p["heading"].upper(), size * 0.8, True, False, size * 0.5 if out else 0))
+        out.append((0, p["heading"].upper(), size * 0.8, True, False, size * 0.5 if out else 0, True))
         bold = p["id"] == "alerts"
         for n, t in enumerate(p["lines"][:k]):
-            out += [(8, w, size, bold, False, size * 0.15 if n and i == 0 else 0) for i, w in enumerate(pdfdoc.wrap(t, size, room - 8, bold))]
+            ws = pdfdoc.wrap(t, size, room - 8, bold)
+            out += [(8, w, size, bold, False, size * 0.15 if n and i == 0 else 0, i < len(ws) - 1) for i, w in enumerate(ws)]
         if k < len(p["lines"]):
-            out.append((8, f"and {len(p['lines']) - k} more: {more}", size, False, True, 0))
+            out.append((8, f"and {len(p['lines']) - k} more: {more}", size, False, True, 0, False))
     return out
 
 
 def _column(page, rows, x, top, bottom, folds=()):
-    """Draws rows (when page is given) from top down; a row that would cross a fold starts below it. -> the end's y"""
+    """Draws rows (when page is given) from top down; a row that would cross a fold starts below it, and so does a row
+    kept with the next (_rows' keep) when they would be parted by the fold and fit together below it. -> the end's y"""
+    folds = sorted(folds, reverse=True)
     y = top
-    for dx, t, size, bold, grey, above in rows:
+    for n, (dx, t, size, bold, grey, above, keep) in enumerate(rows):
         y -= above
-        h = size * 1.3
-        for f in folds:
-            if y - h < f < y + 1:
+        h = g = size * 1.3   # g: this row and the rows kept with it
+        m = n
+        while rows[m][6] and m + 1 < len(rows):
+            m += 1
+            g += rows[m][5] + rows[m][2] * 1.3
+        for k, f in enumerate(folds):
+            below = folds[k + 1] if k + 1 < len(folds) else bottom
+            if y - g < f < y + 1 and (y - h < f or g <= f - 4 - below):
                 y = f - 4
         if page is not None and y - h >= bottom - 0.5:
             page.text(x + dx, y - size, t, size, bold, GREY if grey else 0)
@@ -403,12 +414,14 @@ def _page(doc, v, parts, W, H, qr):
     while at < len(rows):
         n, yy = at, top
         while n < len(rows):
-            dx, t, size, bold, grey, above = rows[n]
+            dx, t, size, bold, grey, above, _ = rows[n]
             if yy - above - size * 1.3 < bottom and n > at:
                 break
             yy -= above + size * 1.3
             n += 1
-        _column(p, [(r[0], r[1], r[2], r[3], r[4], r[5] if i else 0) for i, r in enumerate(rows[at:n])], MARGIN, top, bottom)
+        while at + 1 < n < len(rows) and rows[n - 1][6]:   # a heading, or part of a line, goes over with what it's kept with
+            n -= 1
+        _column(p, [r[:5] + (r[5] if i else 0, r[6]) for i, r in enumerate(rows[at:n])], MARGIN, top, bottom)
         at = n
         if at < len(rows):
             p = doc.page()
