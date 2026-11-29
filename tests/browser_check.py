@@ -1085,6 +1085,10 @@ def stage_tag_check(browser, base, cookies, check):
     tag = """(sel => { const t = document.querySelector(sel + ' .tag.stage');
         return t && [t.textContent, t.querySelector('.vh') ? getComputedStyle(t.querySelector('.vh')).position : null,
                      getComputedStyle(t).outlineStyle, Math.round(t.getBoundingClientRect().height)]; })"""
+    # as a release runs, with its number (a checkout has none, and "Sanguity beta" alone is the one footer the tag would
+    # wrap at 320 px: a released one, "Sanguity 0.2.0 beta", wraps there with the tag or without it)
+    had = os.environ.get("SANGUITY_IMAGE_VERSION")
+    os.environ["SANGUITY_IMAGE_VERSION"] = "0.2.0"
     try:
         pg.goto(base + "/index.html?profile=1")
         pg.wait_for_function("document.querySelector('#footVer a')", timeout=15000)
@@ -1111,6 +1115,7 @@ def stage_tag_check(browser, base, cookies, check):
     except Exception as e:
         check("the release's stage (#1196) ran", False, stopped(e))
     finally:
+        os.environ.pop("SANGUITY_IMAGE_VERSION") if had is None else os.environ.update(SANGUITY_IMAGE_VERSION=had)
         ctx.close()
     return errs
 
