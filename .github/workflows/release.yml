@@ -3,12 +3,18 @@
 #   (move CHANGELOG.md's [Unreleased] notes under "## [1.2.0] - YYYY-MM-DD", merge that to main, then)
 #   git tag -a v1.2.0 -m "Sanguity 1.2.0" && git push origin v1.2.0
 #
-# 1. version: the tag is vMAJOR.MINOR.PATCH (or -PRERELEASE, e.g. v1.2.0-rc.1) and CHANGELOG.md has its notes
+# 1. version: the tag is vMAJOR.MINOR.PATCH (or -PRERELEASE, e.g. v1.2.0-rc.1), and its release notes build and fit
+#             (.github/scripts/changelog.py release: docs/release-notes/X.Y.Z.md's overview and the section's Upgrade
+#             notes, or the section; at most 125,000 characters, GitHub's limit)
 # 2. check:   every check of check.yml, on the tagged commit, including the upgrade from the previous release
-# 3. image:   ghcr.io/sanguity/sanguity, built for linux/amd64, linux/arm64 and linux/arm/v7 (docker/app.Dockerfile,
+# 3. draft:   the GitHub release, as a draft (nobody sees it, and releases/latest doesn't point at it), named after the
+#             tag, with those notes and compose.release.yaml attached with this version as its default image tag
+# 4. image:   ghcr.io/sanguity/sanguity, built for linux/amd64, linux/arm64 and linux/arm/v7 (docker/app.Dockerfile,
 #             stage "release"), tagged MAJOR.MINOR.PATCH and, unless it's a prerelease, MAJOR.MINOR and latest
-# 4. release: a GitHub release named after the tag, with that version's CHANGELOG.md section as its notes, and
-#             compose.release.yaml attached with this version as its default image tag
+# 5. release: the draft published
+#
+# So nothing about the release can fail once the images are pushed but publishing a draft that's already made (#1179).
+# If that fails, re-run the failed job: it only publishes. Each job can be re-run: the draft is updated in place.
 #
 # Nothing else runs this workflow: no schedule, no branch pushes, no manual trigger.
 name: release
@@ -37,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: The tag is a version, and CHANGELOG.md has its notes
+      - name: The tag is a version, and its release notes build and fit on a GitHub release
         id: version
         env:
           TAG: ${{ github.ref_name }}
@@ -46,7 +52,7 @@ jobs:
             || { echo "::error::$TAG isn't a version tag: vMAJOR.MINOR.PATCH, or vMAJOR.MINOR.PATCH-PRERELEASE"; exit 1; }
           version="${TAG#v}"
           python3 -I .github/scripts/changelog.py check
-          python3 -I .github/scripts/changelog.py notes "$version" > /dev/null
+          python3 -I .github/scripts/changelog.py release "$version" --repo "$GITHUB_REPOSITORY" --tag "$TAG" > /dev/null
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ "$version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
 
@@ -54,8 +60,42 @@ jobs:
     needs: version
     uses: ./.github/workflows/check.yml
 
-  image:
+  # the release, as a draft, before any image is pushed (#1179): its notes or its asset failing stops here
+  draft:
     needs: [version, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: A draft GitHub release with the overview and upgrade notes, and compose.release.yaml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          python3 -I .github/scripts/changelog.py release "$VERSION" --repo "$GITHUB_REPOSITORY" --tag "$TAG" > notes.md
+          # compose.release.yaml as a download of the release, defaulting to this version's image
+          mkdir -p assets
+          sed "s/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-$VERSION}/" compose.release.yaml > assets/compose.release.yaml
+          grep -qF "\${SANGUITY_VERSION:-$VERSION}" assets/compose.release.yaml
+          state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$state" = none ]; then
+            flags=(--verify-tag --draft --title "Sanguity $VERSION" --notes-file notes.md)
+            if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+            gh release create "$TAG" assets/compose.release.yaml "${flags[@]}"
+          elif [ "$state" = true ]; then   # a re-run: the draft made before, brought up to date
+            gh release edit "$TAG" --title "Sanguity $VERSION" --notes-file notes.md --prerelease="$PRERELEASE"
+            gh release upload "$TAG" assets/compose.release.yaml --clobber
+          else
+            echo "::error::$TAG's release is already published: nothing to do here"; exit 1
+          fi
+
+  image:
+    needs: [version, draft]
     runs-on: ubuntu-latest
     timeout-minutes: 300   # linux/arm/v7 is emulated and compiles cryptography with Rust
     permissions:
@@ -119,32 +159,21 @@ jobs:
           done
 
   release:
-    needs: [version, image]
+    needs: [version, draft, image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: GitHub release with the changelog's notes
+      - name: The draft published (the images are pushed)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          python3 -I .github/scripts/changelog.py notes "$VERSION" > notes.md
-          {
-            echo
-            echo "---"
-            echo "**Image:** \`$IMAGE:$VERSION\` (linux/amd64, linux/arm64, linux/arm/v7)."
-            echo "Upgrading: [README](https://github.com/${{ github.repository }}/blob/$TAG/README.md#upgrading-to-a-release)."
-          } >> notes.md
-          # compose.release.yaml as a download of the release, defaulting to this version's image
-          mkdir -p assets
-          sed "s/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-$VERSION}/" compose.release.yaml > assets/compose.release.yaml
-          grep -qF "\${SANGUITY_VERSION:-$VERSION}" assets/compose.release.yaml
-          flags=(--verify-tag --title "Sanguity $VERSION" --notes-file notes.md)
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease --latest=false); else flags+=(--latest); fi
-          gh release create "$TAG" assets/compose.release.yaml "${flags[@]}"
+          if [ "$PRERELEASE" = true ]; then latest=false; else latest=true; fi
+          gh release edit "$TAG" --draft=false --latest="$latest" || {
+            echo "::error::The images are pushed but $TAG's release is still a draft: re-run this job (it only publishes), or publish the draft on GitHub's Releases page"
+            exit 1
+          }
