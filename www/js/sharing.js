@@ -1,55 +1,87 @@
-/* Sanguity · the Sharing page (#168): who can see a profile, and every way its records go out, for the profile picked
-   at the top, with the sidebar of groups every account page has (sidebar.js, #266): People (who has access and as
-   what, sharing with an account, changing roles, leaving), Share links (share-links.js), Calendar feed
-   (calendar-feed.js), Visit summary (summary.js), Emergency card (emergency.js, #1126), Export everything and the
-   profile's Activity (activity.js). About
-   this person and Targets (#267; about.js), and renaming and deleting the profile (#402; profile-card.js), are on
-   Settings now, and their old addresses (sharing.html#about, #profile) send you there (moved.js); New profile is the
-   profile menu's (guide.html?new).
+/* Sanguity · the profile's page (#1166, the owner's decision; the Sharing page before, #168): everything about the
+   profile picked at the top, "<name>'s profile" in the profile menu, with the sidebar of groups every account page
+   has (sidebar.js, #266), in three parts:
+   - About: About this person and Targets (about.js, #267), Insurance cards (insurance.js), the Emergency card
+     (emergency.js, #1126), Milestones, and Rename or delete (profile-card.js, #402, owners only);
+   - Dashboard and labs: the profile's settings (settings.js's sections, Lab name matches: lab-matches.js);
+   - Sharing: People (who has access and as what, sharing with an account, changing roles, leaving), Share links
+     (share-links.js), Calendar feed (calendar-feed.js), Visit summary (summary.js), Export everything and the profile's
+     Activity (activity.js).
+   About's and Dashboard and labs' groups were Settings' This person: over each, as there, whose settings these are
+   (This profile: for everyone it's shared with, or shown as they are to someone who can only view it); over
+   Sharing's, what your role lets you do. New profile is the profile menu's (guide.html?new).
 
    Someone who can only view a profile sees what they may (who has access, the visit summary, their own calendar
-   feed) and no owner's controls: the groups they can't use aren't in the sidebar. The address follows the group
-   (sharing.html#links); an address naming a part of one (#calendar, #build) opens that group. The old addresses
-   (account.html#profiles, summary.html, settings.html#calendar) send you here. */
+   feed, the profile's settings as they are) and no owner's controls: the groups they can't use aren't in the sidebar,
+   and an address naming one says why. The address follows the group (sharing.html#links); an address naming a part of
+   one (#calendar, #build, #sec-units) opens that group. The old addresses (account.html#profiles, summary.html,
+   settings.html#calendar, and This person's, settings.html#about) send you here. call(), when(), ME and PID are
+   settings.js's. */
 "use strict";   // $, el and api come from util.js
-/* api() from util.js, returning the JSON answer (null for none), or throwing with the server's message. Also the
-   call() that share-links.js, activity.js and summary.js use. */
-async function call(path, method = "GET", body) {
-  const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
-  const j = r.status === 204 ? null : await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const d = j && j.detail, e = new Error(Array.isArray(d) ? "Please check the fields." : (d && d.message) || d || r.status + " " + r.statusText);
-    e.detail = d; e.status = r.status; throw e;
-  }
-  return j;
-}
-const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and date format
+let shrFill = null;   // the profile, else the page's note: after a profile is deleted (profile-card.js)
 
 (() => {
-  let ME = null, P = null, MEMBERS = [], MEMBERS_OF = null, LINKS_OF = null;   // MEMBERS_OF: the profile MEMBERS are of; LINKS_OF: the profile and role the share links are drawn for
+  let P = null, MEMBERS = [], MEMBERS_OF = null, LINKS_OF = null;   // MEMBERS_OF: the profile MEMBERS are of; LINKS_OF: the profile and role the share links are drawn for
   const sel = $("#profile");
   $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
 
   /* ---------------------------------------------------------------- the sidebar: one group shown at a time */
   const RANK = {viewer: 0, editor: 1, owner: 2};
   const GROUPS = SG_PAGES.sharing.groups;   // groups.js: one list, which the command palette searches too (#273)
-  const allowed = g => !!P && RANK[P.role] >= RANK[g.needs || "viewer"];
-  const nav = sideNav({id: "shrNav", page: "Sharing", groups: GROUPS, find: "Find in Sharing", none: q => `Nothing in Sharing matches “${q}”.`,
-    allowed, alias: {profiles: "people"},   // the old Account tab's name (account.html#profiles)
-    refuse: g => { if (g.why && P) { sayIn($("#pageMsg"), g.why); return true; } },
-    shown: g => { if (g.id === "activity") drawActivity(); if (g.id === "emergency") drawEmergency(P); },   // fresh each time it's opened (the card: #1126, emergency.js)
-    bar: {save: (parts, msg, had) => summarySave(msg, had), discard: summaryDiscard, profile: () => P ? String(P.id) : null}});   // the questions draft (#272, summary.js)
-  let started = false;
-  /* the groups this profile's role allows, the one shown kept if it's one of them (the address's, the first time) */
-  const showAllowed = () => { if (started) nav.show(nav.current()); else { started = true; nav.start(); } };
-
-  /* ---------------------------------------------------------------- the profile picked, and what you can do with it */
+  let ready = false;   // the profile's settings drawn the first time: till then no group is listed, so the first is About's
+  const roleOk = g => !!P && RANK[P.role] >= RANK[g.needs || "viewer"];
+  // a group of the profile's settings once a part of it is drawn (Rename or delete: its card, for owners)
+  const allowed = (g, parts) => ready && roleOk(g) && (!g.who || parts.some(p => !p.hidden));
+  /* what's said under the group's title: for the profile's settings, whose they are (Settings' before); for the rest,
+     what your role lets you do */
   const SAYS = {
     owner: ["You're an owner", n => ` of ${n}: you choose who sees it and how it's shared.`],
     editor: ["You're an editor", n => ` of ${n}: you can change its records and export them. Its owners choose who sees it.`],
     viewer: ["You can view", n => ` ${n}: you can make a visit summary and a calendar feed of your own. Its owners choose who sees it.`],
   };
+  const WHO = {profile: ["This profile", ", for everyone it's shared with."],
+    view: ["This profile", ": you can view it, so these are shown as they are; its owners and editors change them."]};
+  const whoOf = g => g?.who && P ? WHO[P.role === "viewer" ? "view" : "profile"] : null;
+  function intro(g, q) {
+    if (!P) return;
+    const w = whoOf(g), [a, b] = SAYS[P.role], name = (ME.profiles.find(x => x.id === P.id) || P).name;   // (renamed here: its name now)
+    $("#introHint").replaceChildren(...q ? [`Matching “${q}”, from every group.`] : w ? [el("strong", {text: w[0]}), w[1]] : [el("strong", {text: a}), b(name)]);
+  }
+  // the bar's parts: the profile's settings and About this person's (settings.js), or the visit summary's questions (summary.js, #272)
+  const isSet = p => !!p.sgItems || aboutPart(p);
+  /* an address naming a group this profile's role doesn't give (#links, #profile for an editor or a viewer): the
+     first group shown instead, the address naming it, and why said under its title (#419), as a note in the style of
+     the line above it, not a save's (#425), until another group is shown */
+  let told = null, toldOn = null;
+  const said = $("#pageMsg");
+  // (the sidebar's ids are Settings', setNav, setBar, setReset: settings.js's and about.js's parts read them)
+  const nav = sideNav({id: "setNav", page: "Profile", groups: GROUPS, find: "Find in this profile", none: q => `Nothing in this profile matches “${q}”.`,
+    allowed, alias: {profiles: "people"},   // the old Account tab's name (account.html#profiles)
+    refuse: g => {
+      if (!g.why || !P) return;
+      told = g.why; toldOn = GROUPS.find(x => allowed(x, nav.partsOf(x)));   // (the one shown instead: the first listed)
+      sayIn(said, el("span", {class: "set-who", text: told}));
+      return true;
+    },
+    shown: g => {
+      if (told && g !== toldOn) { if (said.textContent === told) sayIn(said, ""); told = null; }
+      if (g.id === "activity") drawActivity(); if (g.id === "emergency") drawEmergency(P);   // fresh each time it's opened (the card: #1126, emergency.js)
+    },
+    label: g => { const w = whoOf(g); return g.title + (w ? " · " + w[0] : ""); },
+    intro,
+    watch: [$("#sections")],   // the profile's sections arrive later (the server's list, settings.js)
+    bar: {save: async (parts, msg, had) => {
+      const own = parts.filter(isSet);
+      if (own.length) await saveParts(own, msg, had);
+      if (parts.some(p => !isSet(p))) await summarySave(msg, had && !own.length);
+    },
+    discard: parts => { const own = parts.filter(isSet); if (own.length) discardParts(own); if (parts.some(p => !isSet(p))) summaryDiscard(); },
+    profile: () => P ? String(P.id) : null}});
+  let started = false;
+  /* the groups this profile's role allows, the one shown kept if it's one of them (the address's, the first time) */
+  const showAllowed = () => { if (started) nav.show(nav.current()); else { started = true; nav.start(); } };
+
+  /* ---------------------------------------------------------------- the profile picked, and what you can do with it */
   /* the page's own note: above the groups, or with no profile left, in the card that says so */
   const note = (text, bad) => sayIn($("#intro").hidden ? $("#profMsg") : $("#pageMsg"), text, bad);
 
@@ -63,9 +95,10 @@ const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and da
     $("#intro").hidden = !has;
     for (const id of ["people", "export", "links", "activity", "emergency"]) $("#" + id).hidden = !has;
     if (!has) {
-      P = LINKS_OF = null;
+      P = LINKS_OF = PID = null;
       SgNav.profiles([]);
-      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked"]) $("#" + id).hidden = true;
+      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked", "about", "targets", "insurance", "labmatches", "profileCard"]) $("#" + id).hidden = true;
+      $("#sections").replaceChildren();   // (the profile's settings: none to show)
       if (started) nav.hide(true);   // no group to show (#402: New profile was one), nor in the title (#523)
       // #523: and the address names no profile (the last one left, it kept ?profile=1)
       const q = new URLSearchParams(location.search);
@@ -80,10 +113,9 @@ const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and da
   }
   async function pick() {
     const p = P = ME.profiles.find(x => x.id === +sel.value);
-    const [a, b] = SAYS[p.role];
-    $("#introHint").replaceChildren(el("strong", {text: a}), b(p.name));
-    for (const g of GROUPS) if (g.needs) for (const id of g.has) $("#" + id).hidden = !allowed(g);
-    showAllowed();
+    for (const g of GROUPS) if (g.needs && !g.who) for (const id of g.has) $("#" + id).hidden = !roleOk(g);   // (the settings' parts: their scripts')
+    // the profile's settings first (settings.js), so the first group listed is About's from the start
+    const drawn = setShow(p);
     $("#exportLink").href = `api/profiles/${p.id}/export`;
     exportCycle(p);   // #183
     // the share links panel drawn again only for another profile or role (#527: a People change's redraw lost a made
@@ -95,6 +127,10 @@ const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and da
     sayIn($("#peopleMsg"), "");
     MEMBERS_OF = null;
     $("#actBody").replaceChildren();
+    await drawn;
+    if (P !== p) return;   // another profile was picked meanwhile
+    ready = true;
+    showAllowed();
     let got = [];
     try { got = await call(`profiles/${p.id}/members`); }
     catch (e) { sayIn($("#peopleMsg"), e.message, true); }
@@ -270,7 +306,8 @@ const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and da
   }
   /* ---------------------------------------------------------------- start */
   (async () => {
-    if (sgMoved()) return;   // About this person's old address (#267): on Settings now
+    if (sgMoved()) return;   // what moved from here (moved.js: New profile)
+    shrFill = fill;
     try { ME = await call("me"); } catch (e) { return; }
     await datesReady();   // dates in this person's time zone and format (dates.js), before summary.js draws any
     if (ME.user.must_change_pw) { location.replace("settings.html#password"); return; }

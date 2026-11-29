@@ -648,7 +648,7 @@ def start_app():
 
 
 USER_MENU = {"#logout", "#theme", "#settingsLink", "#guideLink"}   # (#991: Settings, Account, Display and Admin before)
-PROFILE_MENU = {"#sharingLink", "#sourcesLink", "#emergencyLink", "#newProfileLink"}   # #264 (#991: its settings are Settings' This person)
+PROFILE_MENU = {"#sharingLink", "#sourcesLink", "#newProfileLink"}   # #264 (#1166: the profile's page, "<name>'s profile", first)
 
 
 def public_origins(value):
@@ -1404,6 +1404,88 @@ IN_SIGHT = """(a => a && a !== document.body && a.checkVisibility() && (r => r.b
     ? [a.tagName, a.id, a.dataset.id || '', a.textContent.trim().slice(0, 40)] : null)(document.activeElement)"""
 
 
+def profile_page_check(browser, base, cookies, check):
+    """(#1166, the owner's decision) One page for the profile: the profile menu's first item, "<name>'s profile" (its
+    Sharing item before), then Sources, the profiles to switch to and New profile; the page, About (About this person,
+    Insurance cards, Emergency card, Milestones, Rename or delete), Dashboard and labs (Dashboard, Labs and ranges) and
+    Sharing (People to Activity), titled Profile; Settings only You and Install. Settings' This person addresses and
+    the Sharing page's open each group there, the query kept, and the palette finds each by its old place's name and by
+    its new title, Enter opening it. As an owner and admin of profile 1, whose sign-in cookies are given. Returns
+    script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs, got, found = ctx.new_page(), [], {}, {}
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    shown = """() => [location.pathname + location.search + location.hash, document.querySelector('#setNav a[aria-current=page]')?.dataset.group,
+      document.getElementById('groupTitle').textContent, document.title]"""
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+        pg.click("#profileMenuBtn")
+        got["menu"] = pg.evaluate("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility())
+            .map(x => x.matches('[role=separator]') ? '|' : x.matches('[data-pid]') ? 'switch' : x.textContent)""")
+        pg.click("#sharingLink")
+        pg.wait_for_function("location.pathname.endsWith('/sharing.html') && document.getElementById('groupTitle')?.textContent === 'About this person'", timeout=20000)
+        pg.wait_for_selector("#setNav a[data-group=labs]", timeout=20000)
+        got["page"] = pg.evaluate(shown)
+        got["parts"] = pg.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
+        pg.goto(base + "/settings.html?profile=1")
+        pg.wait_for_selector("#sec-units .set", state="attached", timeout=20000)
+        got["settings"] = pg.evaluate("[...document.querySelectorAll('#setNav .set-nav-part')].map(p => p.textContent)")
+        old = {"settings.html?profile=1#about": ("#about", "about"), "settings.html?profile=1#dashboard": ("#dashboard", "dashboard"),
+               "settings.html?profile=1#labs": ("#labs", "labs"), "settings.html?profile=1#insurance": ("#insurance", "insurance"),
+               "settings.html?profile=1#milestones": ("#milestones", "milestones"), "settings.html?profile=1#profile": ("#profile", "profile"),
+               "settings.html?profile=1#activity": ("#sec-health", "dashboard"), "settings.html?profile=1#sec-overview": ("#sec-overview", "dashboard"),
+               "settings.html?profile=1#targets": ("#targets", "about"), "settings.html?profile=1#labmatches": ("#labmatches", "labs"),
+               "settings.html?profile=1#this%20person": ("#about", "about"), "admin.html?profile=1#labs": ("#labmatches", "labs"),
+               "sharing.html?profile=1#people": ("#people", "people"), "sharing.html?profile=1#links": ("#links", "links"),
+               "sharing.html?profile=1#calendar": ("#calendar", "calendar"), "sharing.html?profile=1#summary": ("#summary", "summary"),
+               "sharing.html?profile=1#emergency": ("#emergency", "emergency"), "sharing.html?profile=1#export": ("#export", "export"),
+               "sharing.html?profile=1#activity": ("#activity", "activity"), "account.html?profile=1#profiles": ("#people", "people")}
+        for path, (h, grp) in old.items():
+            pg.goto("about:blank")
+            pg.goto(base + "/" + path)
+            pg.wait_for_function(f"location.pathname.endsWith('/sharing.html') && location.hash === '{h}' "
+                                 f"&& document.querySelector('#setNav a[aria-current=page]')?.dataset.group === '{grp}'", timeout=20000)
+            got[path] = pg.evaluate("location.search") == "?profile=1"
+        found = {}
+        for q, want in (("dashboard", "Dashboard, Profile"), ("settings dashboard", "Dashboard, Profile"), ("settings about", "About this person, Profile"),
+                        ("settings milestones", "Milestones, Profile"), ("insurance", "Insurance cards, Profile"), ("reference ranges", "Labs and ranges, Profile"),
+                        ("rename profile", "Rename or delete, Profile"), ("sharing people", "People, Profile"), ("sharing calendar", "Calendar feed, Profile"),
+                        ("emergency card", "Emergency card, Profile"), ("profile", "Profile, Page"), ("sharing", "Profile, Page")):
+            pg.goto(base + "/sources.html?profile=1")
+            pg.wait_for_selector("#srcNav a[aria-current=page]", timeout=20000)
+            pg.keyboard.press("Control+k")
+            pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+            pg.wait_for_timeout(600)   # (who's signed in, asked as it opens)
+            pg.fill("#palQ", q)
+            pg.wait_for_timeout(300)
+            opts = pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim())")
+            found[q] = [bool(opts) and opts[0].startswith(want), [o[:60] for o in opts[:3]]]
+        pg.fill("#palQ", "settings about")
+        pg.wait_for_timeout(300)
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("location.pathname.endsWith('/sharing.html') && location.hash === '#about' && document.getElementById('about')?.checkVisibility()", timeout=20000)
+        got["opened"] = pg.evaluate(shown)
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        ctx.close()
+    ok = "stopped" not in got and not errs
+    check("the profile's own page (#1166): the profile menu's first item, “My records's profile”, then Sources, the profiles to switch to and New "
+          "profile; it opens on About this person, titled “Profile: About this person”, its sidebar About, Dashboard and labs, and Sharing; "
+          "Settings keeps You and Install", ok and got["menu"] == ["My records's profile", "Sources", "|", "switch", "switch", "|", "New profile"]
+          and got["page"] == ["/sharing.html?profile=1", "about", "About this person", "Profile: About this person · Sanguity"]
+          and got["parts"] == ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs",
+                               "Dashboard", "Labs and ranges", "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]
+          and got["settings"] == ["You", "Install"], [got, errs])
+    check("…Settings' This person addresses (#about, #dashboard, #labs, #insurance, #milestones, #profile, #activity, a part's) and the Sharing "
+          "page's open each group there, the profile kept", ok and all(got[p] is True for p in got if ".html" in p), {p: v for p, v in got.items() if ".html" in p})
+    check("…and the palette finds each by its old place's name (Settings, Sharing) and by its new title, first, Enter opening it",
+          ok and all(v[0] for v in found.values()) and got["opened"][:2] == ["/sharing.html?profile=1#about", "about"], [found, got.get("opened")])
+    return errs
+
+
 def meds_stopped_check(browser, base, cookies, check):
     """Stopped taking (#1161, medmine.js mmTakingForm), as an owner whose sign-in cookies are given, on profile 1: a
     current medication of the records, its drawer's Stopped taking opens the form (focus on the day, today; each field
@@ -1661,7 +1743,7 @@ def family_check(browser, base, cookies, check):
 
 
 def lab_matches_check(browser, base, cookies, check):
-    """Settings → This person → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
+    """The profile's page → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
     on profile 1: Keep separate left beside a test a review offered is saved like a match and listed here; Add a match
     through the picker (the profile's tests, unit beside each, and Keep as its own test) moves the saved results, with
     an Undo; Change to Keep as its own test splits them back out, Undo puts them back; Remove asks nothing, leaves the
@@ -1694,7 +1776,7 @@ def lab_matches_check(browser, base, cookies, check):
 
     iid = None
     try:
-        pg.goto(base + "/settings.html?profile=1#labs")
+        pg.goto(base + "/sharing.html?profile=1#labs")
         pg.wait_for_selector("#labmatchesBody > *", timeout=15000)
         tests = api("profiles/1/labmaps")[1]["tests"]
         to = next((t for t in tests if t["name"] == "Platelet Count"), tests[0])
@@ -1710,14 +1792,14 @@ def lab_matches_check(browser, base, cookies, check):
         pg.evaluate(f"{last_card}.querySelector('.imp-actions .primary').click()")
         pg.wait_for_function(f"/^(Imported|Not imported)/.test({last_card}.textContent)", timeout=30000)
         iid = max(i["id"] for i in api("profiles/1/imports")[1]["imports"])
-        pg.goto(base + "/settings.html?profile=1#labs")
+        pg.goto(base + "/sharing.html?profile=1#labs")
         pg.wait_for_selector("#labmatchesBody [data-labmatch]", timeout=15000)
         kept = rows()
         order = pg.evaluate("[...document.querySelectorAll('#sec-names, #labmatches, #sec-ranges')].map(e => e.id)")
         check("Lab name matches (#1097) sits between Names and Ranges in Labs and ranges, as the group lists it",
               order == ["sec-names", "labmatches", "sec-ranges"], order)
         check("Lab name matches (#1097): Keep separate, chosen at a review (its suggestion emptied), is saved like a match and listed in "
-              "This person → Labs and ranges as kept as its own test, where from, when and by whom, with its import and result counted",
+              "Profile → Labs and ranges as kept as its own test, where from, when and by whom, with its import and result counted",
               review and review[0] == to["name"] and review[1].startswith("Suggested") and any(r[0].startswith(name) and r[0].endswith("kept as its own test")
               and "by demo" in r[1] and "1 import · 1 result" in r[1] and r[2] == "Change…|Remove" for r in kept), [review, kept])
         # Add a match, through the picker: its saved result moved, with an Undo
@@ -1839,7 +1921,7 @@ def png_square(size=24, rgb=(200, 60, 80)):
 
 
 def insurance_check(browser, base, cookies, check):
-    """Settings → This person → Insurance cards (#1137), as an owner whose sign-in cookies are given, on profile 1: a plan
+    """The profile's page → Insurance cards (#1137), as an owner whose sign-in cookies are given, on profile 1: a plan
     added through its dialog (focus on its name, Escape back on Add) with its photos (#1168): a fixture photo's card found,
     its corners moved by keyboard, cropped and shown as it will be saved; Read the card's and the records' suggestions,
     filled in only once used; the card at the desk, full screen; a share link without Insurance cards shows nothing about
@@ -1856,7 +1938,7 @@ def insurance_check(browser, base, cookies, check):
     msg = lambda: pg.evaluate("document.getElementById('insuranceMsg').textContent")  # noqa: E731
     member, links = "FICT-1137-MEMBER", []
     try:
-        pg.goto(base + "/settings.html?profile=1#insurance")
+        pg.goto(base + "/sharing.html?profile=1#insurance")
         pg.wait_for_selector("#insuranceBody > *", timeout=15000)
         shown = pg.evaluate("[...document.querySelectorAll('main.sets > *, #sections > *')].filter(e => e.checkVisibility()).map(e => e.id).filter(Boolean)")
         pg.focus("#insAdd")
@@ -1866,7 +1948,7 @@ def insurance_check(browser, base, cookies, check):
         pg.keyboard.press("Escape")
         pg.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=10000)
         back = pg.evaluate("document.activeElement.id")
-        check("Insurance cards: its own group in This person, the card alone there; Add a plan… opens its dialog with focus on the "
+        check("Insurance cards: its own group in the profile's page's About (#1166), the card alone there; Add a plan… opens its dialog with focus on the "
               "plan's name, and Escape closes it with focus back on Add (#1137)",
               "insurance" in shown and "labmatches" not in shown and first and back == "insAdd", [shown, first, back])
         # (#1168) a plan added with its photos: the card found in a photo, straightened and cropped, its corners moved by
@@ -2109,7 +2191,7 @@ HOLD1165 = """e => { const r = e.getBoundingClientRect(), a = document.activeEle
 
 
 def dashboard_edit_check(browser, base, cookies, check):
-    """Settings → This person → Dashboard by tab (#1165), as an owner whose sign-in cookies are given, on profile 1: a
+    """The profile's page → Dashboard by tab (#1165), as an owner whose sign-in cookies are given, on profile 1: a
     section per tab it changes (Overview, Labs, Body and activity, Costs, then Tabs), each named by its tab with a link
     to it; every lab in the records to tick under Key labs and Labs selected at first, by panel, with its results and
     latest date, a count, narrowed as a name is typed; each change said, with an Undo where it took something out. At
@@ -2139,7 +2221,7 @@ def dashboard_edit_check(browser, base, cookies, check):
     def open_dash(w, hash="dashboard"):
         pg.set_viewport_size({"width": w, "height": 900})
         pg.goto("about:blank")   # (the same address again would only scroll to its hash: drawn afresh)
-        pg.goto(base + "/settings.html?profile=1#" + hash)
+        pg.goto(base + "/sharing.html?profile=1#" + hash)
         pg.wait_for_selector(f"{T} .set-pick label[data-lab]", timeout=15000)
         pg.wait_for_load_state("networkidle")
         pg.wait_for_timeout(300)
@@ -2158,7 +2240,7 @@ def dashboard_edit_check(browser, base, cookies, check):
         return a, b
 
     try:
-        pg.goto(base + "/settings.html?profile=1#dashboard")
+        pg.goto(base + "/sharing.html?profile=1#dashboard")
         secs = (api("profiles/1/settings/sections")[1] or {}).get("sections") or []
         was = {st["key"]: st for sec in secs for st in sec["settings"] if st["key"] in keys}
         data = api("profiles/1/data")[1]
@@ -2271,7 +2353,7 @@ def dashboard_edit_check(browser, base, cookies, check):
             pg.goto(base + "/settings.html?profile=1#" + h)
             pg.wait_for_selector(f"#{sec}", timeout=10000)
             pg.wait_for_timeout(1200)
-            olds[h] = pg.evaluate("id => [document.getElementById('groupTitle').textContent, (r => r.top >= 0 && r.top < innerHeight)(document.getElementById(id).getBoundingClientRect())]", sec)
+            olds[h] = pg.evaluate("id => [location.pathname, document.getElementById('groupTitle').textContent, (r => r.top >= 0 && r.top < innerHeight)(document.getElementById(id).getBoundingClientRect())]", sec)
         pals = {}
         for q in ("workouts", "lab charts", "tax year"):
             pg.keyboard.press("Control+k")
@@ -2280,9 +2362,9 @@ def dashboard_edit_check(browser, base, cookies, check):
             pg.wait_for_timeout(300)
             pals[q] = pg.evaluate("[...document.querySelectorAll('#palList [role=option]')].map(o => o.textContent)")
             pg.keyboard.press("Escape")
-        check("…old addresses open each part (#activity, Workouts' group before, is Body and activity's), and the palette finds them by their words",
-              all(v == ["Dashboard", True] for v in olds.values()) and "Body and activity, Settings › Dashboard" in pals["workouts"]
-              and "Labs, Settings › Dashboard" in pals["lab charts"] and "Costs, Settings › Dashboard" in pals["tax year"], [olds, pals])
+        check("…old addresses (Settings', #1166) open each part on the profile's page (#activity, Workouts' group before, is Body and activity's), and the palette finds them by their words",
+              all(v == ["/sharing.html", "Dashboard", True] for v in olds.values()) and "Body and activity, Profile › Dashboard" in pals["workouts"]
+              and "Labs, Profile › Dashboard" in pals["lab charts"] and "Costs, Profile › Dashboard" in pals["tax year"], [olds, pals])
         # Costs' tax year, chosen here, saved as it's picked
         open_dash(1400)
         month = 5 if pg.input_value("#sec-costs select") == "4" else 4
@@ -2490,7 +2572,7 @@ def legend_marks_apart(page, sel):
 ICON_PLACES_JS = r"""async palette => {
   const out = [], page = location.pathname.split('/').pop() || 'index.html', stem = f => f.replace(/\.html$/, '');
   const ico = e => [...(e?.querySelectorAll('svg.icon') || [])].map(s => [...s.classList].find(c => c.startsWith('i-'))?.slice(2)).find(Boolean) || null;
-  const ID = {doseLink: 'dose', journalBtn: 'journal', theme: 'theme', logout: 'logout', editTabs: 'settings/sec-tabs', editTabsLink: 'settings/sec-tabs',
+  const ID = {doseLink: 'dose', journalBtn: 'journal', theme: 'theme', logout: 'logout', editTabs: 'sharing/sec-tabs', editTabsLink: 'sharing/sec-tabs',
     newProfileLink: 'sharing/newProfile', barSearch: 'search', addMenuBtn: 'add', userMenuBtn: 'you', tabMoreBtn: 'more'};
   const place = (file, hash) => {
     if (file === 'guide.html') return 'guide';
@@ -4155,7 +4237,7 @@ def emergency_card_check(check, browser, base, cookies):
       body: JSON.stringify({card: {}})}).then(r => r.status)"""
     try:
         # ---- About this person: blood type (unless the records have one) and two contacts, the second moved up
-        page.goto(base + "/settings.html?profile=1#about")
+        page.goto(base + "/sharing.html?profile=1#about")
         page.wait_for_selector("#about[data-profile='1'] #aboutContactsHd", timeout=20000)
         js(put, {"bloodType": "", "contacts": []})
         js(card_back)
@@ -4180,12 +4262,15 @@ def emergency_card_check(check, browser, base, cookies):
               and js("document.activeElement?.id") in ("contactDown-0", "contactUp-1", "aboutContactsHd") and not errs,
               [js("document.getElementById('aboutBody').innerText.slice(-400)"), js("document.activeElement?.id"), errs])
 
-        # ---- the profile menu's Emergency card, and the palette's: the editor, nothing on the card, the records suggesting
-        menu_click(page, "#emergencyLink")
+        # ---- the profile's page's Emergency card (#1166: its page from the profile menu, About's group there), and the
+        # palette's: the editor, nothing on the card, the records suggesting
+        menu_click(page, "#sharingLink")
+        page.wait_for_selector("#setNav a[data-group=emergency]", timeout=20000)
+        page.click("#setNav a[data-group=emergency]")
         page.wait_for_selector("#emergency[data-profile='1'] #ecEdit #ecSec-contacts", timeout=20000)
         sugs = js("[...document.querySelectorAll('#ecSec-contacts .ec-sugs li')].map(li => li.textContent)")
         empty = js("document.getElementById('ecPrint').innerText")
-        check("…the profile menu's Emergency card opens its editor: nothing on the card, About's contacts and the records suggested (#1126, #1162)",
+        check("…the profile's page's Emergency card, from the profile menu, opens its editor: nothing on the card, About's contacts and the records suggested (#1126, #1162, #1166)",
               "sharing.html" in page.url and page.url.endswith("#emergency") and "Nothing on the printed card yet." in empty
               and any("Dr Lee: 555-0199" in s for s in sugs) and js("document.querySelectorAll('.ec-sugs li').length") > 2
               and js("document.getElementById('ecQr').checked") is False, [page.url, empty[:300], sugs])
@@ -4708,9 +4793,16 @@ def main():
               "['importer', 'typeIn', 'healthLink', 'mine', 'watch', 'history', 'srcOverview'].filter(id => getComputedStyle(document.getElementById(id)).display !== 'none')") == ["importer"])
         null_cards = "[...document.querySelectorAll('main .card')].filter(c => /\\bnull\\b/.test(c.textContent)).map(c => c.id || c.className)"
         check("no Sources card shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
-        strict.goto(base + "/settings.html")
+        # (#1166) the profile's settings on its own page, yours on Settings
+        strict.goto(base + "/sharing.html?profile=1#dashboard")
         strict.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
-        check("under the CSP: settings.js runs", strict.evaluate("document.querySelectorAll('#sections > section').length") == 13)   # Visit summary (#186); Lab name matches (#1097); Costs' (#1165)
+        check("under the CSP: settings.js runs on the profile's page, with its sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).sort().join()")
+              == "labmatches,sec-costs,sec-health,sec-milestones,sec-names,sec-overview,sec-ranges,sec-summary,sec-tabs,sec-trends")   # Visit summary (#186); Lab name matches (#1097); Costs' (#1165)
+        check("no card of the profile's page shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
+        strict.goto(base + "/settings.html")
+        strict.wait_for_selector("#sec-units .set", timeout=10000)
+        check("under the CSP: settings.js runs on Settings, with your own sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()")
+              == "sec-appearance,sec-dates,sec-units")
         check("no Settings card shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
         check("…and Settings has no Watch and scale any more (#166)", not strict.evaluate("!!document.getElementById('watch')")
               and "Watch and scale" not in strict.evaluate("document.getElementById('setNav').textContent"))
@@ -4725,9 +4817,8 @@ def main():
         for sel in ("#userList table", "#sec-sync .set", "#sourceList", "#dirSources ul", "#outsideBody h3", "#acctLog tbody tr", "#bkStatus .kv"):
             strict.wait_for_selector(sel, state="attached", timeout=10000)
         groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
-        check("under the CSP: Install's scripts run on Settings, its sidebar in three parts, This person, You and Install (#266, #991)", groups ==
-              ["§This person", "Dashboard", "About this person", "Insurance cards", "Labs and ranges", "Milestones", "Rename or delete",   # (insurance cards, #1137; Workouts Dashboard's, #1165)
-               "§You", "Sign-in and security", "This device", "Display",
+        check("under the CSP: Install's scripts run on Settings, its sidebar in two parts, You and Install (#266, #991; This person the profile's page's, #1166)", groups ==
+              ["§You", "Sign-in and security", "This device", "Display",
                "§Install", "General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)",
                "Outside connections", "About"], groups)   # (#1114: Lab name matches, the profile's card alone; #1153: Install in order)
         check("…and your menu offers Settings, opening You, and no Account, Display or Admin (#991)",
@@ -5003,19 +5094,23 @@ def main():
             got = route.fetch()
             j = got.json()
             for sec in j["sections"]:
-                if sec["id"] == "dates":
+                if sec["id"] in ("dates", "overview"):
                     sec["settings"].append(dict(inst991))
             j["sections"].append({"id": "server991", "title": "Server only (browser check)", "help": "", "settings": [dict(inst991, key="test.install991b")]})
             route.fulfill(response=got, json=j)
+        # (#1166) Settings reads yours (settings/user), the profile's page the profile's
+        p991s.route("**/api/settings/user/sections", mixed991)
         p991s.route("**/api/profiles/1/settings/sections", mixed991)
-        p991s.goto(base + "/settings.html?profile=1#display")
-        p991s.wait_for_selector("#sec-dates [data-key]", timeout=20000)
-        p991s.wait_for_timeout(500)
-        shown991s = p991s.evaluate("[!!document.querySelector('[data-key^=\"test.install991\"]'), !!document.getElementById('sec-server991'), "
-                                   "[...document.querySelectorAll('#sec-dates [data-key]')].map(s => s.dataset.key)]")
+        shown991s = []
+        for path, part in (("settings.html?profile=1#display", "#sec-dates"), ("sharing.html?profile=1#dashboard", "#sec-overview")):
+            p991s.goto(base + "/" + path)
+            p991s.wait_for_selector(f"{part} [data-key]", timeout=20000)
+            p991s.wait_for_timeout(500)
+            shown991s.append(p991s.evaluate("p => [!!document.querySelector('[data-key^=\"test.install991\"]'), !!document.getElementById('sec-server991'), "
+                                            "[...document.querySelectorAll(p + ' [data-key]')].map(s => s.dataset.key)]", part))
         ctx991s.close()
-        check("This person's and You's sections leave a server's own settings to Install (#991), one listed among theirs or in a section "
-              "of its own", shown991s[:2] == [False, False] and shown991s[2], shown991s)
+        check("This person's (the profile's page's, #1166) and You's sections leave a server's own settings to Install (#991), one listed among theirs or in a section "
+              "of its own", all(s[:2] == [False, False] and s[2] for s in shown991s), shown991s)
         general_security_check(check, browser, base, strict.context.cookies())   # (#1001) Sign-in rules
         # General's sections (#998), in the page's order
         errs1002 = general_backups_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
@@ -5033,10 +5128,12 @@ def main():
         check("…nor in Accounts and sign-in (#1119)", not errs1119m, errs1119m)
         errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
         check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
+        errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
+        check("…nor on the profile's own page, from its old addresses and the palette (#1166)", not errs1166, errs1166)
         # the Sharing page (#168): its sidebar, each part drawn by its own script
         strict.goto(base + "/sharing.html#summary")   # the visit summary (#48)
-        strict.wait_for_selector("#build:not([hidden]) #sections input", timeout=10000)
-        check("under the CSP: summary.js runs", strict.evaluate("document.querySelectorAll('#sections input:checked').length") == 6)   # #225: measures unticked (family history since #1134)
+        strict.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
+        check("under the CSP: summary.js runs", strict.evaluate("document.querySelectorAll('#sumSections input:checked').length") == 6)   # #225: measures unticked (family history since #1134)
         # #299: the preview's trends draw the kit's one sparkline (chartkit.js, loaded here too), scaled to each result's
         # own range: a trend of fewer than three results no line, only its latest's mark against its band; and this
         # visit's date among the appointments in ink, as the others' (it was the out-of-range red)
@@ -5054,7 +5151,7 @@ def main():
         # (each unit as people write it, util.js unitSaid, as the PDF says it too: #1103)
         sum302 = strict.evaluate("""async () => { const o = await (await fetch('api/profiles/1/summary')).json();
           const s = await (await fetch('api/profiles/1/summary/preview', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
-            body: JSON.stringify({appointment: 0, since: null, labs: [], questions: document.getElementById('questions').value, sections: [...document.querySelectorAll('#sections input:checked')].map(i => i.value)})})).json();
+            body: JSON.stringify({appointment: 0, since: null, labs: [], questions: document.getElementById('questions').value, sections: [...document.querySelectorAll('#sumSections input:checked')].map(i => i.value)})})).json();
           return {charts: s.charts, want: s.trends.filter(r => r.spark.filter(p => p[1] != null).length > 1).map(r => r.label + (r.unit ? ` (${unitSaid(r.unit)})` : '')),
             names: [...document.querySelectorAll('#prevBody .sum-chart > figcaption')].map(f => f.textContent),
             after: (p => p?.matches('.sum-said') ? p.previousElementSibling : p)(document.querySelector('#prevBody .sum-charts')?.previousElementSibling)?.querySelector('table') != null}; }""")   # (under its note, #752)
@@ -5065,14 +5162,15 @@ def main():
               and len(solo302s) == len(sum302["want"]) and solo302_ok(solo302s) and all(c["band"] for c in solo302s), [sum302, solo302s[:3]])
         strict.wait_for_selector("#calendar:not([hidden])", state="attached", timeout=10000)   # in its own group, so not visible
         strict.wait_for_selector("#memberList tbody tr", state="attached", timeout=10000)
-        strict.click("#shrNav a[data-group=activity]")   # drawn when its group is opened
+        strict.click("#setNav a[data-group=activity]")   # drawn when its group is opened
         strict.wait_for_selector("#actBody .activity tbody tr", timeout=10000)
-        groups = strict.evaluate("[...document.querySelectorAll('#shrNav a')].map(a => a.textContent)")
-        check("under the CSP: the Sharing page's scripts run, with a sidebar of its groups, under no label repeating the page's title, and nothing of "
-              "the profile itself (About this person, #267, renaming and deleting it, #402, are on Settings; New profile is the profile menu's)", groups ==
-              ["People", "Share links", "Calendar feed", "Visit summary", "Emergency card", "Export everything", "Activity"]   # (the emergency card, #1126)
-              and strict.evaluate("!document.querySelector('#shrNav .set-nav-part, #profileCard, #newProfile, #profNew')"), groups)
-        check("no Sharing card shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
+        groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
+        check("under the CSP: the profile's page's scripts run (#1166; the Sharing page's before), with a sidebar of its groups in three parts, "
+              "About, Dashboard and labs, and Sharing (New profile is the profile menu's)", groups ==
+              ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs", "Dashboard", "Labs and ranges",
+               "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]   # (the emergency card, #1126)
+              and strict.evaluate("!document.querySelector('#newProfile, #profNew')"), groups)
+        check("no card of the profile's page shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
         # ---- one sidebar (#266): the five pages' sidebars are one component (sidebar.js): a search box, the groups under
         # their labels, the group's title as the h1 and the tab's, a card's own title only beside another card of the
         # group (said, not shown, when it's alone), in a 1280 px shell
@@ -5083,18 +5181,19 @@ def main():
                     cur: cur && cur.textContent, title: document.title, parts: parts.length, shell: getComputedStyle(n.parentElement).maxWidth,
                     titles: cards.map(h => h.getBoundingClientRect().width > 2 && h.matches(':not(.vh)'))}; }"""
         side_bad = []
-        for path, find, labels, alone in (("sources.html?profile=1#portals", "srcFind", 3, True), ("sharing.html?profile=1#links", "shrFind", 0, True),
-                                          ("settings.html?profile=1#display", "setFind", 3, False), ("settings.html?profile=1#security", "setFind", 3, False),
-                                          ("settings.html?profile=1#connected", "setFind", 3, False), ("settings.html?profile=1#install-about", "setFind", 3, True)):
+        for path, find, labels, alone in (("sources.html?profile=1#portals", "srcFind", 3, True), ("sharing.html?profile=1#links", "setFind", 3, True),
+                                          ("sharing.html?profile=1#dashboard", "setFind", 3, False),   # (#1166: the profile's page, About, Dashboard and labs, Sharing)
+                                          ("settings.html?profile=1#display", "setFind", 2, False), ("settings.html?profile=1#security", "setFind", 2, False),
+                                          ("settings.html?profile=1#connected", "setFind", 2, False), ("settings.html?profile=1#install-about", "setFind", 2, True)):
             strict.goto(base + "/" + path)
             strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
             strict.wait_for_timeout(600)
             v = strict.evaluate(side_js)
-            page_name = path.split(".")[0].capitalize()
-            if not (v["find"] == find and v["ph"] == f"Find in {page_name}" and v["labels"] == labels and v["h1"] == v["cur"] and v["title"] == f"{page_name}: {v['cur']} · Sanguity" and v["shell"] == "1280px"
+            page_name, find_in = {"sources": ("Sources", "Sources"), "sharing": ("Profile", "this profile"), "settings": ("Settings", "Settings")}[path.split(".")[0]]
+            if not (v["find"] == find and v["ph"] == f"Find in {find_in}" and v["labels"] == labels and v["h1"] == v["cur"] and v["title"] == f"{page_name}: {v['cur']} · Sanguity" and v["shell"] == "1280px"
                     and v["titles"] and (v["titles"] == [False] if alone else all(v["titles"]) and len(v["titles"]) > 1)):
                 side_bad.append((path, v))
-        check("one sidebar (#266): Sources, Sharing and Settings (its You and Install too, #991) each have its search box (named “Find in …” on each, #403), group labels and the group's title as the h1, "
+        check("one sidebar (#266): Sources, the profile's page (#1166) and Settings (its You and Install too, #991) each have its search box (named “Find in …” on each, #403), group labels and the group's title as the h1, "
               "a card's title only beside another card, in a 1280 px shell", not side_bad, side_bad)
         # #409: in no group of any of them does a card's title shown say again what the h1 says; a card alone in its
         # group has its Reset to defaults beside the h1 (Milestones), none in the card; Workouts' card is named by its tab,
@@ -5110,7 +5209,7 @@ def main():
             strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
             strict.wait_for_timeout(1500)   # (each page's cards drawn: Phone and watch's, Settings' sections)
             repeats[path] = strict.evaluate(repeats_js)
-        check("no card's title shown repeats its group's h1, on any group of Sources, Sharing or Settings (with You and Install, #991) (#409: Phone and watch's)",
+        check("no card's title shown repeats its group's h1, on any group of Sources, the profile's page or Settings (with You and Install, #991) (#409: Phone and watch's)",
               not any(repeats.values()) and strict.evaluate("document.title") != "", repeats)
         # #550: the sidebar, sticky, within the window when that's short (it scrolls in itself), and the toasts, with no
         # bar, in the content's column, never over it: each of its links, tabbed to with three toasts showing, in view
@@ -5158,7 +5257,7 @@ def main():
                         whole550[f"{path.split('.')[0]} {w}x{h}"] = v
             # #570: refitted as each comes and goes, toasts of mixed heights: a fourth the oldest's height kept the
             # stack's height for the three before it, the newest two cut
-            for path in ("settings.html?profile=1", "settings.html?profile=1#accounts", "settings.html?profile=1#security"):
+            for path in ("sharing.html?profile=1#dashboard", "settings.html?profile=1#accounts", "settings.html?profile=1#security"):   # (#1166: the profile's settings on its page)
                 for w, h in ((900, 500), (844, 390)):
                     strict.set_viewport_size({"width": w, "height": h})
                     strict.goto(base + "/" + path)
@@ -5176,11 +5275,11 @@ def main():
                     strict.evaluate("document.querySelectorAll('#sgToasts .sg-toast').forEach(t => t.sgGone())")
         finally:
             strict.set_viewport_size({"width": 1400, "height": 900})
-        check("the sidebar of Settings (on This person's and Install's groups), Sharing and Sources at 844×390, 1100×600 and 900×500, three toasts showing: each link "
+        check("the sidebar of Settings (on You's and Install's groups), the profile's page and Sources at 844×390, 1100×600 and 900×500, three toasts showing: each link "
               "tabbed to in view and not more than 10% under a toast (#550: they sat over the sidebar, which ran off a short window)", side550 == {}, side550)
         check("…and the toasts' stack at 320×640, 568×320 and 844×390 shows each toast whole or not at all, never one cut to its Undo (#550)",
               whole550 == {}, whole550)
-        check("…and toasts of mixed heights, four or five added on Settings (This person's, Install's and You's groups) at 900×500 and 844×390: none shows only part of itself (#570)",
+        check("…and toasts of mixed heights, four or five added on Settings (You's and Install's groups) and the profile's page at 900×500 and 844×390: none shows only part of itself (#570)",
               mixed570 == {}, mixed570)
         # ---- #286 one setting row: in every group of Settings, Sharing, Account and Admin with something to set, each
         # setting is a row, its name and help on the left (about 38%) and its control on the right at 1400 px (a .wide
@@ -5191,8 +5290,8 @@ def main():
               c = r.querySelector(':scope > .set-row-ctl').getBoundingClientRect();
               return [Math.round(l.width / b.width * 100), l.right <= c.left, c.top >= l.bottom - 1, r.matches('.wide')]; }); }
           return out; }"""
-        rows286, want286 = {}, {"settings": ["dashboard", "about", "labs", "milestones", "profile", "security", "device", "display", "accounts", "backups", "logs", "connected"],
-                                "sharing": ["people", "calendar", "summary", "export"]}   # (Account's and Admin's in Settings, #991; Workouts' rows Dashboard's, #1165)
+        rows286, want286 = {}, {"settings": ["security", "device", "display", "accounts", "backups", "logs", "connected"],
+                                "sharing": ["about", "milestones", "profile", "dashboard", "labs", "people", "calendar", "summary", "export"]}   # (Account's and Admin's in Settings, #991; Workouts' rows Dashboard's, #1165; This person's the profile's page's, #1166)
         for w in (1400, 375):
             strict.set_viewport_size({"width": w, "height": 900})
             for name in want286:
@@ -5255,7 +5354,7 @@ def main():
             strict.wait_for_timeout(1200)
             empty494[sel] = strict.evaluate("""sel => { const c = document.querySelector(sel); return c && [c.querySelector(':scope > .empty-state')?.textContent || null,
                 !!c.querySelector('table'), [...c.children].some(x => x.matches('p.muted, p.hint'))]; }""", sel)
-        strict.goto(base + "/settings.html?profile=1#milestones")
+        strict.goto(base + "/sharing.html?profile=1#milestones")
         strict.wait_for_selector("#sec-milestones .set-hd", state="attached", timeout=10000)
         empty494["milestones, result sources"] = strict.evaluate("""() => [milestonesEditor([], () => {}, false), namesEditor({}, () => {}, false, {key: 'sources'})].map(e => {
             document.querySelector('main').append(e.node);
@@ -5301,7 +5400,7 @@ def main():
         keep494 = strict.evaluate("""(() => { const r = [...document.querySelectorAll('#bkSchedule .set-row')].find(x => x.textContent.includes('How many to keep')), h = r.querySelector('.set-row-lbl .hint');
             return [Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), r.querySelector('.set-row-name .info > button')?.getAttribute('aria-label')]; })()""")
         check("…help kept to a line (#494): Backups → How many to keep says one line, the rest behind its ⓘ beside its name", keep494 == [1, "About keeping backups"], keep494)
-        strict.goto(base + "/settings.html?profile=1#milestones")
+        strict.goto(base + "/sharing.html?profile=1#milestones")
         strict.wait_for_selector("#sec-milestones .set-hd", state="attached", timeout=10000)
         strict.wait_for_timeout(600)
         lone = strict.evaluate("""(() => { const r = document.getElementById('setReset'), h = document.getElementById('groupTitle').getBoundingClientRect(), b = r.getBoundingClientRect();
@@ -5534,7 +5633,7 @@ def main():
               "(its details, below)" in on_meds and "(its details, on the Medications tab)" in on_ov and "(the Medications tab)" in " ".join(feed.split()) and "Timeline →" not in feed,
               [on_meds[:120], on_ov[:120], feed])
         # (#447) a section's help moved behind its ⓘ is still found by the sidebar's search: Units', from another group
-        strict.goto(base + "/settings.html?profile=1#dashboard")
+        strict.goto(base + "/sharing.html?profile=1#dashboard")
         strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
         strict.wait_for_timeout(600)
         strict.fill("#setFind", "Only exact conversions")
@@ -5548,7 +5647,7 @@ def main():
         strict.goto(base + "/sharing.html?profile=1#links")
         strict.wait_for_selector("#links .share-links > p.hint", timeout=10000)
         links_lead = strict.evaluate("document.querySelector('#links .share-links > p.hint').textContent")
-        strict.click("#shrNav a[data-group=export]")
+        strict.click("#setNav a[data-group=export]")
         export_lead = strict.evaluate("document.querySelector('#export > p.hint').textContent")
         check("…while what a person needs to decide stays in the leads: a share link's reach, an export's privacy", "Whoever has the link can open it" in links_lead
               and "as private as the records" in export_lead, (links_lead, export_lead))
@@ -5586,9 +5685,9 @@ def main():
           return {hidden, shown, ok: hidden[1] <= 0 && shown[0] >= 0 && shown[2] >= 0 && shown[1] <= innerHeight && shown[3] <= innerWidth}; }"""
         skips, titles, skip1036 = {}, {}, {}
         for path, ready, title, width in (("", "#view-overview .card", None, 1400), ("sources.html?profile=1", "#srcList h3", "Sources: Overview", 375),
-                                          ("settings.html?profile=1", "#sec-overview .set-labs li", "Settings: Dashboard", 1400),
-                                          ("sharing.html?profile=1", "#memberList tbody tr", "Sharing: People", 375),
+                                          ("sharing.html?profile=1#people", "#memberList tbody tr", "Profile: People", 375),
                                           ("settings.html?profile=1#security", "#setNav a", "Settings: Sign-in and security", 1400),   # Account's and Admin's (#991)
+                                          ("sharing.html?profile=1#dashboard", "#sec-overview .set-labs li", "Profile: Dashboard", 1400),   # (#1166: Settings' before)
                                           ("guide.html?profile=1#name", "#step-name:not([hidden])", "Getting started: Whose records", 375),
                                           # (after another page: from Sign-in and security it'd be the same page, only its # changed)
                                           ("settings.html?profile=1#accounts", "#userList table", "Settings: Accounts and sign-in", 375)):   # #199 (a named profile opens at its first step not done, #290: this one asked for)
@@ -5625,13 +5724,13 @@ def main():
             shadows[theme] = [hidden, strict.evaluate(skip_look)]
         check("…hidden, it casts no shadow on the page's top-left, and focused it has one, in light and dark (#247)",
               all(h[1] == "none" and h[2] <= 0 and not h[0] and f[0] and f[1] != "none" for h, f in shadows.values()), shadows)
-        check("…and the browser tab's title names what's shown: “Labs · My records · Sanguity”, “Settings: Dashboard · Sanguity”",
+        check("…and the browser tab's title names what's shown: “Labs · My records · Sanguity”, “Profile: Dashboard · Sanguity”",
               all(a == b for a, b in titles.values()), titles)
         check("…every page has the one shared status line: role=status, and role=alert for errors", strict.evaluate(
               "[...document.querySelectorAll('.sg-live')].map(x => [x.id, x.getAttribute('role')])") == [["sgStatus", "status"], ["sgAlert", "alert"]])
         group_said = {}
-        for path, ready, link, want in (("sharing.html?profile=1", "#memberList tbody tr", "#shrNav a[data-group=links]", "Sharing: Share links"),
-                                        ("settings.html?profile=1", "#sec-overview .set-labs li", "#setNav a[data-group=display]", "Settings: Display")):
+        for path, ready, link, want in (("sharing.html?profile=1", "#memberList tbody tr", "#setNav a[data-group=links]", "Profile: Share links"),
+                                        ("settings.html?profile=1", "#sec-units .set", "#setNav a[data-group=display]", "Settings: Display")):
             strict.goto(base + "/" + path)
             strict.wait_for_selector(ready, state="attached", timeout=10000)
             strict.wait_for_timeout(200)
@@ -6643,7 +6742,7 @@ def main():
         sl_until(strict, "[...document.querySelectorAll('#actBody .activity tbody tr')].some(r => r.textContent.includes('opened the share link “Dr. Fictional”'))")
         row = strict.evaluate("[...document.querySelectorAll('#actBody .activity tbody tr')].find(r => r.textContent.includes('opened the share link')).textContent")
         check("share links: the view is in the profile's activity, as the share link", "share link" in row and share_url.split("#")[1] not in row, row)
-        strict.click("#shrNav a[data-group=links]")
+        strict.click("#setNav a[data-group=links]")
         strict.wait_for_selector("#links .share-links button:has-text('Revoke')", timeout=10000)
         mine.locator(".share-links button", has_text="Revoke").first.click()
         answer_ask(strict)
@@ -10037,7 +10136,7 @@ def main():
             zn = js("""(() => { const c = document.getElementById('h-zones'); return c && {text: c.innerText, link: c.querySelector('.zones-need a')?.getAttribute('href'),
                 svg: !!c.querySelector('svg'), seg: !!c.querySelector('.view-seg'), basis: WATCH.hrZones, hr: WATCH.exercise.filter(x => x.hr).map(x => x.hr)}; })()""")
             check("heart rate zones (#197): without a birth date or a measured maximum, no zones: the card says how to add one, linking to About this person",
-                  zn and "need a birth date or a measured maximum heart rate" in zn["text"] and zn["link"] == "settings.html?profile=1#about" and not zn["svg"] and not zn["seg"]
+                  zn and "need a birth date or a measured maximum heart rate" in zn["text"] and zn["link"] == "sharing.html?profile=1#about" and not zn["svg"] and not zn["seg"]
                   and zn["basis"] == {"basis": None, "maxHr": None, "workouts": True} and len(zn["hr"]) == 4 and not any("zones" in h or "hist" in h for h in zn["hr"]),
                   zn and {k: zn[k] for k in ("link", "svg", "basis")})
             js("openEvent(EV.find(e => e.k === 'exercise' && e.ts === zParse('2026-09-08T11:00:00+00:00')))")
@@ -10095,7 +10194,7 @@ def main():
                   "Average 128 bpm (zone 2) · highest 158 bpm (zone 4)" in dz and "only its average and highest" in dz and not js("!!document.querySelector('#dbody .zones-tbl')"), dz[-300:])
             js("closeDrawer()")
             # a measured maximum, typed in About this person
-            page.goto(base + "/settings.html?profile=1#about")
+            page.goto(base + "/sharing.html?profile=1#about")
             page.wait_for_selector("#about[data-profile='1'] #aboutMaxHr", timeout=10000)
             # #544: the bar wrapped by its error (a maximum out of range) and three toasts over the page: tabbed through
             # at 1400, 768, 375, 320, 844×390 and 568×320, nothing that takes focus more than 10% under the bar or a toast
@@ -10176,7 +10275,7 @@ def main():
             none = page.inner_text("#h-body .bmi") if page.locator("#h-body .bmi").count() else ""
             check("BMI (#195): with no height, the weight card says a height in About this person gives each weight's BMI, in one line with no "
                   "heading over it (#298), and there's no BMI tile",
-                  "BMI: with a height under About this person" in none and not js("document.querySelector('#h-body .bmi h4')") and js("document.querySelector('#h-body .bmi a').getAttribute('href')") == "settings.html?profile=1#about"
+                  "BMI: with a height under About this person" in none and not js("document.querySelector('#h-body .bmi h4')") and js("document.querySelector('#h-body .bmi a').getAttribute('href')") == "sharing.html?profile=1#about"
                   and "BMI" not in js("[...document.querySelectorAll('#view-health .tile .lbl')].map(l => l.textContent)"), none)
             st195 = [api195("POST", "profiles/1/person/heights", {"date": "2019-01-10", "unit": "cm", "cm": 178}),
                      api195("POST", "profiles/1/person/heights", {"date": "2026-03-02", "unit": "ftin", "ft": 5, "inches": 9.9})]
@@ -11120,9 +11219,9 @@ def main():
                   and z589 is not None and "activity.json" in z589.namelist() and "activity.json" in z589.read("README.txt").decode(),
                   [about589[:300], z589 and z589.namelist()[:8]])
             page.goto(base + "/sharing.html?profile=1#summary")
-            page.wait_for_selector("#sections input[value=cycle]", state="attached", timeout=10000)
+            page.wait_for_selector("#sumSections input[value=cycle]", state="attached", timeout=10000)
             check("…the visit summary offers it too, unticked each time while the other sections are ticked",
-                  js("!document.querySelector('#sections input[value=cycle]').checked && [...document.querySelectorAll('#sections input')].filter(i => i.value !== 'cycle' && !OPTS.sections.find(x => x.id === i.value).off).every(i => i.checked)"))   # #225: measures unticked too
+                  js("!document.querySelector('#sumSections input[value=cycle]').checked && [...document.querySelectorAll('#sumSections input')].filter(i => i.value !== 'cycle' && !OPTS.sections.find(x => x.id === i.value).off).every(i => i.checked)"))   # #225: measures unticked too
             page.goto(base + "/sources.html?profile=1#phone")
             page.wait_for_selector("#cycleDelete", timeout=10000)
             # #495: deleting it can't be undone, so it's in the danger zone, as deleting a profile is: it says what goes and
@@ -13186,11 +13285,11 @@ def main():
                 # the visit summary: "Medication log", unticked until chosen
                 page.goto(base + "/sharing.html?profile=1#summary")
                 page.wait_for_function("OPTS && OPTS.profile.id === 1 && !document.getElementById('build').hidden", timeout=10000)
-                check("visit summary: the medication log offered unticked", page.locator("#sections input[value=medlog]").count() == 1
-                      and not page.is_checked("#sections input[value=medlog]"))
+                check("visit summary: the medication log offered unticked", page.locator("#sumSections input[value=medlog]").count() == 1
+                      and not page.is_checked("#sumSections input[value=medlog]"))
                 js("document.getElementById('since').selectedIndex = document.getElementById('since').options.length - 1")
-                for k in js("[...document.querySelectorAll('#sections input')].map(i => i.value)"):
-                    (page.check if k == "medlog" else page.uncheck)(f"#sections input[value={k}]")
+                for k in js("[...document.querySelectorAll('#sumSections input')].map(i => i.value)"):
+                    (page.check if k == "medlog" else page.uncheck)(f"#sumSections input[value={k}]")
                 page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)   # drawn as the choices change (#288)
                 try:   # (drawn again for the last choice: on a busy runner its first heading is still the one before)
                     page.wait_for_function("document.querySelector('#preview h3')?.textContent.startsWith('Medication log')", timeout=10000)
@@ -14654,7 +14753,7 @@ def main():
             check("the saved-views bar, with its form open, fits 375 px",
                   js("document.documentElement.scrollWidth <= 375 && document.getElementById('series').scrollWidth <= document.getElementById('series').clientWidth"),
                   js("[document.documentElement.scrollWidth, document.getElementById('series').scrollWidth]"))
-            page.goto(base + "/settings.html?profile=1#sec-trends")
+            page.goto(base + "/sharing.html?profile=1#sec-trends")
             page.wait_for_selector("[data-key='trends.views'] .set-view", timeout=10000)
             check("Settings lists the saved views, the default one ticked",
                   js("[...document.querySelectorAll(\"[data-key='trends.views'] .set-view\")].map(v => [v.querySelector('[data-k=name]').value, v.querySelector('[data-k=default]').checked])")
@@ -17280,7 +17379,7 @@ def main():
             big797 = lambda k: "" if k == 1 else ":root{" + ";".join(f"--fs-{n}:{v * k:.2f}px" for n, v in enumerate((11.5, 12.5, 14, 15.5, 18, 22, 28), 1)) + f"}} html{{font-size:{int(k * 100)}%}}"
             c797, bad797, seen797 = browser.new_context(storage_state=page.context.storage_state(), bypass_csp=True), {}, 0
             p797 = c797.new_page()
-            for path, sizes, then, drawn in (("settings.html?profile=1#milestones", ((900, 800, 1.5), (900, 800, 2), (844, 390, 1.5), (1400, 900, 1)), None, "#sec-milestones .set-hd"),
+            for path, sizes, then, drawn in (("sharing.html?profile=1#milestones", ((900, 800, 1.5), (900, 800, 2), (844, 390, 1.5), (1400, 900, 1)), None, "#sec-milestones .set-hd"),
                                              ("?profile=1#labs", ((360, 800, 2), (412, 860, 2)), "#periodPill", "#presets button"),
                                              ("sources.html?profile=1#manual", ((320, 640, 1.3), (360, 800, 1.5), (412, 860, 2), (360, 800, 2), (900, 800, 1), (1400, 900, 1)), None, ".man-row input[type=date]")):
                 for w, h, k in sizes:
@@ -17439,7 +17538,7 @@ def main():
                 c785 = browser.new_context(viewport={"width": sizes785[0][0], "height": sizes785[0][1]}, bypass_csp=True, has_touch=touch785, is_mobile=touch785)
                 c785.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
                 p785 = c785.new_page()
-                for path785 in ("?profile=1#health", "settings.html?profile=1", "sources.html?profile=1", "sharing.html?profile=1",
+                for path785 in ("?profile=1#health", "sharing.html?profile=1#dashboard", "sources.html?profile=1", "sharing.html?profile=1",   # (#1166: the profile's settings on its page)
                                 "settings.html?profile=1#security", "settings.html?profile=1#accounts"):   # (Account's and Admin's, #991)
                     p785.goto(base + "/" + path785)
                     p785.wait_for_function("(n => !!n && !document.getElementById('profilePick').hidden)(document.querySelector('#profileMenuBtn .profile-name'))", timeout=20000)
@@ -17468,8 +17567,9 @@ def main():
               return doc <= vw ? null : [doc, wide.filter(e => !wide.some(p => p !== e && p.contains(e))).slice(0, 4).map(e => `${e.tagName.toLowerCase()}.${e.className} “${e.textContent.trim().slice(0, 24)}” to ${Math.round(r(e).right)}`)]; }"""
             PAGES1012 = [("?profile=1", ["overview", "health", "medications", "timeline", "timeline-journal", "labs", "labs-heatmap", "labs-compare", "costs", "costs-claims", "costs-paid"]),
                          ("sources.html?profile=1", ["overview", "portals", "phone", "upload", "manual", "link", "history"]),
-                         ("sharing.html?profile=1", ["people", "links", "calendar", "summary", "export", "activity"]),
-                         ("settings.html?profile=1", ["dashboard", "about", "labs", "milestones", "activity", "profile", "display", "more"]),
+                         ("sharing.html?profile=1", ["about", "insurance", "emergency", "milestones", "profile", "dashboard", "labs",   # (#1166: Settings' This person's too)
+                                                     "people", "links", "calendar", "summary", "export", "activity"]),
+                         ("settings.html?profile=1", ["display", "more"]),
                          ("account.html", ["security", "device"]), ("admin.html", ["accounts", "general", "backups", "logs", "connected", "outside", "install-about"]),   # (Install's groups, #1153)
                          ("guide.html?profile=1", [""]), ("summary.html?profile=1", [""]), ("providers.html?profile=1", [""]), ("import.html?profile=1", [""]),
                          ("setup.html", [""]), ("connect.html?profile=1", [""])]
@@ -17494,8 +17594,8 @@ def main():
                     p1012.evaluate("() => { document.adoptedStyleSheets = []; }")
                 c1012.close()
             check("At 320 px with text at 150% and 200% (#1012, #622, 1.4.10): every page no wider than the screen, every records tab and view and every "
-                  "group of Sources, Sharing, Settings, Account and Admin, the guide and the other pages (the Overview's appointments and Costs' groups ran "
-                  "past it, and the tab bar's More with them; #1163: Costs' three views)", n1012 == 94 and not bad1012, [n1012, bad1012])
+                  "group of Sources, the profile's page (#1166), Settings, Account and Admin, the guide and the other pages (the Overview's appointments and Costs' groups ran "
+                  "past it, and the tab bar's More with them; #1163: Costs' three views)", n1012 == 96 and not bad1012, [n1012, bad1012])
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
@@ -19803,7 +19903,7 @@ def main():
                 a432.fill("#p", PW)
                 a432.click("#b")
                 a432.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.id === 1", timeout=20000)
-                b432.goto(base + "/settings.html?profile=1#sec-names")
+                b432.goto(base + "/sharing.html?profile=1#sec-names")
                 b432.wait_for_selector("[data-key=labNicknames] button:text-is('Add a row')", timeout=10000)
             in432()
             b432.click("[data-key=labNicknames] button:text-is('Add a row')")
@@ -19849,12 +19949,12 @@ def main():
             a432.wait_for_url("**/login.html", timeout=10000)
             ctx432.close()
             check("…and online, Log out asks the other open tabs too, naming the pages with changes not saved (#432); Stay leaves all three as they were, signed in",
-                  asked432 == ["Log out with changes not saved?", "Changes not saved in Settings and Sources (other tabs) will be lost. Stay to save them first."]
-                  and stay432 == [["/", "/settings.html", "/sources.html"], "Typed, not saved", "Hemoglobin", 200, "userMenuBtn"], [asked432, stay432])
+                  asked432 == ["Log out with changes not saved?", "Changes not saved in Profile and Sources (other tabs) will be lost. Stay to save them first."]
+                  and stay432 == [["/", "/sharing.html", "/sources.html"], "Typed, not saved", "Hemoglobin", 200, "userMenuBtn"], [asked432, stay432])
             check("…Log out then ends the sign-in on the server and sends the other tabs to the sign-in page; with nothing unsaved elsewhere, nothing more is asked (#432)",
                   out432 == [["/login.html"] * 3, 401] and plain432 == [["/login.html"] * 2, False, 401], [out432, plain432])
             check("…and a tab busy for a moment as it's asked still answers, named among the pages with changes not saved (#436)",
-                  busy436[1].startswith("Changes not saved in Settings (another tab)"), busy436)
+                  busy436[1].startswith("Changes not saved in Profile (another tab)"), busy436)
             # #391: Add's items only change the section on Sources (#388); the one shown comes from the top of the page, with
             # its name said and in the tab's title, as the sidebar shows one
             page.set_viewport_size({"width": 375, "height": 760})
@@ -20504,7 +20604,7 @@ def main():
             sent = js("""api('profiles/2/manual', {method: 'POST', body: JSON.stringify({rows: [], save: true,
                            items: [{kind: 'height', date: '2026-11-02', height: '5 ft 7 in', height_unit: 'in'}]})}).then(r => r.status)""")
             check("…a height isn't among the kinds typed in, and one sent there goes into About this person's history", no_height and sent == 200, [no_height, sent])
-            page.goto(base + "/settings.html?profile=2#about")
+            page.goto(base + "/sharing.html?profile=2#about")
             page.wait_for_selector("#about .about-heights", timeout=10000)
             check("…and is there, as typed", "5 ft 7 in" in page.inner_text("#about .about-heights"), page.inner_text("#about .about-heights")[:200])
             page.set_viewport_size({"width": 375, "height": 800})
@@ -21110,24 +21210,21 @@ def main():
             check("the header links to Settings for this profile, from your menu, opening its You part (#991)",
                   js("document.getElementById('settingsLink').getAttribute('href')") == "settings.html?profile=1#you")
             menu_click(page, "#settingsLink")
-            page.wait_for_selector("#sec-overview .set-labs li", state="attached", timeout=10000)
+            page.wait_for_selector("#sec-units .set", state="attached", timeout=10000)
             page.wait_for_function("document.getElementById('groupTitle').textContent === 'Sign-in and security'", timeout=10000)
-            page.click(".set-nav-list a[data-group=dashboard]")
-            page.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
-            check("Settings shows every section", js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)") ==
-                  ["Overview", "Labs", "Names", "Lab name matches", "Body and activity", "Visit summary", "Milestones", "Appearance", "Dates and times", "Units", "Reference ranges",
-                   "Costs", "Tabs"], js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
+            check("Settings shows your own sections alone (#1166: a profile's are on its own page)", js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)") ==
+                  ["Appearance", "Dates and times", "Units"], js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
             check("…but not the server's sync defaults among them: those, with outside connections, are its Install's (#167, #991), and Connected sources isn't a group",
                   js("document.getElementById('sec-sync').parentElement.matches('main') && !!document.getElementById('outside') && !document.querySelector('.set-nav-list a[data-group=sources]')"
                      " && !!document.querySelector('.set-nav-list a[data-group=outside]')"))
             # ---- the Settings sidebar (settings-nav.js) and the top bar's menus (nav.js)
-            check("Settings: a sidebar of groups, one shown at a time (an owner's ending This person with Rename or delete, #402; then You's, #991)",
-                  js("[...document.querySelectorAll('.set-nav-list a')].map(a => a.textContent)")[:9] == ["Dashboard", "About this person", "Insurance cards", "Labs and ranges", "Milestones", "Rename or delete",
-                                                                                                      "Sign-in and security", "This device", "Display"]   # (Workouts Dashboard's, #1165)
-                  and js(display, "sec-overview") != "none" and js(display, "sec-units") == "none", js("[...document.querySelectorAll('.set-nav-list a')].map(a => a.textContent)"))
+            check("Settings: a sidebar of groups, one shown at a time (You's first, #991; nothing of This person, the profile's page's, #1166)",
+                  js("[...document.querySelectorAll('.set-nav-list a')].map(a => a.textContent)")[:3] == ["Sign-in and security", "This device", "Display"]
+                  and not {"dashboard", "about", "insurance", "labs", "milestones", "profile"} & set(js("[...document.querySelectorAll('.set-nav-list a')].map(a => a.dataset.group)"))
+                  and js(display, "password") != "none" and js(display, "sec-units") == "none", js("[...document.querySelectorAll('.set-nav-list a')].map(a => a.textContent)"))
             page.fill("#setFind", "time zone")
             check("…Find in Settings shows the settings that match, from every group",
-                  js(display, "sec-dates") != "none" and js(display, "sec-overview") == "none" and js(display, "sec-units") == "none")
+                  js(display, "sec-dates") != "none" and js(display, "password") == "none" and js(display, "sec-units") == "none")
             # #247: a search that matches nothing said nothing, a blank page; it says so, readable in both themes, with a
             # button that clears it
             page.fill("#setFind", "no such setting zq")
@@ -21146,7 +21243,7 @@ def main():
                   all(v[0] == "Nothing in Settings matches “no such setting zq”." and v[1] == "Clear the search" and v[2] >= 4.5 and v[3] == 0 for v in nones.values()), nones)
             page.click("#setNone button:text-is('Clear the search')")
             check("…which empties the search, back in the box, and shows the group again", js("document.getElementById('setFind').value") == ""
-                  and js("document.activeElement.id") == "setFind" and page.is_hidden("#setNone") and js(display, "sec-overview") != "none")
+                  and js("document.activeElement.id") == "setFind" and page.is_hidden("#setNone") and js(display, "password") != "none")
             # (#403) a search here finding nothing offers to search everywhere: the command palette, with the words typed,
             # which finds what's on another page (Sharing's Who has access; two-factor sign-in, Account's before, is
             # Settings' own since #991); Escape, back on the button
@@ -21166,7 +21263,7 @@ def main():
             page.fill("#setFind", "")
             page.click(".set-nav-list a[data-group=display]")
             check("…a group picked in the sidebar is the one shown, and the address says so",
-                  js(display, "sec-units") != "none" and js(display, "sec-overview") == "none" and js("location.hash") == "#display")
+                  js(display, "sec-units") != "none" and js(display, "password") == "none" and js("location.hash") == "#display")
             page.set_viewport_size({"width": 375, "height": 800})
             settle(200)
             check("…Settings and its sidebar fit 375 px", js("document.documentElement.scrollWidth") <= 375, js("document.documentElement.scrollWidth"))
@@ -21179,19 +21276,32 @@ def main():
             check("…Display says, under its title, that its settings are just for you",
                   js("document.getElementById('groupTitle').textContent") == "Display" and js("document.getElementById('introHint').textContent").startswith("Just for you")
                   and js("getComputedStyle(document.getElementById('intro')).borderTopWidth") == "0px", js("document.getElementById('introHint').textContent"))
-            groups = js("""(() => { const out = {}; for (const a of document.querySelectorAll('.set-nav-list a')) { a.click();
+            groups_js = """(() => { const out = {}; for (const a of document.querySelectorAll('.set-nav-list a')) { a.click();
                 out[a.dataset.group] = [document.getElementById('introHint').textContent.split(/[,:]/)[0],
                   [...new Set([...document.querySelectorAll('#sections > section:not(.grp-off) .set[data-scope]')].map(s => s.dataset.scope))]]; }
-                return out; })()""")
+                return out; })()"""
+            groups = js(groups_js)
             say = {"profile": "This profile", "user": "Just for you", "install": "This server"}
             check("…and every group says whose its settings are, as their scope has it",
-                  groups["dashboard"][0] == "This profile" and groups["display"][0] == "Just for you" and "calendar" not in groups
+                  groups["display"][0] == "Just for you" and "calendar" not in groups and "dashboard" not in groups
                   and all(w in say.values() and len(sc) <= 1 and (not sc or say[sc[0]] == w) for w, sc in groups.values()), groups)
+            # (#1166) This person's groups on the profile's own page, from the profile menu: its settings' groups say they're
+            # this profile's, as Settings did; Sharing's what your role lets you do
+            menu_click(page, "#sharingLink")
+            page.wait_for_selector("#sec-overview .set-labs li", state="attached", timeout=10000)
+            page.wait_for_function("location.pathname.endsWith('/sharing.html') && document.getElementById('groupTitle').textContent === 'About this person'", timeout=10000)
+            check("the profile's page shows the profile's sections (#1166: Settings' This person's before)", js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)") ==
+                  ["Overview", "Labs", "Names", "Lab name matches", "Body and activity", "Visit summary", "Milestones", "Reference ranges", "Costs", "Tabs"],
+                  js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
+            pgroups = js(groups_js)
+            check("…and each of its settings' groups says they're this profile's, as their scope has it, Sharing's what your role lets you do",
+                  all(pgroups[g][0] == "This profile" and set(pgroups[g][1]) <= {"profile"} for g in ("about", "insurance", "milestones", "profile", "dashboard", "labs"))
+                  and pgroups["dashboard"][1] == ["profile"] and all(pgroups[g] == ["You're an owner of My records", []] for g in ("people", "links", "summary", "activity")), pgroups)
+            page.click(".set-nav-list a[data-group=dashboard]")
             saves = js("[...document.querySelectorAll('#sections > section')].map(s => [...s.querySelectorAll('button')].filter(b => b.textContent === 'Save').length)")
             check("…no Save in a section or a setting: one bar for the group (#272), out of sight with nothing changed, and nothing marked unsaved on arrival",
                   set(saves) == {0} and js("document.getElementById('setBar').hidden")
                   and not js("document.querySelector('#sections > [data-dirty], .set-changed')"), saves)
-            page.click(".set-nav-list a[data-group=dashboard]")
             rows = "[...document.querySelectorAll('#sec-overview .set-order li')]"
             check("…on a phone each key lab is one row: its handle, name and a menu, the ↑ ↓ Remove buttons put away",
                   js(f"""{rows}.every(li => {{ const r = li.getBoundingClientRect(), m = li.querySelector('.set-more-btn').getBoundingClientRect(),
@@ -21439,7 +21549,7 @@ def main():
             without_anchor_positioning(nctx)
             npg = nctx.new_page()
             npg.on("pageerror", lambda e: problems.append(f"script error (without anchor positioning): {e}"))
-            npg.goto(base + "/settings.html#dashboard")
+            npg.goto(base + "/sharing.html#dashboard")
             npg.wait_for_selector("#sec-overview .set-order .set-more-btn", state="visible", timeout=10000)
             npg.wait_for_timeout(300)
             na_geo = """b => { const l = b.parentElement.querySelector('[role=menu]'), r = l.getBoundingClientRect(), a = b.getBoundingClientRect();
@@ -21970,13 +22080,13 @@ def main():
             os.replace(os.path.join(bk_dir, stale_name), os.path.join(bk_dir, made[0]))   # up to date again for the checks below
             shutil.rmtree(os.path.join(TMP, rs595[1]))   # (#595) as before, for the checks below
             _config.WATCH_STORE = ""   # (#227) as before, for the checks below
-            page.goto(base + "/settings.html?profile=1")   # back to Settings for the checks below
+            page.goto(base + "/sharing.html?profile=1#dashboard")   # back to the profile's settings for the checks below (#1166: its page's)
             page.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
             first = before[0][0]
             page.click(f"#sec-overview button[aria-label='Move {first} down']")
             page.click("#setBar button:text-is('Save')")
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.startsWith('Saved')", timeout=10000)
-            page.goto(base + "/settings.html?profile=1#sec-names")   # Names (lab nicknames) are under Labs and ranges (#402)
+            page.goto(base + "/sharing.html?profile=1#sec-names")   # Names (lab nicknames) are under Labs and ranges (#402)
             page.wait_for_selector("[data-key=labNicknames] button:text-is('Add a row')", timeout=10000)
             check("Names (the labs' nicknames) are under Labs and ranges, beside the reference ranges, and their address opens them there (#402)",
                   js("[document.querySelector('#setNav a[aria-current=page]').dataset.group, ...[...document.querySelectorAll('#sections > section')]"
@@ -21992,7 +22102,7 @@ def main():
             page.goto(base + "/settings.html?profile=1#calendar")
             page.wait_for_url("**/sharing.html?profile=1#calendar", timeout=10000)
             page.wait_for_selector("#calendar:not([hidden]) #calNew:not([hidden])", timeout=10000)
-            check("Settings' old calendar address opens Sharing → Calendar feed", js("document.querySelector('#shrNav [aria-current=page]').textContent") == "Calendar feed")
+            check("Settings' old calendar address opens Sharing → Calendar feed", js("document.querySelector('#setNav [aria-current=page]').textContent") == "Calendar feed")
             check("calendar feed: minimal details are the default", js("document.querySelector('input[name=calDetails]:checked').value") == "minimal")
             page.click("#calCreate")
             page.wait_for_selector("#calSetup:not([hidden])", timeout=10000)
@@ -22080,7 +22190,7 @@ def main():
             after = js(tiles)
             check("…the Overview tiles follow the new order and name",
                   [t for t, _ in after[:2]] == [before[1][0], first] and after[1][1] == "Renamed in Settings", after[:3])
-            page.goto(base + "/settings.html?profile=1#sec-overview")
+            page.goto(base + "/sharing.html?profile=1#sec-overview")
             page.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
             for sec, group in (("overview", "dashboard"), ("names", "labs")):   # Names: under Labs and ranges (#402)
                 page.click(f".set-nav-list a[data-group={group}]")
@@ -22093,7 +22203,7 @@ def main():
             check("…and Reset to defaults brings them back", js(tiles) == before, js(tiles)[:3])
 
             # ---- #36 key-lab tiles: drag or keyboard-move them, with a live preview, and the Overview follows
-            page.goto(base + "/settings.html?profile=1#sec-overview")
+            page.goto(base + "/sharing.html?profile=1#sec-overview")
             page.wait_for_selector("#sec-overview .set-preview .tile", timeout=10000)
             preview = "[...document.querySelectorAll('#sec-overview .set-preview .tile')].map(t => t.dataset.lab)"
             p0 = js(preview)
@@ -22160,7 +22270,7 @@ def main():
             saved_views = js(api_get, "profiles/1/settings")["trends"]["views"]
             pre_tiles = "[...document.querySelectorAll('#preOut .tile')].map(t => t.dataset.lab)"
             def presets_open():
-                page.goto(base + "/settings.html?profile=1#sec-overview")
+                page.goto(base + "/sharing.html?profile=1#sec-overview")
                 page.wait_for_selector("#presets .pre-offer button", timeout=10000)
                 page.wait_for_load_state("networkidle")
                 settle(200)
@@ -22327,8 +22437,8 @@ def main():
             page.goto(base + "/settings.html?profile=1#sec-summary")   # its old address
             page.wait_for_url("**/sharing.html?profile=1#sumTicked", timeout=10000)
             page.wait_for_selector("#sumTicked:not([hidden]) #sumTickedBoxes input[value=home_bp]:checked", timeout=10000)
-            page.wait_for_selector("#build:not([hidden]) #sections input", timeout=10000)
-            ticks_at = [js("document.querySelector('#shrNav a[aria-current=page]').dataset.group"),
+            page.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
+            ticks_at = [js("document.querySelector('#setNav a[aria-current=page]').dataset.group"),
                         js("[...document.querySelectorAll('#sumTickedBoxes input')].map(i => i.closest('label').textContent.trim())")]
             page.uncheck("#sumTickedBoxes input[value=home_bp]")
             page.wait_for_function("document.getElementById('sumTickedMsg').textContent === 'Saved “Measures ticked at first”.'", timeout=10000)
@@ -22364,7 +22474,7 @@ def main():
                 page.wait_for_selector("#sumTicked:not([hidden]) #sumTickedBoxes input", timeout=10000)
                 tick571[f"{w}x{h}"] = []
                 for v in js("[...document.querySelectorAll('#sumTickedBoxes input:not(:checked)')].map(i => i.value)"):
-                    redrawn571 += js("v => !!document.querySelector(`#sections input[value=\"${v}\"]`)", v)
+                    redrawn571 += js("v => !!document.querySelector(`#sumSections input[value=\"${v}\"]`)", v)
                     js("document.getElementById('sumTickedMsg').textContent = ''")
                     page.focus(f"#sumTick-{v}")
                     page.keyboard.press("Space")
@@ -22596,7 +22706,7 @@ def main():
             page.goto("about:blank")   # (the next address differs only in its #: a page loaded afresh there, with ?profile=1)
             # …and the bar's Discard, pressed for another change while a tick is on its way, leaves the tick as picked:
             # the page and the server agree once it's saved, the other change discarded
-            page.goto(base + "/settings.html?profile=1#dashboard")
+            page.goto(base + "/sharing.html?profile=1#dashboard")
             page.wait_for_selector(tile, timeout=10000)
             js("""() => { const f = window.fetch; window.fetch = (u, o) => o && o.method === 'PUT' && String(u).endsWith('/settings/overview.homeTiles')
                 ? new Promise(r => setTimeout(r, 1500)).then(() => f(u, o)) : f(u, o); }""")
@@ -22726,7 +22836,7 @@ def main():
             ctx957 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # the same session, another tab
             ctx957.add_cookies(page.context.cookies())
             tab957 = ctx957.new_page()
-            tab957.goto(base + "/settings.html?profile=1#sec-trends")
+            tab957.goto(base + "/sharing.html?profile=1#sec-trends")
             tab957.wait_for_selector("[data-key='trends.defaultLabs'] .set-labs button", timeout=20000)
             drop()
             view957 = {"name": "Two tabs (#957)", "labs": labs0[:2], "default": False}
@@ -22845,7 +22955,7 @@ def main():
             own_was = js("localStorage.getItem('ht-theme')")   # (this browser's own choice would keep the page as it is)
             js("localStorage.removeItem('ht-theme')")
             page.goto(base + "/settings.html?profile=1#display")
-            page.wait_for_function("PID === 1 && !!document.querySelector('#sec-appearance input[value=dark]')", timeout=10000)
+            page.wait_for_function("PID === null && !!document.querySelector('#sec-appearance input[value=dark]')", timeout=10000)   # (#1166: Settings is yours, no profile's)
             th_before = my_theme()
             th = [th_before]
             page.locator("#sec-appearance label", has_text="Dark").click()
@@ -22853,8 +22963,8 @@ def main():
             page.wait_for_function(f"{th_msg}.startsWith('Saved')", timeout=10000)
             th.append([my_theme(), js("document.documentElement.dataset.theme"), js("document.getElementById('setBar').hidden")])
             js("document.getElementById('sec-appearance').dataset.was = 1")
-            pick_profile(page, "2")
-            page.wait_for_function("PID === 2 && !!document.querySelector('#sec-appearance:not([data-was]) input[value=dark]')", timeout=10000)
+            pick_profile(page, "2")   # (#1166: Settings, yours alone, isn't drawn again for another profile)
+            page.wait_for_function("document.getElementById('profile').value === '2' && !!document.querySelector('#sec-appearance[data-was] input[value=dark]')", timeout=10000)
             th.append(js("document.querySelector('#sec-appearance input:checked').value"))
             page.click(undo_toast)
             page.wait_for_function(f"{th_msg}.startsWith('Undone')", timeout=10000)
@@ -22866,7 +22976,7 @@ def main():
                   and th[4][2] == (th_before if th_before in ("light", "dark") else None) and th[4][3] == "Undone: “Theme” is as before." and th[4][4] == [], th)
             if own_was:
                 js("t => localStorage.setItem('ht-theme', t)", own_was)
-            page.goto(base + "/settings.html?profile=1#sec-overview")   # (as it was)
+            page.goto(base + "/sharing.html?profile=1#sec-overview")   # (as it was)
             page.wait_for_function("PID === 1 && !!document.querySelector('#sec-summary')", timeout=10000)
             # #362: at 375 px, toasts with an Undo up at the foot of the screen, Tab through all of Settings: nothing that
             # takes focus is wholly under one (the page scrolls it clear, and its foot can scroll up above them)
@@ -22896,7 +23006,7 @@ def main():
             # ---- #40 tabs: hide Costs and move Timeline up; gone from the bar and the arrow keys, a saved view or a
             # link to it opens the first shown tab, and one tab at least stays shown
             js("switchTab('costs')")   # the saved view now names Costs
-            page.goto(base + "/settings.html?profile=1#sec-tabs")
+            page.goto(base + "/sharing.html?profile=1#sec-tabs")
             page.wait_for_selector("#sec-tabs input[data-tab=costs]", timeout=10000)
             page.uncheck("#sec-tabs input[data-tab=costs]")
             for _ in range(2):   # past Medications (#275) and Body and activity
@@ -22939,7 +23049,7 @@ def main():
                 check(f"…a link to #{old} opens Labs as a {view}", js("[state.tab, state.labsView]") == ["labs", view]
                       and js("id => !document.getElementById('view-labs').hidden && !document.getElementById(id).hidden", {"heatmap": "labsHeatmap", "chart": "labsChart", "latest": "labsLatest"}[view]),
                       js("[state.tab, state.labsView]"))
-            page.goto(base + "/settings.html?profile=1#sec-tabs")
+            page.goto(base + "/sharing.html?profile=1#sec-tabs")
             page.wait_for_selector("#sec-tabs input[data-tab=costs]", timeout=10000)
             for t in ("overview", "health", "medications", "labs"):
                 page.uncheck(f"#sec-tabs input[data-tab={t}]")
@@ -22963,7 +23073,7 @@ def main():
             check("…a layout saved with Trends and Lab heatmap shows Labs where the heatmap was, shown as it was",
                   js(shown_tabs) == ["overview", "labs", "health", "medications", "timeline"] and js("CFG.tabs") == {"order": ["overview", "labs", "health", "medications", "timeline", "costs"], "hidden": ["costs"]},
                   [js(shown_tabs), js("CFG.tabs")])
-            page.goto(base + "/settings.html?profile=1#sec-tabs")
+            page.goto(base + "/sharing.html?profile=1#sec-tabs")
             page.wait_for_selector("#sec-tabs input[data-tab=costs]", timeout=10000)
             check("…and Settings lists the six tabs, Labs shown", js("[...document.querySelectorAll('#sec-tabs input[data-tab]')].map(i => [i.dataset.tab, i.checked])")
                   == [["overview", True], ["labs", True], ["health", True], ["medications", True], ["timeline", True], ["costs", False]],
@@ -23028,7 +23138,7 @@ def main():
             page.wait_for_function("state.tab === 'health'", timeout=5000)
             settle(150)
             check("…More by keyboard: Enter opens it on its first tab, End reaches Edit tabs… (Settings → Tabs, for this profile), and Enter on a tab opens it, "
-                  "put in the bar with focus on it", first == "tab-health" and last == ["editTabs", "settings.html?profile=1#sec-tabs"]
+                  "put in the bar with focus on it", first == "tab-health" and last == ["editTabs", "sharing.html?profile=1#sec-tabs"]
                   and js("[document.activeElement.id, document.getElementById('tab-health').parentElement.matches('nav.tabs'), document.getElementById('tabMoreList').matches(':popover-open')]")
                   == ["tab-health", True, False], [first, last, js("document.activeElement.id")])
             # #395: More is always whole. On Labs at 701, 740, 768 (a touch screen), 900, 1100, 1200 and 1280 px, the latter two
@@ -23106,7 +23216,7 @@ def main():
                 more_shown = js("document.getElementById('tabMore').checkVisibility()")
                 page.click("#tabMoreBtn")
                 page.click("#editTabs")
-                page.wait_for_url(lambda u: u.endswith("/settings.html?profile=1#sec-tabs"), timeout=10000)
+                page.wait_for_url(lambda u: u.endswith("/sharing.html?profile=1#sec-tabs"), timeout=10000)
                 try:
                     page.wait_for_function("document.activeElement.id === 'sec-tabs-hd'", timeout=10000)
                 except Exception:
@@ -23557,7 +23667,7 @@ def main():
               const look = e => { const c = getComputedStyle(e); return [c.color, c.backgroundColor, c.fontWeight]; }, ref = look(b); p.remove();
               return [ref, [...document.querySelectorAll('main .seg>label:has(>input:checked), main .seg>[aria-checked=true]')].map(e => [e.textContent.trim(), ...look(e)])]; }"""
             seg550 = {}
-            for path, sel in (("settings.html?profile=1#display", "#sec-units .seg"), ("settings.html?profile=1#about", "#aboutBody .seg"), ("settings.html?profile=1#backups", "#bkSchedSeg")):
+            for path, sel in (("settings.html?profile=1#display", "#sec-units .seg"), ("sharing.html?profile=1#about", "#aboutBody .seg"), ("settings.html?profile=1#backups", "#bkSchedSeg")):
                 page.goto(base + "/" + path)
                 page.wait_for_selector(sel, timeout=10000)
                 page.mouse.move(0, 0)   # (not over a choice: one hovered is its colour in transition as the scheme changes)
@@ -23574,7 +23684,7 @@ def main():
             # ---- on or off as a switch (#259): Settings' tabs are checkboxes with role="switch", each saying on or off
             # (checked) to a screen reader; Space toggles one from the keyboard and marks the section unsaved; on and off
             # look apart (the track's fill and the knob's place) in light, dark and forced colours
-            page.goto(base + "/settings.html?profile=1#dashboard")
+            page.goto(base + "/sharing.html?profile=1#dashboard")
             page.wait_for_selector("[data-key=tabs] input[role=switch]", timeout=10000)
             tabs_sw = page.locator("[data-key=tabs]")
             sw_n = [tabs_sw.get_by_role("switch").count(), tabs_sw.get_by_role("switch", checked=True).count(), js("document.querySelectorAll('[data-key=tabs] input[type=checkbox]:not([role=switch])').length")]
@@ -23643,7 +23753,7 @@ def main():
             (cr, cp), (lr, hp_, rp), is_card = c353["cards 375"]
             if not (is_card and cr == lr and cp == hp_ == rp):
                 bad353.append(f"375 px: a chart's corner and inset {cr} {cp}, the lab list's {lr} {hp_} {rp}")
-            page.goto(base + "/settings.html?profile=1#dashboard")
+            page.goto(base + "/sharing.html?profile=1#dashboard")
             page.wait_for_selector("#sec-overview .set-grip", timeout=10000)
             settle(200)
             c353["settings 375"] = js(CONTROLS353_JS)
@@ -23766,43 +23876,43 @@ def main():
             page.goto(base + "/")   # from the main page, after the settings checks above
             page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
             menu = js("[...document.querySelectorAll('#profileMenuList [role=menuitem]')].map(x => x.textContent)")
-            check("the profile menu has one Sharing item, the profile's, in place of Visit summary and Share links (#168, #264)",
-                  js("document.getElementById('sharingLink').getAttribute('href')") == f"sharing.html?profile={js('PROFILE.id')}" and "Sharing" in menu
+            check("the profile menu has one item for the profile's own page, “<name>'s profile” (#1166; Sharing before), in place of Visit summary and Share links (#168, #264)",
+                  js("document.getElementById('sharingLink').getAttribute('href')") == f"sharing.html?profile={js('PROFILE.id')}" and f"{js('PROFILE.name')}'s profile" in menu
                   and "Visit summary" not in menu and "Share links" not in menu, menu)
             was_profile = js("localStorage.getItem('ht-profile')")   # the Sharing page remembers the profile picked, as Settings does
             page.goto(base + "/summary.html?profile=2")   # the second profile: results from several imports, Ferritin typed in
             page.wait_for_url("**/sharing.html?profile=2#summary", timeout=10000)   # the old address opens Sharing → Visit summary
             page.wait_for_selector("#build:not([hidden])", timeout=10000)
             check("the old visit summary address opens Sharing → Visit summary, on that profile",
-                  js("document.getElementById('profile').value") == "2" and js("document.querySelector('#shrNav [aria-current=page]').textContent") == "Visit summary")
-            check("the summary page offers every section", js("[...document.querySelectorAll('#sections input')].map(i => i.value)") ==
+                  js("document.getElementById('profile').value") == "2" and js("document.querySelector('#setNav [aria-current=page]').textContent") == "Visit summary")
+            check("the summary page offers every section", js("[...document.querySelectorAll('#sumSections input')].map(i => i.value)") ==
                   ["out_of_range", "trends", "medications", "family", "appointments", "questions"])   # (family history, #1134)
             check("…the last visit is the default since point", js("document.querySelector('#since option').textContent.startsWith('The last visit (')"))
-            page.uncheck("#sections input[value=appointments]")
+            page.uncheck("#sumSections input[value=appointments]")
             page.fill("#labIn", "Ferritin")
             page.click("#labAdd")
             check("…a lab added to the trends", js("PICKED") == ["Ferritin"], js("PICKED"))
             page.fill("#questions", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?")
             # #272: the draft waits for the group's bar, marked not saved, and leaving asks first; its Save keeps it
-            q_bar = js("[document.getElementById('shrBar').hidden, document.querySelector('#shrBar .sg-bar-n').textContent, "
+            q_bar = js("[document.getElementById('setBar').hidden, document.querySelector('#setBar .sg-bar-n').textContent, "
                        "document.querySelector('#build .set-changed .set-unsaved')?.checkVisibility() || false, "
                        "(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; })()]")
             # #544: the bar wrapped by an error (as a save that didn't reach the server says) and three toasts over the
             # page: tabbed through at 1400, 768, 375, 320, 844×390 and 568×320, My questions and all else that takes focus
             # clear of both (the toasts covered My questions at 568×320, and the bar's error lines what it was over)
             vp544 = page.viewport_size
-            js("sayIn(document.querySelector('#shrBar .msg'), \"Couldn't reach the server. Check the connection and try again.\", true, {say: false})")
+            js("sayIn(document.querySelector('#setBar .msg'), \"Couldn't reach the server. Check the connection and try again.\", true, {say: false})")
             for i in range(3):
                 js(f"toast('Saved a change, number {i + 1} of three, with an Undo.', {{action: 'Undo', onAction() {{}}}})")
             foot544 = foot_walk(page)
             page.set_viewport_size(vp544)
-            js("sayIn(document.querySelector('#shrBar .msg'), ''); for (const t of document.querySelectorAll('#sgToasts .sg-toast')) t.sgGone()")
+            js("sayIn(document.querySelector('#setBar .msg'), ''); for (const t of document.querySelectorAll('#sgToasts .sg-toast')) t.sgGone()")
             check("Sharing → Visit summary with the bar's error and three toasts, at six sizes: nothing that takes focus more than 10% under "
                   "the bar or a toast (My questions was), nothing of the bar under a toast, and the newest toast in sight (#544)", foot544 == {}, foot544)
-            page.click("#shrBar button:text-is('Save')")
+            page.click("#setBar button:text-is('Save')")
             page.wait_for_function("document.getElementById('qMsg').textContent === 'Saved.'", timeout=10000)
             check("…the questions draft, typed, is marked not saved, one change in the group's bar, and leaving asks; its Save keeps it, said by a toast with an Undo (#272)",
-                  q_bar == [False, "1 change", True, True] and js("document.getElementById('shrBar').hidden")
+                  q_bar == [False, "1 change", True, True] and js("document.getElementById('setBar').hidden")
                   and js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text').textContent") == "Saved your questions.", q_bar)
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)   # drawn as the choices change (#288)
             heads = js("[...document.querySelectorAll('#preview h3')].map(h => h.textContent.replace(/ \\(\\d+\\)$/, ''))")
@@ -23821,7 +23931,7 @@ def main():
             pn[1200] = panes()
             check("…the options on the left and the preview beside them at 1400 and 1200 px (#288)", pn[1400]["beside"] and pn[1200]["beside"]
                   and js("!document.getElementById('previewBtn')") and re.fullmatch(r"[12] pages?", js("document.getElementById('prevMsg').textContent")), [pn, js("document.getElementById('prevMsg').textContent")])   # (one or two: a Then naming its own range, #752, and the notes can take a page's last lines)
-            page.uncheck("#sections input[value=medications]")
+            page.uncheck("#sumSections input[value=medications]")
             busy288 = js("document.getElementById('preview').getAttribute('aria-busy')")
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)
             heads288 = js("[...document.querySelectorAll('#preview h3')].map(h => h.textContent.replace(/ \\(\\d+\\)$/, ''))")
@@ -23829,7 +23939,7 @@ def main():
             page.wait_for_selector("#preview:not([aria-busy]) li:has-text('A third question, typed?')", timeout=10000)
             check("…an option changed draws the preview again by itself, marked busy meanwhile: a section unticked leaves it, a question typed is in it (#288)",
                   busy288 == "true" and "Current medications" not in heads288 and len(heads288) == 4, [busy288, heads288])
-            page.check("#sections input[value=medications]")
+            page.check("#sumSections input[value=medications]")
             page.fill("#questions", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?")
             page.wait_for_selector("#preview:not([aria-busy]) h3:has-text('Current medications')", timeout=10000)
             page.set_viewport_size({"width": 375, "height": 800})
@@ -23919,7 +24029,7 @@ def main():
             page.wait_for_selector("#build:not([hidden])", timeout=10000)
             check("…and the questions draft is still there", js("document.getElementById('questions').value").startswith("Is the ferritin result"))
             page.fill("#questions", "")   # leave no draft behind
-            page.click("#shrBar button:text-is('Save')")
+            page.click("#setBar button:text-is('Save')")
             page.wait_for_function("document.getElementById('qMsg').textContent === 'Saved.'", timeout=10000)
             # #492: on profile 1's records, the preview pane at 1400 and 1200 px cuts nothing: no table wider than its box
             # (the trends were 9 and 57 px wider, "Now's range" cut), a trend's day under its value with no dot left over it,
@@ -23961,23 +24071,23 @@ def main():
             first492 = js("""[document.getElementById('prevMsg').textContent, document.getElementById('prevMsg').classList.contains('bad'),
                 document.getElementById('prevMsg').checkVisibility(), document.getElementById('prevBody').childElementCount, document.getElementById('preview').hasAttribute('data-stale')]""")
             page.unroute(pv_api, failed)
-            page.uncheck("#sections input[value=appointments]")
+            page.uncheck("#sumSections input[value=appointments]")
             page.wait_for_selector("#preview:not([aria-busy]) h3", timeout=10000)
             page.route(pv_api, failed)
-            page.check("#sections input[value=appointments]")
+            page.check("#sumSections input[value=appointments]")
             page.wait_for_function("document.getElementById('preview').hasAttribute('data-stale')", timeout=10000)
             settle(400)   # (dimmed over a moment)
             stale492 = js("""[document.getElementById('prevMsg').textContent, getComputedStyle(document.getElementById('prevBody')).opacity,
                 document.querySelectorAll('#prevBody h3').length > 0]""")
             page.unroute(pv_api, failed)
-            page.uncheck("#sections input[value=medications]")
+            page.uncheck("#sumSections input[value=medications]")
             page.wait_for_function("!document.getElementById('preview').hasAttribute('data-stale') && !document.getElementById('preview').hasAttribute('aria-busy')", timeout=10000)
             check("…a first preview answered 500 shows the pane with its error; a later one leaves the last preview dimmed and marked not up "
                   "to date, until one is drawn (#492)",
                   first492 == ["No preview: The preview failed (a fictional error).", True, True, 0, False]
                   and stale492 == ["Not up to date: The preview failed (a fictional error).", "0.55", True]
                   and re.match(r"\d pages?", js("document.getElementById('prevMsg').textContent")), [first492, stale492, js("document.getElementById('prevMsg').textContent")])
-            page.check("#sections input[value=medications]")   # (the page isn't loaded again below: the same address)
+            page.check("#sumSections input[value=medications]")   # (the page isn't loaded again below: the same address)
             page.wait_for_selector("#preview:not([aria-busy]) h3:has-text('Current medications')", timeout=10000)
             # the 500s answered on purpose, and the browser's report of each
             problems[before:] = [x for x in problems[before:] if "/summary/preview" not in x and "status of 500" not in x]
@@ -23996,14 +24106,14 @@ def main():
             page.goto(base + "/sharing.html?profile=1#summary")
             page.wait_for_function("document.getElementById('profile').value === '1' && OPTS && OPTS.profile.id === 1 && "
                                    "!document.getElementById('build').hidden", timeout=10000)
-            offered = js("[...document.querySelectorAll('#sections input')].map(i => [i.value, i.checked])")
+            offered = js("[...document.querySelectorAll('#sumSections input')].map(i => [i.value, i.checked])")
             got = dict(offered)
             check("visit summary (#225): the phone's and watch's measures are offered as sections of their own, unticked",
                   all(k in got and got[k] is False for k in m225) and all(got[k] for k in ("out_of_range", "trends", "medications", "appointments", "questions"))
                   and len(got) == len(offered), offered)
             js("document.getElementById('since').selectedIndex = document.getElementById('since').options.length - 1")   # the oldest visit: more readings
             for k in got:
-                (page.check if k in ("home_bp", "glucose", "ecg", "immunizations", "temperature") else page.uncheck)(f"#sections input[value={k}]")
+                (page.check if k in ("home_bp", "glucose", "ecg", "immunizations", "temperature") else page.uncheck)(f"#sumSections input[value={k}]")
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)   # drawn as the choices change (#288)
             heads = js("[...document.querySelectorAll('#preview h3')].map(h => h.textContent)")
             pv = js("document.getElementById('preview').textContent")
@@ -24165,7 +24275,7 @@ def main():
             page.locator("#links .share-links button", has_text="Revoke").first.click()
             answer_ask(page, yes=True)
             # Overview tiles: chosen under Settings → Overview → Home readings
-            page.goto(base + "/settings.html?profile=1#sec-overview")
+            page.goto(base + "/sharing.html?profile=1#sec-overview")
             page.wait_for_selector("#sec-overview .set[data-key='overview.homeTiles'] input[type=checkbox]", timeout=10000)
             ht = js("[...document.querySelectorAll(\"#sec-overview .set[data-key='overview.homeTiles'] input\")].map(i => [i.value, i.checked, i.parentElement.textContent.trim()])")
             check("Overview tiles (#225): Settings → Overview offers home readings as tiles, none chosen by default",
@@ -24250,11 +24360,11 @@ def main():
             page.goto(base + "/sharing.html?profile=2#summary")
             page.wait_for_function("document.getElementById('profile').value === '2' && OPTS && OPTS.profile.id === 2 && "
                                    "!document.getElementById('build').hidden", timeout=10000)
-            got = dict(js("[...document.querySelectorAll('#sections input')].map(i => [i.value, i.checked])"))
+            got = dict(js("[...document.querySelectorAll('#sumSections input')].map(i => [i.value, i.checked])"))
             check("…the visit summary offers their glucose and blood oxygen sections, unticked", got.get("glucose") is False and got.get("oxygen") is False, got)
             js("document.getElementById('since').selectedIndex = document.getElementById('since').options.length - 1")
             for k in got:
-                (page.check if k in ("glucose", "oxygen") else page.uncheck)(f"#sections input[value={k}]")
+                (page.check if k in ("glucose", "oxygen") else page.uncheck)(f"#sumSections input[value={k}]")
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)   # drawn as the choices change (#288)
             pv = js("document.getElementById('preview').textContent")
             rows232 = js("[...document.querySelectorAll('#preview table tbody tr')].map(r => [...r.cells].map(c => c.textContent))")
@@ -24362,7 +24472,7 @@ def main():
             settle(500)
             check("targets of your own (#234): with none entered, Body and activity draws none, and says nothing of any",
                   js(no_marks) == 0 and "your target" not in js("document.getElementById('view-health').innerText").lower())
-            page.goto(base + "/settings.html?profile=1#about")
+            page.goto(base + "/sharing.html?profile=1#about")
             page.wait_for_selector("#about[data-profile='1']", timeout=10000)
             tcard = js("[!document.getElementById('targets').hidden && !document.getElementById('targets').classList.contains('grp-off'), "
                        "document.getElementById('targets').innerText]")
@@ -24545,10 +24655,10 @@ def main():
             page.goto(base + "/sharing.html?profile=1#summary")
             page.wait_for_function("document.getElementById('profile').value === '1' && OPTS && OPTS.profile.id === 1 && "
                                    "!document.getElementById('build').hidden", timeout=10000)
-            got = dict(js("[...document.querySelectorAll('#sections input')].map(i => [i.value, i.checked])"))
+            got = dict(js("[...document.querySelectorAll('#sumSections input')].map(i => [i.value, i.checked])"))
             js("document.getElementById('since').selectedIndex = document.getElementById('since').options.length - 1")   # the oldest visit: the CGM's days too
             for k in got:
-                (page.check if k == "targets" else page.uncheck)(f"#sections input[value={k}]")
+                (page.check if k == "targets" else page.uncheck)(f"#sumSections input[value={k}]")
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)   # drawn as the choices change (#288)
             pv = js("document.getElementById('preview').innerText")
             check("…the visit summary offers them unticked; ticked, each target with who set it and the period's readings against it",
@@ -24601,7 +24711,7 @@ def main():
                   and {"Log a dose", "Upload files", "New share link"} <= {t for g, t in empty if g == "Actions"}
                   and bool({"Dark mode", "Light mode"} & {t for g, t in empty if g == "Actions"})
                   and [t for g, t in empty if g == "Records tabs"] == ["Overview", "Body and activity", "Medications", "Timeline", "Labs", "Costs"]
-                  and [t for g, t in empty if g == "Pages"] == ["Sources", "Sharing", "Settings", "Getting started"], [js(pal_aria), empty])   # (Account and Admin in Settings, #991)
+                  and [t for g, t in empty if g == "Pages"] == ["Sources", "Profile", "Settings", "Getting started"], [js(pal_aria), empty])   # (Account and Admin in Settings, #991; the profile's page, Sharing before, #1166)
             page.keyboard.press("Escape")
             check("…Escape closes it, focus back where it was", not js("document.querySelector('dialog.palette').open") and js("document.activeElement.id") == "tab-overview")
             pal_theme = {}
@@ -25043,7 +25153,7 @@ def main():
                 on = {}
                 for (name, g), ctls in s["groups"].items():
                     for lab, _ in ctls:
-                        on.setdefault(lab, set()).add(name.title())
+                        on.setdefault(lab, set()).add({"sharing": "Profile"}.get(name, name.title()))   # (#1166: the profile's page, Sharing before)
                 n524[role] = sum(len(c) for c in s["groups"].values())
                 bad524 += [[role, name, g, lab, found[:2]] for (name, g), ctls in s["groups"].items() for lab, found in ctls
                            if not found or page_of(found[0]) not in on[lab]]
@@ -25105,7 +25215,7 @@ def main():
                   "first (Delete this profile, “rename” only in its place, or nothing), “delete profile” still Delete this profile; Backups' schedule "
                   "(“schedule”, “daily backup”, “how many to keep”…) and Lab name matches (“lab name change”, “forget match”) found (nothing was)",
                   all(said524["admin"][q][:1] == [t] for q, t in first532.items()), {q: said524["admin"][q][:2] for q in first532})
-            page.goto(base + "/settings.html?profile=1#dashboard")
+            page.goto(base + "/settings.html?profile=1#security")   # (#1166: the profile's settings are its page's; Display is Settings')
             page.wait_for_selector("#sections > section", state="attached", timeout=10000)
             settle(300)
             pal("units")
@@ -25322,10 +25432,10 @@ def main():
             check("…“new share” finds New share link first, and Enter opens Sharing's form for one, focus in it", share[:1] == [["Actions", "New share link"]]
                   and js("!!document.activeElement.closest('#linksBody .share-form')"), [share[:3], js("document.activeElement.outerHTML.slice(0, 80)")])
             page.locator("#linksBody .share-form button").filter(has_text="Cancel").click()
-            page.focus("#shrFind")
+            page.focus("#setFind")
             page.keyboard.press("/")
-            typed = [js("document.querySelector('dialog.palette').open"), js("document.getElementById('shrFind').value")]
-            js("const f = document.getElementById('shrFind'); f.value = ''; f.dispatchEvent(new Event('input')); f.blur()")
+            typed = [js("document.querySelector('dialog.palette').open"), js("document.getElementById('setFind').value")]
+            js("const f = document.getElementById('setFind'); f.value = ''; f.dispatchEvent(new Event('input')); f.blur()")
             pal("", "/")
             page.click("#palSlash")
             page.keyboard.press("Escape")
@@ -25350,7 +25460,7 @@ def main():
                 pages: [...document.querySelectorAll('#profileMenuList a[role=menuitem]')].map(a => a.textContent), one: document.querySelectorAll('#profile').length === 1
                   && !!document.querySelector('header.topbar #profilePick > select#profile[hidden]') && !document.querySelector('main #profile, main label.set-profile')})"""
             want_bar = {"brand": True, "tabs": ["Overview", "Body and activity", "Medications", "Timeline", "Labs", "Costs"], "menus": ["profileMenuBtn", "addMenuBtn", "userMenuBtn"],
-                        "profiles": both, "pages": ["Sources", "Sharing", "Emergency card", "New profile"], "one": True}   # (#991: its settings are Settings' This person; #1126)
+                        "profiles": both, "pages": ["My records's profile", "Sources", "New profile"], "one": True}   # (#1166: the profile's own page, by its name)
             bars = {}
             filled = "!!document.querySelector('#profileMenuList [data-pid]')"
             for path, ready in (("/", "typeof booted !== 'undefined' && booted"), ("/sources.html#portals", "!document.getElementById('intro').hidden"),
@@ -25371,11 +25481,12 @@ def main():
                   [first, js("document.activeElement.id")])
             page.click("#profileMenuBtn")
             pid = js("document.getElementById('profile').value")
-            check("…the profile menu: switching profile, then Sources, Sharing and its Emergency card (#1126), each for the profile shown, and New profile (#991: About this "
-                  "person, its Settings and Edit tabs… are Settings' This person, from your menu)",
-                  js("[...document.querySelectorAll('#profileMenuList a[role=menuitem]')].map(a => a.getAttribute('href'))")
-                  == [f"{x}.html?profile={pid}" for x in ("sources", "sharing")] + [f"sharing.html?profile={pid}#emergency", "guide.html?new"],
-                  js("[...document.querySelectorAll('#profileMenuList a[role=menuitem]')].map(a => a.getAttribute('href'))"))
+            menu1166 = js("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility())
+                .map(x => x.matches('[role=separator]') ? '|' : x.matches('a') ? x.textContent + ' ' + x.getAttribute('href') : x.childNodes[1].textContent)""")
+            check("…the profile menu (#1166, the owner's decision): the profile's own page, “<name>'s profile”, then Sources, each for the profile "
+                  "shown; then the profiles to switch to; then New profile (Settings is yours alone, from your menu)",
+                  menu1166 == [f"My records's profile sharing.html?profile={pid}", f"Sources sources.html?profile={pid}", "|", "My records", "Second person", "|",
+                               "New profile guide.html?new"], menu1166)
             page.keyboard.press("Escape")
             # a tab link from another page opens that tab (#264), on the profile shown there
             page.goto(base + "/settings.html?profile=1#display")
@@ -25395,11 +25506,11 @@ def main():
                   js("[location.search, location.hash, document.querySelector('#srcNav [aria-current=page]').textContent, localStorage.getItem('ht-profile')]")
                   == ["?profile=1", "#portals", "Portals and health plans", "1"],
                   js("[location.search, location.hash, localStorage.getItem('ht-profile')]"))
-            page.goto(base + "/settings.html#display")
+            page.goto(base + "/sharing.html#dashboard")   # (#1166: the profile's settings on its page)
             page.wait_for_selector("#sections > section", state="attached", timeout=10000)
             pick_profile(page, "2")
             page.wait_for_function("PID === 2 && !!document.querySelector('#sections > section')", timeout=10000)
-            check("…on Settings too, keeping its group", js("location.hash") == "#display" and js("localStorage.getItem('ht-profile')") == "2")
+            check("…on the profile's page too, its settings drawn for it, keeping its group", js("location.hash") == "#dashboard" and js("localStorage.getItem('ht-profile')") == "2")
             page.goto(base + "/")
             page.wait_for_function("typeof booted !== 'undefined' && booted || !!document.querySelector('main .empty')", timeout=20000)
             check("…and the records page opens the profile chosen there", js("PROFILE.id") == 2 and js("document.getElementById('profile').value") == "2")
@@ -25605,7 +25716,7 @@ def main():
             tpg.wait_for_function(filled, timeout=20000)
             touch = tpg.evaluate("[matchMedia('(pointer: coarse)').matches, ...['barSearch', 'addMenuBtn'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })]")
             tctx.close()
-            page.goto(base + "/settings.html?profile=1#dashboard")
+            page.goto(base + "/sharing.html?profile=1#dashboard")
             page.wait_for_selector("#sections > section", state="attached", timeout=10000)
             yours = [ax_said(page, "#userMenuBtn")[0], js("document.getElementById('who').textContent")]
             page.click("#userMenuBtn")
@@ -25682,7 +25793,7 @@ def main():
                        " return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; })()")
             want = visit.split(" ")[0].lower()
             days = js(f"new Set(DATA.events.filter(e => e.k === 'visit' && e.ts < Date.now() && e.title.replace(/\\s+/g, ' ').trim().slice(0, 200).toLowerCase().includes({json.dumps(want)})).map(e => isoDay(e.ts))).size")
-            page.goto(base + "/settings.html?profile=1#sec-milestones")
+            page.goto(base + "/sharing.html?profile=1#sec-milestones")
             page.wait_for_selector("#sec-milestones [data-key=milestones] .set-line:not(.set-head)", timeout=10000)
             check("Settings shows the Milestones section", "Milestones" in js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
             ms = "[data-key=milestones]"
@@ -25740,7 +25851,7 @@ def main():
             counted = js("H.ex.filter(x => x.pt && x.rule === 'Browser check rule').length")
             check("the Health tab counts visits matching the rule", counted == days and days > 0, f"{counted} of {days} days ({want})")
             check("…and says so", f"{days} browser check rule appointment" in js("document.getElementById('view-health').innerText"))
-            page.goto(base + "/settings.html?profile=1#sec-milestones")
+            page.goto(base + "/sharing.html?profile=1#sec-milestones")
             page.wait_for_selector("#sec-milestones", timeout=10000)
             for sec, group, reset in (("milestones", "milestones", "#setReset"), ("health", "dashboard", "#sec-health button:text-is('Reset to defaults')")):
                 page.click(f".set-nav-list a[data-group={group}]")
@@ -25822,14 +25933,16 @@ def main():
             check("…pressed, it goes from sight and focus is on the zone's field, which holds the device's zone (#376), saved; its Undo puts the zone before back",
                   here376[0] and here376[1] == za.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone").replace("_", " ") and not here376[2]
                   and here376[3] == za.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone") and mine(za)["dates.timeZone"] == "America/Los_Angeles", here376)
-            zb.goto(base + "/settings.html?profile=1#dashboard")   # #174: a viewer of the profile
-            zb.wait_for_selector("#sec-dates select", state="attached", timeout=10000)
-            check("a viewer's Settings: the profile's groups say they're shown as they are, with nothing to change or reset, while their own settings can be",
-                  zb.evaluate("document.getElementById('introHint').textContent").startswith("This profile: you can view it")
-                  and zb.evaluate("!document.querySelector('#sec-overview :is(input, select, textarea):not(:disabled), #sec-names :is(input, select, textarea):not(:disabled)')"
-                                  " && [...document.querySelectorAll('#sec-overview .set-hd > button, #sec-names .set-hd > button')].every(b => b.hidden)"
-                                  " && !document.querySelector('#sec-units input[type=radio]').disabled"),
-                  zb.evaluate("document.getElementById('introHint').textContent"))
+            zb.goto(base + "/sharing.html?profile=1#dashboard")   # #174: a viewer of the profile (#1166: its settings on its page)
+            zb.wait_for_selector("#sec-names [data-key]", state="attached", timeout=10000)
+            viewer174 = [zb.evaluate("document.getElementById('introHint').textContent"),
+                         zb.evaluate("!document.querySelector('#sec-overview :is(input, select, textarea):not(:disabled), #sec-names :is(input, select, textarea):not(:disabled)')"
+                                     " && [...document.querySelectorAll('#sec-overview .set-hd > button, #sec-names .set-hd > button')].every(b => b.hidden)")]
+            zb.goto(base + "/settings.html?profile=1#display")
+            zb.wait_for_selector("#sec-units input[type=radio]", state="attached", timeout=10000)
+            viewer174.append(zb.evaluate("!document.querySelector('#sec-units input[type=radio]').disabled"))
+            check("a viewer's settings: the profile's groups say they're shown as they are, with nothing to change or reset, while their own settings can be",
+                  viewer174[0].startswith("This profile: you can view it") and viewer174[1] and viewer174[2], viewer174)
             # #169: with no profile at all, Settings still has their own Display settings, says how to get a profile,
             # and saves; an old address opened by a link within the page goes on to its new home too
             sdb.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=1", (uid2,))
@@ -25917,8 +26030,8 @@ def main():
             check("…the command palette offers a viewer no Add actions or New share link, none of Sharing's groups for owners or editors, and no Admin (#273)",
                   not any(x.endswith(", Add") or x.startswith("New share link") for x in seen[""] + seen["share"])
                   and not any(x.startswith(("Share links", "Export everything", "Admin", "Accounts")) for v in seen.values() for x in v)
-                  and any(x.startswith("People, Sharing") for x in seen["share"]), seen)
-            check("…nor Settings › Dashboard › Tabs, whose switches a viewer can't turn (#423)", not any(x.startswith("Tabs,") for x in seen["tabs"]), seen["tabs"])
+                  and any(x.startswith("People, Profile") for x in seen["share"]), seen)
+            check("…nor Profile › Dashboard › Tabs (Settings' before #1166), whose switches a viewer can't turn (#423)", not any(x.startswith("Tabs,") for x in seen["tabs"]), seen["tabs"])
             # #415: nor Edit tabs…, under More (or in the profile menu, where it was before #991): a viewer can't change the profile's tabs
             edit415 = zb.evaluate("[PROFILE.role, document.getElementById('editTabs').hidden, "
                                   "[...document.querySelectorAll('#profileMenuList [role^=menuitem], #tabMoreList [role^=menuitem]')].filter(x => !x.hidden).some(x => x.textContent.includes('Edit tabs'))]")
@@ -25963,7 +26076,7 @@ def main():
             for tab in za.evaluate("[...document.querySelectorAll('.tabs a[id^=\"tab-\"]')].filter(t => !t.hidden).map(t => t.id.slice(4))"):
                 za.evaluate(f"switchTab('{tab}')")
                 iso_scan("records: " + tab)
-            for path, nav in (("sources.html?profile=1", "#srcNav"), ("sharing.html?profile=1", "#shrNav"), ("settings.html?profile=1", "#setNav"),   # (You's, Install's: #991)
+            for path, nav in (("sources.html?profile=1", "#srcNav"), ("sharing.html?profile=1", "#setNav"), ("settings.html?profile=1", "#setNav"),   # (You's, Install's: #991)
                               ("guide.html?profile=1", None), ("providers.html?q=medicare", None)):
                 za.goto(base + "/" + path)
                 za.wait_for_load_state("networkidle")
@@ -26045,10 +26158,11 @@ def main():
             # card (#1126: everyone a profile is shared with may make one), and no owner's controls; an address for an
             # owner's group shows People instead, saying why
             zb.wait_for_selector("#memberList tbody tr", state="attached", timeout=10000)
-            groups = zb.evaluate("[...document.querySelectorAll('#shrNav a')].map(a => a.textContent)")
-            check("a viewer's Sharing page: People, Calendar feed, Visit summary and Emergency card only (#402: no Profile group holding only New profile; #1126)",
-                  groups == ["People", "Calendar feed", "Visit summary", "Emergency card"], groups)
-            zb.click("#shrNav a[data-group=people]")
+            groups = zb.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.textContent)")
+            check("a viewer's profile page (#1166: the Sharing page before): its About and Dashboard and labs but no Rename or delete, then People, Calendar feed "
+                  "and Visit summary only (#402: no Profile group holding only New profile; #1126: the emergency card)",
+                  groups == ["About this person", "Insurance cards", "Emergency card", "Milestones", "Dashboard", "Labs and ranges", "People", "Calendar feed", "Visit summary"], groups)
+            zb.click("#setNav a[data-group=people]")
             people = zb.inner_text("#people")
             check("…who has access and as what, with Leave for themselves and no role menus, Remove or Share",
                   USER in people and "owner" in people and USER2 in people and zb.evaluate("!document.querySelector('#people select, #people form')")
@@ -26099,8 +26213,8 @@ def main():
             title523 += [np_.title(), np_.evaluate("location.search")]
             za.evaluate("""pid => fetch('api/profiles/' + pid, {method: 'DELETE', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
               body: JSON.stringify({confirm_name: 'Last to leave (fictional)'})})""", lp523)
-            check("after leaving its last profile, Sharing's title and address name no profile (#523: “Sharing: People” and ?profile= stayed)",
-                  title523 == ["Sharing: People · Sanguity", "Sharing · Sanguity", ""], title523)
+            check("after leaving its last profile, the profile's page's title and address name no profile (#523: “Sharing: People” and ?profile= stayed; #1166: Profile)",
+                  title523 == ["Profile: People · Sanguity", "Profile · Sanguity", ""], title523)
             # #527: and Sources with no profile, from the first load, and import.html and providers.html, which go there
             # (“Sources: Overview”, “Sources: Upload files” and “Sources: Portals and health plans”)
             title527 = {}
@@ -26138,48 +26252,49 @@ def main():
                   not h1_514n[1] and ": h1 " in h1_514n[0], h1_514n)
             check("…Sharing with no profile has one h1, no heading level skipped; Sharing, Sources, import.html, the guide and the records page "
                   "say “Create a profile”, and the records page's title says there's none (#518: no h1; three wordings; “Sanguity” alone)",
-                  h1_518 and not h1_518[1] and ": h1 Sharing" in h1_518[0] and len(make518) == 5 and set(make518.values()) == {"Create a profile"}
+                  h1_518 and not h1_518[1] and ": h1 Profile" in h1_518[0] and len(make518) == 5 and set(make518.values()) == {"Create a profile"}
                   and ntitle518 == "No health profile yet · Sanguity", [h1_518, make518, ntitle518])
             check("with no profile, the top bar has no records tabs on Sharing, Sources, import.html and the guide's New profile, at 1400 and 375 px "
                   "(#501: Overview, Body, … Costs were still there after Leave; #505: on Sources and New profile too)",
                   len(tabs501) == 8 and not any(tabs501.values()), tabs501)
             zb.goto(base + "/sharing.html?profile=1#people")
             zb.wait_for_selector("#people[data-profile='1'] #memberList tbody tr", state="attached", timeout=10000)
-            zb.click("#shrNav a[data-group=calendar]")
+            zb.click("#setNav a[data-group=calendar]")
             zb.wait_for_selector("#calendar:not([hidden]) #calNew:not([hidden])", timeout=10000)
             check("…their own calendar feed can be made, with no list of everyone's", zb.evaluate("document.getElementById('calOthers').hidden"))
-            zb.click("#shrNav a[data-group=summary]")
+            zb.click("#setNav a[data-group=summary]")
             zb.wait_for_selector("#build:not([hidden])", timeout=10000)
             check("…the visit summary with no measures ticked at first to set: the profile's owners and editors set them (#402)",
                   zb.evaluate("document.getElementById('sumTicked').hidden && !document.querySelector('#sumTickedBoxes input')"))
-            zb.goto(base + "/settings.html?profile=1#profile")
+            zb.goto(base + "/sharing.html?profile=1#profile")
             zb.wait_for_selector("#setNav a[aria-current=page]", timeout=10000)
             zb.wait_for_load_state("networkidle")
-            check("…and on Settings no Rename or delete, the profile's owners' (#402): its address shows the first group, saying why, the address "
+            check("…and on the profile's page no Rename or delete, the profile's owners' (#402, #1166): its address shows the first group, saying why, the address "
                   "naming the group shown (#419)",
                   zb.evaluate("[document.querySelector('#setNav a[data-group=profile]'), document.getElementById('profileCard').hidden, "
-                              "document.querySelector('#setNav a[aria-current=page]').dataset.group, document.getElementById('loadMsg').textContent, location.hash]")
-                  == [None, True, "dashboard", "Only a profile's owners can rename or delete it.", "#dashboard"],
-                  zb.evaluate("[[...document.querySelectorAll('#setNav a')].map(a => a.dataset.group), document.getElementById('loadMsg').textContent, location.hash]"))
+                              "document.querySelector('#setNav a[aria-current=page]').dataset.group, document.getElementById('pageMsg').textContent, location.hash]")
+                  == [None, True, "about", "Only a profile's owners can rename or delete it.", "#about"],
+                  zb.evaluate("[[...document.querySelectorAll('#setNav a')].map(a => a.dataset.group), document.getElementById('pageMsg').textContent, location.hash]"))
             # #425: said as a note, as the line above it says whose settings these are, not in a save's green
-            why425 = zb.evaluate("(m => [getComputedStyle(m.firstElementChild || m).color, getComputedStyle(document.getElementById('introHint')).color, getComputedStyle(m).color])(document.getElementById('loadMsg'))")
+            why425 = zb.evaluate("(m => [getComputedStyle(m.firstElementChild || m).color, getComputedStyle(document.getElementById('introHint')).color, getComputedStyle(m).color])(document.getElementById('pageMsg'))")
             check("…the why in the note style of the line above it, not a save's (#425)", why425[0] == why425[1] != why425[2], why425)
-            # #419: an editor following Sharing's old address for it is told why too; it's said until another group is shown
+            # #419: an editor following Settings' old address for it is told why too; it's said until another group is shown
             sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=1", (uid2,))
-            zb.goto(base + "/sharing.html?profile=1#profile")
-            zb.wait_for_function("location.pathname.endsWith('/settings.html') && location.hash === '#dashboard' && !!document.getElementById('loadMsg').textContent", timeout=10000)
-            why_ed = [zb.evaluate("document.getElementById('loadMsg').textContent"), zb.evaluate("document.querySelector('#setNav a[aria-current=page]').dataset.group"),
+            zb.goto(base + "/settings.html?profile=1#profile")
+            zb.wait_for_function("location.pathname.endsWith('/sharing.html') && location.hash === '#about' && !!document.getElementById('pageMsg').textContent", timeout=10000)
+            why_ed = [zb.evaluate("document.getElementById('pageMsg').textContent"), zb.evaluate("document.querySelector('#setNav a[aria-current=page]').dataset.group"),
                       zb.evaluate("!!document.querySelector('#setNav a[data-group=profile]')")]
-            zb.click("#setNav a[data-group=display]")
-            why_ed.append(zb.evaluate("document.getElementById('loadMsg').textContent"))
-            check("…an editor following sharing.html#profile lands on Settings' first group, told only owners rename or delete a profile, said until "
-                  "another group is shown (#419)", why_ed == ["Only a profile's owners can rename or delete it.", "dashboard", False, ""], why_ed)
+            zb.click("#setNav a[data-group=labs]")
+            why_ed.append(zb.evaluate("document.getElementById('pageMsg').textContent"))
+            check("…an editor following settings.html#profile lands on the profile's page's first group, told only owners rename or delete a profile, said until "
+                  "another group is shown (#419, #1166)", why_ed == ["Only a profile's owners can rename or delete it.", "about", False, ""], why_ed)
             sdb.execute("UPDATE memberships SET role='viewer' WHERE user_id=? AND profile_id=1", (uid2,))
             zb.goto(base + "/sharing.html?profile=1#links")
-            zb.wait_for_selector("#memberList tbody tr", timeout=10000)
-            check("…an owner's group in the address shows People, saying share links are for owners",
-                  zb.evaluate("document.querySelector('#shrNav [aria-current=page]').textContent") == "People" and "owners" in zb.inner_text("#pageMsg")
-                  and zb.evaluate("location.hash") == "#people" and zb.evaluate("document.getElementById('links').hidden && document.getElementById('linksBody').children.length === 0"))
+            zb.wait_for_selector("#memberList tbody tr", state="attached", timeout=10000)   # (#1166: About shown, People out of sight)
+            zb.wait_for_function("!!document.getElementById('pageMsg').textContent", timeout=10000)
+            check("…an owner's group in the address shows the first group, About this person (#1166: People before), saying share links are for owners",
+                  zb.evaluate("document.querySelector('#setNav [aria-current=page]').textContent") == "About this person" and "owners" in zb.inner_text("#pageMsg")
+                  and zb.evaluate("location.hash") == "#about" and zb.evaluate("document.getElementById('links').hidden && document.getElementById('linksBody').children.length === 0"))
             check("…with one profile, the top bar's profile menu names it and their role, with no other to switch to (#170, #264)",
                   zb.evaluate("document.getElementById('profileMenuBtn').textContent") == "Profile: My records view only" and zb.is_visible("#profileMenuBtn .profile-role")
                   and zb.evaluate("document.querySelectorAll('#profileMenuList [role=menuitemradio]').length") == 0,
@@ -26216,14 +26331,14 @@ def main():
             for path in ("account.html#admin", "admin.html", "admin.html#backups", "settings.html?profile=1#accounts"):
                 zb.goto("about:blank")   # (each a page opened afresh, not only its # changed)
                 zb.goto(base + "/" + path)
-                zb.wait_for_function("location.pathname.endsWith('/settings.html') && document.getElementById('loadMsg').textContent.startsWith('Install is for')", timeout=10000)
-                not_admin991[path] = zb.evaluate("""[location.hash, document.getElementById('groupTitle').textContent, document.getElementById('loadMsg').textContent,
+                zb.wait_for_function("location.pathname.endsWith('/settings.html') && document.getElementById('pageMsg').textContent.startsWith('Install is for')", timeout=10000)
+                not_admin991[path] = zb.evaluate("""[location.hash, document.getElementById('groupTitle').textContent, document.getElementById('pageMsg').textContent,
                     [...document.querySelectorAll('#setNav .set-nav-part')].map(p => p.textContent),
                     [...document.querySelectorAll('main > *')].filter(c => c.checkVisibility() && c.matches('.adm, #secNotice, #codeNotice, #syncNotice, #backupNotice')).map(c => c.id)]""")
             check("Install (#991): its old addresses open Settings, and someone who isn't an admin gets no Install group or card, told it's for admins "
                   "under the first group's title, the address naming that one",
-                  all(v == ["#dashboard", "Dashboard", "Install is for this server's admins, and your account isn't one: for an account for someone else, a portal "
-                            "or health plan set up, or anything else about the whole server, ask your admin.", ["This person", "You"], []] for v in not_admin991.values()), not_admin991)
+                  all(v == ["#security", "Sign-in and security", "Install is for this server's admins, and your account isn't one: for an account for someone else, a portal "
+                            "or health plan set up, or anything else about the whole server, ask your admin.", ["You"], []] for v in not_admin991.values()), not_admin991)
             zb.wait_for_load_state("networkidle")
             check("…and their menu has Settings and no Admin item", not zb.evaluate("!!document.getElementById('adminLink')")
                   and zb.evaluate("document.getElementById('settingsLink').getAttribute('href')") == "settings.html?profile=1#you")
@@ -26261,6 +26376,13 @@ def main():
                     nav991 = pg.get_by_role("navigation", name="Settings sections")
                     got["parts"] = {n: nav991.get_by_role("list", name=n, exact=True).get_by_role("link").all_inner_texts() for n in ("This person", "You", "Install")}
                     got["install"] = None if role == "admin" else pg.evaluate("Promise.all(['users', 'backups', 'settings/install', 'labmaps', 'activity', 'security/notice'].map(p => api(p).then(r => r.status)))")
+                    # (#1166) the profile's own page, from the profile menu: its sidebar a list per part, by the role
+                    pg.click("#profileMenuBtn")
+                    pg.click("#sharingLink")
+                    pg.wait_for_url(re.compile(r"/sharing\.html\?profile=1$"), timeout=10000)
+                    pg.wait_for_function("document.getElementById('groupTitle').textContent === 'About this person' && !!document.querySelector('#setNav a[data-group=labs]')", timeout=20000)
+                    nav1166 = pg.get_by_role("navigation", name="Profile sections")
+                    got["profile parts"] = {n: nav1166.get_by_role("list", name=n, exact=True).get_by_role("link").all_inner_texts() for n in ("About", "Dashboard and labs", "Sharing")}
                     menus991[role] = got
                 # a one-time password to replace first: signed in, Settings → Sign-in and security's Password alone, no
                 # sidebar, nothing in the menus but the theme and Log out (Account's before, #991)
@@ -26284,18 +26406,23 @@ def main():
                     sdb.execute("DELETE FROM sessions WHERE user_id=?", (uid991,))
                     sdb.execute("DELETE FROM users WHERE id=?", (uid991,))
                 sdb.execute("DELETE FROM activity WHERE actor IN ('own991', 'edit991', 'once991')")   # (their sign-ins)
-            person991 = ["Dashboard", "About this person", "Insurance cards", "Labs and ranges", "Milestones"]   # (insurance cards, #1137; Workouts Dashboard's, #1165)
-            want991 = {r: {"profile": ["Sources", "Sharing", "Emergency card", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1126: Emergency card)
+            share1166 = {"admin": ["People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"],
+                         "editor": ["People", "Calendar feed", "Visit summary", "Export everything"], "viewer": ["People", "Calendar feed", "Visit summary"]}
+            want991 = {r: {"profile": ["My records's profile", "Sources", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1166: the profile's own page)
                            "gone": [], "focus": ["Sign-in and security"] * 2,
-                           "parts": {"This person": person991 + (["Rename or delete"] if r in ("admin", "owner") else []),
+                           "parts": {"This person": [],   # (#1166: the profile's page's)
                                      "You": ["Sign-in and security", "This device", "Display"],
                                      "Install": ["General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)",
                                                  "Outside connections", "About"] if r == "admin" else []},   # (#1114: Lab name matches, the profile's card; #1153)
-                           "install": None if r == "admin" else [403] * 6} for r in ("admin", "owner", "editor", "viewer")}   # (the admin's: refused too here, till they have a second factor, #75)
-            check("one Settings page (#991): for an admin, an owner, an editor and a viewer, the profile menu has Sources, Sharing, Emergency card and New profile, your "
+                           "install": None if r == "admin" else [403] * 6,   # (the admin's: refused too here, till they have a second factor, #75)
+                           "profile parts": {"About": ["About this person", "Insurance cards", "Emergency card", "Milestones"] + (["Rename or delete"] if r in ("admin", "owner") else []),
+                                             "Dashboard and labs": ["Dashboard", "Labs and ranges"], "Sharing": share1166.get(r, share1166["admin"])}}
+                       for r in ("admin", "owner", "editor", "viewer")}
+            check("one Settings page (#991): for an admin, an owner, an editor and a viewer, the profile menu has the profile's own page (#1166), Sources and New profile, your "
                   "menu Settings, Getting started, the theme and Log out (no Account, Display, Admin, About this person or Edit tabs…); Settings "
-                  "from the records page opens You with focus on its heading; the sidebar a list per part, named This person, You and Install, "
-                  "Install the admin's alone, and Install's routes refused the others (403)",
+                  "from the records page opens You with focus on its heading; the sidebar a list per part, named You and Install, "
+                  "Install the admin's alone, and Install's routes refused the others (403); the profile's page a list per part, About (Rename or "
+                  "delete for owners alone), Dashboard and labs, and Sharing (as the role allows)",
                   menus991 == want991 and all(menus991[r]["you"][2] in ("Dark mode", "Light mode") for r in menus991), menus991)
             check("…and with a one-time password to replace, sign-in lands on Settings → Password, focus in it, that card alone with no "
                   "sidebar, the menus only the theme and Log out (#991: Account's before)",
@@ -26580,13 +26707,13 @@ def main():
                             "upload", fmt="csv")
             db.close()
             # the birth date and sex are About this person's since #194 (on Settings since #267), said beside the ranges
-            page.goto(base + f"/settings.html?profile={rpid}#about")
+            page.goto(base + f"/sharing.html?profile={rpid}#about")
             page.wait_for_selector(f"#about[data-profile='{rpid}'] #aboutBirth", timeout=10000)
             page.fill("#aboutBirth", "1990-03-01")
             page.check("#about input[name=aboutSex][value=female]")
             page.click("#setBar button.primary")   # the group's bar (#272)
             page.wait_for_function("document.getElementById('aboutMsg').textContent.startsWith('Saved “')", timeout=10000)
-            page.goto(base + f"/settings.html?profile={rpid}#sec-ranges")
+            page.goto(base + f"/sharing.html?profile={rpid}#sec-ranges")
             page.wait_for_selector("#sec-ranges [data-key='ranges.overrides'] .set-sugg .chip", timeout=10000)
             chips = js("[...document.querySelectorAll('#sec-ranges .set-sugg .chip')].map(b => (b.querySelector('svg.i-plus') ? '+ ' : '') + b.textContent)")   # the + an icon (#257)
             check("ranges: Settings suggests the labs whose results have no range, by unit",
@@ -26594,7 +26721,7 @@ def main():
             uses = js("document.getElementById('rangesUses').textContent")
             check("…and says the ages and sexes are matched against About this person's, with a link there (#194)",
                   "born" in uses and "1990" in uses and "female" in uses
-                  and js("document.querySelector('#rangesUses a').getAttribute('href')") == f"settings.html?profile={rpid}#about"
+                  and js("document.querySelector('#rangesUses a').getAttribute('href')") == f"sharing.html?profile={rpid}#about"
                   and not js("!!document.querySelector(\"#sec-ranges [data-key='ranges.birthDate'], #sec-ranges [data-key='ranges.sex']\")"), uses)
             ov = "#sec-ranges [data-key='ranges.overrides']"
             page.wait_for_selector(f"{ov} .set-sugg .chip", timeout=10000)
@@ -27051,8 +27178,8 @@ def main():
             # only, as tests/test_ranges.py asks for them (with every matrix lab trended, the empty medications,
             # appointments and questions would leave its charts no room on its two pages, and it's made without them, #302)
             page.goto(base + f"/sharing.html?profile={mpid}#summary")
-            page.wait_for_selector("#build:not([hidden]) #sections input", timeout=10000)
-            js("[...document.querySelectorAll('#sections input:checked')].filter(i => !['out_of_range', 'trends'].includes(i.value)).forEach(i => i.click())")
+            page.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
+            js("[...document.querySelectorAll('#sumSections input:checked')].filter(i => !['out_of_range', 'trends'].includes(i.value)).forEach(i => i.click())")
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) #prevBody .sum-chart", timeout=15000)
             sum752 = js(r"""async () => { const chart = """ + CHART752 + r""", t = [...document.querySelectorAll('#prevBody h3')].find(h => h.textContent.startsWith('Trends')).nextElementSibling;
               const at = c => c.childNodes[0].textContent + (c.querySelector('.sum-at:not(:last-child)')?.textContent || '');
@@ -27229,7 +27356,7 @@ def main():
                 TILES845 = """sel => Object.fromEntries([...document.querySelectorAll(sel)].map(t => [t.querySelector('.lbl > span').textContent,
                   [t.querySelector('.st')?.textContent || '', t.querySelector('.st')?.dataset.tip || '']]))"""
                 ov = js(TILES845, "#view-overview .tile:not(.home-tile)")
-                page.goto(base + f"/settings.html?profile={pid}#overview")
+                page.goto(base + f"/sharing.html?profile={pid}#dashboard")   # (#1166: Settings' before)
                 page.wait_for_selector(".set-preview .tile", timeout=15000)
                 pv = js(TILES845, ".set-preview .tile")
                 # (#1079: About this person's GET …/person comes after the preview; under load it came once the caller had
@@ -29001,21 +29128,21 @@ def main():
             db.close()
             about = lambda pid_: page.wait_for_selector(f"#about[data-profile='{pid_}']", timeout=10000)
             page.goto("about:blank")   # the new profile may have the id the one above had: a fresh page, not a change of #
-            page.goto(base + f"/sharing.html?profile={apid}#about")   # its old address, on Sharing (#267)
-            page.wait_for_url(f"**/settings.html?profile={apid}#about", timeout=10000)
+            page.goto(base + f"/settings.html?profile={apid}#about")   # its old address, on Settings (#267 to #1166)
+            page.wait_for_url(f"**/sharing.html?profile={apid}#about", timeout=10000)
             about(apid)
             groups = js("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => x.textContent)")   # (a part's label, then its groups: #991)
             atext = page.inner_text("#about")
             unset = [js("document.getElementById('aboutBirth').value"), js("document.querySelector('#about input[name=aboutSex]:checked')?.value"),
                      "No height written down yet." in atext]
-            check("About this person (#267): its own group on Settings under This person (#991), its old Sharing address landing there with the profile; "
-                  "every detail optional and unset at first", groups[:3] == ["This person", "Dashboard", "About this person"]
+            check("About this person (#267): its own group on the profile's page, first under About (#1166; Settings' This person's before), its old "
+                  "Settings address landing there with the profile; every detail optional and unset at first", groups[:3] == ["About", "About this person", "Insurance cards"]
                   and js("document.querySelector('#setNav a[aria-current=page]').dataset.group") == "about" and js("document.getElementById('groupTitle').textContent") == "About this person"
                   and unset == ["", "", True], (groups[:3], unset))
-            page.goto(base + f"/sharing.html?profile={apid}#targets")
-            page.wait_for_url(f"**/settings.html?profile={apid}#targets", timeout=10000)
+            page.goto(base + f"/settings.html?profile={apid}#targets")
+            page.wait_for_url(f"**/sharing.html?profile={apid}#targets", timeout=10000)
             page.wait_for_selector(f"#about[data-profile='{apid}']", timeout=10000)
-            check("…and Targets' (sharing.html#targets) too, in the same group, beside it",
+            check("…and Targets' (settings.html#targets) too, in the same group, beside it",
                   js("[document.getElementById('targets').checkVisibility(), document.getElementById('about').checkVisibility(), document.querySelector('#setNav a[aria-current=page]').dataset.group]")
                   == [True, True, "about"])
             check("…the sex worded as what labs base reference ranges on, apart from gender identity",
@@ -29071,24 +29198,28 @@ def main():
                               js("document.getElementById('tgt-temp-low').value"), js("document.querySelector('#targets [data-field=temp]').classList.contains('set-changed')")]
             page.fill("#tgt-temp-low", "36")
             u_before = u_seen()
-            js("location.hash = '#display'")
-            page.wait_for_selector("#sec-units input[name=units-height][value=ftin]", state="visible", timeout=10000)
+            # (#1166) Display is Settings', About this person the profile's page's: changed there in another browser tab
+            sp408 = page.context.new_page()
+            sp408.goto(base + f"/settings.html?profile={apid}#display")
+            sp408.wait_for_selector("#sec-units input[name=units-height][value=ftin]", state="visible", timeout=10000)
             u_steps = []
             for part, v in (("height", "ftin"), ("temperature", "F"), ("weight", "lb")):
-                page.check(f"#sec-units input[name=units-{part}][value={v}]")
-                page.wait_for_function(f"SET_ITEMS.units.st.value.{part} === '{v}' && !document.querySelector('#sec-units .set-msg').textContent.startsWith('Undone')", timeout=10000)
+                sp408.check(f"#sec-units input[name=units-{part}][value={v}]")
+                sp408.wait_for_function(f"SET_ITEMS.units.st.value.{part} === '{v}' && !document.querySelector('#sec-units .set-msg').textContent.startsWith('Undone')", timeout=10000)
                 u_steps.append(js("fetch('api/settings/user').then(r => r.json())")["units"][part])
-            js("location.hash = '#about'")
+            page.wait_for_function("document.querySelector('#targets [data-field=weight] legend')?.textContent.includes('lb')", timeout=10000)
             settle(200)
             u_after = u_seen()
             for _ in range(3):
-                n_t = js("document.querySelectorAll('#sgToasts .sg-toast').length")
-                page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
-                page.wait_for_function(f"document.querySelectorAll('#sgToasts .sg-toast').length < {n_t}", timeout=10000)
+                n_t = sp408.evaluate("document.querySelectorAll('#sgToasts .sg-toast').length")
+                sp408.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+                sp408.wait_for_function(f"document.querySelectorAll('#sgToasts .sg-toast').length < {n_t}", timeout=10000)
             page.wait_for_function(f"!document.querySelector('#targets [data-field=temp] legend').textContent.includes('°F')", timeout=10000)
+            settle(300)
             u_back = [u_seen(), js("fetch('api/settings/user').then(r => r.json())")["units"]]
-            check("…units changed in Display reach About this person and Targets without a reload, a target typed and not saved kept in the new unit, "
-                  "and back with each Undo (#408)",
+            sp408.close()
+            check("…units changed in Display (Settings, in another browser tab: #1166) reach About this person and Targets on the profile's page without "
+                  "a reload, a target typed and not saved kept in the new unit, and back with each Undo (#408)",
                   u_steps == ["ftin", "F", "lb"] and "4 ft 6.5 in" in u_after[0] and "(138.4 cm)" in u_after[0] and "In °F" in u_after[1] and "In lb" in u_after[1]
                   and u_after[2:] == ["96.8", True] and u_back[0] == u_before and u_back[1] == {**units_was, "height": "cm"},
                   [u_before, u_steps, u_after, u_back])
@@ -29149,7 +29280,7 @@ def main():
             check("…the records page has them (CFG.person), with the age in years and months, the sex for ranges and the height on a day, "
                   "as the server works them out", web == srv_ and web[2][:2] == [0, 1] and web[4][3] == 128.5 and web[0] == [None, None, "male", None], web)
             # a viewer
-            page.goto(base + f"/settings.html?profile={vpid}#about")
+            page.goto(base + f"/sharing.html?profile={vpid}#about")
             about(vpid)
             vt = page.inner_text("#about")
             check("…a viewer sees them as text, with nothing to change", js("fmtD(zParse('1958-11-02'))") in vt and "Not set" in vt and "165 cm" in vt
@@ -29172,7 +29303,7 @@ def main():
                     page.set_viewport_size({"width": width, "height": 900 if width > 375 else 800})
                     for pid_ in (apid, vpid):
                         page.goto("about:blank")   # a page load each time (the theme is read as it loads)
-                        page.goto(base + f"/settings.html?profile={pid_}#about")
+                        page.goto(base + f"/sharing.html?profile={pid_}#about")
                         about(pid_)
                         settle(150)
                         a_bad += phone_fits(page, f"About this person {pid_} at {width} px, {theme}")
@@ -29366,7 +29497,7 @@ def main():
             check("…and in forced colours against the opposite theme, both ways, both sets' curves and her measurements' rims are in the system's colours "
                   "(#975: the curves kept the app's --ink2)", all(v["curves"] > 0 and not v["bad"] for v in g975.values()), {k: v for k, v in g975.items() if v["bad"] or not v["curves"]})
             # the due date is About this person's, changed by owners and editors
-            page.goto(base + f"/settings.html?profile={cpid}#about")
+            page.goto(base + f"/sharing.html?profile={cpid}#about")
             page.wait_for_selector(f"#about[data-profile='{cpid}'] #aboutDue", timeout=10000)
             check("…the due date is in About this person, beside the birth date, saying what it's for",
                   js("document.getElementById('aboutDue').value") == CHILD_DUE and "growth charts use the age counted from it" in page.inner_text("#about"))
@@ -29382,7 +29513,7 @@ def main():
             check("…a due date that can't be (more than 20 weeks after the birth) is refused in words; cleared, it's saved",
                   js(f"fetch('api/profiles/{cpid}/person').then(r => r.json())")["dueDate"] == "")
             # ---- a condition's preset on a child's profile (#186): measures for adults left out, and said
-            page.goto(base + f"/settings.html?profile={cpid}#sec-overview")
+            page.goto(base + f"/sharing.html?profile={cpid}#sec-overview")
             page.wait_for_selector("#preKid", state="attached", timeout=10000)
             page.wait_for_load_state("networkidle")
             page.click("#preOpen")
@@ -30517,12 +30648,12 @@ def main():
                 theme_item.append(js(item))
             if js("!!document.querySelector('#userMenuList:popover-open')"):
                 page.keyboard.press("Escape")
-            for path, nav in (("settings.html", "#setNav"), ("sources.html", "#srcNav"), ("sharing.html", "#shrNav")):   # (Account's and Admin's in Settings', #991)
+            for path, nav in (("settings.html", "#setNav"), ("sources.html", "#srcNav"), ("sharing.html", "#setNav")):   # (Account's and Admin's in Settings', #991)
                 page.goto(base + "/" + path)
                 page.wait_for_selector(f"{nav} a[data-group]", timeout=10000)
                 settle(1200)   # (You's and Install's groups, once this person's are drawn)
                 icons_in([f"{nav} a[data-group]"])
-            want = {"#setNav a[data-group]": 16, "#srcNav a[data-group]": 7, "#shrNav a[data-group]": 6,   # (#1114: Install's Lab name matches gone)
+            want = {"#setNav a[data-group]": 16, "#srcNav a[data-group]": 7, "#setNav a[data-group]": 6,   # (#1114: Install's Lab name matches gone)
                     "#profileMenuList [role=menuitem]": 3, "#addMenuList [role=menuitem]": 7, "#userMenuList [role=menuitem]": 4}
             check("icons (#354): one Lucide icon, hidden from screen readers and drawn from a symbol the sprite has, in each link of the "
                   "three sidebars, each kind chip (its kind's), each Timeline row and each item of the profile menu, the Add menu and your menu",
@@ -30682,7 +30813,7 @@ def main():
                 open_tab(t)
                 settle(250)
                 kbad += focus_walk(page, t) + focus_walk(page, t, back=True)
-            for path, g in (("sources.html?profile=1", "manual"), ("settings.html?profile=1", "labs"), ("sharing.html?profile=1", "summary"), ("settings.html?profile=1", "connected")):   # (#1153: Connected-source apps'; Admin's before #991)
+            for path, g in (("sources.html?profile=1", "manual"), ("sharing.html?profile=1", "labs"), ("sharing.html?profile=1", "summary"), ("settings.html?profile=1", "connected")):   # (#1153: Connected-source apps'; Admin's before #991)
                 page.goto(base + "/" + path)
                 page.wait_for_selector(".set-nav a[data-group]", state="attached", timeout=10000)
                 open_group(page, g)
@@ -30939,7 +31070,7 @@ def main():
             fc_icons, fc_n = [], 0
             for path, ready, then in (("/", "typeof booted !== 'undefined' && booted && EV.length > 0",
                                        "switchTab('timeline'); openEvent(EV.find(e => e.k === 'lab' && !e.hidden))"),
-                                      ("/settings.html?profile=1#dashboard", "!!document.querySelector('.set-grip')", None)):
+                                      ("/sharing.html?profile=1#dashboard", "!!document.querySelector('.set-grip')", None)):
                 page.goto(base + path)
                 page.wait_for_function(ready, timeout=20000)
                 if then:
@@ -31025,7 +31156,7 @@ def main():
             page.goto(base + "/settings.html?profile=1#security")
             page.wait_for_function("document.querySelectorAll('#sessList tbody tr').length > 0", timeout=10000)
             check("Sign-in and security lists devices, and shows nothing of the server's (#167, Install's) or of profiles (#168)",
-                  js("['users', 'secNotice', 'backupNotice', 'sec-overview'].every(id => !document.getElementById(id).checkVisibility())")
+                  js("['users', 'secNotice', 'backupNotice', 'sec-overview'].every(id => !document.getElementById(id)?.checkVisibility())")   # (#1166: no profile's settings here at all)
                   and js("!document.getElementById('tab-admin') && !document.getElementById('acctTabs') && !document.getElementById('profiles') && !document.getElementById('profList')"))
             # #515: at 320 px each time in Where you're signed in keeps its AM or PM, and its date the comma after it ("Nov 21, /
             # 2026, 8:37 / AM"), so it's two lines at most: the date, then the time
@@ -31266,7 +31397,7 @@ def main():
                 # the old addresses (Admin's #labs, Install's #labmaps) open the card; Install lists no Lab name matches
                 for old in ("/account.html#labmaps", "/admin.html#labs", "/settings.html?profile=1#labmaps"):
                     page.goto(base + old)
-                    page.wait_for_url(re.compile(r"/settings\.html(\?[^#]*)?#labmatches$"), timeout=10000)
+                    page.wait_for_url(re.compile(r"/sharing\.html(\?[^#]*)?#labmatches$"), timeout=10000)
                 page.wait_for_function("document.getElementById('lmEvery')?.textContent.includes('Glucose 528')", timeout=10000)
                 lm = js(EVERY)
                 old1114 = [js("document.querySelector('#setNav a[aria-current=page]')?.textContent"),
@@ -31289,10 +31420,10 @@ def main():
                 settle(300)
                 pal1114 = js("[...document.querySelectorAll('#palList [role=option]')].map(o => o.textContent).filter(t => t.startsWith('Lab name matches'))")
                 page.keyboard.press("Enter")
-                page.wait_for_url(re.compile(r"/settings\.html(\?[^#]*)?#labmatches$"), timeout=10000)
+                page.wait_for_url(re.compile(r"/sharing\.html(\?[^#]*)?#labmatches$"), timeout=10000)
                 page.wait_for_function("document.getElementById('lmEvery')?.textContent.includes('Glucose 528')", timeout=10000)
                 check("…the palette's “lab name matches” finds the profile's card alone, and Enter opens it (#1114)",
-                      pal1114 == ["Lab name matches, Settings › Labs and ranges"], pal1114)
+                      pal1114 == ["Lab name matches, Profile › Labs and ranges"], pal1114)
                 # Change (no results moved: whose would they be), Undo; Remove, Undo: each put back as it was
                 vp528, had528 = page.viewport_size, len(problems)
                 lmrow528("Iron 528").get_by_role("button", name="Change the match").click()
@@ -31425,7 +31556,7 @@ def main():
             page.goto(base + "/account.html#profiles")
             page.wait_for_url(re.compile(r"/sharing\.html(\?[^#]*)?#people$"), timeout=10000)
             page.wait_for_selector("#memberList tbody tr", timeout=10000)
-            check("the old Profiles tab's address opens Sharing → People", js("document.querySelector('#shrNav [aria-current=page]').textContent") == "People")
+            check("the old Profiles tab's address opens Sharing → People", js("document.querySelector('#setNav [aria-current=page]').textContent") == "People")
             page.goto(base + "/account.html#twofa")
             page.wait_for_url(re.compile(r"/settings\.html(\?[^#]*)?#twofa$"), timeout=10000)
             page.wait_for_function("document.getElementById('tfHint').textContent.length > 0 && !!document.querySelector('#setNav [aria-current=page]')", timeout=10000)
@@ -31737,7 +31868,7 @@ def main():
             # People on the second profile (picked at the top): sharing with someone who already has access asks before
             # changing their role, and declining keeps it; then sharing for real, and a role changed in the table
             pick_profile(page, "2")
-            page.click("#shrNav a[data-group=people]")
+            page.click("#setNav a[data-group=people]")
             page.wait_for_function("document.querySelector('#introHint').textContent.includes('Second person') && document.getElementById('people').dataset.profile === '2'", timeout=10000)
             check("picking another profile shows its people, and the address keeps the group", js("location.hash") == "#people"
                   and USER in page.inner_text("#memberList"))
@@ -31826,13 +31957,13 @@ def main():
             ctx.close()
             # #527: a share link made first, its box (the link's only copy) kept through the Share with and role changes
             # below, which drew Share links' panel again (sharing.js pick) and lost it
-            page.click("#shrNav a[data-group=links]")
+            page.click("#setNav a[data-group=links]")
             page.locator("#links button", has_text="New share link").click()
             page.fill("#links .share-form input[aria-label='Name for this link']", "Kept 527")
             page.locator("#links .share-form button[type=submit]").click()
             page.wait_for_selector("#links .share-made .share-url", timeout=10000)
             made527 = js("document.querySelector('#links .share-made .share-url').value")
-            page.click("#shrNav a[data-group=people]")
+            page.click("#setNav a[data-group=people]")
             page.wait_for_selector("#shareWith form input", timeout=10000)
             form.locator("input").fill("alex")
             form.locator("select").select_option("editor")
@@ -31870,7 +32001,7 @@ def main():
             check("…Share links has one ⓘ still, after those role changes (#493)", info493 == [True], info493)
             kept527 = js("[...document.querySelectorAll('#links .share-made .share-url')].map(i => i.value)")
             # #531: and through New share link and its Cancel (pressing New share link emptied it, before anything was made)
-            page.click("#shrNav a[data-group=links]")
+            page.click("#setNav a[data-group=links]")
             page.locator("#links button", has_text="New share link").click()
             page.wait_for_selector("#links .share-form", timeout=10000)
             kept531 = [js("[...document.querySelectorAll('#links .share-made .share-url')].map(i => i.value)")]
@@ -31889,7 +32020,7 @@ def main():
                   made535 == ["“Kept 527” is made. Copy the link now.", True], made535)
             check("…(#535) and Revoke on that link in the list changes its box: said, with no Copy, QR code or link left (they were offered for a dead link)",
                   ended535 == ["“Kept 527” was revoked. Its link no longer works.", 0], ended535)
-            page.click("#shrNav a[data-group=people]")
+            page.click("#setNav a[data-group=people]")
             page.wait_for_selector("#shareWith form input", timeout=10000)
             js("""() => fetch('api/profiles/2/links').then(r => r.json()).then(j => Promise.all(j.links.filter(l => l.label === 'Kept 527' && l.state === 'active')
               .map(l => fetch('api/profiles/2/links/' + l.id, {method: 'DELETE', headers: {'X-Sanguity': '1'}}))))""")   # revoked again, for the checks after
@@ -32006,11 +32137,11 @@ def main():
             js(f"localStorage.setItem('ht-theme', {json.dumps(theme_was_210)}); applyTheme()" if theme_was_210 else "localStorage.removeItem('ht-theme'); applyTheme()")
             page.set_viewport_size({"width": 1400, "height": 900})
             page.set_viewport_size({"width": 375, "height": 800})
-            for g in ("people", "links", "calendar", "summary", "export", "activity"):
-                page.click(f"#shrNav a[data-group={g}]")
+            for g in ("about", "insurance", "emergency", "milestones", "profile", "dashboard", "labs", "people", "links", "calendar", "summary", "export", "activity"):   # (#1166: the profile's page)
+                page.click(f"#setNav a[data-group={g}]")
                 settle(200)
-                check(f"Sharing → {g} fits 375 px, its item in sight in the sidebar's row", js("document.documentElement.scrollWidth") <= 375
-                      and js(f"(() => {{ const a = document.querySelector('#shrNav a[data-group={g}]').getBoundingClientRect(), b = document.querySelector('#shrNav ul').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }})()"),
+                check(f"Profile → {g} fits 375 px, its item in sight in the sidebar's row", js("document.documentElement.scrollWidth") <= 375
+                      and js(f"(() => {{ const a = document.querySelector('#setNav a[data-group={g}]').getBoundingClientRect(), b = document.querySelector('#setNav ul').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }})()"),
                       js("document.documentElement.scrollWidth"))
             page.set_viewport_size({"width": 1400, "height": 900})
             # #402: New profile is the profile menu's alone, which the command palette's opens too; renaming and deleting
@@ -32025,10 +32156,10 @@ def main():
             page.wait_for_function("document.getElementById('guideTitle').textContent === 'A new profile' && !document.getElementById('guideHd').hidden", timeout=10000)
             title531 = js("document.title")
             third = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Third person (fictional)'})}).then(r => r.json()).then(j => j.id)")
-            page.goto(base + f"/sharing.html?profile={third}#profile")
-            page.wait_for_url(f"**/settings.html?profile={third}#profile", timeout=10000)
+            page.goto(base + f"/settings.html?profile={third}#profile")   # (#1166: Settings' old address)
+            page.wait_for_url(f"**/sharing.html?profile={third}#profile", timeout=10000)
             page.wait_for_selector("#profileBody input", timeout=10000)
-            check("one New profile: the profile menu's, which the palette's opens; Sharing's old Profile address opens Settings → Rename or delete, for the profile (#402)",
+            check("one New profile: the profile menu's, which the palette's opens; Settings' old Rename or delete address opens the profile's page's, for the profile (#402, #1166)",
                   new_at == ["/guide.html?new", "guide.html?new"] and js("document.querySelector('#setNav a[aria-current=page]').dataset.group") == "profile"
                   and js("document.getElementById('groupTitle').textContent") == "Rename or delete"
                   and js("document.querySelector('#profileBody input').value") == "Third person (fictional)", [new_at, third])
@@ -33366,7 +33497,7 @@ def main():
             ph.keyboard.press("Escape")
             check("offline, records off: the command palette lists nothing that needs the server, and says so (#423)",
                   all("they need the server, and you're offline" in n for _, n in pal423.values())
-                  and not {"New profile", "Sources", "Sharing", "Settings", "Account", "Getting started"} & {t for v in pal423.values() for t in v[0]}, pal423)
+                  and not {"New profile", "Sources", "Profile", "Sharing", "Settings", "Account", "Getting started"} & {t for v in pal423.values() for t in v[0]}, pal423)
             ctx.set_offline(False)
 
             # installing (#56): without the browser's install prompt, the Account page says where to look; with it (a
@@ -33655,7 +33786,7 @@ def main():
                     ph.keyboard.press("ArrowDown")
                 ph.keyboard.press("Escape")
             check("offline (#385): the profile menu's and your menu's links, reached with the arrow keys, give the reason as their tooltip and description",
-                  {"Sharing", "Sources", "Settings", "Getting started"} <= {m[0].replace("backups late", "").strip() for m in menu385}   # (#991: About this person, Account and Display in Settings)
+                  {"My records's profile", "Sources", "Settings", "Getting started"} <= {m[0].replace("backups late", "").strip() for m in menu385}   # (#1166: the profile's own page)   # (#991: About this person, Account and Display in Settings)
                   and all(m[1] == "Needs the server: you're offline" and m[2] and m[2][1] == "Needs the server: you're offline" for m in menu385)
                   and ph.evaluate("[...document.querySelectorAll('#profileMenuList [role=menuitemradio]')].every(b => b.getAttribute('aria-disabled') === 'true')"), menu385)
             ph.evaluate("document.querySelector('#settingsLink').click()")
@@ -33674,7 +33805,7 @@ def main():
             ph.wait_for_timeout(300)
             off_note = "Pages and settings aren't listed: they need the server, and you're offline."
             check("offline (#403, #412): the command palette lists nothing that needs the server (New profile too) nor Add's disabled Log a dose, and says so; a lab still opens, on this page",
-                  all(off_note in n for _, n in pal403.values()) and not ({"Sources", "Sharing", "Settings", "Account", "Getting started", "Upload files", "New share link"} & set(pal403[""][0]))
+                  all(off_note in n for _, n in pal403.values()) and not ({"Sources", "Profile", "Sharing", "Settings", "Account", "Getting started", "Upload files", "New share link"} & set(pal403[""][0]))
                   and pal403["password"][0] == pal403["upload"][0] == pal403["getting started"][0] == [] and "New share link" not in pal403["share"][0]
                   and not ({"New profile", "Log a dose"} & set(pal403[""][0] + pal403["new profile"][0] + pal403["log a dose"][0]))   # (#412: another page; Add shows it disabled)
                   and "Hemoglobin" in pal403["hemoglobin"][0] and ph.evaluate("[location.pathname, state.tab]") == ["/", "labs"], [pal403, ph.evaluate("location.href")])
@@ -33776,14 +33907,14 @@ def main():
                     got["palette"][q] = ph.evaluate("[[...document.querySelectorAll('#palList .pal-t')].map(x => x.textContent), document.querySelector('.pal-note').textContent]")
                 ph.keyboard.press("Escape")
                 off413[path] = got
-            name413 = {"settings.html": "Settings", "sharing.html": "Sharing", "sources.html": "Sources", "guide.html": "Getting started"}
-            check("offline (#413, #424): Settings, Sharing, Sources and Getting started from the service worker say they need the server in the banner, under the page's "
+            name413 = {"settings.html": "Settings", "sharing.html": "Profile", "sources.html": "Sources", "guide.html": "Getting started"}   # (#1166: the profile's page)
+            check("offline (#413, #424): Settings, the profile's page, Sources and Getting started from the service worker say they need the server in the banner, under the page's "
                   "one visible h1, with a link to the records, and show nothing that needs it: no empty page, no menu link followed, nothing in the palette that needs the server",
                   all(g["text"].startswith(f"{name413[k]}\nOffline. {name413[k]} needs the server") and g["h1"] == [[name413[k], True]]
                       and g["link"] == "/" and g["shown"] and not g["main"] and g["links"] and g["stayed"]
                       and g["theme"] == back
                       and all(off_note in n for _, n in g["palette"].values())
-                      and not ({"Sources", "Sharing", "Settings", "Account", "Getting started", "Upload files", "New share link", "New profile"} & set(g["palette"][""][0]))   # New profile: #412
+                      and not ({"Sources", "Profile", "Sharing", "Settings", "Account", "Getting started", "Upload files", "New share link", "New profile"} & set(g["palette"][""][0]))   # New profile: #412
                       and all(not g["palette"][q][0] for q in ("password", "upload", "getting started", "units")) and "New share link" not in g["palette"]["share"][0]
                       for k, g in off413.items()), off413)
             ph.click("#offlineBanner a")
@@ -33961,7 +34092,7 @@ def main():
             # (#429) a second tab open meanwhile, on Settings
             p429 = ctx.new_page()
             p429.on("pageerror", lambda e: problems.append(f"script error (phone, second tab): {e}"))
-            p429.goto(base + "/settings.html?profile=1#sec-names")
+            p429.goto(base + "/sharing.html?profile=1#sec-names")
             p429.wait_for_selector("[data-key=labNicknames] button:text-is('Add a row')", timeout=10000)
             # (#432) with a name typed there and not saved, and a third tab with a lab typed on Sources → Type records in
             p429.click("[data-key=labNicknames] button:text-is('Add a row')")
@@ -33986,8 +34117,8 @@ def main():
             stay432 = [[p.evaluate("location.pathname") for p in (ph, p429, p432)], p429.input_value("[data-key=labNicknames] .set-line:last-child input[data-k=to]"),
                        p432.input_value(".man-row [data-f=test]"), ph.evaluate("[localStorage.getItem('sg-logout-later'), localStorage.getItem('sg-theme-later') !== null]"), alive422(token422)]
             check("Log out offline asks the other open tabs too, naming the pages with changes not saved (#432); Stay leaves all three as they were, still signed in on the server",
-                  asked432 == ["Log out with changes not saved?", "Changes not saved in Settings and Sources (other tabs) will be lost. Stay to save them first."]
-                  and stay432 == [["/", "/settings.html", "/sources.html"], "Typed, not saved", "Hemoglobin", [None, True], True], [asked432, stay432])
+                  asked432 == ["Log out with changes not saved?", "Changes not saved in Profile and Sources (other tabs) will be lost. Stay to save them first."]
+                  and stay432 == [["/", "/sharing.html", "/sources.html"], "Typed, not saved", "Hemoglobin", [None, True], True], [asked432, stay432])
             menu_click(ph, "#logout")
             ph.click("dialog.sg-ask[open] .sg-ask-acts button:last-child")   # (the page goes as it closes: no wait for it)
             ph.wait_for_url("**/login.html", timeout=10000)

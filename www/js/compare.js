@@ -177,7 +177,7 @@ function renderCmpMs(placed) {
   const day = m => zParse(m.date + "T00:00:00"), ms = MILESTONES.filter(m => day(m) > state.from + DAY && day(m) <= state.to);   // (one at the period's start has no before)
   if (!ms.length) {
     pick.replaceChildren();
-    body.replaceChildren(el("p", {class: "hint", text: MILESTONES.length ? "No milestone falls in this period. A longer one, or All, takes in yours." : "No milestones yet: they're set in Settings, under Milestones."}));
+    body.replaceChildren(el("p", {class: "hint", text: MILESTONES.length ? "No milestone falls in this period. A longer one, or All, takes in yours." : "No milestones yet: they're set on the profile's page, under Milestones."}));
     return;
   }
   hd.append(viewSeg("#cmpms", "before and after", renderCompare));

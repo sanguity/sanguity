@@ -4118,6 +4118,14 @@ Everything on `main` so far; it becomes the first tagged release.
   and latest date, "6 of 12 labs chosen"; a change says what it did, with an Undo where it took something out; the
   control used stays where it was on the screen, and Save leaves the sections drawn as they are. #activity,
   #sec-trends and the palette's words find each part.
+- **One page for the profile** (#1166, the owner's decision): the profile menu's Sharing is "<name>'s profile", first
+  in it, then Sources, the profiles to switch to and New profile. Its page has About (About this person, Insurance
+  cards, the Emergency card, Milestones, Rename or delete), Dashboard and labs (Dashboard, Labs and ranges) and
+  Sharing (People, Share links, Calendar feed, Visit summary, Export everything, Activity), each group as it was:
+  the profile's settings said to be this profile's, a viewer's shown as they are, Rename or delete its owners'.
+  Settings keeps You and Install. Settings' old addresses (`#about`, `#dashboard`, `#labs`, `#profile`...) and the
+  Sharing page's open each there, the palette finds each by its old place's name and its new title, and a Units
+  change in Display reaches an open profile page in another tab.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

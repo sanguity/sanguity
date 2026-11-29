@@ -7,7 +7,8 @@
    name and deleting it (#402) profile-card.js's. The person's sign-in and this device (You) are account.js's, and
    the server's (Install, for admins) admin.js's and the scripts after it (#991), with the helpers here (call, say,
    when, plural, same, ME). What used to be here and isn't about how things look has its own page now, its old
-   addresses moved.js's. settings-nav.js starts it all (setStart). */
+   addresses moved.js's. settings-nav.js starts it all on Settings (setStart: your own, Display); on the profile's
+   page (sharing.html, #1166) sharing.js does, with a profile's (setShow), and its call() and when() are these. */
 "use strict";   // $, el and api come from util.js
 let ME, PID = null, LAB_NAMES = [], LABS = [], NICK = {}, HAS_CLAIMS = false;
 
@@ -587,7 +588,7 @@ let RANGE_CFG = {birthDate: "", sex: "", overrides: []};
 function rangesUses() {
   const b = RANGE_CFG.birthDate, s = RANGE_CFG.sex;
   return el("p", {class: "hint", id: "rangesUses"}, "Ages and sexes are matched against ",
-    el("a", {href: `settings.html?profile=${PID}#about`, text: "About this person"}), ": ",
+    el("a", {href: `sharing.html?profile=${PID}#about`, text: "About this person"}), ": ",
     b ? `born ${fmtD(zParse(b))}` : "no birth date (rows with an age band aren't used)", "; ",
     s ? `sex used for reference ranges ${s}` : "no sex for reference ranges (only rows for anyone are used)", ".");
 }
@@ -862,7 +863,7 @@ function saveNow(it, card) {
     finally { it.sending = undefined; }
     live(); now.saved(value); card.sgChanged(); card.sgTidy();
     if (it.st.kind === "timezone" || it.st.kind === "dateformat") useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
-    if (it.st.kind === "units") aboutUnits(value);   // About this person and Targets in them (about.js, #408)
+    if (it.st.kind === "units") unitsShown(value);
     const other = PID !== pid && it.st.scope !== "user" ? ME.profiles.find(x => x.id === pid)?.name : "";
     const said = (other ? other + ": " : "") + `Saved “${it.st.label}”.`;
     sayIn(card.querySelector(".set-msg"), said, false, {say: false});
@@ -987,7 +988,15 @@ function discardParts(parts) {
 
 /* the profile's sections (or, with no profile, the person's own), drawn again: one with changes not saved stays as
    it is, unless it's one forced (force: section ids) or all are drawn afresh (another profile); note: {sections,
-   text, quiet} to say in those sections */
+   text, quiet} to say in those sections. Only those this page's groups name (#1166): a profile's on its own page
+   (sharing.html), yours on Settings, with any no group names (More) */
+const SET_PAGE = Object.values(SG_PAGES).find(P => P.page === location.pathname.split("/").pop());
+const onPage = sec => !!SET_PAGE && SET_PAGE.groups.some(g => g.rest || g.has.includes("sec-" + sec.id));
+/* the Units chosen (an Undo's too): About this person and Targets in them (about.js, #408), on the profile's page, and
+   from Settings' Display in another browser tab (#1166: on another page now), told on a channel of this browser's */
+const UNITS_TOLD = typeof BroadcastChannel === "function" ? new BroadcastChannel("sg-units") : null;
+const unitsShown = v => { if (typeof aboutUnits === "function") aboutUnits(v); else UNITS_TOLD?.postMessage(v); };
+if (UNITS_TOLD) UNITS_TOLD.onmessage = e => { if (typeof aboutUnits === "function") aboutUnits(e.data); };
 async function load(note, force, all = false) {
   const box = $("#sections");
   let d, merged = null;
@@ -996,20 +1005,21 @@ async function load(note, force, all = false) {
     [d, merged] = await Promise.all([call(PID == null ? "settings/user/sections" : `profiles/${PID}/settings/sections`),
       PID == null ? null : call(`profiles/${PID}/settings`).catch(() => null)]);
   }
-  catch (e) { sayIn($("#loadMsg"), e.message, true); if (all) box.replaceChildren(); return; }   // (changes not saved stay)
-  sayIn($("#loadMsg"), "");
+  catch (e) { sayIn($("#pageMsg"), e.message, true); if (all) box.replaceChildren(); return; }   // (changes not saved stay)
+  sayIn($("#pageMsg"), "");
   await presetsLoad(PID, d.role);   // Start from a condition's offer, for the Overview section (presets.js, #186)
   // the server's own (scope "install") are Install's (#167, #991: the sync defaults, admin-sources.js; General's to come,
   // #1000-#1004), read from settings/install: none here, even in a section of this person's or yours
   d.sections = d.sections.map(sec => ({...sec, settings: sec.settings.filter(st => st.scope !== "install")})).filter(sec => sec.settings.length);
   const every = d.sections.flatMap(sec => sec.settings);
   NICK = every.find(st => st.key === "labNicknames")?.value || {};
-  labShownList();   // the names the lists show (#458)
+  if ($("#labShown")) labShownList();   // the names the lists show (#458; the profile's page's)
   { const ov = every.find(x => x.key === "ranges.overrides"); RANGE_CFG = {...rangeConfig(merged), ...(ov ? {overrides: ov.value} : {})}; }   // #44
   { const th = every.find(st => st.key === "theme"), ir = every.find(st => st.key === "inRange"); if (th || ir) applyTheme(th?.value, ir?.value); }   // #45: the saved default, here too; In-range results (#1108)
-  { const u = every.find(st => st.kind === "units"); if (u) aboutUnits(u.value); }   // and the Units (an Undo's too): About this person's (#408)
+  { const u = every.find(st => st.kind === "units"); if (u) unitsShown(u.value); }   // and the Units (an Undo's too)
   { const tb = every.find(st => st.key === "tabs"); if (tb) SgNav.layout(tb.value); }   // the top bar's tabs as saved, Undo and Reset too (#398)
   document.querySelector("main.sets").dataset.role = d.role || "";   // whose settings each group's are (settings-nav.js)
+  d.sections = d.sections.filter(onPage);   // (#1166) the profile's on its page, yours on Settings (the values above read from all)
   const forced = [].concat(force || []);
   const cards = d.sections.map(sec => {
     const old = document.getElementById("sec-" + sec.id), said = note && (note.sections || []).includes(sec.id) ? note.text : "";
@@ -1056,23 +1066,25 @@ async function loadLabNames() {
 }
 
 /* ---------------------------------------------------------------- start (settings-nav.js) */
-/* this person's settings, or with no profile yet the person's own: -> a promise, done once they're drawn the first
-   time, so the sidebar's first group is theirs from the start (You's and Install's wait for it) */
+/* Settings: your own settings (#1166: a profile's are its own page's), and the profile menu filled for the other
+   pages -> a promise, done once they're drawn the first time, so the sidebar's first group is theirs from the start
+   (Install's waits for it) */
 function setStart() {
   document.addEventListener("theme:changed", () => load());   // your menu's Dark or Light mode saved the theme (nav.js, #410)
-  if (!ME.profiles.length) {   // no profile yet: their own settings, and how to get one
-    $("#noProfiles").hidden = false;
-    SgNav.profiles([]);   // no profile: the top bar's picker (nav.js, #170) stays out of sight
-    return load(null, null, true);
-  }
-  const sel = $("#profile");
+  $("#noProfiles").hidden = ME.profiles.length > 0;   // no profile yet: how to get one
   SgNav.profiles(ME.profiles);   // the top bar's picker (nav.js, #170): the address's profile, else this browser's last
-  // About this person (about.js, #267) once the sections are there: its group arrives with theirs, not before
-  // and its name and deleting it (profile-card.js, #402), with them too
-  // (once the saves on their way are answered, #425: what's drawn is what the server keeps)
-  const pick = () => { PID = +sel.value; const p = ME.profiles.find(x => x.id === PID);
-    return Promise.all([loadLabNames(), ...SAVING]).then(() => load(null, null, true)).then(() => { if (PID === p.id) { drawAbout(p); drawProfile(p); drawLabMatches(p); drawInsurance(p); } }); };
-  document.addEventListener("about:changed", () => load());   // the ranges' preview matches ages and sexes against it
-  sel.onchange = pick;
-  return pick();
+  return load(null, null, true);
+}
+/* the profile's page (sharing.js, #1166), as a profile is shown there: its settings, then About this person (about.js,
+   #267), its name and deleting it (profile-card.js, #402), its lab name matches and insurance cards, their groups
+   arriving with the sections, not before (and once the saves on their way are answered, #425: what's drawn is what
+   the server keeps) -> a promise, done once the sections are drawn */
+function setShow(p) {
+  if (!setShow.wired) {
+    setShow.wired = true;
+    document.addEventListener("about:changed", () => load());   // the ranges' preview matches ages and sexes against it
+  }
+  PID = p.id;
+  return Promise.all([loadLabNames(), ...SAVING]).then(() => load(null, null, true))
+    .then(() => { if (PID === p.id) { drawAbout(p); drawProfile(p); drawLabMatches(p); drawInsurance(p); } });
 }

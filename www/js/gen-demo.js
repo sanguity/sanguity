@@ -1,8 +1,8 @@
 /* Sanguity · Settings → Install → General → Demo profile (#1101): the fictional demo as a profile of its own, added
    here (or as the first account is made, setup.html) and removed whole in one step, Remove demo. A fresh install has
    none: it starts empty. GET, POST and DELETE settings/install/demo (server/demo.py); then the top bar's profile menu
-   is drawn again, and with the demo shown when it goes, the next profile is (profileGone, profile-card.js). call(),
-   ME and PID are settings.js's; forgetProfiles is pwa.js's. */
+   is drawn again, and with the demo shown when it goes, the next profile is (Settings shows no profile's own, #1166). call(),
+   ME is settings.js's; forgetProfiles is pwa.js's. */
 "use strict";
 async function loadGenDemo() {
   const box = $("#genDemo"), msg = $("#genDemoMsg");
@@ -37,7 +37,7 @@ async function loadGenDemo() {
        try { await call("settings/install/demo", "DELETE"); }
        catch (e) { sayIn(msg, e.message, true); return; }
        forgetProfiles(id => id === p.id);   // what this browser kept of it (pwa.js)
-       if (PID === p.id) await profileGone(); else await demoMenu();
+       await demoMenu();
        await loadGenDemo();
        sayIn(msg, `Removed “${p.name}”.`);
        $("#demoAdd")?.focus();
@@ -46,5 +46,6 @@ async function loadGenDemo() {
 /* the profile menu as it is now (nav.js), the profile shown kept */
 async function demoMenu() {
   ME = await call("me");
-  SgNav.profiles(ME.profiles, PID);
+  SgNav.profiles(ME.profiles, +$("#profile").value);   // (the one shown, while it's there)
+  $("#noProfiles").hidden = ME.profiles.length > 0;
 }

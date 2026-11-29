@@ -29,88 +29,21 @@
       <h1 id="groupTitle">Settings</h1>
     </div>
     <p class="set-who" id="introHint"></p>
-    <span class="msg" id="loadMsg" role="status"></span>
+    <span class="msg" id="pageMsg" role="status"></span>
   </div>
 
   <div class="card warn" id="mustChange" hidden>Choose your own password to continue. The one you signed in with was for one use only.</div>
 
-  <!-- no profile yet: only the person's own settings are drawn (settings.js) -->
-  <p class="card hint" id="noProfiles" hidden>No health profile is shared with you yet, so only your own settings are here.
-    A profile's dashboard, About this person, labs and milestones appear once you have one: <span data-np="offer"><a href="guide.html?new">create a profile</a>,
+  <!-- no profile yet: how to get one (settings.js) -->
+  <p class="card hint" id="noProfiles" hidden>No health profile is shared with you yet. A profile's own page, with its dashboard,
+    About this person and sharing, is there once you have one: <span data-np="offer"><a href="guide.html?new">create a profile</a>,
     or ask</span><span data-np="ask" hidden>ask an admin to create one, or ask</span> a profile's owner to share it with you.</p>
 
   <div id="sections"></div>
 
-  <!-- About this person (#194, here since #267): birth date, sex used for reference ranges, height history (about.js, person.js) -->
-  <section class="card about" id="about" hidden>
-    <h2 id="aboutHd" tabindex="-1">Birth date, sex and height</h2>
-    <p class="hint">Each optional: the age on each result's day, your own ranges by sex and age, and what's built on height.</p>
-    <div class="about-words" hidden>
-      <p>Some views depend on who the person is: the age on each result's day, ranges of your own by sex and age (Labs
-        and ranges, here), and what is built on height.</p>
-      <p>A profile's owners and editors change these, and everyone it's shared with sees them. They're encrypted like
-        the records and go with the profile's export. A share link shows them only if its owner ticks About this
-        person.</p>
-      <p>They're never used to judge a result or to replace the range printed on a report. This isn't medical advice.</p>
-    </div>
-    <div id="aboutBody"></div>
-    <span class="msg" id="aboutMsg" role="status"></span>
-  </section>
-  <!-- targets of your own for home readings (#234): each as the care team gave it (targets.js, server/targets.py) -->
-  <section class="card about" id="targets" hidden>
-    <h2 id="targetsHd" tabindex="-1">Targets of your own</h2>
-    <div id="targetsBody"></div>
-    <span class="msg" id="targetsMsg" role="status"></span>
-  </section>
-  <!-- insurance cards (#1137): insurance.js, server/routes_insurance.py -->
-  <section class="card" id="insurance" hidden>
-    <h2 id="insuranceHd" tabindex="-1">Insurance cards</h2>
-    <p class="hint">Each plan's card, to show at a front desk: what it says, and a photo of each side.</p>
-    <div class="about-words" hidden>
-      <p>Owners and editors add and change plans; everyone the profile is shared with sees them. They're encrypted like
-        the records, and the member ID is never written in the activity log.</p>
-      <p>A share link shows them only if its owner ticks Insurance cards. They go with the profile's export. The
-        emergency card prints each plan's name, member ID and group number, and what else you tick for it, without the
-        photos; a plan that has ended isn't on it.</p>
-      <p>Where a photo was taken, and the phone it was taken with, are taken out of it before it's kept. The card is found
-        in the photo and cropped on this device; only the cropped card is sent. Read the card has the server's text
-        recognition, when it's on, suggest what the card says; nothing it suggests is saved until you use it.</p>
-    </div>
-    <div id="insuranceBody"></div>
-    <span class="msg" id="insuranceMsg" role="status"></span>
-  </section>
-  <!-- the profile's lab name matches (#1097): lab-matches.js, server/routes_labmaps.py -->
-  <section class="card" id="labmatches" hidden>
-    <h2 id="labmatchesHd" tabindex="-1">Lab name matches</h2>
-    <p class="hint">Another lab's name for a test you have, charted with it. You match names when you review an <a id="lmImport" href="import.html">import</a>.</p>
-    <div class="about-words" hidden>
-      <p>When a lab names a test differently (Plt Count), Sanguity charts it with the test you already have (Platelet
-        Count).</p>
-      <p>Each match is this profile's: it names a test as one source reported it (its name, unit and code) and the test
-        it's charted with, or keeps it as a test of its own. Later imports, pulls and results typed in follow it.</p>
-      <p>Changing or adding one can move the results already saved too: they're charted with the test you pick, and
-        each still keeps the name its lab gave it. Removing one leaves the results where they are; the next import with
-        that name asks again. Every change can be undone.</p>
-      <p>Names, above, only changes how a name is shown. Owners and editors change matches; everyone the profile is
-        shared with sees them.</p>
-      <p>Before matches were each profile's own, an admin's applied to every profile, and still do: they're under For
-        every profile on this server, changed there by admins, and this profile's own is used before them. They name
-        tests, never anyone's results or profiles, and a change to one applies to later imports.</p>
-    </div>
-    <div id="labmatchesBody"></div>
-    <span class="msg" id="labmatchesMsg" role="status"></span>
-  </section>
-  <!-- the profile's name, and deleting it: its owners' (#402, on Sharing before; profile-card.js) -->
-  <section class="card" id="profileCard" hidden>
-    <h2>Name</h2>
-    <p class="hint">Its name in the profile menu, for everyone it's shared with.</p>   <!-- the card's head (#494) -->
-    <div id="profileBody"></div>
-    <span class="msg" id="profileMsg" role="status"></span>
-  </section>
-
-
   <!-- You (#991): the Account page's groups, Sign-in and security and This device (account.js; pwa.js's cards).
-       Display's sections are the server's, in #sections above (settings.js) -->
+       Display's sections are the server's, in #sections above (settings.js). This person's groups are the profile's
+       own page's (sharing.html, #1166) -->
   <section class="card" id="password" hidden>
     <h2>Password</h2>
     <p class="hint" id="pwHint"></p>
@@ -454,8 +387,6 @@
     <div id="genAbout"></div>
   </section>
 
-  <datalist id="labNames"></datalist>
-  <datalist id="labShown"></datalist>
 </main>
 <script src="js/moved.js"></script>
 <script src="js/util.js"></script>
@@ -467,15 +398,8 @@
 <script src="js/drop.js"></script>
 <script src="js/dates.js"></script>
 <script src="js/person.js"></script>
-<script src="js/targets.js"></script>
-<script src="js/lab-matches.js"></script>
-<script src="js/cardcrop.js"></script>
-<script src="js/insurance.js"></script>
-<script src="js/ins-desk.js"></script>
 <script src="js/ranges.js"></script>
 <script src="js/presets.js"></script>
-<script src="js/about.js"></script>
-<script src="js/profile-card.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/qr.js"></script>
 <script src="js/activity.js"></script>

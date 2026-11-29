@@ -1,12 +1,12 @@
-/* Sanguity · the visit summary (#48), on the Sharing page (#168): pick the visit and the "since" point, tick
+/* Sanguity · the visit summary (#48), on the profile's page (#168, #1166): pick the visit and the "since" point, tick
    sections, add labs to trend, type questions (kept as your own draft for the profile, #219: saved with the group's
    bar as any change is, #272, or by downloading the PDF), download the PDF; and the measures the profile ticks at
    first (#402). The preview beside the choices (#288; under them on a narrower screen) is drawn again as each one
    changes.
    The server builds both the preview and the PDF from the same records (server/summary.py); nothing here is put
-   into innerHTML. Follows the page's profile picker (#profile, filled by sharing.js); call() is sharing.js's. */
+   into innerHTML. Follows the page's profile picker (#profile, filled by sharing.js); call() is settings.js's (#1166: its own names SUM_PID and summaryLoad, beside that page's PID and load). */
 "use strict";   // $, el and api come from util.js
-let PID = null, OPTS = null, PICKED = [];
+let SUM_PID = null, OPTS = null, PICKED = [];
 const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's time axis counts in it, #302)
 
 const fmtDay = d => d ? fmtD(dayTs(d)) : "";   // a day, in this person's date format (dates.js, #42)
@@ -15,7 +15,7 @@ const fmtDay = d => d ? fmtD(dayTs(d)) : "";   // a day, in this person's date f
 function chosen() {
   const a = $("#appt").value, s = $("#since").value;
   return {appointment: a === "" ? null : +a, since: s || null, labs: PICKED,
-    sections: [...document.querySelectorAll("#sections input:checked")].map(i => i.value), questions: $("#questions").value};
+    sections: [...document.querySelectorAll("#sumSections input:checked")].map(i => i.value), questions: $("#questions").value};
 }
 
 function drawPicked() {
@@ -50,15 +50,15 @@ function qMark() {
 $("#questions").addEventListener("input", () => { sayIn($("#qMsg"), ""); qMark(); });
 /* the bar's Save: a toast says it, with an Undo that puts the draft before back, if it's still the one saved here */
 async function summarySave(msg, had) {
-  const pid = PID, text = $("#questions").value, was = qSaved, name = $("#profile").selectedOptions[0]?.textContent.replace(/ \([^)]*\)$/, "");
+  const pid = SUM_PID, text = $("#questions").value, was = qSaved, name = $("#profile").selectedOptions[0]?.textContent.replace(/ \([^)]*\)$/, "");
   try { await call(`profiles/${pid}/summary/questions`, "PUT", {text}); }
   catch (e) { sayIn($("#qMsg"), e.message, true, {say: false}); sayIn(msg, "Your questions aren't saved: " + e.message, true); return; }
-  if (PID === pid) { qSaved = text; qMark(); sayIn($("#qMsg"), "Saved.", false, {say: false}); if (had) $("#questions").focus({preventScroll: true}); }
+  if (SUM_PID === pid) { qSaved = text; qMark(); sayIn($("#qMsg"), "Saved.", false, {say: false}); if (had) $("#questions").focus({preventScroll: true}); }
   toast("Saved your questions.", {action: "Undo", onAction: async () => {
     const now = (await call(`profiles/${pid}/summary`)).questions || "";
     let said = "Your questions were changed since, so they're left as they are.";
     if (now === text) { await call(`profiles/${pid}/summary/questions`, "PUT", {text: was}); said = "Undone: your questions are as before."; }
-    if (PID !== pid) { toast(`${name}: ${said}`); return; }   // another profile shown now (#367)
+    if (SUM_PID !== pid) { toast(`${name}: ${said}`); return; }   // another profile shown now (#367)
     if (now === text) { const kept = $("#questions").value !== qSaved; qSaved = was; if (!kept) { $("#questions").value = was; previewSoon(); } qMark(); }
     sayIn($("#qMsg"), said);
   }});
@@ -69,10 +69,10 @@ function summaryDiscard() {
   $("#questions").focus();
 }
 
-async function load() {
+async function summaryLoad() {
   $("#build").hidden = true; $("#preview").hidden = true; pvSeq++; sayIn($("#loadMsg"), "Loading…");
   $("#prevBody").replaceChildren(); $("#preview").removeAttribute("data-stale"); sayIn($("#prevMsg"), "", false, {say: false});   // not another profile's
-  try { OPTS = await call(`profiles/${PID}/summary`); } catch (e) { sayIn($("#loadMsg"), e.message, true); return; }
+  try { OPTS = await call(`profiles/${SUM_PID}/summary`); } catch (e) { sayIn($("#loadMsg"), e.message, true); return; }
   sayIn($("#loadMsg"), OPTS.has_records ? "" : `${OPTS.profile.name} has no records yet, so the summary will be mostly empty.`);
   $("#appt").replaceChildren(...OPTS.upcoming.map((u, i) => el("option", {value: i, text: `${u.title}, ${fmtDay(u.date)}`})),   // with whom: in the preview's For line (#492: cut in the pane)
     el("option", {value: "", text: "No particular appointment"}));
@@ -84,13 +84,13 @@ async function load() {
     : [el("option", {value: "", text: "The last 90 days (no past visits)"})]));
   $("#whenHint").textContent = OPTS.upcoming.length ? "Upcoming appointments come from the records; the next one is chosen."
     : "There are no upcoming appointments in the records.";
-  $("#sections").replaceChildren(...OPTS.sections.map(s => el("label", {class: "check"},
+  $("#sumSections").replaceChildren(...OPTS.sections.map(s => el("label", {class: "check"},
     el("input", {type: "checkbox", value: s.id, checked: !(s.ask || s.off) || null}), s.label,   // off: a measure, unticked (#225)
     s.ask ? el("span", {class: "muted", text: " (only if you tick it, each time)"}) : null)));   // cycle records (#183)
   $("#keyHint").textContent = OPTS.keyLabs.length
     ? "Your key labs are trended; add others here."   // (one line in the pane, #280, #288)
     : "No key labs have results; add labs here.";
-  $("#labNames").replaceChildren(...OPTS.labs.map(l => el("option", {value: l.label})));
+  $("#sumLabs").replaceChildren(...OPTS.labs.map(l => el("option", {value: l.label})));
   PICKED = []; drawPicked();
   $("#questions").value = qSaved = OPTS.questions || ""; sayIn($("#qMsg"), ""); qMark();
   $("#notice").textContent = OPTS.notice;
@@ -225,9 +225,9 @@ function previewSoon(wait = 300) {
   $("#preview").setAttribute("aria-busy", "true");
   clearTimeout(pvTimer);
   pvTimer = setTimeout(async () => {
-    const pid = PID;
-    try { const s = await call(`profiles/${pid}/summary/preview`, "POST", chosen()); if (n === pvSeq && pid === PID) renderPreview(s); }
-    catch (e) { if (n === pvSeq && pid === PID) previewFailed(e); }
+    const pid = SUM_PID;
+    try { const s = await call(`profiles/${pid}/summary/preview`, "POST", chosen()); if (n === pvSeq && pid === SUM_PID) renderPreview(s); }
+    catch (e) { if (n === pvSeq && pid === SUM_PID) previewFailed(e); }
     finally { if (n === pvSeq) $("#preview").removeAttribute("aria-busy"); }
   }, wait);
 }
@@ -242,7 +242,7 @@ $("#build").onsubmit = async ev => {
   if (b.getAttribute("aria-disabled") === "true") return;
   b.setAttribute("aria-disabled", "true"); sayIn($("#buildMsg"), "Making the PDF…");
   try {
-    const r = await api(`profiles/${PID}/summary/pdf`, {method: "POST", body: JSON.stringify(chosen())});
+    const r = await api(`profiles/${SUM_PID}/summary/pdf`, {method: "POST", body: JSON.stringify(chosen())});
     if (r.status === 401) { location.replace("login.html"); return; }
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((typeof j.detail === "string" && j.detail) || "Please check the choices."); }
     const blob = await r.blob();
@@ -257,23 +257,23 @@ $("#build").onsubmit = async ev => {
 };
 
 /* ---------------------------------------------------------------- the measures ticked at first (#186): the profile's
-   setting summary.ticked, here beside the summary since #402 (Settings → Dashboard before; Settings keeps it out of
+   setting summary.ticked, here beside the summary since #402 (Settings → Dashboard before; Dashboard, on this page since #1166, keeps it out of
    sight, for Start from a condition to fill in). Its owners and editors tick them, each tick saved as it's made with
    an Undo (#272), and the summary being made follows; someone who can only view the profile isn't shown it. */
 const tickedSetting = pid => call(`profiles/${pid}/settings/sections`).then(d => d.sections.flatMap(s => s.settings).find(x => x.key === "summary.ticked"));
 async function ticked() {
-  const pid = PID, part = $("#sumTicked");
+  const pid = SUM_PID, part = $("#sumTicked");
   part.hidden = true; sayIn($("#sumTickedMsg"), "");
   let st;
   try { st = await tickedSetting(pid); } catch (e) { return; }
-  if (PID !== pid || !st || !st.can_change) return;
+  if (SUM_PID !== pid || !st || !st.can_change) return;
   // ids: focus goes back to the box an Undo drew again, from its toast (util.js, #419)
   $("#sumTickedBoxes").replaceChildren(...Object.entries(st.choices || {}).map(([id, label]) => el("label", {class: "check"},
     el("input", {type: "checkbox", id: "sumTick-" + id, value: id, checked: st.value.includes(id) || null, onchange: ev => tickSave(st, ev.target)}), " " + label)));
   part.hidden = false;
 }
 async function tickSave(st, input) {
-  const pid = PID, msg = $("#sumTickedMsg"), name = $("#profile").selectedOptions[0]?.textContent.replace(/ \([^)]*\)$/, "");
+  const pid = SUM_PID, msg = $("#sumTickedMsg"), name = $("#profile").selectedOptions[0]?.textContent.replace(/ \([^)]*\)$/, "");
   const value = [...document.querySelectorAll("#sumTickedBoxes input:checked")].map(i => i.value), was = {value: st.value, from: st.from};
   const path = `profiles/${pid}/settings/summary.ticked`, said = `Saved “${st.label}”.`, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // (#923, #956: util.js saveWhole) refused if changed elsewhere since, and drawn again as it is; a second tick made
@@ -287,14 +287,14 @@ async function tickSave(st, input) {
     return;
   }
   Object.assign(st, {value, from: "profile"});
-  const box = document.querySelector(`#sections input[value="${input.value}"]`);
+  const box = document.querySelector(`#sumSections input[value="${input.value}"]`);
   if (box) { box.checked = input.checked; pvKeep = input.id; previewSoon(); }
   sayIn(msg, said, false, {say: false});
   toast(said, {action: "Undo", onAction: async () => {   // what it was, if it's still as ticked here
     const now = await tickedSetting(pid), back = !!now && same(now.value, value);
     if (back) { if (was.from === "default") await call(path, "DELETE"); else await saveWhole(path, was.value, now.value); }
     const text = back ? `Undone: “${st.label}” is as before.` : `“${st.label}” was changed since, so it's left as it is.`;
-    if (PID !== pid) { toast(`${name}: ${text}`); return; }   // another profile shown now (#367)
+    if (SUM_PID !== pid) { toast(`${name}: ${text}`); return; }   // another profile shown now (#367)
     if (back && box) { box.checked = !input.checked; pvKeep = input.id; previewSoon(); }
     await ticked();
     sayIn($("#sumTickedMsg"), text);
@@ -309,10 +309,10 @@ async function tickSave(st, input) {
   const sel = $("#profile");
   const pick = () => {
     const v = +sel.value;
-    if (!v || v === PID) return;
-    PID = v;
+    if (!v || v === SUM_PID) return;
+    SUM_PID = v;
     $("#summaryIntro").hidden = false;
-    load();
+    summaryLoad();
     ticked();
   };
   sel.addEventListener("change", pick);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sharing · Sanguity</title>
+<title>Profile · Sanguity</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cstyle%3E@media (prefers-color-scheme:dark){.d{fill:%23b4485e}}%3C/style%3E%3Cpath class='d' d='M32 7C35.5 14 53 24.5 53 38.5a21 21 0 0 1-42 0C11 24.5 28.5 14 32 7Z' fill='%238a2438'/%3E%3Cpath d='M18 43.5h5.5l4.5-9 5.5 15 4-9h8' fill='none' stroke='%23fbf4f1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -21,16 +21,17 @@
 <header class="topbar" data-profile>
   <p class="brand-name"><svg class="brand" viewBox="9 5 46 56" aria-hidden="true"><path class="brand-drop" d="M32 7C35.5 14 53 24.5 53 38.5a21 21 0 0 1-42 0C11 24.5 28.5 14 32 7Z"/><path class="brand-line" d="M19 43h5l4.5-9 5 15 4-9h6.5" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-dot" cx="44" cy="40" r="3.4"/></svg>Sanguity</p>
 </header>
-<!-- Sharing (#168): who can see a profile, and every way its records go out, for the profile picked here, with a
-     sidebar of groups (sharing.js, sidebar.js). Each part keeps its own script: share-links.js, calendar-feed.js,
-     summary.js and activity.js. About this person (#267), renaming and deleting a profile (#402) are on Settings, and
-     New profile is the profile menu's (guide.html?new). -->
+<!-- the profile's page (#1166; Sharing before, #168): everything about the profile picked here, with a sidebar of
+     groups (sharing.js, sidebar.js) in three parts: About (About this person, Insurance cards, Emergency card,
+     Milestones, Rename or delete), Dashboard and labs (the profile's settings: settings.js's sections), and Sharing.
+     Each part keeps its own script: about.js, insurance.js, emergency.js, profile-card.js, lab-matches.js,
+     share-links.js, calendar-feed.js, summary.js and activity.js. New profile is the profile menu's (guide.html?new). -->
 <main class="acct sets sum shr">
   <div class="card warn" id="insecure" role="alert" hidden></div>
 
   <section class="card" id="noProfiles" hidden>
-    <h1>Sharing</h1>
-    <p>No health profile is shared with you yet, so there's nothing to share. <span data-np="offer"><a href="guide.html?new">Create a profile</a>,
+    <h1>Profile</h1>
+    <p>No health profile is shared with you yet, so there's nothing here. <span data-np="offer"><a href="guide.html?new">Create a profile</a>,
       or ask</span><span data-np="ask" hidden>Ask an admin to create one, or ask</span> a profile's owner to share it with you.</p>
     <span class="msg" id="profMsg" role="status"></span>
   </section>
@@ -38,11 +39,82 @@
   <!-- the group shown: its title, the profile picked, and what you can do with it -->
   <div class="set-top" id="intro" hidden>
     <div class="set-top-hd">
-      <h1 id="groupTitle">Sharing</h1>
+      <h1 id="groupTitle">Profile</h1>
     </div>
     <p class="set-who" id="introHint"></p>
     <span class="msg" id="pageMsg" role="status"></span>
   </div>
+
+  <!-- About this person (#194; Settings' from #267 to #1166): birth date, sex used for reference ranges, height history (about.js, person.js) -->
+  <section class="card about" id="about" hidden>
+    <h2 id="aboutHd" tabindex="-1">Birth date, sex and height</h2>
+    <p class="hint">Each optional: the age on each result's day, your own ranges by sex and age, and what's built on height.</p>
+    <div class="about-words" hidden>
+      <p>Some views depend on who the person is: the age on each result's day, ranges of your own by sex and age (Labs
+        and ranges, here), and what is built on height.</p>
+      <p>A profile's owners and editors change these, and everyone it's shared with sees them. They're encrypted like
+        the records and go with the profile's export. A share link shows them only if its owner ticks About this
+        person.</p>
+      <p>They're never used to judge a result or to replace the range printed on a report. This isn't medical advice.</p>
+    </div>
+    <div id="aboutBody"></div>
+    <span class="msg" id="aboutMsg" role="status"></span>
+  </section>
+  <!-- targets of your own for home readings (#234): each as the care team gave it (targets.js, server/targets.py) -->
+  <section class="card about" id="targets" hidden>
+    <h2 id="targetsHd" tabindex="-1">Targets of your own</h2>
+    <div id="targetsBody"></div>
+    <span class="msg" id="targetsMsg" role="status"></span>
+  </section>
+  <!-- insurance cards (#1137): insurance.js, server/routes_insurance.py -->
+  <section class="card" id="insurance" hidden>
+    <h2 id="insuranceHd" tabindex="-1">Insurance cards</h2>
+    <p class="hint">Each plan's card, to show at a front desk: what it says, and a photo of each side.</p>
+    <div class="about-words" hidden>
+      <p>Owners and editors add and change plans; everyone the profile is shared with sees them. They're encrypted like
+        the records, and the member ID is never written in the activity log.</p>
+      <p>A share link shows them only if its owner ticks Insurance cards. They go with the profile's export. The
+        emergency card prints each plan's name, member ID and group number, and what else you tick for it, without the
+        photos; a plan that has ended isn't on it.</p>
+      <p>Where a photo was taken, and the phone it was taken with, are taken out of it before it's kept. The card is found
+        in the photo and cropped on this device; only the cropped card is sent. Read the card has the server's text
+        recognition, when it's on, suggest what the card says; nothing it suggests is saved until you use it.</p>
+    </div>
+    <div id="insuranceBody"></div>
+    <span class="msg" id="insuranceMsg" role="status"></span>
+  </section>
+  <!-- the profile's lab name matches (#1097): lab-matches.js, server/routes_labmaps.py -->
+  <section class="card" id="labmatches" hidden>
+    <h2 id="labmatchesHd" tabindex="-1">Lab name matches</h2>
+    <p class="hint">Another lab's name for a test you have, charted with it. You match names when you review an <a id="lmImport" href="import.html">import</a>.</p>
+    <div class="about-words" hidden>
+      <p>When a lab names a test differently (Plt Count), Sanguity charts it with the test you already have (Platelet
+        Count).</p>
+      <p>Each match is this profile's: it names a test as one source reported it (its name, unit and code) and the test
+        it's charted with, or keeps it as a test of its own. Later imports, pulls and results typed in follow it.</p>
+      <p>Changing or adding one can move the results already saved too: they're charted with the test you pick, and
+        each still keeps the name its lab gave it. Removing one leaves the results where they are; the next import with
+        that name asks again. Every change can be undone.</p>
+      <p>Names, above, only changes how a name is shown. Owners and editors change matches; everyone the profile is
+        shared with sees them.</p>
+      <p>Before matches were each profile's own, an admin's applied to every profile, and still do: they're under For
+        every profile on this server, changed there by admins, and this profile's own is used before them. They name
+        tests, never anyone's results or profiles, and a change to one applies to later imports.</p>
+    </div>
+    <div id="labmatchesBody"></div>
+    <span class="msg" id="labmatchesMsg" role="status"></span>
+  </section>
+  <!-- the profile's name, and deleting it: its owners' (#402; profile-card.js) -->
+  <section class="card" id="profileCard" hidden>
+    <h2>Name</h2>
+    <p class="hint">Its name in the profile menu, for everyone it's shared with.</p>   <!-- the card's head (#494) -->
+    <div id="profileBody"></div>
+    <span class="msg" id="profileMsg" role="status"></span>
+  </section>
+
+  <!-- the profile's settings (#1166, Settings' This person's before): Dashboard's, Labs and ranges' and Milestones'
+       sections, the server's (settings.js) -->
+  <div id="sections"></div>
 
   <!-- People: who has access and as what (sharing.js) -->
   <section class="card" id="people" hidden>
@@ -166,15 +238,15 @@
 
     <section class="card">
       <h2>What to include</h2>
-      <div class="sum-sections" id="sections"></div>
+      <div class="sum-sections" id="sumSections"></div>
       <h3 class="sub">Labs to trend</h3>
       <p class="hint" id="keyHint"></p>
       <ul class="sum-picked chips" id="picked"></ul>
       <div class="sum-add">
-        <input id="labIn" list="labNames" placeholder="Another lab" aria-label="Another lab to trend" maxlength="120">
+        <input id="labIn" list="sumLabs" placeholder="Another lab" aria-label="Another lab to trend" maxlength="120">
         <button class="btn" type="button" id="labAdd">Add</button>
       </div>
-      <datalist id="labNames"></datalist>
+      <datalist id="sumLabs"></datalist>
     </section>
 
     <section class="card">
@@ -296,6 +368,8 @@
     <div id="actBody"></div>
   </section>
 
+  <datalist id="labNames"></datalist>
+  <datalist id="labShown"></datalist>
 </main>
 <script src="js/moved.js"></script>
 <script src="js/util.js"></script>
@@ -306,7 +380,16 @@
 <script src="js/palette.js"></script>
 <script src="js/drop.js"></script>
 <script src="js/dates.js"></script>
+<script src="js/person.js"></script>
+<script src="js/targets.js"></script>
+<script src="js/lab-matches.js"></script>
+<script src="js/cardcrop.js"></script>
+<script src="js/insurance.js"></script>
+<script src="js/ins-desk.js"></script>
 <script src="js/ranges.js"></script>
+<script src="js/presets.js"></script>
+<script src="js/about.js"></script>
+<script src="js/profile-card.js"></script>
 <script src="js/chartkit.js"></script>
 <script src="js/qr.js"></script>
 <script src="js/share-links.js"></script>
@@ -315,6 +398,7 @@
 <script src="js/emergency.js"></script>
 <script src="js/calendar-feed.js"></script>
 <script src="js/sidebar.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/sharing.js"></script>
 </body>
 </html>

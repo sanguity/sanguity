@@ -61,7 +61,7 @@ ICONS = [
     "layout-grid", "flag",   # the Overview tab, Settings' Milestones
     "upload", "keyboard", "link", "plug", "history",  # Sources (and Add): Upload files, Type records in, Paste a Health
                              # Link, Portals and health plans, Import history
-    "users", "share-2", "calendar", "download", "user",  # Sharing: People; the Sharing page; Calendar feed, Export
+    "users", "square-user", "calendar", "download", "user",  # Sharing: People; the Profile page (#1166); Calendar feed, Export
                              # everything; Settings' About this person
     "lock", "smartphone",    # Account: Sign-in and security, This device
     "archive", "book-user", "globe",  # Admin: Backups, Provider directory, Outside connections

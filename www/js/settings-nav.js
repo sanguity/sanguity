@@ -1,8 +1,6 @@
 /* Sanguity · the Settings page's groups, in the sidebar every page of settings has (sidebar.js, #266), after the
-   scripts that draw them, and the page's start. One page in three parts (#991), each a list in the sidebar named by
-   it:
-   - This person: the profile shown (Dashboard, About this person and its targets, Labs and ranges, Milestones,
-     Rename or delete; settings.js, about.js, profile-card.js);
+   scripts that draw them, and the page's start. One page in two parts (#991, #1166), each a list in the sidebar named
+   by it (This person, the profile shown, is the profile's own page's now: sharing.js, its old addresses moved.js's):
    - You: Sign-in and security and This device (account.js, pwa.js; the Account page before), and Display;
    - Install, for admins only: General (#998), Accounts and sign-in, Backups, Logs and activity, Connected sources
      (experimental), Outside connections and About (#1153; admin.js and the scripts after it; the Admin page before),
@@ -16,8 +14,8 @@
    group and scrolls to it. "Find in Settings" shows, across every group, only the settings whose name or help
    mentions what's typed.
 
-   Under the group's title, whose settings these are (WHO): this profile's, for everyone it's shared with (or shown as
-   they are, to someone who can only view it), just yours (and what the group's for, its hint: Sign-in and security,
+   Under the group's title, whose settings these are (WHO):
+   just yours (and what the group's for, its hint: Sign-in and security,
    This device), or the server's, for its admins. */
 "use strict";
 let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's again() once their cards are drawn
@@ -27,13 +25,11 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
   const GROUPS = SG_PAGES.settings.groups;   // groups.js: one list, which the command palette searches too (#273)
   /* whose settings each group holds: the registry's sections say it by their settings' scope (data-scope); a group
      missing here goes by that */
-  const WHO = {dashboard: "profile", about: "profile", insurance: "profile", labs: "profile", milestones: "profile", profile: "profile",
-    security: "you", device: "you", display: "you"};
+  const WHO = {security: "you", device: "you", display: "you"};
   const SAY = {
     profile: ["This profile", ", for everyone it's shared with."],
-    view: ["This profile", ": you can view it, so these are shown as they are; its owners and editors change them."],
     you: ["Just for you", ", on every profile you see."],
-    own: ["Just for you", "."],   // someone with no profile yet (settings.js sets no role then)
+    own: ["Just for you", "."],   // someone with no profile yet
     server: ["This server", ", for everyone on it."],
     install: ["This server", ", for its admins."],   // Install (#991)
   };
@@ -44,14 +40,13 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
       const scopes = new Set(nav.partsOf(g).flatMap(p => [...p.querySelectorAll(".set[data-scope]")].map(s => s.dataset.scope)));
       w = scopes.size === 1 ? SCOPE_WHO[[...scopes][0]] : scopes.size ? "profile" : null;
     }
-    return w === "profile" && main.dataset.role === "viewer" ? "view" : w === "you" && main.dataset.role === "" ? "own" : w;
+    return w === "you" && ME && !ME.profiles.length ? "own" : w;
   }
-  /* an address naming a group this person's role on the profile doesn't give them (settings.html#profile, or
-     sharing.html#profile moved here, for an editor or a viewer), or one of Install's, someone who isn't an admin
-     (admin.html#backups, from an old bookmark; #991): once it's known (data-role, settings.js; ready, below), the
-     group's why is said under the title of the one shown instead, until another is, and the address names that one
-     (#419); as a note, in the style of the line above it, not a save's (#425) */
-  const RANK = {viewer: 0, editor: 1, owner: 2}, said = document.getElementById("loadMsg");
+  /* an address naming one of Install's, for someone who isn't an admin (admin.html#backups, from an old bookmark;
+     #991): once it's known (ready, below), why is said under the title of the group shown instead, until another is,
+     and the address names that one (#419); as a note, in the style of the line above it, not a save's (#425). (A
+     group a profile's role doesn't give is the profile's page's to say, #1166.) */
+  const RANK = {viewer: 0, editor: 1, owner: 2}, said = document.getElementById("pageMsg");
   const NOT_ADMIN = () => "Install is for this server's admins, and your account isn't one: for an account for someone else, " +
     (sgConnected(ME) ? "a portal or health plan set up, " : "") + "or anything else about the whole server, ask your admin.";   // (#1096: portals while they're on)
   let told = null, ready = false, locked = false;
@@ -73,7 +68,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
   const nav = SET_NAV = sideNav({id: "setNav", page: "Settings", groups: GROUPS, find: "Find in Settings", none: q => `Nothing in Settings matches “${q}”.`,
     // the groups with something to show: a part that's there, not hidden by its own script; locked, Sign-in and security alone
     allowed: (g, parts) => ready && parts.some(p => !p.hidden) && (!locked || g.id === "security"),
-    alias: {install: "installApp", offline: "offlineRecords", sources: "connected", activity: "sec-health"},   // Account's short ones; Settings' Connected sources before #167 (and since #1153); Workouts before #1165
+    alias: {install: "installApp", offline: "offlineRecords", sources: "connected"},   // Account's short ones; Settings' Connected sources before #167 (and since #1153)
     shown: () => { if (told && said.textContent === told) sayIn(said, ""); },   // (whyNot's, said for the group first shown)
     label: g => { const w = SAY[whoOf(g)]; return g.title + (w ? " · " + w[0] : ""); },
     intro: (g, q) => {

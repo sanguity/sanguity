@@ -1,11 +1,12 @@
 /* Sanguity · the groups of the pages with a sidebar (#266), in one list (#273): each page's sidebar (sidebar.js) is
-   drawn from its own (Sources, Sharing, Settings), and the command palette (palette.js) searches all of them from every
+   drawn from its own (Sources, the Profile page, Settings), and the command palette (palette.js) searches all of them from every
    page. Loaded on every page with the top bar, before nav.js (#399) and the page's own script.
 
    SG_PAGES[name] is {page: its file, title, icon, profile: true for a page about the profile chosen (its addresses
    carry ?profile=), words (as a group's, below), groups}. Each group is what sideNav() takes, {id, title, icon, part,
    has: [the ids of its parts], …}, with what the page's own script reads (needs: the role on the profile shown it's
-   for, on Sources and Sharing, and Sharing's and Settings' why; a hint, what the group is, said under the title after
+   for, on Sources and the Profile page, and the Profile page's and Settings' why; who: "profile" for a group of the
+   profile's settings, its scope said over it (#1166: the Profile page's, Settings' This person before); a hint, what the group is, said under the title after
    whose settings these are, "Just for you: …"; admin: true for admins only, Settings' Install, #991),
    and for the palette:
    - words: what else someone might type for it ("password" for Sign-in and security), in lower case;
@@ -35,7 +36,7 @@ const SG_ICON = {
   dose: "pill", medadd: "clipboard", journal: "notebook", reading: "gauge", fuadd: "list-todo", rqadd: "mail",   // Add's Today (#1092: Add a medication its own; #1138: a follow-up its own, check is a menu's tick)
   family: "users",   // the palette's Family history and Add a relative (#1134)
   "settings/directory": "book-user",   // Install's Provider directory, in Connected sources since #1153
-  "settings/sec-tabs": "pencil",   // Edit tabs… (the profile menu, More) and the palette's Tabs
+  "sharing/sec-tabs": "pencil",   // Edit tabs… (the profile menu, More) and the palette's Tabs
   "sharing/newProfile": "user-plus",   // New profile
 };
 function sgIcon(key) {
@@ -61,48 +62,51 @@ const SG_PAGES = {
     {id: "link", title: "Paste a Health Link", icon: "link", part: "One-off", has: ["healthLink"], needs: "editor", words: "smart health link shl qr code experimental"},
     {id: "history", title: "Import history", icon: "history", part: "History", has: ["history"], words: "imports undo remove"},
   ]},
-  sharing: {page: "sharing.html", title: "Sharing", icon: "share-2", profile: true, words: "share who sees", groups: [
-    // no part labels: "Sharing" over all of them only said the page's title again (#402)
-    {id: "people", title: "People", icon: "users", has: ["people"],
-     words: "share who has access invite account owner editor viewer role leave profile",
-     finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"]]},   // (#510: what's done to one, on its own: in the group's, "remove account" and "make owner" found it before Admin's Accounts)
-    {id: "links", title: "Share links", icon: "send", has: ["links"], needs: "owner", why: "Share links are made by a profile's owners.",
-     words: "share link doctor clinician provider send revoke expire remove delete new create make qr code"},   // (#510: revoking one)
-    {id: "calendar", title: "Calendar feed", icon: "calendar", has: ["calendar"], words: "ics subscribe appointments calendar create make turn off stop get new address what each event says minimal full"},
-    {id: "summary", title: "Visit summary", icon: "file-text", has: ["summaryIntro", "build", "preview", "sumTicked"],   // sumTicked: from Settings → Dashboard (#402)
-     words: "doctor appointment print pdf download questions changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"]]},
-    {id: "emergency", title: "Emergency card", icon: "id-card", has: ["emergency"],   // #1126 (emergency.js)
+  /* (#1166, the owner's decision) the profile's own page, "<name>'s profile" in the profile menu: About (the person;
+     Settings' This person's before, who: "profile", their settings this profile's, said so over them as Settings
+     did), Dashboard and labs (Settings' too), then Sharing (who has access, and every way its records go out). Each
+     group is found by its old place's name too (place: "settings", "sharing") */
+  sharing: {page: "sharing.html", title: "Profile", icon: "square-user", profile: true, words: "profile person this person share sharing who sees", groups: [
+    {id: "about", title: "About this person", icon: "user", part: "About", who: "profile", place: "settings", has: ["about", "targets"],   // #194, #234; on Sharing before #267
+     finds: [["Birth date, sex and height", "about", "age birthday date of birth dob born child baby due date growth tall cm inches maximum heart rate measured bpm early add blood type group abo rh emergency contacts ice phone number relationship optional"], ["Targets of your own", "targets", "goals"]]},   // (an emergency contact's fields, #524)
+    {id: "insurance", title: "Insurance cards", icon: "wallet-cards", part: "About", who: "profile", place: "settings", has: ["insurance"],   // #1137
+     words: "health plan insurer member id group number card photo front back phone add change take off show at the desk read",   // (#1168)
+     finds: [["Remove a plan", "insurance", "delete"]]},   // (its own: in the group's words, "remove member" found it before Who has access, #510)
+    {id: "emergency", title: "Emergency card", icon: "id-card", part: "About", place: "sharing", has: ["emergency"],   // #1126 (emergency.js)
      words: "emergency ice in case of emergency wallet card lock screen image phone allergies blood type contacts medications print printable pdf png download ambulance paramedic " +
        // (#1162) the editor's: a suggestion's Use, Save the card, its fields, a line of your own for each section, the print's
        "use suggestion save full legal name preferred language hospital organ donor weight line own critical alerts current conditions care team devices implants insurance key documents format paper size letter a4 qr code fold",
-     // the card's own date of birth, a copy of About this person's: that comes first, but on Sharing (palette.js later)
+     // the card's own date of birth, a copy of About this person's: that comes first (palette.js later)
      finds: [["Date of birth", "emergency", "born dob age", null, "about"]]},
-    {id: "export", title: "Export everything", icon: "download", has: ["export"], needs: "editor", why: "A profile's owners and editors can export it.",
-     words: "download backup zip copy"},
-    {id: "activity", title: "Activity", icon: "scroll-text", has: ["activity"], needs: "owner", why: "A profile's activity is for its owners.",
-     words: "log who opened viewed changes audit"},
-  ]},
-  /* Settings (#991): one page in three parts, This person (the profile shown), You (the Account page's two groups,
-     and Display) and Install (the Admin page's groups, for admins only), General first (#998) */
-  settings: {page: "settings.html", title: "Settings", icon: "settings", profile: true, words: "preferences options", groups: [
-    // sec-summary (#186) is set on Sharing → Visit summary (#402): kept here out of sight, for Start from a condition.
+    {id: "milestones", title: "Milestones", icon: "flag", part: "About", who: "profile", place: "settings", has: ["sec-milestones"], words: "diagnosis surgery treatment named dates"},
+    {id: "profile", title: "Rename or delete", icon: "user-pen", part: "About", who: "profile", place: "settings", has: ["profileCard"], needs: "owner",   // on Sharing before #402
+     why: "Only a profile's owners can rename or delete it.", words: "profile name rename change delete remove", finds: [["Delete this profile", "profileCard", "remove erase"]]},
+    // sec-summary (#186) is set on Sharing → Visit summary (#402): kept out of sight, for Start from a condition.
     // (#1165) a section per tab it changes, named by it: Workouts (#43, its own group from #409) is Body and activity's
-    {id: "dashboard", title: "Dashboard", icon: "layout-dashboard", part: "This person", has: ["sec-overview", "sec-trends", "sec-health", "sec-costs", "sec-tabs", "sec-summary"],
+    {id: "dashboard", title: "Dashboard", icon: "layout-dashboard", part: "Dashboard and labs", who: "profile", place: "settings", has: ["sec-overview", "sec-trends", "sec-health", "sec-costs", "sec-tabs", "sec-summary"],
      finds: [["Overview tiles", "sec-overview", "key labs home readings start from a condition choose conditions preset use most measured add"], ["Tabs", "sec-tabs", "edit order hide show", "editor"],
        ["Labs", "sec-trends", "lab charts labs selected at first saved views add view no default"],
        ["Body and activity", "sec-health", "workouts visits exercise title contains count"], ["Costs", "sec-costs", "tax year starts month report"]]},
-    {id: "about", title: "About this person", icon: "user", part: "This person", has: ["about", "targets"],   // #194, #234; on Sharing before #267
-     finds: [["Birth date, sex and height", "about", "age birthday date of birth dob born child baby due date growth tall cm inches maximum heart rate measured bpm early add blood type group abo rh emergency contacts ice phone number relationship optional"], ["Targets of your own", "targets", "goals"]]},   // (an emergency contact's fields, #524)
-    {id: "insurance", title: "Insurance cards", icon: "wallet-cards", part: "This person", has: ["insurance"],   // #1137
-     words: "health plan insurer member id group number card photo front back phone add change take off show at the desk read",   // (#1168)
-     finds: [["Remove a plan", "insurance", "delete"]]},   // (its own: in the group's words, "remove member" found it before Who has access, #510)
-    {id: "labs", title: "Labs and ranges", icon: "ruler", part: "This person", has: ["sec-names", "labmatches", "sec-ranges"], words: "reference ranges normal high low add",
+    {id: "labs", title: "Labs and ranges", icon: "ruler", part: "Dashboard and labs", who: "profile", place: "settings", has: ["sec-names", "labmatches", "sec-ranges"], words: "reference ranges normal high low add",
      finds: [["Names", "sec-names", "nicknames rename lab names result sources records shown"],
        ["Lab name matches", "labmatches", "same test match matched charted with keep separate own test move results add change remove forget aliases import results " +
         "mapping server install admin"]]},   // Names on Dashboard before #402; matches #1097, with Install's for every profile (#1114)
-    {id: "milestones", title: "Milestones", icon: "flag", part: "This person", has: ["sec-milestones"], words: "diagnosis surgery treatment named dates"},
-    {id: "profile", title: "Rename or delete", icon: "user-pen", part: "This person", has: ["profileCard"], needs: "owner",   // on Sharing before #402
-     why: "Only a profile's owners can rename or delete it.", words: "profile name rename change delete remove", finds: [["Delete this profile", "profileCard", "remove erase"]]},
+    {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
+     words: "share who has access invite account owner editor viewer role leave profile",
+     finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"]]},   // (#510: what's done to one, on its own: in the group's, "remove account" and "make owner" found it before Admin's Accounts)
+    {id: "links", title: "Share links", icon: "send", part: "Sharing", place: "sharing", has: ["links"], needs: "owner", why: "Share links are made by a profile's owners.",
+     words: "share link doctor clinician provider send revoke expire remove delete new create make qr code"},   // (#510: revoking one)
+    {id: "calendar", title: "Calendar feed", icon: "calendar", part: "Sharing", place: "sharing", has: ["calendar"], words: "ics subscribe appointments calendar create make turn off stop get new address what each event says minimal full"},
+    {id: "summary", title: "Visit summary", icon: "file-text", part: "Sharing", place: "sharing", has: ["summaryIntro", "build", "preview", "sumTicked"],   // sumTicked: from Settings → Dashboard (#402)
+     words: "doctor appointment print pdf download questions changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"]]},
+    {id: "export", title: "Export everything", icon: "download", part: "Sharing", place: "sharing", has: ["export"], needs: "editor", why: "A profile's owners and editors can export it.",
+     words: "download backup zip copy"},
+    {id: "activity", title: "Activity", icon: "scroll-text", part: "Sharing", place: "sharing", has: ["activity"], needs: "owner", why: "A profile's activity is for its owners.",
+     words: "log who opened viewed changes audit"},
+  ]},
+  /* Settings (#991): You (the Account page's two groups, and Display) and Install (the Admin page's groups, for admins
+     only), General first (#998); This person, the profile shown, is its Profile page's (#1166) */
+  settings: {page: "settings.html", title: "Settings", icon: "settings", profile: true, words: "preferences options", groups: [
     // You: the Account page's groups (#169: account.js, and pwa.js's two cards), then Display
     {id: "security", title: "Sign-in and security", icon: "lock", part: "You", hint: "how you sign in, and where you're signed in now.", place: "account",
      has: ["password", "twofa", "passkeys", "oidc", "sessions"],
@@ -118,7 +122,9 @@ const SG_PAGES = {
     {id: "display", title: "Display", icon: "monitor", part: "You", has: ["sec-appearance", "sec-dates", "sec-units"],
       finds: [["Appearance", "sec-appearance", "default use browser in range results grey gray green"],   // (not "theme": the theme is your menu's Dark or Light mode, #410; In-range results, #1108)
         ["Dates and times", "sec-dates", "time zone date format"],
-        ["Units", "sec-units", "metric imperial mmol mg kg lb pounds kilograms weight temperature celsius fahrenheit height cm inches lab tests"]]},
+        ["Units", "sec-units", "metric imperial mmol mg kg lb pounds kilograms weight temperature celsius fahrenheit height cm inches lab tests"],
+        // (#1166) its rows' own, found here before what the profile's page holds of them (Lab name matches, a height)
+        ["Units of lab tests", "sec-units", "lab results"], ["Units of height", "sec-units", "tall"]]},
     // Install: the Admin page's groups (#167: admin.js, admin-sources.js, admin-backups.js, outside.js, activity.js),
     // admins only. General (#998) first: the server's own settings, each of its sections (#1000-#1005) a part in its has
     {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-restart", "gen-ocr", "gen-demo"], place: "admin", words: "server install configuration",

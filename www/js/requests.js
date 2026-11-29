@@ -97,7 +97,7 @@ function rqLetterView(r) {
     }}), el("a", {class: "btn", download: file, href: "data:text/plain;charset=utf-8," + encodeURIComponent(text), text: "Download"}),
       el("button", {class: "btn", type: "button", text: "Print", onclick: print}),
       el("button", {class: "btn", type: "button", text: "Back", onclick: () => openRequest(r.id)})), msg,
-    personOf().birthDate ? null : el("p", {class: "hint", text: "No date of birth is set: add it in Settings → This person → About this person, or write it in."}));
+    personOf().birthDate ? null : el("p", {class: "hint", text: "No date of birth is set: add it in Profile → About this person, or write it in."}));
   showDrawer();
 }
 

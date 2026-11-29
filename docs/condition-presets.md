@@ -1,6 +1,6 @@
 # Dashboard presets by condition
 
-**Settings → Dashboard → Start from a condition** (#186) fills in a profile's Overview with what's commonly followed
+**Profile → Dashboard → Start from a condition** (#186) fills in a profile's Overview with what's commonly followed
 for one or more conditions, picked together: the key-lab tiles, the home readings' tiles, and, if ticked, a saved
 Labs view per condition and the measures the visit summary ticks at first. The definitions are in
 [`condition-presets.json`](../condition-presets.json), at the top of the repository beside `lab-aliases.json`;

@@ -81,14 +81,12 @@ on the **Settings** page, appear on every chart and as "since" periods.
   should be taken.
 
 **Finding your way.** The same bar across the top of every page: the **profile menu** (the profile shown, by name and
-your role; switch profile; its Sources and Sharing; New profile), your records' tabs (those that don't fit under
+your role; its own page, "<name>'s profile"; its Sources; switch profile; New profile), your records' tabs (those that don't fit under
 **More**, which ends with Edit tabs…), **Add** (today: log a dose, a journal entry, a home reading; records: upload
 files, connect a portal or plan while connected sources are on, type records in, paste a Health Link) and your menu (**Settings**, getting started,
 light or dark, log out). The tab shown and its view are in the address (`#timeline`, `#labs`, `#labs-heatmap`, `#costs-paid`...), so Back moves between tabs and views and a
-copied link opens the same one. **Settings** is one page with a sidebar in three parts, one group shown at a time, with
+copied link opens the same one. **Settings** is one page with a sidebar in two parts, one group shown at a time, with
 **Find in Settings** to search them all (finding nothing, it offers to search everywhere):
-- **This person:** the profile shown: its dashboard, About this person (birth date, sex for reference ranges,
-  height) and its targets, labs and ranges, milestones, workouts, and renaming or deleting it;
 - **You:** sign-in and security (password, two-factor sign-in, passkeys, where you're signed in), this device
   (install as an app, offline records) and display. Your menu's Settings opens here;
 - **Install**, for admins only: General (the server's own settings), accounts, the install's activity, backups,
@@ -96,13 +94,19 @@ copied link opens the same one. **Settings** is one page with a sidebar in three
   with the admins' notices over them.
 
 The old Account and Admin pages' addresses (`account.html`, `admin.html` and their `#sections`) open their part of
-Settings. Sources and Sharing have the same sidebar, each with a search of its own.
+Settings. The profile's page and Sources have the same sidebar, each with a search of its own.
+**The profile's page** ("<name>'s profile", first in the profile menu) has everything about the profile shown, in three
+parts: **About** (About this person: birth date, sex for reference ranges, height, and its targets; insurance cards;
+the emergency card; milestones; renaming or deleting it, for owners), **Dashboard and labs** (the dashboard, by tab,
+and labs and ranges) and **Sharing** (below). Over the profile's settings it says they're this profile's, for
+everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
+Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
 way records reach the profile and when each last brought something; what stays connected (portals and health plans,
 the phone and watch); one-off ways in (upload, type in, paste a Health Link); and the import history.
-**Sharing** gathers everything about who sees a profile and how its records go out: its people and their roles,
-share links, your calendar feed, the visit summary, Export everything and its activity, with renaming, deleting and
-adding profiles set apart under Profile.
+Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
+roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
+profile menu's.
 Switching the **profile** in the top bar switches it on every page.
 
 **Sharing and taking it with you**
@@ -181,7 +185,7 @@ create the account (or, any time, **Settings → Install → General → Demo pr
 under its records; **Remove demo** there deletes it and everything in it, and no other profile. Connected sources (signing in to a portal or health plan) are
 experimental and off by default: an admin turns them on under **Settings → Install → Connected sources (experimental)**
 ([Connected sources](#connected-sources)). Add accounts for
-other people under **Settings → Install → Accounts and sign-in** (for admins), then share profiles with them under **Sharing → People**.
+other people under **Settings → Install → Accounts and sign-in** (for admins), then share profiles with them under **Profile → Sharing → People**.
 
 **Your records:** put each export in its own folder under `RECORDS_DIR` (default `./records`), copy
 `sources.example.json` to `sources.json` and describe them, then `docker compose run --rm setup rebuild`; the first profile picks up the rebuild automatically.
@@ -433,7 +437,7 @@ samples are kept apart from the summary, one sealed file per recording: about 50
 summary only when ticked there (#225): the date and what the watch said, never the trace; Export everything carries
 each recording's samples as `watch/ecg/<key>.json`. The name and birth date at the top of each of Apple's ECG files are read past and never kept.
 Heart rate zones on workouts (#197) are the commonly published five (50–60%, 60–70%, 70–80%, 80–90% and 90% and
-above of a maximum heart rate), from a maximum measured and typed in **About this person** (on the Sharing page), or
+above of a maximum heart rate), from a maximum measured and typed in **About this person** (on the profile's page), or
 else estimated by the common formula, 220 minus the age on the workout's day; without a birth date or a maximum
 there are none. Health Auto Export sends each workout's heart rate minute by minute, and Health Connect keeps the
 watch's heart rate samples during it, so both give the time in each zone; an uploaded Apple Health export gives only
@@ -532,7 +536,7 @@ an out-of-pocket payment (with its receipt, and whether an HSA or FSA paid it), 
 height, SpO2, breathing rate, weight), a blood pressure, glucose, temperature or blood oxygen reading taken at home
 (shown beside the phone's on Body and activity, as typed in; typed again for the same time, it replaces the one
 before), a weight or step count measured at home, a workout, or a letter or document with its PDF or picture
-attached. A height goes in Settings → This person → About this person, with its history. Dates and times are picked with the
+attached. A height goes in Profile → About this person, with its history. Dates and times are picked with the
 browser's own date and time pickers; lab rows pasted from a spreadsheet keep the dates it has (`2026-03-04`,
 `4 Mar 2026`, and `03/04/2026` when the other dates settle which is the day), shown in the pickers once read.
 
@@ -578,7 +582,7 @@ looks anything up.
 
 ### Calendar reminders
 
-**Sharing → Calendar feed** gives you a private address for your own calendar app (iPhone or Mac Calendar, Google
+**Profile → Sharing → Calendar feed** gives you a private address for your own calendar app (iPhone or Mac Calendar, Google
 Calendar, Outlook) to subscribe to. It lists the profile's upcoming appointments, imported or typed in, and, where
 a lab panel has been drawn at a steady rhythm, the next expected draw as a tentative all-day event marked
 "expected, not scheduled". Nothing is sent unless you set up notifications to your own server
@@ -614,7 +618,7 @@ server doesn't answer; one that never goes through is in Install activity, witho
 
 ### Share links
 
-**Sharing → Share links** (owners) makes a read-only link to part of a profile for someone without an
+**Profile → Sharing → Share links** (owners) makes a read-only link to part of a profile for someone without an
 account, such as a clinician or a relative. You choose the sections (visits and stays, lab results, medications,
 procedures and imaging, upcoming appointments, the journal and, ticked on its own, its photos, costs), which labs, and a date range, and the form says
 plainly what anyone holding the link will see: the profile's name and those records, nothing else (no documents,
@@ -691,7 +695,7 @@ too. With none set, every name works, as before.
   (`server.manage`) needs neither, so it stays the way back in, for example after an admin loses their phone.
 - **Export everything:** owners and editors can download a profile as one zip (records as imported with the
   corrections made to them, the journal and its photos, the medication log and reminders, documents, settings, watch
-  data and uploaded files; the activity log only in an owner's, #589) under **Sharing → Export everything**, and load
+  data and uploaded files; the activity log only in an owner's, #589) under **Profile → Sharing → Export everything**, and load
   it into another install with `server.manage create-profile` and `import`, or upload it on a profile's import page:
   the corrections come back undoable. Uploaded, it's kept without its activity log, and without its cycle records
   unless cycle tracking is on there (#918). Or, there, as **FHIR R4** (#205): a standard bundle other health apps can
@@ -709,7 +713,7 @@ too. With none set, every name works, as before.
   primary (the one the Overview counts from); they are encrypted like the records. They live in the database (backed up and exported with the profile); a
   `settings.json` from before is moved in once at the upgrade, then deleted (a `settings-before-v18.json` an earlier
   version kept is deleted too).
-- **Start from a condition** (Settings → This person → Dashboard, #186): pick one or more of 79 conditions (type 2 diabetes,
+- **Start from a condition** (Profile → Dashboard, #186): pick one or more of 79 conditions (type 2 diabetes,
   chronic kidney disease, atrial fibrillation, hepatitis C, sickle cell disease, myeloma, lupus, HIV, pregnancy, on
   lithium or warfarin, and more, #187) to preview and fill in the key-lab tiles and home readings commonly followed for them,
   as a published guideline lists them (named and linked), and if you like a Labs view per condition and the visit
@@ -722,7 +726,7 @@ too. With none set, every name works, as before.
   glucose, creatinine, BUN, calcium and magnesium by their molar mass; hemoglobin, MCHC, albumin and total protein by a
   power of ten); every other test stays in the unit its lab reported. Reference ranges convert with the values, and
   the value as reported is shown beside every converted one.
-- **About this person:** under **Settings → This person → About this person**, a profile's birth date, the sex labs base reference
+- **About this person:** under **Profile → About this person**, a profile's birth date, the sex labs base reference
   ranges on (female, male or not set; not gender identity, which Sanguity doesn't ask for) and a dated height history,
   typed in cm or in feet and inches and shown in your units. Heights a clinic recorded in the records are shown beside
   it, and added to it only when you say. Each is optional and encrypted; owners and editors change them, everyone the
@@ -734,14 +738,14 @@ too. With none set, every name works, as before.
   and sex (the WHO's to 2 years, the CDC's from 2 to 20), with each measurement's percentile; a due date, for a baby
   born early, gives the corrected age before 2. Where the tables come from and their licences:
   [docs/growth-charts.md](docs/growth-charts.md).
-- **Targets of your own (#234):** under **Settings → This person → About this person**, owners and editors can type in a target for
+- **Targets of your own (#234):** under **Profile → About this person**, owners and editors can type in a target for
   each reading taken at home (blood pressure, glucose meter readings, CGM time in range, body temperature, blood
   oxygen, weight), as the person's care team gave it, with who set it and when. Body and activity draws it on the
   measure's chart, marks readings at home outside it ▲ or ▼ with words, and says how many in the period were; CGM days
   show the time in the person's own range beside the standard published one. A visit summary or share link includes
   them only when ticked. Sanguity never suggests a target; with none entered nothing changes.
 - **Reference ranges from settings:** some results come without a range (typed in, a spreadsheet, some portals).
-  Under **Settings → This person → Labs and ranges → Reference ranges** you can give a lab, in a stated unit, a low and high of your own, for anyone
+  Under **Profile → Labs and ranges → Reference ranges** you can give a lab, in a stated unit, a low and high of your own, for anyone
   or for female or male, and for an age band (by the birth date in About this person; the age on each result's day is used). They're used
   only for a result with no range and no flag on its report, never instead of one, and only in the same unit
   (nothing is converted). Wherever one colours a result (Labs' charts and heatmap, the Overview, the visit summary,
@@ -757,7 +761,7 @@ too. With none set, every name works, as before.
   range against "<=5", 60 low against ">60", each said that way ("< 5", "≤ 5"), and the FHIR export gives "<5" as
   its text (#780). One rule works a flag out everywhere: the importers, Labs, the Overview, Compare, share links and
   the visit summary (#752).
-- **Visit summary:** one or two printable pages to bring to an appointment (**Sharing → Visit summary**, from the profile menu, top left):
+- **Visit summary:** one or two printable pages to bring to an appointment (**Profile → Sharing → Visit summary**, from the profile menu, top left):
   results out of range since the last visit, each against the range on its own report (or a range from settings
   when the report gives none), trends of the key labs and
   any others picked, current medications, upcoming appointments and your questions (kept as your own draft for the
@@ -768,14 +772,14 @@ too. With none set, every name works, as before.
   average, highest and the readings), glucose by day (a CGM's time in the standard published ranges, labelled as
   such; each reading typed in at home with its meal note, #232), blood oxygen (the watch's days and each reading
   typed in), respiratory rate, VO2 max, immunizations, ECGs and BMI (for a child, the growth charts'
-  percentiles). A share link offers the same, unticked; never cycle tracking. **Settings → This person → Dashboard → Overview tiles → Home
+  percentiles). A share link offers the same, unticked; never cycle tracking. **Profile → Dashboard → Overview tiles → Home
   readings** adds blood pressure, glucose and temperature tiles after the key labs, each the latest reading with its
   date and where it came from.
-- **Delete profile:** an owner can delete a profile and everything in it under **Settings → This person → Rename or delete**, after
+- **Delete profile:** an owner can delete a profile and everything in it under **Profile → Rename or delete**, after
   typing its name, the watch receiver's copy of its phone data included; the original exports and older backups are
   left alone.
 - **Activity log:** each profile's owners can see who opened its records and documents, and who shared, renamed or
-  changed it, and when (**Sharing → Activity**); admins see account changes (**Settings → Install → Logs and activity**). Entries are kept for a year, or
+  changed it, and when (**Profile → Sharing → Activity**); admins see account changes (**Settings → Install → Logs and activity**). Entries are kept for a year, or
   what an admin sets there, under **Logging** (30 days to 10 years; fewer days asks first,
   with the count of entries the next daily clean-up deletes), unless `ACTIVITY_DAYS` in `.env` sets it there.
 - **Encrypted at rest** (AES-256-GCM): records, documents, settings and the sensitive database fields are
@@ -1088,7 +1092,7 @@ build.py            Builds a profile's data.json from the exports listed in sour
 lab-aliases.json    Canonical lab names, LOINC codes and other spellings that map onto them
 lab-test-pages.json "What is this test?": a plain-language page about each lab, by LOINC code or name (CONTRIBUTING.md
                     says how to add one)
-condition-presets.json  Settings → This person → Dashboard's presets by condition: labs by LOINC code, home readings, a guideline
+condition-presets.json  Profile → Dashboard's presets by condition: labs by LOINC code, home readings, a guideline
                     each (docs/condition-presets.md says how to add one)
 nginx.conf          Web server: the app's pages and security headers; passes /api/ to the app
 watch/receiver.py   phone uploads (Life Dashboard / Health Connect, Health Auto Export / Apple Health): archives, folds into SQLite, writes public/daily.json
@@ -1097,8 +1101,8 @@ www/                index.html (markup), css/tokens.css (the font and colour tok
                     fonts/ (Inter and Source Serif 4, with their licences),
                     css/app.css (in cascade layers, its head says which), js/*.js (one plain script per tab, loaded in order),
                     login.html, setup.html (first account), guide.html (getting started: a new profile's first records),
-                    settings.html (Settings: this person's, yours, and the install's for admins; account.html and
-                    admin.html open their part of it), sharing.html (a profile's people and how it's shared),
+                    settings.html (Settings: yours, and the install's for admins; account.html and
+                    admin.html open their part of it), sharing.html (the profile's page: about it, its settings, its people and how it's shared),
                     sources.html (records coming in: uploads, typing in, portals, the phone, the import history;
                     import.html, connect.html and providers.html open its sections); manifest.webmanifest, icons/ and sw.js (install as a
                     phone app; tools/make_icons.py draws the icons), icons/sprite.svg (the interface's icons, from Lucide:

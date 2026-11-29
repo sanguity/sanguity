@@ -1,9 +1,9 @@
 /* Sanguity · the top bar on every signed-in page (after util.js, pwa.js and groups.js, before the page's own script).
 
-   One row, the same on every page (#264): the brand (back to the records), the profile menu (switch profile; Sources,
-   Sharing; New profile), the records tabs as links (those that don't fit under More, #265), then two menus. Add:
+   One row, the same on every page (#264): the brand (back to the records), the profile menu (its own page, "<name>'s profile",
+   #1166; Sources; switch profile; New profile), the records tabs as links (those that don't fit under More, #265), then two menus. Add:
    today's (a dose, a journal entry, a home reading) and records in (what's waiting for you, #283; upload, connect, type
-   in, a Health Link). The person's own menu: Settings (#991: the profile's, yours and, for admins, the server's, in
+   in, a Health Link). The person's own menu: Settings (#991: yours and, for admins, the server's, in
    one page; "backups late" beside it for an admin: nav.js asks the API itself, #200), Getting started (the first-run
    guide, #199), the light/dark toggle, log out. The items keep the ids the pages
    already use (#importLink, #journalBtn, #settingsLink, #theme, #logout, #who, #profile, #tab-labs), so each page's
@@ -216,13 +216,14 @@ const SgNav = (() => {
   const prof = menu("profileMenu", "", "", []);
   prof.btn.classList.add("profile-btn");
   const radios = el("div", {role: "group", "aria-label": "Switch profile"}), rSep = sep();
-  // its settings are Settings' This person, in your menu (#991)
-  const pLinks = [link("sources.html", "sources", "Sources", {id: "sourcesLink"}),
-    link("sharing.html", "sharing", "Sharing", {id: "sharingLink"}),
-    link("sharing.html#emergency", "sharing/emergency", "Emergency card", {id: "emergencyLink", "aria-current": null})];   // #1126
+  // (#1166, the owner's decision) its own page first, "<name>'s profile" (everything about it: About, Dashboard and
+  // labs, Sharing; Settings' This person and the Sharing page before), then Sources, the profiles to switch to, and
+  // New profile
+  const pageLink = link("sharing.html", "sharing", "Profile", {id: "sharingLink"});
+  const pLinks = [pageLink, link("sources.html", "sources", "Sources", {id: "sourcesLink"})];
   const npSep = sep(), npLink = link("guide.html?new", "sharing/newProfile", "New profile", {id: "newProfileLink"});
   npSep.hidden = npLink.hidden = true;   // (until /api/me says this person may: sgMayNew)
-  prof.list.append(radios, rSep, ...pLinks, npSep, npLink);
+  prof.list.append(...pLinks, rSep, radios, npSep, npLink);
   for (const x of items(prof)) x.tabIndex = -1;
   const wrap = el("div", {class: "profile-pick", id: "profilePick", hidden: ""}, prof.wrap, pick);
   svgLogo.after(wrap);
@@ -270,6 +271,7 @@ const SgNav = (() => {
     radios.replaceChildren(...(known.length < 2 ? [] : [head("Switch profile"), ...known.map(x => el("button", {class: "menu-item", role: "menuitemradio",
       type: "button", tabindex: "-1", "data-pid": x.id}, icon("check"), x.name, el("span", {class: "menu-note", text: role(x)})))]));
     rSep.hidden = known.length < 2;
+    pageLink.lastChild.textContent = `${p.name}'s profile`;   // (#1166) its page, by its name
     mark();
     for (const a of header.querySelectorAll("a[href]")) carry(a, p.id);
     for (const m of [prof, add, user, more]) for (const a of m.list.querySelectorAll("a[href]")) carry(a, p.id);   // (a sheet's list is out of the bar, #269)
@@ -310,7 +312,7 @@ const SgNav = (() => {
   prof.onOpen = mark;
 
   /* ---- the records tabs (#264): links to the records page's tabs, on every page, in the profile's order without its
-     hidden ones (Settings → Dashboard → Tabs: the records page passes its own, other pages ask for it). On the records
+     hidden ones (the profile's page → Dashboard → Tabs: the records page passes its own, other pages ask for it). On the records
      page app.js shows the one picked (aria-current, then SgNav.fit()) and follows the links itself. Those that don't
      fit go under More (#265), which ends with Edit tabs…; the tab shown always stays in sight, taking the last place
      there is. More itself is always whole (#395): the tabs never shrink, the profile's name does first, down to FLOOR
@@ -321,7 +323,7 @@ const SgNav = (() => {
   const TABS = [["overview", "Overview"], ["health", "Body and activity"], ["medications", "Medications"], ["timeline", "Timeline"], ["labs", "Labs"], ["costs", "Costs"]];
   const tabEl = Object.fromEntries(TABS.map(([t, text]) => [t, el("a", {id: "tab-" + t, href: (onRecords ? "#" : "./#") + t, text,
     "data-tip": t === "health" ? "Watch, sleep and smart-scale data" : null})]));
-  const editTabs = el("a", {class: "menu-item acct", role: "menuitem", id: "editTabs", href: "settings.html#sec-tabs"}, icon(sgIcon("settings/sec-tabs")), "Edit tabs…");
+  const editTabs = el("a", {class: "menu-item acct", role: "menuitem", id: "editTabs", href: "sharing.html#sec-tabs"}, icon(sgIcon("sharing/sec-tabs")), "Edit tabs…");
   const editSep = sep(), more = menu("tabMore", "More", "", [editSep, editTabs]);
   more.btn.className = "tab-more";
   more.btn.append(caret());
@@ -450,8 +452,8 @@ const SgNav = (() => {
       link(rec + "#records-request", "rqadd", "Records request", {id: "rqAddLink", "data-needs": "import"})),   // (#1133, requests.js)
   ]);
   /* the person's own menu (#264): what's theirs whichever profile is shown. Settings (#991: Account, Display and Admin
-     before) opens its You part (#you: its first group, Sign-in and security); the profile's and the server's are its
-     other parts */
+     before) opens its You part (#you: its first group, Sign-in and security); the server's is its
+     other part (a profile's, its own page's, #1166) */
   const who = el("span", {id: "who", text: "Account"});
   const user = menu("userMenu", "", "", [
     link("settings.html#you", "settings", "Settings", {id: "settingsLink"}),

@@ -40,7 +40,7 @@ async function insDesk(pid, first) {
     if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`);
     plans = (j.plans || []).filter(c => !(c.end && c.end < zToday()));
   } catch (e) { main.replaceChildren(el("p", {class: "msg bad", text: e.message})); return; }
-  if (!plans.length) { main.replaceChildren(el("p", {text: "No insurance plan to show. Add one under Settings, Insurance cards."})); return; }
+  if (!plans.length) { main.replaceChildren(el("p", {text: "No insurance plan to show. Add one on its profile page, under Insurance cards."})); return; }
   const pic = async (c, s) => {
     const k = `${c.id}/${s}`;
     if (!(k in photo)) {

@@ -100,8 +100,8 @@ function ecSection(id, at) {
       at > 1 ? el("button", {class: "btn small", type: "button", id: `ecSecUp-${id}`, "aria-label": `Move ${h} up`, onclick: () => moveSec(-1)}, icon("arrow-up")) : null,
       at < c.order.length - 1 ? el("button", {class: "btn small", type: "button", id: `ecSecDown-${id}`, "aria-label": `Move ${h} down`, onclick: () => moveSec(1)}, icon("arrow-down")) : null));
   const body = id === "details" ? ecDetails(sugs) : ecLines(id, h, sugs);
-  const note = id === "contacts" || id === "blood" ? el("p", {class: "hint"}, `${id === "contacts" ? "Emergency contacts" : "A blood type"} typed in Settings → `,
-    el("a", {href: `settings.html?profile=${EC.p.id}#about`, text: "About this person"}), " are suggested here.") : null;
+  const note = id === "contacts" || id === "blood" ? el("p", {class: "hint"}, `${id === "contacts" ? "Emergency contacts" : "A blood type"} typed in `,
+    el("a", {href: `sharing.html?profile=${EC.p.id}#about`, text: "About this person"}), " are suggested here.") : null;
   return el("fieldset", {class: "ec-sec" + (id === "alerts" ? " ec-alerts" : ""), id: `ecSec-${id}`},
     el("legend", {id: `ecSecHd-${id}`, tabindex: -1, text: h}), head, note, ...body);
 }

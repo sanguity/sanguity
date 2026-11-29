@@ -1,10 +1,10 @@
-/* Sanguity · Settings → This profile → Rename or delete (#402; under Sharing → Profile before): the profile's name and
+/* Sanguity · the profile's page → Rename or delete (#402, #1166; Settings → This person's before, under Sharing → Profile before that): the profile's name and
    deleting it, for its owners only (as the server allows: PATCH and DELETE profiles/{id}); no one else is shown the
    group. A rename has an Undo (#272) that puts the name before back, if it's still the one given here. Deleting can't
    be undone, so it's in the danger zone (util.js, #287) behind "Delete profile…", offers Export everything first, and goes ahead only once the profile's
    name is typed exactly (the server checks it again, confirm_name); then the next profile is shown, or with none
-   left, only your own settings, as for someone who has no profile yet. drawProfile(p), from settings.js as a profile
-   is shown; call(), load(), ME and PID are settings.js's. Plain script; all files share one scope. */
+   left, the page's note, as for someone who has no profile yet. drawProfile(p), from settings.js as a profile
+   is shown; call(), ME and PID are settings.js's, shrFill sharing.js's. Plain script; all files share one scope. */
 "use strict";
 function drawProfile(p) {
   const card = $("#profileCard"), msg = $("#profileMsg"), fail = e => sayIn(msg, e.message, true);
@@ -62,20 +62,12 @@ async function profileGone() {
   ME = await call("me");
   PID = null;
   for (const id of ["about", "targets", "profileCard"]) $("#" + id).removeAttribute("data-dirty");
-  if (ME.profiles.length) {
-    SgNav.profiles(ME.profiles);
-    $("#profile").dispatchEvent(new Event("change", {bubbles: true}));
-    return goneFocus();
-  }
-  SgNav.profiles([]);
-  for (const id of ["about", "targets", "profileCard"]) $("#" + id).hidden = true;
-  $("#noProfiles").hidden = false;
-  await load(null, null, true);
+  await shrFill();   // the page's (sharing.js, #1166): the next profile, or with none left, its note
   goneFocus();
 }
-/* focus on the page's heading: the button it was on went with the profile (#417) */
+/* focus on the page's heading: the button it was on went with the profile (#417); with none left, the note's */
 function goneFocus() {
-  const h = $("#groupTitle");
+  const h = $("#intro").hidden ? $("#noProfiles h1") : $("#groupTitle");
   if (!h) return;
   if (!h.hasAttribute("tabindex")) h.tabIndex = -1;
   h.focus();

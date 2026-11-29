@@ -113,7 +113,7 @@ function applyRangeOverrides(series, cfg) {
   return n;
 }
 let RANGES_USED = 0;   // how many results took a range from settings (app.js)
-const RANGE_NOTE_SETTINGS = " Results whose report gives no range are coloured against a range you set in Settings, marked “range from settings”.";
+const RANGE_NOTE_SETTINGS = " Results whose report gives no range are coloured against a range you set (Profile → Labs and ranges), marked “range from settings”.";
 /* ---- each result against its own range on a chart (#58): never one range across results or labs.
    A result's range (p[2], p[3]) is already in the units shown (units.js converts it with the value, #41), so ranges
    from two labs are compared after conversion. rangeWords(p): "0.7–1.3", "≤ 5" or "≥ 60" (null: it has none), or
