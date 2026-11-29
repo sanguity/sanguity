@@ -103,7 +103,7 @@ def phone(request: Request, s=Depends(admin), db=Depends(get_db)):
     """General → Phone receiver's read-only rows: the addresses phones are given now, how many profiles' phones upload
     with a secret, and the receiver's own settings as it reads them: every deployment passes TZ and SLOT_GRACE_DAYS to
     the app as to the receiver (#998: compose and CasaOS both, TrueNAS its TZ to every container, the all-in-one image
-    its environment), so their values here are the receiver's: else the ones changed on Needs a restart, copied for the
+    its environment), so their values here are the receiver's: else the ones changed on the page (#1173: its rows), copied for the
     receiver at Restart now (#1121), else its defaults; and which of them the environment sets."""
     return {"upload": watch_keys.addresses(_request_host(request)), "phones": watch_keys.with_secret(db),
             "tz": server_settings.lookup("TZ")[1], "slot_grace_days": server_settings.lookup("SLOT_GRACE_DAYS")[1]}

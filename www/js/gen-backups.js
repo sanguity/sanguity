@@ -41,7 +41,7 @@ function drawGenBackups() {
   const mark = () => {
     gbTyped = !days || days.value === String(st.value) ? null : days.value;
     row.classList.toggle("set-changed", gbTyped != null);
-    if (gbTyped != null) $("#logging").setAttribute("data-dirty", 1); else $("#logging").removeAttribute("data-dirty");
+    cardDirty($("#logging"), +(gbTyped != null));
   };
   const logs = w.logs.command ? [el("code", {text: w.logs.command}), " ", copyBtn(w.logs.command, {what: "the command"}), ` ${w.logs.where}.`] : w.logs.where + ".";
   card.replaceChildren(

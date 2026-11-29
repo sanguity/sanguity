@@ -865,7 +865,7 @@ class Settings(unittest.TestCase):
             with open(path, encoding="utf-8") as f:
                 for m in re.finditer(r"\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b[^.\n]{0,12}\bin \.env\b", f.read()):
                     named[m.group(1)] = os.path.relpath(path, ROOT)
-        self.assertIn("Needs a restart", settings.SETTINGS["sync.attachMaxMB"].public()["help"])
+        self.assertIn("One attachment, at most, below", settings.SETTINGS["sync.attachMaxMB"].public()["help"])
         composed = set()   # (the compose files' own: WEB_PORT, BACKUP_DIR... the container's, read by compose itself)
         for name in ("compose.yaml", "compose.release.yaml"):
             with open(os.path.join(ROOT, name), encoding="utf-8") as f:
@@ -1049,18 +1049,18 @@ class Settings(unittest.TestCase):
             self.assertEqual(set(general.KINDS[kind]["mounts"]), {"data", "backups", "key", "records", "watch", "config", "user"}, kind)
         limits = {x["name"]: x for g in a["limits"] for x in g["limits"]}
         self.assertEqual(limits["SHL_MAX_MB"], {"name": "SHL_MAX_MB", "what": "What one link brings", "unit": "MB", "value": 64,
-                                                 "from": "default", "default": 64, "restart": True})
+                                                 "from": "default", "default": 64, "restart": True, "at": "General → Uploads and Health Links"})   # (#1173: where it's changed)
         with mock.patch.dict(os.environ, UPLOAD_MAX_FILES="500"):   # (#1158) the environment's isn't in force
             got = {x["name"]: x for g in ada.get("/api/settings/install/about").json()["limits"] for x in g["limits"]}["UPLOAD_MAX_FILES"]
         self.assertEqual((got["value"], got["from"]), (20000, "default"))
         self.assertEqual(a["schema"], len(dbm.SCHEMA))
         # (#1119) the server's own setup, Host's and Security's before, with where it comes from; the limits changed
-        # under Needs a restart said so (#1121); and every card's settings say where this install's environment is set
+        # on the page said so (#1121), each in its section (#1173); and every card's settings say where this install's environment is set
         with mock.patch.dict(os.environ, COOKIE_SECURE="1", SANGUITY_DEPLOYMENT="truenas"):
             got = ada.get("/api/settings/install/about").json()
             at = ada.get("/api/settings/install").json()["settings_at"]
         self.assertEqual(got["server"]["cookie_secure"], {"from": "default", "value": "auto"})
-        self.assertEqual({x["name"] for g in got["limits"] for x in g["limits"] if not x["restart"]}, set(), "each on Needs a restart")
+        self.assertEqual({x["name"] for g in got["limits"] for x in g["limits"] if not x["restart"]}, set(), "each changed on the page")
         self.assertEqual(at, general.KINDS["truenas"]["settings"])
 
     def test_rename_one_name(self):

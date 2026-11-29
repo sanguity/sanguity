@@ -136,7 +136,8 @@ def about():
         for name, what, unit in rows:
             src, value = config.lookup(name)
             items.append({"name": name, "what": what, "unit": unit, "value": value, "from": src, "default": config.VARS[name].default,
-                          "restart": name in server_settings.DEFS})   # (#1121: changed under Needs a restart)
+                          "restart": name in server_settings.DEFS,   # (#1121) changed on the page, (#1173) in its section:
+                          **({"at": server_settings.SECTIONS[server_settings.DEFS[name].section]} if name in server_settings.DEFS else {})})
         limits.append({"group": group, "limits": items})
     return {**version(), "schema": len(dbm.SCHEMA), "deployment": kind, "deployment_name": KINDS[kind]["name"],
             "settings_at": KINDS[kind]["settings"], "releases": RELEASES,
@@ -152,8 +153,8 @@ def about():
 def server():
     """(#1119) What only the server's own setup sets, read-only (About's; Host's and Security's before): where it listens
     inside its container (the process's own environment, python -m server, server/__main__.py) and the session cookie's
-    Secure flag, with where it comes from. The trusted proxies and the password checks at once are Needs a restart's
-    (server_settings.py, #1121)."""
+    Secure flag, with where it comes from. The trusted proxies and the password checks at once are changed on the page
+    (server_settings.py, #1121: Host's and Sign-in rules', #1173)."""
     src, value = config.lookup("COOKIE_SECURE")
     return {"port": os.environ.get("PORT", "8000"), "bind": os.environ.get("HOST", "0.0.0.0"),
             "cookie_secure": {"from": src, "value": value}}

@@ -122,7 +122,7 @@ function drawSchedule(st) {
   const mark = () => {
     bkTyped = keep.value === String(st.keep) ? null : keep.value;
     line.classList.toggle("set-changed", bkTyped != null);
-    if (bkTyped != null) $("#backups").setAttribute("data-dirty", 1); else $("#backups").removeAttribute("data-dirty");
+    cardDirty($("#backups"), +(bkTyped != null));
   };
   keep.oninput = () => { sayIn($("#bkSchedMsg"), ""); mark(); };
   form.replaceChildren(   // setting rows (#286, util.js): what each is on the left, its control on the right

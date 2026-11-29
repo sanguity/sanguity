@@ -134,6 +134,7 @@
 
   <!-- Install (#991): the Admin page's groups, for admins only (admin.js and the scripts after it), hidden until they're
        drawn for an admin; each card in .conn and .adm, as Admin's main was -->
+  <div id="restartBar" aria-live="polite"></div>   <!-- (#1173) what waits for a restart, Restart now (restart.js) -->
   <div class="card warn" id="secNotice" hidden></div>   <!-- the admins' notices, over each of Install's groups (settings-nav.js) -->
   <div class="card warn" id="codeNotice" hidden></div>
   <div class="card warn" id="syncNotice" hidden></div>
@@ -153,14 +154,11 @@
   <section class="card conn adm" id="gen-phone" hidden><h2>Phone receiver</h2></section>   <!-- the upload address (admin-phone.js, #1003) -->
   <!-- General → Notifications (#1130, notify.js): the install's own notification server, its access token, Test -->
   <section class="card conn adm" id="gen-notify" hidden><h2>Notifications</h2></section>
-  <!-- General → Needs a restart (#1121, gen-restart.js): the settings read as the server starts, Restart now -->
-  <section class="card conn adm" id="gen-restart" hidden>
-    <h2 id="genRsHd" tabindex="-1">Needs a restart</h2>
-    <p class="hint">Settings the server reads only as it starts. Save, then Restart now; new values are kept once the server runs healthy with them.</p>
-    <div id="genRsReauth" class="reauth" hidden></div>
-    <div id="genRsState"></div>
-    <div id="genRsBody"></div>
-    <span class="msg" id="genRsMsg" role="status"></span>
+  <!-- General → Uploads and Health Links (#1173): their limits, settings that need a restart (restart.js) as every
+       section's are, in it -->
+  <section class="card conn adm" id="gen-uploads" hidden>
+    <h2>Uploads and Health Links</h2>
+    <p class="hint">How much one upload, journal photo or pasted Health Link may bring.</p>
   </section>
   <!-- General → Text recognition (#1129, gen-ocr.js): scanned documents read on this server, the languages it reads -->
   <section class="card conn adm" id="gen-ocr" hidden>
@@ -418,7 +416,7 @@
 <script src="js/gen-about.js"></script>
 <script src="js/gen-demo.js"></script>
 <script src="js/gen-instance.js"></script>
-<script src="js/gen-restart.js"></script>
+<script src="js/restart.js"></script>
 <script src="js/gen-ocr.js"></script>
 <script src="js/settings-nav.js"></script>
 </body>

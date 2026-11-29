@@ -2,7 +2,7 @@
    receiver behind a reverse proxy: the bar's Save asks the server what it changes first (routes_host.py: the address
    phones are given, and how many profiles' phones need the new one), asks when any do, then the fresh check. Beside it,
    read-only (#998: the receiver's settings are its own): its published port, time zone, how long unclaimed data is
-   kept and what a restore replaced, each with where it's set (util.js factRow: the last three under Needs a restart,
+   kept and what a restore replaced, each with where it's set (util.js factRow; #1173: the time zone and days are this card's rows,
    #1121); the published port is the container's (util.js factRow with its variable, #1158). admin.js starts it (adminStart: loadPhone);
    settings-nav.js's bar saves it (ADM: phoneSave, phoneDiscard). */
 "use strict";
@@ -40,22 +40,18 @@ function drawPhone(sec, vars, h, note) {
         el("div", {id: "phoneUrlHint"}, helpNodes(st.help))),
       el("div", {class: "set-row-ctl"}, box, now));
   }
-  const mark = () => { const d = phoneDirty(); row.classList.toggle("set-changed", d); d ? card.setAttribute("data-dirty", 1) : card.removeAttribute("data-dirty"); };
+  const mark = () => { const d = phoneDirty(); row.classList.toggle("set-changed", d); cardDirty(card, +d); };
   const v = n => vars[n] || {};
-  // (#1119) the receiver's time zone and days, and what a restore replaced, are changed under Needs a restart (#1121):
-  // each points there (#1158: the environment sets none of them)
-  const there = n => [el("a", {href: "#gen-restart", text: "Needs a restart"}), `, below (${n})`];
+  // (#1119) the receiver's time zone and unclaimed data's days are changed in this card, below (#1173: restart.js's
+  // rows); what a restore replaced, under Backups (#1158: the environment sets none of them)
   card.replaceChildren(...present(
     el("div", {class: "set-hd"}, el("h2", {id: "gen-phone-hd", tabindex: -1, text: sec.title})),
     helpNodes(sec.help), msg, phoneReauth(), row,
     factRow("Receiver's published port", "Where this machine publishes the receiver, given in the upload address.", String(v("RECEIVER_PORT").value),
       "RECEIVER_PORT in .env (8731 unless set) sets both; Watch Receiver Port on TrueNAS; on Unraid both Watch receiver port fields, the same " +
       "number; on CasaOS its compose file, in both places", v("RECEIVER_PORT").from === "environment" ? "RECEIVER_PORT" : null),
-    factRow("Time zone", "Where the receiver's days start and end for watch and scale readings.", h.tz, there("TZ")),
-    factRow("Unclaimed data", "Phone data that no profile or secret names is deleted this long after it's first found.", plural(h.slot_grace_days, "day"),
-      there("SLOT_GRACE_DAYS")),
     factRow("What a restore replaced", "Kept this long after a restore, then deleted, by the app and the receiver alike.",
-      `${v("RESTORE_KEEP_DAYS").value} days`, there("RESTORE_KEEP_DAYS"))));
+      `${v("RESTORE_KEEP_DAYS").value} days`, [el("a", {href: "#rs-restore-keep-days", text: "Backups"}), " (RESTORE_KEEP_DAYS)"])));
   if (note) sayIn(msg, note, false, {say: false});
   mark();
 }
@@ -83,7 +79,7 @@ function phoneDiscard() {
   if (!RX_PHONE) return;
   $("#phoneUrl").value = RX_PHONE.st.value;
   $("#gen-phone .set-row").classList.remove("set-changed");
-  $("#gen-phone").removeAttribute("data-dirty");
+  cardDirty($("#gen-phone"), 0);
   sayIn($("#gen-phone .set-msg"), "Changes discarded: back as saved.");
   $("#gen-phone-hd").focus();
 }

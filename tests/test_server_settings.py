@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The settings that need a restart (#1121, server/server_settings.py): changed on General → Needs a restart, kept in
+"""The settings that need a restart (#1121, server/server_settings.py): changed on Settings → Install, each in its section (#1173), kept in
 data/server-settings.json (0600), and read as the server starts, a restart simulated by calling the start-up path
 (server_settings.start) in-process. Each applies only after a restart, the environment's is taken in once and
 ignored after (#1158), a value past its
@@ -468,6 +468,32 @@ class RestartSettings(unittest.TestCase):
             says = self.state()["restart_says"]
         self.assertIn("nothing is known to start it again", says)
         self.assertIn("stays stopped until you start it yourself", says)
+
+    def test_m2_each_in_its_section(self):
+        """#1173, the owner's decision: no section named after restarts. Each setting is in a section of Settings →
+        Install (its group's, else its own section=), a card on the page that groups.js lists under Install, said by
+        the server to the page; a new one of a group is placed with it unasked, and one of no known place is refused."""
+        with open(os.path.join(ROOT, "www", "settings.html"), encoding="utf-8") as f:
+            html = f.read()
+        with open(os.path.join(ROOT, "www", "js", "groups.js"), encoding="utf-8") as f:
+            groups = f.read()
+        install = set(re.findall(r'"([\w-]+)"', " ".join(re.findall(r'part: "Install"[^\n]*?has: \[([^\]]*)\]', groups))))
+        rows = {r["name"]: r["section"] for r in self.state()["settings"]}
+        for name, d in ss.DEFS.items():
+            self.assertIn(d.section, ss.SECTIONS, name)
+            self.assertIn(f'id="{d.section}"', html, name)
+            self.assertIn(d.section, install, name)
+            self.assertEqual(rows.get(name, d.section), d.section, name)   # (connected sources': only while they're on)
+            self.assertTrue(ss.where(name).startswith("Settings → Install → "), name)
+        self.assertNotIn('id="gen-restart"', html)
+        self.assertNotIn("Needs a restart", html + groups)
+        try:
+            ss.define("X_FICTIONAL_1173", "Built-in HTTPS", "A fictional one", ss.whole(1, 2, "It"), default=1)
+            self.assertEqual(ss.DEFS["X_FICTIONAL_1173"].section, "gen-host")
+            with self.assertRaises(ValueError):
+                ss.define("X_FICTIONAL_1173B", "Somewhere new", "Another", ss.whole(1, 2, "It"), default=1)
+        finally:
+            ss.DEFS.pop("X_FICTIONAL_1173", None)
 
     def test_n_proxies_exactly_as_given(self):
         """#1131's re-review: on the page a network with host bits set is refused, saying which it's in (never widened:

@@ -98,20 +98,22 @@ const SgOutside = (() => {
       el("p", {class: "hint", id: "outBlockH", text: "Sanguity refuses a blocked host before anything is sent, whatever else allows it, until it's unblocked."})];
   }
 
-  /* (#1159, #1167) the outbound proxy: Needs a restart's settings, saved for the next start, and its password */
+  /* (#1159, #1167) the outbound proxy: settings that need a restart (#1173: restart.js's, but drawn here, with its
+     password), saved for the next start, then asked whether to restart now (rsSaved) */
   async function proxy() {
     let rs;
     try { rs = await call("settings/install/restart"); } catch (e) { return [sub("Outbound proxy"), el("p", {class: "msg bad", text: e.message})]; }
-    const rows = rs.settings.filter(st => st.group === "Outbound proxy"), pw = rs.proxy_password, env = pw.source === "environment";
+    const rows = rs.settings.filter(st => st.section === "outside"), pw = rs.proxy_password, env = pw.source === "environment";
     const inputs = rows.map(st => el("input", {id: "outPx-" + st.name, value: st.next ?? st.value, autocomplete: "off", spellcheck: "false", autocapitalize: "none", "aria-describedby": `outPx-${st.name}-h`}));
     const waits = rows.some(st => "next" in st);
     const save = async () => {
       const values = Object.fromEntries(rows.map((st, i) => [st.name, inputs[i].value.trim() || null]));
+      const changed = rows.filter((st, i) => inputs[i].value.trim() !== String(st.next ?? st.value));
       try {
         const d = await confirmed(typed => fresh(() => call("settings/install/restart/values", "PUT", {values, confirm: typed}), $("#outsideReauth")));
         if (!d) { say("Not saved: it wasn't confirmed.", true); return; }
-        await again(d.restart_needed ? "Saved: it applies once the server restarts (General → Needs a restart, Restart now)." : "Saved.", "outPxSave");
-        if (typeof loadGenRestart === "function") loadGenRestart();
+        await again("Saved.", "outPxSave");
+        await rsSaved(d, changed.map(st => st.name), document.getElementById("outPxSave"));
       } catch (e) { say(`Not saved: ${e.why || e.message}`, true); }
     };
     const box = el("input", {type: "password", id: "outPxPw", autocomplete: "new-password", "aria-describedby": "outPxPwH", disabled: env});
@@ -120,8 +122,8 @@ const SgOutside = (() => {
       catch (e) { say(`Not changed: ${e.message}`, true); }
     };
     return [sub("Outbound proxy"),
-      waits ? el("p", {class: "warn"}, "Saved, and waiting for a restart: ", el("a", {href: "#gen-restart", text: "General → Needs a restart"}), ".") : null,
-      ...rows.map((st, i) => setRow([el("label", {for: inputs[i].id, text: st.label}), el("p", {class: "hint", id: `outPx-${st.name}-h`, text: st.help})], inputs[i])),
+      waits ? el("p", {class: "warn", text: "Saved, and waiting for a restart: Restart now is at the top of Install."}) : null,
+      ...rows.map((st, i) => setRow([el("label", {for: inputs[i].id}, st.label, rsTag()), el("p", {class: "hint", id: `outPx-${st.name}-h`, text: st.help})], inputs[i])),
       setRow([el("label", {for: "outPxPw", text: "Proxy password"}), el("p", {class: "hint", id: "outPxPwH", text: env ? `Managed by the environment (${pw.env}): change it there.`
         : pw.source ? "Set, and never shown. Type a new one to replace it, or Remove it." : "None set. Only if the proxy asks for one; kept for this proxy alone, never shown."})],
         env ? null : el("div", {class: "form inline"}, box, btn("Set password", () => setPw(box.value), {class: "btn"}),   // (#352: a field's height)

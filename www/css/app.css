@@ -445,6 +445,7 @@ main.sets.with-nav>.set-nav{grid-column:1;grid-row:1 / span 50;position:sticky;t
 .set-nav-list a:hover{background:var(--hover);color:var(--ink)}
 .set-nav-list a[aria-current="page"]{background:var(--hover);color:var(--ink);font-weight:var(--fw-semibold);box-shadow:inset 3px 0 0 var(--accent)}
 .sets .grp-off,.sets .set-off{display:none}
+.rs-bar>p:first-child{margin-top:0}   /* (#1173) Install's bar of what waits for a restart (restart.js) */
 @media (max-width:760px){
   main.sets.with-nav{display:block}
   main.sets.with-nav>.set-nav{position:static;max-height:none;overflow:visible;padding:0;margin:0 0 var(--sp-3)}

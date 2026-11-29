@@ -212,7 +212,7 @@ ROUTES = {
     ("GET", "/api/settings/install/about"): (ADMIN, None),   # General → About (#1004)
     ("GET", "/api/settings/install/demo"): (ADMIN, None), ("POST", "/api/settings/install/demo"): (ADMIN, None),   # General → Demo profile (#1101)
     ("DELETE", "/api/settings/install/demo"): (ADMIN, None),
-    ("GET", "/api/settings/install/restart"): (ADMIN, None), ("PUT", "/api/settings/install/restart/values"): (ADMIN, None),   # General → Needs a restart (#1121)
+    ("GET", "/api/settings/install/restart"): (ADMIN, None), ("PUT", "/api/settings/install/restart/values"): (ADMIN, None),   # the settings that need a restart (#1121, #1173)
     ("POST", "/api/settings/install/restart"): (ADMIN, None),
     ("PUT", "/api/outside/proxy-password"): (ADMIN, None),   # (#1159) the outbound proxy's password, write-only
     ("POST", "/api/outside/test"): (ADMIN, None), ("POST", "/api/outside/clear"): (ADMIN, None),   # (#1167) Test a host; clear the history
@@ -379,8 +379,8 @@ class Reach(unittest.TestCase):
         with open(os.path.join(ROOT, "www", "settings.html"), encoding="utf-8") as f:
             scripts = re.findall(r'<script src="js/([\w-]+\.js)"></script>', f.read())
         install = ["admin.js", "admin-sources.js", "admin-backups.js", "outside.js", "activity.js", "admin-host.js",
-                   "gen-security.js", "gen-signin.js", "gen-backups.js", "admin-phone.js", "gen-about.js", "gen-demo.js", "gen-restart.js",
-                   "gen-ocr.js", "gen-instance.js"]   # General's sections (#998, #1101, #1109, #1121, #1129, #1159)
+                   "gen-security.js", "gen-signin.js", "gen-backups.js", "admin-phone.js", "gen-about.js", "gen-demo.js", "restart.js",
+                   "gen-ocr.js", "gen-instance.js"]   # General's sections (#998, #1101, #1109, #1121, #1129, #1159; #1173: restart.js, the restart settings in each section)
         self.assertEqual([s for s in install if s not in scripts], [], "Install's scripts on the Settings page")
         heads = set()
         for s in install:

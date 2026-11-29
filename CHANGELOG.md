@@ -4127,6 +4127,13 @@ Everything on `main` so far; it becomes the first tagged release.
   Settings keeps You and Install. Settings' old addresses (`#about`, `#dashboard`, `#labs`, `#profile`...) and the
   Sharing page's open each there, the palette finds each by its old place's name and its new title, and a Units
   change in Display reaches an open profile page in another tab.
+- **No "Needs a restart" section** (#1173, the owner's decision): each setting that needs a restart is in the Install
+  section an admin looks in (Host, Phone receiver, Notifications, the new Uploads and Health Links, Text recognition,
+  Sign-in rules, Sign-in provider, Backups, Logging, Sync defaults, Provider directory; the proxy on Outside
+  connections), marked "Applies after a restart". Saving one asks "Saved. <setting> applies after a restart. Restart
+  now?" (Restart now, Later), and while changes wait one bar over Install says which, with Restart now, until the
+  server has restarted. New values are still tried, then kept once healthy. `#gen-restart` and the palette's words
+  find each setting in its new place.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

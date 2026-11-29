@@ -111,7 +111,7 @@ class Host(unittest.TestCase):
         self.assertFalse({"proxies", "port", "bind"} & set(h))
         a = self.c.get("/api/settings/install/about").json()["server"]
         self.assertEqual((a["port"], a["bind"], a["cookie_secure"]), ("8000", "0.0.0.0", {"from": "default", "value": "auto"}))
-        self.assertFalse({"proxies", "hash_parallel"} & set(a))   # (Needs a restart's, #1121)
+        self.assertFalse({"proxies", "hash_parallel"} & set(a))   # (restart settings, #1121: Host's and Sign-in rules' rows, #1173)
         self.assertEqual(self.c.get("/api/settings/host?origin=http://testserver").json()["request"]["accepted_by"], "host")
 
     def test_c_guarded(self):
@@ -181,7 +181,7 @@ class Host(unittest.TestCase):
 
     def test_f_receiver_values_shown(self):
         """#998, #1158: Phone receiver says the receiver's values, the ones the app copies for it: those changed under
-        Needs a restart, else its defaults (UTC, 7 days); the environment's changes nothing."""
+        the page (#1173: Phone receiver's rows), else its defaults (UTC, 7 days); the environment's changes nothing."""
         from server import server_settings as ss
         rows = lambda: (lambda j: (j["tz"], j["slot_grace_days"]))(self.c.get("/api/settings/phone").json())   # noqa: E731
         with mock.patch.object(ss, "in_force", return_value={}), mock.patch.dict(os.environ, TZ="America/Chicago", SLOT_GRACE_DAYS="14"):
