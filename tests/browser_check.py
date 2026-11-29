@@ -4085,7 +4085,7 @@ def oidc_check(check, browser, base, cookies):
               "the redirect URI to register, and OIDC only not offered before the admin's own sign-in works",
               got == [idp.issuer, "", "Saved", base + "/login.html", True, False], got)
         page.get_by_role("button", name="Test connection").click()
-        page.wait_for_function("(m => /^Reached it/.test(m.textContent) || m.classList.contains('bad'))(document.querySelector('#signin-provider .row .msg'))", timeout=15000)
+        page.wait_for_function("(m => !!m && (/^Reached it/.test(m.textContent) || m.classList.contains('bad')))(document.querySelector('#signin-provider .row .msg'))", timeout=15000)
         said = js("document.querySelector('#signin-provider .row .msg').textContent")
         check("…Test connection reads its discovery document and keys", said.startswith("Reached it") and "2 signing keys" in said, said)
         fits = looks("Accounts and sign-in → Sign-in provider", "#signin-provider")
@@ -4157,9 +4157,11 @@ def oidc_check(check, browser, base, cookies):
           document.querySelector('#oidcReauth p').textContent]""")
         check("…with OIDC only on, the fresh check asks no password: a code, or signing in again at the provider",
               not asked[0] and "Sign in again with Authentik (fictional)" in asked[1] and "your password" not in asked[2], asked)
-        page.click("#oidcReauth button:text-is('Sign in again with Authentik (fictional)')")
-        page.wait_for_url("**/settings.html?profile=1#oidc", timeout=20000)
-        page.wait_for_function("document.body.textContent.includes(\"Confirmed it's you\")", timeout=15000)
+        # (the address is that already: waiting for it returned at once, and the wait below ran in the page loading at
+        # the provider, its body not there yet. The way back waited for, each wait null-safe)
+        with page.expect_navigation(url="**/settings.html?profile=1#oidc", timeout=20000):
+            page.click("#oidcReauth button:text-is('Sign in again with Authentik (fictional)')")
+        page.wait_for_function("document.body?.textContent.includes(\"Confirmed it's you\")", timeout=15000)
         check("…signing in again there brings it back where it was asked, said", True)
         page.goto(base + "/settings.html?profile=1#signin-provider")
         page.wait_for_selector("#signinOnly", timeout=20000)
@@ -4186,7 +4188,7 @@ def oidc_check(check, browser, base, cookies):
         page.click(row + " .set-more-btn")
         page.get_by_role("menuitem", name="Unlink oidc1109-subject…").click()
         answer_ask(page)
-        page.wait_for_function(f"!document.querySelector('{row} .who').textContent.includes('Authentik')", timeout=15000)
+        page.wait_for_function(f"(e => !!e && !e.textContent.includes('Authentik'))(document.querySelector('{row} .who'))", timeout=15000)
         check("…Install → Accounts links an account's identity by its subject from its row's menu, tagged, and unlinks it",
               asked[0] == "Link a Authentik (fictional) identity to oidc1109?", asked)
         # ---- You: unlink
@@ -4194,7 +4196,7 @@ def oidc_check(check, browser, base, cookies):
         page.wait_for_selector("#oidcList tbody button", timeout=20000)
         page.click("#oidcList tbody button")
         answer_ask(page)
-        page.wait_for_function("document.getElementById('oidcMsg').textContent.startsWith('Unlinked')", timeout=15000)
+        page.wait_for_function("document.getElementById('oidcMsg')?.textContent.startsWith('Unlinked')", timeout=15000)
         check("…and You → Sign-in and security unlinks it, Link offered again with focus", js("document.activeElement.id") == "oidcLinkBtn",
               js("document.activeElement.id"))
         check("…each part fits 320–1400 px and 200% text, and draws in forced colours", not fits, fits)
@@ -13236,7 +13238,9 @@ def main():
                 menu440 = js("[...document.querySelectorAll('#ovDoses .menu-list:popover-open [role=menuitem]')].map(b => b.textContent)")
                 check("…on the Overview, a row's ⋯ opens a menu of Taken late and Skipped (#440)", menu440 == ["Taken late", "Skipped"], menu440)
                 page.locator("#ovDoses .menu-list:popover-open [role=menuitem]:text-is('Skipped')").click()
-                page.wait_for_function("w => [...document.querySelectorAll('#ovDoses .dose-today')].some(r => r.querySelector('.dose-med').textContent === w && /Skipped/.test(r.querySelector('.dose-got')?.textContent || ''))",
+                # (the dose logged, "Skipped · <time>": a row's ⋯ menu, in its .dose-got, says "Skipped" before it is. The
+                # check went on before the dose was saved, and the Overview, drawn again then, took the rows from under it)
+                page.wait_for_function("w => [...document.querySelectorAll('#ovDoses .dose-today')].some(r => r.querySelector('.dose-med').textContent === w && /Skipped · /.test(r.querySelector('.dose-got')?.textContent || ''))",
                                        arg=what, timeout=20000)
                 settle(300)
                 check("…clicked Skipped: logged now, and the row says so", js("""w => [...document.querySelectorAll('#ovDoses .dose-today')].some(r =>
@@ -28145,7 +28149,10 @@ def main():
             # Sodium (every chart at once, ckSync) and of Compare hovered at each width from 320 to 1400 px, 4 px apart, with
             # text as usual, at 150% and at 200%: no chart moves, no readout cut. Each width as the window's resize leaves
             # it, the page's redraw after it held back (timeline.js window._rz): the header's room is what moves the plot
-            SWEEP894 = r"""async labs => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); clearTimeout(window._rz);
+            # (#904's flake: the redraw, 120 ms on, came in the frames waited for, the charts drawn again but not yet drawn in.
+            # Held back once its resize has come, then the frames for any redraw before it)
+            SWEEP894 = r"""async labs => { const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+              await frames(); clearTimeout(window._rz); await frames();
               const svgs = [...document.querySelectorAll(labs ? '#charts .chart svg.ck' : '#cmpSvg')], reads = [...document.querySelectorAll(labs ? '#charts .chart .read' : '.cmp-slot > .read')];
               const tops = () => svgs.map(s => s.getBoundingClientRect().top), hover = t => labs ? ckSync(svgs[0], t) : svgs[0]._hover(t), out = [];
               if (svgs.length !== (labs ? 2 : 1) || !svgs.every(s => s._hover)) return ['the charts not drawn'];
@@ -28183,7 +28190,8 @@ def main():
             # the two; Labs' charts and Compare at rest at 360, 412, 900 and 1400 px with text as usual and at 200%: the
             # readout and the chart's name say both, and hovering each time moves no chart (the readout's room holds the
             # latest as it says it now, ckReadAt)
-            REST904 = r"""([labs, from, to]) => { state.tables.clear(); state.preset = 'custom'; state.from = zParse(from); state.to = zParse(to);
+            REST904 = r"""async ([labs, from, to]) => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); clearTimeout(window._rz);
+              state.tables.clear(); state.preset = 'custom'; state.from = zParse(from); state.to = zParse(to);
               if (labs) { state.sel = new Set(['Potassium', 'Sodium']); switchTab('labs', 'chart'); renderLabs(); }
               else { cmpSel = ['Potassium', 'Sodium'].map(n => cmpKey(SERIES.find(s => s.name === n))).concat(''); state.tables.delete('#cmp'); switchTab('labs', 'compare'); renderCompare(); }
               return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { const svg = document.querySelector(labs ? '#charts .chart[data-lab="Potassium"] svg.ck' : '#cmpSvg');
@@ -32336,7 +32344,11 @@ def main():
             check("…and what this browser kept of it goes with it: its view with the lab names picked, Body and activity's options, Labs' Latest's "
                   "filters (#936, #994)",
                   left936 == [], left936)
-            settle(300)
+            # (the toast is said before the next profile is drawn, focus put on the heading after it: waited for, not 300 ms)
+            try:
+                page.wait_for_function("document.activeElement?.id === 'groupTitle'", timeout=10000)
+            except Exception:   # (not there: said below)
+                pass
             check("…with focus on the page's heading, in sight (#417)", (js(IN_SIGHT) or [0, 0])[1] == "groupTitle", js(IN_SIGHT))
             mine936 = js("localStorage.getItem('ht-state:1')")
             js(f"localStorage.setItem('ht-state:{third}', JSON.stringify({{sel: ['Ferritin'], v: 2}}))")   # deleted elsewhere, as by another member
@@ -33011,9 +33023,12 @@ def main():
 
             def serve1117(route):
                 path = route.request.url[len(at1117):]
-                if fail1117 and path.startswith("/api/me/passkeys?"):
-                    return route.fulfill(status=502, content_type="text/plain", body="Bad gateway")
-                route.fulfill(response=route.fetch(url=base + path))
+                try:
+                    if fail1117 and path.startswith("/api/me/passkeys?"):
+                        return route.fulfill(status=502, content_type="text/plain", body="Bad gateway")
+                    route.fulfill(response=route.fetch(url=base + path))
+                except Exception:   # (a request still on its way as the page reloads or the context closes: its page gone, nothing to answer)
+                    pass
             c1117.route(re.compile("^" + re.escape(at1117) + "/"), serve1117)
             CARD1117 = """() => [window.isSecureContext, document.getElementById('pkHint').textContent !== '',
               [...document.querySelectorAll('#pkList tbody tr')].map(r => r.querySelector('input').value + (r.querySelector('.muted')?.textContent || '')),
@@ -33044,6 +33059,7 @@ def main():
                 card1117[case] = p1117.evaluate(CARD1117)
                 if case == "Try again":
                     card1117["focus"] = p1117.evaluate("document.activeElement.getAttribute('aria-label')")
+            c1117.unroute_all(behavior="ignoreErrors")   # (a handler still fetching as the context closes: "Request context disposed")
             c1117.close()
             named1117 = card1117["listed"][2]
             check("…(#1117) Settings at an https name on an Android tablet lists the account's passkeys, with Add; its list not loaded, says why "
