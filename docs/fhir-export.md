@@ -1,6 +1,6 @@
 # Export as FHIR
 
-Sharing → Export everything has two formats. **Sanguity's own** zip holds everything, settings and the journal
+Profile → Sharing → Export everything has two formats. **Sanguity's own** zip holds everything, settings and the journal
 included, for another Sanguity to load. **FHIR R4** (#205) is a standard bundle that other health apps, patient
 portals and clinics can read, of the kinds of records ticked. This page says what goes in it and what each record
 becomes. The code is [`server/fhir_export.py`](../server/fhir_export.py); the route is

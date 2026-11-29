@@ -1025,7 +1025,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(set(self.c["kim"].get("/api/me").json()["session"]), {"days", "hours_without_2fa", "idle_minutes"})
 
     def test_general_about_names_the_deployment(self):   # #1004
-        """General → About: each deployment's kind named (SANGUITY_DEPLOYMENT, which every template sets: deploy/check.py),
+        """Install → About: each deployment's kind named (SANGUITY_DEPLOYMENT, which every template sets: deploy/check.py),
         its folders each with what mounts it there, and its version where it has one (a checkout, or an image built
         without one, says so); unset, or a kind it doesn't know, "other"; the limits with their variables, values and
         where each comes from. Admins only."""

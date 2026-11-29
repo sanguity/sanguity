@@ -197,7 +197,7 @@ questions:
                           - definitions/node_bind_ip
         - variable: https_port
           label: Built-in HTTPS Port (off unless published)
-          description: Sanguity's own HTTPS (Settings, General, Needs a restart, Built-in HTTPS), for passkeys and installing the app without a reverse proxy. Publish it once a certificate is set there.
+          description: Sanguity's own HTTPS (Settings, Install, General, Host, Built-in HTTPS), for passkeys and installing the app without a reverse proxy. Publish it once a certificate is set there.
           schema:
             type: dict
             attrs:

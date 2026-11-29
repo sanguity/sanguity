@@ -83,7 +83,7 @@ from server import security   # noqa: E402  (the app's own throttle, for bad sig
 DATA = os.environ.get("DATA", "/data")
 SECRET_FILE = os.environ.get("SECRET_FILE", "/run/secret/watch_secret")
 KEYS_FILE = os.environ.get("KEYS_FILE") or os.path.join(DATA, "keys", "receiver-secrets.json")
-# (#1121) the receiver's settings changed on the app's Settings → General (Needs a restart): the app copies them here, beside
+# (#1121) the receiver's settings changed on the app's Settings → Install (#1173: Phone receiver's, Backups'): the app copies them here, beside
 # the secrets, as the app starts and at Restart now (server/server_settings.py). Read once, as the receiver starts;
 # settings_watch restarts it when the file changes. (#1158) The app's copy alone: the environment sets none of them.
 SETTINGS_FILE = os.path.join(os.path.dirname(KEYS_FILE), "receiver-settings.json")

@@ -533,7 +533,7 @@ class View(unittest.TestCase):
         self.assertNotIn("innerHTML", js)
 
     def test_general_about_contacts_nobody(self):   # #1004
-        """General → About shows the version and links to the releases page, and that's all (#998, decision 5): reading
+        """Install → About shows the version and links to the releases page, and that's all (#998, decision 5): reading
         it, and Backups and logging, contacts no host and adds no outside contact, and its script asks only the app for
         anything, the releases page a link it opens in another tab."""
         from server import general
