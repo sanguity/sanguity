@@ -15641,13 +15641,14 @@ def main():
             check("…saved by Enter in its name, or by its Save, focus then on the picker (#1198: the form drawn away, it fell to the page)",
                   saved1198 == ["viewPick", "viewPick"], saved1198)
             # #1198: a refused save keeps its form, with the name typed in it (it showed the current view's), and its focus
-            refuse1198 = "**/settings/trends.views"
+            refuse1198, seen1198 = "**/settings/trends.views", len(problems)
             page.route(refuse1198, lambda route: route.fulfill(status=400, content_type="application/json", body='{"detail": "Nope."}'))
             page.click("#viewSaveOpen")
             page.fill("#viewName", "Typed name")
             page.click("#viewSave")
             page.wait_for_function("document.querySelector('#tvBox .tv-msg')?.textContent.includes('Nope.')", timeout=10000)
             page.unroute(refuse1198)
+            problems[seen1198:] = [x for x in problems[seen1198:] if not re.search(r"HTTP 400: \S+/settings/trends\.views$|status of 400 \(Bad Request\)", x)]   # (refused on purpose: the point)
             kept1198 = js("[document.getElementById('viewName')?.value, document.activeElement.id, CFG.trends.views.length]")
             check("…a refused save keeps its form with the name typed in it, and its focus (#1198: it showed the charted view's name)",
                   kept1198 == ["Typed name", "viewSave", 2], kept1198)
