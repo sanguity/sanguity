@@ -4128,6 +4128,9 @@ Everything on `main` so far; it becomes the first tagged release.
   Settings keeps You and Install. Settings' old addresses (`#about`, `#dashboard`, `#labs`, `#profile`...) and the
   Sharing page's open each there, the palette finds each by its old place's name and its new title, and a Units
   change in Display reaches an open profile page in another tab.
+- **Same result works when two imports give a series one key** (#810): two copies of a result whose imports named
+  its series alike (both by LOINC, or neither with a code and the same name) had one point key, so Same result and
+  Not the same failed with a server error. A pair with one key is now stored with each copy's import too.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

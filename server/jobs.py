@@ -513,7 +513,8 @@ def _save(db, j):
                 if fresh.get("cycle") and kept.get("cycle"):
                     summary["cycle"] = fresh["cycle"]
             for x in same if iid else ():
-                crossmatch.decide(db, pid, who["id"] if who else None, x["other_key"], x["key"], True,
+                crossmatch.decide(db, pid, who["id"] if who else None,
+                                  *crossmatch.keys_for(x["other_key"], x["other"].get("imp"), x["key"], iid), True,
                                   [x["other"], {k: x[k] for k in ("name", "t", "value", "unit")}])
             remembered = labmap.remember(db, pid, name, held.get("labs"), sent, raw, who, import_id=iid)   # undone with it (#500)
             labmap.used(db, labmap.applied(held.get("labs"), sent))   # ...unless another import used them since

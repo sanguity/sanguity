@@ -29,7 +29,8 @@ like edits.py's corrections.
                             page sends back. Plain, but tells nothing without the pepper.
                  a_key      the two point keys, encrypted. A point key is the series' source key (or, without one,
                  b_key      its name and unit), the time and the value as reported: what identifies a point across
-                            re-imports, as preview.py identifies one.
+                            re-imports, as preview.py identifies one. Where both are the same (two imports
+                            giving a series one key, #810), each carries its import too (keys_for).
                  same       1 "same result", 0 "not the same" (the flag goes away and isn't raised again)
                  value      encrypted JSON: what each side was when decided, for the listing when one is gone
 
@@ -167,6 +168,25 @@ def point_key(s, p):
     k = s.get("key")
     ident = k if isinstance(k, str) and k.strip() else "n:" + str(s.get("name") or "").strip().lower()
     return "\x1f".join(("pt", ident, common.unit_ident(s.get("unit")), str(p[0]), _shown(p)))   # (kept hashed: unit_ident)
+
+
+def keys_for(ka, ia, kb, ib):
+    """The two point keys a decision on a pair is stored under, given each one's point key and import: the point keys,
+    or, where the two are the same, each with its import (#810: two imports give a series the same key, both by LOINC
+    or neither with one and the same name, so their copies of a result have one point key). A plain point key follows
+    a result across re-imports; one with its import follows it while that import stays."""
+    if ka != kb:
+        return ka, kb
+    return with_imp(ka, ia), with_imp(kb, ib)
+
+
+def with_imp(k, imp):
+    return k + "\x1fimp\x1f" + str(imp)
+
+
+def pair_keys(sa, pa, sb, pb):
+    """keys_for() of point pa of series sa and point pb of series sb."""
+    return keys_for(point_key(sa, pa), sa.get("imp"), point_key(sb, pb), sb.get("imp"))
 
 
 def pair_hash(ka, kb):
@@ -493,7 +513,9 @@ def apply(db, pid, data):
         if isinstance(s, dict) and not s.get("watch"):
             for n, p in enumerate(s.get("pts") or []):
                 if isinstance(p, list) and p:
-                    where.setdefault(point_key(s, p), (i, n))
+                    k = point_key(s, p)
+                    where.setdefault(k, (i, n))
+                    where.setdefault(with_imp(k, s.get("imp")), (i, n))   # (#810) keys_for's, for a pair with one key
     groups, links, listed, decided = _Groups(), collections.defaultdict(list), [], set()
     for r in rows:
         ka, kb = crypto.dec(r["a_key"]), crypto.dec(r["b_key"])
@@ -539,7 +561,7 @@ def apply(db, pid, data):
         if a in hidden or b in hidden:
             continue
         sa, pa, sb, pb = labs[a[0]], labs[a[0]]["pts"][a[1]], labs[b[0]], labs[b[0]]["pts"][b[1]]
-        h = pair_hash(point_key(sa, pa), point_key(sb, pb))
+        h = pair_hash(*pair_keys(sa, pa, sb, pb))
         if h in decided or groups.find(a) == groups.find(b):
             continue
         ra, rb = _row_of(drawer, sa, pa), _row_of(drawer, sb, pb)
@@ -738,10 +760,12 @@ def copies(data, apart=()):
             continue
         # the results these copies are: by their own ranges (#847), and by what the person said (#833)
         own = {m: said(labs[m[0]]["pts"][m[1]]) for m in group}
-        key = {m: point_key(labs[m[0]], labs[m[0]]["pts"][m[1]]) for m in group} if apart else {}
+        def told_apart(m, x):
+            ka, kb = pair_keys(labs[m[0]], labs[m[0]]["pts"][m[1]], labs[x[0]], labs[x[0]]["pts"][x[1]])
+            return ka != kb and pair_hash(ka, kb) in apart
         results = []
         for m in group:
-            r = next((r for r in results if all(ranges.agree(own[m], own[x]) and (not apart or key[m] == key[x] or pair_hash(key[m], key[x]) not in apart)
+            r = next((r for r in results if all(ranges.agree(own[m], own[x]) and not (apart and told_apart(m, x))
                                                 for x in r)), None)
             if r is None:
                 results.append([m])
