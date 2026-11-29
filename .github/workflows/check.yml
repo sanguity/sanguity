@@ -58,7 +58,7 @@ jobs:
           python-version: "3.12"
 
       - name: Python files compile
-        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_share_links.py tests/test_security_refresh.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/given.py
+        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_share_links.py tests/test_security_refresh.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/given.py
 
       - name: Which jobs a pull request runs (docs only, templates only, tests only, CI itself)
         run: python tests/test_ci_changes.py
@@ -382,6 +382,16 @@ jobs:
           echo "Text recognition's layer: $size bytes"
           test -n "$size" && [ "$size" -le 41943040 ]
 
+      - name: "Text recognition's security test (#1178): tests/test_ocr.py's RealTesseract with the image's own Tesseract and English"
+        run: |
+          # a language file whose settings would write a file, read by the real binary (42f39a7a); tests/ mounted, as
+          # compose.yaml mounts the code. Skipped would mean it never ran: that fails too
+          out="$RUNNER_TEMP/ocr-real.txt"
+          docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e SANGUITY_TEST_TESSERACT=/usr/bin/tesseract \
+            app python3 tests/test_ocr.py -v RealTesseract > "$out" 2>&1 || { cat "$out"; exit 1; }
+          cat "$out"
+          grep -q "^OK$" "$out" || { echo "RealTesseract didn't run (skipped?)"; exit 1; }
+
       - name: First run (setup, sign-in, records, documents, nothing served that shouldn't be)
         run: python3 tests/docker_smoke.py --code "$SETUP_CODE" --receiver http://127.0.0.1:8731 --phone-secret "$RUNNER_TEMP/phone-secret"
 
@@ -563,18 +573,64 @@ jobs:
           docker stop -t 30 sanguity-aio
           [ "$(docker inspect -f '{{.State.ExitCode}}' sanguity-aio)" = 0 ] || { echo "it exited with an error"; exit 1; }
 
+      - name: "Under a URL base, on built-in HTTPS (#1178): compose.release.yaml with URL_BASE=/sanguity and a self-signed certificate on port 8443"
+        run: |
+          d="$RUNNER_TEMP/based"
+          mkdir -p "$d"/auth "$d"/config "$d"/data/tls "$d"/backups "$d"/watch-data "$d"/records
+          # fresh folders and a project of their own (the next step sources this too)
+          { echo "export COMPOSE_PROJECT_NAME=sanguity-based AUTH_DIR=$d/auth CONFIG_DIR=$d/config DATA_DIR=$d/data"
+            echo "export BACKUP_DIR=$d/backups WATCH_DIR=$d/watch-data RECORDS_DIR=$d/records"
+          } > "$d/env.sh"
+          . "$d/env.sh"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout "$d/data/tls/key.pem" -out "$d/data/tls/cert.pem"
+          # the environment's values, taken in once at the first start (#1158); 8443 published, as its commented lines would
+          printf '%s\n' 'services:' '  app:' '    environment:' '      URL_BASE: /sanguity' '      HTTPS_CERT: tls/cert.pem' \
+            '      HTTPS_KEY: tls/key.pem' '    ports:' '      - "8443:8443"' > "$d/based.yaml"
+          docker compose -f compose.release.yaml -f "$d/based.yaml" up -d
+          # up once nginx serves under the base (docker/web.py reads it from the settings file) and HTTPS answers
+          for i in $(seq 1 90); do
+            curl -fsS -o /dev/null http://127.0.0.1:8730/sanguity/api/healthz \
+              && curl -fsS -o /dev/null --cacert "$d/data/tls/cert.pem" https://127.0.0.1:8443/sanguity/api/healthz \
+              && [ -s "$d/data/setup-code.txt" ] && break
+            sleep 2
+          done
+          code=$(cat "$d/data/setup-code.txt"); echo "::add-mask::$code"
+          python3 tests/url_base_smoke.py --web http://127.0.0.1:8730 --https https://127.0.0.1:8443 \
+            --cafile "$d/data/tls/cert.pem" --base /sanguity --code "$code"
+
+      - name: Under a URL base, after a restart (the base and the certificate kept in the settings file, not the environment's)
+        run: |
+          d="$RUNNER_TEMP/based"; . "$d/env.sh"
+          # tried values are kept once the app has run healthy with them for 30 seconds (server_settings.PROMOTE_SECONDS)
+          for i in $(seq 1 45); do
+            python3 -c 'import json, sys; sys.exit(1 if json.load(open(sys.argv[1])).get("trying") else 0)' "$DATA_DIR/server-settings.json" && break
+            sleep 2
+          done
+          printf '%s\n' 'services:' '  app:' '    ports:' '      - "8443:8443"' > "$d/kept.yaml"
+          docker compose -f compose.release.yaml -f "$d/kept.yaml" up -d --force-recreate
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:8730/sanguity/api/healthz \
+              && curl -fsS -o /dev/null --cacert "$d/data/tls/cert.pem" https://127.0.0.1:8443/sanguity/api/healthz && break
+            sleep 2
+          done
+          python3 tests/url_base_smoke.py --web http://127.0.0.1:8730 --https https://127.0.0.1:8443 --cafile "$d/data/tls/cert.pem" --base /sanguity
+
       - name: Show the containers and their logs
         if: failure()
         run: |
           docker compose -f compose.release.yaml ps -a
           docker compose -f compose.release.yaml logs --no-color
           docker logs sanguity-aio || true
+          docker compose -p sanguity-based -f compose.release.yaml ps -a || true
+          docker compose -p sanguity-based -f compose.release.yaml logs --no-color || true
 
       - name: Stop and remove
         if: always()
         run: |
           docker compose -f compose.release.yaml down -v
           docker rm -f sanguity-aio || true
+          docker compose -p sanguity-based -f compose.release.yaml down -v || true
 
   # Upgrading from the previous release: its code (the last v* tag before this commit; until there is one, the
   # commit before records moved into the database in #103) set up on the demo data and used, then this commit

@@ -568,6 +568,15 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             self.assertEqual(oidc.redirect_uri(routes_oidc._page_origin(req)), "https://health.example.test/sanguity/login.html")
             from server import routes_calendar
             self.assertEqual(routes_calendar._base_url(req), "https://health.example.test/sanguity")
+            # (#1178) the built-in HTTPS listener sends the base alone and / to <base>/, as nginx does under docker/web.py
+            from server import https_guard
+            tls = TestClient(https_guard.https_app(main.app), base_url="https://health.example.test", follow_redirects=False)
+            for path, where in (("/sanguity", "/sanguity/"), ("/sanguity?x=1", "/sanguity/?x=1"), ("/", "/sanguity/")):
+                r = tls.get(path)
+                self.assertEqual((r.status_code, r.headers.get("location")), (302, where), path)
+            self.assertNotEqual(tls.get("/", headers={"X-Forwarded-Prefix": "/sanguity"}).status_code, 302, "a proxy took the base off")
+            self.assertNotEqual(tls.post("/sanguity", headers=H).status_code, 302, "GET and HEAD only")
+            self.assertEqual(tls.get("/sanguity/api/healthz").status_code, 204)
             plain = TestClient(main.app, base_url="http://health.example.test")
             r = plain.post("/sanguity/api/login", json={"username": "ada", "password": PW}, headers=H)
             self.assertTrue(any(c.startswith(f"sg_session{sfx}=") and "Path=/sanguity/" in c for c in r.headers.get_list("set-cookie")))
