@@ -21224,7 +21224,7 @@ def main():
             for how in ("These are two payments", "Save"):
                 if how != "Save":
                     js(f"""(() => {{ const ps = DATA.oop.payments, p = ps.find(x => 'p' + x.i === '{row}'), o = ps.find(x => x !== p);
-                        p.dup = o.i; renderCosts(); }})()""")
+                        p.dup = o ? o.i : ps.length; renderCosts(); }})()""")   # (this profile's only payment: the other not listed, as the editor allows)
                 page.locator("#oopEdit button", has_text=re.compile(f"^{how}$")).focus()
                 js("document.querySelector('#oopEdit .oop-msg').textContent = ''")
                 page.keyboard.press("Enter")
