@@ -4798,7 +4798,7 @@ def main():
               == "labmatches,sec-costs,sec-health,sec-milestones,sec-names,sec-overview,sec-ranges,sec-summary,sec-tabs,sec-trends")   # Visit summary (#186); Lab name matches (#1097); Costs' (#1165)
         check("no card of the profile's page shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
         strict.goto(base + "/settings.html")
-        strict.wait_for_selector("#sec-units .set", timeout=10000)
+        strict.wait_for_selector("#sec-units .set", state="attached", timeout=10000)   # (Settings opens on Sign-in and security)
         check("under the CSP: settings.js runs on Settings, with your own sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()")
               == "sec-appearance,sec-dates,sec-units")
         check("no Settings card shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
