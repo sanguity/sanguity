@@ -5512,7 +5512,7 @@ def main():
         check("…on the pages that have background to give", all(help_seen.get(w) for w in (
               "records Overview", "records Body and activity", "records Journal", "records Labs", "records Labs heatmap",   # (the Timeline's was how to pan, #295)
               "sources upload", "sources portals", "sources phone", "sharing links", "sharing calendar", "sharing export",
-              "settings dashboard", "settings about", "settings security", "settings accounts", "settings backups", "settings outside")), help_seen)
+              "sharing dashboard", "sharing about", "settings security", "settings accounts", "settings backups", "settings outside")), help_seen)   # (#1166: Dashboard and About this person the profile page's)
         # a card alone in its group (Sources → Upload files): its ⓘ beside the h1, and back in the card beside its own
         # title when the search shows it among others
         strict.goto(base + "/sources.html?profile=1#upload")
