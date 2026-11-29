@@ -516,6 +516,10 @@ RISKY_SAYS = {
                       "provider, connected sources and notifications stop working while it can't be reached.",
 }
 
+HSTS_SAYS = ("After the restart its HTTPS port sends HSTS: a browser that visits it then uses only HTTPS for this host "
+             "name for a year, so the plain-http port on that name stops working there, and turning HSTS off later "
+             "doesn't undo that.")
+
 
 def _next_with(values):
     nxt = dict(server_settings.next_values())
@@ -544,13 +548,16 @@ def _risky_guard(values, typed):
     trusting everyone is (_confirmed's 409). Tried at the next start and kept once healthy; manage.py config reset puts
     one back from the command line."""
     nxt, before = _next_with(values), server_settings.next_values()
-    groups = [g for g, n in server_settings.RISKY.items()
-              if any(before.get(k, d.default) != nxt.get(k, d.default) and nxt.get(k, d.default) != d.default
-                     for k, d in server_settings.DEFS.items() if d.group == g)]
+    changed = {k for k, d in server_settings.DEFS.items()
+               if before.get(k, d.default) != nxt.get(k, d.default) and nxt.get(k, d.default) != d.default}
+    groups = [g for g in server_settings.RISKY if any(server_settings.DEFS[k].group == g for k in changed)]
     if groups and _said(typed) != _said(CHANGE_IT):
-        names = ", ".join(server_settings.RISKY[g] for g in groups)
+        hsts = "HTTPS_HSTS" in changed   # (#1177) turned on: said as it is, and named for the reset
+        says = [RISKY_SAYS[g] for g in groups
+                if g != "Built-in HTTPS" or any(server_settings.DEFS[k].group == g for k in changed - {"HTTPS_HSTS"})]
+        names = ", ".join([server_settings.RISKY[g] for g in groups] + (["HTTPS_HSTS"] if hsts else []))
         goes = {"count": 1, "type": CHANGE_IT, "title": "Change how the server is reached?", "action": "Save",
-                "message": " ".join(RISKY_SAYS[g] for g in groups) + " If it doesn't come up healthy it goes back to the "
+                "message": " ".join(says + ([HSTS_SAYS] if hsts else [])) + " If it doesn't come up healthy it goes back to the "
                            "settings before by itself; if it does but locks you out, python -m server.manage config reset "
                            f"{names} puts it back."}
         raise HTTPException(409, {"code": "confirm", "message": f"{goes['message']} Type {CHANGE_IT} to confirm.", "confirm": goes})

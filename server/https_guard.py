@@ -4,6 +4,7 @@ port clients reach directly.
   https_app(app)   the app as python -m server serves it on HTTPS_PORT: no forwarded header believed (a client could
                    send any: the peer is the address, and the scheme is the listener's own https), each request's peer
                    kept (server_settings.PeerKept), and Limits
+  Hsts             (#1177) Strict-Transport-Security on each answer, when HTTPS_HSTS is on (off by default)
   Limits           nginx.conf's caps per location: the methods a location takes (405) and the most a request may send
                    (413: said by its Content-Length before anything is read, else as the body arrives). Under the URL
                    base as without it. The pages and their files take GET and HEAD only, nothing sent.
@@ -85,5 +86,25 @@ class Limits:
                 raise
 
 
+class Hsts:
+    """(#1177) HTTPS_HSTS on: Strict-Transport-Security on every answer of this listener, its own refusals too. Only
+    here: the plain-http port never sends it (a browser ignores it there), and nginx doesn't either (a reverse proxy in
+    front sends its own)."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def sent(msg):
+            if msg["type"] == "http.response.start":
+                msg = {**msg, "headers": [*msg.get("headers", ()), (b"strict-transport-security", server_settings.HSTS_HEADER.encode())]}
+            await send(msg)
+        await self.app(scope, receive, sent)
+
+
 def https_app(app):
-    return server_settings.PeerKept(Limits(app))
+    """The app as the HTTPS listener serves it; HTTPS_HSTS read once, as the server starts (a restart setting)."""
+    app = Limits(app)
+    return server_settings.PeerKept(Hsts(app) if server_settings.value("HTTPS_HSTS") == "on" else app)

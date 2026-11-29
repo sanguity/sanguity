@@ -137,7 +137,7 @@ const SG_PAGES = {
        ["Notifications", "gen-notify", "notification server ntfy topic push access token test send"],   // (#1130)
        ["Needs a restart", "gen-restart", "restart now upload limits file size files journal photo sync attachment pulls timeout health links password checks at once hash parallel trusted proxies forwarded time zone unclaimed restore replaced kept server-settings " +
         "ones most unpacked zip ratio records fetches data wait vendor answer each request what brings between connection provider directory lists " +
-        "url base path certificate key file built-in https port log level debug"],   // (#1159)   // (#1121; its rows' labels, #524: "ones", so "one" is found but "one-time password" stays Accounts', #502)
+        "url base path certificate key file built-in https port hsts strict transport security log level debug"],   // (#1159, #1177)   // (#1121; its rows' labels, #524: "ones", so "one" is found but "one-time password" stays Accounts', #502)
        ["Text recognition", "gen-ocr", "ocr tesseract scanned documents scans searchable search text languages language file traineddata import download tessdata"],   // (#1129)
        ["Demo profile", "gen-demo", "demo sample example fictional made-up look around try add remove demo"]]},   // (#1101)
     // (#1119, the owner's decision) Accounts and sign-in: People, then Sign-in rules and Sign-in provider (General's

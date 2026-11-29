@@ -183,6 +183,10 @@ Everything on `main` so far; it becomes the first tagged release.
   first, logged). All enforced in `server/net.py`, the one way out; a feature that can't work says why, and the
   sign-in page drops the provider's button while it's off (with Sign in with OIDC only, it says how an admin gets back
   in). A test reaches each host at its own scheme and port.
+- HSTS for built-in HTTPS (#1177): a setting beside its others on Needs a restart, off by default. On, its port sends
+  `Strict-Transport-Security: max-age=31536000` on every answer (the plain-http port never does); its help, and the
+  confirmation as it's turned on, say it holds the whole host name to HTTPS for a year, its plain-http port included.
+  Behind a reverse proxy, the proxy sends HSTS (README, `docs/security-review.md`).
 
 **Releases**
 - Tagged releases with this changelog, and a published multi-arch image, `ghcr.io/sanguity/sanguity`, for

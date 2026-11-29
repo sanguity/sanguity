@@ -244,7 +244,11 @@ proxy) are tried at the next start and kept once the server runs healthy with th
 is (or with it taken off); still, **one app per host name is recommended**: pages of other apps on the same host share
 Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. With an
+and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. Its
+**HSTS** setting (off by default, #1177) makes that port send `Strict-Transport-Security: max-age=31536000`: a browser
+that has seen it then uses only HTTPS for the whole host name for a year, whatever the port, so the plain-http
+`WEB_PORT` on that name (and anything else served over plain http on it) stops working there, and turning it off
+doesn't undo that. Only the built-in HTTPS port sends it, never the plain-http one. With an
 outbound proxy, Outside connections' host blocks still apply to names, but a block of an address can't apply to a
 name the proxy looks up for itself.
 
@@ -800,7 +804,8 @@ too. With none set, every name works, as before.
   - set `COOKIE_SECURE=1` in `.env`, so the sign-in cookie is never sent over plain HTTP (the default, `auto`,
     relies on the proxy sending `X-Forwarded-Proto: https`);
   - turn on HSTS at the proxy (`Strict-Transport-Security: max-age=31536000`), so browsers refuse plain HTTP to that
-    name; Sanguity can't send it itself, since it never sees the HTTPS connection;
+    name: the proxy sends it, since Sanguity never sees that HTTPS connection (its own HSTS setting is for built-in
+    HTTPS only, off by default);
   - if sign-in says "Request refused (cross-site check)", set `PUBLIC_ORIGINS` in `.env` to the address you open it
     at; to see visitors' real addresses on the device list, trust your proxy in `nginx.conf` (see the comment there).
 

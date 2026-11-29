@@ -157,7 +157,7 @@ Decided by the owner in #78, and for 3.3.2 in #76:
 | 6.4.2 | Accepted; the README documents keeping the key in a secret store | A vault or HSM is unusual on a home server. `SANGUITY_KEY_FILE` can name a Docker/Podman secret or a systemd credential, since those are files too. |
 | 3.3.2 | Changed (#76): 12 hours without a second factor; 30 days with one, and no idle limit, accepted | On a shared household tablet, signing in again every 12 hours or after 30 idle minutes would be constant friction. A second factor stops a stolen password, so long sessions are kept for accounts that have one; password-only accounts get the 12 hours ASVS asks for. All three limits can be changed in `.env`. |
 | 8.1.4 | Changed: admins see bursts of failed sign-ins | `alerts.py`, `/api/security/notice`, shown over Settings → Install. Per-endpoint rate limits for signed-in requests stay out of scope. |
-| 9.1.1, 9.2.1–9.2.2, 14.4.5 | Accepted: HTTPS is the proxy's; plus a plain-HTTP warning and proxy guidance | The pages warn when opened over plain HTTP from outside the home network or a tailnet; the README covers `COOKIE_SECURE=1` and HSTS. nginx to the app stays on the compose network. |
+| 9.1.1, 9.2.1–9.2.2, 14.4.5 | Accepted: HTTPS is the proxy's; plus a plain-HTTP warning and proxy guidance | The pages warn when opened over plain HTTP from outside the home network or a tailnet; the README covers `COOKIE_SECURE=1` and HSTS at the proxy. Built-in HTTPS (#1159) sends HSTS when its opt-in setting is on (#1177). nginx to the app stays on the compose network. |
 
 Found in #203, each low, and accepted for the reason given:
 
@@ -197,8 +197,10 @@ Not opened as issues; written up here for the owner to file or drop:
   `default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `base-uri 'none'` and `frame-ancestors 'none'`.
   `style-src` still allows `'unsafe-inline'`, because the charts set inline styles; that can't run script.
   `server_tokens off` hides the nginx version. Only the pages, `css/`, `js/`, `icons/`, the manifest, the service
-  worker, `/connect/return` and `/api/` are served; everything else is a 404. HSTS isn't sent, because nginx speaks
-  plain HTTP and HTTPS is your proxy's job (Accepted; the README says how to turn it on at the proxy).
+  worker, `/connect/return` and `/api/` are served; everything else is a 404. nginx doesn't send HSTS, because it speaks
+  plain HTTP and HTTPS is your proxy's job (Accepted; the README says how to turn it on at the proxy). Built-in HTTPS
+  (#1159) sends it only when its HSTS setting is on (#1177: off by default, since it holds the whole host name,
+  its plain-http port included, to HTTPS for a year).
 - **No access log** (#203): nginx writes none, in the `compose.yaml` install and the released image alike, and the
   app's own (uvicorn's) is off. The app's security log and each profile's activity say who signed in, what was
   refused and who viewed what.
@@ -504,7 +506,7 @@ made, failed, checked and the schedule changed.
 | 14.4.2 | API answers carry `Content-Disposition: attachment` | **Fixed** | `main.guard`. |
 | 14.4.3 | CSP | **Fixed** | No inline script, on every page including the share, guide, Sources, Sharing and Settings pages. See [Deployment defaults](#deployment-defaults). |
 | 14.4.4 | `nosniff` | Met | nginx and the API. |
-| 14.4.5 | HSTS | Accepted | Your HTTPS proxy's job; the README gives the header to set there. |
+| 14.4.5 | HSTS | Accepted | Your HTTPS proxy's job; the README gives the header to set there. Built-in HTTPS sends it when its opt-in HSTS setting is on (#1177), never on the plain-http port. |
 | 14.4.6 | Referrer-Policy | Met | `no-referrer`, so a share link's or a connected source's return address never leaves in a `Referer`. |
 | 14.4.7 | Framing controlled | Met | Pages: `frame-ancestors 'none'` and `DENY`. Documents: framed by the app only (`SAMEORIGIN`, `frame-ancestors 'self'`). |
 | 14.5.1 | Only needed methods | Met | As 13.2.1. |
