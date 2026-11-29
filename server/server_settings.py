@@ -345,6 +345,13 @@ define("HTTPS_KEY", "Built-in HTTPS", "Key file", data_file("The key"), kind="pa
        help="The certificate's private key (PEM, without a passphrase), in the data folder, such as tls/key.pem.")
 define("HTTPS_PORT", "Built-in HTTPS", "HTTPS port", whole(1024, 65535, "The HTTPS port"), "", default=8443, read=int,
        help="Where HTTPS is served inside the app's container: publish this port from it to reach it.")
+HSTS = {"off": "Off", "on": "On"}
+HSTS_HEADER = "max-age=31536000"   # a year; this host name only (never its subdomains), never preloaded
+define("HTTPS_HSTS", "Built-in HTTPS", "HSTS", one_of(HSTS, "HSTS"), kind="choice", default="off", read=one_of(HSTS, "HSTS"),
+       help="Built-in HTTPS sends Strict-Transport-Security: a browser that has visited it then uses only HTTPS "
+            "for this whole host name for a year, whatever the port, so the plain-http port on that name (and any other "
+            "app served over plain http on it) stops working in that browser, and turning this off doesn't undo it "
+            "there. Behind a reverse proxy that serves HTTPS, send HSTS from the proxy instead.")
 define("LOG_LEVEL", "Logging", "Log level", one_of(LOG_LEVELS, "The log level"), kind="choice", default="info",
        read=one_of(LOG_LEVELS, "The log level"),
        help="How much the app writes to its own log. Debug adds each request's method, route and status; Trace also "

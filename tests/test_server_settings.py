@@ -17,7 +17,7 @@ TMP = tempfile.mkdtemp(prefix="sanguity-server-settings-test-")
 RESTARTS = ("UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO", "JOURNAL_PHOTO_MAX_MB", "SYNC_HOURS",
             "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT",
             "HASH_PARALLEL", "FORWARDED_ALLOW_IPS", "TZ", "SLOT_GRACE_DAYS", "RESTORE_KEEP_DAYS", "OIDC_TIMEOUT", "NOTIFY_TIMEOUT",
-            "DIRECTORY_TIMEOUT", "DOWNLOAD_TIMEOUT", "URL_BASE", "HTTPS_CERT", "HTTPS_KEY", "HTTPS_PORT", "LOG_LEVEL",
+            "DIRECTORY_TIMEOUT", "DOWNLOAD_TIMEOUT", "URL_BASE", "HTTPS_CERT", "HTTPS_KEY", "HTTPS_PORT", "HTTPS_HSTS", "LOG_LEVEL",
             "OUTBOUND_PROXY", "OUTBOUND_PROXY_USER", "OUTBOUND_PROXY_BYPASS")
 for name in RESTARTS + ("SANGUITY_SAVED_SETTINGS", "TZ_DEFAULT", "PUBLIC_ORIGINS", "SANGUITY_DEPLOYMENT"):
     os.environ.pop(name, None)
@@ -45,14 +45,14 @@ GOOD = {"UPLOAD_MAX_FILE_MB": 2048, "UPLOAD_MAX_TOTAL_MB": 8192, "UPLOAD_MAX_FIL
         "SHL_MAX_FILES": 20, "SHL_TIMEOUT": 40, "HASH_PARALLEL": 4, "FORWARDED_ALLOW_IPS": "172.16.0.0/12, 10.0.0.5",
         "TZ": "America/Chicago", "SLOT_GRACE_DAYS": 14, "RESTORE_KEEP_DAYS": 60, "OIDC_TIMEOUT": 30, "NOTIFY_TIMEOUT": 20,
         "DIRECTORY_TIMEOUT": 120, "DOWNLOAD_TIMEOUT": 90, "URL_BASE": "/sanguity", "HTTPS_CERT": "tls/cert.pem",
-        "HTTPS_KEY": "tls/key.pem", "HTTPS_PORT": 9443, "LOG_LEVEL": "debug", "OUTBOUND_PROXY": "http://proxy.lan:3128",
+        "HTTPS_KEY": "tls/key.pem", "HTTPS_PORT": 9443, "HTTPS_HSTS": "on", "LOG_LEVEL": "debug", "OUTBOUND_PROXY": "http://proxy.lan:3128",
         "OUTBOUND_PROXY_USER": "sanguity", "OUTBOUND_PROXY_BYPASS": ".example.org, 10.0.0.0/8"}
 BAD = {"UPLOAD_MAX_FILE_MB": 5000, "UPLOAD_MAX_TOTAL_MB": 0, "UPLOAD_MAX_FILES": 10**6, "UPLOAD_MAX_ZIP_RATIO": 5, "JOURNAL_PHOTO_MAX_MB": 26,
        "SYNC_HOURS": 0, "SYNC_MAX_RESOURCES": 10, "SYNC_MAX_ATTACHMENT_MB": 2048, "CONNECT_TIMEOUT": 1, "SHL_MAX_MB": 1000,
        "SHL_MAX_FILES": 0, "SHL_TIMEOUT": 600, "HASH_PARALLEL": 64, "FORWARDED_ALLOW_IPS": "proxy.example.test",
        "TZ": "Mars/Olympus_Mons", "SLOT_GRACE_DAYS": 0, "RESTORE_KEEP_DAYS": 1.5, "OIDC_TIMEOUT": 61, "NOTIFY_TIMEOUT": 2,
        "DIRECTORY_TIMEOUT": 9, "DOWNLOAD_TIMEOUT": 301, "URL_BASE": "/api/x", "HTTPS_CERT": "../elsewhere.pem",
-       "HTTPS_KEY": "/etc/ssl/private/key.pem", "HTTPS_PORT": 80, "LOG_LEVEL": "verbose", "OUTBOUND_PROXY": "ftp://proxy.lan:21",
+       "HTTPS_KEY": "/etc/ssl/private/key.pem", "HTTPS_PORT": 80, "HTTPS_HSTS": "yes", "LOG_LEVEL": "verbose", "OUTBOUND_PROXY": "ftp://proxy.lan:21",
        "OUTBOUND_PROXY_USER": "two words", "OUTBOUND_PROXY_BYPASS": "not a host!"}
 CHANGE_IT = "change it"   # (#1159) typed to confirm the URL base, built-in HTTPS and the proxy
 
@@ -673,6 +673,39 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             self.assertEqual(seen.get(k), most, f"{k}: room for its file")
         streamed = {k[1] for k, v in seen.items() if v > 64 * 1024}
         self.assertEqual(streamed, {k[1] for k in files}, "the paths given more than 64k: those that take a file, no other")
+
+    def test_b4_hsts_is_opt_in_and_only_built_in_https_sends_it(self):
+        """(#1177, the owner's decision) HSTS is a setting beside built-in HTTPS's, off by default, its help saying it
+        holds the whole host name to HTTPS, its plain-http port too. Turned on (confirmed first, said as it is), it's
+        sent by the built-in HTTPS listener on every answer, its own refusals too, after the restart; never by the
+        plain-http port."""
+        from server import https_guard, routes_settings
+        row = next(r for r in self.c.get("/api/settings/install/restart").json()["settings"] if r["name"] == "HTTPS_HSTS")
+        self.assertEqual((row["group"], row["value"], row["kind"], row["choices"]), ("Built-in HTTPS", "off", "choice", {"off": "Off", "on": "On"}))
+        for words in ("whole host name", "plain-http port", "doesn't undo it", "send HSTS from the proxy instead"):
+            self.assertIn(words, row["help"])
+        hsts = lambda c, *a: c.get(*a).headers.get("strict-transport-security")   # noqa: E731
+        tls = lambda: TestClient(https_guard.https_app(main.app), base_url="https://health.example.test")   # noqa: E731
+        self.assertIsNone(hsts(tls(), "/api/healthz"), "off by default")
+        r = self.put({"HTTPS_HSTS": "on"}, confirm=None)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn(routes_settings.HSTS_SAYS, r.json()["detail"]["message"])
+        self.assertNotIn(routes_settings.RISKY_SAYS["Built-in HTTPS"], r.json()["detail"]["message"], "no certificate changed")
+        self.assertIn("config reset HTTPS_CERT, HTTPS_HSTS", r.json()["detail"]["message"])
+        self.assertEqual(self.put({"HTTPS_HSTS": "on"}).status_code, 200)
+        self.assertIsNone(hsts(tls(), "/api/healthz"), "after the restart")
+        restart()
+        ss.promote(say=QUIET)
+        try:
+            c = tls()
+            self.assertEqual(hsts(c, "/api/healthz"), "max-age=31536000")
+            self.assertEqual(c.get("/api/share/view").status_code, 405)
+            self.assertEqual(hsts(c, "/api/share/view"), "max-age=31536000", "its own refusals too")
+            self.assertIsNone(hsts(TestClient(main.app, base_url="https://health.example.test"), "/api/healthz"),
+                              "the plain-http port never")
+        finally:
+            ss.reset()
+            restart()
 
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
