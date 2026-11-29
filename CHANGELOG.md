@@ -9,7 +9,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
-Everything on `main` so far; it becomes the first tagged release.
+## [0.2.0] - 2026-11-29
+
+The first release: an overview of the app is in [docs/release-notes/0.2.0.md](docs/release-notes/0.2.0.md).
 
 ### Added
 
