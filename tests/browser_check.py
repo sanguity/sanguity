@@ -17488,25 +17488,27 @@ def main():
             ctx1074.add_cookies([c for c in page.context.cookies() if c["name"] == "sg_session"])
             p1074 = ctx1074.new_page()
             try:
-                p1074.goto(base + "/settings.html?profile=1")
-                p1074.wait_for_selector(".set-nav a[data-group='display']", state="attached", timeout=15000)
-                for w in (320, 360, 412):
-                    p1074.set_viewport_size({"width": w, "height": 800})
-                    for big in (True, False) if w > 320 else (True,):
-                        p1074.evaluate(ADOPT_CSS_JS, BIG_TEXT_CSS if big else "")
-                        for g in ("display", "accounts", "about", "backups"):   # (Sign-in rules' who may create profiles: General's before #1119)
-                            p1074.evaluate("g => document.querySelector(`.set-nav a[data-group='${g}']`).click()", g)
-                            p1074.wait_for_timeout(500)
-                            got = p1074.evaluate(SEG1074_JS, "main")
-                            n1074s += got["n"]
-                            if got["bad"] or not got["n"] or (not big and any(n > 1 for n in got["lines"])):
-                                bad1074s[f"Settings → {g} at {w} px{', 200%' if big else ''}"] = got
+                # (Sign-in rules' who may create profiles: General's before #1119; About this person the profile's page's, #1166)
+                for path1074, gs1074 in (("settings.html?profile=1", ("display", "accounts", "backups")), ("sharing.html?profile=1", ("about",))):
+                    p1074.goto(base + "/" + path1074)
+                    p1074.wait_for_selector(f".set-nav a[data-group='{gs1074[0]}']", state="attached", timeout=15000)
+                    for w in (320, 360, 412):
+                        p1074.set_viewport_size({"width": w, "height": 800})
+                        for big in (True, False) if w > 320 else (True,):
+                            p1074.evaluate(ADOPT_CSS_JS, BIG_TEXT_CSS if big else "")
+                            for g in gs1074:
+                                p1074.evaluate("g => document.querySelector(`.set-nav a[data-group='${g}']`).click()", g)
+                                p1074.wait_for_timeout(500)
+                                got = p1074.evaluate(SEG1074_JS, "main")
+                                n1074s += got["n"]
+                                if got["bad"] or not got["n"] or (not big and any(n > 1 for n in got["lines"])):
+                                    bad1074s[f"{path1074.split('.')[0]} → {g} at {w} px{', 200%' if big else ''}"] = got
             except Exception as e:
                 bad1074s["stopped"] = stopped(e)
             finally:
                 ctx1074.close()
             check("…and every switch under 700 px wraps, its options then their words (#1074, #800, #806: options cut, or scrolled with no sign): at 320, 360 "
-                  "and 412 px with text at 200%, on the records tabs and Settings' Display, Accounts and sign-in, About and Backups, every option whole inside its switch, "
+                  "and 412 px with text at 200%, on the records tabs, Settings' Display, Accounts and sign-in and Backups, and the profile's About, every option whole inside its switch, "
                   "none scrolling; as usual at 360 and 412 px each one line", not bad1074s and n1074s >= 300, bad1074s or n1074s)
             # ---- #785: #622's check above 700 px, where the tabs are in the top bar, all under More where they don't fit: at
             # 701, 768, 900, 1024 and 1100 px and on a phone on its side (844×390, 915×412, a touch screen), with text as
