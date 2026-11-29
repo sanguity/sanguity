@@ -88,7 +88,7 @@ const SG_PAGES = {
        ["Labs", "sec-trends", "lab charts labs selected at first saved views add view no default"],
        ["Body and activity", "sec-health", "workouts visits exercise title contains count"], ["Costs", "sec-costs", "tax year starts month report"]]},
     {id: "labs", title: "Labs and ranges", icon: "ruler", part: "Dashboard and labs", who: "profile", place: "settings", has: ["sec-names", "labmatches", "sec-ranges"], words: "reference ranges normal high low add",
-     finds: [["Names", "sec-names", "nicknames rename lab names result sources records shown"],
+     finds: [["Names", "sec-names", "name nicknames rename lab names result sources records shown"],   // ("name": a field "Name" here finds it before General's "Name of this server", #524)
        ["Lab name matches", "labmatches", "same test match matched charted with keep separate own test move results add change remove forget aliases import results " +
         "mapping server install admin"]]},   // Names on Dashboard before #402; matches #1097, with Install's for every profile (#1114)
     {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
