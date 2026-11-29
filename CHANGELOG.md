@@ -4134,6 +4134,9 @@ Everything on `main` so far; it becomes the first tagged release.
 - **Labs' list has every lab, one result or more** (#1033): a lab with only one result was left out of the list, so
   a Ferritin shown in the Overview's key labs and in Latest couldn't be picked to chart. It's listed now ("1 result")
   and charts as its one point.
+- **Insurance claims' marks on the Timeline can be seen** (#612): shown, they were drawn in the charts' axis grey,
+  about 1.8:1 on the card. They're in the muted ink now, with their icon, 5.6:1 in light and 6.2:1 in dark, and the
+  system's text in forced colours.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

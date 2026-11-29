@@ -38,8 +38,8 @@ const INK = "var(--fc-ink,var(--ink))", INK2 = "var(--fc-ink,var(--ink2))", MUTE
    too (#470): its events off the records page, counted as the Timeline lists them and shown with their kinds' icons.
    Each kind's colour is the same in its chip, its Timeline lane, its rows and the drawer. Eight kinds have a colour of
    their own (#301, tokens.css: validated in light and dark); the rest are in a neutral ink and known by their icon and
-   label: chart activity, immunizations, letters and ECGs in --ink2, as the watch's workouts, medications in --muted,
-   claims in --axis, hospital stays in --stay-line. */
+   label: chart activity, immunizations, letters and ECGs in --ink2, as the watch's workouts, medications and claims in
+   --muted (#612: claims were in --axis, 1.8:1 on the card), hospital stays in --stay-line. */
 const CATS = [
   {k:"stay",      label:"Hospital stays",   color:"var(--stay-line)", kinds:["stay"]},
   {k:"visit",     label:"Visits",           color:"var(--c-visit)",   kinds:["visit"]},
@@ -52,7 +52,7 @@ const CATS = [
   {k:"message",   label:"Messages",         color:"var(--c-message)", kinds:["message","appt_msg","auto_msg"]},
   {k:"letter",    label:"Letters & docs",   color:INK2,      kinds:["letter","document"]},
   {k:"med",       label:"Medications",      color:MUTED,     kinds:["med","rx"]},
-  {k:"claim",     label:"Insurance claims", color:"var(--axis)",      kinds:["claim"]},
+  {k:"claim",     label:"Insurance claims", color:MUTED,      kinds:["claim"]},
   {k:"watch",     label:"Watch",            color:INK2,      kinds:["exercise"]},
   {k:"ecg",       label:"ECG & rhythm",     color:INK2,      kinds:["ecg","rhythm"]},   // #182: a watch's ECGs and irregular rhythm notifications (ecg.js)
   {k:"journal",   label:"Journal",          color:"var(--c-journal)", kinds:["journal"]},   // the person's own entries (journal.js)

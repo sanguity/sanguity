@@ -15656,6 +15656,24 @@ def main():
                   "eight colours at most, chart activity, immunizations, letters and ECGs in neutral ink",
                   all(len(g["kinds"]) >= 6 for g in got301.values()) and not wrong301 and not neutral301
                   and all(g["colours"] <= 8 for g in got301.values()), wrong301 or neutral301 or got301)
+            # Insurance claims (#612, hidden at first): their marks 3:1 or more on the card, in light, dark and forced
+            # colours (in --axis they were 1.8:1), the chip's key their colour
+            js("() => { window._was612 = [new Set(state.cats), state.from, state.to]; state.cats.add('claim'); state.from = Math.min(...EV.map(e => e.ts)) - DAY; state.to = Math.max(...EV.map(e => e.te)) + DAY; }")
+            claims612, theme612 = {}, js("document.documentElement.dataset.theme || null")
+            for way, theme, forced in (("light", "light", "none"), ("dark", "dark", "none"), ("forced colours", "light", "active")):
+                page.emulate_media(forced_colors=forced)
+                js("t => { document.documentElement.dataset.theme = t; renderAll(); }", theme)
+                settle(300)
+                c = js("""() => { const paint = n => getComputedStyle(n)[n.getAttribute('fill') === 'var(--surface)' ? 'stroke' : 'fill'];
+                  const marks = [...document.querySelectorAll('#tl .ev[data-id]')].filter(m => byId.get(+m.dataset.id)?.k === 'claim');
+                  return {n: marks.length, paint: [...new Set(marks.map(paint))], card: getComputedStyle(document.querySelector('#tl').closest('.card')).backgroundColor,
+                          chip: getComputedStyle(document.querySelector('#chips .toggle[data-k=claim] .key')).color}; }""")
+                claims612[way] = {**c, "ratio": [contrast(x, c["card"]) for x in c["paint"]]}
+            page.emulate_media(forced_colors="none")
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; [state.cats, state.from, state.to] = window._was612; renderAll(); }", theme612)
+            settle(300)
+            check("Timeline (#612): Insurance claims' marks are 3:1 or more on the card in light, dark and forced colours, in their chip's colour (but in forced colours)",
+                  all(v["n"] > 0 and (w == "forced colours" or v["paint"] == [v["chip"]]) and min(v["ratio"]) >= 3 for w, v in claims612.items()), claims612)
             page.reload()
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
             check("…and kept on a reload, the date boxes showing them", js("[state.preset, document.getElementById('from').value, !document.getElementById('dates').hidden]") == ["custom", start, True],
