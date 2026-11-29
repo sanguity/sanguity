@@ -53,7 +53,7 @@ function sideNav(o) {
   const nav = el("nav", {class: "set-nav", id: o.id, "aria-label": o.page + " sections"}, search, list);
   const none = el("div", {id: pre + "None", hidden: ""});
   const lone = el("button", {class: "btn small", type: "button", id: pre + "Reset", hidden: ""});   // a lone card's Reset, beside the h1
-  let current = null, chosen = false, pending = false, drawn = null, shown = [], loneInfo = null;
+  let current = null, chosen = false, pending = false, drawn = null, shown = [], loneInfo = null, fromTop = false;
   const dirtyIn = ps => ps.filter(p => p.hasAttribute("data-dirty"));
   const bar = o.bar ? groupBar() : null;
 
@@ -174,6 +174,13 @@ function sideNav(o) {
     if (scrollTo && !scrollTo.hidden) scrollTo.scrollIntoView({block: "start"});
     else if (push) window.scrollTo({top: 0});
     if (g !== was && o.shown) o.shown(g, was);
+    // an address naming a part's own id (sharing.html#people) put the browser's Tab start in it, past "Skip to
+    // content" and the sidebar (#209): the page's start again, once, if nothing has focus yet
+    if (!fromTop && location.hash && document.activeElement === document.body) {
+      fromTop = true;
+      const b = document.body;
+      b.tabIndex = -1; b.focus({preventScroll: true}); b.blur(); b.removeAttribute("tabindex");
+    }
   }
   /* #portals: a group; #sec-units or #import-12: the group of the part holding it, and it to scroll to */
   function fromHash() {
