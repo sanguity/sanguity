@@ -93,7 +93,8 @@ const SG_PAGES = {
         "mapping server install admin"]]},   // Names on Dashboard before #402; matches #1097, with Install's for every profile (#1114)
     {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
      words: "share who has access invite account owner editor viewer role leave profile",
-     finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"]]},   // (#510: what's done to one, on its own: in the group's, "remove account" and "make owner" found it before Admin's Accounts)
+     finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"],
+       ["Sharing", "people", "who sees access"]]},   // (#1166: the Sharing page before, its part now, from its first group: #423, at once)   // (#510: what's done to one, on its own: in the group's, "remove account" and "make owner" found it before Admin's Accounts)
     {id: "links", title: "Share links", icon: "send", part: "Sharing", place: "sharing", has: ["links"], needs: "owner", why: "Share links are made by a profile's owners.",
      words: "share link doctor clinician provider send revoke expire remove delete new create make qr code"},   // (#510: revoking one)
     {id: "calendar", title: "Calendar feed", icon: "calendar", part: "Sharing", place: "sharing", has: ["calendar"], words: "ics subscribe appointments calendar create make turn off stop get new address what each event says minimal full"},
@@ -129,6 +130,7 @@ const SG_PAGES = {
     // admins only. General (#998) first: the server's own settings, each of its sections (#1000-#1005) a part in its has
     {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-restart", "gen-ocr", "gen-demo"], place: "admin", words: "server install configuration",
      finds: [["This server", "gen-instance", "name save instance title update check new version release github defaults new people time zone date format units"],   // (#1159)
+       ["Name of this server", "gen-instance", "instance title"],   // (#1166: its row's own, found before the profile's page's Lab name matches)
        ["Host", "gen-host", "public addresses origins reverse proxy domain url passkey names published web port forwarded request " +
         "taken from the environment env once got"],   // (#1158: what the first start took, its Got it)
        ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed restore replaced"],
