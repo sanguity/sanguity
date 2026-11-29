@@ -117,7 +117,18 @@ CYCLE_KEPT = ("Each profile's cycle tracking was kept as it is today, on or off,
 CYCLE_THEN = "Each profile's cycle tracking is the backup's too, on or off as it was then."
 # (#1005) every install setting: General's, the sync defaults, the backup schedule and how many it keeps
 SETTINGS_KEPT = ("The server's own settings were kept as they are today, not the backup's: those on Settings → Install → General, "
-                 "the sync defaults, and the backup schedule and how many backups it keeps.")
+                 "the sync defaults, and the backup schedule and how many backups it keeps; and those that need a restart "
+                 "(server-settings.json) and built-in HTTPS's certificate and key.")
+
+
+def _say_server_files(got):
+    """(#1177) What a disaster recovery did with the backup's server files (backup._put_server_files), in words."""
+    if got.get("restored"):
+        print("Put back from the backup: " + ", ".join(got["restored"]) + ".")
+    if got.get("kept"):
+        print("Kept as they are here, not the backup's: " + ", ".join(got["kept"]) + ".")
+    if got.get("failed"):
+        print("Couldn't be written here, so they aren't back: " + ", ".join(got["failed"]) + ". Restore them by hand.")
 
 
 def _say_access(a, created, aside):
@@ -335,6 +346,8 @@ def _backup_command(cmd, args):
             else:   # (#1104) nothing was here to replace
                 print("Restored. There was no data here to replace, so nothing was moved aside. Start the app again.")
             _say_access(m.get("access") or {}, m.get("created"), aside)
+            if m.get("server"):
+                _say_server_files(m["server"])
             w = m.get("watch_restored")   # the receiver's data (#227)
             if w and w["staged"]:
                 print(f"The phone and watch data is waiting for the watch receiver in {w['folder']}. Restart the receiver "

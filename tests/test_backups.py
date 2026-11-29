@@ -1623,6 +1623,64 @@ class Backups(unittest.TestCase):
             outside.set_proxy_password(db, "", None)
             db.close()
 
+    def test_22c_the_servers_own_files(self):   # #1177
+        """A backup holds server-settings.json and built-in HTTPS's certificate and key (the key sealed with the data
+        key, never as it is). A restore over today's database leaves today's alone (none stays none); one onto an
+        empty data folder puts the backup's back (the key opened again, readable by the app's user only), and keeps
+        one that's there already. Check a backup passes it."""
+        from server import server_settings as ss
+        with open(ss.path(), encoding="utf-8") as f:
+            was = f.read()
+        doc = json.loads(was)
+        doc["good"] = {**(doc.get("good") or {}), "HTTPS_CERT": "tls/cert.pem", "HTTPS_KEY": "tls/key.pem"}
+        cert, key = b"-----BEGIN CERTIFICATE-----\nfictional\n", b"-----BEGIN PRIVATE KEY-----\nfictional key 1177\n"
+        os.makedirs(os.path.join(DATA, "tls"), exist_ok=True)
+        try:
+            for name, data in (("cert.pem", cert), ("key.pem", key)):
+                with open(os.path.join(DATA, "tls", name), "wb") as f:
+                    f.write(data)
+            with open(ss.path(), "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+            path = backup.create(os.path.join(TMP, "backups-1177s"))
+        finally:
+            with open(ss.path(), "w", encoding="utf-8") as f:
+                f.write(was)
+            shutil.rmtree(os.path.join(DATA, "tls"))
+        with tarfile.open(path) as tar:
+            got = {m.name: tar.extractfile(m).read() for m in tar if m.name.startswith("server/")}
+        self.assertEqual(sorted(got), ["server/server-settings.json", "server/tls/cert.pem", "server/tls/key.pem"])
+        self.assertEqual(got["server/tls/cert.pem"], cert)
+        self.assertTrue(crypto.encrypted(got["server/tls/key.pem"]), "the key sealed")
+        self.assertNotIn(b"fictional key", got["server/tls/key.pem"])
+        self.assertTrue(backup.check(path)["ok"], backup.check(path)["problems"])
+
+        folder = os.path.join(TMP, "restored-1177s-today")
+        said, con = self.restore_into(folder, path, today=True)
+        self.assertFalse(os.path.exists(os.path.join(folder, "server-settings.json")), "today's: none")
+        self.assertFalse(os.path.exists(os.path.join(folder, "tls")))
+        self.assertIn(manage.SETTINGS_KEPT, said)
+
+        folder = os.path.join(TMP, "restored-1177s-none")
+        said, con = self.restore_into(folder, path)   # disaster recovery
+        for rel, data in (("server-settings.json", json.dumps(doc).encode()), ("tls/cert.pem", cert), ("tls/key.pem", key)):
+            with open(os.path.join(folder, rel), "rb") as f:
+                self.assertEqual(f.read(), data, rel)
+            self.assertEqual(stat.S_IMODE(os.stat(os.path.join(folder, rel)).st_mode), 0o600, rel)
+        self.assertIn("Put back from the backup: server-settings.json, tls/cert.pem, tls/key.pem.", said)
+
+        folder = os.path.join(TMP, "restored-1177s-some")   # disaster recovery, a settings file there already
+        os.makedirs(folder)
+        with open(os.path.join(folder, "server-settings.json"), "w", encoding="utf-8") as f:
+            f.write("{}")
+        out = io.StringIO()
+        with mock.patch.object(backup, "_app_is_running", return_value=False), contextlib.redirect_stdout(out), \
+                mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+            manage.run(["restore", path, "--yes"])
+        with open(os.path.join(folder, "server-settings.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "{}", "kept")
+        self.assertIn("Kept as they are here, not the backup's: server-settings.json.", out.getvalue())
+        self.assertTrue(os.path.isfile(os.path.join(folder, "tls", "key.pem")))
+
     def test_23_a_restore_into_a_folder_it_cant_write(self):   # #1104
         """A data folder this user can't write (its app.lock too): a plain message, not a traceback, and nothing changed."""
         if os.geteuid() == 0:
@@ -1814,11 +1872,11 @@ class Backups(unittest.TestCase):
             self.assertEqual(backup_jobs.sweep_replaced(now=time.time() + 3700), [os.path.basename(touched)])
             self.assertFalse(os.path.exists(touched))
 
-            # a backup made after a restore doesn't hold it (nor the receiver's, test_9's): the database, profiles/, build/, watch/
+            # a backup made after a restore doesn't hold it (nor the receiver's, test_9's): the database, profiles/, build/, watch/, server/
             name = self.backup_now_by_hand()
             files = backup.verify(os.path.join(FOLDER, name))["files"]
             self.assertFalse([n for n in files if "before-restore" in n], files)
-            self.assertLessEqual({n.split("/")[0] for n in files}, {"sanguity.db", "profiles", "build", "watch"}, files)
+            self.assertLessEqual({n.split("/")[0] for n in files}, {"sanguity.db", "profiles", "build", "watch", "server"}, files)
             # ...nor after a real restore, into another data folder
             new_data = os.path.join(TMP, "restored-595")
             os.makedirs(new_data)
