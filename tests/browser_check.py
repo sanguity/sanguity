@@ -13172,6 +13172,7 @@ def main():
             # #1206: the same create typed again once the first is answered is made again (two notes alike), and one whose
             # sending failed (no answer) is tried again with its key, so a retry can't make it twice
             keys1206 = []
+            seen1206j = len(problems)
             on1206j = lambda q: keys1206.append(q.headers.get("x-sanguity-once")) if q.method == "POST" and q.url.endswith("/journal") else None
             page.on("request", on1206j)
             fail1206 = [1]
@@ -13218,6 +13219,8 @@ def main():
             check("…a change refused as stale (409), loaded again, keeps the severity, where on the body, the photo and the note typed, and saves them (#1206)",
                   back1206 == {"sev": "8", "where": ["l-forearm"], "pics": ["data:image"], "note": "Typed here", "title": "Stale (browser check)"}
                   and saved1206 == {"sev": 8, "where": ["l-forearm"], "pics": 1, "note": "Typed here"}, [back1206, saved1206])
+            # (the send failed on purpose and the stale change's 409, which the form answers, were the point)
+            problems[seen1206j:] = [x for x in problems[seen1206j:] if not re.search(r"HTTP 409: \S+/journal/\d+$|status of 409 \(Conflict\)|net::ERR_FAILED", x)]
             page.keyboard.press("Escape")
             js("""async () => { for (const e of JOURNAL.filter(e => ['Same twice (browser check)', 'Typed here'].includes(e.j.note))) {
                 const r = await api(`profiles/${PROFILE.id}/journal/${e.j.id}`, {method: 'DELETE'}); storePut('journal', await r.json()); } }""")
