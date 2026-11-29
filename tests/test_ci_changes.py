@@ -1,10 +1,13 @@
 """Which of check.yml's jobs a pull request runs (.github/scripts/changes.py): documentation alone runs none but the
 changelog check, the install templates alone only the templates job, tests alone only the tests, and anything else,
-or any change to CI itself, everything that can be affected."""
-import os, sys, unittest
+or any change to CI itself, everything that can be affected. And a release's notes (.github/scripts/changelog.py,
+#1179): the overview and Upgrade notes, within GitHub's 125,000 characters, ready before the version's heading is cut."""
+import contextlib, io, os, sys, tempfile, unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
 import changes
+import changelog
 
 ALL = {"app": True, "image": True, "templates": True}
 
@@ -44,6 +47,75 @@ class Changes(unittest.TestCase):
 
     def test_something_new_counts_as_code(self):
         self.assertEqual(run("brand-new-folder/thing.py"), {"app": True, "image": True, "templates": False})
+
+
+class ReleaseNotes(unittest.TestCase):
+    """(#1179) The GitHub release's notes: the overview, the Upgrade notes and a link to every change, at most 125,000
+    characters; the repo's own changelog and overview pass as they are."""
+
+    def write(self, changelog_text, overviews=None):
+        d = tempfile.mkdtemp(prefix="sanguity-notes-")
+        with open(os.path.join(d, "CHANGELOG.md"), "w", encoding="utf-8") as f:
+            f.write(changelog_text)
+        os.makedirs(os.path.join(d, "notes"))
+        for v, text in (overviews or {}).items():
+            with open(os.path.join(d, "notes", v + ".md"), "w", encoding="utf-8") as f:
+                f.write(text)
+        for name, value in (("PATH", os.path.join(d, "CHANGELOG.md")), ("OVERVIEWS", os.path.join(d, "notes"))):
+            p = mock.patch.object(changelog, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def check(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            return changelog.check(), err.getvalue()
+
+    def test_the_repos_own(self):
+        self.assertEqual(self.check(), (0, ""), "CHANGELOG.md and docs/release-notes/ as they are")
+
+    def test_the_overview_and_upgrade_notes_and_a_link(self):
+        big = "- a change\n" * 20000   # about 240,000 characters: more than a release takes
+        self.write("# Changelog\n\n## [Unreleased]\n\n### Added\n" + big + "\n### Upgrade notes\n\nSee [it](README.md#up).\n\n"
+                   "## [1.2.0] - 2026-01-02\n\n### Added\n- a thing\n\n### Upgrade notes\n\nNothing to do.\n\n"
+                   "[Unreleased]: https://example.invalid\n",
+                   {"1.3.0": "# Sanguity 1.3.0\n\nWhat it is. The [templates](/deploy/), [here](#install), [out](https://example.org/x).\n"})
+        self.assertEqual(self.check(), (0, ""), "1.3.0's overview checked with [Unreleased] as its section")
+        text, errors = changelog.release_notes("1.3.0", tag="v1.3.0", unreleased=True)
+        self.assertEqual(errors, [])
+        self.assertLess(len(text), 125_000)
+        self.assertTrue(text.startswith("# Sanguity 1.3.0"))
+        self.assertIn("## Upgrade notes\n\nSee [it](https://github.com/sanguity/sanguity/blob/v1.3.0/README.md#up).", text)
+        self.assertIn("[templates](https://github.com/sanguity/sanguity/blob/v1.3.0/deploy/)", text, "the repo's links are the tag's")
+        self.assertIn("[here](#install)", text)
+        self.assertIn("[out](https://example.org/x)", text)
+        self.assertIn("[CHANGELOG.md](https://github.com/sanguity/sanguity/blob/v1.3.0/CHANGELOG.md)", text)
+        self.assertNotIn("a change", text, "the changes themselves are in CHANGELOG.md")
+        self.assertIsNone(changelog.release_notes("1.3.0")[0], "not before its heading is cut, for the release itself")
+        # 1.2.0 has no overview: its section as it is
+        text, errors = changelog.release_notes("1.2.0")
+        self.assertEqual(errors, [])
+        self.assertTrue(text.startswith("### Added\n- a thing"))
+
+    def test_a_prerelease_uses_its_releases(self):
+        self.write("## [Unreleased]\n\n## [1.3.0] - 2026-02-01\n\n- x\n\n### Upgrade notes\n\nNothing to do.\n",
+                   {"1.3.0": "# Sanguity 1.3.0\n"})
+        text, errors = changelog.release_notes("1.3.0-rc.1", tag="v1.3.0-rc.1")
+        self.assertEqual(errors, [])
+        self.assertTrue(text.startswith("# Sanguity 1.3.0\n\n## Upgrade notes\n\nNothing to do."), text[:80])
+        self.assertIn("ghcr.io/sanguity/sanguity:1.3.0-rc.1", text)
+
+    def test_too_long_or_no_upgrade_notes_fails(self):
+        self.write("## [Unreleased]\n\n## [1.2.0] - 2026-01-02\n\n" + "- a change\n" * 12000 + "\n### Upgrade notes\n\nNothing.\n")
+        status, err = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("more than a GitHub release takes", err)
+        self.write("## [Unreleased]\n\n- y\n\n### Upgrade notes\n\nNothing.\n", {"1.3.0": "# x\n" * 70000})
+        self.assertIn("shorten docs/release-notes/1.3.0.md", self.check()[1])
+        self.write("## [Unreleased]\n\n- y\n", {"1.3.0": "# x\n"})
+        self.assertIn("has no ### Upgrade notes", self.check()[1])
+        self.write("## [Unreleased]\n\n- y\n\n### Upgrade notes\n\nNothing.\n", {"next": "# x\n"})
+        self.assertIn("isn't named for a version", self.check()[1])
 
 
 if __name__ == "__main__":

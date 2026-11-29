@@ -199,6 +199,9 @@ Everything on `main` so far; it becomes the first tagged release.
   nginx and on built-in HTTPS (pages, the service worker, sign-in, a share link, a calendar feed, headers, limits and
   redirects), and runs text recognition's security test with the image's own Tesseract (#1178). Built-in HTTPS sends
   `/` and the base without its slash to `<base>/`, as the image's nginx does.
+- A GitHub release's notes are the app's overview (`docs/release-notes/X.Y.Z.md`) and the upgrade notes, with a link to
+  this changelog for every change, checked in CI to fit GitHub's 125,000 characters (#1179). The release is made as a
+  draft before the images are pushed, and published after them, so a failure can't leave images without a release.
 
 ### Changed
 - The emergency card is your own (#1162): nothing goes on it by itself; its editor suggests from the records (allergies, medications with their dose, conditions, blood type, care team, insurance, key documents) and you add, reword, reorder and remove lines, with critical alerts in bold at the top, a full legal name and personal details, each section placed on the printed card (a full page or a folding wallet card), the lock screen or both, a note when the records have new suggestions, and an optional offline QR code of the card's text.
@@ -4180,22 +4183,22 @@ From an install that keeps records in `data.json` (before #103):
   longer reads it. A `visitWorkouts` rule written before #43 keeps working as the regular expression it was.
 
 From an install that matched lab names at an import's review before #546:
-- Open Settings → This person → Labs and ranges → Lab name matches once, as an admin: a match remembered then that
-  today's rule wouldn't make is listed first as "To check" and isn't used until kept (#569): a review's is its
+- Open Labs and ranges → Lab name matches once (the command palette finds it), as an admin: a match remembered then
+  that today's rule wouldn't make is listed first as "To check" and isn't used until kept (#569): a review's is its
   profile's (#1097), for its owners and editors to keep or forget; one for every profile is under For every profile
   on this server (#1114), for an admin. Results already saved keep their series.
 
 From an install with one watch receiver secret (before #46):
 - Nothing to do for the phone that's already set up: `auth/watch_secret` keeps working as the first profile's
-  secret until that profile makes its own on the Settings page. With your own compose file or install template, give
-  the app write access to `WATCH_DIR/keys` (`compose.yaml` and `compose.release.yaml` mount it), or secrets made in
-  Settings can't reach the receiver; the TrueNAS template doesn't mount it yet.
+  secret until that profile makes its own on Sources → Phone and watch. With your own compose file or install
+  template, give the app write access to `WATCH_DIR/keys` (`compose.yaml`, `compose.release.yaml` and the templates
+  in `deploy/` mount it), or secrets made there can't reach the receiver.
 
 From an install with connected sources (before #228):
-- To offer immunizations, allergies, pharmacy fills and appointments, add their scopes to each source under Admin →
-  Connected-source apps (the source says which kinds it leaves out; the walk-through lists the scopes) and their types
-  in the app's registration at the vendor. Existing connections keep pulling what they did, and ask to sign in again
-  only when someone turns a new kind on.
+- To offer immunizations, allergies, pharmacy fills and appointments, add their scopes to each source under
+  Settings → Install → Connected sources (experimental) → Set up a source (the source says which kinds it leaves out;
+  the walk-through lists the scopes) and their types in the app's registration at the vendor. Existing connections
+  keep pulling what they did, and ask to sign in again only when someone turns a new kind on.
 
 From an install whose connected sources pulled lab results (before #885):
 - Nothing to do: on the first start after updating (schema version 40), the lab results each connection saved take
@@ -4218,23 +4221,28 @@ From an install with your own compose file or template (before #227):
 - For backups to include the phone and watch data, the app needs the receiver's folder read-only: in `compose.yaml`
   add `- ${WATCH_DIR:-./watch-data}:/srv/watch-store:ro` and `SANGUITY_WATCH_STORE: /srv/watch-store` to the `app`
   service; in `compose.release.yaml` mount `- ${WATCH_DIR:-./watch-data}:/watch:ro` in place of the `/watch/public`
-  line. Until then **Admin → Backups** says the backups don't have it. Restoring now stops the receiver too
-  (README, Backup and restore).
+  line. Until then **Settings → Install → Backups** says the backups don't have it. Restoring now stops the receiver
+  too (README, Backup and restore).
 
 From an install whose profiles with a phone were deleted (before #588):
 - The receiver deletes the phone data they left a week after it first starts with the updated app (#593), and its
-  `before-restore-<time>/` folders 30 days after each restore. To keep one longer, copy it out of `WATCH_DIR` first, or
-  set `SLOT_GRACE_DAYS` or `RESTORE_KEEP_DAYS` on the receiver.
+  `before-restore-<time>/` folders 30 days after each restore. To keep one longer, copy it out of `WATCH_DIR` first,
+  or raise Phone receiver's Unclaimed data, kept, or Backups' What a restore replaced, kept (Settings → Install →
+  General → Needs a restart).
 
 From an install that was ever restored from a backup (before #595):
 - On its first start after updating, the app deletes each `DATA_DIR/before-restore-<time>/` folder made more than 30
-  days ago. To keep one, copy it out of `DATA_DIR` before updating, or set `RESTORE_KEEP_DAYS` on the app.
+  days ago. To keep one, copy it out of `DATA_DIR` before updating, or raise What a restore replaced, kept (Settings →
+  Install → General → Needs a restart) after.
 
 From an install whose `.env` sets the server's settings (copied from `.env.example` before #999):
-- Each setting `.env` sets stays as it is, and is now shown in the app as set by the environment, so it can't be
-  changed there. To change one in the app instead (Admin), take its line out of `.env` (the new `.env.example` has
-  them commented out) and run `docker compose up -d`. On TrueNAS, a Secure cookie of Auto and an empty Public Origins
-  are no longer passed; values under Additional Environment Variables still are.
+- Nothing to do: on the first start, each of the server's settings `.env` still sets is taken into the app once
+  (#1158; Install activity and Settings → Install → General say which). From then on it's changed in Settings →
+  Install, or with `python -m server.manage config set NAME VALUE`; a change to it in `.env` is ignored, with a warning
+  in the app's log naming it, so take those lines out at your leisure (the new `.env.example` has none). The sign-in
+  provider's fields, the notification token and the outbound proxy's password may stay in the environment on purpose,
+  and then win, shown locked. On TrueNAS and Unraid, the Public Origins and Secure Cookie fields (marked legacy) are
+  taken in once the same way, as are values under TrueNAS's Additional Environment Variables.
 
 Moving an install from a git checkout to the published image: see [Upgrading to a release](README.md#upgrading-to-a-release).
 

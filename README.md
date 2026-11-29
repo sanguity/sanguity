@@ -1088,6 +1088,8 @@ docker compose up -d --build && python3 tests/docker_smoke.py --code <setup code
 compose.yaml        setup (one-shot), app (the API), web (nginx) and receiver services, built from this checkout
 compose.release.yaml The same services on the published image, ghcr.io/sanguity/sanguity (no checkout needed)
 CHANGELOG.md        What each release changes, with upgrade notes; release.yml publishes a release from a v* tag
+docs/release-notes/ A release's overview (X.Y.Z.md): its GitHub release's notes, with the upgrade notes and a link to
+                    CHANGELOG.md, when its section is too long for a release page (.github/scripts/changelog.py)
 deploy/             Install templates for the TrueNAS, Unraid and CasaOS app catalogs, and deploy/check.py
 server/             The API (FastAPI + SQLite): accounts, sessions, profiles, roles, records and documents;
                     its database design, with diagrams, is in docs/database.md
