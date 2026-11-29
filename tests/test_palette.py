@@ -12,7 +12,7 @@ thresholds and colour-blindness model, so a palette passing here passes there):
   contrast         3:1 against the card in dark; in light the two under it are named (aqua, yellow), each mark having
                    its words, its icon and a list or table beside it; cycle tracking 3:1 against the page too (#183)
 and with every pair, not only neighbours, for the four colours that meet on a Labs chart: the lab's line, procedures'
-and imaging's marks and the journal's row. Then: chart activity, immunizations, letters and ECGs are in a neutral ink;
+and imaging's marks and the journal's row. Then: chart activity, immunizations, letters and ECGs are in a neutral ink, and claims in one 3:1 on the card (#612);
 --measure (a value over time that isn't a kind of record) is not one of the kinds' colours; and Body and activity and
 Costs draw none of the kinds' colours but the Labs colour, on lab results.
 
@@ -123,6 +123,15 @@ def main():
     for k in ("contact", "immunization", "letter", "ecg"):
         if colour.get(k) != "var(--fc-ink,var(--ink2))":   # the system's text in forced colours (#1053)
             fail(f"{k} is {colour.get(k)}, not the neutral ink")
+    # Insurance claims (#612): a neutral ink with their icon, 3:1 or more on the card in both themes (--axis was 1.8:1)
+    inks = {n: (a, b) for n, a, b in re.findall(r"--(ink2|muted):light-dark\((#[0-9a-f]{6}),(#[0-9a-f]{6})\)", read("www", "css", "tokens.css"))}
+    m = re.fullmatch(r"var\(--fc-ink,var\(--(ink2|muted)\)\)", colour.get("claim") or "")
+    if not m:
+        fail(f"claim is {colour.get('claim')}, not a neutral ink")
+    else:
+        for mode, i in (("light", 0), ("dark", 1)):
+            if contrast(inks[m[1]][i], SURFACE[mode]) < 3:
+                fail(f"{mode}: claims' --{m[1]} {inks[m[1]][i]} under 3:1 against the card")
     for f in ("health.js", "costs.js"):
         used = sorted(set(re.findall(r"--c-[a-z]+", read("www", "js", f))) - {"--c-lab"})
         if used:
