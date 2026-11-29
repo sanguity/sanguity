@@ -1597,6 +1597,32 @@ class Backups(unittest.TestCase):
         self.assertIn("keeping today's", said)
         self.assertIn("Restored. The data it replaced is in ", said)
 
+    def test_22b_a_restore_keeps_todays_proxy_password(self):   # #1177
+        """The outbound proxy's password goes with the proxy (server-settings.json, today's through a restore): a
+        restore keeps today's, one saved since or none; disaster recovery takes the backup's and names it."""
+        from server import outside
+        key = outside.PROXY_PASSWORD_META
+        got = lambda con: (con.execute("SELECT v FROM meta WHERE k=?", (key,)).fetchone() or [None])[0]   # noqa: E731
+        db = dbm.connect()
+        try:
+            outside.set_proxy_password(db, "the backup's password", "socks5://proxy.lan:1080")
+            then = dbm.meta_get(db, key)
+        finally:
+            db.close()
+        try:
+            path = backup.create(os.path.join(TMP, "backups-1177p"))
+            for today in ("today's sealed password", None):
+                said, con = self.restore_into(os.path.join(TMP, f"restored-1177p-{bool(today)}"), path, today=True,
+                                              change=lambda con: con.execute("UPDATE meta SET v=? WHERE k=?", (today, key)))
+                self.assertEqual(got(con), today, "today's")
+            said, con = self.restore_into(os.path.join(TMP, "restored-1177p-none"), path)   # disaster recovery
+            self.assertEqual(got(con), then, "the backup's")
+            self.assertIn("the outbound proxy's password", said)
+        finally:
+            db = dbm.connect()
+            outside.set_proxy_password(db, "", None)
+            db.close()
+
     def test_23_a_restore_into_a_folder_it_cant_write(self):   # #1104
         """A data folder this user can't write (its app.lock too): a plain message, not a traceback, and nothing changed."""
         if os.geteuid() == 0:

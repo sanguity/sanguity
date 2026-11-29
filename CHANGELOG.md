@@ -4142,6 +4142,9 @@ Everything on `main` so far; it becomes the first tagged release.
   on the charts, a lab's panel, Compare and the Legend's key.
 - Read the card works behind the container's nginx (#1177): its photo gets a card photo's 25 MB, not the API's 64 KB
   (413 before), at nginx and the built-in HTTPS listener alike; a test keeps the two the same for every API route.
+- The outbound proxy's password through a key rotation and a restore (#1177): resealed with the new key; one sealed
+  with a key since removed reads as none saved (the log says to set it again), not an error; a restore keeps today's,
+  as it keeps the proxy, and a disaster recovery takes the backup's and names it.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 
