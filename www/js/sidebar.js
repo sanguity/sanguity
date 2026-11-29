@@ -79,6 +79,8 @@ function sideNav(o) {
     return gs;
   }
   const clear = () => { search.value = ""; apply(); search.focus(); };
+  // a part's words outside its .set rows: what's shown, and its ⓘ's words (hidden until opened)
+  const ownWords = n => [...n.childNodes].map(c => c.nodeType === 3 ? c.data : c.nodeType === 1 && !c.matches(".set, .set-in") && (!c.hidden || c.matches(".about-words")) ? " " + ownWords(c) : "").join("");
   function apply() {
     const typed = search.value.trim(), q = typed.toLowerCase(), gs = listed();
     for (const line of main.querySelectorAll(".set-in")) line.remove();   // (put back below while searching)
@@ -94,10 +96,11 @@ function sideNav(o) {
         let hit = false;
         for (const s of sets) { const h = s.textContent.toLowerCase().includes(q); s.classList.toggle("set-off", !h); hit ||= h; }
         if (!sets.length) hit = p.textContent.toLowerCase().includes(q);
-        // or its own ⓘ's words (#447: a section's help, behind the ⓘ beside its title, or beside the h1 while it's
-        // alone), outside every .set: the part shown, all its settings with it if none of them says it
-        else if (!hit && [...p.querySelectorAll(".about-words"), ...(loneInfo && p.contains(loneInfo.sgHome) ? loneInfo.querySelectorAll(".about-words") : [])]
-          .some(w => !w.closest(".set") && w.textContent.toLowerCase().includes(q))) {
+        // or its own words outside every .set (its hint, a note such as Backups' about the key, #1173: a card with
+        // settings that need a restart has .set rows now) and its ⓘ's (#447: a section's help, behind the ⓘ beside its
+        // title, or beside the h1 while it's alone): the part shown, all its settings with it if none of them says it
+        else if (!hit && (ownWords(p).toLowerCase().includes(q) || [...(loneInfo && p.contains(loneInfo.sgHome) ? loneInfo.querySelectorAll(".about-words") : [])]
+          .some(w => w.textContent.toLowerCase().includes(q)))) {
           hit = true;
           for (const s of sets) s.classList.remove("set-off");
         }
