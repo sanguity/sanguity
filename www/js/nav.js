@@ -122,8 +122,8 @@ function phoneSheet(title, ...kids) {
 }
 /* a menu (menuWire's m) that's a sheet on a phone and its popover wider, changing as the window does: the same list,
    moved into the sheet, the items worked the same way (the arrow keys, Home and End; Tab on to what follows in the
-   sheet, not out of it); opened on its picked item, or its first; closed when one is picked. extra: what the sheet has
-   under the menu (the period's date boxes). -> m */
+   sheet, not out of it); opened on its picked item, or its first (m.first: always its first, as its popover); closed
+   when one is picked. extra: what the sheet has under the menu (the period's date boxes). -> m */
 function menuSheet(m, title, ...extra) {
   const {btn, list} = m, pop = {open: m.open, close: m.close}, home = list.parentNode;
   const body = el("div", {class: "sheet-body"}, ...extra), d = phoneSheet(title, body);
@@ -137,7 +137,7 @@ function menuSheet(m, title, ...extra) {
       btn.setAttribute("aria-expanded", "true");
       m.onOpen?.();
       const its = [...list.querySelectorAll("[role^=menuitem]")].filter(x => !x.hidden);
-      (its.find(x => x.getAttribute("aria-checked") === "true") || its[0])?.focus();
+      ((!m.first && its.find(x => x.getAttribute("aria-checked") === "true")) || its[0])?.focus();
     };
     m.close = () => d.close();
   };
@@ -703,6 +703,7 @@ const SgNav = (() => {
     user.btn.prepend(el("span", {class: "menu-ico", "aria-hidden": "true"}, icon(sgIcon("you"))));
     const brand = header.querySelector(".brand-link") || svgLogo, word = brand && [...brand.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
     if (word) word.replaceWith(el("span", {class: "brand-word", text: word.textContent}));
+    prof.first = true;   // (#1166) on the profile's own page, its first item, not the profile shown among those to switch to
     menuSheet(prof, "Profile");
     menuSheet(add, "Add");
     menuSheet(user, "Your menu");
