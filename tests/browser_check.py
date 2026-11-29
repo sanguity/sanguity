@@ -22271,7 +22271,12 @@ def main():
             saved_views = js(api_get, "profiles/1/settings")["trends"]["views"]
             pre_tiles = "[...document.querySelectorAll('#preOut .tile')].map(t => t.dataset.lab)"
             def presets_open():
+                # (#1166: from the visit summary it's the same page, only its # changed: loaded afresh, so networkidle is this
+                # load's; #956's throttled saves, under a CDP session of their own, are never seen finished on that one)
+                same = "/sharing.html" in page.url
                 page.goto(base + "/sharing.html?profile=1#sec-overview")
+                if same:
+                    page.reload()
                 page.wait_for_selector("#presets .pre-offer button", timeout=10000)
                 page.wait_for_load_state("networkidle")
                 settle(200)
@@ -22433,8 +22438,9 @@ def main():
             page.click("#sec-overview button:text-is('Reset to defaults')")
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             # the visit summary's ticks are set beside the summary (#402): Sharing → Visit summary, each tick saved as
-            # it's made, the summary being made following it; Settings keeps their section out of sight
-            hidden_ticks = js("[document.getElementById('sec-summary').hidden, document.getElementById('setNav').textContent.includes('Visit summary')]")
+            # it's made, the summary being made following it; their settings section stays out of sight (#1166: on the same
+            # page as Dashboard now, Visit summary a group of its sidebar)
+            hidden_ticks = js("[document.getElementById('sec-summary').hidden, !document.getElementById('sec-summary').checkVisibility(), document.getElementById('setNav').textContent.includes('Visit summary')]")
             page.goto(base + "/settings.html?profile=1#sec-summary")   # its old address
             page.wait_for_url("**/sharing.html?profile=1#sumTicked", timeout=10000)
             page.wait_for_selector("#sumTicked:not([hidden]) #sumTickedBoxes input[value=home_bp]:checked", timeout=10000)
@@ -22446,9 +22452,9 @@ def main():
             cfg = js(api_get, "profiles/1/settings")
             KEY_LABS_DEFAULT = __import__("server.settings", fromlist=["KEY_LABS"]).KEY_LABS
             check("…and Reset to defaults undoes it, and the visit summary's ticks are unticked where they're set now: Sharing → Visit summary, "
-                  "its old Settings address landing there, out of sight on Settings (#402)",
+                  "its old Settings address landing there, their settings section out of sight (#402)",
                   cfg["overview"]["keyLabs"] == KEY_LABS_DEFAULT and cfg["overview"]["homeTiles"] == [] and cfg["summary"]["ticked"] == []
-                  and hidden_ticks == [True, False] and ticks_at[0] == "summary" and "Blood pressure at home" in ticks_at[1],
+                  and hidden_ticks == [True, True, True] and ticks_at[0] == "summary" and "Blood pressure at home" in ticks_at[1],
                   [cfg["overview"], cfg["summary"], hidden_ticks, ticks_at])
             page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
             page.wait_for_function("document.getElementById('sumTickedMsg').textContent.startsWith('Undone')", timeout=10000)
