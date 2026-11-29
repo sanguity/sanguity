@@ -4140,6 +4140,8 @@ Everything on `main` so far; it becomes the first tagged release.
 - **The reference band's edges can be seen, and aren't gridlines** (#671): drawn in a faint ink, they were 2.0:1 on
   the card in light and 2.6:1 in dark, close to the gridlines. They're in the fields' edge grey now, 3.6:1 and 3.7:1,
   on the charts, a lab's panel, Compare and the Legend's key.
+- Read the card works behind the container's nginx (#1177): its photo gets a card photo's 25 MB, not the API's 64 KB
+  (413 before), at nginx and the built-in HTTPS listener alike; a test keeps the two the same for every API route.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

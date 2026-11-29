@@ -614,6 +614,66 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             caps = re.findall(r"client_max_body_size (\w+);", f.read())
         self.assertEqual(caps, ["64k", "1k", "1k", "4g", "25m", "65m"], "nginx.conf's caps, as https_guard.RULES has them")
 
+    def test_b3_nginx_and_the_https_listener_cap_every_route_alike(self):
+        """(#1177) Every API route the app has gets the same most and methods from nginx.conf's location (chosen as nginx
+        does: an exact one, else the first regex that matches, else the longest prefix) as from https_guard.rule, each
+        of the route's own methods is taken, and every route whose request body is a file has room for it: Read the
+        card's photo too (64k at /api/ answered it 413)."""
+        from server import https_guard
+        with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+            conf = f.read()
+        size = lambda v: int(v[:-1]) * {"k": 1024, "m": 1024 ** 2, "g": 1024 ** 3}[v[-1]] if v[-1] in "kmg" else int(v)
+        locs = []
+        for m in re.finditer(r'^\s*location\s+(=|~\*|~|\^~)?\s*("[^"]*"|\S+)\s*\{', conf, re.M):
+            depth, i = 1, m.end()
+            while depth:
+                depth += {"{": 1, "}": -1}.get(conf[i], 0)
+                i += 1
+            body = conf[m.end():i]
+            cap = re.search(r"client_max_body_size (\w+);", body)
+            only = re.search(r"limit_except ([A-Z ]+)\{", body)
+            methods = None if not only else set(only.group(1).split()) | ({"HEAD"} if "GET" in only.group(1) else set())
+            locs.append((m.group(1) or "", m.group(2).strip('"'), size(cap.group(1)) if cap else 1024 ** 2, methods))
+
+        def nginx(path):
+            for kind, pat, cap, methods in locs:
+                if kind == "=" and pat == path:
+                    return cap, methods
+            prefix = max((l for l in locs if l[0] in ("", "^~") and path.startswith(l[1])), key=lambda l: len(l[1]), default=None)
+            if not (prefix and prefix[0] == "^~"):
+                for kind, pat, cap, methods in locs:
+                    if kind in ("~", "~*") and re.search(pat, path, re.I if kind == "~*" else 0):
+                        return cap, methods
+            return prefix[2], prefix[3]
+
+        sample = {"side": "front", "name": "deu.traineddata", "part": "a/b"}
+        seen = {}
+
+        def walk(rs):
+            for r in rs:
+                yield from walk(r.original_router.routes) if hasattr(r, "original_router") else (r,)   # an included router
+        for r in walk(main.app.routes):
+            if not getattr(r, "path", "").startswith("/api/") or not getattr(r, "methods", None):
+                continue
+            path = re.sub(r"\{(\w+)(:\w+)?\}", lambda m: sample.get(m.group(1), "7"), r.path)
+            cap, methods = nginx(path)
+            g_methods, g_cap = https_guard.rule(path)
+            self.assertEqual(g_cap, cap, f"{r.path}: https_guard's most, as nginx.conf's")
+            self.assertEqual(set(g_methods) if g_methods else None, methods, f"{r.path}: the methods, as nginx.conf's")
+            self.assertTrue(methods is None or set(r.methods) <= methods, f"{r.path}: its own methods taken")
+            for m in r.methods:
+                seen[(m, r.path)] = cap
+        self.assertGreater(len(seen), 200, "every route, those of the included routers too")
+        files = {("PUT", "/api/profiles/{pid}/uploads/{upload_id}/files"): 4 * 1024 ** 3,
+                 ("PUT", "/api/profiles/{pid}/journal/photos"): 25 * 1024 ** 2,
+                 ("PUT", "/api/profiles/{pid}/insurance/{iid}/{side}"): 25 * 1024 ** 2,
+                 ("POST", "/api/profiles/{pid}/insurance/read"): 25 * 1024 ** 2,
+                 ("PUT", "/api/settings/install/ocr/languages/{name}"): 65 * 1024 ** 2}
+        for k, most in files.items():
+            self.assertEqual(seen.get(k), most, f"{k}: room for its file")
+        streamed = {k[1] for k, v in seen.items() if v > 64 * 1024}
+        self.assertEqual(streamed, {k[1] for k in files}, "the paths given more than 64k: those that take a file, no other")
+
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
         profile's name, a value typed in or a password."""

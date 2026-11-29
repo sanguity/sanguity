@@ -8,7 +8,7 @@ port clients reach directly.
                    (413: said by its Content-Length before anything is read, else as the body arrives). Under the URL
                    base as without it. The pages and their files take GET and HEAD only, nothing sent.
 
-tests/test_server_settings.py keeps it to nginx.conf's numbers."""
+tests/test_server_settings.py keeps it to nginx.conf's, route by route (test_b3)."""
 import re
 
 from . import config, server_settings
@@ -20,7 +20,7 @@ RULES = [
     (re.compile(r"^/api/profiles/\d+/calendar\.ics$"), GET, 1 * KB),
     (re.compile(r"^/api/share/view$"), ("POST",), 1 * KB),
     (re.compile(r"^/api/profiles/\d+/uploads/\d+/files$"), None, 4 * GB),
-    (re.compile(r"^/api/profiles/\d+/(journal/photos|insurance/\d+/(front|back))$"), None, 25 * MB),
+    (re.compile(r"^/api/profiles/\d+/(journal/photos|insurance/(\d+/(front|back)|read))$"), None, 25 * MB),
     (re.compile(r"^/api/settings/install/ocr/languages/[a-z_]{3,16}\.traineddata$"), ("PUT",), 65 * MB),
     (re.compile(r"^/api/"), None, 64 * KB),
     (re.compile(r"^/connect/return$"), GET, 0),
