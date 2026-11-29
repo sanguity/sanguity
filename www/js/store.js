@@ -49,7 +49,9 @@ function storeChanged(...parts) {
 /* draw() draws part of the page again; the control that had focus, if draw() replaced it, gives focus to its new self
    (the same id, or the same kind of control with the same name, shown), so a redraw doesn't drop it to the page; an ⓘ left
    open opens again (util.js aboutKeep); and what focus goes back to when the drawer closes is found again too */
-const focusKey = x => [x.tagName, x.type, x.id || x.getAttribute("aria-label") || (x.labels?.[0] || x).textContent.trim(), JSON.stringify(x.dataset)].join("\n");
+/* (its data-* but a change's on its way, util.js sendingFrom: a button sent from and drawn again mid-save is the same one, #1206) */
+const focusKey = x => { const {sending, mine, ...d} = x.dataset;
+  return [x.tagName, x.type, x.id || x.getAttribute("aria-label") || (x.labels?.[0] || x).textContent.trim(), JSON.stringify(d)].join("\n"); };
 /* the control in sight, clear of the bar at the top and what's over the bottom (html's scroll-padding): some of it, or
    all of it (whole) */
 function inSight(x, whole) {
