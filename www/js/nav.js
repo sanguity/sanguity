@@ -1,7 +1,7 @@
 /* Sanguity · the top bar on every signed-in page (after util.js, pwa.js and groups.js, before the page's own script).
 
    One row, the same on every page (#264): the brand (back to the records), the profile menu (its own page, "<name>'s profile",
-   #1166; Sources; switch profile; New profile), the records tabs as links (those that don't fit under More, #265), then two menus. Add:
+   #1166, and its Emergency card; Sources; switch profile; New profile), the records tabs as links (those that don't fit under More, #265), then two menus. Add:
    today's (a dose, a journal entry, a home reading) and records in (what's waiting for you, #283; upload, connect, type
    in, a Health Link). The person's own menu: Settings (#991: yours and, for admins, the server's, in
    one page; "backups late" beside it for an admin: nav.js asks the API itself, #200), Getting started (the first-run
@@ -217,10 +217,11 @@ const SgNav = (() => {
   prof.btn.classList.add("profile-btn");
   const radios = el("div", {role: "group", "aria-label": "Switch profile"}), rSep = sep();
   // (#1166, the owner's decision) its own page first, "<name>'s profile" (everything about it: About, Dashboard and
-  // labs, Sharing; Settings' This person and the Sharing page before), then Sources, the profiles to switch to, and
-  // New profile
+  // labs, Sharing; Settings' This person and the Sharing page before), its Emergency card one tap away (#1126: About's
+  // group there), then Sources, the profiles to switch to, and New profile
   const pageLink = link("sharing.html", "sharing", "Profile", {id: "sharingLink"});
-  const pLinks = [pageLink, link("sources.html", "sources", "Sources", {id: "sourcesLink"})];
+  const pLinks = [pageLink, link("sharing.html#emergency", "sharing/emergency", "Emergency card", {id: "emergencyLink", "aria-current": null}),
+    link("sources.html", "sources", "Sources", {id: "sourcesLink"})];
   const npSep = sep(), npLink = link("guide.html?new", "sharing/newProfile", "New profile", {id: "newProfileLink"});
   npSep.hidden = npLink.hidden = true;   // (until /api/me says this person may: sgMayNew)
   prof.list.append(...pLinks, rSep, radios, npSep, npLink);
@@ -271,7 +272,7 @@ const SgNav = (() => {
     radios.replaceChildren(...(known.length < 2 ? [] : [head("Switch profile"), ...known.map(x => el("button", {class: "menu-item", role: "menuitemradio",
       type: "button", tabindex: "-1", "data-pid": x.id}, icon("check"), x.name, el("span", {class: "menu-note", text: role(x)})))]));
     rSep.hidden = known.length < 2;
-    pageLink.lastChild.textContent = `${p.name}'s profile`;   // (#1166) its page, by its name
+    pageLink.lastChild.textContent = `${possessive(p.name)} profile`;   // (#1166) its page, by its name (util.js)
     mark();
     for (const a of header.querySelectorAll("a[href]")) carry(a, p.id);
     for (const m of [prof, add, user, more]) for (const a of m.list.querySelectorAll("a[href]")) carry(a, p.id);   // (a sheet's list is out of the bar, #269)

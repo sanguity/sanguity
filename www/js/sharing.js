@@ -221,11 +221,11 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
             const now = (await call(`profiles/${p.id}/members`)).find(x => x.user_id === m.user_id);
             const back = now && now.role === to;
             if (back) await call(`profiles/${p.id}/members`, "PUT", {username: m.username, role: from});
-            const text = back ? `Undone: ${m.username} is ${an(from)} again.` : `${m.username}'s role was changed since, so it's left as it is.`;
+            const text = back ? `Undone: ${m.username} is ${an(from)} again.` : `${possessive(m.username)} role was changed since, so it's left as it is.`;
             if (P?.id !== p.id) { toast(`${p.name}: ${text}`); return; }   // another profile shown now (#367)
             await again();
             sayIn($("#peopleMsg"), text);
-          }}); }, `${m.username}'s role`, `role-${m.user_id}`) : m.role),
+          }}); }, `${possessive(m.username)} role`, `role-${m.user_id}`) : m.role),
         el("td", {class: "acts"}, m.user_id === me ? el("button", {class: "btn small", type: "button", text: "Leave",
           onclick: async () => {
             // its only owner, as the server counts them (sureOfRole): why not, at once and in sight, not asked and then

@@ -77,11 +77,11 @@
       el("td", {text: o.username + (o.user_id === me ? " (you)" : "")}),
       el("td", {text: SAYS[o.details] + (o.labs ? ", with expected labs" : "") + (o.meds ? ", with medication reminders" : "")}),
       el("td", {text: when(o.last_fetched)}),
-      el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Turn off", "aria-label": `Turn off ${o.username}'s feed`,
+      el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Turn off", "aria-label": `Turn off ${possessive(o.username)} feed`,
         onclick: async () => {
-          if (!await ask({title: `Turn off ${o.username}'s calendar feed?`, message: "Their calendar app stops getting updates.",
+          if (!await ask({title: `Turn off ${possessive(o.username)} calendar feed?`, message: "Their calendar app stops getting updates.",
                           action: "Turn off feed", danger: true})) return;
-          try { await call(`profiles/${pid}/calendar/${o.id}`, "DELETE"); await load(); say(`${o.username}'s feed is off.`); }
+          try { await call(`profiles/${pid}/calendar/${o.id}`, "DELETE"); await load(); say(`${possessive(o.username)} feed is off.`); }
           catch (e) { say(e.message, true); }
         }})))));
   }

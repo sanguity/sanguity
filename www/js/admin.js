@@ -219,7 +219,7 @@ function userMenu(u) {
   const n = u.username;
   return rowMenu(`Manage ${n}`, [
     u.is_admin
-      ? {text: "Remove admin…", run: () => changeUser(u, {is_admin: false}, {title: `Remove ${n}'s admin role?`,
+      ? {text: "Remove admin…", run: () => changeUser(u, {is_admin: false}, {title: `Remove ${possessive(n)} admin role?`,
           message: "They keep their account and the profiles shared with them, but can't use Settings → Install any more.", action: "Remove admin"},
           `${n} isn't an admin any more.`)}
       : u.disabled ? false   // (#1078: enabled first; a disabled account can't sign in to be one)
@@ -231,7 +231,7 @@ function userMenu(u) {
     {text: "Reset password…", run: () => ME.sign_in_provider?.only   // (#1109: no password signs in; the server says so too)
       ? rowSay(u.id, `Passwords are off while Sign in with ${ME.sign_in_provider.label} only is on: ${n} signs in there. Link their identity ` +
           "from this menu, or turn OIDC only off first, under Accounts and sign-in, Sign-in provider.", true)
-      : changeUser(u, {reset_password: true}, {title: `Reset ${n}'s password?`, message: [
+      : changeUser(u, {reset_password: true}, {title: `Reset ${possessive(n)} password?`, message: [
       "Their password stops working at once, and they're signed out everywhere.",
       "You'll get a one-time password to give them; they choose a new one when they first sign in with it." +
       (u.two_factor ? " Their two-factor sign-in stays on." : "")], action: "Reset password", danger: true},

@@ -1070,6 +1070,9 @@ function aboutWire() {
   if (did) aboutWire.after?.();   // (sidebar.js: a lone card's ⓘ beside the h1)
 }
 aboutWire.later = new Set();
+/* a name made possessive, the one way everywhere (#1166): "Ben's", and a name ending in "s" with the apostrophe
+   alone, "My records'" */
+const possessive = name => /s$/i.test(String(name).trim()) ? `${String(name).trim()}'` : `${String(name).trim()}'s`;
 /* its id, from what it's about (#447): the same each time its part is drawn again, so focus on its button and its words
    left open are found again there (store.js keepFocus); a second of the same name on the page gets a number */
 function aboutId(title) {

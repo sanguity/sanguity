@@ -648,7 +648,7 @@ def start_app():
 
 
 USER_MENU = {"#logout", "#theme", "#settingsLink", "#guideLink"}   # (#991: Settings, Account, Display and Admin before)
-PROFILE_MENU = {"#sharingLink", "#sourcesLink", "#newProfileLink"}   # #264 (#1166: the profile's page, "<name>'s profile", first)
+PROFILE_MENU = {"#sharingLink", "#emergencyLink", "#sourcesLink", "#newProfileLink"}   # #264 (#1166: the profile's page, "<name>'s profile", first)
 
 
 def public_origins(value):
@@ -1472,9 +1472,9 @@ def profile_page_check(browser, base, cookies, check):
     finally:
         ctx.close()
     ok = "stopped" not in got and not errs
-    check("the profile's own page (#1166): the profile menu's first item, “My records's profile”, then Sources, the profiles to switch to and New "
-          "profile; it opens on About this person, titled “Profile: About this person”, its sidebar About, Dashboard and labs, and Sharing; "
-          "Settings keeps You and Install", ok and got["menu"] == ["My records's profile", "Sources", "|", "switch", "switch", "|", "New profile"]
+    check("the profile's own page (#1166): the profile menu's first item, “My records' profile”, then Sources, the profiles to switch to and New "
+          "profile, its Emergency card one tap away; it opens on About this person, titled “Profile: About this person”, its sidebar About, Dashboard and labs, and Sharing; "
+          "Settings keeps You and Install", ok and got["menu"] == ["My records' profile", "Emergency card", "Sources", "|", "switch", "switch", "|", "New profile"]
           and got["page"] == ["/sharing.html?profile=1", "about", "About this person", "Profile: About this person · Sanguity"]
           and got["parts"] == ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs",
                                "Dashboard", "Labs and ranges", "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]
@@ -4264,13 +4264,11 @@ def emergency_card_check(check, browser, base, cookies):
 
         # ---- the profile's page's Emergency card (#1166: its page from the profile menu, About's group there), and the
         # palette's: the editor, nothing on the card, the records suggesting
-        menu_click(page, "#sharingLink")
-        page.wait_for_selector("#setNav a[data-group=emergency]", timeout=20000)
-        page.click("#setNav a[data-group=emergency]")
+        menu_click(page, "#emergencyLink")
         page.wait_for_selector("#emergency[data-profile='1'] #ecEdit #ecSec-contacts", timeout=20000)
         sugs = js("[...document.querySelectorAll('#ecSec-contacts .ec-sugs li')].map(li => li.textContent)")
         empty = js("document.getElementById('ecPrint').innerText")
-        check("…the profile's page's Emergency card, from the profile menu, opens its editor: nothing on the card, About's contacts and the records suggested (#1126, #1162, #1166)",
+        check("…the profile menu's Emergency card opens its editor, About's group on the profile's page: nothing on the card, About's contacts and the records suggested (#1126, #1162, #1166)",
               "sharing.html" in page.url and page.url.endswith("#emergency") and "Nothing on the printed card yet." in empty
               and any("Dr Lee: 555-0199" in s for s in sugs) and js("document.querySelectorAll('.ec-sugs li').length") > 2
               and js("document.getElementById('ecQr').checked") is False, [page.url, empty[:300], sugs])
@@ -23877,7 +23875,7 @@ def main():
             page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
             menu = js("[...document.querySelectorAll('#profileMenuList [role=menuitem]')].map(x => x.textContent)")
             check("the profile menu has one item for the profile's own page, “<name>'s profile” (#1166; Sharing before), in place of Visit summary and Share links (#168, #264)",
-                  js("document.getElementById('sharingLink').getAttribute('href')") == f"sharing.html?profile={js('PROFILE.id')}" and f"{js('PROFILE.name')}'s profile" in menu
+                  js("document.getElementById('sharingLink').getAttribute('href')") == f"sharing.html?profile={js('PROFILE.id')}" and js("possessive(PROFILE.name)") + " profile" in menu
                   and "Visit summary" not in menu and "Share links" not in menu, menu)
             was_profile = js("localStorage.getItem('ht-profile')")   # the Sharing page remembers the profile picked, as Settings does
             page.goto(base + "/summary.html?profile=2")   # the second profile: results from several imports, Ferritin typed in
@@ -25460,7 +25458,7 @@ def main():
                 pages: [...document.querySelectorAll('#profileMenuList a[role=menuitem]')].map(a => a.textContent), one: document.querySelectorAll('#profile').length === 1
                   && !!document.querySelector('header.topbar #profilePick > select#profile[hidden]') && !document.querySelector('main #profile, main label.set-profile')})"""
             want_bar = {"brand": True, "tabs": ["Overview", "Body and activity", "Medications", "Timeline", "Labs", "Costs"], "menus": ["profileMenuBtn", "addMenuBtn", "userMenuBtn"],
-                        "profiles": both, "pages": ["My records's profile", "Sources", "New profile"], "one": True}   # (#1166: the profile's own page, by its name)
+                        "profiles": both, "pages": ["My records' profile", "Emergency card", "Sources", "New profile"], "one": True}   # (#1166: the profile's own page, by its name)
             bars = {}
             filled = "!!document.querySelector('#profileMenuList [data-pid]')"
             for path, ready in (("/", "typeof booted !== 'undefined' && booted"), ("/sources.html#portals", "!document.getElementById('intro').hidden"),
@@ -25483,9 +25481,11 @@ def main():
             pid = js("document.getElementById('profile').value")
             menu1166 = js("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility())
                 .map(x => x.matches('[role=separator]') ? '|' : x.matches('a') ? x.textContent + ' ' + x.getAttribute('href') : x.childNodes[1].textContent)""")
-            check("…the profile menu (#1166, the owner's decision): the profile's own page, “<name>'s profile”, then Sources, each for the profile "
-                  "shown; then the profiles to switch to; then New profile (Settings is yours alone, from your menu)",
-                  menu1166 == [f"My records's profile sharing.html?profile={pid}", f"Sources sources.html?profile={pid}", "|", "My records", "Second person", "|",
+            check("…the profile menu (#1166, the owner's decision): the profile's own page, “<name>'s profile” (a name ending in s with the apostrophe "
+                  "alone), its Emergency card (#1126), then Sources, each for the profile shown; then the profiles to switch to; then New profile "
+                  "(Settings is yours alone, from your menu)",
+                  menu1166 == [f"My records' profile sharing.html?profile={pid}", f"Emergency card sharing.html?profile={pid}#emergency",
+                               f"Sources sources.html?profile={pid}", "|", "My records", "Second person", "|",
                                "New profile guide.html?new"], menu1166)
             page.keyboard.press("Escape")
             # a tab link from another page opens that tab (#264), on the profile shown there
@@ -26408,7 +26408,7 @@ def main():
                 sdb.execute("DELETE FROM activity WHERE actor IN ('own991', 'edit991', 'once991')")   # (their sign-ins)
             share1166 = {"admin": ["People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"],
                          "editor": ["People", "Calendar feed", "Visit summary", "Export everything"], "viewer": ["People", "Calendar feed", "Visit summary"]}
-            want991 = {r: {"profile": ["My records's profile", "Sources", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1166: the profile's own page)
+            want991 = {r: {"profile": ["My records' profile", "Emergency card", "Sources", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1166: the profile's own page)
                            "gone": [], "focus": ["Sign-in and security"] * 2,
                            "parts": {"This person": [],   # (#1166: the profile's page's)
                                      "You": ["Sign-in and security", "This device", "Display"],
@@ -26418,7 +26418,7 @@ def main():
                            "profile parts": {"About": ["About this person", "Insurance cards", "Emergency card", "Milestones"] + (["Rename or delete"] if r in ("admin", "owner") else []),
                                              "Dashboard and labs": ["Dashboard", "Labs and ranges"], "Sharing": share1166.get(r, share1166["admin"])}}
                        for r in ("admin", "owner", "editor", "viewer")}
-            check("one Settings page (#991): for an admin, an owner, an editor and a viewer, the profile menu has the profile's own page (#1166), Sources and New profile, your "
+            check("one Settings page (#991): for an admin, an owner, an editor and a viewer, the profile menu has the profile's own page (#1166), its Emergency card, Sources and New profile, your "
                   "menu Settings, Getting started, the theme and Log out (no Account, Display, Admin, About this person or Edit tabs…); Settings "
                   "from the records page opens You with focus on its heading; the sidebar a list per part, named You and Install, "
                   "Install the admin's alone, and Install's routes refused the others (403); the profile's page a list per part, About (Rename or "
@@ -33786,7 +33786,7 @@ def main():
                     ph.keyboard.press("ArrowDown")
                 ph.keyboard.press("Escape")
             check("offline (#385): the profile menu's and your menu's links, reached with the arrow keys, give the reason as their tooltip and description",
-                  {"My records's profile", "Sources", "Settings", "Getting started"} <= {m[0].replace("backups late", "").strip() for m in menu385}   # (#1166: the profile's own page)   # (#991: About this person, Account and Display in Settings)
+                  {"My records' profile", "Sources", "Settings", "Getting started"} <= {m[0].replace("backups late", "").strip() for m in menu385}   # (#1166: the profile's own page)   # (#991: About this person, Account and Display in Settings)
                   and all(m[1] == "Needs the server: you're offline" and m[2] and m[2][1] == "Needs the server: you're offline" for m in menu385)
                   and ph.evaluate("[...document.querySelectorAll('#profileMenuList [role=menuitemradio]')].every(b => b.getAttribute('aria-disabled') === 'true')"), menu385)
             ph.evaluate("document.querySelector('#settingsLink').click()")
