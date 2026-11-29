@@ -14,7 +14,8 @@
   and medications kept first, what's left out said; made by www/js/qr.js, it reads back (tests/test_qr.py's reader)
   to that text, and the PDF draws it.
 - The PDF, full page and wallet card, on Letter and A4, its information dictionary the title alone; a full page too
-  long goes on to a second, never cut; the wallet card says "and N more".
+  long goes on to a second, never cut; the wallet card says "and N more"; a heading stays with its first line and a
+  line stays whole at a fold or a page's end (#1174).
 - Stored sealed per profile, in the export's settings; owners and editors change it, viewers make its files, strangers
   can't, and each file made or save is logged without what's on it.
 Fictional data only.
@@ -138,6 +139,68 @@ class Rules(unittest.TestCase):
             with self.assertRaises(ValueError, msg=says) as err:
                 ecard.check(bad)
             self.assertIn(says, str(err.exception))
+
+    @staticmethod
+    def _drawn(pdf):
+        """[(page, x, y, size, bold, text)] of each text the PDF draws, in order (pdfdoc's own operators)"""
+        out = []
+        for n, m in enumerate(re.findall(rb"stream\n(.*?)\nendstream", pdf, re.S)):
+            for f, size, x, y, t in re.findall(rb"BT /(F[12]) ([\d.]+) Tf [\d. ]+ rg ([\d.-]+) ([\d.-]+) Td \((.*?)\) Tj ET", zlib.decompress(m)):
+                out.append((n, float(x), float(y), float(size), f == b"F2", t.decode("cp1252")))
+        return out
+
+    def test_headings_and_lines_kept_together_at_a_fold(self):   # #1174
+        """Cards whose sections land at each place by a wallet card's folds and a full page's end (every count of lines
+        before them, so some exactly at one), Letter and A4: no heading ends a panel or a page apart from its first
+        line, no line is parted across one, and "and N more" counts what moved out."""
+        heads = [h.upper() for h in ecard.HEADING.values()]
+        words = "Fictional words that go on long enough to wrap onto a second row of the card"
+        first = re.compile(r"^x\d+y\d+ ")
+
+        def card(lead, n_lead, rest):
+            parts = [{"id": i, "heading": ecard.HEADING[i], "print": True, "lock": False, "nouns": list(emergency.NOUNS[i]),
+                      "lines": [f"x{k}y{n} " + (words if (n + k) % 3 == 0 else "short") for n in range(rest)]}
+                     for k, i in enumerate(ecard.IDS)]
+            parts[0]["lines"] = [f"x0y{n} " + "w " * lead for n in range(n_lead)]
+            return {"name": "Robin Quinn Example", "profile": "Robin", "saved": "", "updated": "Card not saved yet", "parts": parts,
+                    "qr": {"on": False, "lock": False, "text": "", "left": [], "most": 800}}
+
+        seen = 0
+        for paper in ("letter", "a4"):
+            H = emergency.PAPER[paper][1]
+            for form, qr in (("wallet", None), ("wallet", ["1" * 21] * 21), ("page", None)):
+                cases = ([(lead, n, 1) for lead in (0, 40) for n in range(1, 16)] if form == "wallet"
+                         else [(0, n, rest) for rest in (3, 6) for n in range(1, 41)])
+                for lead, n_lead, rest in cases:
+                    v = card(lead, n_lead, rest)
+                    v["qr"]["on"] = bool(qr)
+                    drawn = self._drawn(emergency.render_pdf(v, paper, form, qr))
+                    if form == "wallet":
+                        top = H - emergency.MARGIN - 20
+                        col = [r for r in drawn if r[1] in (emergency.MARGIN + 4, emergency.MARGIN + 12)]   # (the column: 8 in, less 4)
+                        where = lambda r: int((top - r[2]) // emergency.WALLET_H)   # noqa: E731  (its panel)
+                    else:
+                        col = [r for r in drawn if r[3] <= 13 and not r[5].startswith("EMERGENCY CARD")]
+                        where = lambda r: r[0]   # noqa: E731  (its page)
+                    with self.subTest(paper=paper, form=form, qr=bool(qr), lead=lead, n_lead=n_lead, rest=rest):
+                        shown, more, k = [0] * len(heads), [0] * len(heads), -1
+                        for a, b in zip(col, col[1:] + [None]):
+                            if a[4] and a[5] in heads:
+                                seen, k = seen + 1, heads.index(a[5])
+                                self.assertTrue(b and where(a) == where(b), f"{a[5]} apart from its first line: {a} then {b}")
+                            elif first.match(a[5]):
+                                shown[k] += a[5].startswith(f"x{k}y")
+                            elif a[5].startswith("and "):
+                                more[k] = int(re.match(r"and (\d+) more", a[5]).group(1))
+                            if b and not first.match(b[5]) and b[5] not in heads and not b[5].startswith("and "):
+                                self.assertEqual(where(a), where(b), f"a line parted: {a[5]!r} / {b[5]!r}")
+                        for p, s, m in zip(v["parts"], shown, more):
+                            self.assertEqual(s + m, len(p["lines"]), f"{p['heading']}: drawn and \"and N more\" count every line")
+                        said = re.search(r"(\d+) lines? didn't fit", " ".join(r[5] for r in drawn))
+                        self.assertEqual(int(said.group(1)) if said else 0, sum(more))
+                        if form == "page":
+                            self.assertEqual(sum(more), 0, "the full page has everything")
+        self.assertGreater(seen, 500)
 
     def test_qr_text(self):
         card = ecard.empty()
