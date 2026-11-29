@@ -17025,6 +17025,23 @@ def main():
                   and all(same279("Hemoglobin", g) for _, g in two438["grid"]) and two438["cellRows"] == 2, two438)
             check("…and in its table", sorted(n for n, _ in two438["table"]) == ["Hemoglobin (g/dL)", "Hemoglobin (mmol/L)"]
                   and {g for _, g in two438["table"]} == {hb}, two438)
+            # a lab with only one result (#1033): listed, as Latest lists it (the list took labs of two or more), and
+            # charted as its one point
+            js("""(() => {
+              const h = SERIES.find(s => !s.watch && s.name === 'Hemoglobin'), p = h.pts.at(-1);
+              SERIES.push({...h, name: 'Zinc', unit: 'ug/dL', loinc: undefined, key: 'x:zinc1033', n: 1, txt: [],
+                           pts: [Object.assign([p[0], 88, null, null, '', '88'], {ts: p.ts})]});
+              state.sel.add('Zinc'); renderSeriesList(); renderCharts(); })()""")
+            settle(300)
+            one1033 = js("""(() => {
+              const row = document.querySelector('#seriesRows input[data-lab=Zinc]'), card = document.querySelector('#charts .chart[data-lab=Zinc]');
+              const ones = SERIES.filter(s => !s.watch && s.n === 1).map(s => s.name), listed = new Set([...document.querySelectorAll('#seriesRows input[data-lab]')].map(i => i.dataset.lab));
+              return {row: !!row, tip: row?.dataset.tip.split('\\n')[0], ones: ones.filter(n => !listed.has(n)),
+                      dots: card ? card.querySelectorAll('svg circle.pt, svg .abn').length : null, lines: card ? card.querySelectorAll('svg path.line').length : null}; })()""")
+            js("() => { SERIES.splice(SERIES.findIndex(s => s.name === 'Zinc'), 1); state.sel.delete('Zinc'); renderSeriesList(); renderCharts(); }")
+            check("Labs (#1033): a lab with one result is in the list (every one Latest lists), \"1 result\", and charts as one point",
+                  one1033["row"] and one1033["tip"].endswith("· 1 result") and one1033["ones"] == []
+                  and one1033["dots"] == 1 and one1033["lines"] == 0, one1033)
             page.click("#hmHd .view-seg button:text-is('Grid')")
             check("…on the heatmap, the header has only the switch: Show on charts, the Legend and the ⓘ are the charts'",
                   js("[...document.querySelectorAll('#view-labs .chart-only')].every(x => !x.checkVisibility()) && document.querySelector('#view-labs .labs-head .range-note').checkVisibility()"))

@@ -4131,6 +4131,9 @@ Everything on `main` so far; it becomes the first tagged release.
 - **Same result works when two imports give a series one key** (#810): two copies of a result whose imports named
   its series alike (both by LOINC, or neither with a code and the same name) had one point key, so Same result and
   Not the same failed with a server error. A pair with one key is now stored with each copy's import too.
+- **Labs' list has every lab, one result or more** (#1033): a lab with only one result was left out of the list, so
+  a Ferritin shown in the Overview's key labs and in Latest couldn't be picked to chart. It's listed now ("1 result")
+  and charts as its one point.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 
