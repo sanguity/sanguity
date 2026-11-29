@@ -138,7 +138,7 @@ const SG_PAGES = {
        ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed data kept days restore replaced"],
        ["Notifications", "gen-notify", "notification server ntfy topic push access token test send timeout wait"],   // (#1130)
        // ("ones", so "one" is found but "one-time password" stays Accounts', #502)
-       ["Uploads and Health Links", "gen-uploads", "upload limits file size files ones most unpacked zip ratio journal photo health links what one link brings each request wait timeout"],
+       ["Uploads and Health Links", "gen-uploads", "upload limits file size files ones most unpacked zip ratio journal photo health links what one link brings each request wait server timeout"],
        ["Text recognition", "gen-ocr", "ocr tesseract scanned documents scans searchable search text languages language file traineddata import download tessdata timeout wait"],   // (#1129)
        ["Demo profile", "gen-demo", "demo sample example fictional made-up look around try add remove demo"]]},   // (#1101)
     // (#1119, the owner's decision) Accounts and sign-in: People, then Sign-in rules and Sign-in provider (General's
@@ -170,7 +170,7 @@ const SG_PAGES = {
      finds: [["On or off", "cs-switch", "experimental connected sources portals health plans fhir epic mychart sync find your provider turn on off"],   // (#1096)
        ["Connected-source apps", "admin", "set up a source client portal app test connection change remove delete waiting for review done id secret issuer vendor epic mychart oracle cerner " +
         "new return address redirect uri sandbox use add another notes name people see fhir base how signs scopes ask"],   // (#506: a source's buttons; #510: its form's; #515: delete; #519: its return address)
-       ["Sync defaults", "sec-sync", "attachments time between pulls records one pull fetches attachment wait vendor timeout"],
+       ["Sync defaults", "sec-sync", "attachments time between pulls connection connections records one pull fetches attachment at most wait connected vendor timeout"],
        ["Provider directory", "directory", "providers epic oracle cerner hospitals lists add the update now download keep them up to date weekly wait timeout"]]},
     {id: "outside", title: "Outside connections", icon: "globe", part: "Install", admin: true, has: ["outside"], place: "admin", words: "network internet block host proxy socks test reachability switch no outside connections log history clear " +
        "save username password reached without kind filter"},   // (#1167: the proxy's fields, and what bypasses it)
