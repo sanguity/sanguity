@@ -25,7 +25,7 @@ Health's lists, for itself only.
 
 ### From the page (#992)
 
-**Settings → Install → Provider directory** (admins) shows each list: loaded, with its count of providers and when it
+**Settings → Install → Connected sources → Provider directory** (admins) shows each list: loaded, with its count of providers and when it
 was read, or what it would add, and its terms. **Add the lists** (once they're loaded, **Update now**) first names the
 hosts the server will contact, `open.epic.com` and `raw.githubusercontent.com` (GitHub), and their terms; then the
 server downloads both lists itself, in the background, showing and saying its progress and the outcome. The next

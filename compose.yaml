@@ -56,7 +56,7 @@ services:
       RECEIVER_PORT: ${RECEIVER_PORT:-}   # the receiver's published port (below), for the phone upload address; empty: 8731
       TZ: ${TZ:-UTC}   # the containers' clock
       SANGUITY_SAVED_SETTINGS: ${SANGUITY_SAVED_SETTINGS:-}   # off: the values saved in the app left out (#1006)
-      SANGUITY_DEPLOYMENT: compose   # how it's deployed, named on Settings → General → About (#1004)
+      SANGUITY_DEPLOYMENT: compose   # how it's deployed, named on Settings → Install → About (#1004)
     # no ports: only nginx (web) reaches it, over the compose network
     read_only: true
     tmpfs:
@@ -64,7 +64,7 @@ services:
     volumes:
       - ./server:/app/server:ro
       - ./lab-aliases.json:/app/lab-aliases.json:ro   # lab names for the importers (server/importers/common.py)
-      - ./condition-presets.json:/app/condition-presets.json:ro   # Settings → Dashboard's presets by condition (server/presets.py, #186)
+      - ./condition-presets.json:/app/condition-presets.json:ro   # Profile → Dashboard's presets by condition (server/presets.py, #186)
       - ./demo/generate.py:/app/demo/generate.py:ro   # Add a demo profile (server/demo.py, #1101)
       - ./auth:/run/secrets/sanguity:ro   # data_key: the encryption key, kept apart from the data and its backups
       - ${DATA_DIR:-./data}:/data

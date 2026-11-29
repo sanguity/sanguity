@@ -67,6 +67,7 @@ python tests/test_condition_presets.py # dashboard presets by condition: the def
 python tests/test_lab_test_pages.py    # "What is this test?" links: the table's addresses and hosts, coverage, the route (#163)
 python tests/test_backups.py           # backups in Admin: schedule, pruning, late warning, restore check
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
+python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
 python tests/test_anonymise.py         # tools/anonymise.py: every fixture's copy imports the same, nothing of it left
 python tests/test_css_tokens.py        # no new raw colours, px font sizes, radii, shadows or script styles (#252)
@@ -118,7 +119,7 @@ change. In short (the guide has the details):
 
 ### Adding a condition to the dashboard presets
 
-Settings → Dashboard → "Start from a condition" reads [`condition-presets.json`](condition-presets.json): for each
+Profile → Dashboard → Overview tiles' "Start from a condition" reads [`condition-presets.json`](condition-presets.json): for each
 condition, the labs commonly followed for it by LOINC code, most important first, the readings taken at home that go
 with it, and the published guideline that says so. To add one ([docs/condition-presets.md](docs/condition-presets.md)
 has the details):

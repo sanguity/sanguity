@@ -209,7 +209,7 @@ ROUTES = {
     ("POST", "/api/settings/install/{key}/effects"): (ADMIN, None), ("GET", "/api/settings/host"): (ADMIN, None),   # General → Host (#1000)
     ("GET", "/api/settings/phone"): (ADMIN, None),   # General → Phone receiver (#1003)
     ("GET", "/api/settings/install/backups-logging"): (ADMIN, None),   # General → Backups and logging (#1002)
-    ("GET", "/api/settings/install/about"): (ADMIN, None),   # General → About (#1004)
+    ("GET", "/api/settings/install/about"): (ADMIN, None),   # Install → About (#1004)
     ("GET", "/api/settings/install/demo"): (ADMIN, None), ("POST", "/api/settings/install/demo"): (ADMIN, None),   # General → Demo profile (#1101)
     ("DELETE", "/api/settings/install/demo"): (ADMIN, None),
     ("GET", "/api/settings/install/restart"): (ADMIN, None), ("PUT", "/api/settings/install/restart/values"): (ADMIN, None),   # the settings that need a restart (#1121, #1173)

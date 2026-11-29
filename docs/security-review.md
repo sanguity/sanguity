@@ -155,9 +155,9 @@ Decided by the owner in #78, and for 3.3.2 in #76:
 |---|---|---|
 | 2.1.1 | Accepted as is: 15 characters, or 8 with a second factor | NIST SP 800-63B's rule. A short password must be replaced if the second factor is removed. |
 | 6.4.2 | Accepted; the README documents keeping the key in a secret store | A vault or HSM is unusual on a home server. `SANGUITY_KEY_FILE` can name a Docker/Podman secret or a systemd credential, since those are files too. |
-| 3.3.2 | Changed (#76): 12 hours without a second factor; 30 days with one, and no idle limit, accepted | On a shared household tablet, signing in again every 12 hours or after 30 idle minutes would be constant friction. A second factor stops a stolen password, so long sessions are kept for accounts that have one; password-only accounts get the 12 hours ASVS asks for. All three limits can be changed in `.env`. |
+| 3.3.2 | Changed (#76): 12 hours without a second factor; 30 days with one, and no idle limit, accepted | On a shared household tablet, signing in again every 12 hours or after 30 idle minutes would be constant friction. A second factor stops a stolen password, so long sessions are kept for accounts that have one; password-only accounts get the 12 hours ASVS asks for. All three limits can be changed in Settings → Install → Accounts and sign-in → Sign-in rules. |
 | 8.1.4 | Changed: admins see bursts of failed sign-ins | `alerts.py`, `/api/security/notice`, shown over Settings → Install. Per-endpoint rate limits for signed-in requests stay out of scope. |
-| 9.1.1, 9.2.1–9.2.2, 14.4.5 | Accepted: HTTPS is the proxy's; plus a plain-HTTP warning and proxy guidance | The pages warn when opened over plain HTTP from outside the home network or a tailnet; the README covers `COOKIE_SECURE=1` and HSTS at the proxy. Built-in HTTPS (#1159) sends HSTS when its opt-in setting is on (#1177). nginx to the app stays on the compose network. |
+| 9.1.1, 9.2.1–9.2.2, 14.4.5 | Accepted: HTTPS is the proxy's; plus a plain-HTTP warning and proxy guidance | The pages warn when opened over plain HTTP from outside the home network or a tailnet; the README covers the Secure sign-in cookie and HSTS at the proxy. Built-in HTTPS (#1159) sends HSTS when its opt-in setting is on (#1177). nginx to the app stays on the compose network. |
 
 Found in #203, each low, and accepted for the reason given:
 
@@ -563,7 +563,7 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 
 ### The provider directory (#93)
 - A bundled file searched on the server; no outside lookups, logos shown only as `data:` images.
-- Epic's and Oracle Health's lists (#992): downloaded by the server only when an admin asks (Settings → Install →
+- Epic's and Oracle Health's lists (#992): downloaded by the server only when an admin asks (Settings → Install → Connected sources →
   Provider directory) or weekly once an admin turns that on (off by default), under a permit for their two hosts
   alone (`outside.for_directory`), each contact in outside_contacts and the install log; at most 512 MB each, read by
   `server/directory/build.py` in a child process (`python -I -B`), the new copy replacing the old in one step. A

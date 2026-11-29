@@ -4168,7 +4168,8 @@ Everything on `main` so far; it becomes the first tagged release.
   connections), marked "Applies after a restart". Saving one asks "Saved. <setting> applies after a restart. Restart
   now?" (Restart now, Later), and while changes wait one bar over Install says which, with Restart now, until the
   server has restarted. New values are still tried, then kept once healthy. `#gen-restart` and the palette's words
-  find each setting in its new place.
+  find each setting in its new place. The README, docs and deploy templates name each place as it is now (and no
+  longer say to set in `.env` what's set in the app); a test fails when one names a place that doesn't exist.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

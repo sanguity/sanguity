@@ -129,7 +129,7 @@ Switching the **profile** in the top bar switches it on every page.
 
 ## Install (Docker)
 
-There are two ways to run it, with the same folders, ports and settings (`.env`):
+There are two ways to run it, with the same folders and ports (`.env`; every other setting is changed in the app):
 
 - **From a release** (`compose.release.yaml`): every service runs the published image,
   `ghcr.io/sanguity/sanguity`, built for x86-64, 64-bit ARM and 32-bit ARM. Nothing to build and no git
@@ -203,7 +203,7 @@ and aren't read from the file after that (see `corrections.example.json`).
 | `docker compose run --rm setup rebuild` | Rebuild the data after adding or updating exports |
 | `docker compose exec app python -m server.manage reset-password NAME` | One-time password for a locked-out account |
 | `docker compose exec app python -m server.manage list` | Accounts, profiles and who has which role |
-| `docker compose exec app python -m server.manage remove-user NAME --hand-to OTHER` | Delete an account for good (also under **Settings → Install → Accounts**); profiles only it owned go to OTHER |
+| `docker compose exec app python -m server.manage remove-user NAME --hand-to OTHER` | Delete an account for good (also under **Settings → Install → Accounts and sign-in**); profiles only it owned go to OTHER |
 | `docker compose exec app python -m server.manage disable-2fa NAME` | Turn off two-factor sign-in for someone who lost their phone and recovery codes |
 | `git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d` | Update a checkout install, and the images it runs on |
 
@@ -213,10 +213,11 @@ Sanguity is configured the way Sonarr and Radarr are (#1158): **every server set
 **Settings → Install**, and kept in the data folder (the database, and `server-settings.json` for those that need a
 restart). That's the public addresses, the phone upload address, sign-in lengths and idle sign-out, the shortest
 passwords and the other sign-in limits, the Secure sign-in cookie, how long the activity log keeps entries, connected
-sources, the upload, connected-source and Health Link limits, the password checks at once, the trusted proxies, and
-the phone receiver's time zone and days, and how long it waits for other servers (Needs a restart → Timeouts: a
-connected source's vendor, a Health Link's server, the sign-in provider, the notification server, the provider
-directory's lists and text-recognition downloads). Each one's value is the one saved in the app, else its default.
+sources, the upload, connected-source and Health Link limits, the password checks at once, the trusted proxies, the
+URL base, built-in HTTPS, the log level, the outbound proxy, the phone receiver's time zone and days, and how long it
+waits for other servers (each with its feature: a connected source's vendor, a Health Link's server, the sign-in
+provider, the notification server, the provider directory's lists and text-recognition downloads). Each one's value
+is the one saved in the app, else its default.
 
 `.env` (and the templates' variables) holds only what the container itself needs: the user and group IDs (`PUID`,
 `PGID`), the folders, the published ports (`WEB_PORT`, `RECEIVER_PORT`), the containers' clock (`TZ`) and, for a
@@ -238,8 +239,8 @@ or rotates secrets in a secret manager would. While one is set it wins and the a
 the environment**; each may instead be `NAME_FILE`, the path of a file holding it (a Docker secret), read at each use.
 Take it out and the app's own value is used again. See `.env.example`.
 
-**A URL base, built-in HTTPS and an outbound proxy** (#1159; Needs a restart, and Outside connections for the
-proxy) are tried at the next start and kept once the server runs healthy with them. With a URL base (Sanguity at
+**A URL base, built-in HTTPS and an outbound proxy** (#1159; Settings → Install → General → Host, and Outside
+connections for the proxy) are tried at the next start and kept once the server runs healthy with them. With a URL base (Sanguity at
 `https://example.com/sanguity`), what your reverse proxy forwards depends on the install (#1178): to the released image
 (`compose.release.yaml`, TrueNAS, Unraid, CasaOS), whose nginx serves under the base, forward the path as it is, or
 with the base taken off (a proxy that does sends `X-Forwarded-For` or `X-Forwarded-Prefix`, and most do); to a
@@ -278,15 +279,22 @@ taken out again. Sign in, put the setting right in the app, then take the line o
 `SHL_TIMEOUT`) limits, the password checks at once (`HASH_PARALLEL`), the trusted proxies (`FORWARDED_ALLOW_IPS`:
 addresses or networks, or `*`; `*` by default under Sanguity's templates, where only nginx can reach the app, else
 `127.0.0.1`), the phone receiver's time zone (`TZ`) and unclaimed data's days (`SLOT_GRACE_DAYS`),
-and how long what a restore replaced is kept (`RESTORE_KEEP_DAYS`). Ports and the bind address stay Docker's. An admin
-changes them on Settings → Install → General → Needs a restart: each is checked against its bounds, saved to
-`server-settings.json` in the data folder (readable only by the app's user), and shown as **Restart needed** until
-**Restart now** (the same confirmation as any server setting; logged) stops the app, which Docker's restart policy
-(`unless-stopped`, in every template) starts again. The receiver restarts itself when its own change.
+and how long what a restore replaced is kept (`RESTORE_KEEP_DAYS`), with the URL base, built-in HTTPS, the log level
+(`LOG_LEVEL`) and the outbound proxy. Ports and the bind address stay Docker's. An admin changes each where it belongs
+on Settings → Install (#1173): the upload and Health Link limits under General → Uploads and Health Links, the trusted
+proxies, URL base and built-in HTTPS under General → Host, the receiver's under General → Phone receiver, the password
+checks at once under Accounts and sign-in → Sign-in rules, the log level under Logs and activity → Logging, what a
+restore replaced under Backups, connected sources' under Connected sources → Sync defaults, and each wait for another
+server with its feature. Each row says **Applies after a restart**. Each is checked against its bounds and saved to
+`server-settings.json` in the data folder (readable only by the app's user); saving asks whether to **Restart now** or
+**Later**, and while changes wait a bar over Install says which, with **Restart now** (the same confirmation as any
+server setting; logged), which stops the app; Docker's restart policy (`unless-stopped`, in every template) starts it
+again. The receiver restarts itself when its own settings change.
 
 A new value never leaves the server unable to start: it's tried at the next start and kept once the server has
 been up and serving for 30 seconds. If the server stops before that, or isn't healthy within 3 minutes (then it
-stops itself), the next start goes back to the last values that worked, drops the new ones, and General says why.
+stops itself), the next start goes back to the last values that worked, drops the new ones, and the bar over Install
+says why.
 `docker compose exec app python -m server.manage config show` lists them too (with the value after a restart), and
 `config reset NAME` (or `--all`) puts the default back for the next start: then `docker compose restart app`.
 
@@ -467,7 +475,8 @@ deleted. A zip is unpacked on the server, never in the browser; zips inside it s
 the background: its format is detected, a preview shows what's new and what's already in the profile, and nothing
 is saved until you confirm.
 
-Limits, in `.env`: `UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload
+Limits, under **Settings → Install → General → Uploads and Health Links** (each applies after a restart):
+`UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload
 altogether, after unpacking; 16384) and `UPLOAD_MAX_FILES` (20000). nginx lets a file through up to 4 GB; to go
 higher, raise `client_max_body_size` in `nginx.conf` too. Refused: paths that are absolute or go up a folder
 (`..`), and zips holding links, such paths, more files or bytes than the limits, or a file that unpacks to more
@@ -484,7 +493,7 @@ anything is decrypted.
 
 **Experimental, not recommended yet, and off by default** (#1096): registering an app with each vendor and copying its
 IDs back is a lot to ask for now, so uploads and the phone are the ways in. An admin turns connected sources on under
-**Settings → Install → Connected sources (experimental)** (or with `CONNECTED_SOURCES=1` in `.env`); off, none of this
+**Settings → Install → Connected sources (experimental)**; off, none of this
 section is shown (Sources' portals, Find your provider, the rest of that Settings group: Set up a source and the Provider directory), nothing
 syncs and nobody is contacted for it, and connections made before and what they brought are kept, syncing again once
 it's on. An install upgraded with a source set up or a connection keeps it on.
@@ -494,7 +503,7 @@ first) under **Sources → Portals and health plans**. Each install registers it
 with each vendor ([why](docs/connected-sources-oauth.md)), so an admin sets each source up once, under **Settings → Install →
 Connected sources → Set up a source**:
 
-1. Set the public address (**Settings → Install → General → Host**, or `PUBLIC_ORIGINS` in `.env`) to the address you
+1. Set the public address (**Settings → Install → General → Host**) to the address you
    open Sanguity at; the return address is that plus
    `/connect/return`. The setup screen shows it, and warns when it's plain HTTP or only on your own network, which
    vendors are unlikely to accept in production.
@@ -514,8 +523,8 @@ Then owners and editors connect a profile by signing in at the vendor. The first
 records in place by their source key, and each pull is an import you can undo from the history. When the vendor ends
 access, the page asks you to sign in again; "vendor unavailable" is retried with backoff instead. Disconnecting
 revokes the token where the vendor supports it, deletes the stored tokens and key, and keeps or removes the records,
-as you choose. The count of connections per source is shown to admins and never sent anywhere. Other settings in
-`.env`: `SYNC_MAX_RESOURCES` (20000 per pull), `SYNC_MAX_ATTACHMENT_MB` (50, the most any attachment can be),
+as you choose. The count of connections per source is shown to admins and never sent anywhere. Other settings, under
+**Settings → Install → Connected sources → Sync defaults** (each applies after a restart): `SYNC_MAX_RESOURCES` (20000 per pull), `SYNC_MAX_ATTACHMENT_MB` (50, the most any attachment can be),
 `CONNECT_TIMEOUT` (30 seconds).
 
 When connecting, you choose what to pull: lab results, vital signs, visits and stays, appointments, problems,
@@ -580,7 +589,7 @@ directory of FHIR endpoints by name, location, city or state, and says whether i
 this server connects from there; otherwise an admin is taken to **Settings → Install → Connected sources** with its FHIR base
 filled in (each vendor's setup steps are there, in one place), and everyone else is told what to ask their admin
 for. Epic's and Oracle Health's lists can't be shipped with Sanguity, so each server reads its own copy: an admin
-presses **Add the lists** in **Settings → Install → Provider directory**, which names the two hosts it contacts first,
+presses **Add the lists** in **Settings → Install → Connected sources → Provider directory**, which names the two hosts it contacts first,
 and the server downloads them in the background (about 100 MB; the copy it keeps is about 1 MB). The next search uses
 them. **Keep them up to date** reads them again weekly; it's off until an admin turns it on, and a failed update keeps
 the lists the server has. A server that can't reach those hosts can build the same copy on the host with
@@ -649,8 +658,7 @@ port), `localhost`, a name without a dot, names ending `.local`, `.lan`, `.home`
 public addresses' names. Any other name is refused with "This address isn't one of this server's" and logged
 (`host.refused`): a home-network name on a domain of your own (split DNS, `nas.example.com`) and a Tailscale
 `*.ts.net` name included. To open Sanguity at one, add its address, as you type it in the browser
-(`https://nas.example.com:8443`), to the public addresses: **Settings → Install → General → Host**, or
-`PUBLIC_ORIGINS` in `.env`. A reverse proxy that sends on another name than the browser's must have that name listed
+(`https://nas.example.com:8443`), to the public addresses: **Settings → Install → General → Host**. A reverse proxy that sends on another name than the browser's must have that name listed
 too. With none set, every name works, as before.
 
 ## Privacy and security
@@ -669,10 +677,15 @@ too. With none set, every name works, as before.
   admin sets up a sign-in provider ([Sign in with OIDC](#sign-in-with-oidc)), that provider, as someone signs in with it
   or an admin tests it; once an admin sets a notification server ([Notifications](#notifications)), that server,
   for the notifications people turn on; and, once an admin turns on downloading text recognition languages,
-  raw.githubusercontent.com for a language file an admin asks for there (#1129). **Settings → Install →
+  raw.githubusercontent.com for a language file an admin asks for there (#1129); and, once an admin turns on **Check
+  for new versions** (Settings → Install → General → This server; off by default), api.github.com once a day for
+  Sanguity's latest release, with nothing about the server or anyone on it sent. **Settings → Install →
   [Outside connections](www/settings.html)** (`settings.html#outside` on your install, for admins) lists every host the install
   may contact, grouped by purpose, with the scopes asked for and granted and when each was last contacted, for
-  the whole install. Every outbound request goes through one gateway
+  the whole install. There an admin turns each kind of outside contact off with its switch, or every one at once
+  with **No outside connections at all** (then every feature that would contact a host says why it doesn't); blocks
+  a host; checks one with **Test** (it looks up the name, connects and checks the HTTPS certificate, sending nothing
+  more); sets an outbound proxy; and reads and clears the history of contacts (#1167). Every outbound request goes through one gateway
   (`server/net.py`) that refuses any host not listed there, and disconnecting a source stops all contact with it.
   Each host contacted is also in the profile's activity log.
 - **Accounts with Argon2id-hashed passwords** (at least 15 characters, per NIST SP 800-63B; passwords found in
@@ -788,7 +801,7 @@ too. With none set, every name works, as before.
 - **Activity log:** each profile's owners can see who opened its records and documents, and who shared, renamed or
   changed it, and when (**Profile → Sharing → Activity**); admins see account changes (**Settings → Install → Logs and activity**). Entries are kept for a year, or
   what an admin sets there, under **Logging** (30 days to 10 years; fewer days asks first,
-  with the count of entries the next daily clean-up deletes), unless `ACTIVITY_DAYS` in `.env` sets it there.
+  with the count of entries the next daily clean-up deletes).
 - **Encrypted at rest** (AES-256-GCM): records, documents, settings and the sensitive database fields are
   unreadable without the key in `auth/data_key`, so a copied data folder or backup gives nothing away. See
   [Encryption at rest](#encryption-at-rest).
@@ -804,13 +817,14 @@ too. With none set, every name works, as before.
 - **Put Sanguity behind HTTPS** (a reverse proxy, Tailscale or similar) before using it outside your home network;
   Sanguity itself serves plain HTTP on `WEB_PORT`, and the sign-in and Settings pages warn when they're opened that
   way from outside the home network or a tailnet. Behind your proxy:
-  - set `COOKIE_SECURE=1` in `.env`, so the sign-in cookie is never sent over plain HTTP (the default, `auto`,
-    relies on the proxy sending `X-Forwarded-Proto: https`);
+  - set the Secure sign-in cookie to Always (**Settings → Install → Accounts and sign-in → Sign-in rules**), so the
+    sign-in cookie is never sent over plain HTTP (the default, Automatic, relies on the proxy sending
+    `X-Forwarded-Proto: https`);
   - turn on HSTS at the proxy (`Strict-Transport-Security: max-age=31536000`), so browsers refuse plain HTTP to that
     name: the proxy sends it, since Sanguity never sees that HTTPS connection (its own HSTS setting is for built-in
     HTTPS only, off by default);
-  - if sign-in says "Request refused (cross-site check)", set `PUBLIC_ORIGINS` in `.env` to the address you open it
-    at; to see visitors' real addresses on the device list, trust your proxy in `nginx.conf` (see the comment there).
+  - if sign-in says "Request refused (cross-site check)", add the address you open it at to the public addresses
+    (**Settings → Install → General → Host**); to see visitors' real addresses on the device list, trust your proxy in `nginx.conf` (see the comment there).
 
 ### Passkeys
 
@@ -819,8 +833,7 @@ A passkey belongs to the name you open Sanguity at, so it works only:
 - **over HTTPS** (or at `http://localhost`): browsers don't offer passkeys to a plain-HTTP address;
 - **at a name, not an IP address**: `https://health.example.com` or a Tailscale name works, `http://192.168.1.20:8730`
   doesn't. Put Sanguity behind a reverse proxy with a certificate (Caddy, Nginx Proxy Manager, Traefik, Tailscale
-  Serve) and add that address to the public addresses (Settings → Install → General → Host, or `PUBLIC_ORIGINS`
-  in `.env`);
+  Serve) and add that address to the public addresses (Settings → Install → General → Host);
 - **at the name it was added at**: one added at `https://health.example.com` isn't offered at another name for the
   same server. **Settings → You → Sign-in and security**, under Passkeys, shows where each one works.
 
@@ -845,7 +858,7 @@ contacted until it's set up.
    The server's settings), which then wins, shown locked.
 3. Each person links their identity under **Settings → You → Sign-in and security → Sign-in provider** (with their
    password, as for adding a passkey), or an admin links one for an account under **Settings → Install →
-   Accounts**, by its subject (the provider's ID for the person, the `sub` of its ID tokens). No account is made
+   Accounts and sign-in**, by its subject (the provider's ID for the person, the `sub` of its ID tokens). No account is made
    automatically: an identity linked to no account is refused.
 
 The provider's sign-in counts as two-factor sign-in when its ID token says so: `amr` saying `mfa`, or naming
@@ -978,7 +991,7 @@ backup holds aren't brought back (the watch receiver deletes its copy when it st
 settings saved in the app: those on **Settings → Install → General**, the sync defaults, any other install-wide setting, the
 backup schedule and how many backups it keeps, and those that need a restart (`server-settings.json`) with built-in
 HTTPS's certificate and key (the backup holds them, the key sealed with the data key, but leaves today's in place). Everyone is signed out. A profile deleted since comes back with nobody given access to it (an admin gives it an
-owner under **Settings → Install → Accounts**, Profiles without an owner), and one made since isn't in the backup (its records are
+owner under **Settings → Install → Accounts and sign-in**, Profiles without an owner), and one made since isn't in the backup (its records are
 in the `before-restore-<time>/` folder); the restore names both. With no database to replace (a new machine, disaster
 recovery), one that can't be read (damaged: it's kept with what was replaced) or one of another install, all of it
 comes from the backup as it was then (the server's settings saved in the app too, which the restore names), and the restore says so: check the accounts and each profile's sharing before

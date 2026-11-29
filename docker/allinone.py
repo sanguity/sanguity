@@ -10,8 +10,8 @@ are stopped too and the container exits, so Docker's restart policy starts it al
   Port 8080   the web app (nginx, under the URL base the settings file gives: docker/web.py; /api/ goes to the app on
               127.0.0.1:8000, which is not published)
   Port 8081   the watch receiver the phone app uploads to
-  Port 8443   built-in HTTPS (#1159), served by the app itself once a certificate is set (Settings → General → Needs a
-              restart): publish it to use it; nothing listens there until then
+  Port 8443   built-in HTTPS (#1159), served by the app itself once a certificate is set (Settings → Install →
+              General → Host): publish it to use it; nothing listens there until then
 
 Folders (mount each one; see deploy/unraid/README.md):
   /data                    the database and each profile's files
@@ -62,7 +62,7 @@ def main():
 
     base = {k: v for k, v in os.environ.items() if k not in ("HOST", "PORT")}
     services = {
-        # SANGUITY_DEPLOYMENT: how it's deployed, for Settings → General → About (#1004); Unraid's template sets its own.
+        # SANGUITY_DEPLOYMENT: how it's deployed, for Settings → Install → About (#1004); Unraid's template sets its own.
         # the receiver's time zone is the app's to give it (receiver-settings.json, #1158), never its own environment's
         "app": (["python3", "-m", "server"], {"SANGUITY_DEPLOYMENT": "allinone", **base, "HOST": "127.0.0.1", "PORT": "8000"}),
         # nginx under the URL base (#1159), with the backend on this container's loopback instead of the app service

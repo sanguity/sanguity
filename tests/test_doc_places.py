@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""The places of the app the docs and the deploy templates send people to (#1173): every "Settings → Install →
+General → Host" (or "Profile → Sharing → People", or a template's "Settings, Install, General, Host") names places
+that exist, each in the one before it, as www/js/groups.js lists them: a part (You, Install; About, Dashboard and labs,
+Sharing), a group's title, then one of its parts' titles (a palette entry's, or its card's heading on the page). A
+section renamed or moved (Needs a restart, General → About, Settings → Dashboard) fails here until each mention of it
+follows. Words after a place's name ("General says so once", "Install's sections") are prose, and pass.
+
+  python3 tests/test_doc_places.py
+"""
+import glob, os, re, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def read(p):
+    with open(os.path.join(ROOT, p), encoding="utf-8") as f:
+        return f.read()
+DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", ".env.example", "compose.yaml", "compose.release.yaml",
+        "docker/allinone.py", *glob.glob("docs/**/*.md", root_dir=ROOT, recursive=True),
+        *(p for p in glob.glob("deploy/**/*", root_dir=ROOT, recursive=True) if re.search(r"\.(md|ya?ml|xml|py)$", p))]
+ARROW = re.compile(r"\b(Settings|Profile)((?: → [^→\n]+?)+?)(?=$| → $|[.;:,)(\]`*\"<>{}|])", re.M)
+COMMA = re.compile(r"\bSettings((?:, [A-Z][\w -]*)+)")   # the TrueNAS and Unraid fields' own way: "Settings, Install, General, Host"
+
+
+def places():
+    """{page title: {"parts": {part: [group titles]}, "groups": {title: {its parts' titles}}}} from groups.js and the
+    pages' card headings."""
+    js, sections = read("www/js/groups.js"), read("server/settings.py")
+    out = {}
+    for name, page, title, body in re.findall(r'\n  (\w+): \{page: "([\w.]+)", title: "([^"]+)".*?groups: \[(.*?)\n  \]\}', js, re.S):
+        html = read(os.path.join("www", page))
+        p = out[title] = {"parts": {}, "groups": {}}
+        for g in re.split(r'\n    \{id: ', body)[1:]:
+            t = re.match(r'"[\w-]+", title: "([^"]+)"', g)
+            if not t:
+                continue
+            own = {f for f in re.findall(r'\[\["([^"]+)", "|\], \["([^"]+)", "|\n\s+\["([^"]+)", "', g) for f in f if f}
+            has = re.search(r'has: \[([^\]]*)\]', g)
+            for cid in re.findall(r'"([\w-]+)"', has.group(1) if has else ""):
+                h = re.search(r'id="' + re.escape(cid) + r'"[^>]*>\s*<h2[^>]*>([^<]+)</h2>', html)
+                if h:
+                    own.add(h.group(1).strip())
+                own.update(re.findall(r'^section\("' + re.escape(cid.removeprefix("sec-")) + r'", "([^"]+)"', sections, re.M))   # (drawn from the server's list)
+            title_g = t.group(1)
+            p["groups"][title_g] = own
+            part = re.search(r'part: "([^"]+)"', g.split("finds:")[0])
+            if part:
+                p["parts"].setdefault(part.group(1), []).append(title_g)
+    return out
+
+
+def named(text, names):
+    """The name text starts with, of names (the longest), else None: a name alone, or followed by prose."""
+    for n in sorted(names, key=len, reverse=True):
+        base = re.sub(r" \(.*\)$", "", n)   # "Connected sources (experimental)" is "Connected sources" too
+        for m in (n, base):
+            if text == m or text.startswith(m) and re.match(r"(?:'s|’s|'|’|\s+[a-z])", text[len(m):]):
+                return n
+    return None
+
+
+class DocPlaces(unittest.TestCase):
+    def test_every_place_named_exists(self):
+        P = places()
+        self.assertTrue(P.get("Settings", {}).get("groups") and P.get("Profile", {}).get("groups"), "groups.js read")
+        bad = []
+        for path in DOCS:
+            text = read(path)
+            flat = re.sub(r"\s*\n[ \t]*(?:#|\{#|//)?[ \t]*", " ", text)   # a chain wrapped onto the next line, a comment's too
+            chains = [(m.group(1), [s.strip().strip("[*`") for s in m.group(2).split(" → ")[1:]]) for m in ARROW.finditer(flat)]
+            if path.startswith("deploy/"):
+                chains += [("Settings", [s.strip() for s in m.group(1).split(", ")[1:]]) for m in COMMA.finditer(flat)]
+            for page, steps in chains:
+                where, said = P[page], page
+                steps = [re.split(r"[\]\[(]", st)[0].strip() for st in steps]
+                if not steps or not steps[0]:
+                    continue
+                # a part (You, Install), then one of its groups; or one of the page's groups at once (the longer name wins:
+                # "About this person" is a group, not the part About with words after it)
+                part, g = named(steps[0], where["parts"]), named(steps[0], where["groups"])
+                i, choices = 0, where["groups"]
+                if part and len(part) >= len(g or ""):
+                    said += " → " + part
+                    if steps[0] != part:
+                        continue   # words after it: "Install's sections"
+                    i, choices = 1, where["parts"][part]
+                if i >= len(steps) or not steps[i]:
+                    continue
+                g = named(steps[i], choices)
+                if not g:
+                    bad.append(f"{path}: {said} → {steps[i]}")
+                    continue
+                said += " → " + g
+                if steps[i] not in (g, re.sub(r" \(.*\)$", "", g)) or i + 1 >= len(steps) or not steps[i + 1]:
+                    continue   # words after it, or the last
+                if not named(steps[i + 1], where["groups"][g]):   # (a part's own sub-headings, past it, aren't checked)
+                    bad.append(f"{path}: {said} → {steps[i + 1]}")
+        self.maxDiff = None
+        self.assertEqual(bad, [], "places the docs name that don't exist (www/js/groups.js)")
+
+
+if __name__ == "__main__":
+    unittest.main()

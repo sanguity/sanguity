@@ -496,7 +496,7 @@ def casaos(want):
 # ---------------------------------------------------------------- the deployment's kind (#1004)
 
 def _kinds():
-    """The kinds Settings → General → About names: the keys of server/general.py's KINDS (read as text: it imports the
+    """The kinds Settings → Install → About names: the keys of server/general.py's KINDS (read as text: it imports the
     server's encryption, which this check doesn't need)."""
     with open(os.path.join(ROOT, "server", "general.py"), encoding="utf-8") as f:
         text = f.read()
@@ -504,7 +504,7 @@ def _kinds():
 
 
 def deployments():
-    """Each way to deploy sets SANGUITY_DEPLOYMENT for the app, a kind General → About names (#1004); the released
+    """Each way to deploy sets SANGUITY_DEPLOYMENT for the app, a kind Install → About names (#1004); the released
     image also sets SANGUITY_IMAGE_VERSION, its version (#1158: never SANGUITY_VERSION, which .env sets to pick the tag)."""
     kinds = _kinds()
     for name, kind in (("compose.yaml", "compose"), ("compose.release.yaml", "release"),
@@ -529,7 +529,7 @@ def deployments():
 # ---------------------------------------------------------------- restart policies (#1121)
 
 def restart_policies():
-    """Restart now (Settings → General → Needs a restart) stops the app, and the receiver stops itself when its settings
+    """Restart now (Settings → Install, #1173) stops the app, and the receiver stops itself when its settings
     change: Docker's restart policy, unless-stopped, starts each again, in every template. setup runs once ("no", or
     TrueNAS's on-failure)."""
     for name in ("compose.yaml", "compose.release.yaml", os.path.join("deploy", "casaos", "Sanguity", "docker-compose.yml")):
