@@ -35,7 +35,7 @@ const byFrequency = list => [...list].sort((a, b) => b.n - a.n || nice(a.name).l
 let labOtherOpen = false;
 function renderSeriesList() {
   const wrap = $("#seriesRows"); wrap.replaceChildren();
-  const all = SERIES.filter(s => !s.watch && s.n >= 2), top = all.filter(labMatch), ids = new Set();
+  const all = SERIES.filter(s => !s.watch && s.n >= 1), top = all.filter(labMatch), ids = new Set();
   labCount("#labQn", top.length, all.length);
   const groups = labGroups(byFrequency(top));
   // the list's header (#192, index.html): under the filter, what's selected with Clear and Defaults, then the saved
@@ -63,7 +63,7 @@ function renderSeriesList() {
       // the name's and the latest value's tips: the checkbox's too, shown when it has focus, and its description (#358).
       // Its name the lab's and its latest alone, "Hemoglobin, 14.4 g/dL": the row's "?" is in its label, and the words
       // of a link inside a label are in its name ("Hemoglobin What is this test? …, opens in a new tab 14.4 g/dL", #872)
-      const nmTip = `${renamedTitle("lab", s.name)} · ${s.n} results`, lvTip = L ? `Latest ${fmtD(L[0])}${ucOrig(s, L) ? " · reported " + ucOrig(s, L) : ""}` : "";
+      const nmTip = `${renamedTitle("lab", s.name)} · ${s.n} result${s.n === 1 ? "" : "s"}`, lvTip = L ? `Latest ${fmtD(L[0])}${ucOrig(s, L) ? " · reported " + ucOrig(s, L) : ""}` : "";
       box.append(el("label", {class: "srow" + (tq ? " has-tq" : ""), for: id},
         el("input", {type: "checkbox", id, "data-lab": s.name, checked: state.sel.has(s.name) || null, "aria-label": [nice(s.name), lv, fl?.word].filter(Boolean).join(", "),
           "aria-describedby": id + "_about", "data-tip": [nmTip, lvTip].filter(Boolean).join("\n"),
