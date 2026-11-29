@@ -21711,9 +21711,13 @@ def main():
             check("Install: an old Settings address opens its place, the sync defaults in Connected sources (#167, #991, #1153)",
                   js(display, "sec-sync") != "none" and js(display, "admin") != "none" and js(display, "users") == "none")
             check("…as a switch, numbers and choices, no Save of its own, and neither “set for this server” nor Reset to defaults while all are Sanguity's own (#101, #102, #272)",
-                  js("[document.querySelectorAll('#sec-sync input[type=checkbox]').length, document.querySelectorAll('#sec-sync input[type=number]').length, "
+                  # (#1173: the card's own settings; its settings that need a restart are in a box of their own after them, each
+                  # tagged "Applies after a restart", saved by the same bar: four numbers, no Save there either)
+                  js("[document.querySelectorAll('#sec-sync input[type=checkbox]').length, document.querySelectorAll('#sec-sync input[type=number]:not(.rs-box *)').length, "
                      "document.querySelectorAll('#sec-sync button.primary').length, document.querySelectorAll('#sec-sync h3 .tag:not(.set-unsaved)').length, "
-                     "document.querySelector('#sec-sync .set-hd > button').hidden]") == [5, 3, 0, 0, True], js("document.getElementById('sec-sync').innerText.slice(0, 300)"))
+                     "document.querySelector('#sec-sync .set-hd > button').hidden, "
+                     "[...document.querySelectorAll('#sec-sync .rs-box .set')].map(r => [!!r.querySelector('input[type=number]'), r.querySelector('.rs-tag')?.textContent])]")
+                  == [5, 3, 0, 0, True, [[True, "Applies after a restart"]] * 4], js("document.getElementById('sec-sync').innerText.slice(0, 300)"))
             # #272: a number waits for the group's bar; the switch beside it is saved as it's changed, the number kept as typed
             page.fill("#sec-sync [data-key='sync.staleDays'] input", "5")
             sync_bar = js("[document.getElementById('setBar').hidden, document.querySelector('#setBar .sg-bar-n').textContent]")
