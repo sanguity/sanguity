@@ -6759,8 +6759,8 @@ def main():
         holder.close()
         # #352, #374: a button in a row of fields is the fields' height (the default button, not .small), on every group of
         # Sharing, Settings (with You and Install, Account and Admin before #991) and Sources, at 1400 and 320 px (with the share link's Copy, above): those
-        # #352 named must have such a row at 1400 px (Sharing's People's Share, Settings' Rename or delete, Visit summary's Add,
-        # Settings → About this person's Clear, Dashboard's Add and a lab name's Remove), and Sources → Type records in
+        # #352 named must have such a row at 1400 px (the profile's page's People's Share, Rename or delete, Visit summary's Add,
+        # About this person's Clear, Dashboard's Add and a lab name's Remove), and Sources → Type records in
         # its result row's ✕, with a typed record's form open too, whose ✕ must be 44 px on a phone (Settings → Display's
         # "Use this device's" shows only in another time zone: checked with the time zones, below)
         ready352 = {"people": "#memberList tbody tr", "profile": "#profileBody input", "about": "#aboutBirth", "summary": "#labIn",
@@ -6787,7 +6787,7 @@ def main():
                 strict.set_viewport_size({"width": 1400, "height": 900})
             if path.startswith("sources"):
                 strict.evaluate("() => { for (const b of document.querySelectorAll('#manItems .man-item .del')) b.click(); }")   # the typed record's form, gone
-        need352 = ["sharing#people", "settings#profile", "settings#about", "sharing#summary", "settings#dashboard", "sources#manual"]
+        need352 = ["sharing#people", "sharing#profile", "sharing#about", "sharing#summary", "sharing#dashboard", "sources#manual"]   # (#1166: Settings' This person on the profile's page)
         bad352 = [f"{k}: {b}" for k, v in rows352.items() for b in v["bad"]] + [f"{k} 1400: no field and button in a row" for k in need352 if not rows352.get(f"{k} 1400", {}).get("n")]
         bad352 += [f"{w} px: {k}'s {c} {bw}×{bh}" for w, k, c, bw, bh in del374 if c != "del btn quiet" or w < 400 and (bw < 44 or bh < 44)]
         check("a button beside a field is the field's height, on every group of Sharing, Settings and Sources "
