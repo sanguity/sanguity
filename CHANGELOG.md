@@ -4118,6 +4118,8 @@ Everything on `main` so far; it becomes the first tagged release.
   and latest date, "6 of 12 labs chosen"; a change says what it did, with an Undo where it took something out; the
   control used stays where it was on the screen, and Save leaves the sections drawn as they are. #activity,
   #sec-trends and the palette's words find each part.
+- Read the card works behind the container's nginx (#1177): its photo gets a card photo's 25 MB, not the API's 64 KB
+  (413 before), at nginx and the built-in HTTPS listener alike; a test keeps the two the same for every API route.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 
