@@ -79,7 +79,7 @@ with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
 
 try:
     from fastapi.testclient import TestClient   # noqa: E402
-except ImportError:   # (#1178) the image has no httpx: CI runs RealTesseract alone in it (python3 tests/test_ocr.py RealTesseract)
+except (ImportError, RuntimeError):   # (#1178) the image has no httpx (starlette raises RuntimeError): CI runs RealTesseract alone in it
     TestClient = None
 
 from server import accounts, activity, backup, crypto, db as dbm, main, ocr, pdfdoc, profiles as prof, settings   # noqa: E402
