@@ -25388,7 +25388,7 @@ def main():
             pal("sharing", known=True)   # (#1084: who you are known, the records alone on their way; another page: Account's groups are Settings' own since #991)
             t423 = time.time()
             page.keyboard.press("Enter")
-            page.wait_for_url("**/sharing.html?profile=1", timeout=10000)
+            page.wait_for_url("**/sharing.html?profile=1#people", timeout=10000)   # (#1166: the profile's page's Sharing, its first group)
             t423 = time.time() - t423
             page.goto(base + "/settings.html?profile=1")
             page.wait_for_selector("#sections > section", state="attached", timeout=10000)
@@ -25400,7 +25400,7 @@ def main():
             page.wait_for_function(f"({has_opt})('Creatinine')", timeout=20000)
             arrow423.append(js(marked))
             page.keyboard.press("Escape")
-            check("…“sharing” and Enter on Settings opens Sharing at once, the records still on their way; a choice made with the arrows stays as they arrive (#423)",
+            check("…“sharing” and Enter on Settings opens the profile page's Sharing at once, the records still on their way; a choice made with the arrows stays as they arrive (#423)",
                   t423 < 1.5 and arrow423[0] and arrow423[0] == arrow423[1] and arrow423[0][1] != "Creatinine", [t423, arrow423])
             # (#430) Enter while the records are on their way, then an arrow: the wait is taken back, so nothing opens as
             # they arrive; the option arrowed to opens on an Enter of its own
@@ -25725,7 +25725,7 @@ def main():
             tpg.wait_for_function(filled, timeout=20000)
             touch = tpg.evaluate("[matchMedia('(pointer: coarse)').matches, ...['barSearch', 'addMenuBtn'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })]")
             tctx.close()
-            page.goto(base + "/sharing.html?profile=1#dashboard")
+            page.goto(base + "/settings.html?profile=1#display")   # (on Settings: Dashboard was its first group till #1166)
             page.wait_for_selector("#sections > section", state="attached", timeout=10000)
             yours = [ax_said(page, "#userMenuBtn")[0], js("document.getElementById('who').textContent")]
             page.click("#userMenuBtn")
@@ -26298,6 +26298,7 @@ def main():
             check("…an editor following settings.html#profile lands on the profile's page's first group, told only owners rename or delete a profile, said until "
                   "another group is shown (#419, #1166)", why_ed == ["Only a profile's owners can rename or delete it.", "about", False, ""], why_ed)
             sdb.execute("UPDATE memberships SET role='viewer' WHERE user_id=? AND profile_id=1", (uid2,))
+            zb.goto("about:blank")   # (#1166: from the same page, only its # would change, its role read before)
             zb.goto(base + "/sharing.html?profile=1#links")
             zb.wait_for_selector("#memberList tbody tr", state="attached", timeout=10000)   # (#1166: About shown, People out of sight)
             zb.wait_for_function("!!document.getElementById('pageMsg').textContent", timeout=10000)
@@ -26365,6 +26366,7 @@ def main():
                 sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, ?)", (uid991, "viewer" if role == "one-time" else role))
                 made991[role] = uid991
             menus991, ctx991, once991 = {}, [], None
+            sdb.execute("UPDATE memberships SET role='viewer' WHERE user_id=? AND profile_id=1", (uid2,))   # (an editor since the watch card's check)
             try:
                 pages991 = {"admin": za, "viewer": zb}
                 for role, u in (("owner", "own991"), ("editor", "edit991")):
@@ -26408,6 +26410,7 @@ def main():
                     [...document.querySelectorAll('main > *, #sections > *')].filter(c => c.id && c.checkVisibility() && c.matches('.card')).map(c => c.id),
                     [...document.querySelectorAll('header [role^=menuitem], #userMenuList [role^=menuitem]')].filter(x => !x.hidden && !x.closest('[hidden]')).map(x => x.id)]""")
             finally:
+                sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=1", (uid2,))   # (as the checks after expect)
                 for c991 in ctx991:
                     c991.close()
                 for uid991 in made991.values():
@@ -29208,8 +29211,10 @@ def main():
             page.fill("#tgt-temp-low", "36")
             u_before = u_seen()
             # (#1166) Display is Settings', About this person the profile's page's: changed there in another browser tab
-            sp408 = page.context.new_page()
-            sp408.goto(base + f"/settings.html?profile={apid}#display")
+            # (opened from it, as a person would: the page's context is the browser's own, which opens no page of its own)
+            with page.expect_popup() as pop408:
+                js("u => { window.open(u, '_blank'); }", base + f"/settings.html?profile={apid}#display")
+            sp408 = pop408.value
             sp408.wait_for_selector("#sec-units input[name=units-height][value=ftin]", state="visible", timeout=10000)
             u_steps = []
             for part, v in (("height", "ftin"), ("temperature", "F"), ("weight", "lb")):
