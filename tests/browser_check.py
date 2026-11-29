@@ -3878,6 +3878,9 @@ def general_security_check(check, browser, base, cookies):
           and np_admin == [True, True], [np_member, np_admin])
     page.click("label:has(#gs-profiles-everyone)")
     page.wait_for_function("document.getElementById('genSecMsg').textContent === 'Saved: everyone signed in may create profiles.'", timeout=10000)
+    # at the page's top: scrolled to the radio just picked, a field above it sat under the sticky top bar, which axe
+    # counts as a target partly hidden (target-size), a matter of where the page was scrolled rather than of the card
+    js("scrollTo(0, 0)")
     serious, _ = axe_check(page, "Sign-in rules")
     page.set_viewport_size({"width": 320, "height": 700})
     page.wait_for_timeout(200)
