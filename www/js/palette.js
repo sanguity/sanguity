@@ -553,9 +553,10 @@ const SgPalette = (() => {
       return;
     }
     if (location.hash !== "#links") goTo(SG_PAGES.sharing, "links");   // (arriving, the sidebar follows the address itself)
-    waitFor(() => [...document.querySelectorAll("#linksBody button")].find(b => b.textContent === "New share link" && !b.closest("[hidden]")), b => {
+    // (shown: the profile's page shows its groups once its sidebar has started, #1166, so focus can go there)
+    waitFor(() => [...document.querySelectorAll("#linksBody button")].find(b => b.textContent === "New share link" && b.checkVisibility()), b => {
       b.click();
-      waitFor(() => $("#linksBody .share-form :is(input, select, textarea)"), f => f.focus());
+      waitFor(() => [...document.querySelectorAll("#linksBody .share-form :is(input, select, textarea)")].find(f => f.checkVisibility()), f => f.focus());
     });
   }
   /* then(x) once test() gives x, within a few seconds (the page's own script still drawing it) */
@@ -564,7 +565,7 @@ const SgPalette = (() => {
     if (x) return then(x);
     const ob = new MutationObserver(() => { const y = test(); if (y) { ob.disconnect(); clearTimeout(t); then(y); } });
     const t = setTimeout(() => ob.disconnect(), ms);
-    ob.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"]});
+    ob.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"]});
   }
   /* what was chosen on another page, done here: on the records page once they're drawn (app.js), on Sharing as it
      loads; and on the records page, the list drawn again with them (#423) */
