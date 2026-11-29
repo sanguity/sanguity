@@ -195,7 +195,9 @@ const SgOutside = (() => {
     $("#outsideMore").textContent = rest.join(" ");
     $("#outsideScope").textContent = v.admin ? "You're an admin, so this lists the whole install."
       : "This lists the profiles you own or edit. An admin sees the whole install.";
-    const body = $("#outsideBody"), ctl = v.switches ? [...switches(v.switches), ...await proxy()] : [];
+    // (the proxy's settings are Install's, refused to an admin still without a second factor: not asked for then, #1166)
+    const gated = typeof ME !== "undefined" && !!ME?.user?.admin_needs_two_factor;
+    const body = $("#outsideBody"), ctl = v.switches ? [...switches(v.switches), ...gated ? [] : await proxy()] : [];
     const back = body.contains(document.activeElement) ? document.activeElement.id : null;
     body.replaceChildren(...present(...ctl,
       sub("May contact now"),
