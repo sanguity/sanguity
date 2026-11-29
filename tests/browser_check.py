@@ -1452,7 +1452,8 @@ def profile_page_check(browser, base, cookies, check):
         for q, want in (("dashboard", "Dashboard, Profile"), ("settings dashboard", "Dashboard, Profile"), ("settings about", "About this person, Profile"),
                         ("settings milestones", "Milestones, Profile"), ("insurance", "Insurance cards, Profile"), ("reference ranges", "Labs and ranges, Profile"),
                         ("rename profile", "Rename or delete, Profile"), ("sharing people", "People, Profile"), ("sharing calendar", "Calendar feed, Profile"),
-                        ("emergency card", "Emergency card, Profile"), ("profile", "Profile, Page"), ("sharing", "Profile, Page")):
+                        ("emergency card", "Emergency card, Profile"), ("profile", "Profile, Page"),
+                        ("sharing", "Sharing, Profile › People")):   # (its Sharing part, at once: #423)
             pg.goto(base + "/sources.html?profile=1")
             pg.wait_for_selector("#srcNav a[aria-current=page]", timeout=20000)
             pg.keyboard.press("Control+k")
@@ -3886,7 +3887,7 @@ def connected_sources_switch_check(check, browser, base, cookies):
         out = []
         for path, ready in (("/?profile=1", "typeof booted !== 'undefined' && booted"), ("/sources.html?profile=1", "!document.getElementById('srcOverview').hidden"),
                             ("/sources.html?profile=1#portals", "!document.getElementById('srcOverview').hidden && location.hash === '#overview'"),
-                            ("/settings.html?profile=1", "document.querySelectorAll('#setNav a[data-group]').length > 3"),
+                            ("/settings.html?profile=1", "document.querySelectorAll('#setNav a[data-group]').length >= 3"),   # (You's three alone for a member, #1166)
                             ("/guide.html?profile=1", "document.querySelector('.guide-step:not([hidden])')")):
             pg.goto(base + path)
             pg.wait_for_function(ready, timeout=20000)
