@@ -4137,6 +4137,9 @@ Everything on `main` so far; it becomes the first tagged release.
 - **Insurance claims' marks on the Timeline can be seen** (#612): shown, they were drawn in the charts' axis grey,
   about 1.8:1 on the card. They're in the muted ink now, with their icon, 5.6:1 in light and 6.2:1 in dark, and the
   system's text in forced colours.
+- **The reference band's edges can be seen, and aren't gridlines** (#671): drawn in a faint ink, they were 2.0:1 on
+  the card in light and 2.6:1 in dark, close to the gridlines. They're in the fields' edge grey now, 3.6:1 and 3.7:1,
+  on the charts, a lab's panel, Compare and the Legend's key.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

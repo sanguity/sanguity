@@ -27,7 +27,7 @@ PAIRS = TEXT + [
     ("--on-accent", "--accent-fill", 4.5, "a filled button's text"),
     ("--on-accent", "--crit-fill", 4.5, "a filled button's text, for something that can't be undone"),
     ("--field-line", "--raised", 3, "a field's edge, against its inside"),
-    ("--field-line", "--surface", 3, "a field's edge, against the card"),
+    ("--field-line", "--surface", 3, "a field's edge, a reference band's edge (#671), against the card"),
     ("--field-line", "--page", 3, "a field's edge, against the page (sign-in, setup)"),
     ("--accent", "--page", 3, "the focus ring"),
     ("--accent", "--surface", 3, "the focus ring"),

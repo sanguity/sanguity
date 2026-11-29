@@ -7469,6 +7469,28 @@ def main():
                           and all(200 <= h <= 220 and unit and ref and ref293.match(ref) for _, h, unit, ref in v["charts"])
                           for k, v in got293.items() if k != "strip"), got293)
             check("…and the crosshair still at one date on every chart, from the keyboard", synced293 == ["visible"] * 4, synced293)
+            # the band's edges (#671): 3:1 or more on the card, as a boundary is, in light and dark (2.0:1 and 2.6:1 in
+            # ink2 at 40%), and plainly not a gridline (those 1.3:1); as drawn, their opacity laid over the card
+            EDGES671_JS = r"""() => {
+              const rgba = s => { const v = s.match(/[\d.]+/g).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+              const lum = c => c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+              const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return Math.round((x + .05) / (y + .05) * 100) / 100; };
+              const over = (n, bg) => { const cs = getComputedStyle(n), c = rgba(cs.stroke), a = c[3] * +cs.strokeOpacity * +cs.opacity; return c.slice(0, 3).map((v, i) => v * a + bg[i] * (1 - a)); };
+              return [...document.querySelectorAll('#charts .chart svg.ck')].filter(s => s.querySelector('.refedge')).map(s => {
+                const card = rgba(getComputedStyle(s.closest('.card')).backgroundColor), gl = s.querySelector('.gridline');
+                return [s.getAttribute('aria-label').split(':')[0], Math.min(...[...s.querySelectorAll('.refedge')].map(e => cr(over(e, card), card))), gl && cr(over(gl, card), card)];
+              });
+            }"""
+            js("window._was671 = [new Set(state.sel), document.documentElement.dataset.theme || null]; state.sel = new Set(['Hemoglobin', 'Creatinine']); applyPreset('all'); renderLabs()")
+            edges671 = {}
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; renderCharts(); }", theme)
+                settle(400)
+                edges671[theme] = js(EDGES671_JS)
+            js("(w => { state.sel = w[0]; if (w[1]) document.documentElement.dataset.theme = w[1]; else delete document.documentElement.dataset.theme; renderLabs(); })(window._was671)")
+            settle(300)
+            check("Labs (#671): the reference band's edges are 3:1 or more on the card in light and dark, well apart from the gridlines",
+                  all(len(v) == 2 and all(e >= 3 and g is not None and e - g >= 1.5 for _, e, g in v) for v in edges671.values()), edges671)
             page.click("#charts .chart .view-seg button:text-is('Table')")
             settle(200)
             t = js("""(() => { const t = document.querySelector('#charts .chart table.data');
