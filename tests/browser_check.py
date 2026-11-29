@@ -21324,10 +21324,10 @@ def main():
             page.emulate_media(forced_colors="active")
             dots = js(dot_js)
             # #1075: the current group by more than its weight there (its accent shadow is dropped): a system-colour edge, the others
-            # none; at 1400 px (on a phone its edge is a border)
+            # none (every group listed: Dashboard isn't the first since #1166); at 1400 px (on a phone its edge is a border)
             page.set_viewport_size({"width": 1400, "height": 900})
             settle(200)
-            cur1075 = js("""[innerWidth, ...[...document.querySelectorAll('.set-nav-list a[data-group]')].filter(a => a.checkVisibility()).slice(0, 3).map(a => (c => [a.getAttribute('aria-current'),
+            cur1075 = js("""[innerWidth, ...[...document.querySelectorAll('.set-nav-list a[data-group]')].filter(a => a.checkVisibility()).map(a => (c => [a.getAttribute('aria-current'),
                 c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 2])(getComputedStyle(a)))]""")
             page.set_viewport_size({"width": 375, "height": 800})
             settle(200)
