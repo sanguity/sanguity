@@ -731,7 +731,8 @@ ACCESS_META = ("require_2fa", "setup_code",   # the install's two-factor rule; f
 # its key) and the backup schedule and how many it keeps (backup_jobs.schedule, kept in meta). Disaster recovery (no
 # database of this install's to keep them from) takes the backup's, and the restore names them (_install_settings).
 INSTALL_META = ("backup.schedule", "backup.keep",
-                "notify.token", "notify.token_env")   # (#1130) the notification server's token, with notify.url (a setting)
+                "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
+                "outside.proxy_password")   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
 
 
@@ -870,7 +871,9 @@ def _install_settings(con):
     out = [settings.SETTINGS[k].label if k in settings.SETTINGS else k
            for (k,) in con.execute(f"SELECT key FROM main.settings WHERE {settings.INSTALL_ROWS} ORDER BY id")]
     meta = dict(con.execute(f"SELECT k, v FROM main.meta WHERE k IN ({', '.join('?' * len(INSTALL_META))})", INSTALL_META))
-    if meta:
+    if meta.get("outside.proxy_password"):
+        out.append("the outbound proxy's password")
+    if meta.keys() - {"outside.proxy_password"}:
         sched, keep = meta.get("backup.schedule"), meta.get("backup.keep")
         out.append(f"the backup schedule ({sched if sched in backup_jobs.SCHEDULES else 'off'}, keeping "
                    f"{keep if keep and keep.isdigit() else backup_jobs.KEEP_DEFAULT})")

@@ -728,6 +728,36 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         self.assertEqual(outside.proxy().password, "", "never sent to another proxy")
         ss.reset()
 
+    def test_e_the_proxy_password_through_a_key_rotation(self):
+        """(#1177) A key rotation reseals the proxy's password with the new key, so it's read once the old one is
+        removed; one sealed with a key no longer there reads as none saved (said in the log), never an error."""
+        from server import atrest, crypto, outside
+        db = dbm.connect()
+        try:
+            outside.set_proxy_password(db, "harbour lantern", "socks5://proxy.lan:1080")
+            before = dbm.meta_get(db, outside.PROXY_PASSWORD_META)
+            crypto.add_key(config.KEY_FILE)
+            crypto.keyring.reset()
+            atrest.seal_everything(db)
+            self.assertFalse(crypto.field_needs_resealing(dbm.meta_get(db, outside.PROXY_PASSWORD_META)), "resealed")
+            with open(config.KEY_FILE, encoding="ascii") as f:
+                lines = f.read().splitlines()
+            keys = [l for l in lines if l.strip() and not l.startswith("#")]
+            with open(config.KEY_FILE, "w", encoding="ascii") as f:   # the old key removed
+                f.write("\n".join([l for l in lines if l.startswith("#")] + keys[:1]) + "\n")
+            crypto.keyring.reset()
+            outside._password.clear()
+            self.assertEqual(outside._saved_password(db, "socks5://proxy.lan:1080"), "harbour lantern")
+            dbm.meta_set(db, outside.PROXY_PASSWORD_META, before)   # one sealed with the removed key
+            outside._password.clear()
+            with self.assertLogs("sanguity.outside", "WARNING"):
+                self.assertIsNone(outside._saved_password(db, "socks5://proxy.lan:1080"))
+            self.assertIsNone(outside.proxy_password_source(db, "socks5://proxy.lan:1080"))
+        finally:
+            dbm.meta_set(db, outside.PROXY_PASSWORD_META, None)
+            outside._password.clear()
+            db.close()
+
 
 def tearDownModule():
     shutil.rmtree(TMP, True)

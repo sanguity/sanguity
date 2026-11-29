@@ -151,8 +151,9 @@ def seal_everything(db):
         dbm.meta_set(db, "pepper", crypto.enc(crypto.dec(pepper)))
         fields += 1
     # the sign-in provider's client secret (#1109, oidc.SECRET_META); the notification server's access token, and where
-    # the environment's was first sent (#1130, notify.TOKEN_META, notify.ENV_META)
-    for k in ("oidc.secret", "notify.token", "notify.token_env"):
+    # the environment's was first sent (#1130, notify.TOKEN_META, notify.ENV_META); the outbound proxy's password (#1177,
+    # outside.PROXY_PASSWORD_META)
+    for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password"):
         v = dbm.meta_get(db, k)
         if v is not None and crypto.field_needs_resealing(v):
             dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))

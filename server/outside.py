@@ -247,7 +247,8 @@ def _saved_password(db=None, address=None):
         try:
             stored = dbm.meta_get(db, PROXY_PASSWORD_META)
             _password.update(json.loads(crypto.dec(stored)) if stored else {"proxy": None})
-        except ValueError:
+        except (ValueError, crypto.KeyError_):   # (#1177) sealed with a key since removed: as none saved, set again
+            log.warning("The outbound proxy's saved password can't be read with this install's keys; set it again.")
             _password.update(proxy=None)
         finally:
             if own:
