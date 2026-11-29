@@ -22556,9 +22556,9 @@ def main():
             page.goto(base + "/settings.html?profile=1#display")
             page.wait_for_selector("#sec-units input[name=units-temperature][value=F]", timeout=10000)
             # (the page's own PUTs of the units held 1.5 s, or answered with a refusal, in the page: what's read meanwhile is
-            # read while the save is on its way)
+            # read while the save is on its way; settings/user/units, Display's since #1166, or a profile's)
             js("""() => { const f = window.fetch; window.__put = 'slow';
-                window.fetch = (u, o) => !(o && o.method === 'PUT' && String(u).endsWith('/settings/units')) || !window.__put ? f(u, o)
+                window.fetch = (u, o) => !(o && o.method === 'PUT' && ['/settings/units', '/settings/user/units'].some(e => String(u).endsWith(e))) || !window.__put ? f(u, o)
                   : window.__put === 'refuse' ? new Promise(r => setTimeout(r, 300)).then(() => new Response('{"detail": "A fictional refusal."}', {status: 400, headers: {'Content-Type': 'application/json'}}))
                   : new Promise(r => setTimeout(r, 1500)).then(() => f(u, o)); }""")
             un_units = lambda: js(api_get, "settings/user")["units"]
