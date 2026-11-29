@@ -17,8 +17,14 @@ PAGES = ["index", "login", "setup", "account", "import", "settings", "providers"
 # run in a process of its own: the development server's static routes exist only when SANGUITY_SERVE_STATIC is set
 # before server.main is imported, which other test files in the same run may already have done without it
 SERVED = r"""
-import json, os, sys
+import json, mimetypes, os, sys
 sys.path.insert(0, sys.argv[1])
+# (#1178) as a Python that knows none of www/'s types (the image's knew no woff2): the app must give them itself
+mimetypes.init(files=[])
+for strict in (True, False):
+    for ext in [e for e in mimetypes._db.types_map[strict] if e in (".html", ".css", ".js", ".json", ".svg", ".png", ".woff2", ".txt", ".webmanifest")]:
+        del mimetypes._db.types_map[strict][ext]
+assert mimetypes.guess_type("x.woff2")[0] is None and mimetypes.guess_type("x.css")[0] is None
 from fastapi.testclient import TestClient
 from server import atrest, db as dbm, main, security
 dbm.init(); db = dbm.connect(); atrest.check_key(db); atrest.load_pepper(db)
@@ -27,13 +33,15 @@ db.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES('pwa'
 db.close()
 c = TestClient(main.app)
 out = {}
-for path in ("/manifest.webmanifest", "/sw.js", "/js/pwa.js", "/js/offline.js", "/icons/icon-192.png", "/fonts/inter-v4.001-latin.woff2", "/index.html"):
+for path in ("/manifest.webmanifest", "/sw.js", "/js/pwa.js", "/js/offline.js", "/icons/icon-192.png", "/fonts/inter-v4.001-latin.woff2", "/index.html",
+             "/css/app.css", "/icons/sprite.svg", "/js/growth-lms.json", "/fonts/inter-OFL.txt"):
     r = c.get(path)
     out[path] = {"status": r.status_code, "type": r.headers.get("content-type", ""), "cache": r.headers.get("cache-control"),
                  "csp": r.headers.get("content-security-policy")}
 out["login"] = c.post("/api/login", json={"username": "pwa", "password": "a long test passphrase"}, headers={"X-Sanguity": "1"}).status_code
 r = c.get("/api/me")
 out["me"] = {"status": r.status_code, "cache": r.headers.get("cache-control"), "body": r.json()}
+out["types"] = sorted(main.STATIC_TYPES)
 print(json.dumps(out))
 """
 
@@ -67,11 +75,15 @@ class Pwa(unittest.TestCase):
         from_nginx = re.search(r'add_header Content-Security-Policy "([^"]+)" always;', self.nginx).group(1)
         want = {"/manifest.webmanifest": "application/manifest+json", "/sw.js": "text/javascript",
                 "/js/pwa.js": "javascript", "/js/offline.js": "javascript", "/icons/icon-192.png": "image/png",
-                "/fonts/inter-v4.001-latin.woff2": "font/woff2"}
+                "/fonts/inter-v4.001-latin.woff2": "font/woff2", "/index.html": "text/html", "/css/app.css": "text/css",
+                "/icons/sprite.svg": "image/svg+xml", "/js/growth-lms.json": "application/json", "/fonts/inter-OFL.txt": "text/plain"}
         for path, kind in want.items():
             got = self.served[path]
             self.assertEqual(got["status"], 200, path)
             self.assertIn(kind, got["type"], path)
+        # (#1178) every kind of file in www/ has its type given by the app, whatever Python's own list knows
+        kinds = {os.path.splitext(n)[1] for _, _, names in os.walk(WWW) for n in names}
+        self.assertEqual(kinds - set(self.served["types"]), set(), "a kind of file in www/ the app gives no type")
         for path in ("/manifest.webmanifest", "/sw.js"):
             self.assertEqual(self.served[path]["cache"], "no-store", path)   # the worker is checked for updates on every visit
             self.assertEqual(self.served[path]["csp"], from_nginx, path)

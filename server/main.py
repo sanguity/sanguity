@@ -1892,6 +1892,9 @@ if not os.path.isdir(WWW) and os.path.isdir("/usr/share/nginx/html"):   # (#1159
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy": PAGE_CSP, "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex, nofollow"}
 FONT_CACHE = "public, max-age=31536000, immutable"   # nginx.conf's for /fonts/: a font's version is in its name
+STATIC_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
+                ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain",
+                ".webmanifest": "application/manifest+json"}   # every kind of file in www/ (tests/test_pwa.py)
 
 
 class Headed:
@@ -1907,8 +1910,13 @@ class Headed:
             await send(msg)
         await self.inner(scope, receive, headed)
 if (os.environ.get("SANGUITY_SERVE_STATIC") == "1" or restart_settings.https_files()) and os.path.isdir(WWW):
+    import mimetypes
     from fastapi.staticfiles import StaticFiles
 
+    # (#1178) the types nginx sends, given here: Python's own list depends on its version and the system's
+    # mime.types (the image's Python 3.12 on Alpine has no woff2, so fonts went as application/octet-stream)
+    for ext, kind in STATIC_TYPES.items():
+        mimetypes.add_type(kind, ext)
     for sub in ("css", "js", "fonts", "icons"):
         app.mount(f"/{sub}", Headed(StaticFiles(directory=os.path.join(WWW, sub)), FONT_CACHE if sub == "fonts" else None), name=sub)
 

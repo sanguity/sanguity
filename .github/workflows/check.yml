@@ -390,7 +390,8 @@ jobs:
           docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e SANGUITY_TEST_TESSERACT=/usr/bin/tesseract \
             app python3 tests/test_ocr.py -v RealTesseract > "$out" 2>&1 || { cat "$out"; exit 1; }
           cat "$out"
-          grep -q "^OK$" "$out" || { echo "RealTesseract didn't run (skipped?)"; exit 1; }
+          grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out" \
+            || { echo "RealTesseract didn't run (skipped?)"; exit 1; }
 
       - name: First run (setup, sign-in, records, documents, nothing served that shouldn't be)
         run: python3 tests/docker_smoke.py --code "$SETUP_CODE" --receiver http://127.0.0.1:8731 --phone-secret "$RUNNER_TEMP/phone-secret"

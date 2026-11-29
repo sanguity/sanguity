@@ -198,7 +198,8 @@ Everything on `main` so far; it becomes the first tagged release.
 - CI starts the released image under a URL base (`/sanguity`) with a self-signed certificate and checks it through
   nginx and on built-in HTTPS (pages, the service worker, sign-in, a share link, a calendar feed, headers, limits and
   redirects), and runs text recognition's security test with the image's own Tesseract (#1178). Built-in HTTPS sends
-  `/` and the base without its slash to `<base>/`, as the image's nginx does.
+  `/` and the base without its slash to `<base>/`, as the image's nginx does, and sends the pages' files with nginx's
+  types (the image's Python sent its fonts as `application/octet-stream`).
 - A GitHub release's notes are the app's overview (`docs/release-notes/X.Y.Z.md`) and the upgrade notes, with a link to
   this changelog for every change, checked in CI to fit GitHub's 125,000 characters (#1179). The release is made as a
   draft before the images are pushed, and published after them, so a failure can't leave images without a release.
