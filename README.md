@@ -911,9 +911,9 @@ Health records are worth more than uptime: keep copies off this machine.
 
 | What | Where | How |
 |---|---|---|
-| Accounts, profiles, records as loaded, and the phone and watch data | `DATA_DIR` (default `./data`) and `WATCH_DIR` (default `./watch-data`) | `docker compose exec app python -m server.manage backup` writes one checked archive to `BACKUP_DIR` (default `./backups`), safe while the app runs and phones upload; `--keep 14` keeps the newest 14 |
+| Accounts, profiles, records as loaded, the server's settings (those saved in the app and `server-settings.json`, with built-in HTTPS's certificate and key), and the phone and watch data | `DATA_DIR` (default `./data`) and `WATCH_DIR` (default `./watch-data`) | `docker compose exec app python -m server.manage backup` writes one checked archive to `BACKUP_DIR` (default `./backups`), safe while the app runs and phones upload; `--keep 14` keeps the newest 14 |
 | Your original exports | `RECORDS_DIR` | copy them; Sanguity only reads them |
-| Secrets and configuration | `auth/`, `.env`, `sources.json`, `corrections.json` (settings are in the database) | copy them; keep `auth/data_key` somewhere other than the backups (see below) |
+| Secrets and configuration | `auth/`, `.env`, `sources.json`, `corrections.json` (the app's own settings are in the backup) | copy them; keep `auth/data_key` somewhere other than the backups (see below) |
 
 **In the app** (**Settings → Install → Backups**, for admins): when the newest backup was made, its size and the folder it went to, with a
 warning when it's late (on every Install group, beside Backups in the sidebar and beside Settings in your menu). **Back up now** makes one in the
@@ -967,13 +967,15 @@ source disconnected after the backup was made stays so. A source still connected
 and one connected since pulls from the start, with its review. Each profile's cycle tracking stays as it is now too,
 on or off: where it's off now, or its cycle records were deleted after the backup was made, the cycle records the
 backup holds aren't brought back (the watch receiver deletes its copy when it starts). So do the server's own
-settings saved in the app: those on **Settings → Install → General**, the sync defaults, any other install-wide setting, and the
-backup schedule and how many backups it keeps. Everyone is signed out. A profile deleted since comes back with nobody given access to it (an admin gives it an
+settings saved in the app: those on **Settings → Install → General**, the sync defaults, any other install-wide setting, the
+backup schedule and how many backups it keeps, and those that need a restart (`server-settings.json`) with built-in
+HTTPS's certificate and key (the backup holds them, the key sealed with the data key, but leaves today's in place). Everyone is signed out. A profile deleted since comes back with nobody given access to it (an admin gives it an
 owner under **Settings → Install → Accounts**, Profiles without an owner), and one made since isn't in the backup (its records are
 in the `before-restore-<time>/` folder); the restore names both. With no database to replace (a new machine, disaster
 recovery), one that can't be read (damaged: it's kept with what was replaced) or one of another install, all of it
-comes from the backup as it was then (the server's settings too, which the restore names), and the restore says so: check the accounts and each profile's sharing before
-you share the address again.
+comes from the backup as it was then (the server's settings saved in the app too, which the restore names), and the restore says so: check the accounts and each profile's sharing before
+you share the address again. With no database to replace, the backup's `server-settings.json`, certificate and key
+are put back too, each where the data folder has none (one that's there is kept), and the restore names them.
 
 The phone and watch data goes to `WATCH_DIR/keys/restore/` (the one folder of the receiver's the app may write), and
 the receiver puts it back when it starts, moving what it had to `WATCH_DIR/before-restore-<time>/`, which it deletes

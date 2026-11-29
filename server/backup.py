@@ -6,6 +6,10 @@ A backup is one archive, sanguity-backup-YYYYMMDD-HHMMSS.tar.gz:
   profiles/...     each profile's documents and uploads
   build/...        the setup build (what linked profiles are loaded from)
   languages/...    the text recognition languages an admin added (#1129, ocr.py)
+  server/...       the server's own files (#1177), by their names in DATA_DIR: server-settings.json (the settings that
+                   need a restart) and built-in HTTPS's certificate and key, the key sealed with the data key. A
+                   restore leaves today's as they are; with no database to replace (disaster recovery) it puts the
+                   backup's back where there are none
   watch/...        the watch receiver's data (#227), from its folder (config.WATCH_STORE, mounted read-only): each
                    profile's database, watch.db or profiles/<slot>/watch.db, and every upload it archived, raw/...
   manifest.json    format, time, database schema version, the SHA-256 of every file above, and the number of rows
@@ -38,7 +42,7 @@ The data it replaces is moved to DATA_DIR/before-restore-<time>/, and an older b
 date as it's restored. That folder
 may hold a profile deleted before the restore, or since, so it is deleted RESTORE_KEEP_DAYS (30) after the restore
 (#595): at start and hourly while the app runs (backup_jobs.sweep_replaced), or by an admin's Delete now on Admin ->
-Backups (replaced(), delete_replaced()). No backup takes it: a backup holds only the database, profiles/, build/ and languages/.
+Backups (replaced(), delete_replaced()). No backup takes it: a backup holds only the database, profiles/, build/, languages/ and the server's own files.
 The setup build's files are put back with the times they had (the manifest's "times", #1104): a build's version is
 its files' times (profiles.build_version), so a restored profile's saved version still matches it, and the build isn't
 loaded again at the first start, which would give every record a new id.
@@ -57,6 +61,7 @@ log = logging.getLogger("sanguity.backups")
 FORMAT = 1
 NAME = re.compile(r"^sanguity-backup-\d{8}-\d{6}\.tar\.gz$")
 CONTENTS = ("profiles", "build", "languages")   # folders under DATA_DIR, besides the database (languages: #1129, ocr.py)
+SERVER = "server"   # (#1177) the server's own files in the archive, by their names in DATA_DIR (_server_files)
 LOCK_FILE = os.path.join(config.DATA_DIR, "app.lock")
 SNAPSHOT, CHECKING = ".sanguity-snapshot-", ".sanguity-check-"   # working folders in the backups folder, gone when done
 WATCH = "watch"          # the receiver's data in the archive (#227)
@@ -354,6 +359,63 @@ def _data_files():
     return out
 
 
+def _server_rel(rel):
+    """(#1177) A server file's name in DATA_DIR ("tls/cert.pem"), or None: outside it, or a name a backup takes or a
+    restore replaces already (the database, profiles/, build/, languages/)."""
+    if not isinstance(rel, str) or not rel or "\\" in rel:
+        return None
+    root = os.path.realpath(config.DATA_DIR)
+    full = os.path.realpath(os.path.join(root, rel))
+    if os.path.commonpath([root, full]) != root or full == root:
+        return None
+    rel = os.path.relpath(full, root).replace(os.sep, "/")
+    return None if rel.split("/")[0] in REPLACES else rel
+
+
+def _server_files():
+    """(#1177) {name in the archive: (path, sealed)} of the server's own files: server-settings.json (the settings that
+    need a restart) and built-in HTTPS's certificate and key, as its values in force or waiting for a restart name
+    them. The key is sealed with the data key in the archive, as the records are."""
+    from . import server_settings as ss
+    out = {}
+    if os.path.isfile(ss.path()):
+        out[f"{SERVER}/{ss.FILE_NAME}"] = (ss.path(), False)
+    doc, _ = ss.read_doc()
+    for part in ("good", "pending"):
+        values = ss.clean(doc.get(part))
+        for name in ("HTTPS_CERT", "HTTPS_KEY"):
+            rel = _server_rel(values.get(name))
+            if rel and os.path.isfile(os.path.join(config.DATA_DIR, rel)):
+                out[f"{SERVER}/{rel}"] = (os.path.join(config.DATA_DIR, rel), name == "HTTPS_KEY")
+    return out
+
+
+def _put_server_files(archive):
+    """(#1177) Disaster recovery: the backup's server files put back where the data folder has none (one it has is
+    kept), the key unsealed. {"restored", "kept", "failed"}: names in DATA_DIR."""
+    out = {"restored": [], "kept": [], "failed": []}
+    with tarfile.open(archive, "r:gz") as tar:
+        for m in tar:
+            rel = _server_rel(m.name[len(SERVER) + 1:]) if m.name.startswith(SERVER + "/") else None
+            if not rel:
+                continue
+            target = os.path.join(config.DATA_DIR, *rel.split("/"))
+            if os.path.lexists(target):
+                out["kept"].append(rel)
+                continue
+            try:
+                with tar.extractfile(m) as src:
+                    data = crypto.unseal(src.read())
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+                    f.write(data)
+                out["restored"].append(rel)
+            except (OSError, crypto.KeyError_, ValueError) as e:
+                log.warning("restore: %s couldn't be put back (%s)", rel, type(e).__name__)
+                out["failed"].append(rel)
+    return out
+
+
 def _snapshot(copy):
     """A consistent copy of the live database at copy (SQLite's online backup, so the app keeps running): returns
     (its schema version, {table: rows})."""
@@ -497,6 +559,14 @@ def create(dest=None, keep=None, name=None, progress=None):
                     log.warning("backup %s: its database names %d file(s) that aren't in it", name, len(missing))
                 with open(copy, "rb") as f:
                     add("sanguity.db", f.read())
+            for arc, (path, sealed) in _server_files().items():   # (#1177) small files, each read whole
+                try:
+                    with open(path, "rb") as f:
+                        data = f.read()
+                except OSError as e:   # (one this user can't read: the backup goes ahead without it, said in the log)
+                    log.warning("backup %s: %s left out (%s)", name, arc[len(SERVER) + 1:], type(e).__name__)
+                    continue
+                add(arc, crypto.seal(data) if sealed else data)
             slots = {}   # the receiver's data (#227): each database as it is on disk, sealed, then its uploads
             for arc, path in watch:
                 slot = slots.setdefault(_watch_slot_of(arc), {"saved": None, "counts": None, "uploads": 0, "after": 0})
@@ -579,7 +649,7 @@ def clean_leftovers(dest=None):
 def _safe_name(name):
     parts = name.split("/")
     return (name and not name.startswith("/") and ".." not in parts and "" not in parts
-            and (name in ("sanguity.db", "manifest.json") or parts[0] in CONTENTS + (WATCH,)))
+            and (name in ("sanguity.db", "manifest.json") or parts[0] in CONTENTS + (WATCH, SERVER)))
 
 
 class _reading:
@@ -1053,7 +1123,7 @@ def restore(archive):
         times = manifest.get("times") or {}   # (#1104) the build's files' own times; none in a backup made before
         with tarfile.open(archive, "r:gz") as tar:
             for m in tar.getmembers():
-                if m.name in ("manifest.json", "sanguity.db") or m.name.startswith(WATCH + "/"):
+                if m.name in ("manifest.json", "sanguity.db") or m.name.startswith((WATCH + "/", SERVER + "/")):
                     continue
                 step = f"writing the backup's {m.name.split('/')[0]}/"
                 target = os.path.join(config.DATA_DIR, *m.name.split("/"))
@@ -1072,6 +1142,9 @@ def restore(archive):
     for pid, cid in manifest["access"].pop("stores", ()):   # a disconnected source's store of what it read (#917)
         with contextlib.suppress(FileNotFoundError):
             os.remove(os.path.join(config.DATA_DIR, "profiles", str(int(pid)), "connections", str(int(cid))))
+    # (#1177) the server's own files are today's (never moved aside), unless there was no database here: then the
+    # backup's, where there are none
+    manifest["server"] = _put_server_files(archive) if manifest["access"].get("why") == "none" else None
     dbm.init()
     if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
         from . import cycle_tracking

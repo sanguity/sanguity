@@ -4145,6 +4145,9 @@ Everything on `main` so far; it becomes the first tagged release.
 - The outbound proxy's password through a key rotation and a restore (#1177): resealed with the new key; one sealed
   with a key since removed reads as none saved (the log says to set it again), not an error; a restore keeps today's,
   as it keeps the proxy, and a disaster recovery takes the backup's and names it.
+- Backups hold the server's own files (#1177): `server-settings.json` and built-in HTTPS's certificate and key (the
+  key sealed with the data key). A restore leaves today's in place; one with no database to replace puts the backup's
+  back where the data folder has none, and names them. The README said a backup had them before it did.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 
