@@ -23581,7 +23581,7 @@ def main():
             r1026.locator("[data-f=unit]").fill("pg/mL")
             p1026.wait_for_timeout(900)
             p1026.click("#manSave")
-            see1026 = p1026.locator("a", has_text="See them on Labs")
+            see1026 = p1026.locator("main a:text-is('See them on Labs')")   # (#1166: the profile menu has "See them on Labs (fictional)'s profile")
             see1026.wait_for(timeout=15000)
             seehref1026 = see1026.get_attribute("href")
             see1026.click()
