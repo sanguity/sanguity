@@ -240,9 +240,12 @@ Take it out and the app's own value is used again. See `.env.example`.
 
 **A URL base, built-in HTTPS and an outbound proxy** (#1159; Needs a restart, and Outside connections for the
 proxy) are tried at the next start and kept once the server runs healthy with them. With a URL base (Sanguity at
-`https://example.com/sanguity`), the container's nginx serves under it and your reverse proxy forwards the path as it
-is (or with it taken off); still, **one app per host name is recommended**: pages of other apps on the same host share
-Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
+`https://example.com/sanguity`), what your reverse proxy forwards depends on the install (#1178): to the released image
+(`compose.release.yaml`, TrueNAS, Unraid, CasaOS), whose nginx serves under the base, forward the path as it is, or
+with the base taken off (a proxy that does sends `X-Forwarded-For` or `X-Forwarded-Prefix`, and most do); to a
+checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it is), take the base off, or every page
+is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
+of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
 and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. Its
 **HSTS** setting (off by default, #1177) makes that port send `Strict-Transport-Security: max-age=31536000`: a browser

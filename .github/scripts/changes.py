@@ -21,7 +21,8 @@ CI = [".github/workflows/*", ".github/scripts/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
 TEMPLATE_INPUTS = ["compose.yaml", "compose.release.yaml", "docker/*"]   # what the templates are checked against
 NOT_IN_IMAGE = ["tests/*", "tools/*", "deploy/*", ".github/dependabot.yml", ".gitignore", ".gitattributes"]
-IMAGE_TESTS = ["tests/docker_smoke.py"]   # what the image jobs run against the image
+IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py",   # what the image jobs run against the image
+               "tests/test_ocr.py", "tests/fixtures/ocr/*"]   # (#1178: its RealTesseract, in the image)
 
 
 def matches(path, patterns):

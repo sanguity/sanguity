@@ -174,7 +174,7 @@ Everything on `main` so far; it becomes the first tagged release.
   (the title and the top bar), an opt-in check for new versions (GitHub's releases only, listed under Outside
   connections) and the time zone, date format and units new people start with. The container's nginx serves under
   the URL base (written from the settings file at start, and reloaded when it changes), so the reverse proxy in front
-  may forward the path as it is; built-in HTTPS is the app's port 8443, a field in the TrueNAS and Unraid templates
+  may forward the path as it is (a checkout install's, `compose.yaml`'s, needs it taken off, #1178); built-in HTTPS is the app's port 8443, a field in the TrueNAS and Unraid templates
   (empty: not published) and a mapping to uncomment in `compose.release.yaml` and CasaOS's.
 - Outside connections you control (#1167): a switch per kind (connected sources, Health Link fetching, the sign-in
   provider, notifications, provider directory updates, text-recognition downloads, the update check) and "No outside
@@ -195,6 +195,10 @@ Everything on `main` so far; it becomes the first tagged release.
   command, the image runs everything in one container (`docker/allinone.py`).
 - Install templates for the TrueNAS, Unraid and CasaOS app catalogs in `deploy/` (#64), not yet submitted.
 - CI upgrades the previous release's data to the current code on every pull request.
+- CI starts the released image under a URL base (`/sanguity`) with a self-signed certificate and checks it through
+  nginx and on built-in HTTPS (pages, the service worker, sign-in, a share link, a calendar feed, headers, limits and
+  redirects), and runs text recognition's security test with the image's own Tesseract (#1178). Built-in HTTPS sends
+  `/` and the base without its slash to `<base>/`, as the image's nginx does.
 
 ### Changed
 - The emergency card is your own (#1162): nothing goes on it by itself; its editor suggests from the records (allergies, medications with their dose, conditions, blood type, care team, insurance, key documents) and you add, reword, reorder and remove lines, with critical alerts in bold at the top, a full legal name and personal details, each section placed on the printed card (a full page or a folding wallet card), the lock screen or both, a note when the records have new suggestions, and an optional offline QR code of the card's text.

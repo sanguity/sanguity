@@ -331,11 +331,12 @@ def proxy_bypass(v):
 
 
 define("URL_BASE", "Address", "URL base", url_base, kind="text", default="", read=url_base,
-       help="Serve Sanguity under a path of your domain, such as /sanguity, behind a reverse proxy that forwards that "
-            "path, as it is or with it taken off. Every page, address the app gives out and cookie uses it; the "
-            "container's nginx serves under it, and sends its root there. A host name of its own is still best: "
-            "pages of other apps on the same host share its origin. Changing it signs everyone out (its cookies are "
-            "named for it). Empty: at the address's root.")
+       help="Serve Sanguity under a path of your domain, such as /sanguity, behind a reverse proxy. The released "
+            "image's nginx takes that path as it is or with it taken off; a checkout install's (compose.yaml) needs "
+            "the proxy to take it off, else every page is a 404; built-in HTTPS serves under it itself. Every page, "
+            "address the app gives out and cookie uses it, and the image's nginx and built-in HTTPS send / there. A "
+            "host name of its own is still best: pages of other apps on the same host share its origin. Changing it "
+            "signs everyone out (its cookies are named for it). Empty: at the address's root.")
 define("HTTPS_CERT", "Built-in HTTPS", "Certificate file", data_file("The certificate"), kind="path", default="",
        read=data_file("The certificate"),
        help="A PEM certificate (with its chain) in the data folder, such as tls/cert.pem: with its key, Sanguity also "

@@ -6,10 +6,11 @@ stop in the middle; and the languages: importing a language file (its name, size
 using it, removing it, and downloading one only while that's turned on, through Outside connections.
 
 Tesseract is stood in for by tests/fake_tesseract.py. With SANGUITY_TEST_TESSERACT (a real tesseract) and
-SANGUITY_TEST_TESSDATA (a folder with eng.traineddata), the real one reads the fixtures too (CI's Docker job runs
-python -m server.ocr check in the image instead). Fictional data only.
+SANGUITY_TEST_TESSDATA (a folder with eng.traineddata), the real one reads the fixtures too: CI's Docker job runs
+RealTesseract in the built image, with the image's Tesseract and English (#1178). Fictional data only.
 
   python3 tests/test_ocr.py
+  SANGUITY_TEST_TESSERACT=/usr/bin/tesseract python3 tests/test_ocr.py RealTesseract   (in the image, without httpx)
 """
 import contextlib, http.server, io, json, os, shutil, struct, sys, tempfile, threading, time, unittest, zlib
 from unittest import mock
@@ -76,7 +77,10 @@ os.chmod(os.path.join(TMP, "bin", "tesseract"), 0o755)
 with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
     f.write(shaped())
 
-from fastapi.testclient import TestClient   # noqa: E402
+try:
+    from fastapi.testclient import TestClient   # noqa: E402
+except ImportError:   # (#1178) the image has no httpx: CI runs RealTesseract alone in it (python3 tests/test_ocr.py RealTesseract)
+    TestClient = None
 
 from server import accounts, activity, backup, crypto, db as dbm, main, ocr, pdfdoc, profiles as prof, settings   # noqa: E402
 import logging   # noqa: E402

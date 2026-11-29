@@ -3,11 +3,13 @@ port clients reach directly.
 
   https_app(app)   the app as python -m server serves it on HTTPS_PORT: no forwarded header believed (a client could
                    send any: the peer is the address, and the scheme is the listener's own https), each request's peer
-                   kept (server_settings.PeerKept), and Limits
+                   kept (server_settings.PeerKept), Limits, and ToBase
   Hsts             (#1177) Strict-Transport-Security on each answer, when HTTPS_HSTS is on (off by default)
   Limits           nginx.conf's caps per location: the methods a location takes (405) and the most a request may send
                    (413: said by its Content-Length before anything is read, else as the body arrives). Under the URL
                    base as without it. The pages and their files take GET and HEAD only, nothing sent.
+  ToBase           (#1178) under a URL base, as docker/web.py has nginx do: the base alone and / are sent to <base>/,
+                   unless a proxy in front took the base off (it sent X-Forwarded-For or X-Forwarded-Prefix)
 
 tests/test_server_settings.py keeps it to nginx.conf's, route by route (test_b3)."""
 import re
@@ -86,6 +88,24 @@ class Limits:
                 raise
 
 
+class ToBase:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        base = config.url_base() if scope["type"] == "http" and scope["method"] in GET else ""
+        if base:
+            path, headers = scope.get("path", "/"), dict(scope.get("headers") or [])
+            proxied = b"x-forwarded-for" in headers or b"x-forwarded-prefix" in headers
+            if path == base or (path == "/" and not proxied):
+                qs = (scope.get("query_string") or b"").decode("latin-1")
+                await send({"type": "http.response.start", "status": 302, "headers": [
+                    (b"location", (base + "/" + ("?" + qs if qs else "")).encode("latin-1")), (b"content-length", b"0"),
+                    (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff")]})
+                return await send({"type": "http.response.body", "body": b""})
+        await self.app(scope, receive, send)
+
+
 class Hsts:
     """(#1177) HTTPS_HSTS on: Strict-Transport-Security on every answer of this listener, its own refusals too. Only
     here: the plain-http port never sends it (a browser ignores it there), and nginx doesn't either (a reverse proxy in
@@ -105,6 +125,7 @@ class Hsts:
 
 
 def https_app(app):
-    """The app as the HTTPS listener serves it; HTTPS_HSTS read once, as the server starts (a restart setting)."""
-    app = Limits(app)
+    """The app as the HTTPS listener serves it; HTTPS_HSTS read once, as the server starts (a restart setting).
+    Hsts outside ToBase and Limits, so their redirects and refusals carry it too."""
+    app = Limits(ToBase(app))
     return server_settings.PeerKept(Hsts(app) if server_settings.value("HTTPS_HSTS") == "on" else app)
