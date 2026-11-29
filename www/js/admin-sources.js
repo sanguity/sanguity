@@ -316,7 +316,7 @@ async function loadSync(note) {
 /* drawn again from the server's answer; keep: the settings changed and not saved, kept as typed */
 function drawSync(sec, note, keep = []) {
   const card = $("#sec-sync"), msg = el("span", {class: "msg set-msg"}), back = card.contains(document.activeElement) ? document.activeElement.id : null;
-  const count = () => { const n = SYNC.filter(e => e.counts()).length; if (n) card.setAttribute("data-dirty", n); else card.removeAttribute("data-dirty"); };
+  const count = () => { const n = SYNC.filter(e => e.counts()).length; cardDirty(card, n); };
   const reset = el("button", {class: "btn small", type: "button", text: "Reset to defaults", hidden: sec.settings.every(st => same(st.value, st.default)) || null, onclick: () => syncReset(sec)});
   SYNC = sec.settings.map(st => {
     const node = el("div", {class: "set set-row", "data-key": st.key}), was = keep.find(k => k.st.key === st.key), e = {st, held: !!was?.held, queue: was?.queue};
@@ -410,7 +410,7 @@ async function syncSave(msg, had) {
 }
 function syncDiscard() {
   for (const e of SYNC) if (e.counts()) { e.put(e.st.value); e.node.classList.remove("set-changed"); }   // (one on its way stays, #407)
-  $("#sec-sync").removeAttribute("data-dirty");
+  cardDirty($("#sec-sync"), 0);
   sayIn($("#sec-sync .set-msg"), "Changes discarded: back as saved.");
   $("#sec-sync-hd").focus();
 }

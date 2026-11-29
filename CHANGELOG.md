@@ -4162,6 +4162,13 @@ Everything on `main` so far; it becomes the first tagged release.
 - Backups hold the server's own files (#1177): `server-settings.json` and built-in HTTPS's certificate and key (the
   key sealed with the data key). A restore leaves today's in place; one with no database to replace puts the backup's
   back where the data folder has none, and names them. The README said a backup had them before it did.
+- **No "Needs a restart" section** (#1173, the owner's decision): each setting that needs a restart is in the Install
+  section an admin looks in (Host, Phone receiver, Notifications, the new Uploads and Health Links, Text recognition,
+  Sign-in rules, Sign-in provider, Backups, Logging, Sync defaults, Provider directory; the proxy on Outside
+  connections), marked "Applies after a restart". Saving one asks "Saved. <setting> applies after a restart. Restart
+  now?" (Restart now, Later), and while changes wait one bar over Install says which, with Restart now, until the
+  server has restarted. New values are still tried, then kept once healthy. `#gen-restart` and the palette's words
+  find each setting in its new place.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

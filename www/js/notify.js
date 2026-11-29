@@ -49,7 +49,7 @@ function drawNotifyServer(sec, d, note, at = NOTIFY?.at) {
   const mark = () => {
     urlRow.classList.toggle("set-changed", notifyUrlDirty()); tokRow.classList.toggle("set-changed", notifyTokenDirty());
     const n = notifyUrlDirty() + notifyTokenDirty();
-    n ? card.setAttribute("data-dirty", n) : card.removeAttribute("data-dirty");
+    cardDirty(card, n);
   };
   url.oninput = tok.oninput = mark;
   const testMsg = el("span", {class: "msg", role: "status"});

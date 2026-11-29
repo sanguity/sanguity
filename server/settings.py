@@ -324,9 +324,9 @@ define("sync.attachAuto", "sync", "Fetch attachments automatically", True, yes_n
        help="Off: each sync lists the attachments it left out, and you fetch the ones you want.")
 define("sync.attachMaxMB", "sync", "Largest attachment fetched (MB)", min(20, ceiling_mb()),
        whole(1, ceiling_mb, "The largest attachment"), scope="install", private=False, kind="number",
-       # (#1008, #1158) where the ceiling is set: General → Needs a restart, the page's like every server setting
+       # (#1008, #1158) where the ceiling is set: (#1173) this card's own server setting, below its own
        help=lambda: f"Bigger ones are left out and listed. At most {ceiling_mb()} MB, the server's limit: One attachment, "
-                    "at most, under General → Needs a restart.")
+                    "at most, below, which applies after a restart.")
 define("sync.attachTypes", "sync", "Kinds of attachment fetched", list(ATTACHMENT_TYPES),
        some_of(ATTACHMENT_TYPES, "Kinds of attachment"), scope="install", private=False, kind="choices",
        help="Other kinds (and these, when unticked) are left out and listed, to fetch if you want them.")

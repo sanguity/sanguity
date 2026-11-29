@@ -36,7 +36,7 @@ function drawSignin(d, note) {
   SIGNIN = {d};
   const msg = el("span", {class: "msg set-msg"});
   const mark = () => { const n = signinTyped().length; for (const [k] of SIGNIN_FIELDS) signinIn(k)?.closest(".set-row").classList.toggle("set-changed", signinTyped().some(([t]) => t === k));
-    n ? card.setAttribute("data-dirty", n) : card.removeAttribute("data-dirty"); };
+    cardDirty(card, n); };
   const secretHint = d.secret ? "Saved, encrypted, and never shown again. Type a new one to replace it; left empty, it's kept."
     : "None saved: Sanguity signs in as a public client, with PKCE alone. Type the provider's secret for a confidential one.";
   const rows = SIGNIN_FIELDS.map(([k, label, type, placeholder, hint]) => {

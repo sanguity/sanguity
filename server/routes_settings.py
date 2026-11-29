@@ -477,7 +477,10 @@ def updates_check_now(s=Depends(admin), db=Depends(get_db)):
     return _instance(db)
 
 
-# ---------------------------------------------------------------- General → Needs a restart (#1121, server_settings.py)
+# ---------------------------------------------------------------- the settings that need a restart (#1121, server_settings.py),
+# each in its section of Settings → Install (#1173, www/js/restart.js)
+
+CS_SECTIONS = ("sec-sync", "directory")   # (#1096) connected sources' cards, shown only while they're on
 
 class RestartValues(BaseModel):
     values: dict[str, Any]
@@ -582,7 +585,7 @@ def _restart_state():
     st["proxy_password"] = {"source": outside.proxy_password_source(address=nxt),
                             "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV}
     if not settings.connected_sources():   # (#1096) none of theirs while they're off, as About's limits
-        st["settings"] = [r for r in st["settings"] if r["group"] != "Connected sources" and r["name"] not in ("CONNECT_TIMEOUT", "DIRECTORY_TIMEOUT")]
+        st["settings"] = [r for r in st["settings"] if r["section"] not in CS_SECTIONS]
     kind = general.deployment()
     # (#1131's review) Restart now's question: it starts again only where something restarts it
     says = ("Sanguity stops, and starts again only because its container restarts it automatically (" +
@@ -609,7 +612,7 @@ def restart_state(s=Depends(admin)):
 def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=Depends(get_db)):
     """Save values ({name: value, or null for the default}) for the next start: each checked against its bounds
     (400); the fresh check (403 reauth_required), then logged with its old and
-    new value. Nothing changes in the running server: General says Restart needed."""
+    new value. Nothing changes in the running server: Install's bar says what waits for a restart."""
     for name, v in body.values.items():   # every value checked before the fresh check, as an install setting's
         d = server_settings.DEFS.get(name)
         if d is None:

@@ -1,4 +1,4 @@
-"""The server's settings that need a restart (#1121): changed on Settings → Install → General (Needs a restart), kept in
+"""The server's settings that need a restart (#1121): changed on Settings → Install, each in its section (#1173), kept in
 data/server-settings.json (mode 0600, the app's own user, written whole and atomically), and read once, as the server
 starts: the upload limits, connected sources' and Health Links' limits, the password checks at once (HASH_PARALLEL),
 the trusted proxies (uvicorn's forwarded_allow_ips), the phone receiver's time zone and unclaimed data's days, and
@@ -46,31 +46,56 @@ class Refused(ValueError):
 
 
 class Def:
-    def __init__(self, name, group, label, default, check, read, unit, help, kind, receiver, app):
+    def __init__(self, name, group, label, default, check, read, unit, help, kind, receiver, app, section):
         self.name, self.group, self.label, self.default, self.check = name, group, label, default, check
         self.read, self.unit, self.help, self.kind, self.receiver, self.app = read, unit, help, kind, receiver, app
+        self.section = section
 
     def public(self):
         lo, hi = getattr(self.check, "lo", None), getattr(self.check, "hi", None)
         choices = getattr(self.check, "choices", None)   # (#1159) a choice's {value: label}
-        return {"name": self.name, "group": self.group, "label": self.label, "unit": self.unit, "help": self.help,
+        return {"name": self.name, "group": self.group, "section": self.section, "label": self.label, "unit": self.unit, "help": self.help,
                 "kind": self.kind, "default": self.default, **({"min": lo, "max": hi} if lo is not None else {}),
                 **({"choices": choices} if choices else {})}
 
 
 DEFS = {}   # name (the variable's) -> Def, in the page's order
 
+# (#1173, the owner's decision) no section of its own: each setting is in the Settings → Install section an admin looks
+# in, by its group (define's section= for another), drawn there by www/js/restart.js. Section id -> its place's name
+SECTIONS = {"gen-host": "General → Host", "gen-phone": "General → Phone receiver", "gen-notify": "General → Notifications",
+            "gen-uploads": "General → Uploads and Health Links", "gen-ocr": "General → Text recognition",
+            "signin-rules": "Accounts and sign-in → Sign-in rules", "signin-provider": "Accounts and sign-in → Sign-in provider",
+            "backups": "Backups", "logging": "Logs and activity → Logging",
+            "sec-sync": "Connected sources → Sync defaults", "directory": "Connected sources → Provider directory",
+            "outside": "Outside connections"}
+GROUP_SECTION = {"Host": "gen-host", "Address": "gen-host", "Built-in HTTPS": "gen-host", "Phone receiver": "gen-phone",
+                 "Notifications": "gen-notify", "Uploads": "gen-uploads", "Health Links": "gen-uploads",
+                 "Text recognition": "gen-ocr", "Sign-in rules": "signin-rules", "Sign-in provider": "signin-provider",
+                 "Backups": "backups", "Logging": "logging", "Connected sources": "sec-sync",
+                 "Provider directory": "directory", "Outbound proxy": "outside"}
 
-def define(name, group, label, check, unit="", help="", kind="number", default=None, read=None, receiver=False, app=True):
-    """A setting that needs a restart. Its default is config.VARS' for a variable of the app's, else default; read: the
-    environment's text -> its value (ValueError: unreadable, so not taken in, #1158), for the ones that aren't config.VARS'."""
+
+def where(name):
+    """Where a setting is changed: "Settings → Install → General → Host"."""
+    return "Settings → Install → " + SECTIONS[DEFS[name].section]
+
+
+def define(name, group, label, check, unit="", help="", kind="number", default=None, read=None, receiver=False, app=True,
+           section=None):
+    """A setting that needs a restart, shown in its group's section (GROUP_SECTION; section: another of SECTIONS). Its
+    default is config.VARS' for a variable of the app's, else default; read: the environment's text -> its value
+    (ValueError: unreadable, so not taken in, #1158), for the ones that aren't config.VARS'."""
     if name in DEFS:
         raise ValueError(f"{name} is defined twice")
+    section = section or GROUP_SECTION.get(group)
+    if section not in SECTIONS:
+        raise ValueError(f"{name}: no section of Settings → Install for its group, {group}")
     if name in config.VARS:
         default = config.VARS[name].default
     if check(default) != default:
         raise ValueError(f"{name}: its default doesn't pass its own check")
-    DEFS[name] = Def(name, group, label, default, check, read, unit, help, kind, receiver, app)
+    DEFS[name] = Def(name, group, label, default, check, read, unit, help, kind, receiver, app, section)
 
 
 def whole(lo, hi, what):
@@ -187,20 +212,20 @@ define("SYNC_MAX_ATTACHMENT_MB", "Connected sources", "One attachment, at most",
        "The Sync defaults' ceiling: a bigger attachment is left out, with a warning.")
 define("SHL_MAX_MB", "Health Links", "What one link brings", whole(1, 256, "What one link brings"), "MB")
 define("SHL_MAX_FILES", "Health Links", "Files in one link", whole(1, 500, "Files in one link"), "files")
-# (#1158) how long the server waits for another server, together where an admin looks for them
-define("CONNECT_TIMEOUT", "Timeouts", "A connected source's vendor", whole(5, 120, "The wait for a vendor"), "seconds",
+# (#1158) how long the server waits for another server: (#1173) each with its feature
+define("CONNECT_TIMEOUT", "Connected sources", "Wait for a connected source's vendor", whole(5, 120, "The wait for a vendor"), "seconds",
        "Each request of a sync, a connection or Test connection gives up after this long.")
-define("SHL_TIMEOUT", "Timeouts", "A Health Link's server", whole(5, 120, "The wait for each request"), "seconds",
+define("SHL_TIMEOUT", "Health Links", "Wait for a Health Link's server", whole(5, 120, "The wait for each request"), "seconds",
        "Each request of a pasted Health Link (its manifest, each file) gives up after this long.")
-define("OIDC_TIMEOUT", "Timeouts", "The sign-in provider", whole(5, 60, "The wait for the sign-in provider"), "seconds",
+define("OIDC_TIMEOUT", "Sign-in provider", "Wait for the sign-in provider", whole(5, 60, "The wait for the sign-in provider"), "seconds",
        "Its discovery document, its keys and each sign-in's token: past this, the sign-in says the provider didn't answer.")
-define("NOTIFY_TIMEOUT", "Timeouts", "The notification server", whole(3, 60, "The wait for the notification server"), "seconds",
+define("NOTIFY_TIMEOUT", "Notifications", "Wait for the notification server", whole(3, 60, "The wait for the notification server"), "seconds",
        "Each notification and Send a test; one not answered in time is tried again later.")
-define("DIRECTORY_TIMEOUT", "Timeouts", "The provider directory's lists", whole(10, 300, "The wait for a directory list"), "seconds",
+define("DIRECTORY_TIMEOUT", "Provider directory", "Wait for a directory list", whole(10, 300, "The wait for a directory list"), "seconds",
        "How long a list's host may go silent while Update now or the weekly update downloads it.")
-define("DOWNLOAD_TIMEOUT", "Timeouts", "A text-recognition language download", whole(10, 300, "The wait for a language download"),
+define("DOWNLOAD_TIMEOUT", "Text recognition", "Wait for a language download", whole(10, 300, "The wait for a language download"),
        "seconds", "How long tessdata's host may go silent while a language file downloads.")
-define("HASH_PARALLEL", "Server", "Password checks at once", whole(1, 8, "Password checks at once"), "at a time",
+define("HASH_PARALLEL", "Sign-in rules", "Password checks at once", whole(1, 8, "Password checks at once"), "at a time",
        "Each uses 64 MiB of memory while it runs; more wait their turn.")
 # (#1158) every template puts the app behind its own nginx, with no port of its own published (the all-in-one container
 # binds it to 127.0.0.1): there only nginx can reach it, and it sets the headers, so a template's default is "*";
@@ -214,7 +239,7 @@ def proxy_default(kind):
     return "*" if (kind or "").strip().lower() in TEMPLATES else "127.0.0.1"
 
 
-define("FORWARDED_ALLOW_IPS", "Server", "Trusted proxies", proxies, kind="text",
+define("FORWARDED_ALLOW_IPS", "Host", "Trusted proxies", proxies, kind="text",
        default=proxy_default(os.environ.get("SANGUITY_DEPLOYMENT")),
        read=proxies, help="Whose forwarded headers (the visitor's address, HTTPS or not) the server believes: addresses or "
                           "networks, comma-separated, or * where only the proxy can reach the app (as in Sanguity's templates).")
@@ -702,9 +727,6 @@ def lookup(name):
     return ("file", have[name]) if name in have else ("default", d.default)
 
 
-WHERE = "Settings → Install → General → Needs a restart"
-
-
 def salvage(d, text):
     """(#1158's review) What a restart setting takes of the environment's text, never weaker than the text: (value, None)
     as given; (value, note) where it had to be adjusted: a number past its bounds is the nearest bound; the trusted
@@ -755,9 +777,9 @@ def take_environment(doc, now, say=_say):
         for n, t in seen.items():
             if n in adjusted:
                 say(f"[settings] {n} in the environment couldn't be taken in as it's set: {adjusted[n]}. Put it right on "
-                    f"{WHERE} and take {n} out of the environment.")
+                    f"{where(n)} and take {n} out of the environment.")
             elif before.get(n) != config.fingerprint(t):
-                say("[settings] " + config.environment_changed(n, WHERE))
+                say("[settings] " + config.environment_changed(n, where(n)))
         return False
     good, names, adjusted = clean(doc.get("good")), [], {}
     pending = clean(doc.get("pending")) if "pending" in doc else None
@@ -766,7 +788,7 @@ def take_environment(doc, now, say=_say):
         v, note = salvage(d, t)
         if note:
             adjusted[n] = note
-            say(f"[settings] {n} in the environment couldn't be taken in as it's set: {note}. Put it right on {WHERE}.")
+            say(f"[settings] {n} in the environment couldn't be taken in as it's set: {note}. Put it right on {where(n)}.")
         if v is None:
             continue
         for values in (good, pending) if pending is not None else (good,):
@@ -783,7 +805,7 @@ def take_environment(doc, now, say=_say):
                     "seen": {n: config.fingerprint(t) for n, t in seen.items() if n not in adjusted}}
     if names:
         say(f"[settings] taken from the environment into {path()}, once: {', '.join(names)}. From now on they're "
-            f"changed on {WHERE} (or with python -m server.manage config set), not in the environment.")
+            f"changed on Settings → Install, each in its section (or with python -m server.manage config set), not in the environment.")
     return True
 
 

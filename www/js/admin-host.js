@@ -52,7 +52,7 @@ function drawHost(sec, h, note, taken) {
         el("div", {id: "hostOriginsHint"}, helpNodes(st.help))),
       el("div", {class: "set-row-ctl"}, box));
   }
-  const mark = () => { const d = hostDirty(); row.classList.toggle("set-changed", d); d ? card.setAttribute("data-dirty", 1) : card.removeAttribute("data-dirty"); };
+  const mark = () => { const d = hostDirty(); row.classList.toggle("set-changed", d); cardDirty(card, +d); };
   const req = h.request, by = {listed: "it's one of the public addresses", host: "it's the host the request reached"}[req.accepted_by];
   const port = (req.forwarded_host || req.host || "").match(/:(\d+)$/)?.[1];
   card.replaceChildren(...present(
@@ -131,7 +131,7 @@ function hostDiscard() {
   $("#hostOrigins").value = HOST.st.value.join("\n");
   HOST_ZONE.hide(); HOST_ZONE.node.hidden = true;
   $("#gen-host .set-row").classList.remove("set-changed");
-  $("#gen-host").removeAttribute("data-dirty");
+  cardDirty($("#gen-host"), 0);
   sayIn($("#gen-host .set-msg"), "Changes discarded: back as saved.");
   $("#gen-host-hd").focus();
 }

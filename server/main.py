@@ -58,7 +58,7 @@ if not log.handlers:   # in place of Python's last-resort handler: the same stde
     _h.addFilter(QuietTracebacks())
     log.addHandler(_h)
 logging.getLogger("uvicorn.error").addFilter(QuietTracebacks())
-# (#1159) the app's own log at Info, Debug or Trace (Needs a restart's LOG_LEVEL). Debug adds each request's method,
+# (#1159) the app's own log at Info, Debug or Trace (LOG_LEVEL, Logging's, applied after a restart). Debug adds each request's method,
 # route (its pattern, /api/profiles/{pid}/labs, never the path itself, which can name a lab) and status; Trace also the
 # names of its query fields (never their values) and each outside contact's host (outside.py). Never a record's
 # contents, a name, a value typed in or a secret, at any level: tests/test_server_settings.py checks it at Trace.

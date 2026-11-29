@@ -1061,12 +1061,12 @@ def general_about_check(browser, base, cookies, check):
                          "SYNC_HOURS", "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT"]
               and not pg.evaluate("!!document.querySelector('#genAbout input, #genAbout select')"), got[2])
         check("…and what only the server's own setup sets, Host's and Security's before, each with what sets it (#1119)",
-              got[0][11:] == ["Internal port and bind address", "Secure session cookie"]   # (the trusted proxies and password checks: Needs a restart's, #1121)
+              got[0][11:] == ["Internal port and bind address", "Secure session cookie"]   # (the trusted proxies and password checks: Host's and Sign-in rules' rows, #1121, #1173)
               # (#1158: the Secure cookie a page setting, Sign-in rules' row, named there with its variable)
               and all(w in got[3] for w in ("Set by: PORT and HOST", "Set by: Accounts and sign-in, Sign-in rules (COOKIE_SECURE)"))
-              and "Changed under General, Needs a restart" in got[3]
+              and "Uploads: changed under General → Uploads and Health Links, after a restart" in got[3]   # (#1173: each group's place)
               and pg.evaluate("[...document.querySelectorAll('#genSecBody .set-row-name')].some(n => n.textContent === 'Secure sign-in cookie')")
-              and pg.evaluate("!!document.querySelector('#genAbout a[href=\"#gen-restart\"]')"), [got[0][11:], got[3]])
+              and pg.evaluate("!!document.querySelector('#genAbout a[href=\"#rs-upload-max-file-mb\"]')"), [got[0][11:], got[3]])
     except Exception as e:
         check("About (#1004) ran", False, stopped(e))
     finally:
@@ -1116,6 +1116,7 @@ def general_env_check(browser, base, cookies, check, db_path):
           values: {host: document.getElementById('hostOrigins').value, phone: document.getElementById('phoneUrl').value,
                    files: document.getElementById('rs-upload-max-files').value},
           host: document.getElementById('gen-host').textContent, sec: document.getElementById('signin-rules').textContent,
+          rows: ['#gen-host #rs-forwarded-allow-ips', '#signin-rules #rs-hash-parallel'].map(s => !!document.querySelector(s)),
           passkeys: [...document.querySelectorAll('#gen-host .set-row')].find(r => r.textContent.startsWith('Passkey names'))?.querySelector('.set-row-ctl').textContent,
           limits: [...document.querySelectorAll('#genAbout li')].filter(l => l.querySelector('.tag')).map(l => l.querySelector('.tag').textContent),
           page: document.documentElement.outerHTML}))""")
@@ -1142,10 +1143,11 @@ def general_env_check(browser, base, cookies, check, db_path):
               and dict(seen["cookie"]).get(inst["security.cookieSecure"]["value"]) is True and len(seen["cookie"]) == 3
               and seen["switch"] is bool(inst["experimental.connectedSources"]["value"])
               and env["OIDC_CLIENT_SECRET"] not in got["page"] and env["NOTIFY_TOKEN"] not in got["page"], [got["values"], seen])
-        check("…Host holds no read-only fact of the server's setup (About does), Sign-in rules only its Secure cookie's choice; About "
-              "tags no limit", not re.search(r"Trusted proxies|Internal port|COOKIE_SECURE|HASH_PARALLEL|Secure session cookie|Password checks at once",
-                                             got["host"] + got["sec"]) and "Secure sign-in cookie" in got["sec"] and got["limits"] == [],
-              [got["limits"], re.findall(r"Trusted proxies|Internal port|COOKIE_SECURE|HASH_PARALLEL", got["host"] + got["sec"])])
+        check("…Host holds no read-only fact of the server's setup (About does), Sign-in rules only its Secure cookie's choice; the "
+              "trusted proxies and password checks at once editable rows there (#1173); About tags no limit",
+              not re.search(r"Internal port|COOKIE_SECURE|HASH_PARALLEL|Secure session cookie", got["host"] + got["sec"])
+              and got["rows"] == [True, True] and "Secure sign-in cookie" in got["sec"] and got["limits"] == [],
+              [got["limits"], got["rows"], re.findall(r"Internal port|COOKIE_SECURE|HASH_PARALLEL", got["host"] + got["sec"])])
         check("…and Host's Passkey names says each name the passkeys were made at, with its count (never “[object …]”)",
               got["passkeys"] == "records.example.test: 2 passkeys", got["passkeys"])
         serious, fits = [], []
@@ -1354,7 +1356,7 @@ def install_moved_check(browser, base, cookies, check):
     install = ["General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)", "Outside connections", "About"]
     check("Install in order (#1153): General, Accounts and sign-in, Backups, Logs and activity, Connected sources (experimental), Outside "
           "connections, About; General keeps its install-wide setup alone", ok and got["install"][-7:] == install
-          and got["general"][2] == ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-restart", "gen-ocr", "gen-demo"], [got, errs])
+          and got["general"][2] == ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], [got, errs])
     check("…Backups holds Folder and key after the backups; Logs and activity, Logging then Install activity; Connected sources its switch "
           "first, then Set up a source, the sync defaults and the Provider directory (they're on here); About is About alone",
           ok and got["backups"][2] == ["backups", "bk-files"] and got["logs"][2] == ["logging", "installLog"]
@@ -3711,7 +3713,7 @@ def general_security_check(check, browser, base, cookies):
             "reauthMinutes", "cookieSecure", "triesHere", "triesAddress", "triesAccount"]   # (#1158: the Secure cookie's choice)
     check("Accounts and sign-in → Sign-in rules (#1001; General → Security before #1119): each setting a row with its bounds, the "
           "two-factor switch here and not in People's card, the group People, Sign-in rules and Sign-in provider, and no read-only fact: "
-          "the Secure cookie and password checks are About's and Needs a restart's (#1119)",
+          "the Secure cookie is About's (#1119); password checks at once a row that applies after a restart (#1173)",
           drawn[0] == ["security." + k for k in keys] and drawn[2:] == [True, "accounts", False, ["users", "signin-rules", "signin-provider"], False]
           and ["gs-sessionHours", "0", "12"] in drawn[1] and ["gs-idleMinutes", "0", "1440"] in drawn[1] and ["gs-reauthMinutes", "1", "5"] in drawn[1], drawn)
     # past its bound: the bar's Save says why, and it stays as typed
@@ -4925,8 +4927,9 @@ def main():
         # #1049: Host and another of General's parts changed together, the bar's Save: Host's typed confirmation opens with
         # focus in it, and keeps it, its words in the bar; the other's saved after it, said too (Security's save had taken
         # focus to its heading and the bar's words with it; Security is Accounts and sign-in's since #1119, and Backups and
-        # logging's days of activity kept, after it, Logs and activity's since #1153: so Needs a restart's first number,
-        # whose save takes focus to its heading). Discarded and put back after
+        # logging's days of activity kept, after it, Logs and activity's since #1153: so Uploads and Health Links' first
+        # number, a setting that needs a restart, #1173: saved without asking to restart while Host's confirmation has
+        # focus, said after it). Discarded and put back after
         env1049 = public_origins([])   # (#1158: as saved in the app)
         ctx1049 = browser.new_context(viewport={"width": 1400, "height": 900})
         ctx1049.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
@@ -4935,16 +4938,17 @@ def main():
         try:
             p1049.goto(base + "/settings.html?profile=1#general")
             p1049.wait_for_selector("#hostOrigins:not([readonly])", timeout=20000)
-            p1049.wait_for_selector("#genRsBody input[type=number]", timeout=20000)
-            rs1049 = p1049.evaluate("(i => [i.id, i.closest('[data-name]').dataset.name, i.value, i.max])(document.querySelector('#genRsBody input[type=number]'))")
+            p1049.wait_for_selector("#gen-uploads .rs-box input[type=number]", timeout=20000)
+            rs1049 = p1049.evaluate("(i => [i.id, i.closest('[data-name]').dataset.name, i.value, i.max])(document.querySelector('#gen-uploads .rs-box input[type=number]'))")
             p1049.fill("#hostOrigins", "https://records.example.test\n" + base)
             p1049.fill("#" + rs1049[0], str(int(rs1049[2]) + (1 if int(rs1049[2]) < int(rs1049[3]) else -1)))   # (asked nothing)
             p1049.focus("#setBar button:has-text('Save')")
             p1049.keyboard.press("Enter")
-            p1049.locator("#genRsMsg", has_text="Saved").wait_for(timeout=10000)
+            p1049.locator("#setBar .msg", has_text="Saved “").wait_for(timeout=10000)
             p1049.wait_for_timeout(300)
             got1049 = p1049.evaluate("""() => ({typing: document.activeElement.closest('#gen-host .dz-body') ? document.activeElement.closest('.dz-body').querySelector('.dz-name')?.textContent : document.activeElement.id || document.activeElement.tagName,
-              bar: document.querySelector('#setBar .msg').textContent, sec: document.getElementById('genRsMsg').textContent,
+              bar: document.querySelector('#setBar .msg').textContent, sec: document.querySelector('#setBar .msg').textContent.split('Public addresses. ')[1] || '',
+              asked: !!document.querySelector('dialog.sg-ask[open]'),
               toasts: [...document.querySelectorAll('#sgToasts')].map(t => t.textContent).join(' ')})""")
             p1049.request.put(base + "/api/settings/install/restart/values", headers={"X-Sanguity": "1", "Origin": base},
                               data={"values": {rs1049[1]: int(rs1049[2])}})
@@ -4954,10 +4958,11 @@ def main():
         finally:
             public_origins(env1049)
             ctx1049.close()
-        check("General → Host and Needs a restart saved together (#1049; Security's before #1119, Backups and logging's before #1153): focus "
-              "stays in Host's typed confirmation, the bar's words name it, and the other's saved is said after them", "stopped" not in got1049 and not errs1049
+        check("General → Host and a setting that needs a restart saved together (#1049; Security's before #1119, Backups and logging's "
+              "before #1153, Needs a restart's before #1173): focus stays in Host's typed confirmation, the bar's words name it, and the "
+              "other's saved is said after them, Restart now not asked meanwhile", "stopped" not in got1049 and not errs1049
               and got1049["typing"] == "Type change addresses to confirm" and got1049["bar"].startswith("Not saved yet: confirm the change under Public addresses.")
-              and got1049["sec"].startswith("Saved") and "Saved" in got1049["toasts"] and got1049["back"] is False, [got1049, errs1049])
+              and got1049["sec"].startswith("Saved") and not got1049["asked"] and "applies after a restart" in got1049["toasts"] and got1049["back"] is False, [got1049, errs1049])
         # General → Phone receiver (#1003): the upload address saved from the bar (asked first when phones with a secret
         # need it), used by the server at once; the receiver's own settings read-only, each naming its variable
         ctx1003 = browser.new_context(viewport={"width": 1400, "height": 900})
@@ -4967,9 +4972,11 @@ def main():
         try:
             p1003.goto(base + "/settings.html?profile=1#general")
             p1003.wait_for_selector("#phoneUrl:not([readonly])", timeout=20000)
-            got1003["rows"] = p1003.evaluate("""[...document.querySelectorAll('#gen-phone .set-row-lbl')].slice(1)   // (#1119: the value, then Set by: under it)
+            got1003["rows"] = p1003.evaluate("""[...document.querySelectorAll('#gen-phone > .set-row > .set-row-lbl')].slice(1)   // (#1119: the value, then Set by: under it)
                 .map(l => [l.querySelector('h3').firstChild.textContent, (l.nextElementSibling.querySelector('.hint')?.textContent.match(/^Set by: .*?\\b([A-Z]+(?:_[A-Z]+)+|TZ)\\b/) || ['', ''])[1],
-                  l.nextElementSibling.firstChild.textContent, !!l.nextElementSibling.querySelector('.hint a[href="#gen-restart"]')])""")
+                  l.nextElementSibling.firstChild.textContent, !!l.nextElementSibling.querySelector('.hint a[href="#rs-restore-keep-days"]')])""")
+            p1003.wait_for_selector("#gen-phone .rs-box #rs-slot-grace-days", timeout=20000)
+            got1003["own"] = p1003.evaluate("['rs-tz', 'rs-slot-grace-days'].map(id => document.querySelector('#gen-phone .rs-box #' + id)?.value)")   # (#1173)
             p1003.fill("#phoneUrl", "https://phones.example.test/ingest")
             p1003.click("#setBar button:has-text('Save')")
             asked = p1003.locator("dialog.sg-ask button.danger, dialog.sg-ask button.primary")
@@ -4987,16 +4994,18 @@ def main():
         check("General → Phone receiver (#1003): the upload address saved from the bar applies at once, asked first when phones need it; "
               "the receiver's settings read-only, each naming its variable, the time zone and unclaimed data's days as the receiver has them "
               "(#998: the app is given them too)", "stopped" not in got1003 and not errs1003
-              and [r[:2] for r in got1003["rows"]] == [["Receiver's published port", "RECEIVER_PORT"], ["Time zone", "TZ"], ["Unclaimed data", "SLOT_GRACE_DAYS"],
-                                                     ["What a restore replaced", "RESTORE_KEEP_DAYS"]]
-              and [r[2] for r in got1003["rows"][1:3]] == [os.environ.get("TZ") or "UTC", f"{os.environ.get('SLOT_GRACE_DAYS') or 7} days"]
-              and [r[3] for r in got1003["rows"]] == [False, True, True, True]   # (#1119: changed under Needs a restart, #1121)
+              and [r[:2] for r in got1003["rows"]] == [["Receiver's published port", "RECEIVER_PORT"], ["What a restore replaced", "RESTORE_KEEP_DAYS"]]
+              # (#1173) its time zone and unclaimed data's days rows of its own, as the receiver has them; what a restore replaced, Backups'
+              and got1003["own"] == [os.environ.get("TZ") or "UTC", str(os.environ.get('SLOT_GRACE_DAYS') or 7)]
+              and [r[3] for r in got1003["rows"]] == [False, True]
               and ("asked" not in got1003 or "phones.example.test" in got1003["asked"])
               and got1003["after"] == ["https://phones.example.test/ingest", False] and got1003["back"] == 200, got1003)
-        # General → Needs a restart (#1121): a value saved from the bar waits for a restart (Restart needed, the server's
-        # value unchanged), one past its bound is refused and stays as typed, one the environment sets is plain text with
-        # its variable; Restart now asks, stops the app (here: recorded, the start-up path run in-process as Docker's
-        # restart would) and the card, read again once it answers, has the new value in force
+        # (#1121, #1173) a setting that needs a restart, in its own section (Needs a restart's before, whose old address
+        # opens General): saved from the bar it waits for a restart (the server's value unchanged), one past its bound is
+        # refused and stays as typed, one the environment sets a plain field at the page's value; saved, "Saved. One file
+        # applies after a restart. Restart now?" with Later, focus then back on its field; Install's bar says what waits
+        # (a polite live region, on every Install group, not on You's) with Restart now, which asks, stops the app (here:
+        # recorded, the start-up path run in-process as Docker's restart would), and once it answers the bar's gone
         from server import server_settings as ss1121
         ctx1121 = browser.new_context(viewport={"width": 1400, "height": 900})
         ctx1121.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
@@ -5007,27 +5016,48 @@ def main():
         try:
             p1121.goto(base + "/settings.html?profile=1#gen-restart")
             p1121.wait_for_selector("#rs-upload-max-file-mb", timeout=20000)
+            got1121["place"] = p1121.evaluate("""[document.querySelector('main.sets').dataset.group, document.getElementById('rs-upload-max-file-mb').closest('section').id,
+                document.querySelector('[data-name=UPLOAD_MAX_FILE_MB] label .rs-tag')?.textContent, !!document.getElementById('gen-restart'),
+                document.getElementById('restartBar').getAttribute('aria-live'), document.getElementById('restartBar').textContent]""")
             got1121["env"] = p1121.evaluate("""(r => [!!r.querySelector('.tag.env'), r.querySelector('input')?.value, r.querySelector('input')?.disabled])(
-                document.querySelector('#gen-restart [data-name=SHL_TIMEOUT]'))""")   # (#1158: the environment's 25 changes nothing)
+                document.querySelector('#gen-uploads [data-name=SHL_TIMEOUT]'))""")   # (#1158: the environment's 25 changes nothing)
             p1121.fill("#rs-upload-max-file-mb", "99999")
             p1121.click("#setBar button:has-text('Save')")
             p1121.locator("#setBar .msg", has_text="Not saved").wait_for(timeout=10000)
             got1121["refused"] = [p1121.inner_text("#setBar .msg"), p1121.input_value("#rs-upload-max-file-mb")]
             p1121.fill("#rs-upload-max-file-mb", "2048")
-            got1121["dirty"] = p1121.evaluate("document.getElementById('gen-restart').getAttribute('data-dirty')")
+            got1121["dirty"] = p1121.evaluate("document.getElementById('gen-uploads').getAttribute('data-dirty')")
             p1121.click("#setBar button:has-text('Save')")
+            p1121.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+            got1121["asked"] = p1121.evaluate("""(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent,
+                [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent), document.activeElement.textContent])(document.querySelector('dialog.sg-ask[open]'))""")
+            p1121.keyboard.press("Shift+Tab")
+            p1121.keyboard.press("Enter")   # Later
+            p1121.wait_for_selector("dialog.sg-ask", state="detached", timeout=5000)
             p1121.wait_for_selector("#rsRestart", timeout=10000)
-            got1121["saved"] = [p1121.inner_text("#genRsMsg"), config1000.setting("UPLOAD_MAX_FILE_MB"),
-                                p1121.evaluate("document.querySelector('#gen-restart [data-name=UPLOAD_MAX_FILE_MB] .tag:not(.set-unsaved)')?.textContent"),
-                                p1121.evaluate("document.getElementById('gen-restart').hasAttribute('data-dirty')")]
+            got1121["saved"] = [config1000.setting("UPLOAD_MAX_FILE_MB"), p1121.evaluate("document.activeElement.id"),
+                                p1121.evaluate("document.getElementById('gen-uploads').hasAttribute('data-dirty')"),
+                                p1121.inner_text("#restartBar"), p1121.evaluate("document.querySelector('#restartBar a')?.getAttribute('href')"),
+                                p1121.evaluate("document.querySelector('#gen-uploads [data-name=UPLOAD_MAX_FILE_MB] .hint').textContent")]
             for w in (412, 1400) if os.environ.get("SANGUITY_SHOTS") else ():
                 p1121.set_viewport_size({"width": w, "height": 900})
-                p1121.locator("#gen-restart").screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"1121-restart-{w}.png"))
-            p1121.click("#rsRestart")
+                p1121.evaluate("scrollTo(0, 0)")
+                p1121.screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"1173-restart-bar-{w}.png"))
+            p1121.set_viewport_size({"width": 1400, "height": 900})
+            shown1121 = "document.getElementById('restartBar').checkVisibility()"
+            got1121["groups"] = {}
+            for grp in ("backups", "display", "general"):   # (the same over every Install group; not over You's)
+                p1121.click(f"#setNav a[data-group={grp}]")
+                p1121.wait_for_timeout(200)
+                got1121["groups"][grp] = p1121.evaluate(shown1121)
+            p1121.focus("#rsRestart")
+            p1121.keyboard.press("Enter")
+            p1121.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+            got1121["again"] = p1121.inner_text("dialog.sg-ask h2")
             p1121.click("dialog.sg-ask button.primary")
-            p1121.locator("#genRsMsg", has_text="Restarted with the saved settings.").wait_for(timeout=20000)
+            p1121.locator("#sgToasts", has_text="Restarted with the saved settings.").wait_for(timeout=20000)
             got1121["after"] = [stops1121, config1000.setting("UPLOAD_MAX_FILE_MB"), p1121.evaluate("!!document.getElementById('rsRestart')"),
-                                p1121.inner_text("#genRsState")]
+                                p1121.inner_text("#restartBar"), p1121.evaluate("document.activeElement.id")]
         except Exception as e:
             got1121["stopped"] = stopped(e)
         finally:
@@ -5039,15 +5069,29 @@ def main():
                 os.unlink(ss1121.path())
             ss1121.forget()
             ctx1121.close()
-        check("General → Needs a restart (#1121): saved from the bar it waits for a restart (Restart needed, the server's value unchanged), "
-              "past its bound refused and kept as typed, one the environment sets a plain field at the page's value (#1158); Restart now "
-              "asks, restarts, and the card read again has it in force", "stopped" not in got1121 and not errs1121
+        check("A setting that needs a restart in its own section (#1173; #1121): General's Uploads and Health Links, found at Needs a "
+              "restart's old address, marked Applies after a restart; saved from the bar it waits for a restart (the server's value "
+              "unchanged), past its bound refused and kept as typed, one the environment sets a plain field at the page's value (#1158)",
+              "stopped" not in got1121 and not errs1121
+              and got1121["place"] == ["general", "gen-uploads", "Applies after a restart", False, "polite", ""]
               and got1121["env"] == [False, "20", False]
               and got1121["refused"][0].startswith("Not saved: One file must be a whole number from 1 to 4,096") and got1121["refused"][1] == "99999"
-              and got1121["dirty"] == "1" and got1121["saved"][1:] == [4096, "Restart needed", False] and "apply once the server restarts" in got1121["saved"][0]
-              and got1121["after"][:3] == [[1], 2048, False] and "checking them" in got1121["after"][3], [got1121, errs1121])
+              and got1121["dirty"] == "1" and got1121["saved"][0] == 4096 and got1121["saved"][2] is False
+              and "In force now: 4,096 MB; 2,048 MB after a restart." in got1121["saved"][5], [got1121, errs1121])
+        check("…saving asks \"Saved. One file applies after a restart. Restart now?\" in the server's words (Restart now, Later), and "
+              "after Later focus is back on its field", "stopped" not in got1121
+              and got1121["asked"][0] == "Saved. One file applies after a restart. Restart now?"
+              and ("starts again only" in got1121["asked"][1] or "nothing is known to start it again" in got1121["asked"][1])
+              and got1121["asked"][2:] == [["Later", "Restart now"], "Restart now"] and got1121["saved"][1] == "rs-upload-max-file-mb", got1121)
+        check("…then one bar over Install says what waits (a link to it) with Restart now, on every Install group but not on You's; "
+              "Restart now asks, restarts, and once the server answers the bar's gone, the new value in force, focus on the group's title",
+              "stopped" not in got1121 and got1121["saved"][3].startswith("1 change waits for a restart: One file.")
+              and got1121["saved"][4] == "#rs-upload-max-file-mb" and got1121["groups"] == {"backups": True, "display": False, "general": True}
+              and got1121["again"] == "Restart the server now?"
+              and got1121["after"][:3] == [[1], 2048, False] and "waits for a restart" not in got1121["after"][3]
+              and got1121["after"][4] == "groupTitle", got1121)
         # General → This server (#1159): the server's name goes into the browser's title and the top bar at once; a
-        # default for new people saved as it's picked; Needs a restart offers the log level as a choice, and the outbound
+        # default for new people saved as it's picked; Logging offers the log level as a choice (#1173), and the outbound
         # proxy with its write-only password is on Outside connections (#1167)
         ctx1159 = browser.new_context(viewport={"width": 1400, "height": 900})
         ctx1159.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
@@ -5064,11 +5108,11 @@ def main():
             p1159.locator("#genInstMsg", has_text="new people start with it").wait_for(timeout=10000)
             got1159["format"] = p1159.evaluate("[document.getElementById('giFormat').value, document.activeElement.id]")
             got1159["fits"] = p1159.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            p1159.goto(base + "/settings.html?profile=1#gen-restart")
-            p1159.wait_for_selector("#rs-log-level", timeout=20000)
+            p1159.goto(base + "/settings.html?profile=1#rs-log-level")   # (#1173: its row's address, in Logs and activity)
+            p1159.wait_for_selector("#logging #rs-log-level", timeout=20000)
             p1159.wait_for_selector("#outPxPw", state="attached", timeout=20000)   # (on Outside connections, another group)
             got1159["restart"] = p1159.evaluate("""[[...document.querySelectorAll('#rs-log-level option')].map(o => o.textContent),
-                !!document.querySelector('#genRsBody [data-name=OUTBOUND_PROXY]'), !!document.querySelector('#outPx-OUTBOUND_PROXY'), !!document.querySelector('#outPxPw')]""")
+                !!document.querySelector('.rs-box [data-name=OUTBOUND_PROXY]'), !!document.querySelector('#outPx-OUTBOUND_PROXY'), !!document.querySelector('#outPxPw')]""")
         except Exception as e:
             got1159["stopped"] = stopped(e)
         finally:
@@ -5077,7 +5121,7 @@ def main():
             strict.request.put(base + "/api/settings/install/defaults/dates.format", data=json.dumps({"value": None}), headers={"X-Sanguity": "1", "Content-Type": "application/json"})
             ctx1159.close()
         check("General → This server (#1159): its name in the title and the top bar at once, a default for new people saved as "
-              "it's picked; Needs a restart's log level a choice; the outbound proxy and its password on Outside connections (#1167)", "stopped" not in got1159
+              "it's picked; the log level a choice, on Logging (#1173); the outbound proxy and its password on Outside connections (#1167)", "stopped" not in got1159
               and not errs1159 and got1159["name"] == ["Settings: General · Sanguity · Home lab", "Sanguity · Home lab"]
               and got1159["format"] == ["dmy", "giFormat"] and got1159["fits"]
               and got1159["restart"] == [["Info", "Debug", "Trace"], False, True, True], [got1159, errs1159])
@@ -31701,7 +31745,7 @@ def main():
             # no longer the only account: admin actions now wait for the admin's own second factor (issue #75)
             check("with a second account, the admin is asked for a second factor",
                   js("!document.getElementById('adminTf').hidden && document.getElementById('adminTools').hidden"))
-            check("…and every other part of Install the server now refuses says so", js("['gen-host', 'signin-rules', 'signin-provider', 'gen-phone', 'gen-notify', 'gen-restart', 'gen-ocr', 'gen-demo', 'backups', 'bk-files', 'logging', 'installLog', "
+            check("…and every other part of Install the server now refuses says so", js("['gen-host', 'signin-rules', 'signin-provider', 'gen-phone', 'gen-notify', 'gen-uploads', 'gen-ocr', 'gen-demo', 'backups', 'bk-files', 'logging', 'installLog', "
                                                                                     "'cs-switch', 'admin', 'sec-sync', 'directory', 'install-about'].every(id => document.querySelector('#' + id + ' .adm-gate'))"))   # (#1153)
             # two-factor sign-in: turn it on from the key shown, confirm with a code, get recovery codes
             from server import twofactor

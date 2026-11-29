@@ -54,7 +54,7 @@ function gsDraw(d, note, typed = {}) {
 }
 function gsCount() {
   const n = gsTyped().length, card = $("#signin-rules");
-  if (n) card.setAttribute("data-dirty", n); else card.removeAttribute("data-dirty");
+  cardDirty(card, n);
 }
 /* one setting to the server, with the fresh check when it's asked; one that would end sign-ins says how many and is
    made once that count is typed (admin.js confirmed) */

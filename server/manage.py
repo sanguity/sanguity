@@ -30,7 +30,7 @@
   oidc-only off                          turn off Settings → Install → Accounts and sign-in → Sign-in provider's "Sign in with OIDC
                                          only", so passwords and passkeys sign in again (a provider that keeps everyone out)
   config show                            the server's settings: each one's value, and whether an admin saved it
-                                         in the app (or on Needs a restart, applied at start: data/server-settings.json,
+                                         in the app (or in Settings → Install, applied at start: data/server-settings.json,
                                          #1121) or it's the default (#1006); the settings file is their one source of
                                          truth, and the environment sets none of them (#1158)
   config set SETTING VALUE               save a value for a setting (its name, like SESSION_DAYS, COOKIE_SECURE or
@@ -261,7 +261,7 @@ def _config(db, args):
 
 def _config_set(db, name, text):
     """(#1158) config set NAME VALUE: the page's own checks, then saved and logged by the command line. A variable's name
-    or an install setting's key; one that needs a restart is saved for the next start (Needs a restart's way)."""
+    or an install setting's key; one that needs a restart is saved for the next start (as the page saves one, #1121)."""
     if name in config.CONTAINER:
         sys.exit(f"{name} is the container's own, not a setting: {config.CONTAINER[name]}.")
     d = settings.SETTINGS.get((config.VARS[name].setting if name in config.VARS else name) or "")

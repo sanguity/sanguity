@@ -21,7 +21,7 @@ removing it, stops the next request even in the middle of a pull.
   why(e) -> str                           one of those in plain words, for people ("its name wasn't found")
 
   open_socket(name, port, ip=None, timeout)   (#1159) a socket to name, through the outbound proxy (PROXY, set by
-                                          outside.py from Needs a restart's) unless the host is local or on its bypass
+                                          outside.py from Outside connections') unless the host is local or on its bypass
                                           list: HTTP CONNECT or SOCKS5, with its username and password if it has them;
                                           a name only the proxy looks up, an address checked beforehand as it is
   proxy_answers()                         whether the proxy in force takes a connection (its settings are kept on it)

@@ -128,17 +128,18 @@ const SG_PAGES = {
         ["Units of lab tests", "sec-units", "lab results"], ["Units of height", "sec-units", "tall"]]},
     // Install: the Admin page's groups (#167: admin.js, admin-sources.js, admin-backups.js, outside.js, activity.js),
     // admins only. General (#998) first: the server's own settings, each of its sections (#1000-#1005) a part in its has
-    {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-restart", "gen-ocr", "gen-demo"], place: "admin", words: "server install configuration",
+    {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], place: "admin",
+     words: "server install configuration restart now applies after a restart waits",   // (#1173) Install's bar
+     // (#1173) the restart settings' words, the old section's (#1121, #1159; its rows' labels, #524) each with the section its setting is in now
      finds: [["This server", "gen-instance", "name save instance title update check new version release github defaults new people time zone date format units"],   // (#1159)
        ["Name of this server", "gen-instance", "instance title"],   // (#1166: its row's own, found before the profile's page's Lab name matches)
        ["Host", "gen-host", "public addresses origins reverse proxy domain url passkey names published web port forwarded request " +
-        "taken from the environment env once got"],   // (#1158: what the first start took, its Got it)
-       ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed restore replaced"],
-       ["Notifications", "gen-notify", "notification server ntfy topic push access token test send"],   // (#1130)
-       ["Needs a restart", "gen-restart", "restart now upload limits file size files journal photo sync attachment pulls timeout health links password checks at once hash parallel trusted proxies forwarded time zone unclaimed restore replaced kept server-settings " +
-        "ones most unpacked zip ratio records fetches data wait vendor answer each request what brings between connection provider directory lists " +
-        "url base path certificate key file built-in https port hsts strict transport security log level debug"],   // (#1159, #1177)   // (#1121; its rows' labels, #524: "ones", so "one" is found but "one-time password" stays Accounts', #502)
-       ["Text recognition", "gen-ocr", "ocr tesseract scanned documents scans searchable search text languages language file traineddata import download tessdata"],   // (#1129)
+        "taken from the environment env once got trusted proxies url base path address certificate key file built-in https port hsts strict transport security"],   // (#1158: what the first start took, its Got it; #1177 HSTS)
+       ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed data kept days restore replaced"],
+       ["Notifications", "gen-notify", "notification server ntfy topic push access token test send timeout wait"],   // (#1130)
+       // ("ones", so "one" is found but "one-time password" stays Accounts', #502)
+       ["Uploads and Health Links", "gen-uploads", "upload limits file size files ones most unpacked zip ratio journal photo health links what one link brings each request wait timeout"],
+       ["Text recognition", "gen-ocr", "ocr tesseract scanned documents scans searchable search text languages language file traineddata import download tessdata timeout wait"],   // (#1129)
        ["Demo profile", "gen-demo", "demo sample example fictional made-up look around try add remove demo"]]},   // (#1101)
     // (#1119, the owner's decision) Accounts and sign-in: People, then Sign-in rules and Sign-in provider (General's
     // before), found by their words as there
@@ -149,28 +150,28 @@ const SG_PAGES = {
        // still found by "one-time", but not whole, so "one-time password" finds the group first, where one is made, #502)
        ["Sign-in rules", "signin-rules", "security sign-in lasts session length days hours with second factor without idle when unused sign out " +
         "who may create profiles admins only shortest password length characters two factor onetime temporary time works fresh " +
-        "check minutes secure cookie https"],   // (#1158: the Secure sign-in cookie a row of its own)
+        "check minutes secure cookie https password checks at once hash parallel"],   // (#1158: the Secure sign-in cookie a row of its own)
        ["Wrong tries before a wait", "signin-rules", "password throttle attempts one account from place address any anywhere"],   // (an entry of its own: "create account" is People's)
        ["Require two-factor sign-in", "signin-rules", "2fa everyone"],   // (#1001; #528: "require 2fa")
        ["Sign-in provider", "signin-provider", "oidc openid connect single sign-on sso issuer client id secret redirect uri scopes acr " +
-        "that counts as two factors button's name authentik keycloak authelia google test connection sign in with oidc only passwords off"]]},   // (#1109)
+        "that counts as two factors button's name authentik keycloak authelia google test connection sign in with oidc only passwords off timeout wait"]]},   // (#1109)
     // (#1153, the owner's decision) Backups: the backups themselves, then where they're kept and the key (General →
     // Backups and logging's before); Logs and activity: how long activity is kept and where the logs are read (the
     // same's), then Install activity; one Connected sources group, its switch first (General → Experimental's), the
     // rest of it (csHas) only while they're on; About last. Each found by its words as before
     {id: "backups", title: "Backups", icon: "archive", part: "Install", admin: true, has: ["backups", "bk-files"], place: "admin", words: "backup restore back up now make check show all fewer " +
-      "schedule how often daily weekly off keep newest many oldest replaced delete now before-restore",   // #200 (#595: Restore's; #532: its schedule's; and each field's and segmented control's label finds its place)
+      "schedule how often daily weekly off keep newest many oldest replaced delete now before-restore what a restore replaced kept days",   // #200 (#595: Restore's; #532: its schedule's; and each field's and segmented control's label finds its place)
      finds: [["Folder and key", "bk-files", "backups and logging folder encryption key file keys where kept mounted"]]},
     {id: "logs", title: "Logs and activity", icon: "logs", part: "Install", admin: true, has: ["logging", "installLog"], place: "admin",
      words: "install activity log sign-ins failed audit",   // (Install activity's, the group's own title before; its card's now)
-     finds: [["Logging", "logging", "backups and logs log output docker security activity kept days how long delete older"]]},
+     finds: [["Logging", "logging", "backups and logs log output docker security activity kept days how long delete older log level debug trace"]]},
     {id: "connected", title: "Connected sources (experimental)", icon: "app-window", part: "Install", admin: true, has: ["cs-switch", "admin", "sec-sync", "directory"],
      csHas: ["admin", "sec-sync", "directory"], place: "admin",
      finds: [["On or off", "cs-switch", "experimental connected sources portals health plans fhir epic mychart sync find your provider turn on off"],   // (#1096)
        ["Connected-source apps", "admin", "set up a source client portal app test connection change remove delete waiting for review done id secret issuer vendor epic mychart oracle cerner " +
         "new return address redirect uri sandbox use add another notes name people see fhir base how signs scopes ask"],   // (#506: a source's buttons; #510: its form's; #515: delete; #519: its return address)
-       ["Sync defaults", "sec-sync", "attachments"],
-       ["Provider directory", "directory", "providers epic oracle cerner hospitals lists add the update now download keep them up to date weekly"]]},
+       ["Sync defaults", "sec-sync", "attachments time between pulls records one pull fetches attachment wait vendor timeout"],
+       ["Provider directory", "directory", "providers epic oracle cerner hospitals lists add the update now download keep them up to date weekly wait timeout"]]},
     {id: "outside", title: "Outside connections", icon: "globe", part: "Install", admin: true, has: ["outside"], place: "admin", words: "network internet block host proxy socks test reachability switch no outside connections log history clear " +
        "save username password reached without kind filter"},   // (#1167: the proxy's fields, and what bypasses it)
     {id: "install-about", title: "About", icon: "info", part: "Install", admin: true, has: ["install-about"], place: "admin",

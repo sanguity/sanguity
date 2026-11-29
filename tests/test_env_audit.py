@@ -92,7 +92,7 @@ class EnvironmentAudit(unittest.TestCase):
 
     def test_no_setting_is_the_environments_alone(self):
         """(#1158) Each page setting has a home on the page: an install setting that stands for it (applies at once) or
-        one of Needs a restart's (server_settings.DEFS); each secret its write-only store."""
+        one of the settings that need a restart (server_settings.DEFS); each secret its write-only store."""
         home = {s.env for s in settings.SETTINGS.values() if s.env} | set(server_settings.DEFS)
         self.assertEqual(sorted(n for n in config.VARS if n not in config.CONTAINER and n not in home), [])
         self.assertEqual(sorted(config.RESTART - set(server_settings.DEFS)), [])

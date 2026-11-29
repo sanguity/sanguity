@@ -173,6 +173,14 @@ const helpNodes = (help, ...more) => {
    for another element than a div). -> the row */
 const setRow = (lbl, ctl, {tag = "div", ...attrs} = {}) => el(tag, {...attrs, class: "set-row" + (attrs.class ? " " + attrs.class : "")},
   el("div", {class: "set-row-lbl"}, lbl), el("div", {class: "set-row-ctl"}, ctl));
+/* (#1173) an Install card's changes not saved (its data-dirty, the group bar's count): its own script's (n) and the
+   restart settings drawn in it (restart.js, key "rs"), counted together */
+function cardDirty(card, n, key = "own") {
+  const c = card.sgDirty ||= {};
+  c[key] = +n || 0;
+  const t = Object.values(c).reduce((a, b) => a + b, 0);
+  if (t) card.setAttribute("data-dirty", t); else card.removeAttribute("data-dirty");
+}
 /* (#1119) Install's rows of what can't be changed there, the same on every card: never a control that looks
    changeable. factRow: a read-only fact, its value as text (a code chip only for what's worth copying), "Set by: …"
    under it where something sets it (text or nodes: a link to where it's changed); env: its variable, for one of the

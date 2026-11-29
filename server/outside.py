@@ -267,7 +267,7 @@ def set_proxy_password(db, value, for_proxy):
 
 
 def proxy():
-    """The outbound proxy in force (net.PROXY): Needs a restart's, with its password, or None."""
+    """The outbound proxy in force (net.PROXY): a setting that needs a restart, with its password, or None."""
     from . import server_settings
     address = server_settings.value("OUTBOUND_PROXY")
     if not address:

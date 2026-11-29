@@ -24,7 +24,7 @@ COOKIE_HOST = "__Host-" + COOKIE
 
 
 def url_base():
-    """(#1159) The URL base in force: "" (the address's root) or a path such as /sanguity (Needs a restart's)."""
+    """(#1159) The URL base in force: "" (the address's root) or a path such as /sanguity (General → Host's)."""
     from . import server_settings
     return server_settings.value("URL_BASE")
 
@@ -156,7 +156,7 @@ def managed_by(name):
 # Each is read where it's used, through setting(NAME), so a change applies at once. The settings file is the one source
 # of truth, as Sonarr's and Radarr's (#1158): the value an admin saved in the app (an install setting of settings.py's
 # registry that stands for it: define(..., env=NAME) sets Var.setting), or, for one of RESTART, the one changed on the
-# page's Needs a restart as this process started (server_settings.py), else the default below. The environment no
+# page (each in its section of Settings → Install, #1173) as this process started (server_settings.py), else the default below. The environment no
 # longer sets any of them: on the first start of this version each one it set was taken into the settings once
 # (settings.take_environment, server_settings.take_environment), and a later change to it is ignored with a warning
 # naming it. The container's own (CONTAINER) are the environment's alone. source(NAME) says where a value comes from.
@@ -174,7 +174,7 @@ class Var:
 
 
 VARS = {}   # name -> Var
-# (#1121) the variables changed on the page's Needs a restart (server_settings.py defines them; a test keeps the two the
+# (#1121) the variables changed on the page, each in its section (#1173) (server_settings.py defines them; a test keeps the two the
 # same): kept in data/server-settings.json and read as the server starts, before the default
 RESTART = {"UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO", "JOURNAL_PHOTO_MAX_MB", "SYNC_HOURS",
            "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT",
@@ -232,7 +232,7 @@ var("PASSWORD_MIN_LENGTH", 15, about="NIST SP 800-63B-4: at least 15 characters 
                                      "no composition rules")
 var("PASSWORD_MIN_LENGTH_2FA", 8, about="with two-factor sign-in on (NIST SP 800-63B)")
 var("HASH_PARALLEL", 2, about="password hashes run at once (64 MiB each); more wait their turn. Read once, at start "
-                              "(security.py's semaphore): changed on the page's Needs a restart (#1121)")
+                              "(security.py's semaphore): changed on the page, Sign-in rules (#1121, #1173)")
 var("ACTIVITY_DAYS", 365, about="how long the activity log keeps entries")
 # uploads from the import page (uploads.py). A file is one the browser sent or one unpacked from a zip; an upload's
 # total counts what it holds after unpacking. nginx.conf caps one file sent at 4 GB too: raise both to go higher.
@@ -257,7 +257,7 @@ var("CONNECT_TIMEOUT", 30, about="seconds to wait for a vendor's answer")
 var("SHL_MAX_MB", 64)
 var("SHL_MAX_FILES", 50)
 var("SHL_TIMEOUT", 20)
-# (#1158) how long the server waits for another server, each changed under Needs a restart's Timeouts (with
+# (#1158) how long the server waits for another server, each changed with its feature (#1173) (with
 # CONNECT_TIMEOUT and SHL_TIMEOUT above)
 var("OIDC_TIMEOUT", 15, about="seconds to wait for the sign-in provider (its discovery, keys and token)")
 var("NOTIFY_TIMEOUT", 10, about="seconds to wait for the notification server")

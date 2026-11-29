@@ -60,15 +60,18 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     if (nav.current()) history.replaceState(null, "", "#" + nav.current().id);
   }
   const who = document.getElementById("introHint");
-  const NOTICES = ["secNotice", "codeNotice", "syncNotice", "backupNotice"].map(id => document.getElementById(id)), none = document.getElementById("noProfiles");
-  // Install's parts with changes to save (the backups kept, the sync defaults' numbers: admin-backups.js, admin-sources.js)
+  const NOTICES = ["restartBar", "secNotice", "codeNotice", "syncNotice", "backupNotice"].map(id => document.getElementById(id)), none = document.getElementById("noProfiles");
+  // Install's parts with changes to save (the backups kept, the sync defaults' numbers: admin-backups.js, admin-sources.js);
+  // (#1173) any of them, and the cards with none of their own, may hold settings that need a restart too (restart.js)
   const ADM = {"gen-host": [hostSave, hostDiscard], "signin-rules": [genSecSave, genSecDiscard], "signin-provider": [signinSave, signinDiscard],
                logging: [genBkSave, genBkDiscard],   // Logs and activity's (General's before #1153): the days of activity kept (gen-backups.js)
-               "gen-phone": [phoneSave, phoneDiscard], "gen-notify": [notifySave, notifyDiscard], "gen-restart": [genRsSave, genRsDiscard], backups: [bkKeepSave, bkKeepDiscard], "sec-sync": [syncSave, syncDiscard]};
+               "gen-phone": [phoneSave, phoneDiscard], "gen-notify": [notifySave, notifyDiscard], backups: [bkKeepSave, bkKeepDiscard], "sec-sync": [syncSave, syncDiscard]};
+  const adm = p => !!ADM[p.id] || !!RS_BOX[p.id];
   const nav = SET_NAV = sideNav({id: "setNav", page: "Settings", groups: GROUPS, find: "Find in Settings", none: q => `Nothing in Settings matches “${q}”.`,
     // the groups with something to show: a part that's there, not hidden by its own script; locked, Sign-in and security alone
     allowed: (g, parts) => ready && parts.some(p => !p.hidden) && (!locked || g.id === "security"),
-    alias: {install: "installApp", offline: "offlineRecords", sources: "connected"},   // Account's short ones; Settings' Connected sources before #167 (and since #1153)
+    alias: {install: "installApp", offline: "offlineRecords", sources: "connected",   // Account's short ones; Settings' Connected sources before #167 (and since #1153)
+            "gen-restart": "general"},   // (#1173) Needs a restart's, whose settings are each in their own section now
     shown: () => { if (told && said.textContent === told) sayIn(said, ""); },   // (whyNot's, said for the group first shown)
     label: g => { const w = SAY[whoOf(g)]; return g.title + (w ? " · " + w[0] : ""); },
     intro: (g, q) => {
@@ -83,21 +86,30 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     watch: [document.getElementById("sections")],   // the sections arrive later (the server's list), one by one
     // the group's changes, one bar (#272): this person's and Display's (settings.js), Install's
     bar: {save: async (parts, msg, had) => {
-      const own = parts.filter(p => !ADM[p.id]);
+      const own = parts.filter(p => !adm(p));
       if (own.length) await saveParts(own, msg, had);
       // (#1049) a part's save left waiting on its confirmation (General → Host's typed one: focus in it, the part still
       // changed) keeps focus and its words in the bar; the parts after it save without taking focus, theirs said after
       let wait = null;
       const after = [];
-      for (const p of parts) if (ADM[p.id]) {
+      for (const p of parts) if (ADM[p.id] && p.sgDirty?.own) {   // (#1173: its own changes, util.js cardDirty)
         const m = wait == null ? msg : el("span");
         await ADM[p.id][0](m, had && wait == null);
         if (wait != null && m.textContent) { after.push(" ", ...m.childNodes); sayIn(msg, [wait, ...after], m.classList.contains("bad")); }
-        else if (wait == null && p.hasAttribute("data-dirty") && p.contains(document.activeElement)) wait = msg.textContent;
+        else if (wait == null && p.sgDirty?.own && p.contains(document.activeElement)) wait = msg.textContent;
+      }
+      // (#1173) then every setting that needs a restart typed in them, in one change, asked about once (restart.js):
+      // not while a part waits on its confirmation, focus in it (Install's bar says what waits instead)
+      const rs = parts.filter(p => RS_BOX[p.id] && p.sgDirty?.rs);
+      if (rs.length) {
+        const m = el("span"), before = msg.textContent === "Saving…" ? [] : [...msg.childNodes];   // (an own part's said first)
+        await rsSave(rs.map(p => p.id), m, {ask: wait == null});
+        if (m.textContent) sayIn(msg, before.length ? [...before, " ", ...m.childNodes] : [...m.childNodes], m.classList.contains("bad") || msg.classList.contains("bad"));
       }
     },
-    discard: parts => { const own = parts.filter(p => !ADM[p.id]); if (own.length) discardParts(own); for (const p of parts) if (ADM[p.id]) ADM[p.id][1](); },
-    profile: () => PID, keeps: p => !!ADM[p.id]}});   // (Install's don't change with the profile shown)
+    discard: parts => { const own = parts.filter(p => !adm(p)); if (own.length) discardParts(own);
+      for (const p of parts) { if (ADM[p.id]) ADM[p.id][1](); if (RS_BOX[p.id]) rsDiscard(p.id); } },
+    profile: () => PID, keeps: adm}});   // (Install's don't change with the profile shown)
   new MutationObserver(() => whyNot()).observe(main, {attributes: true, attributeFilter: ["data-role"]});
   // another address on this page (settings.html#accounts followed from Settings): its why said, once the sidebar has
   // shown the group it shows instead, and the last one's gone
