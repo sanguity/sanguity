@@ -33623,8 +33623,8 @@ def main():
                 picked424.append([where, to424, ph.evaluate(COPY_THEME)])
             check("theme (#424): picked online from your menu on the records page and on Settings, the offline copy's settings take it each time",
                   all(t == kept for _, t, kept in picked424), picked424)
-            # (#428) Settings → Display saves the person's own settings through the profile's path (profiles/1/settings/…)
-            # with a profile picked: its theme, date format and units reach the copy too, so the records page opened
+            # (#428) Settings → Display saves the person's own settings (settings/user/…, #1166: Settings shows no profile's;
+            # the profile's path before, with a profile picked): its theme, date format and units reach the copy too, so the records page opened
             # offline from there shows them; then they're put back, online
             mine428 = ph.evaluate("api('settings/user').then(r => r.json())")
             want428 = ["dark" if picked424[-1][1] == "light" else "light", "dmy" if mine428["dates.format"] == "ymd" else "ymd",
@@ -33646,8 +33646,8 @@ def main():
             ph.remove_listener("request", on428)
             now428 = ph.evaluate("api('settings/user').then(r => r.json())")
             saved428 = [sent428, [now428["theme"], now428["dates.format"], now428["units"]["weight"]], ph.evaluate(COPY428)]
-            check("Settings → Display (#428): the theme, date format and units, saved through the profile's settings, are the server's and the offline copy's",
-                  sorted(saved428[0]) == ["profiles/1/settings/dates.format", "profiles/1/settings/theme", "profiles/1/settings/units"]
+            check("Settings → Display (#428): the theme, date format and units, saved as your own, are the server's and the offline copy's",
+                  sorted(saved428[0]) == ["settings/user/dates.format", "settings/user/theme", "settings/user/units"]
                   and saved428[1] == want428 and saved428[2] == want428, saved428)
             ctx.set_offline(True)
             ph.goto(base + "/?profile=1")
