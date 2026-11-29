@@ -34051,7 +34051,7 @@ def main():
             db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (vid591,))
             db.close()
             kept591 = v_kept()
-            vp.goto(base + "/sharing.html?profile=1")
+            vp.goto(base + "/sharing.html?profile=1#people")   # (#1166: the page opens on About)
             vp.wait_for_selector("#memberList button:text-is('Leave')", timeout=10000)
             vp.locator("#memberList button", has_text="Leave").click()
             vp.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
