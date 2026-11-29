@@ -413,6 +413,33 @@ class Notify(unittest.TestCase):
         self.assertLessEqual({notify.TOKEN_META, notify.ENV_META}, set(backup.INSTALL_META))
         self.assertIn(("notify_topics", "user_id", "topic"), atrest.FIELDS)
 
+    def test_a_token_through_a_key_rotation(self):   # #1177, as the proxy password
+        """A key rotation reseals the saved token, so it's sent once the old key is removed; one sealed with a key no
+        longer there reads as none saved (said in the log, never the token), not an error."""
+        from server import config
+        self.set_server()
+        db = self.db()
+        try:
+            notify.set_token(db, "tk_rotated_1177")
+            before = dbm.meta_get(db, notify.TOKEN_META)
+            crypto.add_key(config.KEY_FILE)
+            crypto.keyring.reset()
+            atrest.seal_everything(db)
+            with open(config.KEY_FILE, encoding="ascii") as f:
+                lines = f.read().splitlines()
+            keys = [l for l in lines if l.strip() and not l.startswith("#")]
+            with open(config.KEY_FILE, "w", encoding="ascii") as f:   # the old key removed
+                f.write("\n".join([l for l in lines if l.startswith("#")] + keys[:1]) + "\n")
+            crypto.keyring.reset()
+            self.assertEqual(notify.token(db), "tk_rotated_1177")
+            dbm.meta_set(db, notify.TOKEN_META, before)   # one sealed with the removed key
+            with self.assertLogs("sanguity.notify", "WARNING") as logs:
+                self.assertEqual(notify.token(db), "")
+                self.assertIsNone(notify.token_source(db))
+            self.assertFalse(any("tk_rotated" in m for m in logs.output))
+        finally:
+            notify.set_token(db, "")
+
     # ------------------------------------------------------------ the environment's token (#1130's review)
     def test_an_environment_token_that_cant_be_sent_is_ignored_unquoted(self):
         self.set_server()

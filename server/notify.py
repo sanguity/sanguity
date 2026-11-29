@@ -126,7 +126,9 @@ def _meta(db, k):
     stored = dbm.meta_get(db, k)
     try:
         return json.loads(crypto.dec(stored)) if stored else None
-    except ValueError:
+    except (ValueError, crypto.KeyError_):   # (#1177) sealed with a key since removed: as none saved, set again
+        log.warning("The notification server's saved %s can't be read with this install's keys; set it again.",
+                    "access token" if k == TOKEN_META else "token record")
         return None
 
 
