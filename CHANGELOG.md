@@ -205,6 +205,9 @@ The first release: an overview of the app is in [docs/release-notes/0.2.0.md](do
 - A GitHub release's notes are the app's overview (`docs/release-notes/X.Y.Z.md`) and the upgrade notes, with a link to
   this changelog for every change, checked in CI to fit GitHub's 125,000 characters (#1179). The release is made as a
   draft before the images are pushed, and published after them, so a failure can't leave images without a release.
+- 0.2.0 is the first public beta, and says so in words, not in its version: the GitHub release's title ("Sanguity 0.2.0
+  (beta)"), a "What beta means" in the release notes and the README, and a small "beta" tag beside the version in the
+  footer and on About, all from one setting (`STAGE` in server/general.py) (#1196).
 
 ### Changed
 - The emergency card is your own (#1162): nothing goes on it by itself; its editor suggests from the records (allergies, medications with their dose, conditions, blood type, care team, insurance, key documents) and you add, reword, reorder and remove lines, with critical alerts in bold at the top, a full legal name and personal details, each section placed on the printed card (a full page or a folding wallet card), the lock screen or both, a note when the records have new suggestions, and an optional offline QR code of the card's text.

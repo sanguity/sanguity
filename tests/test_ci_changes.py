@@ -118,5 +118,34 @@ class ReleaseNotes(unittest.TestCase):
         self.assertIn("isn't named for a version", self.check()[1])
 
 
+class Stage(unittest.TestCase):
+    """(#1196) The release's stage in words, from one place (STAGE, server/general.py): the GitHub release's title,
+    the release notes' and the README's "What beta means", and the page's (its footer and About read /api/me's)."""
+    def test_the_title(self):
+        with mock.patch.object(changelog, "stage", lambda: "beta"):
+            self.assertEqual(changelog.title("0.2.0"), "Sanguity 0.2.0 (beta)")
+            self.assertEqual(changelog.title("0.2.0-rc.1"), "Sanguity 0.2.0-rc.1", "a prerelease keeps its own")
+        with mock.patch.object(changelog, "stage", lambda: ""):
+            self.assertEqual(changelog.title("1.0.0"), "Sanguity 1.0.0", "no stage, no label")
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+            wf = f.read()
+        self.assertIn("changelog.py title", wf)
+        self.assertNotIn('--title "Sanguity', wf, "the title is the tooling's, with the stage")
+
+    def test_every_place_agrees(self):
+        s = changelog.stage()   # (test_settings: the server's, in /api/me and About)
+        newest = sorted((n[:-3] for n in os.listdir(changelog.OVERVIEWS) if changelog.VERSION.match(n[:-3])), key=changelog.key)[-1]
+        for path in ("README.md", os.path.join("docs", "release-notes", newest + ".md")):
+            with open(os.path.join(changelog.ROOT, path), encoding="utf-8") as f:
+                text = f.read()
+            if s:
+                self.assertIn(f"## What {s} means\n", text, path)
+            else:
+                self.assertNotRegex(text, r"(?m)^## What \w+ means$", f"{path}: no stage, no block")
+        for js in ("nav.js", "gen-about.js"):   # the page's tag is /api/me's, not its own words
+            with open(os.path.join(changelog.ROOT, "www", "js", js), encoding="utf-8") as f:
+                self.assertNotIn('"beta"', f.read(), js)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

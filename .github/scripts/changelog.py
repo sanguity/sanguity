@@ -7,6 +7,8 @@
   python3 .github/scripts/changelog.py notes 1.2.0    that release's section of CHANGELOG.md
   python3 .github/scripts/changelog.py release 1.2.0 [--repo OWNER/NAME] [--tag v1.2.0]
                                                       the GitHub release's notes (#1179), which release.yml uses
+  python3 .github/scripts/changelog.py title 1.2.0  the GitHub release's title (#1196): "Sanguity 1.2.0 (beta)" with
+                                                      the app's stage (STAGE, server/general.py); a prerelease's, its version
 
 A release's notes: with an overview, docs/release-notes/X.Y.Z.md (the app as a whole, for a release whose changelog
 is too long for a release page, as 0.2.0's is), the overview, then its section's ### Upgrade notes, then a link to
@@ -29,6 +31,22 @@ LIMIT = 125_000   # GitHub's most for a release's body, in characters
 UPGRADE = "### Upgrade notes"
 REPO = "sanguity/sanguity"
 LOCAL_LINK = re.compile(r"\]\((?!https?:|mailto:|#)/?([^)\s]+)\)")
+GENERAL = os.path.join(ROOT, "server", "general.py")
+
+
+def stage():
+    """The app's stage (#1196): STAGE in server/general.py, read without importing the server; "" for none."""
+    with open(GENERAL, encoding="utf-8") as f:
+        m = re.search(r'^STAGE = "([^"]*)"', f.read(), re.M)
+    if not m:
+        sys.exit("server/general.py has no STAGE = \"...\"")
+    return m.group(1)
+
+
+def title(version):
+    """The GitHub release's title: "Sanguity 0.2.0 (beta)"; a prerelease (0.2.0-rc.1) keeps its own, without the stage."""
+    s = "" if "-" in version else stage()
+    return f"Sanguity {version}" + (f" ({s})" if s else "")
 
 
 def sections():
@@ -171,6 +189,9 @@ if __name__ == "__main__":
         sys.exit(check())
     if sys.argv[1:2] == ["notes"] and len(sys.argv) == 3:
         sys.exit(notes(sys.argv[2]))
+    if sys.argv[1:2] == ["title"] and len(sys.argv) == 3:
+        print(title(sys.argv[2]))
+        sys.exit(0)
     if sys.argv[1:2] == ["release"] and len(sys.argv) >= 3:
         sys.exit(release(sys.argv[2:]))
     sys.exit(__doc__)

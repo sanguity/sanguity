@@ -78,17 +78,18 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           python3 -I .github/scripts/changelog.py release "$VERSION" --repo "$GITHUB_REPOSITORY" --tag "$TAG" > notes.md
+          title=$(python3 -I .github/scripts/changelog.py title "$VERSION")   # "Sanguity 0.2.0 (beta)" (#1196)
           # compose.release.yaml as a download of the release, defaulting to this version's image
           mkdir -p assets
           sed "s/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-$VERSION}/" compose.release.yaml > assets/compose.release.yaml
           grep -qF "\${SANGUITY_VERSION:-$VERSION}" assets/compose.release.yaml
           state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           if [ "$state" = none ]; then
-            flags=(--verify-tag --draft --title "Sanguity $VERSION" --notes-file notes.md)
+            flags=(--verify-tag --draft --title "$title" --notes-file notes.md)
             if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
             gh release create "$TAG" assets/compose.release.yaml "${flags[@]}"
           elif [ "$state" = true ]; then   # a re-run: the draft made before, brought up to date
-            gh release edit "$TAG" --title "Sanguity $VERSION" --notes-file notes.md --prerelease="$PRERELEASE"
+            gh release edit "$TAG" --title "$title" --notes-file notes.md --prerelease="$PRERELEASE"
             gh release upload "$TAG" assets/compose.release.yaml --clobber
           else
             echo "::error::$TAG's release is already published: nothing to do here"; exit 1

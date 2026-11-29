@@ -927,6 +927,7 @@ def me(s=Depends(any_user), db=Depends(get_db)):
             "connected_sources": settings.connected_sources(),   # (#1096) whether any page offers them: on or off, no more
             "sign_in_provider": oidc.brief(db),   # (#1109) the provider's button name and whether it's the only way in, or None
             "version": general.version()["version"],   # the records page's foot (None: a checkout or a build without one)
+            "stage": general.STAGE or None,   # (#1196) beside it: "beta"
             "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
             "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
             "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)

@@ -112,12 +112,16 @@ LIMITS = [
 CONFIG_FILES = ("sources.json", "settings.json", "corrections.json")   # read by setup (docker/setup.py) as it starts
 
 
+STAGE = "beta"   # (#1196) the release's stage, in words beside the version (footer, About, release title, notes, README); "" for none
+
+
 def version():
-    """{"version": SANGUITY_IMAGE_VERSION or None, "checkout": True for a checkout of the source (no release number)}:
+    """{"version": SANGUITY_IMAGE_VERSION or None, "checkout": True for a checkout of the source (no release number),
+    "stage": STAGE or None}:
     the released image sets it as it's built (docker/app.Dockerfile); "dev" is an image built without one. (#1158) Never
     SANGUITY_VERSION: a release's .env sets that to pick the image's tag, and the compose files hand .env to the app."""
     v = os.environ.get("SANGUITY_IMAGE_VERSION", "").strip()
-    return {"version": v if v and v != "dev" else None, "checkout": deployment() == "compose" or not v or v == "dev"}
+    return {"version": v if v and v != "dev" else None, "checkout": deployment() == "compose" or not v or v == "dev", "stage": STAGE or None}
 
 
 def about():

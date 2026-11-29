@@ -1074,6 +1074,47 @@ def general_about_check(browser, base, cookies, check):
     return errs
 
 
+def stage_tag_check(browser, base, cookies, check):
+    """(#1196) The release's stage beside its version, as the admin whose sign-in cookies are given: /api/me's "stage" a
+    small tag after the footer's version and About's, read as "beta version", outlined in forced colours, and the footer
+    no taller for it at 320 px with 200% text. Returns script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    tag = """(sel => { const t = document.querySelector(sel + ' .tag.stage');
+        return t && [t.textContent, t.querySelector('.vh') ? getComputedStyle(t.querySelector('.vh')).position : null,
+                     getComputedStyle(t).outlineStyle, Math.round(t.getBoundingClientRect().height)]; })"""
+    try:
+        pg.goto(base + "/index.html?profile=1")
+        pg.wait_for_function("document.querySelector('#footVer a')", timeout=15000)
+        stage = pg.evaluate("fetch('api/me').then(r => r.json()).then(m => m.stage)")
+        foot = pg.evaluate(tag, "#footVer")
+        pg.set_viewport_size({"width": 320, "height": 800})
+        pg.evaluate("document.documentElement.style.fontSize = '200%'")
+        lines = pg.evaluate("""(() => { const p = document.querySelector('#footVer').parentElement, t = p.querySelector('.tag.stage'),
+            h = () => Math.round(p.getBoundingClientRect().height), y = () => Math.round(t.getBoundingClientRect().top);
+            const v = p.querySelector('#footVer a'), with_ = h(), same = Math.abs(y() - v.getBoundingClientRect().top) < 20;
+            t.hidden = true; const without = h(); t.hidden = false; return [with_, without, same]; })()""")
+        pg.emulate_media(forced_colors="active")
+        forced = pg.evaluate(tag, "#footVer")
+        pg.emulate_media(forced_colors="none")
+        pg.evaluate("document.documentElement.style.fontSize = ''")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.goto(base + "/settings.html?profile=1#install-about")
+        pg.wait_for_selector("#genAbout .kv", state="visible", timeout=15000)
+        about = pg.evaluate(tag, "#genAbout")
+        check("the release's stage (#1196): /api/me's \"beta\" a tag beside the footer's version and About's, read as \"beta version\"; "
+              "outlined in forced colours; at 320 px with 200% text on the version's line, the footer no line taller for it",
+              stage == "beta" and foot and foot[:2] == ["beta version", "absolute"] and about and about[:2] == foot[:2]
+              and forced and forced[2] == "solid" and lines[0] - lines[1] < 8 and lines[2], [stage, foot, about, forced, lines])
+    except Exception as e:
+        check("the release's stage (#1196) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def general_env_check(browser, base, cookies, check, db_path):
     """(#1119, #1158) Settings → Install with every server setting the page has set in the server's environment as well
     (each variable set here for the while, to values the page doesn't hold): the environment changes nothing, so each
@@ -5163,6 +5204,8 @@ def main():
         check("…and no script fails there", not errs1002, errs1002)
         errs1004 = general_about_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
         check("…nor on About (#1004)", not errs1004, errs1004)
+        errs1196 = stage_tag_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+        check("…nor with the release's stage beside the version (#1196)", not errs1196, errs1196)
         errs1119 = general_env_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
                                      os.path.join(TMP, "sanguity.db"))   # (#1119) General with its settings set by the environment
         check("…nor with its settings set by the environment (#1119)", not errs1119, errs1119)

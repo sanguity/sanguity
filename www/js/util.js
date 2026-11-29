@@ -21,6 +21,9 @@ const el = (tag, attrs = {}, ...kids) => {
    (#245), so a part that may be left out (x ? el(…) : null) goes in through this, as el() leaves out its own children:
    box.append(...present(a, b ? el(…) : null)) */
 const present = (...kids) => kids.flat().filter(k => k != null);
+/* the release's stage beside its version (#1196, server/general.py STAGE: /api/me's and About's "stage"): "beta", read
+   as "beta version"; null without one */
+const stageTag = stage => stage ? el("span", {class: "tag stage"}, stage, el("span", {class: "vh", text: " version"})) : null;
 /* a picture's bytes as a data: address, the one kind the pages' policy lets an <img> show besides the app's own */
 const dataUrl = blob => new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = no; rd.readAsDataURL(blob); });
 /* each kind of record's name: the Timeline's and the drawer's (core.js), and the command palette's on every page, an

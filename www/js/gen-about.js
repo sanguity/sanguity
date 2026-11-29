@@ -14,7 +14,7 @@ async function loadGenAbout() {
   const secure = {always: "Always", never: "Never"}[String(s.cookie_secure.value).trim()] ||
     `Automatic: Secure when the page is opened over HTTPS${location.protocol === "https:" ? ", as this one is" : ""}`;
   $("#genAbout").replaceChildren(
-    gbLines([["Version", [a.version ? el("b", {text: a.version}) : null, a.checkout ? (a.version ? " (a checkout of the source)" : "A checkout of the source: no release number") : null,
+    gbLines([["Version", [a.version ? el("b", {text: a.version}) : null, stageTag(a.stage), a.checkout ? (a.version ? " (a checkout of the source)" : "A checkout of the source: no release number") : null,
         ". ", el("a", {href: a.releases, target: "_blank", rel: "noopener noreferrer", text: "Releases and what's new"}), " (on GitHub)"]],
       ["Database", `Schema version ${a.schema}`],
       ["Deployed as", a.deployment_name, null],
