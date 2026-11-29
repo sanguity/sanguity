@@ -12683,7 +12683,9 @@ def main():
             pid1204 = js("PROFILE.id")
             made1204 = js("""pid => Promise.all(['Chart review', 'Telephone'].map(t => api(`profiles/${pid}/edits`, {method: 'POST',
                 body: JSON.stringify({action: 'kind', event: EV.find(e => e.title === t).id, k: 'visit', rule: true})}).then(r => r.status)))""", pid1204)
-            hp1204, rules1204 = page.context.new_page(), []   # (in a tab of its own: this one's left as it is)
+            ctx1204 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (a page of its own: this one's
+            ctx1204.add_cookies(page.context.cookies())                                               # left as it is; its waits evaluated)
+            hp1204, rules1204 = ctx1204.new_page(), []
             try:
                 hp1204.goto(f"{base}/sources.html?profile={pid1204}#history")
                 hp1204.wait_for_function("document.querySelectorAll('#kindRuleList li').length === 2", timeout=10000)
@@ -12694,7 +12696,7 @@ def main():
                     hp1204.wait_for_timeout(300)
                     rules1204.append(hp1204.evaluate("(a => [a.tagName, a.id || a.textContent, a === document.querySelector('#kindRuleList button')])(document.activeElement)"))
             finally:
-                hp1204.close()
+                ctx1204.close()
             check("Import history's category rules: Remove leaves focus on the rule left's Remove, then on the history's heading once none is "
                   "left (#1204: it fell to the page)", made1204 == [201, 201] and rules1204[:1] == [["BUTTON", "Remove", True]]
                   and rules1204[1:] in ([["H2", "historyTitle", False]], [["H1", "groupTitle", False]]),
