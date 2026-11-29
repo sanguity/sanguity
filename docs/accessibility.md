@@ -129,7 +129,7 @@ reference: a card stands off the page by its white and its edge, not by contrast
 | `--on-accent` | `--accent-fill` | a filled button's text | 8.16 (#ffffff on #1f4f8f) | 6.39 (#ffffff on #2f5fa3) | 4.5:1 |
 | `--on-accent` | `--crit-fill` | a filled button's text, for something that can't be undone | 6.54 (#ffffff on #b3261e) | 6.54 (#ffffff on #b3261e) | 4.5:1 |
 | `--field-line` | `--raised` | a field's edge, against its inside | 3.63 (#8a867c on #ffffff) | 3.41 (#77736a on #22211e) | 3:1 |
-| `--field-line` | `--surface` | a field's edge, against the card | 3.63 (#8a867c on #ffffff) | 3.72 (#77736a on #1a1917) | 3:1 |
+| `--field-line` | `--surface` | a field's edge, a reference band's edge (#671), against the card | 3.63 (#8a867c on #ffffff) | 3.72 (#77736a on #1a1917) | 3:1 |
 | `--field-line` | `--page` | a field's edge, against the page (sign-in, setup) | 3.33 (#8a867c on #f6f5f1) | 3.99 (#77736a on #121110) | 3:1 |
 | `--accent` | `--page` | the focus ring | 7.48 (#1f4f8f on #f6f5f1) | 8.89 (#8db4ee on #121110) | 3:1 |
 | `--accent` | `--surface` | the focus ring | 8.16 (#1f4f8f on #ffffff) | 8.28 (#8db4ee on #1a1917) | 3:1 |

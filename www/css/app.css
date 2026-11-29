@@ -764,11 +764,12 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 @media (max-width:900px){.ov-cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){ .ov-h{flex-wrap:wrap} }
 .line{fill:none;stroke:var(--c-lab);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-/* the reference band (#293, chartkit.js ckBand): ink, never a status colour, its edges solid; its numbers (.ck-ref)
-   and the unit (.ck-unit) in ink. Labs' stack has one time axis (.ck-foot), kept in view, and focus clear of it */
+/* the reference band (#293, chartkit.js ckBand): ink, never a status colour, its edges solid, 3:1 on the card as a
+   boundary is (#671: --field-line, not the grid's faint line); its numbers (.ck-ref) and the unit (.ck-unit) in ink.
+   Labs' stack has one time axis (.ck-foot), kept in view, and focus clear of it */
 .refband{fill:var(--ink);fill-opacity:.06}
-.refedge{stroke:var(--ink2);stroke-opacity:.4}
-.legend i.refband{background:color-mix(in srgb,var(--ink) 6%,transparent);border-block:1px solid color-mix(in srgb,var(--ink2) 40%,transparent)}
+.refedge{stroke:var(--field-line)}
+.legend i.refband{background:color-mix(in srgb,var(--ink) 6%,transparent);border-block:1px solid var(--field-line)}
 svg text:is(.ck-ref,.ck-unit){fill:var(--ink2)}
 svg text.ck-ref{stroke:var(--surface);stroke-width:3px;stroke-linejoin:round;paint-order:stroke}
 .charts>.ck-foot{position:sticky;bottom:var(--tabbar,0px);z-index:1;margin:0;padding-block:0 var(--sp-1)}
