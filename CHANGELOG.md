@@ -4118,6 +4118,9 @@ Everything on `main` so far; it becomes the first tagged release.
   and latest date, "6 of 12 labs chosen"; a change says what it did, with an Undo where it took something out; the
   control used stays where it was on the screen, and Save leaves the sections drawn as they are. #activity,
   #sec-trends and the palette's words find each part.
+- **Same result works when two imports give a series one key** (#810): two copies of a result whose imports named
+  its series alike (both by LOINC, or neither with a code and the same name) had one point key, so Same result and
+  Not the same failed with a server error. A pair with one key is now stored with each copy's import too.
 ### Removed
 - The old single shared login (`auth/htpasswd`): sign-in is by account.
 

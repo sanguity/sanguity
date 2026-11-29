@@ -30,12 +30,12 @@ def decide(pid: int, body: Decision, request: Request, s=Depends(user), db=Depen
         hit = next((x for x in data.get("possible") or [] if x["ref"] == body.ref), None)
         if hit is None:
             raise HTTPException(409, "These two results aren't flagged as possibly the same any more. Reload the page.")
-        keys = []
+        found = []
         for side in (hit["a"], hit["b"]):
-            key = next((crossmatch.point_key(se, p) for se in data.get("labs") or [] if se.get("imp") == side["imp"]
-                        and se.get("name") == side["name"] for p in se.get("pts") or []
-                        if isinstance(p, list) and p and p[0] == side["t"] and crossmatch._shown(p) == side["value"]), None)
-            keys.append(key)
+            found.append(next(((se, p) for se in data.get("labs") or [] if se.get("imp") == side["imp"]
+                               and se.get("name") == side["name"] for p in se.get("pts") or []
+                               if isinstance(p, list) and p and p[0] == side["t"] and crossmatch._shown(p) == side["value"]), None))
+        keys = crossmatch.pair_keys(*found[0], *found[1]) if None not in found else (None, None)   # (#810) by import too
         if None in keys or crossmatch.pair_hash(*keys) != body.ref:
             raise HTTPException(409, "These two results can't be told apart from others. Reload the page.")
         sides = [{k: v for k, v in side.items() if k != "row"} for side in (hit["a"], hit["b"])]

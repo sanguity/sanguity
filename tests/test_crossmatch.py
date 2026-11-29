@@ -426,6 +426,46 @@ class CrossSource(unittest.TestCase):
                 self.assertLess(x["row"], len(k["rows"]), "the row it names is there")
         self.assertNotIn("Blood count", [e["title"] for e in d["events"]], "the third's result, all linked away, is gone")
 
+    def test_two_imports_with_one_series_key(self):
+        """#810: two imports give a series the same key (both by LOINC), or none and the same name, so their copies of
+        a result have one point key: each is keyed by its import too, so it can be said to be the same, or not."""
+        def dataset(key):
+            lab = {"name": "Ferritin", "unit": "ng/mL", "panel": "Iron", "n": 1, **({"key": key} if key else {}),
+                   "pts": [["2025-05-06T08:30:00-05:00", 41, None, None, "", "41"]]}
+            return {"events": [{"id": 1, "t": "2025-05-06T08:30:00-05:00", "k": "lab", "title": "Lab draw", "key": "y:day"},
+                               {"id": 2, "t": "2025-05-06T08:30:00-05:00", "k": "labitem", "title": "Iron studies", "key": "y:item", "hidden": 1}],
+                    "details": {"1": {"type": "labday", "ids": [2]},
+                                "2": {"type": "result", "order": "Iron studies", "rows": [["Ferritin", "41", "ng/mL", "", ""]]}},
+                    "labs": [lab], "costs": []}
+        for key in ("loinc:2276-4", None):
+            with self.subTest(key=key):
+                db = dbm.connect()
+                try:
+                    with dbm.transaction(db):
+                        iids = [records.store(db, self.pid, dataset(key), "dataset") for _ in range(2)]
+                finally:
+                    db.close()
+                d = self.data()
+                (pair,) = [x for x in d.get("possible") or [] if x["a"]["name"] == "Ferritin"]
+                r = self.robin.post(f"/api/profiles/{self.pid}/same", json={"ref": pair["ref"], "same": False}, headers=H)
+                self.assertEqual(r.status_code, 201, r.text)
+                d = self.data()
+                self.assertFalse([x for x in d.get("possible") or [] if x["a"]["name"] == "Ferritin"], "not flagged again")
+                self.assertEqual(sorted(p[0] for p in self.points(d, "Ferritin")), sorted(iids), "two results, said apart")
+                self.assertEqual(sorted(len(set((s.get("apart") or {}).values())) for s in d["labs"] if s["name"] == "Ferritin"),
+                                 [1, 1], "each its own result (copies(), #833)")
+                r = self.robin.delete(f"/api/profiles/{self.pid}/same/{d['same'][-1]['id']}", headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                (pair,) = [x for x in self.data()["possible"] if x["a"]["name"] == "Ferritin"]
+                r = self.robin.post(f"/api/profiles/{self.pid}/same", json={"ref": pair["ref"]}, headers=H)
+                self.assertEqual(r.status_code, 201, r.text)
+                d = self.data()
+                self.assertEqual([p[0] for p in self.points(d, "Ferritin")], [min(iids)], "shown once, the older import's")
+                self.assertEqual([x["imp"] for x in self.points(d, "Ferritin")[0][3]], [max(iids)])
+                self.assertTrue(d["same"][-1]["found"])
+                for iid in iids:
+                    self.undo_import(iid)
+
     # ---------------------------------------------------------------- undo
 
     def test_undoing_the_sync_leaves_the_file(self):
