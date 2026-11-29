@@ -5631,7 +5631,8 @@ def main():
               "(its details, below)" in on_meds and "(its details, on the Medications tab)" in on_ov and "(the Medications tab)" in " ".join(feed.split()) and "Timeline →" not in feed,
               [on_meds[:120], on_ov[:120], feed])
         # (#447) a section's help moved behind its ⓘ is still found by the sidebar's search: Units', from another group
-        strict.goto(base + "/sharing.html?profile=1#dashboard")
+        # (Display's, on Settings: from Sign-in and security, #1166)
+        strict.goto(base + "/settings.html?profile=1#security")
         strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
         strict.wait_for_timeout(600)
         strict.fill("#setFind", "Only exact conversions")
