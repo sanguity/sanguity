@@ -34411,7 +34411,8 @@ def main():
               [...document.querySelectorAll('#pkList .msg, #pkList button:not(tr button)')].map(e => e.textContent),
               [...document.querySelectorAll('#pkBody button[type=submit]')].map(b => b.textContent)]"""
             p1117 = c1117.new_page()
-            p1117.on("pageerror", lambda e: problems.append(f"script error (#1117, Settings at an https name): {e}"))
+            err1117 = lambda e: problems.append(f"script error (#1117, Settings at an https name): {e}")
+            p1117.on("pageerror", err1117)
             card1117 = {}
             for case in ("listed", "not loaded", "Try again", "no passkeys in this browser"):
                 if case == "not loaded":
@@ -34434,6 +34435,8 @@ def main():
                 card1117[case] = p1117.evaluate(CARD1117)
                 if case == "Try again":
                     card1117["focus"] = p1117.evaluate("document.activeElement.getAttribute('aria-label')")
+            p1117.remove_listener("pageerror", err1117)   # (what the page says as its https name stops being served is teardown, not the check:
+            # a request still on its way then fails as offline, "You're offline. This needs the server.", on CI's slower runner)
             c1117.unroute_all(behavior="ignoreErrors")   # (a handler still fetching as the context closes: "Request context disposed")
             c1117.close()
             named1117 = card1117["listed"][2]
