@@ -22495,11 +22495,12 @@ def main():
             # away and back, is drawn only on the page of the profile it's for, as the server keeps it, or said in a toast with its
             # name; and till a profile's parts are drawn, the last one's can't be used (People, the Emergency card too). In the
             # page, the requests named reach the server late, as on a slow one (sgLate: how many are on their way); sgSent: every
-            # change the page sent
+            # change the page sent. A rule [method, address, ms, true] is for the first such request alone
             late_js = """rules => { const f = window.sgFetch ||= fetch; window.sgLate = 0; window.sgSent = [];
                 window.fetch = (u, o = {}) => { const s = String(u), m = o.method || 'GET', r = rules.find(x => x[0] === m && x[1] === s);
                   if (m !== 'GET') sgSent.push(m + ' ' + s);
                   if (!r) return f(u, o);
+                  if (r[3]) rules.splice(rules.indexOf(r), 1);
                   sgLate++; return new Promise(ok => setTimeout(ok, r[2])).then(() => f(u, o)).finally(() => sgLate--); }; }"""
             unlate = "() => { if (window.sgFetch) window.fetch = window.sgFetch; }"
             drawn = "PID === %s && sgLate === 0 && !document.querySelector('.sets [inert]') && document.getElementById('people').dataset.profile === '%s'"
@@ -22689,6 +22690,28 @@ def main():
             check("…and the bar's Discard puts the card back as saved, its Save saves it",
                   ec_bar == [["", False], "Saved from the bar 367"], ec_bar)
             js("() => call('profiles/2/emergency', 'PUT', {card: {}})")
+            # the visit summary's form: only the last one asked for is drawn, the same profile's too (on 0.2.0, its first answered
+            # late (5 s), the first profile, the second and the first again meanwhile, it was drawn over the second showing,
+            # what was typed there wiped)
+            page.click(".set-nav-list a[data-group=summary]")
+            page.wait_for_function("SUM_PID === 2 && !document.getElementById('build').hidden", timeout=10000)
+            js(late_js, [["GET", "api/profiles/1/summary", 5000, True]])
+            pick_profile(page, "1")
+            page.wait_for_function("SUM_PID === 1 && sgLate > 0", timeout=10000)
+            pick_profile(page, "2")
+            page.wait_for_function("SUM_PID === 2 && !document.getElementById('build').hidden", timeout=10000)
+            pick_profile(page, "1")
+            page.wait_for_function("SUM_PID === 1 && !document.getElementById('build').hidden", timeout=10000)
+            page.fill("#questions", "Typed on the second showing 367")
+            late_q = js("sgLate")
+            page.wait_for_function("sgLate === 0", timeout=15000)
+            settle(600)
+            q367 = [late_q, js("document.getElementById('questions').value")]
+            check("…the visit summary: a profile's form answered late, the profile shown again meanwhile, isn't drawn over the one shown since: what's typed there stays",
+                  q367 == [1, "Typed on the second showing 367"], q367)
+            js(unlate)
+            if js("document.getElementById('build').hasAttribute('data-dirty')"):
+                page.click("#setBar button:text-is('Discard')")
             page.click(".set-nav-list a[data-group=insurance]")
             # (an ordinary switch, answered at once, isn't dimmed: only one that takes 0.3 s, then dimmed, with less motion too)
             dim_js = """() => { window.sgDim = []; const s = document.getElementById('sections'); let t0 = null;

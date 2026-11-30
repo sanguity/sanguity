@@ -7,6 +7,7 @@
    into innerHTML. Follows the page's profile picker (#profile, filled by sharing.js); call() is settings.js's (#1166: its own names SUM_PID and summaryLoad, beside that page's PID and load). */
 "use strict";   // $, el and api come from util.js
 let SUM_PID = null, OPTS = null, PICKED = [];
+let SUM_N = 0, TICK_N = 0;   // the last summaryLoad's and ticked()'s number: only its answer is drawn (a profile away and back too)
 const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's time axis counts in it, #302)
 
 const fmtDay = d => d ? fmtD(dayTs(d)) : "";   // a day, in this person's date format (dates.js, #42)
@@ -72,10 +73,10 @@ function summaryDiscard() {
 async function summaryLoad() {
   $("#build").hidden = true; $("#preview").hidden = true; pvSeq++; sayIn($("#loadMsg"), "Loading…");
   $("#prevBody").replaceChildren(); $("#preview").removeAttribute("data-stale"); sayIn($("#prevMsg"), "", false, {say: false});   // not another profile's
-  const pid = SUM_PID;
+  const n = ++SUM_N, pid = SUM_PID;
   let got;
-  try { got = await call(`profiles/${pid}/summary`); } catch (e) { if (SUM_PID === pid) sayIn($("#loadMsg"), e.message, true); return; }
-  if (SUM_PID !== pid) return;   // another profile picked meanwhile: its own is drawn
+  try { got = await call(`profiles/${pid}/summary`); } catch (e) { if (n === SUM_N) sayIn($("#loadMsg"), e.message, true); return; }
+  if (n !== SUM_N) return;   // loaded again since (another profile picked, or this one away and back): that one's drawn
   OPTS = got;
   sayIn($("#loadMsg"), OPTS.has_records ? "" : `${OPTS.profile.name} has no records yet, so the summary will be mostly empty.`);
   $("#appt").replaceChildren(...OPTS.upcoming.map((u, i) => el("option", {value: i, text: `${u.title}, ${fmtDay(u.date)}`})),   // with whom: in the preview's For line (#492: cut in the pane)
@@ -266,11 +267,11 @@ $("#build").onsubmit = async ev => {
    an Undo (#272), and the summary being made follows; someone who can only view the profile isn't shown it. */
 const tickedSetting = pid => call(`profiles/${pid}/settings/sections`).then(d => d.sections.flatMap(s => s.settings).find(x => x.key === "summary.ticked"));
 async function ticked() {
-  const pid = SUM_PID, part = $("#sumTicked");
+  const n = ++TICK_N, pid = SUM_PID, part = $("#sumTicked");
   part.hidden = true; sayIn($("#sumTickedMsg"), "");
   let st;
   try { st = await tickedSetting(pid); } catch (e) { return; }
-  if (SUM_PID !== pid || !st || !st.can_change) return;
+  if (n !== TICK_N || !st || !st.can_change) return;
   // ids: focus goes back to the box an Undo drew again, from its toast (util.js, #419)
   $("#sumTickedBoxes").replaceChildren(...Object.entries(st.choices || {}).map(([id, label]) => el("label", {class: "check"},
     el("input", {type: "checkbox", id: "sumTick-" + id, value: id, checked: st.value.includes(id) || null, onchange: ev => tickSave(st, ev.target)}), " " + label)));
