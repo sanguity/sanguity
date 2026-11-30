@@ -7,7 +7,7 @@ data in backups (#227): taken as it is, counted by a check, and put back by a re
 
   python3 tests/test_backups.py
 """
-import base64, contextlib, hashlib, importlib.util, io, json, os, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
+import asyncio, base64, contextlib, hashlib, importlib.util, io, json, os, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -904,6 +904,171 @@ class Backups(unittest.TestCase):
             os.remove(link)
             shutil.rmtree(notes)
             db.close()
+
+    def elsewhere(self, name):
+        """A data folder of its own for a test (the app's settings pointed at it), with no receiver beside it."""
+        folder = os.path.join(TMP, name)
+        os.makedirs(os.path.join(folder, "profiles"))
+        none = os.path.join(TMP, name + "-no-receiver")
+        return folder, mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db"),
+                                           BUILD_DIR=os.path.join(folder, "build"), WATCH_STORE=none,
+                                           WATCH_FILE=os.path.join(none, "public", "daily.json"),
+                                           WATCH_KEYS=os.path.join(none, "keys", "receiver-secrets.json"))
+
+    @staticmethod
+    def start():
+        """The app's start (main.lifespan) on the data folder it's pointed at: what it stopped with, or None (it started,
+        and was stopped again)."""
+        async def go():
+            async with main.lifespan(main.app):
+                pass
+        try:
+            asyncio.run(go())
+        except SystemExit as e:
+            return str(e)
+        return None
+
+    @staticmethod
+    def put(path, data):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        crypto.write_file(path, data)
+
+    @staticmethod
+    def files(top):
+        out = {}
+        for root, dirs, names in os.walk(top):
+            for n in names:
+                with open(os.path.join(root, n), "rb") as f:
+                    out[os.path.relpath(os.path.join(root, n), top)] = f.read()
+        return out
+
+    def test_11b_a_new_database_stops_before_the_folders_it_finds(self):   # #1215
+        """sanguity.db lost while profiles/ is still there: the start makes a new database, finds numbered folders it
+        never gave out, and stops before changing anything, saying what it found and what to do, as a command does; no
+        profile can be made over them. Restoring the backup they belong with brings the install back, folders and all."""
+        folder, here = self.elsewhere("new-database-1215")
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                uid = accounts.create(db, "kim", password=PW["robin"])[0]
+                pids = [prof.create_profile(db, f"Person {n} (fictional)", owner_id=uid) for n in (1, 2)]
+                dbm.meta_set(db, "pepper", crypto.enc(base64.b64encode(b"fictional".ljust(32, b".")).decode()))   # (its own)
+            finally:
+                db.close()
+            self.assertEqual(pids, [1, 2])
+            self.put(os.path.join(prof.profile_dir(1), "uploads", "4", "visit.pdf"), b"a fictional visit note")
+            self.put(os.path.join(prof.profile_dir(2), "journal", "photo.jpg"), b"a fictional photo")
+            path = backup.create(os.path.join(TMP, "backups-1215"))
+            for n in ("sanguity.db", "sanguity.db-wal", "sanguity.db-shm"):   # the database lost, its folders left
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(os.path.join(folder, n))
+            self.put(os.path.join(folder, "profiles", ".deleting-3", "watch", "daily.json"), b"a deletion's")
+            before = self.files(os.path.join(folder, "profiles"))
+
+            said = self.start()
+            self.assertIsNotNone(said, "the start went on, over folders the new database never gave out")
+            self.assertIn(f"{os.path.join(folder, 'profiles')} holds 3 profile folders this database never made "
+                          "(1/, 2/, .deleting-3/): the database is new, or not theirs", said)
+            self.assertIn("python -m server.manage restore /backups/sanguity-backup-", said)
+            self.assertEqual(self.files(os.path.join(folder, "profiles")), before, "a folder or file was changed")
+            con = sqlite3.connect(os.path.join(folder, "sanguity.db"))
+            try:
+                self.assertEqual(con.execute("SELECT seq FROM sqlite_sequence WHERE name='profiles'").fetchone()[0], 0)
+                self.assertIsNone(con.execute("SELECT 1 FROM meta WHERE k='pepper'").fetchone(), "nothing else was done")
+            finally:
+                con.close()
+            self.assertEqual(self.start(), said, "and again at every start")
+
+            db = dbm.connect()   # a command stops the same way: create-profile would move the count past them
+            try:
+                accounts.create(db, "lee", password=PW["ada"])
+            finally:
+                db.close()
+            with self.assertRaises(SystemExit) as e:
+                manage.run(["create-profile", "Lee (fictional)", "lee"])
+            self.assertEqual(str(e.exception), said)
+            con = sqlite3.connect(os.path.join(folder, "sanguity.db"))
+            try:
+                self.assertIsNone(con.execute("SELECT 1 FROM profiles").fetchone())
+                self.assertEqual(con.execute("SELECT seq FROM sqlite_sequence WHERE name='profiles'").fetchone()[0], 0)
+            finally:
+                con.close()
+            self.assertEqual(self.files(os.path.join(folder, "profiles")), before)
+
+            out = io.StringIO()   # the way back the message names
+            with mock.patch.object(backup, "_app_is_running", return_value=False), contextlib.redirect_stdout(out):
+                manage.run(["restore", path, "--yes"])
+                manage.run(["list"])   # (the same check: it passes now)
+            self.assertIn("profile   1  Person 1 (fictional)  kim=owner", out.getvalue())
+            self.assertEqual(crypto.read_file(os.path.join(prof.profile_dir(1), "uploads", "4", "visit.pdf")), b"a fictional visit note")
+            self.assertEqual(crypto.read_file(os.path.join(prof.profile_dir(2), "journal", "photo.jpg")), b"a fictional photo")
+            aside = [n for n in os.listdir(folder) if n.startswith("before-restore-")]
+            self.assertEqual(len(aside), 1, os.listdir(folder))
+            self.assertTrue(os.path.isfile(os.path.join(folder, aside[0], "profiles", ".deleting-3", "watch", "daily.json")),
+                            "today's folders are kept aside, as a restore keeps what it replaces")
+
+    def test_11c_folders_the_database_gave_out_and_one_it_didnt(self):   # #1215
+        """A database that gave out ids 1 to 5 and deleted profile 3: a profiles/3/ written after the deletion is still
+        swept as a deleted profile's (#932). A folder 9, above its count of 5, isn't its own: a command stops before
+        touching it, as the start does. A database from before schema version 39 gave its ids out uncounted: its next
+        start takes the folders it finds as its own, once, a deletion of its newest profile's left among them."""
+        folder, here = self.elsewhere("gave-out-1215")
+        con = dbm.connect()   # (the install's pepper, as the app has it loaded: a command opens it)
+        try:
+            pepper = dbm.meta_get(con, "pepper")
+        finally:
+            con.close()
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                dbm.meta_set(db, "pepper", pepper)
+                uid = accounts.create(db, "kim", password=PW["robin"])[0]
+                self.assertEqual([prof.create_profile(db, f"Person {n} (fictional)", owner_id=uid) for n in range(1, 6)],
+                                 [1, 2, 3, 4, 5])
+                prof.delete_profile(db, 3)
+                self.put(os.path.join(prof.profile_dir(3), "uploads", "8", "late"), b"written after the deletion")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    manage.run(["list"])   # (the start's check: they're all its own)
+                self.assertEqual(prof.sweep(db), 1)
+                self.assertEqual(sorted(os.listdir(os.path.join(folder, "profiles"))), ["1", "2", "4", "5"])
+
+                self.put(os.path.join(folder, "profiles", "9", "watch", "daily.json"), b"not this database's")
+                with self.assertRaises(SystemExit) as e:
+                    manage.run(["create-profile", "Lee (fictional)", "kim"])
+                self.assertIn("holds 1 profile folder this database never made (9/)", str(e.exception))
+                self.assertEqual(crypto.read_file(os.path.join(folder, "profiles", "9", "watch", "daily.json")), b"not this database's")
+                self.assertEqual(db.execute("SELECT seq FROM sqlite_sequence WHERE name='profiles'").fetchone()[0], 5)
+                self.assertEqual([r[0] for r in db.execute("SELECT id FROM profiles ORDER BY id")], [1, 2, 4, 5])
+            finally:
+                db.close()
+
+        folder, here = self.elsewhere("uncounted-1215")   # schema version 38, in use: profiles 1 and 2, and 3 deleted
+        con = sqlite3.connect(os.path.join(folder, "sanguity.db"), isolation_level=None)
+        for sql in dbm.SCHEMA[:38]:
+            con.executescript("BEGIN;" + sql + ";COMMIT;")
+        con.execute("PRAGMA user_version=38")
+        con.execute("INSERT INTO users(username, pw_hash, created) VALUES('kim', 'fictional', 0)")
+        con.execute("INSERT INTO profiles(id, name, created) VALUES(1, 'One (fictional)', 0), (2, 'Two (fictional)', 0)")
+        con.close()
+        for n in ("1", "2", ".deleting-3"):
+            self.put(os.path.join(folder, "profiles", n, "kept"), b"fictional")
+        with here:
+            with contextlib.redirect_stdout(io.StringIO()):
+                manage.run(["list"])   # migrated, and its folders taken as its own
+            db = dbm.connect()
+            try:
+                self.assertEqual(db.execute("SELECT seq FROM sqlite_sequence WHERE name='profiles'").fetchone()[0], 3)
+                self.assertIsNone(dbm.meta_get(db, prof.UNCOUNTED))
+                self.assertEqual(prof.sweep(db), 1)   # the deleted one's goes, as it always did
+                self.assertEqual(sorted(os.listdir(os.path.join(folder, "profiles"))), ["1", "2"])
+                self.put(os.path.join(folder, "profiles", "7", "kept"), b"fictional")
+                with self.assertRaises(SystemExit):   # once: a folder found later is no longer taken
+                    prof.check_folders(db)
+                self.assertTrue(os.path.isdir(os.path.join(folder, "profiles", "7")))
+            finally:
+                db.close()
 
     # ---------------------------------------------------------------- readable only by the app's own user (#935)
 

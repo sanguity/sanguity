@@ -753,6 +753,9 @@ SCHEMA = [
     # version 37 made imports: its rows copied as they are (foreign keys off, db.upgrade), its indexes again, and its
     # count started after the highest id it has, a signed-out session the activity log names included. A profile's
     # count also skips any id a receiver slot or folder was left on disk for (profiles.create_profile).
+    # (#1215) A database in use before this step (an account, a profile or a meta row: a new one has none) gave its ids
+    # out uncounted, so a folder a deletion of its newest profile left can be above the count: it's marked, and its next
+    # start takes profiles/' numbered folders as its own, once (profiles.check_folders), to be swept as before.
     """
     CREATE TABLE users_39(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1132,6 +1135,8 @@ SCHEMA = [
         WHERE column1 NOT IN (SELECT name FROM sqlite_sequence);
     UPDATE sqlite_sequence SET seq = MAX(seq, (SELECT COALESCE(MAX(session_id), 0) FROM activity)) WHERE
         name='sessions';
+    INSERT OR REPLACE INTO meta(k, v) SELECT 'profiles.uncounted', '1'
+        WHERE EXISTS (SELECT 1 FROM profiles) OR EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM meta);
     """,
     # version 40: a lab event's rows each found by its own record (#899). Since #885 the FHIR importer gives a labitem's
     # details "keys", each row's Observation; one saved before has none, so a result its source amended and sent again

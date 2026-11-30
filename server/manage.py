@@ -415,6 +415,7 @@ def run(argv):
     dbm.init()
     db = dbm.connect()
     try:
+        prof.check_folders(db)   # (#1215) as the app's start: no command on a database that doesn't know profiles/
         _command(db, argv)
     finally:
         db.close()

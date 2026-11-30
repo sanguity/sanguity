@@ -389,35 +389,88 @@ def delete_profile(db, pid):
     return {"name": p["name"], "members": members, "linked_build": built, "lab_matches": matches}
 
 
-def sweep(db):
-    """At start-up (#932): what a profile's deletion stopped part-way left in profiles/. A .deleting-<id>/ goes, or is
-    put back if its profile is still there (the app stopped before the deletion was saved); a <id>/ that no profile
-    owns goes (written after its profile was deleted, by something that doesn't hold the write lock). The profiles' id
-    count is moved past them first, so no new profile is given one of their ids (#588). Nothing else there is touched.
-    Returns how many folders were removed."""
+def _numbered():
+    """profiles/' folders named by a profile id, a <id>/ or a .deleting-<id>/ (never a link, nor anything else there):
+    [(id, name, path)]."""
     base = os.path.join(config.DATA_DIR, "profiles")
     try:
         names = os.listdir(base)
     except OSError:
-        return 0
-    live = {r[0] for r in db.execute("SELECT id FROM profiles")}
-    gone = []
+        return []
+    out = []
     for n in names:
         path = os.path.join(base, n)
         if os.path.islink(path) or not os.path.isdir(path):
             continue
         pid = n[len(DELETING):] if n.startswith(DELETING) else n
-        if not pid.isdigit():
+        if pid.isdigit() and pid.isascii():
+            out.append((int(pid), n, path))
+    return out
+
+
+def _count_past(db, top):
+    """The profiles' id count moved past top, so no new profile is given an id up to it (#588)."""
+    if not db.execute("UPDATE sqlite_sequence SET seq=MAX(seq, ?) WHERE name='profiles'", (top,)).rowcount:
+        db.execute("INSERT INTO sqlite_sequence(name, seq) VALUES('profiles', ?)", (top,))
+
+
+def _given(db):
+    """The highest profile id this database has given out: its count (AUTOINCREMENT since schema version 39), never
+    below a profile it has."""
+    return db.execute("""SELECT MAX(IFNULL((SELECT seq FROM sqlite_sequence WHERE name='profiles'), 0),
+                                    IFNULL((SELECT MAX(id) FROM profiles), 0))""").fetchone()[0]
+
+
+UNCOUNTED = "profiles.uncounted"   # meta: set by schema version 39 on a database in use before it (#1215)
+
+
+def check_folders(db):
+    """(#1215) First at start-up, and before any server.manage command on the database: raises SystemExit, saying what
+    to do, when profiles/ holds numbered folders (a <id>/ or .deleting-<id>/) above the ids this database has given out.
+    They aren't a deleted profile's of its own (sweep removes those): it's a new database, or not theirs, and going on
+    would delete them, uploads, documents and photos, as a deleted profile's (sweep), or move the count past them, so
+    the next start would (create_profile, #588). Nothing is changed before it stops. A database from before schema
+    version 39 gave its ids out uncounted (UNCOUNTED): it takes the folders it finds as its own, once, the count moved
+    past them, as they were before."""
+    if dbm.meta_get(db, UNCOUNTED):
+        with dbm.transaction(db):
+            if (top := max((pid for pid, _, _ in _numbered()), default=0)):
+                _count_past(db, top)
+            dbm.meta_set(db, UNCOUNTED, None)
+    top = _given(db)
+    found = sorted((pid, n) for pid, n, _ in _numbered() if pid > top)
+    if not found:
+        return
+    base = os.path.join(config.DATA_DIR, "profiles")
+    names = ", ".join(f"{n}/" for _, n in found)
+    raise SystemExit(
+        f"{base} holds {len(found)} profile folder{'s' if len(found) > 1 else ''} this database never made ({names}): "
+        "the database is new, or not theirs (sanguity.db deleted, or removed when it was damaged, or another one put "
+        "in its place). The app doesn't start on it, so none of them is deleted as a deleted profile's, and nothing in "
+        "them was changed. Put back the sanguity.db they were made with, if you have it, or restore the backup they "
+        "belong with (docker compose stop app web receiver, then docker compose run --rm --no-deps app python -m "
+        "server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz: the README's Backup and restore). To "
+        f"start afresh without them, on purpose, move {base} out of the data folder (on the host: profiles/ in the "
+        "app's data folder, ./data beside compose.yaml unless .env's DATA_DIR says otherwise) and start the app again.")
+
+
+def sweep(db):
+    """At start-up (#932): what a profile's deletion stopped part-way left in profiles/. A .deleting-<id>/ goes, or is
+    put back if its profile is still there (the app stopped before the deletion was saved); a <id>/ that no profile
+    owns goes (written after its profile was deleted, by something that doesn't hold the write lock). The profiles' id
+    count is moved past them first, so no new profile is given one of their ids (#588). Nothing else there is touched.
+    The start has stopped already if any is above the ids this database gave out (check_folders, #1215).
+    Returns how many folders were removed."""
+    live = {r[0] for r in db.execute("SELECT id FROM profiles")}
+    gone = []
+    for pid, n, path in _numbered():
+        if pid in live:
+            if n.startswith(DELETING):
+                _put_back(path, profile_dir(pid))
             continue
-        if int(pid) in live:
-            if n != pid:
-                _put_back(path, profile_dir(int(pid)))
-            continue
-        gone.append((int(pid), path))
+        gone.append((pid, path))
     if gone:
-        top = max(p for p, _ in gone)
-        if not db.execute("UPDATE sqlite_sequence SET seq=MAX(seq, ?) WHERE name='profiles'", (top,)).rowcount:
-            db.execute("INSERT INTO sqlite_sequence(name, seq) VALUES('profiles', ?)", (top,))
+        _count_past(db, max(p for p, _ in gone))
     for _, path in gone:
         shutil.rmtree(path, ignore_errors=True)
     return len(gone)
@@ -437,8 +490,7 @@ def create_profile(db, name, owner_id=None, linked_build=False, watch_file=None)
     slot left on disk is named by (#588): that profile's phone data would be the new one's."""
     from . import watch_keys
     if (top := watch_keys.leftover_ids(db)):
-        if not db.execute("UPDATE sqlite_sequence SET seq=MAX(seq, ?) WHERE name='profiles'", (top,)).rowcount:
-            db.execute("INSERT INTO sqlite_sequence(name, seq) VALUES('profiles', ?)", (top,))
+        _count_past(db, top)
     cur = db.execute("INSERT INTO profiles(name, created, linked_build, watch_file) VALUES(?, ?, ?, ?)",
                      (name, dbm.now(), int(linked_build), watch_file))
     pid = cur.lastrowid
