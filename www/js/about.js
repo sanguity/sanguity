@@ -97,7 +97,10 @@ async function aboutSave(parts, msg, had) {
   const pmsg = keys.some(k => k in DETAIL) ? $("#aboutMsg") : $("#targetsMsg");
   let got;
   try { got = await call(`profiles/${p.id}/person`, "PUT", body); }
-  catch (e) { sayIn(pmsg, e.message, true, {say: false}); sayIn(msg, e.message, true); return; }
+  catch (e) {
+    if (ABOUT_P !== p) { toast(`${p.name}: ${e.message}`); sayIn(msg, ""); return; }   // another profile shown now (#367)
+    sayIn(pmsg, e.message, true, {say: false}); sayIn(msg, e.message, true); return;
+  }
   const said = keys.length === 1 && !(keys[0] in DETAIL) ? targetSaid(keys[0], a.targets?.[keys[0]], got.targets?.[keys[0]]) : `Saved ${quoted(keys.map(fieldLabel))}.`;
   sayIn(msg, "");
   if (ABOUT_P === p) {
@@ -107,7 +110,7 @@ async function aboutSave(parts, msg, had) {
     (had ? document.getElementById(keys[0] in DETAIL ? "aboutHd" : `tgt-${keys[0]}-hd`) : back && document.getElementById(back))?.focus({preventScroll: true});
   }
   const was = Object.fromEntries(keys.map(k => [k, k in DETAIL ? (k === "maxHr" ? a.maxHr || 0 : a[k] || "") : typedTarget(k, a.targets?.[k])]));
-  toast(said, {action: "Undo", onAction: () => aboutUndo(p, keys, was, got)});
+  toast((ABOUT_P === p ? "" : `${p.name}: `) + said, {action: "Undo", onAction: () => aboutUndo(p, keys, was, got)});   // (#367)
 }
 /* a target as it was typed (in its unit), for PUT person to enter again; null: none */
 const typedTarget = (k, t) => !t ? null : k === "bp" ? {...t} : {...t, low: tgtConv(k, t.low, t.unit), high: tgtConv(k, t.high, t.unit)};

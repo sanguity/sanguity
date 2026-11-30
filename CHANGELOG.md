@@ -28,7 +28,8 @@ The first release: an overview of the app is in [docs/release-notes/0.2.1.md](do
   Turn off, pressed before the second's feed was drawn, turned off the second's. Changes to the Emergency card not saved
   yet are counted by the group's bar, with its Save and Discard, and switching profile or leaving the page asks first:
   they were lost without a word. The visit summary's form, answered late after a switch away and back, is no longer
-  drawn over the one shown since, wiping the questions typed there.
+  drawn over the one shown since, wiping the questions typed there. About this person's Save and the visit summary's
+  questions saved, answered after a switch, are said with the profile's name, not under the other's.
 
 ### Upgrade notes
 

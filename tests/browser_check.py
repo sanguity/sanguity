@@ -22709,9 +22709,45 @@ def main():
             q367 = [late_q, js("document.getElementById('questions').value")]
             check("…the visit summary: a profile's form answered late, the profile shown again meanwhile, isn't drawn over the one shown since: what's typed there stays",
                   q367 == [1, "Typed on the second showing 367"], q367)
+            # …and the questions saved from the bar, answered after a switch (2.5 s): said in a toast with the profile's name, as
+            # About this person's Save is (#367's rule; on 0.2.0 neither named it)
+            if not js("document.getElementById('build').hasAttribute('data-dirty')"):
+                page.fill("#questions", "Typed on the second showing 367")
+            js(late_js, [["PUT", "api/profiles/1/summary/questions", 2500]])
+            page.click("#setBar button:text-is('Save')")
+            page.wait_for_function("sgLate > 0", timeout=10000)
+            pick_profile(page, "2")
+            try:
+                answer_ask(page, timeout=1500)   # (Switch and lose changes, the save on its way)
+            except Exception:
+                pass
+            page.wait_for_function(drawn % (2, 2) + " && SUM_PID === 2 && !document.getElementById('build').hidden", timeout=30000)
+            settle(600)
+            sq367 = [js(toasts), js("async () => (await call('profiles/1/summary')).questions")]
+            check("…the visit summary's questions saved from the bar, answered after the switch: said with the other profile's name",
+                  "My records: Saved your questions." in "".join(sq367[0]) and sq367[1] == "Typed on the second showing 367", sq367)
             js(unlate)
-            if js("document.getElementById('build').hasAttribute('data-dirty')"):
-                page.click("#setBar button:text-is('Discard')")
+            js("() => call('profiles/1/summary/questions', 'PUT', {text: ''})")
+            page.click(".set-nav-list a[data-group=about]")
+            pick_profile(page, "1")
+            page.wait_for_function(drawn % (1, 1), timeout=30000)
+            hr_was = js("async () => (await call('profiles/1/person')).maxHr || 0")
+            page.fill("#aboutMaxHr", "187")
+            js(late_js, [["PUT", "api/profiles/1/person", 2500]])
+            page.click("#setBar button:text-is('Save')")
+            page.wait_for_function("sgLate > 0", timeout=10000)
+            pick_profile(page, "2")
+            try:
+                answer_ask(page, timeout=1500)
+            except Exception:
+                pass
+            page.wait_for_function(drawn % (2, 2), timeout=30000)
+            settle(600)
+            ab367 = [js(toasts), js("document.getElementById('aboutMsg').textContent"), js("async () => (await call('profiles/1/person')).maxHr")]
+            check("…and About this person's Save the same way: said with the other profile's name, nothing said under the new one's",
+                  "My records: Saved “Maximum heart rate”." in "".join(ab367[0]) and "Saved" not in ab367[1] and ab367[2] == 187, ab367)
+            js(unlate)
+            js("v => call('profiles/1/person', 'PUT', {maxHr: v})", hr_was)
             page.click(".set-nav-list a[data-group=insurance]")
             # (an ordinary switch, answered at once, isn't dimmed: only one that takes 0.3 s, then dimmed, with less motion too)
             dim_js = """() => { window.sgDim = []; const s = document.getElementById('sections'); let t0 = null;

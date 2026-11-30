@@ -53,9 +53,12 @@ $("#questions").addEventListener("input", () => { sayIn($("#qMsg"), ""); qMark()
 async function summarySave(msg, had) {
   const pid = SUM_PID, text = $("#questions").value, was = qSaved, name = $("#profile").selectedOptions[0]?.textContent.replace(/ \([^)]*\)$/, "");
   try { await call(`profiles/${pid}/summary/questions`, "PUT", {text}); }
-  catch (e) { sayIn($("#qMsg"), e.message, true, {say: false}); sayIn(msg, "Your questions aren't saved: " + e.message, true); return; }
+  catch (e) {
+    if (SUM_PID !== pid) { toast(`${name}: Your questions aren't saved: ${e.message}`); sayIn(msg, ""); return; }   // another profile shown now (#367)
+    sayIn($("#qMsg"), e.message, true, {say: false}); sayIn(msg, "Your questions aren't saved: " + e.message, true); return;
+  }
   if (SUM_PID === pid) { qSaved = text; qMark(); sayIn($("#qMsg"), "Saved.", false, {say: false}); if (had) $("#questions").focus({preventScroll: true}); }
-  toast("Saved your questions.", {action: "Undo", onAction: async () => {
+  toast((SUM_PID === pid ? "" : `${name}: `) + "Saved your questions.", {action: "Undo", onAction: async () => {
     const now = (await call(`profiles/${pid}/summary`)).questions || "";
     let said = "Your questions were changed since, so they're left as they are.";
     if (now === text) { await call(`profiles/${pid}/summary/questions`, "PUT", {text: was}); said = "Undone: your questions are as before."; }
