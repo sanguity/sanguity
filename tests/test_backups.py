@@ -1012,7 +1012,9 @@ class Backups(unittest.TestCase):
         """A database that gave out ids 1 to 5 and deleted profile 3: a profiles/3/ written after the deletion is still
         swept as a deleted profile's (#932). A folder 9, above its count of 5, isn't its own: a command stops before
         touching it, as the start does. A database from before schema version 39 gave its ids out uncounted: its next
-        start takes the folders it finds as its own, once, a deletion of its newest profile's left among them."""
+        start takes the folders it finds as its own, once, a deletion of its newest profile's left among them. An empty
+        folder above the count (first-run setup's profile, its transaction rolled back) has nothing to lose: the start
+        goes on, and sweeps it, as before."""
         folder, here = self.elsewhere("gave-out-1215")
         con = dbm.connect()   # (the install's pepper, as the app has it loaded: a command opens it)
         try:
@@ -1067,6 +1069,22 @@ class Backups(unittest.TestCase):
                 with self.assertRaises(SystemExit):   # once: a folder found later is no longer taken
                     prof.check_folders(db)
                 self.assertTrue(os.path.isdir(os.path.join(folder, "profiles", "7")))
+            finally:
+                db.close()
+
+        folder, here = self.elsewhere("rolled-back-1215")   # first-run setup's profile, its transaction rolled back
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                with self.assertRaises(RuntimeError), dbm.transaction(db):
+                    prof.create_profile(db, "First (fictional)")
+                    raise RuntimeError("the app stopped, or the commit failed, before setup was saved")
+                self.assertEqual(os.listdir(os.path.join(folder, "profiles")), ["1"])
+                self.assertEqual(db.execute("SELECT seq FROM sqlite_sequence WHERE name='profiles'").fetchone()[0], 0)
+                prof.check_folders(db)   # (the start's: it goes on)
+                self.assertEqual(prof.sweep(db), 1)
+                self.assertEqual(os.listdir(os.path.join(folder, "profiles")), [], "swept, as before")
             finally:
                 db.close()
 

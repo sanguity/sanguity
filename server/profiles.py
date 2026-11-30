@@ -424,6 +424,15 @@ def _given(db):
 UNCOUNTED = "profiles.uncounted"   # meta: set by schema version 39 on a database in use before it (#1215)
 
 
+def _holds_a_file(path):
+    """Whether a folder has a file anywhere in it (one it can't read all of is taken as having one)."""
+    failed = []
+    for _, _, files in os.walk(path, onerror=failed.append):
+        if files or failed:
+            return True
+    return bool(failed)
+
+
 def check_folders(db):
     """(#1215) First at start-up, and before any server.manage command on the database: raises SystemExit, saying what
     to do, when profiles/ holds numbered folders (a <id>/ or .deleting-<id>/) above the ids this database has given out.
@@ -431,14 +440,15 @@ def check_folders(db):
     would delete them, uploads, documents and photos, as a deleted profile's (sweep), or move the count past them, so
     the next start would (create_profile, #588). Nothing is changed before it stops. A database from before schema
     version 39 gave its ids out uncounted (UNCOUNTED): it takes the folders it finds as its own, once, the count moved
-    past them, as they were before."""
+    past them, as they were before. A folder with no file in it (create_profile's, its transaction rolled back: first-run
+    setup's) holds nothing to lose: it's left to sweep, as before."""
     if dbm.meta_get(db, UNCOUNTED):
         with dbm.transaction(db):
             if (top := max((pid for pid, _, _ in _numbered()), default=0)):
                 _count_past(db, top)
             dbm.meta_set(db, UNCOUNTED, None)
     top = _given(db)
-    found = sorted((pid, n) for pid, n, _ in _numbered() if pid > top)
+    found = sorted((pid, n) for pid, n, path in _numbered() if pid > top and _holds_a_file(path))
     if not found:
         return
     base = os.path.join(config.DATA_DIR, "profiles")
