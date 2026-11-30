@@ -22488,6 +22488,63 @@ def main():
             except Exception:   # (said by the check below)
                 pass
             check("…and back on the first profile, its key labs are as saved", js("PID") == 1 and js(order) == o0, js(order))
+            # a profile's page with each part its own profile's (#367's way): what's answered after a switch, to the other profile or
+            # away and back, is drawn only on the page of the profile it's for, as the server keeps it, or said in a toast with its
+            # name; and till a profile's parts are drawn, the last one's can't be used (People, the Emergency card too). In the
+            # page, the requests named reach the server late, as on a slow one (sgLate: how many are on their way); sgSent: every
+            # change the page sent
+            late_js = """rules => { const f = window.sgFetch ||= fetch; window.sgLate = 0; window.sgSent = [];
+                window.fetch = (u, o = {}) => { const s = String(u), m = o.method || 'GET', r = rules.find(x => x[0] === m && x[1] === s);
+                  if (m !== 'GET') sgSent.push(m + ' ' + s);
+                  if (!r) return f(u, o);
+                  sgLate++; return new Promise(ok => setTimeout(ok, r[2])).then(() => f(u, o)).finally(() => sgLate--); }; }"""
+            unlate = "() => { if (window.sgFetch) window.fetch = window.sgFetch; }"
+            drawn = "PID === %s && sgLate === 0 && !document.querySelector('.sets [inert]') && document.getElementById('people').dataset.profile === '%s'"
+            setting = "async k => (await call('profiles/1/settings/sections')).sections.flatMap(s => s.settings).find(s => s.key === k)"
+            toasts = "[...document.querySelectorAll('#sgToasts .sg-toast')].map(t => t.textContent)"
+            # the bar's Save of the key labs answered late (2.5 s), 1 -> 2 -> 1 meanwhile: back on 1, they're drawn as saved
+            kl_was, o367 = js(setting, "overview.keyLabs"), js(order)
+            kl_srv = "async () => (await call('profiles/1/settings')).overview.keyLabs.slice(0, 2)"
+            k0 = js(kl_srv)
+            js(late_js, [["PUT", "api/profiles/1/settings/overview.keyLabs", 2500]])
+            page.click("#sec-overview .set-order li:nth-child(1) .set-more-btn")
+            page.click("#sec-overview .set-order li:nth-child(1) .menu-item:text-is('Move down')")
+            page.click("#setBar button:text-is('Save')")
+            page.wait_for_function("sgLate > 0", timeout=10000)
+            pick_profile(page, "2")
+            answer_ask(page)   # (Switch and lose changes: the Save is still on its way)
+            page.wait_for_function("PID === 2", timeout=10000)
+            pick_profile(page, "1")
+            page.wait_for_function(drawn % (1, 1), timeout=30000)
+            settle(600)
+            kl367 = [js(order)[:2], o367[:2], js(kl_srv), k0, js(toasts)]
+            check("…a change saved from the bar, answered after a switch to the other profile and back: drawn as the server keeps it, said without a name",
+                  kl367[0] == [o367[1], o367[0]] and kl367[2] == [k0[1], k0[0]] and any(t.startswith("Saved “") for t in kl367[4]), kl367)
+            js(unlate)
+            js("w => w.from === 'default' ? call('profiles/1/settings/overview.keyLabs', 'DELETE') : call('profiles/1/settings/overview.keyLabs', 'PUT', {value: w.value})", kl_was)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            # a section's Reset answered late, 2 -> 1 -> 2 meanwhile: back on 2, it's drawn at its defaults
+            c367 = js("async () => (await call('profiles/2/settings/sections')).sections.find(s => s.id === 'costs').settings.filter(s => s.from === 'profile').map(s => [s.key, s.value])")
+            js("() => call('profiles/2/settings/costs.taxStart', 'PUT', {value: 3})")
+            pick_profile(page, "2")
+            page.wait_for_function(drawn % (2, 2), timeout=30000)
+            js(late_js, [["POST", "api/profiles/2/settings/reset", 2500]])
+            page.click("#sec-costs button:text-is('Reset to defaults')")
+            page.wait_for_function("sgLate > 0", timeout=10000)
+            pick_profile(page, "1")
+            page.wait_for_function("PID === 1", timeout=10000)
+            pick_profile(page, "2")
+            page.wait_for_function(drawn % (2, 2), timeout=30000)
+            settle(600)
+            rs367 = [js("document.querySelector('#sec-costs select').value"), js("async () => String((await call('profiles/2/settings')).costs.taxStart)"), js(toasts)]
+            check("…and a section's Reset to defaults the same way",
+                  rs367[0] == rs367[1] != "3" and any(t.startswith("Costs settings are back") for t in rs367[2]), rs367)
+            js(unlate)
+            js("l => Promise.all(l.map(([k, v]) => call(`profiles/2/settings/${k}`, 'PUT', {value: v})))", c367)
+            pick_profile(page, "1")
+            page.wait_for_function(drawn % (1, 1), timeout=30000)
+            page.click(".set-nav-list a[data-group=dashboard]")
+            settle(300)
             page.set_viewport_size({"width": 1400, "height": 900})
             page.click(".set-nav-list a[data-group=dashboard]")
             page.click("#userMenuBtn")

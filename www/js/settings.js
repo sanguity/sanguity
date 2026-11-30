@@ -910,7 +910,11 @@ async function saveSections(cards, msg, had) {
     const value = it.value(), before = {key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from};
     try { await putSet(`${base}/${encodeURIComponent(it.st.key)}`, value, it.st.value); }
     catch (e) {
-      if (t !== SHOWN) { toast(`${nameOf(pid)}: ${done.length ? `Saved ${quoted(done)}. ` : ""}${quoted([it.st.label])} isn't saved: ${e.message}`); return false; }
+      if (t !== SHOWN) {   // (the same profile shown again since: its cards are new ones, drawn again as it is now)
+        toast(`${PID !== pid ? nameOf(pid) + ": " : ""}${done.length ? `Saved ${quoted(done)}. ` : ""}${quoted([it.st.label])} isn't saved: ${e.message}`);
+        if (done.length && PID === pid) load();
+        return false;
+      }
       if (e.status === 409) {   // (#923) changed elsewhere since: that setting alone read again, as it is now, to make the
         // change on, the others in its section kept as changed (#957); the refusal said under the section's heading,
         // and focus there, as a save puts it, the bar staying for what's left
@@ -942,14 +946,15 @@ async function saveSections(cards, msg, had) {
   if (!done.length) return true;
   const said = `Saved ${quoted(done)}.`, ids = secs.map(sec => sec.id);
   sayIn(msg, "");
-  if (t === SHOWN) await load({sections: ids, text: said, quiet: true});
+  // (another profile shown since: not drawn; the same one shown again, its new cards drawn as it is now)
+  if (t === SHOWN) await load({sections: ids, text: said, quiet: true}); else if (PID === pid) await load();
   // (#1165) the first saved one in sight, the page not moving: the sections stay as they are (load)
   const inSight = id => { const r = document.getElementById(`sec-${id}`)?.getBoundingClientRect(); return r && r.bottom > 0 && r.top < innerHeight; };
   if (had && t === SHOWN) document.getElementById(`sec-${ids.find(inSight) || ids[0]}-hd`)?.focus({preventScroll: true});
   // what the server keeps now (as it stored it), for the Undo to tell whether a setting was changed again since
   const kept = await stored(base).catch(() => null);
   if (kept) for (const w of was) if (kept[w.key]) w.wrote = kept[w.key];
-  const theirs = t !== SHOWN && !secs.every(sec => sec.settings.every(st => st.scope === "user"));   // (yours: the same on every profile)
+  const theirs = PID !== pid && !secs.every(sec => sec.settings.every(st => st.scope === "user"));   // (yours: the same on every profile)
   toast((theirs ? nameOf(pid) + ": " : "") + said, {action: "Undo", onAction: () => undoSave(base, secs, was, pid)});
   return true;
 }
@@ -974,11 +979,11 @@ async function resetSection(card) {
       message: "Each of them goes back to its default, and your changes to them not saved yet are lost."})) return;
   const had = card.contains(document.activeElement) || document.activeElement?.id === "setReset";   // (or its Reset beside the h1, sidebar.js)
   const was = card.sgItems.filter(it => it.st.can_change && isOwn(it.st)).map(it => ({key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from}));
-  const t = SHOWN, theirs = () => t !== SHOWN && !sec.settings.every(st => st.scope === "user") ? nameOf(pid) + ": " : "";
+  const t = SHOWN, theirs = () => PID !== pid && !sec.settings.every(st => st.scope === "user") ? nameOf(pid) + ": " : "";
   try { await call(`${base}/reset`, "POST", {section: sec.id}); }
   catch (e) { if (t === SHOWN) sayIn(msg, e.message, true); else toast(theirs() + e.message); return; }
   const said = `${sec.title} settings are back to their defaults.`;
-  if (t === SHOWN) await load({sections: [sec.id], text: said, quiet: true}, [sec.id]);
+  if (t === SHOWN) await load({sections: [sec.id], text: said, quiet: true}, [sec.id]); else if (PID === pid) await load(null, [sec.id]);
   if (had && t === SHOWN) document.getElementById(`sec-${sec.id}-hd`)?.focus({preventScroll: true});
   const kept = await stored(base).catch(() => ({}));
   for (const w of was) w.wrote = kept[w.key];
