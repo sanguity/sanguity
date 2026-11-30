@@ -4291,10 +4291,10 @@ The first release: an overview of the app is in [docs/release-notes/0.2.0.md](do
   with #1198).
 - Costs: removing a plan year or a bill says "Removed the plan year from …" or "Removed the bill from …", and leaves
   focus on the next bill's Remove or the card's Add button, not only "Saving…" with focus on the heading (#1204).
-- A start on a new or replaced database (sanguity.db deleted, or removed when it was damaged) no longer deletes the
-  profile folders it finds, uploads, documents and photos with them, as a deleted profile's: the app and
-  `server.manage` stop before changing anything, naming the folders, and say to put the database back or restore the
-  backup they belong with (#1215).
+- A start on a new database, or one that never gave out the numbers of the profile folders it finds (sanguity.db
+  deleted, or removed when it was damaged), no longer deletes those folders, uploads, documents and photos with them,
+  as a deleted profile's: the app and `server.manage` stop before changing anything, naming the folders, and say to
+  put the database back or restore the backup they belong with (#1215).
 
 ### Security
 - A restore keeps today's access by profile, not by profile number: where today's profile N is another profile than

@@ -160,7 +160,7 @@ def forget(db, pid):
 def leftover_ids(db):
     """The highest profile id a folder on disk or a receiver slot is named by (0: none). A profile deleted before
     schema version 39 (#588) may have left its receiver slot, which the next profile given its id would read."""
-    top = max((int(s) for s in deleted(db) if s.isdigit()), default=0)
+    top = max((int(s) for s in deleted(db) if s.isdigit() and s.isascii()), default=0)
     dirs = [os.path.join(config.DATA_DIR, "profiles"), os.path.join(os.path.dirname(config.WATCH_FILE), "profiles")]
     if config.WATCH_STORE:
         dirs.append(os.path.join(config.WATCH_STORE, "profiles"))
@@ -171,7 +171,7 @@ def leftover_ids(db):
             continue
         for n in names:
             n = n[len(".deleting-"):] if n.startswith(".deleting-") else n
-            if n.isdigit():
+            if n.isdigit() and n.isascii():   # (as profiles._numbered: "²" is a digit int() refuses)
                 top = max(top, int(n))
     return top
 
