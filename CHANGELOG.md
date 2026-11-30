@@ -4253,6 +4253,12 @@ The first release: an overview of the app is in [docs/release-notes/0.2.0.md](do
 - The README's command for rebuilding the data after adding exports is `docker compose run --rm setup`: `... setup
   rebuild` asked Docker for a program named `rebuild`. `deploy/check.py` checks every `docker compose run` the docs
   and messages give runs a program, or the service's own command (#1195).
+- `compose.release.yaml` publishes built-in HTTPS on the port `HTTPS_PUBLISHED_PORT` in `.env` picks. It was
+  `HTTPS_PORT`, the app's own HTTPS port setting, and `.env` reaches the app: 9443 there made it listen on 9443 inside
+  its container while compose forwarded to 8443. From 0.2.0-rc.1 with that line: take 0.2.0's file and rename the
+  line, and if built-in HTTPS couldn't be reached, set the HTTPS port back to 8443 under
+  Settings → Install → General → Host. `deploy/check.py` fails when a compose file asks `.env` for a setting's name
+  (#1222).
 - A release is published only once anyone can pull its image: release.yml's last job asks GHCR for an anonymous pull
   and fails while the package is private; CONTRIBUTING.md's Making a release says it must be public (#1195).
 - The emergency card's editor no longer scrolls sideways on a phone with larger text: each line's box, move and Remove

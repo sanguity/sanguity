@@ -12,8 +12,8 @@ pass only the container's own variables (server/config.py's CONTAINER, each with
 never a setting the page owns nor one an install may opt to manage in its environment (MANAGED: the sign-in provider,
 the notification token). The compose files hand .env to the app as it is (env_file, not required), so a setting still
 there is taken in once on the first start of a version that keeps them in the settings file, and a later change to it
-is warned about. .env.example sets none of them and shows the opt-in ones only commented out; the all-in-one container
-and the released image set none.
+is warned about; no variable they ask .env for is one of those names but TZ (#1222). .env.example sets none of them and
+shows the opt-in ones only commented out; the all-in-one container and the released image set none.
 
 --version VERSION       the version being released, which the TrueNAS and CasaOS templates must name as their image
                         tag and app version (release.yml passes the tag's; by default CHANGELOG.md's newest release);
@@ -220,6 +220,38 @@ def compose_settings(name):
     env = env_of(app)
     for k in ("RECEIVER_PORT", "SANGUITY_SAVED_SETTINGS"):
         check(f"{name}: the app gets {k} only as .env sets it", env.get(k) == "${" + k + ":-}", env.get(k))
+
+
+# (#1222) a variable a compose file interpolates that is also a name the server reads as one of its settings, allowed
+# only here, each with why
+COMPOSE_VAR = re.compile(r"(?<!\$)\$\{?([A-Za-z_][A-Za-z0-9_]*)")   # ${NAME}, ${NAME:-x} or $NAME; $$ is a literal $
+INTERPOLATED_SETTINGS = {
+    "TZ": "the containers' clock, which the app takes in once as the phone receiver's time zone, on purpose (#1158)",
+}
+
+
+def compose_variables():
+    """(#1222) No variable a compose file interpolates where its value reaches the app is a name the server reads as a
+    setting (one the page owns, a restart setting, or one an install may manage), but INTERPOLATED_SETTINGS. compose.yaml
+    and compose.release.yaml hand .env to the app as it is (env_file), so each name either asks .env for (commented-out
+    lines too: they're there to uncomment) is in the app's environment as well; CasaOS's has no .env, so there only what
+    the app's own environment takes counts. compose.release.yaml published built-in HTTPS as "${HTTPS_PORT:-8443}:8443",
+    so HTTPS_PORT=9443 in .env, meant for this machine's port, was taken in as the app's own: it listened on 9443 inside
+    its container while compose forwarded to 8443."""
+    reads = (SETTINGS - set(CONFIG.CONTAINER)) | RESTART | MANAGED
+    check("the allowed interpolated settings are settings (#1222)", set(INTERPOLATED_SETTINGS) <= reads,
+          sorted(set(INTERPOLATED_SETTINGS) - reads))
+    for label, path in (("compose.yaml", os.path.join(ROOT, "compose.yaml")),
+                        ("compose.release.yaml", os.path.join(ROOT, "compose.release.yaml")),
+                        ("casaos", os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml"))):
+        app = load_yaml(path)["services"]["app"]
+        if app.get("env_file"):
+            names = set(COMPOSE_VAR.findall(open(path, encoding="utf-8").read()))
+        else:
+            names = {n for v in env_of(app).values() for n in COMPOSE_VAR.findall(str(v))}
+        bad = sorted(names & reads - set(INTERPOLATED_SETTINGS))
+        check(f"{label}: no variable it interpolates for the app is a name the server reads as a setting (#1222)",
+              bool(names) and not bad, bad or "none found")
 
 
 def checkout_app_files():
@@ -662,6 +694,7 @@ def main():
               not set(CONFIG.CONTAINER) & (RESTART | MANAGED | PAGE_OWNED), sorted(set(CONFIG.CONTAINER) & (RESTART | MANAGED | PAGE_OWNED)))
         for name in ("compose.yaml", "compose.release.yaml"):
             compose_settings(name)
+        compose_variables()
         checkout_app_files()
         compose_run_commands()
         env_example()
