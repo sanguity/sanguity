@@ -22450,8 +22450,14 @@ def main():
                   switch_asked[0] == "Switch profile and lose your changes?" and js("document.getElementById('profile').value") == "2", switch_asked)
             pick_profile(page, "1")
             page.wait_for_function("PID === 1", timeout=10000)
-            settle(400)
-            check("…and back on the first profile, its key labs are as saved", js(order) == o0, js(order)[:3])
+            # PID is the first profile's as it's picked; its sections are drawn once the server has answered for it (its
+            # labs, then its settings), the second's shown till then: on CI's runner later than 400 ms on (the second's
+            # key labs read, in its own order: 0.2.0's release run)
+            try:
+                page.wait_for_function(f"o => JSON.stringify({order}) === JSON.stringify(o)", arg=o0, timeout=10000)
+            except Exception:   # (said by the check below)
+                pass
+            check("…and back on the first profile, its key labs are as saved", js("PID") == 1 and js(order) == o0, js(order))
             page.set_viewport_size({"width": 1400, "height": 900})
             page.click(".set-nav-list a[data-group=dashboard]")
             page.click("#userMenuBtn")
