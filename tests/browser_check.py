@@ -4729,7 +4729,7 @@ def emergency_card_check(check, browser, base, cookies):
 
         # ---- saved, and there after a reload
         page.click("#ecSave")
-        page.wait_for_function("document.getElementById('ecStatus')?.textContent.startsWith('Card last updated')", timeout=10000)
+        page.wait_for_function("document.getElementById('ecStatus')?.textContent.startsWith('Card last updated') && !document.getElementById('emergency').hasAttribute('data-dirty')", timeout=10000)   # (saved: not a card saved before)
         page.reload()
         page.wait_for_selector("#emergency[data-profile='1'] #ecLine-contacts-1", timeout=20000)
         check("…saved: still there after a reload, the suggestions added no longer offered (#1162)",
