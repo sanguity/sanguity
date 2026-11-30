@@ -441,6 +441,10 @@ importer once and reading the result carefully. Add your own `tests/test_importe
 the others) for edge cases (bad input raising `ValueError`, warnings). CI runs every `tests/test_importer*.py`,
 so it needs no change for a new importer.
 
+The fixture folders are also the sample imports pack for testers (`tools/make_samples.py`, one zip per folder): add
+a new folder to the tool's `CASES` and a row to the table in `tools/sample-imports-README.md` (what it is, what
+lands, the review's notes), or the tool refuses to build and `tests/test_make_samples.py` fails.
+
 Fixture files of every type are committed (the `.gitignore` rules that keep out health data, such as `*.xml` and
 `*.pdf`, make an exception for `tests/fixtures/`), so a fixture must be fictional.
 

@@ -1,0 +1,64 @@
+# Sanguity sample imports
+
+Fictional files for trying Sanguity's imports. Every person, provider, clinic, insurer and value in them is made up;
+none of it is anyone's real health record. They are the importers' own test samples, from Sanguity 0.2.0
+(`tests/fixtures/importers/` in the repository), one zip per kind of export.
+
+Each was imported end to end on 0.2.0 (upload, review, save), and the counts below are what that gave.
+
+## How to import one
+
+1. Make a profile to test in: profile menu → **New profile** (any name). Samples are different made-up people, so a
+   profile each keeps them apart. Several in one profile also works, to see how sources sit together.
+2. **Sources → Upload files**: drop a zip on the page, or pick it. There's no need to unzip it first; a phone can upload
+   the zip as it is.
+3. Sanguity recognises the kind of file and shows a review: what's new, what's already there, and any notes about what
+   it left out. Save it from the review.
+4. Look where the list below says. Undo is in the toast after saving, and in **Sources → Import history**.
+
+Some samples are messy on purpose (a row with a date that can't be read, a document with no date). The review says
+what it skipped; those notes are listed below so you know they're expected.
+
+## The samples
+
+| Zip | What it is | What lands | Expected notes in the review |
+|---|---|---|---|
+| 01-epic-mychart-export | An Epic MyChart "download my record" export (Willowbrook): visits, results, admissions, messages, letters, documents | 15 records, 5 lab series, 2 clinic weights | One result and one letter with no date left out; one file in documents/ not named like Epic's |
+| 02-apple-health-with-health-records | An Apple Health export with Health Records (clinical records from a hospital) | 5 records, 2 lab series, 2 conditions, a medication, a little phone data | — |
+| 03-apple-health-ecg | An Apple Health export with Apple Watch ECG recordings | 5 ECGs (3 with waveforms) and a day of steps, in **Body and activity** | — |
+| 04-ccda-health-summary | A C-CDA health summary (XML), as many portals export | 10 records, 10 lab series, 3 conditions, 2 medications | One medication with no start date skipped |
+| 05-ccda-er-visit | A C-CDA summary of one emergency visit | 4 records, 3 lab series (troponin among them) | — |
+| 06-ccda-short-summary | A short C-CDA summary | 2 records, a condition | — |
+| 07-carespace-oncoemr-export | A CareSpace / OncoEMR portal export, with a pathology PDF | 17 records, 17 lab series, an upcoming appointment, 2 conditions, 2 medications | — |
+| 08-carespace-export-no-clinic-name | The same kind of export without the clinic's name | 10 records, 10 lab series | The clinic isn't named: rename the source |
+| 09-fhir-patient-everything | A FHIR "patient everything" bundle | 10 records, 6 lab series, an appointment, 2 conditions | A smoking note and an attachment inside the records skipped |
+| 10-fhir-portal-download | A portal's FHIR download (one bundle) | 7 records, an appointment, 2 conditions, a medication | — |
+| 11-fhir-ndjson | FHIR as NDJSON files (one resource type per file) | 5 records, 3 lab series (kidney function) | — |
+| 12-fhir-apple-health-records | Apple Health's clinical records as FHIR | 6 records, a lab series, 2 conditions | — |
+| 13-fhir-one-test-two-units | One test reported in two units (mg/dL and mmol/L) | 4 records, 3 lab series | — |
+| 14-fhir-blue-button-claims | Medicare Blue Button claims (FHIR) | 6 claims in **Costs**, a prescription | One cancelled claim skipped; one claim replaced by its adjustment |
+| 15-bcbs-claims | Blue Cross Blue Shield member claims (claims.json) | 5 claims in **Costs** | — |
+| 16-uhc-claims | UnitedHealthcare member claims (claims.json) | 6 claims in **Costs** | — |
+| 17-claims-spreadsheet | An insurer's claims spreadsheet (EOB CSV) | 5 claims in **Costs** | — |
+| 18-payments-spreadsheet | Payments from a bank or budgeting app (CSV) | Payments in **Costs → What you paid** | Amounts are negative, so read as money paid out; one row with no date skipped |
+| 19-lab-spreadsheet-us | A lab results spreadsheet, US style (comma, month/day) | 9 records, 6 lab series | Three bad rows skipped (no test name, 04/31/2025, no value) |
+| 20-lab-spreadsheet-european | The same, European style (semicolons, decimal commas, German names) | 7 records, 4 lab series | — |
+| 21-lab-spreadsheet-tab-separated | The same, tab-separated with ISO dates | 6 records, 3 lab series | One row dated "yesterday" skipped |
+| 22-lab-spreadsheet-excel-utf16 | The same, saved by Excel as UTF-16 text | 4 records, a lab series | — |
+| 23-lab-spreadsheet-ambiguous-dates | Dates like 03/04/2025 that could be read either way | 4 records, a lab series | Read as month/day: check the dates |
+| 24-quest-lab-report-pdf | A Quest lab report (PDF); PDF reports are experimental | 27 lab series from one draw | — |
+| 25-labcorp-lab-report-pdf | A Labcorp lab report (PDF); experimental | 21 lab series from one draw | — |
+| 26-sanguity-export | An export from Sanguity itself (**Export everything**, on the profile's page) | 5 records, 2 lab series, a claim, a milestone | One linked document isn't in the export |
+| 27-sanguity-data-folder | A Sanguity data folder from an older install | 2 records, an appointment | One document link points outside the upload |
+
+"Records" are the Timeline's entries (visits, results, procedures and so on). "Lab series" are the tests in **Labs**.
+
+## Worth trying
+
+- Upload the same zip twice: the second review says it's all already there.
+- Undo an import from its toast or **Sources → Import history**, then upload it again.
+- 19 to 23 in one profile: the same kind of file in five shapes.
+- 01 and 26 in a profile with the demo data (**Settings → Install → General → Demo profile** adds one) to see sources
+  side by side.
+
+Found something wrong? Report it on GitHub Issues: https://github.com/sanguity/sanguity/issues
