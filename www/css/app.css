@@ -446,7 +446,8 @@ main.sets.with-nav>.set-nav{grid-column:1;grid-row:1 / span 50;position:sticky;t
 .set-nav-list a:hover{background:var(--hover);color:var(--ink)}
 .set-nav-list a[aria-current="page"]{background:var(--hover);color:var(--ink);font-weight:var(--fw-semibold);box-shadow:inset 3px 0 0 var(--accent)}
 .sets .grp-off,.sets .set-off{display:none}
-.sets [inert][aria-busy=true]{opacity:.55;transition:opacity var(--dur-2)}   /* the last profile's, till the next is drawn (setShow) */
+.sets [inert][aria-busy=true]{animation:sg-dim var(--dur-2) .3s both}   /* the last profile's, till the next is drawn (setShow): dimmed only if that's slow */
+@keyframes sg-dim{to{opacity:.55}}
 .rs-bar>p:first-child{margin-top:0}   /* (#1173) Install's bar of what waits for a restart (restart.js) */
 @media (max-width:760px){
   main.sets.with-nav{display:block}

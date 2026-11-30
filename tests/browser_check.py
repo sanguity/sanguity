@@ -22613,6 +22613,22 @@ def main():
                   ins367[0] == ["Plan two 367"] and "My records: Removed Plan gone 367." in "".join(ins367[1]), ins367)
             js(unlate)
             js("ids => Promise.all([call(`profiles/1/insurance/${ids[0]}`, 'DELETE'), call(`profiles/2/insurance/${ids[2]}`, 'DELETE')])", ins)
+            # (an ordinary switch, answered at once, isn't dimmed: only one that takes 0.3 s, then dimmed, with less motion too)
+            dim_js = """() => { window.sgDim = []; const s = document.getElementById('sections'); let t0 = null;
+                const look = () => { if (s.inert) { t0 ??= performance.now(); sgDim.push([Math.round(performance.now() - t0), +getComputedStyle(s).opacity]); }
+                  if (t0 == null || s.inert) requestAnimationFrame(look); }; requestAnimationFrame(look); }"""
+            dim367 = []
+            for motion in ["no-preference", "reduce"]:
+                page.emulate_media(reduced_motion=motion)
+                js(late_js, [["GET", "api/profiles/%d/settings/sections" % (1 if js("PID") == 2 else 2), 1000]])
+                js(dim_js)
+                pick_profile(page, "1" if js("PID") == 2 else "2")
+                page.wait_for_function("sgLate === 0 && !document.querySelector('.sets [inert]')", timeout=30000)
+                dim367.append(js("sgDim"))
+            page.emulate_media(reduced_motion="no-preference")
+            js(unlate)
+            check("…and the last profile's are dimmed only once the switch has taken 0.3 s (with less motion too): an ordinary one isn't",
+                  all(d and all(o == 1 for t, o in d if t < 250) and any(o == 0.55 for t, o in d if t > 600) for d in dim367), [[(t, o) for t, o in d if o < 1][:2] + [d[-1]] for d in dim367])
             pick_profile(page, "1")
             page.wait_for_function(drawn % (1, 1), timeout=30000)
             page.click(".set-nav-list a[data-group=dashboard]")
