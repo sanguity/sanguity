@@ -9,13 +9,109 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-30
+
+The first release: an overview of the app is in [docs/release-notes/0.2.1.md](docs/release-notes/0.2.1.md).
+
 ### Added
 - `tools/make_samples.py` builds the sample imports pack for testers (sanguity-sample-imports.zip): one zip per
   importer fixture with a README of what each is, what lands and the review's expected notes.
 
+### Fixed
+- A profile's page switched to another profile while the first's settings were still on their way no longer draws the
+  first's sections under the second's name once they arrive, and the last profile's parts, shown until the new one's
+  are drawn, can't be changed or saved meanwhile: a setting changed there was saved to the profile just picked, and
+  People's share box and the Emergency card shared or saved the first while under the second's name. A change to the
+  Emergency card, an insurance plan, a lab match or People answered after a switch no longer draws the first profile's
+  under the second's name, or switches back to it.
+
+### Upgrade notes
+
+From an install made before accounts:
+- After updating, `docker compose logs app` shows a setup code; the account you create with it owns your
+  existing records. `auth/htpasswd` and `auth/token.conf` are no longer used and can be deleted.
+- The ports changed to 8730 and 8731. To keep the old ones, add `WEB_PORT=8080` and `RECEIVER_PORT=8081` to
+  `.env`; otherwise update bookmarks, your reverse proxy and the upload address in the phone app, or watch data
+  quietly stops arriving.
+
+From an install that keeps records in `data.json` (before #103):
+- Nothing to do. On the first start each `DATA_DIR/profiles/<id>/data.json` is loaded into the database
+  (schema version 10), then deleted; a `data-before-v10.json` an earlier version kept beside it is deleted too
+  (#934). A file that can't be read is left alone with a message in the log, and the app still starts.
+- `corrections.json`'s `not_hospital_stays` are moved into the app's corrections once, at the first start.
+- Milestones, from `corrections.json` and from the records' `data.json`, are moved into each profile's settings
+  once, at the first start (#39). After that `corrections.json` isn't read and can be deleted; `build.py` no
+  longer reads it. A `visitWorkouts` rule written before #43 keeps working as the regular expression it was.
+
+From an install that matched lab names at an import's review before #546:
+- Open Labs and ranges → Lab name matches once (the command palette finds it), as an admin: a match remembered then
+  that today's rule wouldn't make is listed first as "To check" and isn't used until kept (#569): a review's is its
+  profile's (#1097), for its owners and editors to keep or forget; one for every profile is under For every profile
+  on this server (#1114), for an admin. Results already saved keep their series.
+
+From an install with one watch receiver secret (before #46):
+- Nothing to do for the phone that's already set up: `auth/watch_secret` keeps working as the first profile's
+  secret until that profile makes its own on Sources → Phone and watch. With your own compose file or install
+  template, give the app write access to `WATCH_DIR/keys` (`compose.yaml`, `compose.release.yaml` and the templates
+  in `deploy/` mount it), or secrets made there can't reach the receiver.
+
+From an install with connected sources (before #228):
+- To offer immunizations, allergies, pharmacy fills and appointments, add their scopes to each source under
+  Settings → Install → Connected sources (experimental) → Set up a source (the source says which kinds it leaves out;
+  the walk-through lists the scopes) and their types in the app's registration at the vendor. Existing connections
+  keep pulling what they did, and ask to sign in again only when someone turns a new kind on.
+
+From an install whose connected sources pulled lab results (before #885):
+- Nothing to do: on the first start after updating (schema version 40), the lab results each connection saved take
+  their rows' records from what that source has sent (#899), and the log says how many. A connection disconnected
+  by then kept nothing to give them from: its records take theirs from a connection to the same portal the profile
+  has, or keep none. The lab results of a day a pull reads take theirs then too (#909): those of a connection to the
+  same portal connected again, and those of an upload of the portal's own export, each row the one the portal sent.
+
+From an install whose phone already sent blood glucose (before #181):
+- Nothing to do: on its first start after updating, the receiver reads the glucose in the uploads it has archived in
+  `raw/`, once, and writes the summary again. For a CGM in Health Auto Export, add an automation with blood glucose
+  alone and no time grouping (Sources → Phone and watch); readings grouped into hours are left out.
+
+From an install whose phone may have sent cycle records (before #183):
+- Nothing to do: on its first start after updating, the receiver rewrites each upload archived in `raw/` without any
+  menstrual cycle record, sexual activity or basal body temperature it holds, once, as cycle tracking starts off for
+  every profile.
+
+From an install with your own compose file or template (before #227):
+- For backups to include the phone and watch data, the app needs the receiver's folder read-only: in `compose.yaml`
+  add `- ${WATCH_DIR:-./watch-data}:/srv/watch-store:ro` and `SANGUITY_WATCH_STORE: /srv/watch-store` to the `app`
+  service; in `compose.release.yaml` mount `- ${WATCH_DIR:-./watch-data}:/watch:ro` in place of the `/watch/public`
+  line. Until then **Settings → Install → Backups** says the backups don't have it. Restoring now stops the receiver
+  too (README, Backup and restore).
+
+From an install whose profiles with a phone were deleted (before #588):
+- The receiver deletes the phone data they left a week after it first starts with the updated app (#593), and its
+  `before-restore-<time>/` folders 30 days after each restore. To keep one longer, copy it out of `WATCH_DIR` first,
+  or raise Phone receiver's Unclaimed data, kept, or Backups' What a restore replaced, kept (Settings → Install →
+  General → Needs a restart).
+
+From an install that was ever restored from a backup (before #595):
+- On its first start after updating, the app deletes each `DATA_DIR/before-restore-<time>/` folder made more than 30
+  days ago. To keep one, copy it out of `DATA_DIR` before updating, or raise What a restore replaced, kept (Settings →
+  Install → General → Needs a restart) after.
+
+From an install whose `.env` sets the server's settings (copied from `.env.example` before #999):
+- Nothing to do: on the first start, each of the server's settings `.env` still sets is taken into the app once
+  (#1158; Install activity and Settings → Install → General say which). From then on it's changed in Settings →
+  Install, or with `python -m server.manage config set NAME VALUE`; a change to it in `.env` is ignored, with a warning
+  in the app's log naming it, so take those lines out at your leisure (the new `.env.example` has none). The sign-in
+  provider's fields, the notification token and the outbound proxy's password may stay in the environment on purpose,
+  and then win, shown locked. On TrueNAS and Unraid, the Public Origins and Secure Cookie fields (marked legacy) are
+  taken in once the same way, as are values under TrueNAS's Additional Environment Variables.
+
+Moving an install from a git checkout to the published image: see [Upgrading to a release](README.md#upgrading-to-a-release).
+
 ## [0.2.0] - 2026-11-30
 
-The first release: an overview of the app is in [docs/release-notes/0.2.0.md](docs/release-notes/0.2.0.md).
+0.2.0 was tagged but never released: its release checks found that switching profiles on a profile's page could show
+and save the previous profile's settings, fixed in 0.2.1. 0.2.1 is the first release, and the notes below describe what
+it ships. An overview of the app as 0.2.0 was tagged is in [docs/release-notes/0.2.0.md](docs/release-notes/0.2.0.md).
 
 ### Added
 
@@ -4299,12 +4395,6 @@ The first release: an overview of the app is in [docs/release-notes/0.2.0.md](do
   deleted, or removed when it was damaged), no longer deletes those folders, uploads, documents and photos with them,
   as a deleted profile's: the app and `server.manage` stop before changing anything, naming the folders, and say to
   put the database back or restore the backup they belong with (#1215).
-- A profile's page switched to another profile while the first's settings were still on their way no longer draws the
-  first's sections under the second's name once they arrive, and the last profile's parts, shown until the new one's
-  are drawn, can't be changed or saved meanwhile: a setting changed there was saved to the profile just picked, and
-  People's share box and the Emergency card shared or saved the first while under the second's name. A change to the
-  Emergency card, an insurance plan, a lab match or People answered after a switch no longer draws the first profile's
-  under the second's name, or switches back to it.
 
 ### Security
 - A restore keeps today's access by profile, not by profile number: where today's profile N is another profile than
