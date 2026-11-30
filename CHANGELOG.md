@@ -4296,8 +4296,11 @@ The first release: an overview of the app is in [docs/release-notes/0.2.0.md](do
   as a deleted profile's: the app and `server.manage` stop before changing anything, naming the folders, and say to
   put the database back or restore the backup they belong with (#1215).
 - A profile's page switched to another profile while the first's settings were still on their way no longer draws the
-  first's sections under the second's name once they arrive, and the last profile's cards, shown until the new one's
-  are drawn, can't be changed or saved meanwhile: a change made there was saved to the profile just picked.
+  first's sections under the second's name once they arrive, and the last profile's parts, shown until the new one's
+  are drawn, can't be changed or saved meanwhile: a setting changed there was saved to the profile just picked, and
+  People's share box and the Emergency card shared or saved the first while under the second's name. A change to the
+  Emergency card, an insurance plan, a lab match or People answered after a switch no longer draws the first profile's
+  under the second's name, or switches back to it.
 
 ### Security
 - A restore keeps today's access by profile, not by profile number: where today's profile N is another profile than

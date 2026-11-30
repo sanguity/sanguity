@@ -65,13 +65,16 @@ async function drawLabMatches(p, focus) {
   catch (e) { body.replaceChildren(); sayIn(msg, e.message, true); return; }
   if (LM_P !== p) return;
   const edit = d.can_change, list = d.matches, every = d.every || [];
-  const again = f => drawLabMatches(p, f);
+  // (another profile shown since, settings.js's PID: not drawn again, which would show this one in its place; what's
+  // answered said in a toast with this one's name, #367)
+  const here = () => PID === p.id, again = f => here() ? drawLabMatches(p, f) : null, theirs = () => here() ? "" : `${p.name}: `;
   // an Undo for a change just made: put back as it was, drawn again (409: changed since, said); all: one for every profile's
-  const undoable = (text, change, f, all) => toast(text, {action: "Undo", onAction: async () => {
+  const undoable = (text, change, f, all) => toast(theirs() + text, {action: "Undo", onAction: async () => {
     let err = null;
     try { await lmCall(all ? `labmaps/undo/${change}?profile=${p.id}` : `profiles/${p.id}/labmaps/undo/${change}`, "POST"); }
     catch (e) { err = e.message; }
     await again(f);
+    if (!here()) { toast(theirs() + (err || "Undone: back as it was.")); return; }
     sayIn(msg, err || "Undone: back as it was.", !!err);
   }});
   // a change: made, the list drawn again as it is now, and only then said (with its Undo), so what's said is what's
@@ -80,6 +83,7 @@ async function drawLabMatches(p, focus) {
     let got = null, err = null;
     try { got = await run(); } catch (e) { err = e.message; }
     await again(f);
+    if (!here()) { if (err) toast(theirs() + err); else undoable(got[2] || got[0], got[1], f, all); return; }
     if (err) { sayIn(msg, err, true); return; }
     const [t, change, short] = got;
     sayIn(msg, t); undoable(short || t, change, f, all);

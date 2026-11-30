@@ -1101,7 +1101,7 @@ function setStart() {
    arriving with the sections, not before (and once the saves on their way are answered, #425: what's drawn is what
    the server keeps) -> a promise, done once the sections are drawn. Till each part is drawn for it, the last
    profile's stays in sight but can't be changed or saved: inert, busy (aria-busy, dimmed as the visit summary's
-   preview is while it's drawn again) and not counted by the group's bar (sidebar.js) */
+   preview is while it's drawn again) and not counted by the group's bar (sidebar.js). sharing.js does the same with People and the Emergency card (emergency.js) */
 const SHOW_PARTS = ["sections", "about", "targets", "insurance", "labmatches", "profileCard"];
 const busyPart = (x, on) => { x.inert = on; if (on) x.setAttribute("aria-busy", "true"); else x.removeAttribute("aria-busy"); };
 function setShow(p) {

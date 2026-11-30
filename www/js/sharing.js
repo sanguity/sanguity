@@ -113,6 +113,8 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
   }
   async function pick() {
     const p = P = ME.profiles.find(x => x.id === +sel.value);
+    // People and the Emergency card, the last profile's, can't be used till this one's are drawn (settings.js setShow)
+    busyPart($("#people"), true); busyPart($("#emergency"), true);
     for (const g of GROUPS) if (g.needs && !g.who) for (const id of g.has) $("#" + id).hidden = !roleOk(g);   // (the settings' parts: their scripts')
     // the profile's settings first (settings.js), so the first group listed is About's from the start
     const drawn = setShow(p);
@@ -137,9 +139,11 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     if (P !== p) return;   // another profile was picked meanwhile
     MEMBERS = got; MEMBERS_OF = p.id;
     drawPeople(p);
+    busyPart($("#people"), false);
     $("#people").dataset.profile = p.id;   // whose people are drawn (the browser check waits for it)
     if (nav.current()?.id === "activity") drawActivity();
-    if (nav.current()?.id === "emergency") drawEmergency(p);
+    // the Emergency card: drawn for this profile now if its group is shown (emergency.js: busy till then), else when it's opened
+    if (nav.current()?.id === "emergency") drawEmergency(p); else busyPart($("#emergency"), false);
   }
   /* the profile's activity (owners), drawn when its group is shown, once its people are known (for the filter) */
   function drawActivity() {
@@ -192,16 +196,21 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     h.scrollIntoView({block: "nearest"});
   }
   function drawPeople(p) {
-    const msg = $("#peopleMsg"), fail = e => sayIn(msg, e.message, true);
+    // (another profile shown since: what's answered for this one is said in a toast with its name, #367)
+    const msg = $("#peopleMsg"), fail = e => P?.id !== p.id ? toast(`${p.name}: ${e.message}`) : sayIn(msg, e.message, true);
     const owner = p.role === "owner", me = ME.user.id;
     // a role changed: yours too, perhaps; focus back where it was, on what's drawn in its place (#409); where that went
-    // with it (#493: Remove, Share), lost() puts it somewhere in sight
-    const again = async (lost = null) => {
+    // with it (#493: Remove, Share), lost() puts it somewhere in sight; said(): what's said then. Another profile shown
+    // since, it isn't drawn again (that would show this one): said in a toast with its name. -> whether it's drawn
+    const again = async (lost = null, said = "") => {
+      if (P?.id !== p.id) { if (said) toast(`${p.name}: ${said}`); return false; }
       const had = document.activeElement?.id;
       await refresh(p.id);
       const back = had && document.getElementById(had);
       if (back) back.focus({preventScroll: true});
       else if (lost && P?.id === p.id) lost();
+      if (said) sayIn($("#peopleMsg"), said);
+      return true;
     };
     const rows = () => [...$("#memberList tbody").rows];
     $("#memberList").replaceChildren(el("table", {class: "tbl shr-members"},
@@ -212,12 +221,13 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
         el("td", {}, owner ? roleSelect(m.role, async ev => {
           const to = ev.target.value, from = m.role;
           if (!await sureOfRole(p, m, to)) { ev.target.value = from; return; }
-          try { await call(`profiles/${p.id}/members`, "PUT", {username: m.username, role: to}); await again(); }
+          let here;
+          try { await call(`profiles/${p.id}/members`, "PUT", {username: m.username, role: to}); here = await again(); }
           catch (e) { ev.target.value = from; fail(e); return; }
           // at once (#272); what wasn't asked first (another's editor or viewer) has an Undo, if it's still as set
           const said = `${m.username} is now ${an(to)}.`;
-          sayIn($("#peopleMsg"), said, false, {say: false});
-          toast(said, m.user_id === me || to === "owner" || from === "owner" ? {} : {action: "Undo", onAction: async () => {
+          if (here) sayIn($("#peopleMsg"), said, false, {say: false});
+          toast((here ? "" : `${p.name}: `) + said, m.user_id === me || to === "owner" || from === "owner" ? {} : {action: "Undo", onAction: async () => {
             const now = (await call(`profiles/${p.id}/members`)).find(x => x.user_id === m.user_id);
             const back = now && now.role === to;
             if (back) await call(`profiles/${p.id}/members`, "PUT", {username: m.username, role: from});
@@ -243,8 +253,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
               if (!await ask({title: `Remove ${m.username}'s access?`, message: `They'll stop seeing the records in ${p.name}.${secretGoes(m)} You can share it with them again later.`,
                               action: "Remove access", danger: true})) return;
               const at = MEMBERS.indexOf(m);   // focus then on the next person's Remove, else the one before, else the heading (util.js)
-              try { await call(`profiles/${p.id}/members/${m.user_id}`, "DELETE"); await again(() => focusNear(rows(), at, "[data-act=remove]", $("#people h2")));
-                    sayIn($("#peopleMsg"), `${m.username} no longer has access.`); } catch (e) { fail(e); } }})
+              try { await call(`profiles/${p.id}/members/${m.user_id}`, "DELETE"); await again(() => focusNear(rows(), at, "[data-act=remove]", $("#people h2")), `${m.username} no longer has access.`); } catch (e) { fail(e); } }})
           : null))))));
     if (!owner) {
       const owners = MEMBERS.filter(m => m.role === "owner").map(m => m.username);
@@ -263,8 +272,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
       if (!await sureOfRole(p, had || {username: name}, role.value, had && (() => ask({title: `Change ${had.username} to ${role.value}?`,
                             message: `${had.username} already has access to ${p.name} as ${had.role}.`, action: "Change role"})))) return;
       // focus then in the box, drawn again empty, to share with someone else
-      try { await call(`profiles/${p.id}/members`, "PUT", {username: name, role: role.value}); await again(() => $("#shareWith input")?.focus());
-            sayIn($("#peopleMsg"), `Shared with ${name} as ${role.value}.`); }
+      try { await call(`profiles/${p.id}/members`, "PUT", {username: name, role: role.value}); await again(() => $("#shareWith input")?.focus(), `Shared with ${name} as ${role.value}.`); }
       catch (e) { fail(e); } }},
       who, "as", role, el("button", {class: "btn", type: "submit", text: "Share"}))));
   }

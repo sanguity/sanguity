@@ -241,9 +241,14 @@ async function drawInsurance(p, focus) {
   try { d = await insCall(`profiles/${p.id}/insurance`); }
   catch (e) { body.replaceChildren(); sayIn(msg, e.message, true); return; }
   if (INS_P !== p) return;
-  const edit = d.can_change, again = f => drawInsurance(p, f);
+  // (another profile shown since, settings.js's PID: not drawn again, which would show this one in its place; what's
+  // answered said in a toast with this one's name, #367)
+  const edit = d.can_change, here = () => PID === p.id, again = f => here() ? drawInsurance(p, f) : null;
   const act = async (run, said, f) => {   // a change, said in the card's line (said(its reply), or words), the card drawn again with focus back near it
-    try { const j = await run(); sayIn(msg, typeof said === "function" ? said(j) : said); } catch (e) { sayIn(msg, e.message, true); }
+    let t, bad = false;
+    try { const j = await run(); t = typeof said === "function" ? said(j) : said; } catch (e) { t = e.message; bad = true; }
+    if (!here()) { toast(`${p.name}: ${t}`); return; }
+    sayIn(msg, t, bad);
     await again(f);
   };
   const btn = (text, label, run, extra = {}) => el("button", {class: "btn small", type: "button", text, "aria-label": label, onclick: run, ...extra});

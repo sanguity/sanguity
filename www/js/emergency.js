@@ -23,14 +23,15 @@ const EC_FROM = {records: "From the records", about: "From About this person", i
 const EC_EXAMPLE = {alerts: "Such as: Irradiated blood products only", contacts: "Name (relationship): phone",
   careteam: "Name, clinic: phone (24-hour line)", devices: "Such as: Port, right chest"};
 async function drawEmergency(p) {
-  const was = EC;
-  if (was && was.p === p && (was.loading || was.dirty)) return;   // drawn again while it loads, or with changes not saved: kept
+  const was = EC, box = $("#emergency");
+  if (was && was.p === p && (was.loading || was.dirty)) { if (!was.loading) busyPart(box, false); return; }   // drawn again while it loads, or with changes not saved: kept
   EC = {p, loading: true};
+  busyPart(box, true);   // (till it's drawn, the card drawn before, the last profile's perhaps, can't be used: settings.js)
   sayIn($("#ecMsg"), "");
   let got;
   try { got = await call(`profiles/${p.id}/emergency`); }
-  catch (e) { if (EC.p === p) { EC.loading = false; $("#ecBody").replaceChildren(); sayIn($("#ecMsg"), e.message, true); } return; }
-  if (EC.p !== p) return;
+  catch (e) { if (EC.p === p) { EC.loading = false; $("#ecBody").replaceChildren(); busyPart(box, false); sayIn($("#ecMsg"), e.message, true); } return; }
+  if (EC.p !== p || !EC.loading) return;   // (or a save's answer drawn meanwhile: ecSave)
   EC.loading = false;
   ecTake(got, was && was.p === p ? was : null);
   $("#emergency").dataset.profile = p.id;   // whose card is drawn (the browser check waits for it)
@@ -43,6 +44,7 @@ function ecTake(got, was) {
   $("#ecBody").replaceChildren(el("div", {class: "ec-wrap"}, el("div", {class: "ec-edit", id: "ecEdit"}), el("div", {class: "ec-out", id: "ecOut"})));
   ecEditor();
   ecFiles();
+  busyPart($("#emergency"), false);
 }
 const ecDay = d => fmtD(dayTs(d));
 const ecSec = id => EC.got.sections.find(s => s.id === id);
@@ -160,14 +162,25 @@ async function ecSave() {
   const b = $("#ecSave");
   if (b.getAttribute("aria-disabled") === "true") return false;
   b.setAttribute("aria-disabled", "true");
+  // the card saved, at: another profile's card drawn since (picked meanwhile), what's answered is said in a toast with
+  // this one's name (#367), not drawn in its place; this one's drawn again since, the answer drawn in it if it has no
+  // changes. -> whether it's saved and still drawn (what ecBusy then makes is of this card)
+  const at = EC;
   try {
     clearTimeout(EC.timer);
-    const got = await call(`profiles/${EC.p.id}/emergency`, "PUT", {card: EC.card, was: EC.got.version});
+    const got = await call(`profiles/${at.p.id}/emergency`, "PUT", {card: at.card, was: at.got.version});
+    const said = `Saved. Card last updated ${ecDay(got.view.saved)}.`;
+    if (EC !== at) {
+      if (EC.p.id !== at.p.id) toast(`${at.p.name}: Saved the emergency card.`);
+      else if (!EC.dirty) { EC.loading = false; ecTake(got, EC); sayIn($("#ecMsg"), said); }
+      return false;
+    }
     ecTake(got, EC);
     $("#ecSave").focus();
-    sayIn($("#ecMsg"), `Saved. Card last updated ${ecDay(got.view.saved)}.`);
+    sayIn($("#ecMsg"), said);
     return true;
   } catch (e) {
+    if (EC !== at) { if (EC.p.id !== at.p.id) toast(`${at.p.name}: ${e.message}`); else sayIn($("#ecMsg"), e.message, true); return false; }
     if (e.status === 409) sayIn($("#ecMsg"), [e.message + " ", el("button", {class: "btn", type: "button", id: "ecReload", text: "Load the saved card",
       onclick: () => ecReload("ecSave", "Loaded the card as it's saved now. The changes made here weren't saved.")})], true);
     else sayIn($("#ecMsg"), e.message, true);

@@ -22541,6 +22541,78 @@ def main():
                   rs367[0] == rs367[1] != "3" and any(t.startswith("Costs settings are back") for t in rs367[2]), rs367)
             js(unlate)
             js("l => Promise.all(l.map(([k, v]) => call(`profiles/2/settings/${k}`, 'PUT', {value: v})))", c367)
+            # till a profile's parts are drawn (its settings answered 3 s late), the last one's People can't be used: nothing shared
+            # from them, the profile's records shared with someone (the share box)
+            page.click(".set-nav-list a[data-group=people]")
+            js(late_js, [["GET", "api/profiles/1/settings/sections", 3000]])
+            pick_profile(page, "1")
+            page.wait_for_function("PID === 1 && sgLate > 0", timeout=10000)
+            page.focus("#shareWith input")
+            share_focused = js("document.activeElement === document.querySelector('#shareWith input')")
+            if share_focused:
+                page.keyboard.type("nobody367")
+                page.keyboard.press("Enter")
+            page.wait_for_function(drawn % (1, 1), timeout=30000)
+            settle(300)
+            check("…till a profile's are drawn, the last one's People can't be used: nothing's shared from its share box",
+                  not share_focused and not any("/members" in s for s in js("sgSent")), [share_focused, js("sgSent")])
+            # …nor its Emergency card, edited or saved
+            page.click(".set-nav-list a[data-group=emergency]")
+            page.wait_for_function("document.getElementById('emergency').dataset.profile === '1' && !document.querySelector('#emergency[inert]')", timeout=10000)
+            js(late_js, [["GET", "api/profiles/2/settings/sections", 3000]])
+            pick_profile(page, "2")
+            page.wait_for_function("PID === 2 && sgLate > 0", timeout=10000)
+            page.focus("#ecName")
+            ec_focused = js("document.activeElement.id === 'ecName'")
+            if ec_focused:
+                page.keyboard.type("Window edit")
+            box367 = js("() => { const r = document.getElementById('ecSave')?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }")
+            if box367:
+                page.mouse.click(*box367)   # (as a person would: an inert one isn't hit)
+            page.wait_for_function(drawn % (2, 2) + " && document.getElementById('emergency').dataset.profile === '2' && !document.querySelector('#emergency[inert]')", timeout=30000)
+            settle(300)
+            check("…nor the last one's Emergency card: not changed or saved, and the new profile's drawn",
+                  not ec_focused and not any("/emergency" in s for s in js("sgSent")) and js("document.getElementById('ecName').placeholder") == "Second person",
+                  [ec_focused, js("sgSent"), js("document.getElementById('ecName').placeholder")])
+            # the card's own Save answered late (2.5 s), the other profile picked meanwhile: its card stays drawn, the save said in a
+            # toast with the first's name
+            page.fill("#ecName", "Late save")
+            js(late_js, [["PUT", "api/profiles/2/emergency", 2500]])
+            page.click("#ecSave")
+            page.wait_for_function("sgLate > 0", timeout=10000)
+            pick_profile(page, "1")
+            try:
+                answer_ask(page, timeout=1500)   # (if the card's change on its way is asked about)
+            except Exception:
+                pass
+            page.wait_for_function(drawn % (1, 1) + " && document.getElementById('emergency').dataset.profile === '1' && !document.querySelector('#emergency[inert]')", timeout=30000)
+            settle(600)
+            ec367 = [js("document.getElementById('ecName').value"), js("document.getElementById('ecName').placeholder"), js(toasts),
+                     js("async () => (await call('profiles/2/emergency')).card.name")]
+            check("…the card's own Save answered after the switch: the new profile's card stays drawn, the save said with the other's name",
+                  ec367[:2] == ["", "My records"] and "Second person: Saved the emergency card." in "".join(ec367[2]) and ec367[3] == "Late save", ec367)
+            js(unlate)
+            js("() => call('profiles/2/emergency', 'PUT', {card: {}})")
+            # an insurance plan's Remove answered late (3 s), the other profile picked meanwhile: its plans stay drawn
+            ins = js("async () => [(await call('profiles/1/insurance', 'POST', {name: 'Plan one 367'})).id, (await call('profiles/1/insurance', 'POST', {name: 'Plan gone 367'})).id, (await call('profiles/2/insurance', 'POST', {name: 'Plan two 367'})).id]")
+            pick_profile(page, "2")
+            page.wait_for_function(drawn % (2, 2), timeout=30000)
+            pick_profile(page, "1")
+            page.wait_for_function(drawn % (1, 1), timeout=30000)
+            page.click(".set-nav-list a[data-group=insurance]")
+            page.wait_for_selector("#insurance button[aria-label='Remove the plan Plan gone 367']", timeout=10000)
+            js(late_js, [["DELETE", f"api/profiles/1/insurance/{ins[1]}", 3000]])
+            page.click("#insurance button[aria-label='Remove the plan Plan gone 367']")
+            answer_ask(page)
+            page.wait_for_function("sgLate > 0", timeout=10000)
+            pick_profile(page, "2")
+            page.wait_for_function(drawn % (2, 2), timeout=30000)
+            settle(600)
+            ins367 = [js("[...document.querySelectorAll('#insuranceBody h3, #insuranceBody h4')].map(h => h.textContent)"), js(toasts)]
+            check("…an insurance plan's Remove answered after the switch: the new profile's plans stay drawn, the removal said with the other's name",
+                  ins367[0] == ["Plan two 367"] and "My records: Removed Plan gone 367." in "".join(ins367[1]), ins367)
+            js(unlate)
+            js("ids => Promise.all([call(`profiles/1/insurance/${ids[0]}`, 'DELETE'), call(`profiles/2/insurance/${ids[2]}`, 'DELETE')])", ins)
             pick_profile(page, "1")
             page.wait_for_function(drawn % (1, 1), timeout=30000)
             page.click(".set-nav-list a[data-group=dashboard]")
