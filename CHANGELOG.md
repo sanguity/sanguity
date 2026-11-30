@@ -9,6 +9,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Added
+- `tools/make_samples.py` builds the sample imports pack for testers (sanguity-sample-imports.zip): one zip per
+  importer fixture with a README of what each is, what lands and the review's expected notes.
+
 ## [0.2.0] - 2026-11-30
 
 The first release: an overview of the app is in [docs/release-notes/0.2.0.md](docs/release-notes/0.2.0.md).

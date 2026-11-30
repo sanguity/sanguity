@@ -1157,6 +1157,7 @@ www/                index.html (markup), css/tokens.css (the font and colour tok
                     tools/build_sprite.py)
 demo/               Fictional demo dataset generator (--big: ten years of records, for the performance budgets)
 tools/              anonymise.py (an anonymised copy of an export, to share as a sample: docs/anonymising-exports.md),
+                    make_samples.py (the sample imports pack for testers, one zip per importer fixture, into dist/),
                     screenshots.py, make_icons.py, build_sprite.py, contrast.py (the colour tokens' contrast: docs/accessibility.md),
                     build_directory.py (the provider directory's lists, on the host), fhir_schema_subset.py (the FHIR R4 schema the FHIR export is checked against:
                     docs/fhir-export.md)
