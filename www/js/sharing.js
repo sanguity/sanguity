@@ -47,8 +47,9 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     const w = whoOf(g), [a, b] = SAYS[P.role], name = (ME.profiles.find(x => x.id === P.id) || P).name;   // (renamed here: its name now)
     $("#introHint").replaceChildren(...q ? [`Matching “${q}”, from every group.`] : w ? [el("strong", {text: w[0]}), w[1]] : [el("strong", {text: a}), b(name)]);
   }
-  // the bar's parts: the profile's settings and About this person's (settings.js), or the visit summary's questions (summary.js, #272)
-  const isSet = p => !!p.sgItems || aboutPart(p);
+  // the bar's parts: the profile's settings and About this person's (settings.js), the Emergency card (emergency.js), or the
+  // visit summary's questions (summary.js, #272)
+  const isSet = p => !!p.sgItems || aboutPart(p), isEc = p => p.id === "emergency", isSum = p => !isSet(p) && !isEc(p);
   /* an address naming a group this profile's role doesn't give (#links, #profile for an editor or a viewer): the
      first group shown instead, the address naming it, and why said under its title (#419), as a note in the style of
      the line above it, not a save's (#425), until another group is shown */
@@ -73,9 +74,10 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     bar: {save: async (parts, msg, had) => {
       const own = parts.filter(isSet);
       if (own.length) await saveParts(own, msg, had);
-      if (parts.some(p => !isSet(p))) await summarySave(msg, had && !own.length);
+      if (parts.some(isEc)) await ecSave();
+      if (parts.some(isSum)) await summarySave(msg, had && !own.length);
     },
-    discard: parts => { const own = parts.filter(isSet); if (own.length) discardParts(own); if (parts.some(p => !isSet(p))) summaryDiscard(); },
+    discard: parts => { const own = parts.filter(isSet); if (own.length) discardParts(own); if (parts.some(isEc)) ecDiscard(); if (parts.some(isSum)) summaryDiscard(); },
     profile: () => P ? String(P.id) : null}});
   let started = false;
   /* the groups this profile's role allows, the one shown kept if it's one of them (the address's, the first time) */
@@ -114,7 +116,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
   async function pick() {
     const p = P = ME.profiles.find(x => x.id === +sel.value);
     // People and the Emergency card, the last profile's, can't be used till this one's are drawn (settings.js setShow)
-    busyPart($("#people"), true); busyPart($("#emergency"), true);
+    busyPart($("#people"), true); busyPart($("#emergency"), true); ecLeave(p);
     for (const g of GROUPS) if (g.needs && !g.who) for (const id of g.has) $("#" + id).hidden = !roleOk(g);   // (the settings' parts: their scripts')
     // the profile's settings first (settings.js), so the first group listed is About's from the start
     const drawn = setShow(p);

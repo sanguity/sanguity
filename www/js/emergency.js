@@ -44,12 +44,16 @@ function ecTake(got, was) {
   $("#ecBody").replaceChildren(el("div", {class: "ec-wrap"}, el("div", {class: "ec-edit", id: "ecEdit"}), el("div", {class: "ec-out", id: "ecOut"})));
   ecEditor();
   ecFiles();
+  $("#emergency").removeAttribute("data-dirty");
   busyPart($("#emergency"), false);
 }
 const ecDay = d => fmtD(dayTs(d));
 const ecSec = id => EC.got.sections.find(s => s.id === id);
+/* a change not saved: marked for the sidebar (data-dirty), so the group's bar offers Save and Discard for it (sharing.js),
+   and switching profile or leaving the page asks first */
 function ecChanged(redraw, focus) {
   EC.dirty = true;
+  $("#emergency").setAttribute("data-dirty", 1);
   $("#ecUnsaved").hidden = false;
   if (redraw) ecEditor(focus);
   clearTimeout(EC.timer);
@@ -191,9 +195,22 @@ async function ecSave() {
 /* (#1192) the card read again as it's saved now (it was changed elsewhere since this page read it), focus on focus */
 async function ecReload(focus, said) {
   EC.dirty = false;
+  $("#emergency").removeAttribute("data-dirty");
   await drawEmergency(EC.p);
   (document.getElementById(focus) || $("#ecMsg"))?.focus();
   sayIn($("#ecMsg"), said, true);
+}
+/* the group bar's Discard: the card as it was read, focus on its name */
+function ecDiscard() {
+  ecTake(EC.got, EC);
+  sayIn($("#ecMsg"), "Changes discarded: back as saved.");
+  $("#ecName")?.focus();
+}
+/* another profile picked (sharing.js): the changes not saved to the last one's card, if it was asked about, are let go */
+function ecLeave(p) {
+  if (!EC || EC.p.id === p.id) return;
+  EC.dirty = false;
+  $("#emergency").removeAttribute("data-dirty");
 }
 function ecQrLeft() {
   const q = EC.view.qr, m = $("#ecQrLeft");

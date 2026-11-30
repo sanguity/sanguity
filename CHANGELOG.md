@@ -25,7 +25,9 @@ The first release: an overview of the app is in [docs/release-notes/0.2.1.md](do
   Emergency card, an insurance plan, a lab match or People answered after a switch no longer draws the first profile's
   under the second's name, or switches back to it. The calendar feed too: a feed made, or a new address got, answered
   after a switch showed the first profile's private feed address and QR code under the second's name, and the first's
-  Turn off, pressed before the second's feed was drawn, turned off the second's.
+  Turn off, pressed before the second's feed was drawn, turned off the second's. Changes to the Emergency card not saved
+  yet are counted by the group's bar, with its Save and Discard, and switching profile or leaving the page asks first:
+  they were lost without a word.
 
 ### Upgrade notes
 

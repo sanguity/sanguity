@@ -5128,6 +5128,9 @@ def closing_1197_check(check, browser, base, cookies):
         got = fits("Emergency card's editor")
         check("Emergency card's editor with lines on it (#1197 items 1 and 2): no wider than the screen at 320, 375 and 412 px with text at 200% "
               "and as usual, each line's box and its move and Remove buttons on it (they ran to 463 px)", not got, got)
+        if js("document.getElementById('emergency').hasAttribute('data-dirty')"):   # (the lines not saved: put back, so leaving asks nothing)
+            page.click("#setBar button:text-is('Discard')")
+            page.wait_for_selector("#setBar", state="hidden", timeout=10000)
 
         # ---- items 3 and 4: Settings → Notifications' topic address, a long one (the server's reply stood in for)
         topic = "https://ntfy.home.example.net/sanguity-pKu2xQ7vLr9sT3wYb6nE4hJd"
@@ -22657,6 +22660,35 @@ def main():
                   and "My records: Calendar feed made. Its address is shown once: pick My records and choose Get a new address to see it." in "".join(made367[2]), made367)
             js(unlate)
             js("w => Promise.all([1, 2].filter((p, i) => !w[i]).map(p => call(`profiles/${p}/calendar`, 'DELETE')))", feeds_was)
+            page.click(".set-nav-list a[data-group=insurance]")
+            # the Emergency card's changes not saved are the page's as the others are: counted by the group's bar, its Discard
+            # and Save theirs, and switching profile asks first (on 0.2.0 they were lost without a word)
+            page.click(".set-nav-list a[data-group=emergency]")
+            page.wait_for_function("document.getElementById('emergency').dataset.profile === '2' && !document.querySelector('#emergency[inert]')", timeout=10000)
+            page.fill("#ecName", "Typed, not saved 367")
+            bar_ec = js("document.getElementById('setBar').hidden ? null : document.querySelector('#setBar .sg-bar-n').textContent")
+            pick_profile(page, "1")
+            try:
+                asked_ec = answer_ask(page, yes=False, timeout=3000)   # Stay here
+            except Exception:
+                asked_ec = None
+            settle(300)
+            kept_ec = js("[PID, document.getElementById('ecName').value]")
+            check("…the Emergency card's changes not saved: counted by the group's bar, and switching profile asks first, Stay here keeping them",
+                  bar_ec == "1 change" and asked_ec == ["Switch profile and lose your changes?", "Your changes in “Emergency card” aren't saved."]
+                  and kept_ec == [2, "Typed, not saved 367"], [bar_ec, asked_ec, kept_ec])
+            ec_bar = []
+            if bar_ec:
+                page.click("#setBar button:text-is('Discard')")
+                page.wait_for_selector("#setBar", state="hidden", timeout=10000)
+                ec_bar.append(js("[document.getElementById('ecName').value, document.getElementById('emergency').hasAttribute('data-dirty')]"))
+                page.fill("#ecName", "Saved from the bar 367")
+                page.click("#setBar button:text-is('Save')")
+                page.wait_for_selector("#setBar", state="hidden", timeout=10000)
+                ec_bar.append(js("async () => (await call('profiles/2/emergency')).card.name"))
+            check("…and the bar's Discard puts the card back as saved, its Save saves it",
+                  ec_bar == [["", False], "Saved from the bar 367"], ec_bar)
+            js("() => call('profiles/2/emergency', 'PUT', {card: {}})")
             page.click(".set-nav-list a[data-group=insurance]")
             # (an ordinary switch, answered at once, isn't dimmed: only one that takes 0.3 s, then dimmed, with less motion too)
             dim_js = """() => { window.sgDim = []; const s = document.getElementById('sections'); let t0 = null;
