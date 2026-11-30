@@ -1,10 +1,13 @@
 /* Sanguity · Sharing page: the calendar feed (#51; server/routes_calendar.py; on Settings until #168). Its own block:
    make a private feed of the profile for your own calendar app, see its address once with setup steps, change how
    much it says, get a new address, or turn it off. Owners also see and can turn off everyone's feeds.
-   Follows the page's profile picker (#profile, filled by sharing.js) without changing sharing.js. */
+   Follows the page's profile picker (#profile, filled by sharing.js) without changing sharing.js. Like the profile's
+   other parts (settings.js setShow), till the profile picked has its feed drawn, the last one's can't be used (busy);
+   what's answered for a profile no longer picked is said in a toast with its name, never drawn under another's (#367:
+   a feed's address, shown once, never under another profile's name). */
 "use strict";   // $, el, api and copyBtn come from util.js; qrShow from qr.js
 (() => {
-  let pid = null, me = null;
+  let pid = null, me = null, loads = 0;   // loads: the last load's number, the one drawn
   const card = $("#calendar"), msg = $("#calMsg");
   const say = (text, bad = false) => sayIn(msg, text, bad);   // shown and said (util.js, #209)
   const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; } };
@@ -52,13 +55,14 @@
   }
 
   async function load() {
+    const n = ++loads;
     await datesReady();   // times below in this person's zone and format (dates.js; read once per page)
-    if (!pid) return;
-    const at = pid;
+    if (!pid || n !== loads) return;
     let d;
-    try { d = await call(`profiles/${at}/calendar`); }
-    catch (e) { if (pid === at) card.hidden = true; return; }
-    if (pid !== at) return;   // another profile picked meanwhile: its own is drawn
+    try { d = await call(`profiles/${pid}/calendar`); }
+    catch (e) { if (n === loads) { card.hidden = true; busyPart(card, false); } return; }
+    if (n !== loads) return;   // loaded again since (another profile picked, or this one away and back): that one's drawn
+    busyPart(card, false);
     card.hidden = false;
     $("#calSetup").hidden = true;
     $("#calUrl").value = ""; unQr();
@@ -81,51 +85,69 @@
       el("td", {text: when(o.last_fetched)}),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Turn off", "aria-label": `Turn off ${possessive(o.username)} feed`,
         onclick: async ev => {
-          const at = [...$("#calList").rows].indexOf(ev.currentTarget.closest("tr"));
+          const at = [...$("#calList").rows].indexOf(ev.currentTarget.closest("tr")), p = pid, name = nameOf(p);
           if (!await ask({title: `Turn off ${possessive(o.username)} calendar feed?`, message: "Their calendar app stops getting updates.",
                           action: "Turn off feed", danger: true})) return;
-          try { await call(`profiles/${pid}/calendar/${o.id}`, "DELETE"); await load(); say(`${possessive(o.username)} feed is off.`); }
-          catch (e) { say(e.message, true); return; }
+          const said = `${possessive(o.username)} feed is off.`;
+          try { await call(`profiles/${p}/calendar/${o.id}`, "DELETE"); if (theirs(p, name, said)) return; await load(); say(said); }
+          catch (e) { if (!theirs(p, name, e.message)) say(e.message, true); return; }
           // focus on the next feed's Turn off, else the one before's, else on what's left to press (#1204: on the page)
           focusNear([...$("#calList").rows], Math.max(at, 0), "button", $("#calNew").hidden ? $("#calRevoke") : $("#calCreate"));
         }})))));
   }
 
+  /* a change to profile p's feed (name: its name) answered: false if p is still the one picked, for its words to be
+     said here; else said in a toast with its name, and nothing drawn */
+  const theirs = (p, name, text) => { if (pid === p) return false; toast(`${name}: ${text}`); return true; };
+  /* a new address j for p's feed: shown, with its setup, only while p is picked (also once it's drawn again); else
+     said in a toast with its name, the address not in it (it's shown once: Get a new address makes another) */
+  async function made(p, name, j, said, mine) {
+    const other = `${name}: ${said} Its address is shown once: pick ${name} and choose Get a new address to see it.`;
+    if (pid !== p) { toast(other); return; }
+    await load();
+    if (pid !== p) { toast(other); return; }
+    showSetup(j.path, j.base);
+    say(mine);
+  }
   $("#calCreate").onclick = async () => {
-    const details = document.querySelector("input[name=calDetails]:checked").value;
+    const details = document.querySelector("input[name=calDetails]:checked").value, p = pid, name = nameOf(p);
     $("#calCreate").disabled = true;
     try {
-      const j = await call(`profiles/${pid}/calendar`, "POST", {details, labs: $("#calLabs").checked, meds: $("#calMeds").checked, tz: zone()});
-      await load();
-      showSetup(j.path, j.base);
-      say("Your calendar feed is ready. Add it to your calendar app with the address below.");
-    } catch (e) { say(e.message, true); }
+      const j = await call(`profiles/${p}/calendar`, "POST", {details, labs: $("#calLabs").checked, meds: $("#calMeds").checked, tz: zone()});
+      await made(p, name, j, "Calendar feed made.", "Your calendar feed is ready. Add it to your calendar app with the address below.");
+    } catch (e) { if (!theirs(p, name, e.message)) say(e.message, true); }
     $("#calCreate").disabled = false;
   };
   $("#calRotate").onclick = async () => {
+    const p = pid, name = nameOf(p);
     if (!await ask({title: "Get a new address?", message: "The old one stops working at once: you'll need to subscribe again with the new one.",
                     action: "Get new address", danger: true})) return;
-    try { const j = await call(`profiles/${pid}/calendar/rotate`, "POST"); await load(); showSetup(j.path, j.base); say("New address made; the old one no longer works."); }
-    catch (e) { say(e.message, true); }
+    const said = "New address made; the old one no longer works.";
+    try { await made(p, name, await call(`profiles/${p}/calendar/rotate`, "POST"), said, said); }
+    catch (e) { if (!theirs(p, name, e.message)) say(e.message, true); }
   };
   $("#calRevoke").onclick = async () => {
+    const p = pid, name = nameOf(p);
     if (!await ask({title: "Turn off your calendar feed?", message: "Its address stops working. Remove the subscription from your calendar app too.",
                     action: "Turn off feed", danger: true})) return;
-    try { await call(`profiles/${pid}/calendar`, "DELETE"); await load(); $("#calCreate").focus(); say("Your calendar feed is off."); }   // (#1204: focus fell to the page)
-    catch (e) { say(e.message, true); }
+    try {
+      await call(`profiles/${p}/calendar`, "DELETE");
+      if (!theirs(p, name, "Your calendar feed is off.")) { await load(); $("#calCreate").focus(); say("Your calendar feed is off."); }   // (#1204: focus fell to the page)
+    } catch (e) { if (!theirs(p, name, e.message)) say(e.message, true); }
   };
   /* what the feed says, changed at once, with an Undo (#272) that puts back what it was if it's still as set here */
   let shown = {};   // as loaded: {details, labs, meds}
   const patch = async body => {
-    const p = pid, [k] = Object.keys(body), was = shown[k];
-    try { await call(`profiles/${p}/calendar`, "PATCH", body); await load(); }
-    catch (e) { say(e.message, true); return; }
+    const p = pid, name = nameOf(p), [k] = Object.keys(body), was = shown[k];
+    try { await call(`profiles/${p}/calendar`, "PATCH", body); if (pid === p) await load(); }
+    catch (e) { if (!theirs(p, name, e.message)) say(e.message, true); return; }
     const said = "Saved. Your calendar app shows the change at its next refresh.";
-    sayIn(msg, said, false, {say: false});
-    toast(said, {action: "Undo", onAction: async () => {
+    if (pid === p) sayIn(msg, said, false, {say: false});
+    toast((pid === p ? "" : `${name}: `) + said, {action: "Undo", onAction: async () => {
       const now = (await call(`profiles/${p}/calendar`)).mine, back = now && now[k] === body[k];
       if (back) await call(`profiles/${p}/calendar`, "PATCH", {[k]: was});
-      if (pid === p) { await load(); say(back ? "Undone: the feed says what it did before." : "The feed was changed since, so it's left as it is."); }
+      const text = back ? "Undone: the feed says what it did before." : "The feed was changed since, so it's left as it is.";
+      if (pid === p) { await load(); say(text); } else toast(`${name}: ${text}`);
     }});
   };
   $("#calDetailsNow").onchange = () => patch({details: $("#calDetailsNow").value});
@@ -136,7 +158,7 @@
 
   /* follow the profile picker: sharing.js fills it, then sets its value */
   const sel = $("#profile");
-  const pick = () => { const v = +sel.value; if (v && v !== pid) { pid = v; say(""); load(); } };
+  const pick = () => { const v = +sel.value; if (v && v !== pid) { pid = v; say(""); busyPart(card, true); load(); } };   // (busyPart: settings.js)
   sel.addEventListener("change", pick);
   new MutationObserver(pick).observe(sel, {childList: true});
   api("me").then(r => r.ok ? r.json() : null).then(j => { if (j) me = j.user.id; }).catch(() => {});

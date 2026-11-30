@@ -22613,6 +22613,51 @@ def main():
                   ins367[0] == ["Plan two 367"] and "My records: Removed Plan gone 367." in "".join(ins367[1]), ins367)
             js(unlate)
             js("ids => Promise.all([call(`profiles/1/insurance/${ids[0]}`, 'DELETE'), call(`profiles/2/insurance/${ids[2]}`, 'DELETE')])", ins)
+            # the calendar feed the same way, both profiles with one: the second's answered late (2.5 s), the first's, drawn till
+            # then, can't be turned off (on 0.2.0 its Turn off turned off the second's)
+            feeds = "async () => [!!(await call('profiles/1/calendar')).mine, !!(await call('profiles/2/calendar')).mine]"
+            feeds_was = js(feeds)
+            js("w => Promise.all([1, 2].filter((p, i) => !w[i]).map(p => call(`profiles/${p}/calendar`, 'POST', {details: 'minimal'})))", feeds_was)
+            pick_profile(page, "1")
+            page.wait_for_function(drawn % (1, 1), timeout=30000)
+            page.click(".set-nav-list a[data-group=calendar]")
+            page.wait_for_selector("#calRevoke", state="visible", timeout=10000)
+            js(late_js, [["GET", "api/profiles/2/calendar", 2500]])
+            pick_profile(page, "2")
+            page.wait_for_function("PID === 2 && sgLate > 0", timeout=10000)
+            box_cal = js("() => { const r = document.getElementById('calRevoke').getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; }")
+            if box_cal:
+                page.mouse.click(*box_cal)   # (as a person would: an inert one isn't hit)
+            try:
+                answer_ask(page, timeout=1500)   # (Turn off your calendar feed?, if it's asked)
+            except Exception:
+                pass
+            page.wait_for_function(drawn % (2, 2), timeout=30000)
+            settle(600)
+            cal367 = [js(feeds), js("sgSent")]
+            check("…the calendar feed: the second profile's answered late, the first's Turn off, pressed meanwhile, turns off neither",
+                  cal367[0] == [True, True] and not any("/calendar" in s for s in cal367[1]), cal367)
+            # …and a feed made on the first, answered after a switch to the second (2.5 s): its address and QR code aren't shown
+            # under the second's name (on 0.2.0 they were, “ready”, the second left with none), said with the first's name
+            js(unlate)
+            js("() => call('profiles/1/calendar', 'DELETE')")
+            pick_profile(page, "1")
+            page.wait_for_function(drawn % (1, 1), timeout=30000)
+            page.wait_for_selector("#calCreate", state="visible", timeout=10000)
+            js(late_js, [["POST", "api/profiles/1/calendar", 2500]])
+            page.click("#calCreate")
+            page.wait_for_function("sgLate > 0", timeout=10000)
+            pick_profile(page, "2")
+            page.wait_for_function(drawn % (2, 2), timeout=30000)
+            settle(600)
+            made367 = [js("[document.getElementById('calUrl').value, document.getElementById('calSetup').hidden, document.getElementById('calHave').hidden]"),
+                       js("document.getElementById('calMsg').textContent"), js(toasts), js(feeds)]
+            check("…and a feed made on the first, answered after the switch: no address under the second's name, its own feed drawn, the first's said with its name",
+                  made367[0] == ["", True, False] and "ready" not in made367[1] and made367[3] == [True, True]
+                  and "My records: Calendar feed made. Its address is shown once: pick My records and choose Get a new address to see it." in "".join(made367[2]), made367)
+            js(unlate)
+            js("w => Promise.all([1, 2].filter((p, i) => !w[i]).map(p => call(`profiles/${p}/calendar`, 'DELETE')))", feeds_was)
+            page.click(".set-nav-list a[data-group=insurance]")
             # (an ordinary switch, answered at once, isn't dimmed: only one that takes 0.3 s, then dimmed, with less motion too)
             dim_js = """() => { window.sgDim = []; const s = document.getElementById('sections'); let t0 = null;
                 const look = () => { if (s.inert) { t0 ??= performance.now(); sgDim.push([Math.round(performance.now() - t0), +getComputedStyle(s).opacity]); }
