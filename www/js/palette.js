@@ -521,7 +521,7 @@ const SgPalette = (() => {
       const t = part ? document.getElementById(id)?.querySelector("h2") : document.getElementById("groupTitle");
       if (!t || t.closest("[hidden]")) return;
       if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
-      t.focus({preventScroll: !!part});   // a part: scrolled to by the sidebar already
+      focusDrawn(t, {preventScroll: !!part});   // a part: scrolled to by the sidebar already (and drawn first: util.js)
     }, {once: true});
     if (location.hash === "#" + id) dispatchEvent(new HashChangeEvent("hashchange", {oldURL: location.href, newURL: location.href}));   // (the page's listeners read newURL: import-records.js)
     else location.hash = id;

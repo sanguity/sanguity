@@ -596,7 +596,7 @@ const SgNav = (() => {
       const t = headingOf(id);
       if (!t) return false;
       if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
-      t.focus({preventScroll: true});   // (the sidebar has scrolled to it)
+      focusDrawn(t, {preventScroll: true});   // (the sidebar has scrolled to it; its part drawn first: util.js)
       return true;
     };
     if (!wait) return void setTimeout(go);

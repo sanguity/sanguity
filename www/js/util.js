@@ -268,6 +268,18 @@ function dangerZone(o) {
     body, msg);
   return {node, show, hide, msg};
 }
+/* focus on where a link went (a menu's, sharing.html#sec-tabs from Edit tabs…, or the palette's): in a part still being
+   drawn for the profile shown (inert and busy till then, settings.js busyPart; on a page's first draw too) focus() does
+   nothing, so it's given once that part is drawn; not if focus has moved meanwhile, t has gone, or 10 s have passed */
+function focusDrawn(t, opts) {
+  if (!t.closest("[inert]")) return void t.focus(opts);
+  const from = document.activeElement, ob = new MutationObserver(() => {
+    if (!t.isConnected || document.activeElement !== from) ob.disconnect();
+    else if (!t.closest("[inert]")) { ob.disconnect(); t.focus(opts); }
+  });
+  ob.observe(document.body, {attributes: true, subtree: true, attributeFilter: ["inert"]});
+  setTimeout(() => ob.disconnect(), 10000);
+}
 /* focus once a row's action has taken its control away (#493: Remove, Revoke, Sign out): the same control in the row
    now in its place (the next one), else in the nearest before it, else fallback (a heading, made focusable; a card's
    heading said only, its card alone in its group, gives way to the page's, sidebar.js), in view. rows: the rows as
