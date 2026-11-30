@@ -11,6 +11,12 @@
    page (sharing.html, #1166) sharing.js does, with a profile's (setShow), and its call() and when() are these. */
 "use strict";   // $, el and api come from util.js
 let ME, PID = null, LAB_NAMES = [], LABS = [], NICK = {}, HAS_CLAIMS = false;
+/* the profile's page: each profile shown is a showing of its own (SHOWN, setShow's). What's fetched for one, and what
+   a save made on one answers, is drawn only while it's still the one shown (t === SHOWN after each await): another
+   picked meanwhile, it's dropped, or said in a toast with the first one's name (#367's way), never drawn under the
+   other's. A section's card keeps the profile it was drawn for (sgPid), and saves to it. */
+let SHOWN = {};
+const nameOf = pid => ME.profiles.find(x => x.id === pid)?.name || "The other profile";
 
 /* api() from util.js, returning the JSON answer, or throwing with the server's message, its status and detail (a
    detail that isn't words: Install's "reauth_required", {sole_owner_of}, admin.js). opts: fetch's own (keepalive, #419) */
@@ -663,7 +669,7 @@ const INSTANT = new Set(["theme", "timezone", "dateformat", "units", "choices", 
    dates.js) this browser's own */
 const atDefault = st => same(st.value, st.default) || (st.kind === "timezone" && st.value === browserZone()) || (st.kind === "dateformat" && st.value === browserFormat());
 const isOwn = st => st.from === "profile" || st.from === "user";   // kept here: Reset to defaults takes it off
-const setBase = () => PID == null ? "settings/user" : `profiles/${PID}/settings`;
+const baseOf = pid => pid == null ? "settings/user" : `profiles/${pid}/settings`, setBase = () => baseOf(PID);
 
 /* one setting, a setting row (#286): on the left its name, where its value comes from (unless it's the default) and
    its help; on the right its editor, and a line for what went wrong saving it. changed(item) after every edit in it; changed() when it's filled in otherwise (put). A simple
@@ -789,7 +795,7 @@ function sectionCard(sec, opts = {}) {
     ...items.map(it => it.node), msg);   // (at its foot: words changing there move nothing in it)
   holdPlace(card);
   tabLinks(card);
-  return Object.assign(card, {sgItems: items, sgSec: sec, sgChanged: () => changed(), sgTidy: tidy, sgWith: drawnWith()});
+  return Object.assign(card, {sgItems: items, sgSec: sec, sgPid: PID, sgChanged: () => changed(), sgTidy: tidy, sgWith: drawnWith()});
 }
 /* (#1165) beside a Dashboard section's name, a link to its tab; its tab hidden (in the Tabs section, saved or not),
    that it is, and Show it, which shows it there, as its switch does (said there, with an Undo), focus then on the
@@ -843,7 +849,7 @@ function holdPlace(card) {
 const SAVING = new Set();
 let SET_LEAVING = false;
 function saveNow(it, card) {
-  const pid = PID, base = setBase(), sec = card.sgSec, path = `${base}/${encodeURIComponent(it.st.key)}`;
+  const pid = card.sgPid, base = baseOf(pid), sec = card.sgSec, path = `${base}/${encodeURIComponent(it.st.key)}`;
   let mine = null;   // this browser's own theme, put back by the Undo
   if (it.st.kind === "theme") { try { mine = localStorage.getItem("ht-theme"); localStorage.removeItem("ht-theme"); } catch (e) {} applyTheme(it.value()); }
   if (it.st.key === "inRange") applyTheme(undefined, it.value());   // shown at once too (#1108)
@@ -852,14 +858,16 @@ function saveNow(it, card) {
     if (SET_LEAVING || !it.dirty()) return;
     const value = it.value(), was = [{key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from, wrote: {value}}];
     let now = it;
-    const live = () => { const x = SET_ITEMS[it.st.key]; now = x && x !== it && x.node.isConnected ? x : it; card = now.node.closest(".card") || card; };
+    const live = () => { const x = SET_ITEMS[it.st.key]; now = x && x !== it && x.node.isConnected && x.node.closest(".card")?.sgPid === pid ? x : it; card = now.node.closest(".card") || card; };
     it.sending = value;
     try { await call(path, "PUT", {value}, {keepalive: true}); }
     catch (e) {
       // (a task later: the request torn down as the page goes fails before pagehide has been heard by every listener)
       await new Promise(r => setTimeout(r));
       if (SET_LEAVING) return;
-      live(); sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse(); if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value); return; }
+      live(); sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse();
+      if (PID !== pid && it.st.scope !== "user") toast(`${nameOf(pid)}: “${it.st.label}” isn't saved: ${e.message}`);   // (its card isn't drawn now)
+      if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value); return; }
     finally { it.sending = undefined; }
     live(); now.saved(value); card.sgChanged(); card.sgTidy();
     if (it.st.kind === "timezone" || it.st.kind === "dateformat") useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
@@ -897,11 +905,12 @@ addEventListener("pageshow", e => { if (e.persisted) SET_LEAVING = false; });   
    on the bar, goes to the first section's heading (#368), without scrolling the page up to it: what was saved stays
    in view (#376). Gives back whether all were saved. */
 async function saveSections(cards, msg, had) {
-  const base = setBase(), pid = PID, done = [], was = [], secs = [];
+  const pid = cards[0].sgPid, base = baseOf(pid), t = SHOWN, done = [], was = [], secs = [];
   for (const card of cards) for (const it of card.sgItems.filter(x => x.counts())) {
     const value = it.value(), before = {key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from};
     try { await putSet(`${base}/${encodeURIComponent(it.st.key)}`, value, it.st.value); }
     catch (e) {
+      if (t !== SHOWN) { toast(`${nameOf(pid)}: ${done.length ? `Saved ${quoted(done)}. ` : ""}${quoted([it.st.label])} isn't saved: ${e.message}`); return false; }
       if (e.status === 409) {   // (#923) changed elsewhere since: that setting alone read again, as it is now, to make the
         // change on, the others in its section kept as changed (#957); the refusal said under the section's heading,
         // and focus there, as a save puts it, the bar staying for what's left
@@ -933,14 +942,15 @@ async function saveSections(cards, msg, had) {
   if (!done.length) return true;
   const said = `Saved ${quoted(done)}.`, ids = secs.map(sec => sec.id);
   sayIn(msg, "");
-  await load({sections: ids, text: said, quiet: true});
+  if (t === SHOWN) await load({sections: ids, text: said, quiet: true});
   // (#1165) the first saved one in sight, the page not moving: the sections stay as they are (load)
   const inSight = id => { const r = document.getElementById(`sec-${id}`)?.getBoundingClientRect(); return r && r.bottom > 0 && r.top < innerHeight; };
-  if (had) document.getElementById(`sec-${ids.find(inSight) || ids[0]}-hd`)?.focus({preventScroll: true});
+  if (had && t === SHOWN) document.getElementById(`sec-${ids.find(inSight) || ids[0]}-hd`)?.focus({preventScroll: true});
   // what the server keeps now (as it stored it), for the Undo to tell whether a setting was changed again since
   const kept = await stored(base).catch(() => null);
   if (kept) for (const w of was) if (kept[w.key]) w.wrote = kept[w.key];
-  toast(said, {action: "Undo", onAction: () => undoSave(base, secs, was, pid)});
+  const theirs = t !== SHOWN && !secs.every(sec => sec.settings.every(st => st.scope === "user"));   // (yours: the same on every profile)
+  toast((theirs ? nameOf(pid) + ": " : "") + said, {action: "Undo", onAction: () => undoSave(base, secs, was, pid)});
   return true;
 }
 /* the bar's Discard: these sections drawn again as saved, focus on the first one's heading; a simple preference on
@@ -959,19 +969,20 @@ function discardSections(cards) {
 /* Reset to defaults: at once, with an Undo that puts back what each setting was (#272); asked first only when the
    section has changes not saved, which it loses */
 async function resetSection(card) {
-  const sec = card.sgSec, base = setBase(), pid = PID, msg = card.querySelector(".set-msg");
+  const sec = card.sgSec, pid = card.sgPid, base = baseOf(pid), msg = card.querySelector(".set-msg");
   if (card.hasAttribute("data-dirty") && !await ask({title: `Reset the ${sec.title} settings?`, action: "Reset to defaults", danger: true,
       message: "Each of them goes back to its default, and your changes to them not saved yet are lost."})) return;
   const had = card.contains(document.activeElement) || document.activeElement?.id === "setReset";   // (or its Reset beside the h1, sidebar.js)
   const was = card.sgItems.filter(it => it.st.can_change && isOwn(it.st)).map(it => ({key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from}));
+  const t = SHOWN, theirs = () => t !== SHOWN && !sec.settings.every(st => st.scope === "user") ? nameOf(pid) + ": " : "";
   try { await call(`${base}/reset`, "POST", {section: sec.id}); }
-  catch (e) { sayIn(msg, e.message, true); return; }
+  catch (e) { if (t === SHOWN) sayIn(msg, e.message, true); else toast(theirs() + e.message); return; }
   const said = `${sec.title} settings are back to their defaults.`;
-  await load({sections: [sec.id], text: said, quiet: true}, [sec.id]);
-  if (had) document.getElementById(`sec-${sec.id}-hd`)?.focus({preventScroll: true});
+  if (t === SHOWN) await load({sections: [sec.id], text: said, quiet: true}, [sec.id]);
+  if (had && t === SHOWN) document.getElementById(`sec-${sec.id}-hd`)?.focus({preventScroll: true});
   const kept = await stored(base).catch(() => ({}));
   for (const w of was) w.wrote = kept[w.key];
-  toast(said, {action: "Undo", onAction: () => undoSave(base, [sec], was, pid)});
+  toast(theirs() + said, {action: "Undo", onAction: () => undoSave(base, [sec], was, pid)});
 }
 /* the bar's Save and Discard (settings-nav.js): the parts shown with changes, sections and About this person's */
 const aboutPart = p => p.id === "about" || p.id === "targets";
@@ -998,16 +1009,18 @@ const UNITS_TOLD = typeof BroadcastChannel === "function" ? new BroadcastChannel
 const unitsShown = v => { if (typeof aboutUnits === "function") aboutUnits(v); else UNITS_TOLD?.postMessage(v); };
 if (UNITS_TOLD) UNITS_TOLD.onmessage = e => { if (typeof aboutUnits === "function") aboutUnits(e.data); };
 async function load(note, force, all = false) {
-  const box = $("#sections");
+  const box = $("#sections"), t = SHOWN, pid = PID;   // (another profile shown meanwhile: its own load draws it)
   let d, merged = null;
   try {
     // #194: About this person's birth date and sex (not on this screen), from the merged settings
-    [d, merged] = await Promise.all([call(PID == null ? "settings/user/sections" : `profiles/${PID}/settings/sections`),
-      PID == null ? null : call(`profiles/${PID}/settings`).catch(() => null)]);
+    [d, merged] = await Promise.all([call(pid == null ? "settings/user/sections" : `profiles/${pid}/settings/sections`),
+      pid == null ? null : call(`profiles/${pid}/settings`).catch(() => null)]);
   }
-  catch (e) { sayIn($("#pageMsg"), e.message, true); if (all) box.replaceChildren(); return; }   // (changes not saved stay)
+  catch (e) { if (t === SHOWN) { sayIn($("#pageMsg"), e.message, true); if (all) box.replaceChildren(); } return; }   // (changes not saved stay)
+  if (t !== SHOWN) return;
   sayIn($("#pageMsg"), "");
-  await presetsLoad(PID, d.role);   // Start from a condition's offer, for the Overview section (presets.js, #186)
+  await presetsLoad(pid, d.role);   // Start from a condition's offer, for the Overview section (presets.js, #186)
+  if (t !== SHOWN) return;
   // the server's own (scope "install") are Install's (#167, #991: the sync defaults, admin-sources.js; General's to come,
   // #1000-#1004), read from settings/install: none here, even in a section of this person's or yours
   d.sections = d.sections.map(sec => ({...sec, settings: sec.settings.filter(st => st.scope !== "install")})).filter(sec => sec.settings.length);
@@ -1023,10 +1036,10 @@ async function load(note, force, all = false) {
   const forced = [].concat(force || []);
   const cards = d.sections.map(sec => {
     const old = document.getElementById("sec-" + sec.id), said = note && (note.sections || []).includes(sec.id) ? note.text : "";
-    if (!all && old && old.parentNode === box && (old.hasAttribute("data-dirty") || old.sgItems?.some(x => x.dirty())) && !forced.includes(sec.id)) return old;   // (one on its way, #407)
+    if (!all && old && old.parentNode === box && old.sgPid === pid && (old.hasAttribute("data-dirty") || old.sgItems?.some(x => x.dirty())) && !forced.includes(sec.id)) return old;   // (one on its way, #407)
     // (#1165) one shown as it is now (a save's, the settings it saved marked so), and drawn with the same names and
     // ranges, stays as it is: its controls, and focus in one, in place, the page not moving; what's said, said in it
-    if (!all && old && old.parentNode === box && !old.hasAttribute("data-dirty") && same(old.sgSec, sec) && old.sgWith === drawnWith()) {
+    if (!all && old && old.parentNode === box && old.sgPid === pid && !old.hasAttribute("data-dirty") && same(old.sgSec, sec) && old.sgWith === drawnWith()) {
       if (said) sayIn(old.querySelector(".set-msg"), said, false, {say: !note.quiet});
       old.sgTidy();
       return old;
@@ -1052,16 +1065,19 @@ async function load(note, force, all = false) {
 /* the profile's labs: their names, suggested when adding a lab or a nickname, and their results, for the key-lab
    tiles' suggestions and preview; and whether it has claims (said beside the Costs tab) */
 async function loadLabNames() {
+  const t = SHOWN;
   LAB_NAMES = []; LABS = []; HAS_CLAIMS = false;
   try {
     const r = await api(`profiles/${PID}/data`);
     if (r.status === 200) {
       const d = await r.json();
+      if (t !== SHOWN) return;
       LABS = (d.labs || []).filter(s => s && typeof s.name === "string" && Array.isArray(s.pts) && s.pts.length);
       LAB_NAMES = [...new Set(LABS.map(s => s.name))].sort();
       HAS_CLAIMS = (d.costs || []).length > 0 || (d.events || []).some(e => e.k === "claim");
     }
   } catch (e) {}
+  if (t !== SHOWN) return;
   $("#labNames").replaceChildren(...LAB_NAMES.map(n => el("option", {value: n})));
 }
 
@@ -1078,13 +1094,24 @@ function setStart() {
 /* the profile's page (sharing.js, #1166), as a profile is shown there: its settings, then About this person (about.js,
    #267), its name and deleting it (profile-card.js, #402), its lab name matches and insurance cards, their groups
    arriving with the sections, not before (and once the saves on their way are answered, #425: what's drawn is what
-   the server keeps) -> a promise, done once the sections are drawn */
+   the server keeps) -> a promise, done once the sections are drawn. Till each part is drawn for it, the last
+   profile's stays in sight but can't be changed or saved: inert, busy (aria-busy, dimmed as the visit summary's
+   preview is while it's drawn again) and not counted by the group's bar (sidebar.js) */
+const SHOW_PARTS = ["sections", "about", "targets", "insurance", "labmatches", "profileCard"];
+const busyPart = (x, on) => { x.inert = on; if (on) x.setAttribute("aria-busy", "true"); else x.removeAttribute("aria-busy"); };
 function setShow(p) {
   if (!setShow.wired) {
     setShow.wired = true;
     document.addEventListener("about:changed", () => load());   // the ranges' preview matches ages and sexes against it
   }
   PID = p.id;
-  return Promise.all([loadLabNames(), ...SAVING]).then(() => load(null, null, true))
-    .then(() => { if (PID === p.id) { drawAbout(p); drawProfile(p); drawLabMatches(p); drawInsurance(p); } });
+  const t = SHOWN = {pid: p.id}, parts = SHOW_PARTS.map(id => document.getElementById(id)).filter(Boolean);
+  for (const x of parts) busyPart(x, true);
+  const live = (ids, done) => Promise.resolve(done).finally(() => { if (t === SHOWN) for (const x of parts) if (ids.includes(x.id)) busyPart(x, false); });
+  const drawn = Promise.all([loadLabNames(), ...SAVING]).then(() => load(null, null, true));
+  drawn.then(() => {
+    if (t !== SHOWN) return;
+    live(["about", "targets"], drawAbout(p)); live(["profileCard"], drawProfile(p)); live(["labmatches"], drawLabMatches(p)); live(["insurance"], drawInsurance(p));
+  }, () => live(SHOW_PARTS));
+  return drawn.finally(() => live(["sections"]));
 }

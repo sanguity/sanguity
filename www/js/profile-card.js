@@ -60,7 +60,7 @@ function profileDelete(p) {
    with none left, your own settings only */
 async function profileGone() {
   ME = await call("me");
-  PID = null;
+  PID = null; SHOWN = {};   // (what was on its way for it isn't drawn: settings.js)
   for (const id of ["about", "targets", "profileCard"]) $("#" + id).removeAttribute("data-dirty");
   await shrFill();   // the page's (sharing.js, #1166): the next profile, or with none left, its note
   goneFocus();

@@ -4295,6 +4295,9 @@ The first release: an overview of the app is in [docs/release-notes/0.2.0.md](do
   deleted, or removed when it was damaged), no longer deletes those folders, uploads, documents and photos with them,
   as a deleted profile's: the app and `server.manage` stop before changing anything, naming the folders, and say to
   put the database back or restore the backup they belong with (#1215).
+- A profile's page switched to another profile while the first's settings were still on their way no longer draws the
+  first's sections under the second's name once they arrive, and the last profile's cards, shown until the new one's
+  are drawn, can't be changed or saved meanwhile: a change made there was saved to the profile just picked.
 
 ### Security
 - A restore keeps today's access by profile, not by profile number: where today's profile N is another profile than

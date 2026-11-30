@@ -22448,6 +22448,36 @@ def main():
             page.wait_for_function("PID === 2 && !document.querySelector('#sections > [data-dirty]')", timeout=10000)
             check("…and told yes in the app's dialog, it switches, the changes left behind (#210)",
                   switch_asked[0] == "Switch profile and lose your changes?" and js("document.getElementById('profile').value") == "2", switch_asked)
+            # a profile's page draws its own alone: the first profile's settings answered late (2.5 s) and the second
+            # picked again meanwhile, the second's sections are drawn, not the first's once they arrive; and till a
+            # profile's are drawn, the last one's under its name can't be changed or saved (Costs' tax year, a simple
+            # preference saved as it's picked: on 0.2.0 saved to the profile picked, from the other's card)
+            tax = "document.querySelector('#sec-costs select').value"
+            tax_was = js("async () => (await call('profiles/1/settings/sections')).sections.flatMap(s => s.settings).find(s => s.key === 'costs.taxStart')")
+            js("() => call('profiles/1/settings/costs.taxStart', 'PUT', {value: 7})")
+            o2, tax2 = js(order), js(tax)
+            js("""() => { const f = window.sgFetch = fetch; window.sgLate = 0; window.sgPuts = [];
+                window.fetch = (u, o = {}) => { const s = String(u), m = o.method || 'GET';
+                  if (m !== 'GET' && s.includes('/settings')) sgPuts.push(m + ' ' + s);
+                  if (m !== 'GET' || !['api/profiles/1/settings', 'api/profiles/1/settings/sections'].includes(s) || !new Error().stack.includes('at load (')) return f(u, o);
+                  sgLate++; return f(u, o).then(r => new Promise(ok => setTimeout(() => ok(r), 2500))).finally(() => sgLate--); }; }""")
+            pick_profile(page, "1")
+            page.wait_for_function("PID === 1 && sgLate > 0", timeout=10000)   # (its settings asked for)
+            page.focus("#sec-costs select")
+            tax_focused = js("document.activeElement === document.querySelector('#sec-costs select')")
+            if tax_focused:
+                page.keyboard.press("ArrowDown")
+            pick_profile(page, "2")
+            page.wait_for_function("PID === 2 && sgLate === 0 && !document.querySelector('.sets [inert]')", timeout=30000)
+            settle(600)
+            late = js(f"[PID, document.getElementById('profile').value, {order}, {tax}, !!document.querySelector('.sets [inert]')]")
+            check("…the first profile's settings answered late and the second picked again meanwhile: the second's sections are drawn, not the first's as they arrive",
+                  late == [2, "2", o2, tax2, False], [late, o2, tax2])
+            js("() => { window.fetch = window.sgFetch; }")
+            tax_now = js("async () => [(await call('profiles/1/settings')).costs.taxStart, (await call('profiles/2/settings')).costs.taxStart]")
+            check("…and till a profile's are drawn, the last one's under its name can't be changed or saved: none to the profile picked",
+                  not tax_focused and tax_now == [7, int(tax2)] and js("sgPuts") == [], [tax_focused, tax_now, tax2, js("sgPuts")])
+            js("w => w.from === 'default' ? call('profiles/1/settings/costs.taxStart', 'DELETE') : call('profiles/1/settings/costs.taxStart', 'PUT', {value: w.value})", tax_was)
             pick_profile(page, "1")
             page.wait_for_function("PID === 1", timeout=10000)
             # PID is the first profile's as it's picked; its sections are drawn once the server has answered for it (its

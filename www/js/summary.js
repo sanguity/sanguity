@@ -72,7 +72,11 @@ function summaryDiscard() {
 async function summaryLoad() {
   $("#build").hidden = true; $("#preview").hidden = true; pvSeq++; sayIn($("#loadMsg"), "Loading…");
   $("#prevBody").replaceChildren(); $("#preview").removeAttribute("data-stale"); sayIn($("#prevMsg"), "", false, {say: false});   // not another profile's
-  try { OPTS = await call(`profiles/${SUM_PID}/summary`); } catch (e) { sayIn($("#loadMsg"), e.message, true); return; }
+  const pid = SUM_PID;
+  let got;
+  try { got = await call(`profiles/${pid}/summary`); } catch (e) { if (SUM_PID === pid) sayIn($("#loadMsg"), e.message, true); return; }
+  if (SUM_PID !== pid) return;   // another profile picked meanwhile: its own is drawn
+  OPTS = got;
   sayIn($("#loadMsg"), OPTS.has_records ? "" : `${OPTS.profile.name} has no records yet, so the summary will be mostly empty.`);
   $("#appt").replaceChildren(...OPTS.upcoming.map((u, i) => el("option", {value: i, text: `${u.title}, ${fmtDay(u.date)}`})),   // with whom: in the preview's For line (#492: cut in the pane)
     el("option", {value: "", text: "No particular appointment"}));

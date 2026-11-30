@@ -29,7 +29,8 @@
    changes not saved (data-dirty, the number of them), one bar at the foot of the screen says how many, with Discard
    and Save for them all: "3 changes · Discard · Save". save and discard get the parts shown with changes (had: focus
    was in the bar); save gives back once it's done (or has said in msg what stopped it), each part's data-dirty saying
-   what's left. A part with changes, shown or not, is asked about before the page is left (logOut() too, util.js) or
+   what's left; one in a part being drawn again for another profile (inert, settings.js setShow) isn't counted: it's
+   left behind, not saved. A part with changes, shown or not, is asked about before the page is left (logOut() too, util.js) or
    another profile is picked (profile(): the one shown, to put the picker back on if the answer is to stay; keeps(p):
    true for a part another profile doesn't draw again, Settings' Install's, #991). Plain script; all files share one
    scope. */
@@ -54,7 +55,7 @@ function sideNav(o) {
   const none = el("div", {id: pre + "None", hidden: ""});
   const lone = el("button", {class: "btn small", type: "button", id: pre + "Reset", hidden: ""});   // a lone card's Reset, beside the h1
   let current = null, chosen = false, pending = false, drawn = null, shown = [], loneInfo = null, fromTop = false;
-  const dirtyIn = ps => ps.filter(p => p.hasAttribute("data-dirty"));
+  const dirtyIn = ps => ps.filter(p => p.hasAttribute("data-dirty") && !p.closest("[inert]"));
   const bar = o.bar ? groupBar() : null;
 
   /* the links, drawn again only when the groups listed change (another page's script may add to a link). A part's
@@ -133,7 +134,7 @@ function sideNav(o) {
     if (bar) bar.draw();
     const found = !!q && on.size > 0;
     for (const a of list.querySelectorAll("a")) {
-      const g = byId(a.dataset.group), dirty = partsOf(g).some(p => p.hasAttribute("data-dirty")), mark = a.querySelector(".set-nav-dirty");
+      const g = byId(a.dataset.group), dirty = dirtyIn(partsOf(g)).length > 0, mark = a.querySelector(".set-nav-dirty");
       a.setAttribute("aria-current", !q && g === current ? "page" : "false");
       if (dirty && !mark) a.append(el("span", {class: "set-nav-dirty", "data-tip": "Changes not saved"}, el("span", {class: "vh", text: ", changes not saved"})));
       else if (!dirty && mark) mark.remove();
@@ -283,7 +284,7 @@ function sideNav(o) {
     for (const p of pools) new MutationObserver(refresh).observe(p, {childList: true});
     // a part shown, hidden or changed: only a real change (a hidden set again to what it was is a record too)
     new MutationObserver(rs => { if (rs.some(r => r.oldValue !== r.target.getAttribute(r.attributeName))) refresh(); })
-      .observe(main, {attributes: true, attributeOldValue: true, subtree: true, attributeFilter: ["hidden", "data-dirty", "data-role"]});
+      .observe(main, {attributes: true, attributeOldValue: true, subtree: true, attributeFilter: ["hidden", "data-dirty", "data-role", "inert"]});
     follow();
   }
   return {nav, start, show, follow, refresh, partsOf, current: () => current,

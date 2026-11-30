@@ -54,9 +54,11 @@
   async function load() {
     await datesReady();   // times below in this person's zone and format (dates.js; read once per page)
     if (!pid) return;
+    const at = pid;
     let d;
-    try { d = await call(`profiles/${pid}/calendar`); }
-    catch (e) { card.hidden = true; return; }
+    try { d = await call(`profiles/${at}/calendar`); }
+    catch (e) { if (pid === at) card.hidden = true; return; }
+    if (pid !== at) return;   // another profile picked meanwhile: its own is drawn
     card.hidden = false;
     $("#calSetup").hidden = true;
     $("#calUrl").value = ""; unQr();
