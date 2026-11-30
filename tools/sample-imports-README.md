@@ -25,7 +25,7 @@ what it skipped; those notes are listed below so you know they're expected.
 |---|---|---|---|
 | 01-epic-mychart-export | An Epic MyChart "download my record" export (Willowbrook): visits, results, admissions, messages, letters, documents | 15 records, 5 lab series, 2 clinic weights | One result and one letter with no date left out; one file in documents/ not named like Epic's |
 | 02-apple-health-with-health-records | An Apple Health export with Health Records (clinical records from a hospital) | 5 records, 2 lab series, 2 conditions, a medication, a little phone data | — |
-| 03-apple-health-ecg | An Apple Health export with Apple Watch ECG recordings | 5 ECGs (3 with waveforms) and a day of steps, in **Body and activity** | — |
+| 03-apple-health-ecg | An Apple Health export with Apple Watch ECG recordings | 3 ECG recordings (each with its waveform) and 2 irregular rhythm notifications, on the **Timeline** (ECG & rhythm); a day of steps in **Body and activity** | — |
 | 04-ccda-health-summary | A C-CDA health summary (XML), as many portals export | 10 records, 10 lab series, 3 conditions, 2 medications | One medication with no start date skipped |
 | 05-ccda-er-visit | A C-CDA summary of one emergency visit | 4 records, 3 lab series (troponin among them) | — |
 | 06-ccda-short-summary | A short C-CDA summary | 2 records, a condition | — |
@@ -36,11 +36,11 @@ what it skipped; those notes are listed below so you know they're expected.
 | 11-fhir-ndjson | FHIR as NDJSON files (one resource type per file) | 5 records, 3 lab series (kidney function) | — |
 | 12-fhir-apple-health-records | Apple Health's clinical records as FHIR | 6 records, a lab series, 2 conditions | — |
 | 13-fhir-one-test-two-units | One test reported in two units (mg/dL and mmol/L) | 4 records, 3 lab series | — |
-| 14-fhir-blue-button-claims | Medicare Blue Button claims (FHIR) | 6 claims in **Costs**, a prescription | One cancelled claim skipped; one claim replaced by its adjustment |
-| 15-bcbs-claims | Blue Cross Blue Shield member claims (claims.json) | 5 claims in **Costs** | — |
-| 16-uhc-claims | UnitedHealthcare member claims (claims.json) | 6 claims in **Costs** | — |
-| 17-claims-spreadsheet | An insurer's claims spreadsheet (EOB CSV) | 5 claims in **Costs** | — |
-| 18-payments-spreadsheet | Payments from a bank or budgeting app (CSV) | Payments in **Costs → What you paid** | Amounts are negative, so read as money paid out; one row with no date skipped |
+| 14-fhir-blue-button-claims | Medicare Blue Button claims (FHIR) | 6 claims in **Costs → Claims**, a prescription | One cancelled claim skipped; one claim replaced by its adjustment |
+| 15-bcbs-claims | Blue Cross Blue Shield member claims (claims.json) | 5 claims in **Costs → Claims** | — |
+| 16-uhc-claims | UnitedHealthcare member claims (claims.json) | 6 claims in **Costs → Claims** | — |
+| 17-claims-spreadsheet | An insurer's claims spreadsheet (EOB CSV) | 5 claims in **Costs → Claims** | — |
+| 18-payments-spreadsheet | Payments from a bank or budgeting app (CSV) | 5 payments, in **Costs → Payments and bills** | Amounts are negative, so read as money paid out; one row with no date skipped |
 | 19-lab-spreadsheet-us | A lab results spreadsheet, US style (comma, month/day) | 9 records, 6 lab series | Three bad rows skipped (no test name, 04/31/2025, no value) |
 | 20-lab-spreadsheet-european | The same, European style (semicolons, decimal commas, German names) | 7 records, 4 lab series | — |
 | 21-lab-spreadsheet-tab-separated | The same, tab-separated with ISO dates | 6 records, 3 lab series | One row dated "yesterday" skipped |
