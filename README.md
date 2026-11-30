@@ -156,7 +156,7 @@ run that release's Python packages with the checkout's code. A released install 
 from, so `compose.release.yaml` mounts only your data folders. The TrueNAS, Unraid and CasaOS templates in
 [`deploy/`](deploy/) run the same image.
 
-> Releases start with 0.2.0, on the [releases page](https://github.com/sanguity/sanguity/releases). If it lists none
+> Releases start with 0.2.1, on the [releases page](https://github.com/sanguity/sanguity/releases). If it lists none
 > yet, install from a git checkout.
 
 **From a release**, in an empty folder:

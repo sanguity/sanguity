@@ -1,7 +1,7 @@
 # Sanguity sample imports
 
 Fictional files for trying Sanguity's imports. Every person, provider, clinic, insurer and value in them is made up;
-none of it is anyone's real health record. They are the importers' own test samples, from Sanguity 0.2.0
+none of it is anyone's real health record. They are the importers' own test samples, from Sanguity 0.2.1
 (`tests/fixtures/importers/` in the repository), one zip per kind of export.
 
 Each was imported end to end on 0.2.0 (upload, review, save), and the counts below are what that gave.

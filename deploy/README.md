@@ -17,7 +17,7 @@ setup, the app, nginx and the receiver together in one container.
 
 **Status:** nothing has been submitted to any catalog. Each folder's README says how. A catalog install can only
 work once a version is tagged and its image published. The TrueNAS and CasaOS templates name the version being
-released (CHANGELOG.md's newest, now `0.2.0`) and Unraid's `latest`. When cutting a release, set the TrueNAS and
+released (CHANGELOG.md's newest, now `0.2.1`) and Unraid's `latest`. When cutting a release, set the TrueNAS and
 CasaOS versions to the new one in the same change: `deploy/check.py` fails until they match, and release.yml runs it
 with the tag's version before it builds anything (#1195).
 
