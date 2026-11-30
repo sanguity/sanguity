@@ -10,6 +10,9 @@ stored tokens (#91) and the provider directory (#93) all depend on how an instal
 from the vendor. Vendors only send codes to redirect URIs that were registered in advance. Every Sanguity install
 has its own address, and many have no public address at all.
 
+**Another route.** [phone-health-records.md](phone-health-records.md) looks at getting hospital records through the
+phone instead (Apple Health Records, Android's Health Connect), where the platform holds the vendor registrations.
+
 **Sources.** Each vendor fact below links to the vendor's or HL7's own page. A claim marked *(unverified)* comes
 from forum posts, third-party guides, or nowhere; check it before relying on it. The pages were read in
 November 2026. Epic's documentation is one very long page, so section names are given.
