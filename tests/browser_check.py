@@ -24994,6 +24994,9 @@ def main():
             page.goto(base + "/summary.html?profile=2")   # the second profile: results from several imports, Ferritin typed in
             page.wait_for_url("**/sharing.html?profile=2#summary", timeout=10000)   # the old address opens Sharing → Visit summary
             page.wait_for_selector("#build:not([hidden])", timeout=10000)
+            # and the sidebar's group: it starts once the profile's settings are drawn (sharing.js), which on a slow runner
+            # is after the summary's one answer has drawn its form (CI's pages part, PR #1250: no group current yet)
+            page.wait_for_selector("#setNav [aria-current=page]", timeout=10000)
             check("the old visit summary address opens Sharing → Visit summary, on that profile",
                   js("document.getElementById('profile').value") == "2" and js("document.querySelector('#setNav [aria-current=page]').textContent") == "Visit summary")
             check("the summary page offers every section", js("[...document.querySelectorAll('#sumSections input')].map(i => i.value)") ==
