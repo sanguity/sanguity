@@ -459,9 +459,10 @@ def check_folders(db):
         "in its place). The app doesn't start on it, so none of them is deleted as a deleted profile's, and nothing in "
         "them was changed. Put back the sanguity.db they were made with, if you have it, or restore the backup they "
         "belong with (docker compose stop app web receiver, then docker compose run --rm --no-deps app python -m "
-        "server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz: the README's Backup and restore). To "
-        f"start afresh without them, on purpose, move {base} out of the data folder (on the host: profiles/ in the "
-        "app's data folder, ./data beside compose.yaml unless .env's DATA_DIR says otherwise) and start the app again.")
+        "server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz; the all-in-one container (Unraid): "
+        "stop it and run the restore with the same folders; the README's Backup and restore). To start afresh without "
+        f"them, on purpose, move {base} out of the data folder (on the host: profiles/ in the app's data folder, ./data "
+        "beside compose.yaml unless .env's DATA_DIR says otherwise) and start the app again.")
 
 
 def sweep(db):

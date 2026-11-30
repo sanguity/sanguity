@@ -971,6 +971,7 @@ class Backups(unittest.TestCase):
             self.assertIn(f"{os.path.join(folder, 'profiles')} holds 3 profile folders this database never made "
                           "(1/, 2/, .deleting-3/): the database is new, or not theirs", said)
             self.assertIn("python -m server.manage restore /backups/sanguity-backup-", said)
+            self.assertIn("the all-in-one container (Unraid): stop it and run the restore with the same folders", said)
             self.assertEqual(self.files(os.path.join(folder, "profiles")), before, "a folder or file was changed")
             con = sqlite3.connect(os.path.join(folder, "sanguity.db"))
             try:
