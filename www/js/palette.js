@@ -190,7 +190,7 @@ const SgPalette = (() => {
       server: true, go: () => { location.href = np.href; }});
     // (#1134) family history: the Overview's card, and its Add a relative for owners and editors (family.js famResume)
     const fam = hash => () => {
-      if (!onRecords) location.href = "./" + (pid() ? `?profile=${pid()}` : "") + hash;
+      if (!onRecords) location.href = "./" + (pid() ? "?profile=" + encodeURIComponent(pid()) : "") + hash;
       else if (location.hash === hash) famResume();
       else location.hash = hash;   // (app.js's hashchange: famResume)
     };
@@ -272,7 +272,7 @@ const SgPalette = (() => {
         for (const [title, id, words, needs, copy] of g.finds || []) if ((!needs || role >= RANK[needs]) && !(off && g.csHas.includes(id))) out.push({icon: sgIcon(P.page.replace(".html", "/") + id), title, ctx: `${P.title} › ${g.title}`, at: g.place, words, here, up, later: !!copy && !here, go: () => goTo(P, id, true)});
       }
     }
-    if (page !== "guide.html") out.push({icon: sgIcon("guide"), title: "Getting started", ctx: "Page", words: "guide first records", go: () => { location.href = "guide.html" + (pid() ? "?profile=" + pid() : ""); }});
+    if (page !== "guide.html") out.push({icon: sgIcon("guide"), title: "Getting started", ctx: "Page", words: "guide first records", go: () => { location.href = "guide.html" + (pid() ? "?profile=" + encodeURIComponent(pid()) : ""); }});
     return out;
   }
   /* the labs: null while another page's are still on their way */
