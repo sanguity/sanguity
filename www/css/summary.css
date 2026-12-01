@@ -5,9 +5,6 @@
 .sum .form.inline select{max-width:100%}
 .sum .form.inline label{min-width:0;max-width:100%}
 .sum-sections{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);margin:var(--sp-2) 0 var(--sp-3)}
-.sum-picked{list-style:none;margin:var(--sp-1) 0 var(--sp-2);padding:0}   /* a row of .chips, each an action chip (#353) */
-.sum-add{display:flex;align-items:center;gap:var(--sp-2);max-width:420px}
-.sum-add input{flex:1 1 auto}
 .sum-notice{margin:var(--sp-3) 0 0}
 /* the options and the preview (#288): side by side at 1200 px and wider; dimmed while it's drawn again. The preview's
    cells wrap in its pane above a phone's width too (#523: at 768-1100 px, beside the sidebar, its tables ran past it) */

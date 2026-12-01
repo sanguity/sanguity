@@ -4939,6 +4939,102 @@ def key_documents_check(check, browser, base, cookies):
     return errs
 
 
+def lab_day_pdf_check(check, browser, base, cookies):
+    """(#1258) PDF of this day's results, from a lab day's drawer on profile 1, by keyboard: its button opens a form
+    (aria-expanded, focus on its first box): a labelled checkbox per lab drawn that day, the flagged ones ticked; other
+    labs added by name with Enter (an action chip each, as the visit summary's lab picker); the span a select, 2 years
+    at first. The form fits 320 px at 200% text and passes axe-core's WCAG A and AA rules, light, dark and forced
+    colours. Make the PDF downloads it (lab-results-….pdf, a PDF, with the boxes, the added lab and the span asked
+    for), says so, closes the form and puts focus back on the button. Returns script errors."""
+    errs, sent = [], []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, accept_downloads=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("request", lambda r: sent.append(r.post_data_json) if "/summary/lab-day" in r.url else None)
+    js, settle = pg.evaluate, (lambda ms=300: pg.wait_for_timeout(ms))
+    try:
+        pg.goto(base + "/?profile=1#labs")   # (opened over Labs: over the Timeline, forced colours, axe counts its kind buttons the drawer covers in part)
+        pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=30000)
+        # the latest lab day with three labs or more drawn, one of them flagged, and a lab it lacks (to add)
+        eid = js("""(() => { const on = (s, day) => s.pts.filter(p => isoDay(p.ts) === day);
+          for (const e of EV.filter(e => e.k === 'lab' && !e.hidden && DATA.details[e.id]?.type === 'labday').sort((a, b) => b.ts - a.ts)) {
+            const day = isoDay(e.ts), labs = DATA.labs.filter(s => !s.watch && on(s, day).length);
+            if (labs.length >= 3 && labs.length < new Set(DATA.labs.filter(s => !s.watch).map(s => s.name)).size && labs.some(s => on(s, day).some(p => p[4]))) return e.id; } return null; })()""")
+        check("PDF of this day's results (#1258): the demo has a lab day with three labs or more, one flagged, and a lab not drawn that day", eid is not None, eid)
+        if eid is None:
+            return errs
+        js("id => openEvent(byId.get(id))", eid)
+        btn = pg.locator("#dbody button:text-is(\"PDF of this day's results\")")
+        btn.wait_for(timeout=15000)
+        btn.focus()
+        pg.keyboard.press("Enter")
+        settle()
+        FORM = """() => { const b = [...document.querySelectorAll('#dbody button')].find(b => b.textContent === "PDF of this day's results"),
+          f = document.getElementById(b.getAttribute('aria-controls')), boxes = [...f.querySelectorAll('fieldset input[type=checkbox]')];
+          return {expanded: b.getAttribute('aria-expanded'), open: !f.hidden, first: document.activeElement === boxes[0],
+            legend: f.querySelector('fieldset legend')?.textContent, boxes: boxes.length,
+            flaggedTicked: boxes.every(i => i.checked === !!i.closest('label').querySelector('.abn')) && boxes.some(i => i.checked),
+            labelled: [...f.querySelectorAll('input, select')].every(i => i.labels.length === 1 && i.labels[0].textContent.trim()),
+            span: f.querySelector('select').value, spans: [...f.querySelector('select').options].map(o => o.text),
+            chips: [...f.querySelectorAll('.sum-picked button')].map(c => c.getAttribute('aria-label')), active: document.activeElement.id}; }"""
+        f = js(FORM)
+        check("…its button opens the form by keyboard (aria-expanded), focus on the first lab's box: a box per lab drawn that day, "
+              "each labelled, the flagged ones ticked; the span a select, 2 years at first",
+              f["expanded"] == "true" and f["open"] and f["first"] and f["legend"] == "History charts of this day's labs" and f["boxes"] >= 3
+              and f["flaggedTicked"] and f["labelled"] and f["span"] == "2y"
+              and f["spans"] == ["6 months", "1 year", "2 years", "5 years", "Everything"], f)
+        for _ in range(f["boxes"] + 2):   # Tab on to the lab search
+            pg.keyboard.press("Tab")
+            if js("document.activeElement.hasAttribute('list')"):
+                break
+        other = js("document.activeElement.list?.options[0]?.value")
+        pg.keyboard.type(other or "")
+        pg.keyboard.press("Enter")
+        settle()
+        f = js(FORM)
+        check("…another lab typed in the search and Enter: added as an action chip, focus back in the search",
+              bool(other) and f["chips"] == [f"Don't chart {other}"] and f["active"].startswith("ldp-more-"), [other, f])
+        pg.select_option("#dbody form.labpdf select", "1y")
+        bad, axe = [], []
+        for width, theme, big in ((1400, "light", False), (1400, "dark", False), (320, "light", True), (320, "dark", True)):
+            pg.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+            js("([t, big]) => { document.documentElement.dataset.theme = t; document.documentElement.style.fontSize = big ? '200%' : ''; }", [theme, big])
+            settle(300)
+            label = f"the lab day's PDF form, {width} px{' at 200% text' if big else ''} ({theme})"
+            if width < 1000:
+                bad.extend(phone_fits(pg, label))
+                bad.extend([f"{label}: scrolls sideways by {n} px" for n in [js("document.getElementById('dbody').scrollWidth - document.getElementById('dbody').clientWidth")] if n > 0])
+            axe.extend(axe_check(pg, label)[0])
+        js("document.documentElement.style.fontSize = ''; delete document.documentElement.dataset.theme")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.emulate_media(forced_colors="active")
+        settle(300)
+        axe.extend(axe_check(pg, "the lab day's PDF form, forced colours")[0])
+        pg.emulate_media(forced_colors="none")
+        check("…the form fits 320 px at 200% text and passes axe-core's WCAG A and AA rules, light, dark and forced colours",
+              not bad and not axe, (bad + axe)[:6])
+        pg.locator("#dbody form.labpdf button[type=submit]").focus()
+        with pg.expect_download(timeout=30000) as dl:
+            pg.keyboard.press("Enter")
+        d = dl.value
+        with open(d.path(), "rb") as fh:
+            head = fh.read(5)
+        settle()
+        after = js("""() => { const b = document.activeElement; return [b.textContent, b.getAttribute('aria-expanded'), document.querySelector('#dbody form.labpdf').hidden,
+          document.querySelector('#dbody form.labpdf + .edit-msg')?.textContent]; }""")
+        asked = sent[-1] if sent else {}
+        check("…Make the PDF downloads it (lab-results-….pdf, a PDF), the ticked boxes, the lab added and the span asked for; then the form "
+              "closes, saying so, focus back on the button",
+              re.fullmatch(r"lab-results-.+-\d{4}-\d{2}-\d{2}\.pdf", d.suggested_filename) is not None and head == b"%PDF-"
+              and asked.get("charts") and asked.get("span") == "1y" and asked.get("more") and len(asked["more"]) == 1
+              and after == ["PDF of this day's results", "false", True, f"Downloaded {d.suggested_filename}."],
+              [d.suggested_filename, head, asked, after])
+    finally:
+        ctx.close()
+    return errs
+
+
 def notify_check(check, browser, base, cookies):
     """(#1130) Notifications, against a fake ntfy server (tests/fakentfy.py), as the admin whose cookies are given:
     General → Notifications drawn, an http:// server on the internet refused, the server and its access token saved
@@ -31927,6 +32023,11 @@ def main():
             # emergency card, unmarked
             errs1135 = key_documents_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1135)", not errs1135, errs1135)
+
+            # ---- #1258: a PDF of one day's lab results, from the lab day's drawer: its form by keyboard, the flagged labs
+            # ticked, other labs added, the span; 320 px at 200% text, light, dark and forced colours; the download, focus back
+            errs1258 = lab_day_pdf_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1258)", not errs1258, errs1258)
 
             # ---- #1130: notifications, against a fake ntfy server: General's Notifications (the token write-only, Send a
             # test), You → Notifications, Outside connections

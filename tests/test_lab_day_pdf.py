@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""A PDF of one day's lab results (#1258; server/labday.py, the route in server/routes_summary.py): every result of the
+day with its value, unit, range (saying which: its report's or one from settings) and flag in words; the person's name
+and birth date, the lab and who ordered it; a history chart for each lab ticked or added, over the span chosen, up to
+that day only; the units this person chose (converted, the reported value beside it); a day with no flagged result; a
+lab with a single result; the same day from two imports once; who may make one (owners, editors and viewers; someone
+the profile isn't shared with gets a 404; a share link can't); nothing kept (no file, no log line). The PDF's text read
+back with pypdf, as tests/test_summary.py does. Fictional data only.
+
+  python3 tests/test_lab_day_pdf.py
+"""
+import io, json, os, re, shutil, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TMP = tempfile.mkdtemp(prefix="sanguity-labday-test-")
+os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "build"),
+                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
+                  PASSWORD_MIN_LENGTH="15", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
+                  SANGUITY_CORRECTIONS=os.path.join(TMP, "config", "corrections.json"))
+for d in ("records", "keys", "build", "config", "profiles"):
+    os.makedirs(os.path.join(TMP, d), exist_ok=True)
+sys.path.insert(0, ROOT)
+
+from fastapi.testclient import TestClient   # noqa: E402
+from pypdf import PdfReader   # noqa: E402
+
+from server import accounts, db as dbm, labday, main, profiles as prof, records   # noqa: E402
+import logging   # noqa: E402
+
+logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+H = {"X-Sanguity": "1"}
+PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle",
+      "zed": "a stranger to every profile"}
+DAY, CALM = "2025-06-10", "2025-01-05"   # the lab day; a day with nothing flagged
+
+
+def at(day, hour=8):
+    return f"{day}T{hour:02d}:30:00"
+
+
+CLINIC = {
+    "built": "2025-10-01T09:00:00", "source": "fictional",
+    "events": [{"id": 10, "t": at(DAY), "k": "lab", "title": "Lab day"},
+               {"id": 11, "t": at(DAY), "k": "labitem", "title": "Basic metabolic panel"},
+               {"id": 12, "t": at(CALM), "k": "labitem", "title": "CBC"}],
+    "details": {"10": {"type": "labday", "ids": [11]},
+                "11": {"type": "result", "lab": "Maple Street Lab", "provider": "Dr. Rowan Vale", "rows": []},
+                "12": {"type": "result", "lab": "Maple Street Lab", "provider": "Dr. Rowan Vale", "rows": []}},
+    "labs": [
+        {"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "txt": [],
+         "pts": [[at("2019-01-15"), 13.5, 12.0, 15.5, "", "13.5"], [at("2024-01-10"), 12.4, 12.0, 15.5, "", "12.4"],
+                 [at(CALM), 12.2, 12.0, 15.5, "", "12.2"], [at(DAY), 11.4, 12.0, 15.5, "L", "11.4"],
+                 [at("2025-09-01"), 12.8, 12.0, 15.5, "", "12.8"]]},   # after the day: never on its chart
+        {"name": "Glucose", "unit": "mg/dL", "panel": "BMP", "txt": [],
+         "pts": [[at("2024-12-01"), 95, 70, 99, "", "95"], [at(DAY), 126, 70, 99, "H", "126"]]},
+        {"name": "Sodium, Blood", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [[at(DAY), 140, 135, 145, "", "140"]]},
+        # no range on its report: judged against the one set in Labs and ranges
+        {"name": "Potassium", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [[at(DAY), 5.6, None, None, "", "5.6"]]},
+        # a single result, ever: above its report's range, with no flag given
+        {"name": "Ferritin", "unit": "ng/mL", "panel": "Iron", "txt": [], "pts": [[at(DAY), 210, 20, 200, "", "210"]]},
+        {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "panel": "", "txt": [],
+         "pts": [[at("2023-03-01"), 22, 30, 100, "L", "22"], [at("2025-03-01"), 34, 30, 100, "", "34"]]},
+        {"name": "TSH", "unit": "mIU/L", "panel": "", "txt": [], "pts": [[at("2018-05-01"), 2.0, 0.4, 4.0, "", "2.0"]]},
+    ],
+    "costs": [], "upcoming": [],
+}
+# a second import giving the same day: the sodium again (one result), and a CRP of its own
+OUTSIDE = {"events": [{"id": 1, "t": at(DAY, 9), "k": "labitem", "title": "CRP"}],
+           "details": {"1": {"type": "result", "lab": "Harbor Outside Lab", "provider": "", "rows": []}}, "costs": [],
+           "labs": [{"name": "Sodium, Blood", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [[at(DAY), 140, 135, 145, "", "140"]]},
+                    {"name": "CRP", "unit": "mg/L", "panel": "", "txt": [], "pts": [[at(DAY, 9), 3.0, None, 5.0, "", "3.0"]]}]}
+POTASSIUM_RANGE = {"lab": "Potassium", "unit": "mmol/L", "sex": "any", "ageFrom": None, "ageTo": None, "low": 3.5, "high": 5.1}
+
+
+def client():
+    return TestClient(main.app, base_url="http://testserver")
+
+
+def text_of(pdf):
+    r = PdfReader(io.BytesIO(pdf))
+    return r, "\n".join(p.extract_text() for p in r.pages)
+
+
+def files_under(root):
+    out = {}
+    for base, _, names in os.walk(root):
+        for n in names:
+            p = os.path.join(base, n)
+            out[p] = os.path.getsize(p)
+    return out
+
+
+class LabDayPdf(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        dbm.init()
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        cls.uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
+        cls.pid = prof.create_profile(db, "Robin (fictional)", owner_id=cls.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (cls.uid["kim"], cls.pid))
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (cls.uid["lee"], cls.pid))
+        os.makedirs(os.path.join(TMP, "dataset"), exist_ok=True)
+        with open(os.path.join(TMP, "dataset", "data.json"), "w", encoding="utf-8") as f:
+            json.dump(CLINIC, f)
+        prof.import_dataset(db, cls.pid, os.path.join(TMP, "dataset"))
+        with dbm.transaction(db):
+            records.store(db, cls.pid, OUTSIDE, "upload", fmt="fhir")
+        db.close()
+        cls.c = {}
+        for n in PW:
+            c = client()
+            r = c.post("/api/login", json={"username": n, "password": PW[n]}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+        r = cls.c["robin"].put(f"/api/profiles/{cls.pid}/person", json={"birthDate": "1980-04-30"}, headers=H)
+        assert r.status_code == 200, r.text
+        r = cls.c["robin"].put(f"/api/profiles/{cls.pid}/settings/ranges.overrides", json={"value": [POTASSIUM_RANGE]}, headers=H)
+        assert r.status_code == 200, r.text
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+        shutil.rmtree(TMP, True)
+
+    def post(self, who="robin", **kw):
+        return self.c[who].post(f"/api/profiles/{self.pid}/summary/lab-day", json={"day": DAY, **kw}, headers=H)
+
+    def pdf(self, who="robin", **kw):
+        r = self.post(who, **kw)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        return text_of(r.content)[1]
+
+    def build(self, **kw):
+        db = dbm.connect()
+        try:
+            return labday.build(db, self.pid, self.uid["robin"], "Robin (fictional)", {"day": DAY, **kw})
+        finally:
+            db.close()
+
+    def test_the_days_results(self):
+        r = self.post(charts=["Hemoglobin", "Glucose", "Ferritin"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.headers["content-type"], "application/pdf")
+        self.assertEqual(r.headers["content-disposition"], f'attachment; filename="lab-results-Robin-fictional-{DAY}.pdf"')
+        self.assertEqual(r.headers["cache-control"], "no-store")
+        t = text_of(r.content)[1]
+        flat = " ".join(t.split())
+        for words in ("Lab results", "Robin (fictional)", "born Apr 30, 1980", "Day: Jun 10, 2025",
+                      "Lab: Maple Street Lab; Harbor Outside Lab", "Ordered by: Dr. Rowan Vale", "Results of Jun 10, 2025 (6)",
+                      "isn't medical advice", "Page 1 of"):
+            self.assertIn(words, flat)
+        # every result of the day, from both imports, the sodium once: value and unit, flag in words, its range
+        self.assertRegex(flat, r"Hemoglobin 11\.4 g/dL Low 12–15\.5")
+        self.assertRegex(flat, r"Glucose 126 mg/dL High 70–99")
+        self.assertRegex(flat, r"Ferritin 210 ng/mL High 20–200")   # worked out against its report's range
+        self.assertRegex(flat, r"Potassium 5\.6 mmol/L High 3\.5–5\.1 \(settings\)")   # its report gave none
+        self.assertRegex(flat, r"CRP 3\.0 mg/L <= 5")   # (≤ written "<=" in the PDF's fonts)
+        self.assertEqual(len(re.findall(r"Sodium 140 mmol/L", flat)), 1, "the same result from two imports once")
+        self.assertIn("(settings): a range from settings", flat)
+        self.assertNotIn("Vitamin D", flat, "nothing of a lab not drawn that day unless it's added")
+        s = self.build()
+        self.assertEqual([(x["label"], x["flag"]) for x in s["results"]],
+                         [("CRP", None), ("Ferritin", "High"), ("Glucose", "High"), ("Hemoglobin", "Low"), ("Potassium", "High"),
+                          ("Sodium", None)])
+        self.assertEqual([x["own"] for x in s["results"]][:5], ["report range", "report range", "report range", "report range", "settings range"])
+
+    def test_charts_span_and_added_labs(self):
+        s = self.build(charts=["Hemoglobin", "Ferritin"], more=["Vitamin D, 25-OH", "TSH"], span="1y")
+        days = {c["name"]: [p[0] for p in c["spark"]] for c in s["charts"]}
+        self.assertEqual(days["Hemoglobin"], [CALM, DAY], "a year back, up to the day: never after it")
+        self.assertEqual(days["Ferritin"], [DAY], "a lab with a single result is charted")
+        self.assertEqual(days["Vitamin D, 25-OH"], ["2025-03-01"])
+        self.assertEqual(s["missing"], ["TSH"])
+        self.assertEqual([c["added"] for c in s["charts"]], [False, False, True])
+        everything = self.build(charts=["Hemoglobin"], more=["TSH"], span="all")
+        self.assertEqual([p[0] for p in everything["charts"][0]["spark"]], ["2019-01-15", "2024-01-10", CALM, DAY])
+        self.assertEqual(everything["missing"], [])
+        self.assertEqual([p[0] for p in self.build(charts=["Hemoglobin"])["charts"][0]["spark"]], ["2024-01-10", CALM, DAY],
+                         "two years by default")
+        self.assertEqual([p[0] for p in self.build(charts=["Hemoglobin"], span="6m")["charts"][0]["spark"]], [CALM, DAY])
+        self.assertEqual([p[0] for p in self.build(charts=["Hemoglobin"], span="5y")["charts"][0]["spark"]][0], "2024-01-10")
+        flat = " ".join(self.pdf(charts=["Hemoglobin", "Ferritin"], more=["Vitamin D, 25-OH", "TSH"], span="1y").split())
+        self.assertIn("History, 1 year to Jun 10, 2025 (3)", flat)
+        for words in ("Hemoglobin (g/dL)", "Ferritin (ng/mL)", "Vitamin D, 25-OH (ng/mL)", "No results of TSH in this span.",
+                      "Charts: each result from Jun 10, 2024 to Jun 10, 2025, the dashed line that day",
+                      "a red triangle pointing up or down", "on report"):
+            self.assertIn(words, flat)
+        self.assertNotIn("History", " ".join(self.pdf().split()), "no charts unless asked for")
+
+    def test_in_this_persons_units(self):
+        c = self.c["robin"]
+        c.put("/api/settings/user/units", json={"value": {"lab": "si"}}, headers=H)
+        try:
+            flat = " ".join(self.pdf(charts=["Glucose"]).split())
+            self.assertRegex(flat, r"Glucose 6\.99 mmol/L \(reported 126 mg/dL\) High 3\.89–5\.5 ")
+            self.assertRegex(flat, r"Hemoglobin 114 g/L \(reported 11\.4 g/dL\) Low 120–155")
+            self.assertIn("Glucose (mmol/L)", flat)
+            self.assertIn("Reported: the value as its report gave it", flat)
+            self.assertRegex(flat, r"Sodium 140 mmol/L 135–145", "one with no conversion as reported")
+        finally:
+            c.put("/api/settings/user/units", json={"value": {}}, headers=H)
+        self.assertRegex(" ".join(self.pdf(who="kim").split()), r"Glucose 126 mg/dL High", "each person's own units")
+
+    def test_a_day_with_nothing_flagged(self):
+        r = self.post(day=CALM, charts=["Hemoglobin"])
+        self.assertEqual(r.status_code, 200, r.text)
+        flat = " ".join(text_of(r.content)[1].split())
+        self.assertIn("Results of Jan 5, 2025 (1)", flat)
+        self.assertRegex(flat, r"Hemoglobin 12\.2 g/dL 12–15\.5")
+        self.assertNotRegex(flat, r"\d (High|Low) ")
+        self.assertIn("History, 2 years to Jan 5, 2025 (1)", flat)
+
+    def test_refused(self):
+        for body, words in (({"day": "2025-06-11"}, "no lab results on that day"), ({"day": "June 10"}, "must be a date"),
+                            ({"day": "2025-02-30"}, "must be a date"), ({"span": "3y"}, "span must be"),
+                            ({"more": ["Unobtainium"]}, "no lab called “Unobtainium”"), ({"more": ["X"] * 21}, "")):
+            r = self.c["robin"].post(f"/api/profiles/{self.pid}/summary/lab-day", json={"day": DAY, **body}, headers=H)
+            self.assertIn(r.status_code, (400, 422), body)
+            self.assertIn(words, r.text, body)
+
+    def test_who_may_make_one(self):
+        for who in ("robin", "lee", "kim"):   # owners, editors and viewers: it only reads
+            self.assertEqual(self.post(who).status_code, 200, who)
+        self.assertEqual(self.post("zed").status_code, 404, "not shared with them")
+        self.assertEqual(client().post(f"/api/profiles/{self.pid}/summary/lab-day", json={"day": DAY}, headers=H).status_code, 401)
+        # a share link is no session: its token gets nothing here, in the body or as a header
+        link = self.c["robin"].post(f"/api/profiles/{self.pid}/links", json={"sections": ["results"]}, headers=H)
+        self.assertEqual(link.status_code, 200, link.text)
+        token = link.json()["path"].split("#", 1)[1]
+        anon = client()
+        r = anon.post(f"/api/profiles/{self.pid}/summary/lab-day", json={"day": DAY, "token": token},
+                      headers={**H, "Authorization": f"Bearer {token}"})
+        self.assertEqual(r.status_code, 401)
+        self.assertNotEqual(r.headers.get("content-type"), "application/pdf")
+
+    def test_nothing_kept(self):
+        db = dbm.connect()
+        logged = db.execute("SELECT COUNT(*) FROM activity").fetchone()[0]
+        before = files_under(TMP)
+        self.assertEqual(self.post(charts=["Hemoglobin"], more=["Vitamin D, 25-OH"]).status_code, 200)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM activity").fetchone()[0], logged, "no log line")
+        db.close()
+        after = files_under(TMP)
+        self.assertEqual(set(after) - set(before), set(), "no file written")
+        self.assertFalse([p for p in after if p.endswith(".pdf")])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

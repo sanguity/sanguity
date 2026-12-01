@@ -45,7 +45,7 @@ one draft per profile, the settings key QUESTIONS_KEY; schema step 31 moved each
 Sanguity shows what the records say. The summary doesn't interpret anything, and carries the "not medical advice"
 notice on every page.
 """
-import contextvars, datetime, json, math, re
+import contextlib, contextvars, datetime, json, math, re
 
 from . import crypto, db as dbm, family, measures, pdfdoc, ranges, records, settings, units
 
@@ -96,6 +96,17 @@ def date_format(db, uid):
 
 # the date format and the prepared year of the summary being drawn (render sets them; each request has its own)
 _DATES = contextvars.ContextVar("summary_dates", default=("", None))
+
+
+@contextlib.contextmanager
+def dated(s):
+    """Dates drawn in s's date format, this year's without the year, while a PDF of s is drawn (s: "date_format",
+    "prepared"): the visit summary's and a lab day's (labday.py, #1258)."""
+    token = _DATES.set((s.get("date_format") or "", int(str(s.get("prepared") or "0")[:4] or 0) or None))
+    try:
+        yield
+    finally:
+        _DATES.reset(token)
 
 
 # ---------------------------------------------------------------- the questions draft
@@ -514,16 +525,22 @@ def notes(s):
                          + (" Change: not worked out from a value given as “<5” or “>90”." if any(r["change"] == NOT_WORKED_OUT for r in tr) else ""))
         drawn = [r for r in tr if sum(1 for p in r["spark"] if p[1] is not None) > 1]   # (_charts': two results or more)
         if drawn:
-            sets = any(p[5] == ranges.SOURCE for r in drawn for p in r["spark"])
             out["charts"] = ("Charts: the last result on or before that day and each since (with none since, the last few), the "
-                             "shaded band each result's own reference range" + (" or, for a result whose report gives none, the "
-                                                                                "range from settings" if sets else "")
-                             + ", each step marked “on report”" + (" or “from settings”, none beside a result with neither" if sets
-                                                                   else ", none beside a result whose report gives none")
-                             + "; a red triangle pointing up or down, a result above or below it"
-                             + ("; a red diamond, one flagged on its report" if any(ranges.says_neither(p[2]) for r in drawn for p in r["spark"]) else "")
-                             + ".")
+                             + band_note(drawn))
     return out
+
+
+def band_note(drawn):
+    """What a chart's band and marks are (#649, #752, #819), for charts of these rows (their "spark"): the visit
+    summary's and a lab day's (labday.py, #1258). "shaded band each result's own reference range … ." """
+    sets = any(p[5] == ranges.SOURCE for r in drawn for p in r["spark"])
+    return ("shaded band each result's own reference range" + (" or, for a result whose report gives none, the range from "
+                                                               "settings" if sets else "")
+            + ", each step marked “on report”" + (" or “from settings”, none beside a result with neither" if sets
+                                                  else ", none beside a result whose report gives none")
+            + "; a red triangle pointing up or down, a result above or below it"
+            + ("; a red diamond, one flagged on its report" if any(ranges.says_neither(p[2]) for r in drawn for p in r["spark"]) else "")
+            + ".")
 
 
 # ---------------------------------------------------------------- the PDF
@@ -537,18 +554,21 @@ class _Full(Exception):
 
 
 class _Layout:
-    def __init__(self, doc, s):
+    """A PDF's pages as they're filled, top down: the visit summary's (two at most) and a lab day's (labday.py, #1258:
+    as many as it takes, most None). running: the line over every page after the first."""
+    def __init__(self, doc, s, running=None, most=MAX_PAGES):
         self.doc, self.s, self.page, self.y = doc, s, None, 0
+        self.running, self.most = running or f"Visit summary · {s['profile']}", most
         self.left_out = {}
         self.new_page()
 
     def new_page(self):
-        if len(self.doc.pages) >= MAX_PAGES:
+        if self.most is not None and len(self.doc.pages) >= self.most:
             raise _Full()
         self.page = self.doc.page()
         self.y = TOP
         if len(self.doc.pages) > 1:
-            self.page.text(MARGIN, self.y, f"Visit summary · {self.s['profile']}", 9, True, MUTED)
+            self.page.text(MARGIN, self.y, self.running, 9, True, MUTED)
             self.page.text_right(pdfdoc.WIDTH - MARGIN, self.y, f"prepared {fmt_date(self.s['prepared'])}", 9, False, MUTED)
             self.y -= 22
 
@@ -672,30 +692,33 @@ def _ticks(lo, hi, n):
     return out
 
 
-def _chart(page, row, names, x, top, w):
+def _chart(page, row, names, x, top, w, h=CHART_H, mark=None):
     """A trend's chart (#302), as the preview's (chartkit.js ckSolo): its name over it (names, its lines); the value axis
     (round numbers, a hairline each); each result's own range shaded as steps, with its edges; the line through its
     results (row["spark"]: the last one on or before the "since" day and each after) and a dot each, a red triangle
     pointing up or down for one above or below its range and a diamond for another flag (the fonts have no ▲ ▼); its
-    first and last days under it. top: its box's top; it takes _chart_h(names)."""
+    first and last days under it. top: its box's top; it takes _chart_h(names, h). h: the plot's height; mark: a day
+    (YYYY-MM-DD) drawn as a dashed upright line, inside the plot (a lab day's, #1258)."""
     pts = [p for p in row["spark"] if p[1] is not None]
     for n, line in enumerate(names):
         page.text(x, top - 8 - 9 * n, line, 8, True, INK)
     T = top - 8 - 9 * (len(names) - 1) - 7
-    B = T - CHART_H
+    B = T - h
     days = [datetime.date.fromisoformat(p[0]).toordinal() for p in pts]
-    pad = max((days[-1] - days[0]) * 0.03, 15 if days[0] == days[-1] else 1)
-    t0, t1 = days[0] - pad, days[-1] + pad
+    m = datetime.date.fromisoformat(mark).toordinal() if mark else None
+    ends = [*days[:1], *days[-1:], *([m] if m is not None else [])]
+    pad = max((max(ends) - min(ends)) * 0.03, 15 if min(ends) == max(ends) else 1)
+    t0, t1 = min(ends) - pad, max(ends) + pad
     bounds = [v for p in pts for v in (p[1], p[3], p[4]) if v is not None]
     lo, hi = min(bounds), max(bounds)
     if lo == hi:
         lo, hi = lo - (abs(lo) * 0.1 or 1), hi + (abs(hi) * 0.1 or 1)
     lo, hi = lo - (hi - lo) * 0.08, hi + (hi - lo) * 0.08
-    ticks = _ticks(lo, hi, 3)
+    ticks = _ticks(lo, hi, 3 if h < 60 else 5)
     L = x + max(pdfdoc.width(fmt_num(v), 6.5) for v in ticks) + 3
     R = x + w
     X = lambda t: L + (t - t0) / (t1 - t0) * (R - L)
-    Y = lambda v: B + (v - lo) / (hi - lo) * CHART_H
+    Y = lambda v: B + (v - lo) / (hi - lo) * h
     for v in ticks:
         page.line(L, Y(v), R, Y(v), 0.3, RULE)
         page.text_right(L - 2, Y(v) - 2.2, fmt_num(v), 6.5, False, MUTED)
@@ -710,6 +733,8 @@ def _chart(page, row, names, x, top, w):
             if e is not None:
                 page.line(a, Y(e), b, Y(e), 0.4, MUTED)
     page.line(L, B, R, B, 0.5, MUTED)
+    if m is not None:
+        page.line(X(m), B, X(m), T, 0.6, INK, dash=(2, 1.5))
     page.polyline([(X(t), Y(p[1])) for t, p in zip(days, pts)], 0.9, LAB)
     for t, p in zip(days, pts):
         cx, cy, f, s = X(t), Y(p[1]), p[2] or "", 2.8
@@ -729,7 +754,8 @@ def _chart(page, row, names, x, top, w):
         box = _band_label(page, f"{range_words(rlo, rhi, e)} {band_source(rs)}", rlo, rhi, marks, L, R, T, B, Y,
                           span=None if b >= R - 0.5 else (a, b), taken=taken, alone=last or rs != steps[n + 1][4], src=band_source(rs))
         taken += [box] if box else []
-    page.text(L, B - 9, _short(pts[0][0]), 6.5, False, MUTED)
+    if pts[0][0] != pts[-1][0]:   # (a lab day's chart of one result, #1258: its day once)
+        page.text(L, B - 9, _short(pts[0][0]), 6.5, False, MUTED)
     page.text_right(R, B - 9, _short(pts[-1][0]), 6.5, False, MUTED)
 
 
@@ -770,25 +796,25 @@ def _band_label(page, words, lo, hi, marks, L, R, T, B, Y, size=6.5, span=None, 
     return None
 
 
-def _chart_h(names):
-    return 8 + 9 * (len(names) - 1) + 7 + CHART_H + 16
+def _chart_h(names, h=CHART_H):
+    return 8 + 9 * (len(names) - 1) + 7 + h + 16
 
 
-def _charts(lay, rows, note):
-    """The trends' charts (#302), CHART_COLS a row, each row kept whole on a page: those of two results or more; note
-    under them (notes()'s "charts")."""
-    rows = [r for r in rows if sum(1 for p in r["spark"] if p[1] is not None) > 1]
+def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2):
+    """The trends' charts (#302), cols a row, each row kept whole on a page: those of least results or more (two; a
+    lab day's one, #1258); note under them (notes()'s "charts"). h, mark: _chart's."""
+    rows = [r for r in rows if sum(1 for p in r["spark"] if p[1] is not None) >= least]
     gap = 12
     lay.y -= 4
-    cw = (pdfdoc.WIDTH - 2 * MARGIN - gap * (CHART_COLS - 1)) / CHART_COLS
-    for i in range(0, len(rows), CHART_COLS):
-        part = rows[i:i + CHART_COLS]
+    cw = (pdfdoc.WIDTH - 2 * MARGIN - gap * (cols - 1)) / cols
+    for i in range(0, len(rows), cols):
+        part = rows[i:i + cols]
         names = [pdfdoc.wrap(r["label"] + (f" ({units.said(r['unit'])})" if r["unit"] else ""), 8, cw, True)[:2] for r in part]
-        h = max(_chart_h(n) for n in names)
-        lay.need(h)
+        tall = max(_chart_h(n, h) for n in names)
+        lay.need(tall)
         for j, (r, n) in enumerate(zip(part, names)):
-            _chart(lay.page, r, n, MARGIN + j * (cw + gap), lay.y + 6, cw)
-        lay.y -= h
+            _chart(lay.page, r, n, MARGIN + j * (cw + gap), lay.y + 6, cw, h, mark)
+        lay.y -= tall
     if rows and note:   # what the band is (#649, #752): a range from settings said as such, the band isn't the report's there
         lay.note(note, 7.5)
 
@@ -819,12 +845,9 @@ def render(s):
     """The summary object as a PDF: (bytes, {"pages", "fits", "left_out": {section: rows not shown}, "charts"}). The
     trends' charts (#302) only where everything fits with them: else it's made again without them (charts false), so
     they never push the medications or the questions off the pages; the preview follows."""
-    token = _DATES.set((s.get("date_format") or "", int(str(s.get("prepared") or "0")[:4] or 0) or None))
-    try:
+    with dated(s):
         out = _render(s, True)
         return out if out[1]["fits"] else _render(s, False)
-    finally:
-        _DATES.reset(token)
 
 
 def _render(s, charts):
@@ -972,7 +995,14 @@ def _render(s, charts):
                 lay.page.line(MARGIN, lay.y, W - MARGIN, lay.y, 0.4, RULE)
                 lay.y -= 16
 
-    n = len(doc.pages)
+    footer(doc)
+    return doc.output(), {"pages": len(doc.pages), "fits": not lay.left_out, "left_out": lay.left_out, "charts": charts}
+
+
+def footer(doc):
+    """Every page's foot: the notice (what the flags are judged against, and that it isn't medical advice) and "Page 1
+    of 2"; the visit summary's and a lab day's (labday.py, #1258)."""
+    n, W = len(doc.pages), pdfdoc.WIDTH
     for i, pg in enumerate(doc.pages, start=1):
         pg.line(MARGIN, FOOT - 6, W - MARGIN, FOOT - 6, 0.5, RULE)
         y = FOOT - 17
@@ -980,7 +1010,6 @@ def _render(s, charts):
             pg.text(MARGIN, y, line, 7.5, False, MUTED)
             y -= 9.5
         pg.text_right(W - MARGIN, FOOT - 17, f"Page {i} of {n}", 7.5, False, MUTED)
-    return doc.output(), {"pages": n, "fits": not lay.left_out, "left_out": lay.left_out, "charts": charts}
 
 
 def _count(s, sid):
@@ -1013,6 +1042,10 @@ def _cell(kind, v):
     return str(v if v is not None else "")
 
 
+def slug(profile_name):
+    """A profile's name in a file's name: "Robin (fictional)" "Robin-fictional"."""
+    return re.sub(r"[^A-Za-z0-9]+", "-", profile_name).strip("-")[:40] or "profile"
+
+
 def filename(profile_name, day):
-    slug = re.sub(r"[^A-Za-z0-9]+", "-", profile_name).strip("-")[:40] or "profile"
-    return f"visit-summary-{slug}-{day}.pdf"
+    return f"visit-summary-{slug(profile_name)}-{day}.pdf"

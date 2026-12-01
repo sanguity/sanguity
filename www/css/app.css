@@ -1472,6 +1472,10 @@ dialog.ins-desk:not([open]){display:none}
 .jsev-out{font-variant-numeric:tabular-nums;color:var(--ink);min-width:9.5em}
 .jadd{margin-top:var(--sp-4)}
 .jform .edit-msg:empty,#dbody .edit-msg:empty{display:none}
+/* labs added by name (the visit summary's and a lab day's PDF, #1258): a field and its Add, then a row of action chips */
+.sum-picked{list-style:none;margin:var(--sp-1) 0 var(--sp-2);padding:0}
+.sum-add{display:flex;align-items:center;gap:var(--sp-2);max-width:420px}
+.sum-add input{flex:1 1 auto;min-width:0}
 @media (max-width:640px){.jrow{grid-template-columns:72px 18px 1fr auto}}
 @media (forced-colors:active){.jmark,.jsev-bar span{forced-color-adjust:none}}
 /* the journal's home on the Timeline tab (#173): a card between the timeline and the events list */
@@ -1497,9 +1501,9 @@ dialog.ins-desk:not([open]){display:none}
 .jbsaid{margin:2px 0;font-size:var(--fs-3);color:var(--ink2);flex:1 1 200px;min-width:0}
 .jbsaid-row .btn{margin:0}
 .jblist summary,.jwhere summary{cursor:pointer;color:var(--ink2);font-size:var(--fs-3);padding:var(--sp-1) 0;overflow-wrap:anywhere}
-.jblist fieldset{border:1px solid var(--grid);border-radius:var(--r-md);margin:var(--sp-2) 0;padding:var(--sp-1) var(--sp-3) var(--sp-2);display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 var(--sp-2);min-width:0}
-.jblist legend{font-size:var(--fs-3);font-weight:var(--fw-semibold);color:var(--ink2);padding:0 var(--sp-1)}
-.jblist label{display:flex;gap:var(--sp-2);align-items:center;font-size:var(--fs-3);color:var(--ink);padding:var(--sp-1) 0}
+:is(.jblist,.labpdf) fieldset{border:1px solid var(--grid);border-radius:var(--r-md);margin:var(--sp-2) 0;padding:var(--sp-1) var(--sp-3) var(--sp-2);display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 var(--sp-2);min-width:0}
+:is(.jblist,.labpdf) legend{font-size:var(--fs-3);font-weight:var(--fw-semibold);color:var(--ink2);padding:0 var(--sp-1)}
+:is(.jblist,.labpdf) label{display:flex;gap:var(--sp-2);align-items:center;font-size:var(--fs-3);color:var(--ink);padding:var(--sp-1) 0}
 .jwhere{border:1px solid var(--grid);border-radius:var(--r-md);padding:2px var(--sp-3)}
 .jwhere-sum{color:var(--ink)}
 .jbmini{justify-content:flex-start;gap:var(--sp-2);margin:2px 0 var(--sp-3)}

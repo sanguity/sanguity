@@ -9,6 +9,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Added
+- A PDF of one day's lab results, from that day's drawer (**PDF of this day's results**): every result of the day with
+  its range and flag in words, and a history chart for each lab you tick (the flagged ones ticked at first) or add,
+  over 6 months to everything up to that day (#1258).
+
 ### Fixed
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can
   say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day

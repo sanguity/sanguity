@@ -356,6 +356,67 @@ function docText(d) {
   }).catch(() => {});
   return box;
 }
+/* (#1258) PDF of this day's results: a lab day's button, opening a short form under the drawer's buttons: a history chart
+   for each lab drawn that day (the flagged ones ticked), other labs added by name (as the visit summary's lab picker),
+   and the span, up to this day; Make the PDF downloads it (server/labday.py; nothing is kept), as the visit summary's
+   PDF is (summary.js), and focus goes back to the button. Viewers may make it too: it only reads */
+const LABDAY_SPANS = [["6m", "6 months"], ["1y", "1 year"], ["2y", "2 years"], ["5y", "5 years"], ["all", "Everything"]];
+function labDayPdf(e) {
+  const day = isoDay(e.ts), uid = Math.random().toString(36).slice(2, 8), id = k => `ldp-${k}-${uid}`;
+  const labs = DATA.labs.filter(s => !s.watch), drawn = new Map();
+  for (const s of labs) for (const p of s.pts) if (isoDay(p.ts) === day) drawn.set(s.name, drawn.get(s.name) || p[4] || "");
+  const names = [...drawn.keys()].sort((a, b) => nice(a).localeCompare(nice(b))), others = [...new Set(labs.map(s => s.name))].filter(n => !drawn.has(n));
+  const msg = el("p", {class: "hint edit-msg", role: "status"}), formMsg = el("p", {class: "hint edit-msg", role: "status"});
+  const button = el("button", {class: "btn needs-server", type: "button", text: "PDF of this day's results", "aria-expanded": "false", "aria-controls": id("form")});
+  const boxes = names.map(n => el("label", {}, el("input", {type: "checkbox", value: n, checked: !!drawn.get(n) || null}), nice(n),
+    drawn.get(n) ? el("span", {class: "abn", text: " " + flagWord(drawn.get(n))}) : null));
+  const added = [], picked = el("ul", {class: "sum-picked chips", "aria-label": "Labs added"});
+  const input = el("input", {id: id("more"), list: id("labs"), maxlength: 120, autocomplete: "off", placeholder: "Another lab"});
+  const drawPicked = () => picked.replaceChildren(...added.map((n, i) => el("li", {}, el("button", {class: "chip", type: "button", "aria-label": `Don't chart ${nice(n)}`,
+    onclick: () => { added.splice(i, 1); drawPicked(); (picked.querySelectorAll("button")[Math.min(i, added.length - 1)] || input).focus(); }}, nice(n), icon("x")))));
+  const add = () => {
+    const v = input.value.trim().toLowerCase(), hit = others.find(n => nice(n).toLowerCase() === v || n.toLowerCase() === v) ?? names.find(n => nice(n).toLowerCase() === v || n.toLowerCase() === v);
+    if (!hit) return sayIn(formMsg, v ? `There's no other lab called “${input.value.trim()}” in these records.` : "Type a lab's name to add it.", true);
+    input.value = ""; input.focus();
+    if (drawn.has(hit)) { boxes[names.indexOf(hit)].querySelector("input").checked = true; return sayIn(formMsg, `${nice(hit)} was drawn this day: its box is ticked.`); }
+    if (!added.includes(hit)) { added.push(hit); drawPicked(); }
+    sayIn(formMsg, `${nice(hit)} added.`);
+  };
+  input.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); add(); } });
+  const span = el("select", {id: id("span")}, ...LABDAY_SPANS.map(([v, t]) => el("option", {value: v, text: t, selected: v === "2y" || null})));
+  const make = el("button", {class: "btn primary needs-server", type: "submit", text: "Make the PDF"});
+  const close = (said = "") => { form.hidden = true; button.setAttribute("aria-expanded", "false"); button.focus(); sayIn(msg, said); };
+  const form = el("form", {class: "jform labpdf", id: id("form"), hidden: true, "aria-label": "PDF of this day's results"},
+    el("fieldset", {}, el("legend", {text: "History charts of this day's labs"}), ...boxes),
+    el("div", {class: "jfield"}, el("label", {for: input.id, text: "Chart other labs too"}),
+      el("div", {class: "sum-add"}, input, el("button", {class: "btn", type: "button", text: "Add", onclick: add}))), picked,
+    el("datalist", {id: id("labs")}, ...others.map(n => el("option", {value: nice(n)}))),
+    el("div", {class: "jfield"}, el("label", {for: span.id, text: "Charts span, up to this day"}), span),
+    el("div", {class: "btns"}, make, el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => close()})), formMsg);
+  button.onclick = () => {
+    const open = form.hidden;
+    form.hidden = !open; button.setAttribute("aria-expanded", String(open)); sayIn(msg, "");
+    if (open) { (form.querySelector("input") || span).focus(); form.scrollIntoView({block: "nearest"}); }
+  };
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (make.getAttribute("aria-disabled") === "true") return;   // focus stays on it while it's made (as the summary's, #571)
+    make.setAttribute("aria-disabled", "true"); sayIn(formMsg, "Making the PDF…");
+    const charts = [...form.querySelectorAll("fieldset input:checked")].map(i => i.value);
+    try {
+      const r = await api(`profiles/${PROFILE.id}/summary/lab-day`, {method: "POST", body: JSON.stringify({day, charts, more: added, span: span.value})});
+      if (r.status === 401) { location.replace("login.html"); return; }
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((typeof j.detail === "string" && j.detail) || "The PDF couldn't be made."); }
+      const blob = await r.blob(), name = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || "lab-results.pdf";
+      const url = URL.createObjectURL(blob), a = el("a", {href: url, download: name, hidden: true});
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      sayIn(formMsg, ""); close(`Downloaded ${name}.`);
+    } catch (err) { sayIn(formMsg, err.message, true); }
+    finally { make.removeAttribute("aria-disabled"); }
+  };
+  return {button, part: [form, msg]};
+}
 function openEvent(e) {
   if (!e) return;
   if (e.k === "journal" || e.k === "mood") return openJournal(e);   // journal.js (a mood: #161)
@@ -372,12 +433,14 @@ function openEvent(e) {
   { const wait = detailsWait(e, body); if (wait) { body.append(drawerSkeleton()); showDrawer(); return wait; } }   // its details, loaded when it's opened (details.js, #217)
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
   const main = [], go = [], facts = rows => main.push(drawerFacts(rows, "facts")), kv = rows => main.push(drawerFacts(rows));
+  let pdf = null;
   if (d.type === "result") main.push(...resultBody(d, e.id, true));
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean), flags = d.ids.flatMap(id => rowsFlags(DATA.details[id], byId.get(id))), abn = flags.length;
     facts([["Results", String(rs.reduce((a, r) => a + (r.rows || []).length, 0))], [capFirst(flaggedWords(flags, "short")), abn ? String(abn) : "None"],   // (#819)
       ["Ordered by", uniq(rs.map(r => r.provider))], ["Lab", uniq(rs.map(r => r.lab))]]);
     go.push(goBtn("Show this day in Labs", () => { setRange(e.ts - 45*DAY, e.ts + 45*DAY); pickTab("labs"); }));
+    pdf = labDayPdf(e); go.push(pdf.button);   // a PDF of this day's results (#1258)
     for (const id of d.ids) {
       const r = DATA.details[id], ev2 = byId.get(id); if (!r) continue;
       const fl = rowsFlags(r, ev2), abn = fl.length, said = flaggedWords(fl);
@@ -467,7 +530,7 @@ function openEvent(e) {
   }
   { const mh = medHistoryAction(e); if (mh) go.push(mh); }   // a medication's whole history (meds.js, #50)
   go.push(journalAddAction(e));   // "Add a journal note" for this day (journal.js)
-  body.append(...present(fixes, ...main, el("div", {class: "btns dgo"}, ...go), ...fuDrawerPart(e),   // its follow-ups (followups.js, #1138)
+  body.append(...present(fixes, ...main, el("div", {class: "btns dgo"}, ...go), pdf?.part, ...fuDrawerPart(e),   // its follow-ups (followups.js, #1138)
     eventSource(e, !fixes?.querySelector(".edited"))));   // where it came from (sources.js), "Edited" once
   showDrawer();
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));

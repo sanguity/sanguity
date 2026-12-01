@@ -130,6 +130,7 @@ Switching the **profile** in the top bar switches it on every page.
   any time, every view logged ([Share links](#share-links)).
 - A printable **visit summary** (PDF) to bring to an appointment: what's out of range since the last visit, trends
   with a chart each, current medications, upcoming appointments and your own questions.
+- A **PDF of one day's lab results** from that day's drawer, with history charts for the labs you choose.
 - **Calendar reminders**: upcoming appointments and expected lab draws in your own calendar app.
 - **Install as a phone app** from the browser, with offline reading if you turn it on.
 
@@ -812,6 +813,15 @@ too. With none set, every name works, as before.
   percentiles). A share link offers the same, unticked; never cycle tracking. **Profile → Dashboard → Overview tiles → Home
   readings** adds blood pressure, glucose and temperature tiles after the key labs, each the latest reading with its
   date and where it came from.
+- **PDF of one day's lab results** (#1258): a lab day's drawer (opened from the Timeline, Labs or a chart's point) has
+  **PDF of this day's results**. Its form lists every lab drawn that day with a box for a history chart, the flagged
+  ones ticked; **Chart other labs too** adds labs not drawn that day by name; the charts span 6 months, 1 year, 2 years
+  (the default), 5 years or everything, always up to that day. The PDF has your name and birth date (About this
+  person), the day, the lab and who ordered it where the records say; every result of that day, from every import,
+  with its value and unit (in your units, the reported value beside a converted one), the range it's judged against
+  (its report's, or one from settings, saying so) and its flag in words; and a chart per lab, its band stepping with
+  each result's range, the day a dashed line, flagged results marked by shape as well as colour. Viewers can make it
+  too; it's made on request and nothing of it is kept.
 - **Delete profile:** an owner can delete a profile and everything in it under **Profile → Rename or delete**, after
   typing its name, the watch receiver's copy of its phone data included; the original exports and older backups are
   left alone.

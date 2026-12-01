@@ -6,18 +6,23 @@
   POST /api/profiles/{pid}/summary/preview       {appointment, since, sections, labs, questions}: the summary as
                                                  JSON, with how many pages it takes and what didn't fit
   POST /api/profiles/{pid}/summary/pdf           the same, as a PDF download; keeps the questions as the draft too
+  POST /api/profiles/{pid}/summary/lab-day       {day, charts, more, span}: a PDF of one day's lab results (#1258,
+                                                 labday.py), made from the lab day's drawer: day YYYY-MM-DD, charts
+                                                 the day's labs ticked for a history chart, more other labs to chart
+                                                 too, span "6m", "1y", "2y" (the default), "5y" or "all"
 
 Everyone a profile is shared with may make one, viewers included: it's the records they can already read, put on
 paper, and the questions are a draft for the visit, not part of the records: each person's own (#219). Each PDF made is logged on the
 profile's activity log ("summary": the sections, dates and counts, never the questions or any result). The PDF is
-made in memory and streamed: nothing is written to disk, and it isn't cached (no-store, as every API answer).
+made in memory and streamed: nothing is written to disk, and it isn't cached (no-store, as every API answer). A lab
+day's PDF is the same records too (viewers make it as well), and nothing of it is kept: not even a log line.
 """
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, cycle_tracking, db as dbm, profiles as prof, summary
+from . import activity, cycle_tracking, db as dbm, labday, profiles as prof, summary
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -35,6 +40,13 @@ class Options(BaseModel):
     sections: List[str] = Field(default_factory=list, max_length=20)
     labs: List[str] = Field(default_factory=list, max_length=summary.MAX_PICKED)
     questions: str = Field("", max_length=summary.MAX_QUESTION_TEXT)
+
+
+class LabDay(BaseModel):
+    day: str = Field(..., max_length=10)
+    charts: List[str] = Field(default_factory=list, max_length=labday.MAX_CHARTS)
+    more: List[str] = Field(default_factory=list, max_length=labday.MAX_MORE)
+    span: str = Field(labday.DEFAULT_SPAN, max_length=4)
 
 
 def _name(db, pid):
@@ -91,6 +103,22 @@ def make_pdf(pid: int, body: Options, request: Request, s=Depends(user), db=Depe
         activity.log(db, "summary", s, pid, {"sections": out["sections"], "since": out["since"]["date"],
                                              "for": (out["for"] or {}).get("date"), "pages": fit["pages"],
                                              "questions": len(out.get("questions") or [])}, _client_ip(request))
+    return _pdf(pdf, summary.filename(out["profile"], out["prepared"]))
+
+
+def _pdf(pdf, name):
     return Response(pdf, media_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="{summary.filename(out["profile"], out["prepared"])}"',
-        "Cache-Control": "no-store", "Pragma": "no-cache", "Content-Length": str(len(pdf))})
+        "Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store", "Pragma": "no-cache",
+        "Content-Length": str(len(pdf))})
+
+
+@router.post("/api/profiles/{pid}/summary/lab-day")
+def lab_day_pdf(pid: int, body: LabDay, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    prof.sync_build(db, pid)
+    name = _name(db, pid)
+    try:
+        out = labday.build(db, pid, s["id"], name, body.model_dump())
+    except labday.LabDayError as e:
+        raise HTTPException(400, str(e)) from None
+    return _pdf(labday.render(out), labday.filename(name, out["day"]))

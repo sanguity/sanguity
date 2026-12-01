@@ -23,7 +23,7 @@ of the "units" setting (settings.py): "conventional" (mg/dL, g/dL) or "si" (mmol
 "lb" or "kg" for weights, "F" or "C" for temperatures, "cm" or "ftin" for heights. A choice the series is already in,
 or has no exact conversion to, is left out. The page keeps the value and unit as reported beside the converted one (www/js/units.js).
 """
-import re
+import math, re
 from decimal import Decimal
 
 from .importers import common
@@ -167,6 +167,35 @@ def annotate(data):
                 s.pop("conv", None)
     data["unitConv"] = {"lb": conversions(None, "lb")}
     return data
+
+
+# ---------------------------------------------------------------- a series in this person's units, on the server (#1258)
+
+PART = {"conventional": "lab", "si": "lab", "lb": "weight", "kg": "weight", "F": "temperature", "C": "temperature",
+        "cm": "height", "ftin": "height"}   # (units.js UNIT_PART)
+
+
+def choose(conv, prefs):
+    """The conversion this person chose (prefs: the "units" setting) of a series' conv (annotate): (unit, a, b), the
+    value in that unit being value x a + b; None where it stays as reported (www/js/units.js ucChoose)."""
+    for choice, c in (conv or {}).items() if isinstance(conv, dict) else ():
+        if (prefs or {}).get(PART.get(choice)) == choice and isinstance(c, (list, tuple)) and len(c) == 3:
+            return c[0], float(c[1]), float(c[2])
+    return None
+
+
+def sig(text):
+    """The significant figures a number is written with ("0.50" 2, "120" 3, "<5" 1; 3 where it isn't one), as
+    www/js/ranges.js valueRead counts them."""
+    m = re.search(r"\d[\d.,']*", re.split(r"[eE]", str(text if text is not None else ""))[0])
+    return max(1, len(re.sub(r"\D", "", m.group()).lstrip("0"))) if m else 3
+
+
+def fmt(x, figures):
+    """A converted number to as many significant figures as it was reported with, at least 3 (www/js/units.js ucFmt)."""
+    if x == 0:
+        return "0"
+    return f"{x:.{max(0, min(100, max(3, figures) - 1 - math.floor(math.log10(abs(x)))))}f}"
 
 
 CHANGES = {"skin_temp"}   # watch metrics that are differences, not values (watch/receiver.py)
