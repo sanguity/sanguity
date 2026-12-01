@@ -30038,7 +30038,74 @@ def main():
             p1259.click("#ltSays button")
             p1259.wait_for_timeout(400)
             gone1259.append(p1259.evaluate(SHOW1259))
+            # ---- #1259, as it's read: a profile looked at once (Hemoglobin 5 days ago, WBC), then an import of an older
+            # Hemoglobin (200 days ago, inside the period: its latest is still the seen one) and Ferritin yesterday.
+            # Everything tags both labs, Hemoglobin's said as having a new result, and its heading counts 2, as New alone
+            # lists 2. In New alone, a row's chart opened and Back: the row still listed, the marker unmoved (still
+            # reading); the page hidden (another app on a phone) sends the marker but keeps the rows marked. Loaded again,
+            # Show's choice says the line's words alone (no button's, no separator, no "0 labs"): New's nothing new, the
+            # latest draw day's date and its count
+            db = dbm994.connect()
+            pid1259r = prof994.create_profile(db, "Latest as it's read (fictional)", owner_id=uid996)
+            db.close()
+            store996(pid1259r, draw996(5, [("Hemoglobin", "g/dL", 13.9, 13.5, 17.5), ("WBC", "K/uL", 6.1, 4.0, 11.0)]))
+            SEENR1259 = f"fetch('api/profiles/{pid1259r}/latest/seen').then(r => r.json())"
+
+            def openr1259():
+                p1259.goto(base + f"/?profile={pid1259r}#labs-latest")
+                p1259.reload()
+                p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1259r} && state.labsView === 'latest'", timeout=20000)
+                p1259.wait_for_timeout(400)
+            openr1259()
+            with p1259.expect_response(lambda r: r.url.endswith(f"/api/profiles/{pid1259r}/latest/seen") and r.request.method == "PUT"):
+                p1259.evaluate("pickTab('timeline')")   # (the first look left: the marker set)
+            older1259 = draw996(1, [("Ferritin", "ng/mL", 90, 20, 200)])
+            older1259["labs"] += draw996(200, [("Hemoglobin", "g/dL", 12.9, 13.5, 17.5)])["labs"]
+            store996(pid1259r, older1259)
+            openr1259()
+            read1259 = {"marker": p1259.evaluate(SEENR1259)}
+            for v1259 in ("all", "new"):
+                p1259.click(f"#ltShow input[value={v1259}]", force=True)
+                p1259.wait_for_timeout(300)
+                read1259[v1259] = p1259.evaluate(SHOW1259)
+            p1259.click('#ltRows .lt-row[data-lab="Ferritin"]')
+            p1259.wait_for_timeout(600)
+            read1259["chart"] = p1259.evaluate("[state.labsView, location.hash]")
+            p1259.go_back()
+            p1259.wait_for_timeout(600)
+            read1259["back"] = p1259.evaluate(SHOW1259) + [p1259.evaluate(SEENR1259)]
+            with p1259.expect_request(lambda r: r.url.endswith(f"/api/profiles/{pid1259r}/latest/seen") and r.method == "PUT"):
+                p1259.evaluate("Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); document.dispatchEvent(new Event('visibilitychange'))")
+            p1259.wait_for_timeout(500)
+            p1259.evaluate("delete document.hidden; renderLatest()")
+            read1259["hidden"] = p1259.evaluate(SHOW1259) + [p1259.evaluate(SEENR1259)]
+            openr1259()
+            said1259 = {}
+            for v1259 in ("all", "new", "day"):
+                p1259.click(f"#ltShow input[value={v1259}]", force=True)
+                p1259.wait_for_timeout(600)
+                said1259[v1259] = p1259.evaluate("document.getElementById('sgStatus').textContent")
+            said1259["yesterday"], said1259["today"] = p1259.evaluate("[fmtD(SERIES.find(s => s.name === 'Ferritin').pts[0].ts), fmtD(Date.now())]")
             p1259.evaluate("fetch('api/settings/user/latest.show', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: 'all'})})")
+            db = dbm994.connect()
+            prof994.delete_profile(db, pid1259r)
+            db.close()
+            check("Latest's Show (#1259), an older result arriving new (Hemoglobin from 200 days ago, its latest seen): Everything tags it, said "
+                  "“has a new result since you last looked”, and counts 2 new in its heading, as New since I last looked lists 2 labs",
+                  read1259["marker"]["seen"] and len(read1259["marker"]["new"]) == 1
+                  and dict(read1259["all"][2]) == {"Hemoglobin": "New, has a new result since you last looked", "WBC": None, "Ferritin": "New since you last looked"} and read1259["all"][3] == "Latest results · 2 new"
+                  and sorted(r[0] for r in read1259["new"][2]) == ["Ferritin", "Hemoglobin"], read1259)
+            check("…in New since I last looked, a row's chart opened and Back: still reading, so the rows are still listed, focus on the row, and the "
+                  "marker hasn't moved; the page hidden (another app on a phone) sends the marker, the rows still marked till it's left",
+                  read1259["chart"] == ["chart", "#labs-chart"] and sorted(r[0] for r in read1259["back"][2]) == ["Ferritin", "Hemoglobin"]
+                  and read1259["back"][5] == "lt_Ferritin" and read1259["back"][6] == read1259["marker"]
+                  and sorted(r[0] for r in read1259["hidden"][2]) == ["Ferritin", "Hemoglobin"]
+                  and read1259["hidden"][6]["new"] == [] and read1259["hidden"][6]["seen"]["import"] > read1259["marker"]["seen"]["import"], read1259)
+            check("…Show's choice says the line's own words and the count, no button's words, no separator and no “0 labs”: New with nothing new, "
+                  "and the latest draw day with its date",
+                  said1259["new"] == f"Nothing new since you last looked on {said1259['today']}."
+                  and said1259["day"].startswith(f"Results drawn on {said1259['yesterday']}, the latest day with results ") and said1259["day"].endswith(". 1 lab.")
+                  and not any(w in said1259["day"] for w in ("Open", "·", "  ")), said1259)
             c1259.close()
             db = dbm994.connect()
             prof994.delete_profile(db, pid1259)
