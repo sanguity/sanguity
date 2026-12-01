@@ -726,9 +726,9 @@ def _chart(page, row, names, x, top, w, h=CHART_H, mark=None, num=fmt_num):
     (round numbers, a hairline each); each result's own range shaded as steps, with its edges; the line through its
     results (row["spark"]: the last one on or before the "since" day and each after) and a dot each, a red triangle
     pointing up or down for one above or below its range and a diamond for another flag (the fonts have no ▲ ▼); its
-    first and last days under it (a lab day's, to the day marked). top: its box's top; it takes _chart_h(names, h). h: the plot's height; mark: a day
-    (YYYY-MM-DD) drawn as a dashed upright line, inside the plot (a lab day's, #1258); num: how a band's limits are
-    printed (range_words')."""
+    first and last days under it (a lab day's, to the day marked). top: its box's top; it takes _chart_h(names, h).
+    h: the plot's height; mark: a day (YYYY-MM-DD) drawn as a dashed upright line, inside the plot (a lab day's,
+    #1258); num: how a band's limits are printed (range_words')."""
     pts = [p for p in row["spark"] if p[1] is not None]
     for n, line in enumerate(names):
         page.text(x, top - 8 - 9 * n, line, 8, True, INK)
@@ -779,9 +779,10 @@ def _chart(page, row, names, x, top, w, h=CHART_H, mark=None, num=fmt_num):
     # each step said with its source, as the preview's (chartkit.js ckBandLabels, #649, #717, #752): the latest at the
     # plot's right where it reaches it, else over its own stretch, each before it over its own; then the rest clear of it
     marks, taken = [(X(t), Y(p[1])) for t, p in zip(days, pts)], []
+    right = min(R, X(m) - 3) if m is not None else R   # (#1258: the words end left of a lab day's dashed line, not through it)
     for n, (a, b, rlo, rhi, rs, e) in [*enumerate(steps)][::-1]:
         last = n == len(steps) - 1
-        box = _band_label(page, f"{range_words(rlo, rhi, e, num)} {band_source(rs)}", rlo, rhi, marks, L, R, T, B, Y,
+        box = _band_label(page, f"{range_words(rlo, rhi, e, num)} {band_source(rs)}", rlo, rhi, marks, L, right, T, B, Y,
                           span=None if b >= R - 0.5 else (a, b), taken=taken, alone=last or rs != steps[n + 1][4], src=band_source(rs))
         taken += [box] if box else []
     # the days it runs over: a lab day's to its dashed line (#1258: one whose last result was before it said that

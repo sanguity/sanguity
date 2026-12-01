@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, crypto, db as dbm, labday, main, profiles as prof, records   # noqa: E402
+from server import accounts, crypto, db as dbm, labday, main, pdfdoc, profiles as prof, records, summary   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -209,6 +209,25 @@ class LabDayPdf(unittest.TestCase):
         flat = " ".join(self.pdf(more=["Vitamin D, 25-OH"], span="5y").split())
         self.assertRegex(flat, r"Vitamin D, 25-OH \(ng/mL\) .* Mar 1, 2023 Jun 10, 2025 Charts:", "the first result's day and the day's")
         self.assertNotIn("Mar 1, 2025", flat, "not the last result's, under the dashed line")
+
+    def test_the_band_label_clear_of_the_days_line(self):
+        calls = []
+
+        class Page:   # a page that notes what's drawn on it
+            def __init__(self, page):
+                self.page = page
+
+            def __getattr__(self, name):
+                def draw(*a, **k):
+                    calls.append((name, a, k))
+                    return getattr(self.page, name)(*a, **k)
+                return draw
+
+        row = {"spark": [["2024-01-10", 12.4, None, 12.0, 15.5, None, "12.4", ""], [DAY, 11.4, "Low", 12.0, 15.5, None, "11.4", ""]]}
+        summary._chart(Page(pdfdoc.Document(title="t").page()), row, ["Hemoglobin (g/dL)"], 46, 700, 250, labday.CHART_H, DAY, labday.stored)
+        line = next(a[0] for n, a, k in calls if n == "line" and k.get("dash"))
+        label = next(a[0] for n, a, k in calls if n == "text_right" and "on report" in a[2])
+        self.assertLessEqual(label, line - 2.9, "the band's words end left of the day's dashed line, not through it")
 
     def test_in_this_persons_units(self):
         c = self.c["robin"]
