@@ -25,6 +25,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust
   corners…, a symptom group's Log it, a height's Add to the history, a hidden tab's Show it and a request's Linked.
 
+### Security
+- A document whose file began like a crafted PNM picture header (P1 and " #" repeated) no longer stalls the whole
+  server while its text is read: the header's pattern now runs in linear time (CodeQL py/redos).
+
 ## [0.2.1] - 2026-11-30
 
 The first release: an overview of the app is in [docs/release-notes/0.2.1.md](docs/release-notes/0.2.1.md).

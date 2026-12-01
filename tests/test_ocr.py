@@ -12,7 +12,7 @@ RealTesseract in the built image, with the image's Tesseract and English (#1178)
   python3 tests/test_ocr.py
   SANGUITY_TEST_TESSERACT=/usr/bin/tesseract python3 tests/test_ocr.py RealTesseract   (in the image, without httpx)
 """
-import contextlib, http.server, io, json, os, shutil, struct, sys, tempfile, threading, time, unittest, zlib
+import contextlib, http.server, io, json, os, shutil, struct, subprocess, sys, tempfile, threading, time, unittest, zlib
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -413,6 +413,20 @@ class Ocr(unittest.TestCase):
         with mock.patch.object(ocr.subprocess, "run", wraps=ocr.subprocess.run) as run:
             ocr.read(os.path.join(TMP, "set", "scan.png"), "png")
         self.assertIs(run.call_args.kwargs["preexec_fn"], ocr._limited, "its address space limited")
+
+    def test_lb_a_crafted_pnm_header_is_measured_in_linear_time(self):
+        """(CodeQL py/redos) a document's content is anyone's (an upload's file, a connected source's server): a "png"
+        that is P1 and " #" repeated backtracked exponentially in the PNM header's pattern, in the server's own process
+        (the reading pass's thread, holding the interpreter), so it's measured in a child given 20 s"""
+        self.assertEqual([ocr.dimensions(d) for d in (b"P1\n# made by a scanner\n#\n520 60\n", b"P2 # 12 34\n5 #x 1\r6\n",
+                                                      b"P3\t7\r\n9 ", b"P1#c\n1 2\n")], [[(520, 60)], [(5, 6)], [(7, 9)], None])
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); from server import ocr\n"
+                "for d in (b'P1' + b' #' * 300, b'P1 1' + b' #' * 300): assert ocr.dimensions(d) is None")
+        try:
+            done = subprocess.run([sys.executable, "-c", code, ROOT], timeout=20, capture_output=True)
+        except subprocess.TimeoutExpired:
+            self.fail("a crafted PNM header wasn't measured in 20 s")
+        self.assertEqual(done.returncode, 0, done.stderr.decode()[-400:])
 
     def test_la_a_document_read_by_its_text_is_logged_as_opened(self):
         c = TestClient(main.app)   # a sign-in of its own: once a session, as opening a document is logged

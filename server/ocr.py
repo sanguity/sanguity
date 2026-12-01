@@ -186,6 +186,13 @@ def _tesseract(image, folder, codes, deadline, dpi=None, page=None):
 
 # ---------------------------------------------------------------- a picture's size, from its own header
 
+# A PNM header: P1-P6, its width and height apart by whitespace or #comments, each to the end of its line. Each step
+# starts with a different character (whitespace, #, a digit) and a comment stops at its line's end, so the pattern
+# runs in linear time: "#[^\n]*\s+" let a comment end at any whitespace in it, which backtracked exponentially on a
+# file of " #" repeated (a document's content is anyone's: an upload, a connected source's server).
+_PNM = re.compile(rb"P[1-6]\s(?:\s|#[^\r\n]*[\r\n])*(\d{1,9})\s(?:\s|#[^\r\n]*[\r\n])*(\d{1,9})\s")
+
+
 def dimensions(data):
     """[(width, height)] of each page of a picture, as its own header says (PNG, JPEG, GIF, BMP, WebP, PNM, TIFF), or
     None when it's none of those or its header can't be read: what Tesseract would decode, checked before it does."""
@@ -201,7 +208,7 @@ def dimensions(data):
             return [(abs(w), abs(h))]
         if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
             return _webp(data)
-        if (m := re.match(rb"P[1-6]\s+(?:#[^\n]*\s+)*(\d{1,9})\s+(?:#[^\n]*\s+)*(\d{1,9})\s", data[:512])):
+        if (m := _PNM.match(data[:512])):
             return [(int(m.group(1)), int(m.group(2)))]
         if data[:4] in (b"II*\x00", b"MM\x00*"):
             return _tiff(data)
