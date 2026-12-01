@@ -259,18 +259,18 @@ def out_of_range(p):
     return {"H": "High", "L": "Low"}.get(f[:1], "Flagged") if f else None
 
 
-def range_words(lo, hi, edge=""):
+def range_words(lo, hi, edge="", num=fmt_num):
     """"0.7–1.3", "≤ 5" or "≥ 60" ("" with neither); a limit that leaves its edge out (edge, #780) as printed, "< 5",
-    "> 60" (ranges.js rangeWords)."""
+    "> 60" (ranges.js rangeWords). num: how a limit is printed (a lab day's as stored, labday.stored, #1258)."""
     if lo is not None and hi is not None:
-        return f"{fmt_num(lo)}–{fmt_num(hi)}"
+        return f"{num(lo)}–{num(hi)}"
     if hi is not None:
-        return f"{'<' if '<' in (edge or '') else '≤'} {fmt_num(hi)}"
-    return f"{'>' if '>' in (edge or '') else '≥'} {fmt_num(lo)}" if lo is not None else ""
+        return f"{'<' if '<' in (edge or '') else '≤'} {num(hi)}"
+    return f"{'>' if '>' in (edge or '') else '≥'} {num(lo)}" if lo is not None else ""
 
 
-def range_text(p):
-    w = range_words(p["lo"], p["hi"], p.get("edge"))
+def range_text(p, num=fmt_num):
+    w = range_words(p["lo"], p["hi"], p.get("edge"), num)
     return w + " (settings)" if w and p.get("rs") == ranges.SOURCE else w
 
 
@@ -286,10 +286,10 @@ def bound(p):
     return bool(ranges.comparator(p["text"]))
 
 
-def own_range(p):
+def own_range(p, num=fmt_num):
     """The range a result is judged against, in words with its source (#752): ["report range", "1.7–2.4"], ["settings
-    range", "5–20"]; with none, ["flagged on its report", ""] or ["no range given", ""]."""
-    w = range_words(p["lo"], p["hi"], p.get("edge"))
+    range", "5–20"]; with none, ["flagged on its report", ""] or ["no range given", ""]. num: range_words'."""
+    w = range_words(p["lo"], p["hi"], p.get("edge"), num)
     if w:
         return ["settings range" if p["rs"] == ranges.SOURCE else "report range", w]
     return ["flagged on its report" if p["flag"] else "no range given", ""]
@@ -717,13 +717,14 @@ def _ticks(lo, hi, n):
     return out
 
 
-def _chart(page, row, names, x, top, w, h=CHART_H, mark=None):
+def _chart(page, row, names, x, top, w, h=CHART_H, mark=None, num=fmt_num):
     """A trend's chart (#302), as the preview's (chartkit.js ckSolo): its name over it (names, its lines); the value axis
     (round numbers, a hairline each); each result's own range shaded as steps, with its edges; the line through its
     results (row["spark"]: the last one on or before the "since" day and each after) and a dot each, a red triangle
     pointing up or down for one above or below its range and a diamond for another flag (the fonts have no ▲ ▼); its
     first and last days under it. top: its box's top; it takes _chart_h(names, h). h: the plot's height; mark: a day
-    (YYYY-MM-DD) drawn as a dashed upright line, inside the plot (a lab day's, #1258)."""
+    (YYYY-MM-DD) drawn as a dashed upright line, inside the plot (a lab day's, #1258); num: how a band's limits are
+    printed (range_words')."""
     pts = [p for p in row["spark"] if p[1] is not None]
     for n, line in enumerate(names):
         page.text(x, top - 8 - 9 * n, line, 8, True, INK)
@@ -776,7 +777,7 @@ def _chart(page, row, names, x, top, w, h=CHART_H, mark=None):
     marks, taken = [(X(t), Y(p[1])) for t, p in zip(days, pts)], []
     for n, (a, b, rlo, rhi, rs, e) in [*enumerate(steps)][::-1]:
         last = n == len(steps) - 1
-        box = _band_label(page, f"{range_words(rlo, rhi, e)} {band_source(rs)}", rlo, rhi, marks, L, R, T, B, Y,
+        box = _band_label(page, f"{range_words(rlo, rhi, e, num)} {band_source(rs)}", rlo, rhi, marks, L, R, T, B, Y,
                           span=None if b >= R - 0.5 else (a, b), taken=taken, alone=last or rs != steps[n + 1][4], src=band_source(rs))
         taken += [box] if box else []
     if pts[0][0] != pts[-1][0]:   # (a lab day's chart of one result, #1258: its day once)
@@ -825,9 +826,9 @@ def _chart_h(names, h=CHART_H):
     return 8 + 9 * (len(names) - 1) + 7 + h + 16
 
 
-def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2):
+def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num=fmt_num):
     """The trends' charts (#302), cols a row, each row kept whole on a page: those of least results or more (two; a
-    lab day's one, #1258); note under them (notes()'s "charts"). h, mark: _chart's."""
+    lab day's one, #1258); note under them (notes()'s "charts"). h, mark, num: _chart's."""
     rows = [r for r in rows if sum(1 for p in r["spark"] if p[1] is not None) >= least]
     gap = 12
     lay.y -= 4
@@ -838,7 +839,7 @@ def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2):
         tall = max(_chart_h(n, h) for n in names)
         lay.need(tall)
         for j, (r, n) in enumerate(zip(part, names)):
-            _chart(lay.page, r, n, MARGIN + j * (cw + gap), lay.y + 6, cw, h, mark)
+            _chart(lay.page, r, n, MARGIN + j * (cw + gap), lay.y + 6, cw, h, mark, num)
         lay.y -= tall
     if rows and note:   # what the band is (#649, #752): a range from settings said as such, the band isn't the report's there
         lay.note(note, 7.5)

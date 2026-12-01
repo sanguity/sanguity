@@ -54,6 +54,8 @@ CLINIC = {
         {"name": "Glucose", "unit": "mg/dL", "panel": "BMP", "txt": [],
          "pts": [[at("2024-12-01"), 95, 70, 99, "", "95"], [at(DAY), 126, 70, 99, "H", "126"]]},
         {"name": "Sodium, Blood", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [[at(DAY), 140, 135, 145, "", "140"]]},
+        # in SI, its range is 0.658–0.905 mmol/L, printed as stored (not rounded to 0.66–0.91)
+        {"name": "Magnesium", "unit": "mg/dL", "panel": "BMP", "txt": [], "pts": [[at(DAY), 1.9, 1.6, 2.2, "", "1.9"]]},
         # no range on its report: judged against the one set in Labs and ranges
         {"name": "Potassium", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [[at(DAY), 5.6, None, None, "", "5.6"]]},
         # a single result, ever: above its report's range, with no flag given
@@ -150,7 +152,7 @@ class LabDayPdf(unittest.TestCase):
         t = text_of(r.content)[1]
         flat = " ".join(t.split())
         for words in ("Lab results", "Robin (fictional)", "born Apr 30, 1980", "Day: Jun 10, 2025",
-                      "Lab: Maple Street Lab; Harbor Outside Lab", "Ordered by: Dr. Rowan Vale", "Results of Jun 10, 2025 (6)",
+                      "Lab: Maple Street Lab; Harbor Outside Lab", "Ordered by: Dr. Rowan Vale", "Results of Jun 10, 2025 (7)",
                       "isn't medical advice", "Page 1 of"):
             self.assertIn(words, flat)
         # every result of the day, from both imports, the sodium once: value and unit, flag in words, its range
@@ -164,9 +166,9 @@ class LabDayPdf(unittest.TestCase):
         self.assertNotIn("Vitamin D", flat, "nothing of a lab not drawn that day unless it's added")
         s = self.build()
         self.assertEqual([(x["label"], x["flag"]) for x in s["results"]],
-                         [("CRP", None), ("Ferritin", "High"), ("Glucose", "High"), ("Hemoglobin", "Low"), ("Potassium", "High"),
+                         [("CRP", None), ("Ferritin", "High"), ("Glucose", "High"), ("Hemoglobin", "Low"), ("Magnesium", None), ("Potassium", "High"),
                           ("Sodium", None)])
-        self.assertEqual([x["own"] for x in s["results"]][:5], ["report range", "report range", "report range", "report range", "settings range"])
+        self.assertEqual([x["own"] for x in s["results"]][:6], ["report range"] * 5 + ["settings range"])
 
     def test_charts_span_and_added_labs(self):
         s = self.build(charts=["Hemoglobin", "Ferritin"], more=["Vitamin D, 25-OH", "TSH"], span="1y")
@@ -195,7 +197,9 @@ class LabDayPdf(unittest.TestCase):
         c = self.c["robin"]
         c.put("/api/settings/user/units", json={"value": {"lab": "si"}}, headers=H)
         try:
-            flat = " ".join(self.pdf(charts=["Glucose"]).split())
+            flat = " ".join(self.pdf(charts=["Glucose", "Magnesium"]).split())
+            self.assertRegex(flat, r"Magnesium 0\.782 mmol/L \(reported 1\.9 mg/dL\) 0\.658–0\.905 ", "its range as stored")
+            self.assertIn("0.658–0.905 on report", flat, "the chart's band said as stored too")
             self.assertRegex(flat, r"Glucose 6\.99 mmol/L \(reported 126 mg/dL\) High 3\.89–5\.5 ")
             self.assertRegex(flat, r"Hemoglobin 114 g/L \(reported 11\.4 g/dL\) Low 120–155")
             self.assertIn("Glucose (mmol/L)", flat)

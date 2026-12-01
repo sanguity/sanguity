@@ -23,6 +23,12 @@ MAX_CHARTS, MAX_MORE = 100, summary.MAX_PICKED
 CHART_H, CHART_COLS = 88, 2
 
 
+def stored(v):
+    """A range's limit as it's stored (what the drawer and Labs print, ranges.js rangeWords): "0.699", not fmt_num's
+    "0.7", so a value of 0.699 never sits beside a range that seems to leave it out."""
+    return f"{v:.10g}"
+
+
 class LabDayError(ValueError):
     pass
 
@@ -122,8 +128,8 @@ def build(db, pid, uid, profile_name, opts):
         for p in s["pts"]:
             if p["d"] == day:
                 rows.append({"name": s["name"], "label": nick.get(s["name"], s["name"]), "value": value_text(p), "unit": s["unit"],
-                             "reported": p.get("reported") or "", "flag": out_of_range(p), "range": summary.range_text(p),
-                             "own": summary.own_range(p)[0], "source": p["src"]})
+                             "reported": p.get("reported") or "", "flag": out_of_range(p), "range": summary.range_text(p, stored),
+                             "own": summary.own_range(p, stored)[0], "source": p["src"]})
     if not rows:
         raise LabDayError("There are no lab results on that day.")
     rows.sort(key=lambda r: (r["label"].lower(), r["unit"]))
@@ -196,7 +202,7 @@ def render(s):
             lay.note(summary.SETTINGS_NOTE, 7.5)
         if s["charts"] or s["missing"]:
             lay.heading(f"History, {s['span']['label'].lower()} to {day}", len(s["charts"]))
-            summary._charts(lay, s["charts"], said.get("charts"), cols=CHART_COLS, h=CHART_H, mark=s["day"], least=1)
+            summary._charts(lay, s["charts"], said.get("charts"), cols=CHART_COLS, h=CHART_H, mark=s["day"], least=1, num=stored)
             for name in s["missing"]:
                 lay.note(f"No results of {name} in this span.", 8.5, INK)
         summary.footer(doc)
