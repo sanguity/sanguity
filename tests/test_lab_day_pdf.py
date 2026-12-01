@@ -74,6 +74,10 @@ OUTSIDE = {"events": [{"id": 1, "t": at(DAY, 9), "k": "labitem", "title": "CRP"}
            "details": {"1": {"type": "result", "lab": "Harbor Outside Lab", "provider": "", "rows": []}}, "costs": [],
            "labs": [{"name": "Sodium, Blood", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [[at(DAY), 140, 135, 145, "", "140"]]},
                     {"name": "CRP", "unit": "mg/L", "panel": "", "txt": [], "pts": [[at(DAY, 9), 3.0, None, 5.0, "", "3.0"]]}]}
+# a third import of the day whose lab event the person hid by hand (#950): its zinc on no lab day, so in no day's table
+HIDDEN = {"events": [{"id": 1, "t": at(DAY, 10), "k": "labitem", "title": "Zinc, sent out"}],
+          "details": {"1": {"type": "result", "lab": "Faraway Lab", "provider": "", "rows": [["Zinc", "88", "ug/dL", "60-120", ""]]}},
+          "costs": [], "labs": [{"name": "Zinc", "unit": "ug/dL", "panel": "", "txt": [], "pts": [[at(DAY, 10), 88, 60, 120, "", "88"]]}]}
 POTASSIUM_RANGE = {"lab": "Potassium", "unit": "mmol/L", "sex": "any", "ageFrom": None, "ageTo": None, "low": 3.5, "high": 5.1}
 
 
@@ -111,6 +115,8 @@ class LabDayPdf(unittest.TestCase):
         prof.import_dataset(db, cls.pid, os.path.join(TMP, "dataset"))
         with dbm.transaction(db):
             records.store(db, cls.pid, OUTSIDE, "upload", fmt="fhir")
+            records.store(db, cls.pid, HIDDEN, "upload", fmt="fhir")
+        zinc = next(e["id"] for e in records.assemble(db, cls.pid)["events"] if e.get("title") == "Zinc, sent out")
         db.close()
         cls.c = {}
         for n in PW:
@@ -118,6 +124,8 @@ class LabDayPdf(unittest.TestCase):
             r = c.post("/api/login", json={"username": n, "password": PW[n]}, headers=H)
             assert r.status_code == 200, r.text
             cls.c[n] = c
+        r = cls.c["robin"].post(f"/api/profiles/{cls.pid}/edits", json={"event": zinc, "action": "hide"}, headers=H)
+        assert r.status_code == 201, r.text
         r = cls.c["robin"].put(f"/api/profiles/{cls.pid}/person", json={"birthDate": "1980-04-30"}, headers=H)
         assert r.status_code == 200, r.text
         r = cls.c["robin"].put(f"/api/profiles/{cls.pid}/settings/ranges.overrides", json={"value": [POTASSIUM_RANGE]}, headers=H)
@@ -169,6 +177,11 @@ class LabDayPdf(unittest.TestCase):
                          [("CRP", None), ("Ferritin", "High"), ("Glucose", "High"), ("Hemoglobin", "Low"), ("Magnesium", None), ("Potassium", "High"),
                           ("Sodium", None)])
         self.assertEqual([x["own"] for x in s["results"]][:6], ["report range"] * 5 + ["settings range"])
+
+    def test_a_hidden_lab_event(self):
+        s = self.build(more=["Zinc"])
+        self.assertNotIn("Zinc", [r["name"] for r in s["results"]], "its lab event hidden by hand: on no lab day, as its drawer")
+        self.assertEqual([p[0] for p in s["charts"][0]["spark"]], [DAY], "charted still, as Labs shows it")
 
     def test_charts_span_and_added_labs(self):
         s = self.build(charts=["Hemoglobin", "Ferritin"], more=["Vitamin D, 25-OH", "TSH"], span="1y")

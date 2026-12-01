@@ -364,7 +364,8 @@ const LABDAY_SPANS = [["6m", "6 months"], ["1y", "1 year"], ["2y", "2 years"], [
 function labDayPdf(e) {
   const day = isoDay(e.ts), uid = Math.random().toString(36).slice(2, 8), id = k => `ldp-${k}-${uid}`;
   const labs = DATA.labs.filter(s => !s.watch), drawn = new Map();
-  for (const s of labs) for (const p of s.pts) if (isoDay(p.ts) === day) drawn.set(s.name, drawn.get(s.name) || p[4] || "");
+  // (#950: a result whose lab event was hidden by hand is on no lab day, as labDraws; its series' marks, by its index)
+  for (const s of labs) s.pts.forEach((p, i) => { if (!(s.unlisted || {})[i] && isoDay(p.ts) === day) drawn.set(s.name, drawn.get(s.name) || p[4] || ""); });
   const names = [...drawn.keys()].sort((a, b) => nice(a).localeCompare(nice(b))), others = [...new Set(labs.map(s => s.name))].filter(n => !drawn.has(n));
   const msg = el("p", {class: "hint edit-msg", role: "status"}), formMsg = el("p", {class: "hint edit-msg", role: "status"});
   const button = el("button", {class: "btn needs-server", type: "button", text: "PDF of this day's results", "aria-expanded": "false", "aria-controls": id("form")});

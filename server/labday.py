@@ -127,7 +127,7 @@ def build(db, pid, uid, profile_name, opts):
     rows = []
     for s in summary.each(series):
         for p in s["pts"]:
-            if p["d"] == day:
+            if p["d"] == day and not p.get("unlisted"):   # (#950: a lab event hidden by hand is on no lab day's drawer)
                 rows.append({"name": s["name"], "label": nick.get(s["name"], s["name"]), "value": value_text(p), "unit": s["unit"],
                              "reported": p.get("reported") or "", "flag": out_of_range(p), "range": summary.range_text(p, stored),
                              "own": summary.own_range(p, stored)[0], "source": p["src"]})

@@ -318,7 +318,9 @@ def _series(data, rcfg=None):
     ranges.config(), for results whose report gives no range (#44). Copies crossmatch.copies keeps apart stay two, each
     with its own range and flag (the series' "apart": two the person said aren't the same, #833; two whose reports print
     different ranges, #847), as do two copies saying different things, never one's range beside the other's flag, a
-    flagged one after an unflagged one at their time, so a trend's Now and its chart's latest dot are the flagged one."""
+    flagged one after an unflagged one at their time, so a trend's Now and its chart's latest dot are the flagged one.
+    A point's "unlisted": its lab events (every copy's) were hidden by hand, so it's on no lab day (crossmatch.unlisted,
+    #950), though it's in trends and charts still."""
     imports = data.get("imports") or {}
     label = lambda imp: (imports.get(str(imp)) or {}).get("label") or ""
     by = {}
@@ -331,7 +333,8 @@ def _series(data, rcfg=None):
             p = _pt(raw)
             if p["d"]:
                 srcs = [label(s.get("imp")), *(label(x.get("imp")) for x in same.get(str(n)) or () if isinstance(x, dict))]
-                by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n))})
+                by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n)),
+                                                             "unlisted": bool((s.get("unlisted") or {}).get(str(n)))})
     out = {}
     for (name, unit), pts in by.items():
         pts.sort(key=lambda p: str(p["t"]))
@@ -344,6 +347,7 @@ def _series(data, rcfg=None):
                 kept.append(p)
             else:   # the same result again (crossmatch.copies made its copies one): once, from both sources
                 k["src"] += p["src"]
+                k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util.js labDraws)
         pts = [{**_judged(p, name, unit, rcfg), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))} for p in kept]
         pts.sort(key=lambda p: (str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
         out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts})
