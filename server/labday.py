@@ -5,7 +5,8 @@ build() reads what the visit summary reads (summary.py: records.assemble's recor
 and unit put together, each result judged against its own range by the one rule), takes the day's results and the
 charted labs' results over the span, and returns a plain object; render() lays it out with the visit summary's pieces
 (its layout, tables, charts with a stepped band, notes and footer) as a PDF (pdfdoc.py). The day is a date, so the
-results of that day from two imports are the day's once (the same result twice is one, summary._series). Values are in
+results of that day (the person's day: a time with an offset in their time zone, as the drawer
+says it) from two imports are the day's once (the same result twice is one, summary._series). Values are in
 the units this person sees them in (the "units" setting, units.choose: exact conversions only), the reported value
 said beside a converted one, as the page does. The PDF is made in memory for each request: nothing is stored.
 
@@ -73,11 +74,12 @@ def _in_units(series, data, prefs):
     return out
 
 
-def _who(data, day):
-    """The lab or clinic and who ordered the day's results, where the records say (its results' details)."""
+def _who(data, day, tz):
+    """The lab or clinic and who ordered the day's results, where the records say (its results' details); an event's day
+    the person's (summary.local_day)."""
     details, labs, by = data.get("details") or {}, [], []
     for e in data.get("events") or []:
-        if e.get("hidden") or summary._day(e.get("t")) != day or e.get("k") not in ("lab", "labitem"):
+        if e.get("hidden") or summary.local_day(e.get("t"), tz) != day or e.get("k") not in ("lab", "labitem"):
             continue
         d = details.get(str(e.get("id"))) or {}
         for r in [details.get(str(i)) or {} for i in d.get("ids") or []] if d.get("type") == "labday" else [d]:
@@ -106,6 +108,10 @@ def build(db, pid, uid, profile_name, opts):
     nick = cfg.get("labNicknames") or {}
     prefs = settings.effective(db, None, uid)["units"][0]
     series = _in_units(summary._series(data, ranges.config(cfg)), data, prefs)
+    tz = summary.time_zone(db, uid)
+    for s in summary.each(series):   # each result's day the person's, as the drawer's (dates.js isoDay)
+        for p in s["pts"]:
+            p["d"] = summary.local_day(p["t"], tz)
     names = list(dict.fromkeys(n for n in [*ticked, *more] if isinstance(n, str)))
     unknown = [n for n in names if n not in series]
     if unknown:
@@ -134,7 +140,7 @@ def build(db, pid, uid, profile_name, opts):
                                           ranges.SOURCE if p["rs"] == ranges.SOURCE else None, value_text(p), p["edge"]] for p in pts]})
         if not drawn:
             missing.append(nick.get(n, n))
-    lab, ordered = _who(data, day)
+    lab, ordered = _who(data, day, tz)
     out = {"profile": profile_name, "born": ((cfg.get("person") or {}).get("birthDate") or ""),
            "prepared": summary.today(db, uid).isoformat(), "date_format": summary.date_format(db, uid), "day": day,
            "lab": lab, "ordered": ordered, "span": {"id": sp[0], "label": sp[1], "from": start}, "results": rows,

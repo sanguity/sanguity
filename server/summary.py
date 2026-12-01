@@ -162,6 +162,31 @@ def _day(t):
     return t[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", t) else None
 
 
+def local_day(t, tz=None):
+    """A result's or an event's day as the page shows it (dates.js isoDay, hrzones._day): a time with "Z" or an offset
+    in the person's time zone (tz: a tzinfo; None, the server's, as settings.local_now falls back), one without as
+    written (its first 10 characters); None where it isn't a date (_day). (#1258: a result drawn at 02:00 UTC is the
+    evening before's in Chicago, and its lab day's drawer says so.)"""
+    try:
+        x = datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00"))
+    except ValueError:
+        return _day(t)
+    return x.astimezone(tz).date().isoformat() if x.tzinfo else _day(t)
+
+
+def time_zone(db, uid):
+    """The person's time zone (the "dates.timeZone" setting) as a tzinfo; None for the server's where it isn't set or
+    the system has no time zone database (as settings.local_now)."""
+    zone = settings.effective(db, None, uid)["dates.timeZone"][0]
+    if zone:
+        try:
+            import zoneinfo
+            return zoneinfo.ZoneInfo(zone)
+        except Exception:
+            pass
+    return None
+
+
 def fmt_date(d):
     if not d:
         return ""

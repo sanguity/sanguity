@@ -61,6 +61,9 @@ CLINIC = {
         {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "panel": "", "txt": [],
          "pts": [[at("2023-03-01"), 22, 30, 100, "L", "22"], [at("2025-03-01"), 34, 30, 100, "", "34"]]},
         {"name": "TSH", "unit": "mIU/L", "panel": "", "txt": [], "pts": [[at("2018-05-01"), 2.0, 0.4, 4.0, "", "2.0"]]},
+        # drawn at 9 pm in Chicago, kept in UTC (an import's "Z"): the evening before's in America/Chicago
+        {"name": "Phosphorus", "unit": "mg/dL", "panel": "", "txt": [],
+         "pts": [["2026-06-11T02:00:00+00:00", 3.1, 2.5, 4.5, "", "3.1"]]},
     ],
     "costs": [], "upcoming": [],
 }
@@ -210,6 +213,18 @@ class LabDayPdf(unittest.TestCase):
         self.assertRegex(flat, r"Hemoglobin 12\.2 g/dL 12–15\.5")
         self.assertNotRegex(flat, r"\d (High|Low) ")
         self.assertIn("History, 2 years to Jan 5, 2025 (1)", flat)
+
+    def test_the_persons_day(self):
+        c = self.c["robin"]
+        c.put("/api/settings/user/dates.timeZone", json={"value": "America/Chicago"}, headers=H)
+        try:
+            r = self.post(day="2026-06-10")
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertRegex(" ".join(text_of(r.content)[1].split()), r"Phosphorus 3\.1 mg/dL 2\.5–4\.5",
+                             "a result at 02:00 UTC is the evening before's in Chicago, as its drawer says")
+            self.assertEqual(self.post(day="2026-06-11").status_code, 400, "and not the next day's")
+        finally:
+            c.put("/api/settings/user/dates.timeZone", json={"value": ""}, headers=H)
 
     def test_refused(self):
         for body, words in (({"day": "2025-06-11"}, "no lab results on that day"), ({"day": "June 10"}, "must be a date"),
