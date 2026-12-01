@@ -4065,14 +4065,16 @@ def idle_page_check(check, browser, base, cookies):
     ctx, pg, asked, st, th = signed_in()
     pg.set_viewport_size({"width": 390, "height": 800})
     was = pg.evaluate("""() => { scrollTo(0, 700); const b = [...document.querySelectorAll('main button, main a[href]')].find(b => b.getBoundingClientRect().top > 100
-        && b.getBoundingClientRect().bottom < innerHeight); b.id ||= 'b1202'; b.focus({preventScroll: true}); return [scrollY, b.id]; }""")
+        && b.getBoundingClientRect().bottom < innerHeight); b.id ||= 'b1202'; b.focus({preventScroll: true}); return [scrollY, b.id, Math.round(b.getBoundingClientRect().top)]; }""")
     pg.clock.run_for(301000)   # (the server's sign-in not moved on: used elsewhere, as far as the page knows)
     pg.wait_for_timeout(300)
     pg.clock.run_for(1000)
     pg.wait_for_function("!document.documentElement.hidden", timeout=10000)
-    now = pg.evaluate("[scrollY, document.activeElement.id, location.hash]")
+    # (where it was is the focused control's place on the screen: something above it drawn a moment later on a slow
+    # runner moves scrollY, and the browser's scroll anchoring keeps the control where it was, as a person sees it)
+    now = pg.evaluate("[Math.round(document.activeElement.getBoundingClientRect().top), document.activeElement.id, location.hash]")
     check("…shown again on a 200, the page is where it was: scrolled as it was, focus where it was (#1202)",
-          was[0] == 700 and now == [was[0], was[1], "#labs-latest"] and any(b == "1" and s == 200 for p, b, s in mes(asked)), [was, now, asked])
+          was[0] == 700 and abs(now[0] - was[2]) <= 2 and now[1:] == [was[1], "#labs-latest"] and any(b == "1" and s == 200 for p, b, s in mes(asked)), [was, now, asked])
     ctx.close()
     # something written and not saved (a journal entry typed into its form) as the sign-in ends: not thrown away. What
     # the page shows stays out of sight, form and text with it, and it asks to sign in again in another tab; signed in
