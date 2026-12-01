@@ -11,6 +11,10 @@ on:
     branches: [main, arm-check]
     paths: [docker/app.Dockerfile, requirements.txt, compose.yaml, .github/workflows/arm.yml]
 
+# it only checks out the code: the token reads it and does nothing else
+permissions:
+  contents: read
+
 jobs:
   armv7:
     runs-on: ubuntu-latest
