@@ -8,7 +8,8 @@ read or written: the data folder, key and account exist only for the run and are
   python3 tools/screenshots.py              # all of them
   python3 tools/screenshots.py trends       # just some, by name
 
-The demo ends on END, so the pictures don't change from one day to the next.
+The demo ends on END, and the browser's clock (and the visit summary's today) is set to that morning, so the pictures
+don't change from one day to the next.
 """
 import os, shutil, socket, subprocess, sys, tempfile, threading, time
 
@@ -17,6 +18,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "screenshots")
 END = "2026-11-15"
+NOW = END + "T09:30:00-06:00"   # the browser's clock, that morning in the demo's time zone
 USER, PW = "demo", "a long demo passphrase for screenshots"
 W, H = 1400, 860
 
@@ -30,7 +32,9 @@ def start(tmp):
                     "--watch", os.path.join(tmp, "watch")], check=True, stdout=subprocess.DEVNULL)
     sys.path.insert(0, ROOT)
     import uvicorn
-    from server import atrest, db as dbm, main, profiles, security
+    from server import atrest, db as dbm, main, profiles, security, summary
+    import datetime
+    summary.today = lambda db=None, uid=None: datetime.date.fromisoformat(END)   # the visit summary's today, as the browser's
     dbm.init()
     db = dbm.connect()
     atrest.check_key(db)
@@ -58,6 +62,7 @@ def main(want):
             ctx = browser.new_context(viewport={"width": W, "height": H}, color_scheme="dark", timezone_id="America/Chicago", locale="en-US",
                                   bypass_csp=True)   # for the waits below (they evaluate strings)
             ctx.add_init_script("try { localStorage.setItem('ht-theme', 'dark') } catch (e) {}")
+            ctx.clock.set_system_time(NOW)   # the browser's today is the demo's last day: Today, "in 3 months"...
             page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -88,10 +93,10 @@ def main(want):
                 "timeline": lambda: (home("timeline", "applyPreset('1y')"), shot("timeline")),
                 "costs": lambda: (home("costs", "applyPreset(msKey(primaryMs()))"), shot("costs")),
                 "import": lambda: (page.goto(base + "/sources.html?profile=1#upload"), page.wait_for_selector("#importer", state="visible", timeout=15000), settle(), shot("import")),
-                "settings": lambda: (page.goto(base + "/settings.html?profile=1"), page.wait_for_selector("#sec-overview .set-preview .tile", timeout=15000), settle(), shot("settings")),
+                "settings": lambda: (page.goto(base + "/sharing.html?profile=1#dashboard"), page.wait_for_selector("#sec-overview .set-preview .tile", timeout=15000), settle(), shot("settings")),   # the profile's page, Dashboard
                 "summary": lambda: (page.goto(base + "/sharing.html?profile=1#summary"), page.wait_for_selector("#build:not([hidden])", timeout=15000),
-                                    page.click("#previewBtn"), page.wait_for_selector("#preview:not([hidden]) h3", timeout=15000), settle(),
-                                    js("window.scrollTo(0, document.getElementById('preview').getBoundingClientRect().top + scrollY - 80)"), settle(300), shot("summary")),
+                                    page.wait_for_selector("#preview:not([hidden]) h3", timeout=15000), settle(),   # drawn beside the options (#288)
+                                    js("window.scrollTo(0, document.querySelector('.sum-panes').getBoundingClientRect().top + scrollY - 76)"), settle(300), shot("summary")),
             }
             for name, take in shots.items():
                 if not want or name in want:
@@ -102,6 +107,7 @@ def main(want):
                                   bypass_csp=True)   # for the waits below (they evaluate strings)
                 ph.add_init_script("try { localStorage.setItem('ht-theme', 'dark') } catch (e) {}")
                 ph.add_cookies(ctx.cookies())
+                ph.clock.set_system_time(NOW)
                 pp = ph.new_page()
                 pp.goto(base + "/")
                 pp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=30000)

@@ -24,7 +24,7 @@ hospital stays, medications, documents and what your care actually cost. Upload 
 records in, and let your phone send its readings. It runs on hardware you control, encrypts what it keeps, and talks
 to no one you haven't connected.
 
-![Overview: key lab tiles with sparklines, watch and scale summaries, problems and upcoming visits](docs/screenshots/overview.png)
+![Overview: today's medication doses, upcoming visits and key lab tiles with sparklines](docs/screenshots/overview.png)
 
 > **Not medical advice.** Sanguity shows what your records say. It does not diagnose, interpret results or
 > recommend treatment. Highlighted values are flagged against the reference ranges in your own lab reports
@@ -135,9 +135,9 @@ Switching the **profile** in the top bar switches it on every page.
 
 | Visit summary | Import | On a phone |
 |---|---|---|
-| ![Visit summary preview: results since the last visit, trends and current medications](docs/screenshots/summary.png) | ![Sources: upload a zip, a folder or files, with type records in, Health Links, portals, the phone and the import history beside it](docs/screenshots/import.png) | ![The Overview on a phone](docs/screenshots/phone.png) |
+| ![Visit summary: the visit and what to include, beside the preview of results and trends since the last visit](docs/screenshots/summary.png) | ![Sources: upload a zip, a folder or files, with the phone and watch, type records in, Health Links and the import history beside it](docs/screenshots/import.png) | ![The Overview on a phone: today's medication doses, with the tab bar at the bottom](docs/screenshots/phone.png) |
 
-![Settings: the key-lab tiles, ordered by drag, keyboard or buttons](docs/screenshots/settings.png)
+![The profile's page, Dashboard: the Overview's key-lab tiles, ordered by drag, keyboard or buttons](docs/screenshots/settings.png)
 
 ## Install (Docker)
 
