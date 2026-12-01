@@ -319,7 +319,7 @@ function journalNew() {
 }
 
 /* ---------------------------------------------------------------- the form's parts */
-const jUid = () => Math.random().toString(36).slice(2, 8);
+const jUid = () => uidNext();
 const jRow2 = (lbl, input, cls) => el("div", {class: "jfield" + (cls ? " " + cls : "")}, el("label", {for: input.id, text: lbl}), input);
 /* a 0-10 slider with its words: what: "Severity" | "Mood" | "Energy"; v: the value; aria: its accessible name if no
    <label for> names it */

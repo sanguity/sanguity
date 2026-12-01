@@ -135,7 +135,7 @@ async function mmPutBack(m) {
 function mmTakingForm(m, stop) {
   const body = drawerHead("med", stop ? `Stopped taking ${m.name}` : `Started ${m.name} again`, stop ? "Its history is kept, and its schedule ends that day" : "The time before is kept");
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
-  const uid = Math.random().toString(36).slice(2, 8), msg = el("p", {class: "hint edit-msg", role: "status"});
+  const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"});
   const last = m.spans.at(-1), min = stop ? last.from : last.to || last.from;
   const day = el("input", {type: "date", id: `mt-day-${uid}`, required: true, min, value: zToday() < min ? min : zToday()});
   const why = stop ? el("textarea", {id: `mt-why-${uid}`, rows: 3, maxlength: MM_MAX.reason}) : null;
@@ -167,7 +167,7 @@ function medEditForm(m) {
   const own = !m || !!m.own, f = m ? mmFields(m) : {start: zToday(), status: "Active"};
   const body = drawerHead("med", m ? `Edit ${m.name}` : "Add a medication", m ? (own ? "Your own entry" : "From the records: your changes are kept over them") : "Your own entry");
   if (m) drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
-  const uid = Math.random().toString(36).slice(2, 8), msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
+  const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
   const field = (k, label, input) => {
     input.id = `mm-${k}-${uid}`; input.value = f[k] || ""; inp[k] = input;
     return el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input);

@@ -352,7 +352,7 @@ const mrNum = v => (v = v.trim()) ? ((n => n && n.x > 0 ? n.x : NaN)(numberRead(
 function medReminderForm(m, r) {
   const body = drawerHead("med", r ? "Edit schedule" : "New schedule", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
-  const uid = Math.random().toString(36).slice(2, 8), id = n => `mr-${n}-${uid}`;
+  const uid = uidNext(), id = n => `mr-${n}-${uid}`;
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   const times = el("div", {class: "mr-times"});
   const field = (t, attrs) => el("input", {type: "text", inputmode: t === "amount" ? "decimal" : "text", size: t === "amount" ? 5 : 9, maxlength: t === "amount" ? 12 : 40,

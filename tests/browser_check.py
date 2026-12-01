@@ -5331,6 +5331,9 @@ def closing_1197_check(check, browser, base, cookies):
     return errs
 
 
+GONE_PIDS = set()   # profiles a check made and deleted on purpose: a page's late request for one answers 404 (#1207)
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -11578,6 +11581,7 @@ def main():
             for pid1207 in pids1207:
                 prof841.delete_profile(db, pid1207)
             db.close()
+            GONE_PIDS.update(pids1207)
             page.goto(base + "/?profile=1")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             settle(300)
@@ -36345,6 +36349,14 @@ def main():
     if os.environ.get("BROWSER_CHECK_NAMES"):   # #1029: every check's name, a line each, to compare two runs' checks
         with open(os.environ["BROWSER_CHECK_NAMES"], "w", encoding="utf-8") as f:
             f.writelines(name.replace("\n", " ") + "\n" for _, name, _ in timings)
+    # a late request (another tab in the context, the service worker) for a profile a check deleted on purpose: its 404, and
+    # the console's one line for it, aren't the app's fault
+    gone = [x for x in problems if any(re.search(rf"HTTP 404: \S+/api/profiles/{g}/", x) for g in GONE_PIDS)]
+    problems[:] = [x for x in problems if x not in gone]
+    for _ in gone:
+        hit = next((x for x in problems if "status of 404 (Not Found)" in x), None)
+        if hit:
+            problems.remove(hit)
     print()
     for x in problems:
         print("FAIL  ", x)

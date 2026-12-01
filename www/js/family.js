@@ -97,7 +97,7 @@ function famEditForm(x) {
   const body = drawerHead("", x ? `Edit ${famWho(x)}` : "Add a relative", "Family history · your own entry");
   $("#dkey").replaceChildren(icon("users"));
   if (x) drawerStill = () => (DATA.familyHistory || []).some(y => y.key === x.key);
-  const uid = Math.random().toString(36).slice(2, 8), msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
+  const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
   const field = (k, label, input, v) => {
     input.id = `fam-${k}-${uid}`; input.value = v || ""; inp[k] = input;
     return el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input);

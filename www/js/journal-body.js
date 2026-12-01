@@ -96,7 +96,7 @@ const jbSay = ids => ids.length ? ids.map(jbLabel).join(", ") : "Nowhere chosen"
 /* the picker for a form: returns {node, get()}; chosen: region ids */
 function jBodyPicker(chosen, onchange) {
   const sel = new Set(chosen || []);
-  const uid = Math.random().toString(36).slice(2, 8);
+  const uid = uidNext();
   const said = el("p", {class: "jbsaid", "aria-live": "polite"});
   const boxes = new Map();
   const sync = () => {

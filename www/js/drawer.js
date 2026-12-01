@@ -362,7 +362,7 @@ function docText(d) {
    PDF is (summary.js), and focus goes back to the button. Viewers may make it too: it only reads */
 const LABDAY_SPANS = [["6m", "6 months"], ["1y", "1 year"], ["2y", "2 years"], ["5y", "5 years"], ["all", "Everything"]];
 function labDayPdf(e) {
-  const day = isoDay(e.ts), uid = Math.random().toString(36).slice(2, 8), id = k => `ldp-${k}-${uid}`;
+  const day = isoDay(e.ts), uid = uidNext(), id = k => `ldp-${k}-${uid}`;
   const labs = DATA.labs.filter(s => !s.watch), drawn = new Map();
   // (#950: a result whose lab event was hidden by hand is on no lab day, as labDraws; its series' marks, by its index)
   for (const s of labs) s.pts.forEach((p, i) => { if (!(s.unlisted || {})[i] && isoDay(p.ts) === day) drawn.set(s.name, drawn.get(s.name) || p[4] || ""); });

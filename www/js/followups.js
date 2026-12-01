@@ -137,7 +137,7 @@ function fuForm(f, e = null) {
   const about = f ? f.about : e ? {id: e.id, title: e.title, t: isoDay(e.ts)} : null, from = about?.t || zToday();
   const body = drawerHead("visit", f ? "Change the follow-up" : "Add a follow-up", about ? `About ${about.title} · ${fmtD(dayTs(about.t || from))}` : "Your own note");
   if (f) drawerStill = () => !!fuById(f.id);
-  const uid = Math.random().toString(36).slice(2, 8), id = k => `fu-${k}-${uid}`, msg = el("p", {class: "hint edit-msg", role: "status"});
+  const uid = uidNext(), id = k => `fu-${k}-${uid}`, msg = el("p", {class: "hint edit-msg", role: "status"});
   const row = (label, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input);
   const text = el("input", {type: "text", id: id("text"), maxlength: FU_MAX, autocomplete: "off", required: true, placeholder: "Book the MRI"});
   text.value = f ? f.text : "";

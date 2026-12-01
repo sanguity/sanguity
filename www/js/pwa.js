@@ -146,7 +146,7 @@ const SgLogout = (() => {
   const ch = "BroadcastChannel" in window ? new BroadcastChannel("sg-logout") : null;
   function elsewhere(ms = 600) {
     if (!ch) return Promise.resolve([]);
-    const id = Math.random().toString(36).slice(2), names = [];
+    const id = [...crypto.getRandomValues(new Uint32Array(2))].map(n => n.toString(36)).join(""), names = [];   // (each tab's ask its own)
     const heard = ({data}) => { if (data && data.answer === id) names.push(data.name); };
     ch.addEventListener("message", heard);
     ch.postMessage({ask: id});

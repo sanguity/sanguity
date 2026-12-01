@@ -82,6 +82,10 @@ const KIND_SHAPE = {labitem: "circle", procedure: "plus", imaging: "square",
   ovulation: "ring", mucus: "cross", spotting: "drop"};   // the cycle's marks
 /* a kind's shape (#301, KIND_SHAPE) at x, y: about as much ink as a circle of radius r, whichever it is, so
    none looks bigger than another; attrs its class, fill, stroke and the rest, and data-shape names it */
+/* an id part unique on the page, for a form's labels and controls (a count, not a secret: nothing to guess) */
+let UID_N = 0;
+const uidNext = () => (++UID_N).toString(36) + "u";
+
 function shapeMark(shape, x, y, r, attrs = {}) {
   const poly = pts => "M" + pts.map(([dx, dy]) => `${(x + dx).toFixed(2)},${(y + dy).toFixed(2)}`).join("L") + "Z";
   const turn = (n, R, a0 = -90) => Array.from({length: n}, (_, i) => { const a = (a0 + i * 360 / n) * Math.PI / 180; return [R * Math.cos(a), R * Math.sin(a)]; });

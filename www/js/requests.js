@@ -140,7 +140,7 @@ function rqLinkResume() {
 function rqForm(r) {
   const body = drawerHead("letter", r ? "Change the records request" : "Records request", r ? `To ${r.to}` : "Your own log of a request for your records");
   if (r) drawerStill = () => !!rqById(r.id);
-  const uid = Math.random().toString(36).slice(2, 8), id = k => `rq-${k}-${uid}`, msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
+  const uid = uidNext(), id = k => `rq-${k}-${uid}`, msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
   const row = (k, label, input) => { input.id = id(k); inp[k] = input; return el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input); };
   const pick = (list, v) => { const s = el("select", {}, ...list.map(([k, t]) => el("option", {value: k, text: t}))); s.value = v; return s; };
   const text = (v, max) => el("input", {type: "text", maxlength: max, autocomplete: "off", value: v || ""});
