@@ -627,7 +627,7 @@ LANGUAGE_CODE = re.compile(r"^[a-z_]{3,16}$")   # a Tesseract language file's na
 
 def language_codes(v):
     """The languages text recognition reads besides English (built in, always used): Tesseract's codes, at most 8."""
-    if not isinstance(v, list) or len(v) > 8 or not all(isinstance(c, str) and LANGUAGE_CODE.match(c) and c not in ("eng", "osd") for c in v):
+    if not isinstance(v, list) or len(v) > 8 or not all(isinstance(c, str) and LANGUAGE_CODE.fullmatch(c) and c not in ("eng", "osd") for c in v):
         raise SettingError("Languages are at most 8 language files' names (like deu or chi_sim), English aside.")
     return sorted(set(v), key=v.index)
 

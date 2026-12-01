@@ -712,7 +712,7 @@ def languages():
     out = [{"code": "eng", "name": "English", "built_in": True, "size": None}]
     with contextlib.suppress(OSError):
         for f in sorted(os.listdir(LANG_DIR)):
-            m = LANG_FILE.match(f)
+            m = LANG_FILE.fullmatch(f)
             p = os.path.join(LANG_DIR, f)
             if m and m.group(1) not in ("eng", "osd") and os.path.isfile(p) and not os.path.islink(p):
                 out.append({"code": m.group(1), "name": NAMES.get(m.group(1), m.group(1)), "built_in": False, "size": os.path.getsize(p)})
@@ -721,7 +721,7 @@ def languages():
 
 def code_of(name):
     """The language code a file's name gives ("deu.traineddata": "deu"). Raises LanguageError."""
-    m = LANG_FILE.match(str(name or ""))
+    m = LANG_FILE.fullmatch(str(name or ""))
     if not m:
         raise LanguageError("A language file is named for its language's code, then .traineddata (deu.traineddata, "
                             "chi_sim.traineddata): 3 to 16 small letters or _.")
@@ -849,7 +849,7 @@ def import_language(name, data):
 
 def remove_language(code):
     """Remove an added language (and from ocr.languages, by the caller). False when there was none."""
-    if code == "eng" or not settings.LANGUAGE_CODE.match(code or ""):
+    if code == "eng" or not settings.LANGUAGE_CODE.fullmatch(code or ""):
         return False
     try:
         os.remove(os.path.join(LANG_DIR, code + ".traineddata"))

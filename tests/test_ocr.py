@@ -501,6 +501,11 @@ class Ocr(unittest.TestCase):
         self.assertEqual(r.json()["in_use"], ["eng"])
         self.assertEqual(settings.install_value("ocr.languages"), [], "taken out of the languages in use")
         self.assertEqual(self.c["ada"].put("/api/settings/install/ocr.languages", json={"value": ["eng"]}, headers=H).status_code, 400)
+        # (CodeQL #32) a whole code or none: "$" alone would let a trailing newline through to Tesseract's -l
+        with self.assertRaises(settings.SettingError):
+            settings.language_codes(["deu\n"])
+        with self.assertRaises(ocr.LanguageError):
+            ocr.code_of("deu.traineddata\n")
 
     def test_na_a_language_files_own_settings_are_cut_to_recognitions(self):
         """(#1129's review) a language file's settings (part 0) can name a file Tesseract writes: only recognition
