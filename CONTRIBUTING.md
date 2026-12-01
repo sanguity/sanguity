@@ -16,8 +16,12 @@ open-source practice. Questions are welcome as issues.
 You need Python 3.12 or later. Everything runs on the **fictional demo data**; you never need real records to
 develop.
 
+Fork the repository on GitHub (**Fork**, top right), then clone your fork and add this one as `upstream`, to stay
+current with it:
+
 ```sh
-git clone https://github.com/sanguity/sanguity.git && cd sanguity
+git clone https://github.com/<your-name>/sanguity.git && cd sanguity
+git remote add upstream https://github.com/sanguity/sanguity.git   # later: git fetch upstream && git rebase upstream/main
 pip install --require-hashes -r requirements-dev.txt && playwright install chromium   # exact, hash-checked versions
 python3 -I demo/generate.py dev-data/build --watch dev-data/watch                       # fictional demo data
 SANGUITY_DATA=dev-data SANGUITY_KEY_FILE=dev-keys/data_key SANGUITY_RECORDS=dev-data/records \
@@ -189,10 +193,13 @@ TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name i
 
 1. For anything bigger than a small fix, open or find an issue first, so the approach can be agreed before you
    write it.
-2. Work on a branch and open a pull request against `main`. Keep it to one change, say what it does and why, link
-   the issue (`Closes #123`), and include a screenshot of the demo data for a visible change.
+2. Work on a branch in your fork, push it there, and open a pull request from it against `main` of
+   `sanguity/sanguity`. Keep it to one change, say what it does and why, link the issue (`Closes #123`), and include
+   a screenshot of the demo data for a visible change. Tick **Allow edits by maintainers**, so a small fix can be
+   made on your branch rather than asked for.
 3. Update the README or the docs in the same pull request when behaviour changes.
-4. CI must pass. A maintainer reviews the code, and for a front-end change also tries it at phone width (375 px)
+4. CI must pass. For a first pull request, GitHub waits for a maintainer to approve its CI run before it starts;
+   it then runs in full (it needs no secrets). A maintainer reviews the code, and for a front-end change also tries it at phone width (375 px)
    and in dark mode. The browser check opens every page at 375 px; for a control that only shows after a click,
    check it there with `phone_fits` in `tests/browser_check.py`. Expect questions and requests for changes; they're normal.
 5. Once approved, a maintainer squash-merges it.
