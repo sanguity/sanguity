@@ -30118,7 +30118,7 @@ def main():
                   and first1259[3] == "new", first1259)
             check("…Latest left (the Timeline), the marker moved to the newest import it had; results imported since are new to the account, by when "
                   "they came (one dated 2019 too); New alone kept for the account: each lab's latest of them, no tag, how many more are outside the period",
-                  left1259["seen"] and left1259["new"] == [] and len(seen1259["new"]) == 2 and seen1259["seen"] == left1259["seen"]
+                  left1259["seen"] and left1259["new"] == [] and len(seen1259["new"]) == 2 and seen1259["seen"]["import"] == left1259["seen"]["import"]   # (its time can be a second on)
                   and shows1259["new"][:2] == ["new", ["new"]] and dict(shows1259["new"][2]) == {"Hemoglobin": None, "Ferritin": None} and shows1259["new"][3] == "Latest results"
                   and "new since you last looked on " in shows1259["new"][4] and shows1259["new"][4].endswith("A longer period shows the one lab with new results outside it."),
                   [left1259, seen1259, shows1259["new"]])
