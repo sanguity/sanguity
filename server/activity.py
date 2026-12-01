@@ -32,7 +32,9 @@ Profile events (profile_id set), readable by the profile's owners:
                 {"action"}: a spot renamed, merged into another or taken off a photo (#1139; "spot.rename", "spot.merge",
                 "spot.untag"; never its name)
   summary       {"sections", "since", "for", "pages", "questions"}: made a visit summary PDF (summary.py, #48; the
-                sections and dates only, never the questions or any result)
+                sections and dates only, never the questions or any result);
+                {"kind": "lab-day", "day", "results", "charts", "span"}: made a PDF of one day's lab results (labday.py,
+                #1258; the day, the counts and the span only, never a lab's name or a value)
   emergency     {"file": "pdf" | "png", "paper"?, "wallet"?}: made the emergency card's PDF or lock-screen image
                 (emergency.py, #1126; never what's on it)
   watch.secret  {"ended", "maker"} (actor ACCESS_ENDED): the secret its maker made went with their access (#929)

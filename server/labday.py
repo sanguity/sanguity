@@ -8,7 +8,8 @@ charted labs' results over the span, and returns a plain object; render() lays i
 results of that day (the person's day: a time with an offset in their time zone, as the drawer
 says it) from two imports are the day's once (the same result twice is one, summary._series). Values are in
 the units this person sees them in (the "units" setting, units.choose: exact conversions only), the reported value
-said beside a converted one, as the page does. The PDF is made in memory for each request: nothing is stored.
+said beside a converted one, as the page does. The PDF is made in memory for each request: nothing of it is stored, and the route logs that one was
+made (the day, the counts, the span: routes_summary.py).
 
 opts: day (YYYY-MM-DD), charts (the day's labs ticked for a chart), more (other labs added), span (SPANS' id).
 """

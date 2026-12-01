@@ -4,7 +4,7 @@ day with its value, unit, range (saying which: its report's or one from settings
 and birth date, the lab and who ordered it; a history chart for each lab ticked or added, over the span chosen, up to
 that day only; the units this person chose (converted, the reported value beside it); a day with no flagged result; a
 lab with a single result; the same day from two imports once; who may make one (owners, editors and viewers; someone
-the profile isn't shared with gets a 404; a share link can't); nothing kept (no file, no log line). The PDF's text read
+the profile isn't shared with gets a 404; a share link can't); nothing kept (no file), one log line with no lab or value. The PDF's text read
 back with pypdf, as tests/test_summary.py does. Fictional data only.
 
   python3 tests/test_lab_day_pdf.py
@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, db as dbm, labday, main, profiles as prof, records   # noqa: E402
+from server import accounts, crypto, db as dbm, labday, main, profiles as prof, records   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -258,7 +258,10 @@ class LabDayPdf(unittest.TestCase):
         logged = db.execute("SELECT COUNT(*) FROM activity").fetchone()[0]
         before = files_under(TMP)
         self.assertEqual(self.post(charts=["Hemoglobin"], more=["Vitamin D, 25-OH"]).status_code, 200)
-        self.assertEqual(db.execute("SELECT COUNT(*) FROM activity").fetchone()[0], logged, "no log line")
+        rows = db.execute("SELECT action, detail FROM activity ORDER BY id").fetchall()[logged:]
+        self.assertEqual([(k, json.loads(crypto.dec(d))) for k, d in rows],
+                         [("summary", {"kind": "lab-day", "day": DAY, "results": 7, "charts": 2, "span": "2y"})],
+                         "one log line: the day, the counts and the span, never a lab's name or a value")
         db.close()
         after = files_under(TMP)
         self.assertEqual(set(after) - set(before), set(), "no file written")

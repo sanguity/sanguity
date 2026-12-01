@@ -15,7 +15,8 @@ Everyone a profile is shared with may make one, viewers included: it's the recor
 paper, and the questions are a draft for the visit, not part of the records: each person's own (#219). Each PDF made is logged on the
 profile's activity log ("summary": the sections, dates and counts, never the questions or any result). The PDF is
 made in memory and streamed: nothing is written to disk, and it isn't cached (no-store, as every API answer). A lab
-day's PDF is the same records too (viewers make it as well), and nothing of it is kept: not even a log line.
+day's PDF is the same records too (viewers make it as well), made in memory the same way, and logged as "summary"
+with "kind": "lab-day" (the day, how many results and charts and the span: never a lab's name or a value).
 """
 from typing import List, Optional
 
@@ -113,7 +114,7 @@ def _pdf(pdf, name):
 
 
 @router.post("/api/profiles/{pid}/summary/lab-day")
-def lab_day_pdf(pid: int, body: LabDay, s=Depends(user), db=Depends(get_db)):
+def lab_day_pdf(pid: int, body: LabDay, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
     prof.sync_build(db, pid)
     name = _name(db, pid)
@@ -121,4 +122,8 @@ def lab_day_pdf(pid: int, body: LabDay, s=Depends(user), db=Depends(get_db)):
         out = labday.build(db, pid, s["id"], name, body.model_dump())
     except labday.LabDayError as e:
         raise HTTPException(400, str(e)) from None
-    return _pdf(labday.render(out), labday.filename(name, out["day"]))
+    pdf = labday.render(out)
+    with dbm.transaction(db):
+        activity.log(db, "summary", s, pid, {"kind": "lab-day", "day": out["day"], "results": len(out["results"]),
+                                             "charts": len(out["charts"]), "span": out["span"]["id"]}, _client_ip(request))
+    return _pdf(pdf, labday.filename(name, out["day"]))

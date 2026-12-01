@@ -821,7 +821,8 @@ too. With none set, every name works, as before.
   with its value and unit (in your units, the reported value beside a converted one), the range it's judged against
   (its report's, or one from settings, saying so) and its flag in words; and a chart per lab, its band stepping with
   each result's range, the day a dashed line, flagged results marked by shape as well as colour. Viewers can make it
-  too; it's made on request and nothing of it is kept.
+  too; it's made on request and nothing of it is kept, though the profile's activity log says who made one, for
+  which day (never a lab's name or a value).
 - **Delete profile:** an owner can delete a profile and everything in it under **Profile → Rename or delete**, after
   typing its name, the watch receiver's copy of its phone data included; the original exports and older backups are
   left alone.
