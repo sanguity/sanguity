@@ -186,11 +186,12 @@ def _tesseract(image, folder, codes, deadline, dpi=None, page=None):
 
 # ---------------------------------------------------------------- a picture's size, from its own header
 
-# A PNM header: P1-P6, its width and height apart by whitespace or #comments, each to the end of its line. Each step
-# starts with a different character (whitespace, #, a digit) and a comment stops at its line's end, so the pattern
+# A PNM header: P1-P6, its width and height apart by whitespace or #comments, each running to its newline ("\n" only,
+# as Leptonica reads it: ending one at "\r" too let "#x\r5 5 \n40000 40000" measure as 5x5 and pass MAX_PIXELS while
+# Tesseract decoded 40000x40000). Each step starts with a different character (whitespace, #, a digit), so the pattern
 # runs in linear time: "#[^\n]*\s+" let a comment end at any whitespace in it, which backtracked exponentially on a
 # file of " #" repeated (a document's content is anyone's: an upload, a connected source's server).
-_PNM = re.compile(rb"P[1-6]\s(?:\s|#[^\r\n]*[\r\n])*(\d{1,9})\s(?:\s|#[^\r\n]*[\r\n])*(\d{1,9})\s")
+_PNM = re.compile(rb"P[1-6]\s(?:\s|#[^\n]*\n)*(\d{1,9})\s(?:\s|#[^\n]*\n)*(\d{1,9})\s")
 
 
 def dimensions(data):

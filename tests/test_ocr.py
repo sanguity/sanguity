@@ -418,8 +418,10 @@ class Ocr(unittest.TestCase):
         """(CodeQL py/redos) a document's content is anyone's (an upload's file, a connected source's server): a "png"
         that is P1 and " #" repeated backtracked exponentially in the PNM header's pattern, in the server's own process
         (the reading pass's thread, holding the interpreter), so it's measured in a child given 20 s"""
-        self.assertEqual([ocr.dimensions(d) for d in (b"P1\n# made by a scanner\n#\n520 60\n", b"P2 # 12 34\n5 #x 1\r6\n",
+        self.assertEqual([ocr.dimensions(d) for d in (b"P1\n# made by a scanner\n#\n520 60\n", b"P2 # 12 34\n5 #x 1\n6\n",
                                                       b"P3\t7\r\n9 ", b"P1#c\n1 2\n")], [[(520, 60)], [(5, 6)], [(7, 9)], None])
+        # a comment runs to its newline, as Leptonica reads it: not to a "\r", which measured this as 5x5
+        self.assertEqual(ocr.dimensions(b"P4 #x\r5 5 \n30000 30000\n"), [(30000, 30000)])
         code = ("import sys; sys.path.insert(0, sys.argv[1]); from server import ocr\n"
                 "for d in (b'P1' + b' #' * 300, b'P1 1' + b' #' * 300): assert ocr.dimensions(d) is None")
         try:
