@@ -763,6 +763,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 .lt-v{display:block}
 .lt-v>.st{margin-left:var(--sp-2)}
 .lt-list+.lab-panel{margin-top:var(--sp-4)}
+.lt-show{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-2)}   /* Show (#1259) */
 #labsLatest .lab-find{flex-wrap:wrap}#labsLatest .lab-find input{flex-basis:12em}   /* its count under the box where both don't fit (#994) */
 @media (min-width:701px){.lt-row{grid-template-columns:1fr 1fr 2fr 1fr}.lt-row>.v{text-align:left}}
 @media (max-width:900px){.ov-cols{grid-template-columns:minmax(0,1fr)}}

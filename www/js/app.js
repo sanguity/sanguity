@@ -306,6 +306,7 @@ async function settingsLoad() {
 async function recordsDraw(data) {
   applyTabs(CFG.tabs);
   applyTheme(CFG.theme, CFG.inRange);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108)
+  const seen = ltSeenLoad();   // what's new to this account on Latest (latest.js, #1259), alongside the rest
   // optional: watch data from the Health Connect receiver
   try {
     const w = await api(`profiles/${PROFILE.id}/watch`);
@@ -315,6 +316,7 @@ async function recordsDraw(data) {
   storeRecords(data);   // the records, the watch's joined to them, ready to draw (store.js, #271)
   if (RANGES_USED) for (const n of document.querySelectorAll(".range-note")) n.textContent += RANGE_NOTE_SETTINGS;
   await cycleLoad();   // cycle tracking, only when turned on and for owners and editors (cycle.js, #183)
+  await seen;
   storeSpan();
   // when the records were built from their imports, and the watch's last sync: not the build's own name (a file's,
   // the owner's report), but the demo's, which says it's made up (#1101); a profile of imports alone has no build to

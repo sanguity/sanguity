@@ -29932,10 +29932,16 @@ def main():
                   "UTC−11, dmy and ymd)", not bad995, bad995)
             check("…one taken a year or more ago dimmed and said “last taken 2 years ago”, its words still 4.5:1 in light and dark; axe-core finds nothing",
                   len(dim995) == 8 and all(v >= 4.5 for v in dim995.values()) and not seen995, [dim995, seen995])
-            # ---- #996: results added since this browser last showed Latest for the profile are marked New ("New · today",
-            # when they came) and counted in its heading until the page is loaded again; another profile keeps its own;
-            # with storage blocked nothing is marked and nothing breaks. Two profiles of a draw each, Latest shown on each,
-            # then results imported into the first: a newer Hemoglobin and Ferritin, a lab it hadn't
+            # ---- #1259 (in place of #996's and #1027's marks for this browser): Show, the account's own choice of Everything,
+            # New since I last looked and The latest draw day, kept as a user setting; what's new is the server's, per
+            # account and profile (latest_seen.py), by when results arrived, seen once Latest is left. A profile of one draw,
+            # looked at first (nothing new, New alone says it's the first look), the choice moved by the arrow keys and kept;
+            # Latest left (the Timeline), then results imported: one draw yesterday (Hemoglobin, low, and Ferritin) and an
+            # old result (Vitamin D in 2019, outside the period). Each choice with them: its rows, the New tag (a bordered
+            # pill, its words said), the heading's count, its line, the day's drawer from the latest draw day; axe-core in
+            # light and dark at 1400 px, every word in its card at 320 px with 200% text, forced colours; then the page left
+            # by loading another (pagehide): the marker moved, nothing new, and New alone says so, with the day and a way
+            # back to everything that takes focus to its choice
             uid996 = js("fetch('api/me').then(r => r.json()).then(m => m.user.id)")
             draw996 = lambda days, labs: {"built": "2026-11-15", "source": "fictional", "events": [{"id": 1, "t": (now995 - td995(days=days)).strftime("%Y-%m-%dT08:00:00"), "k": "lab", "title": "Lab results"}],
                                           "details": {}, "costs": [], "upcoming": [], "labs": [{"name": n, "unit": u, "panel": "", "n": 1, "txt": [],
@@ -29946,55 +29952,124 @@ def main():
                 with dbm994.transaction(db):
                     rec994.store(db, pid, data, "upload")
                 db.close()
+            db = dbm994.connect()
+            pid1259 = prof994.create_profile(db, "Latest's Show (fictional)", owner_id=uid996)
+            db.close()
+            store996(pid1259, draw996(20, [("Hemoglobin", "g/dL", 13.9, 13.5, 17.5), ("WBC", "K/uL", 6.1, 4.0, 11.0)]))
+            c1259 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+            c1259.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
+            p1259, err1259 = c1259.new_page(), []
+            p1259.on("pageerror", lambda e: err1259.append(str(e)))
+            SHOW1259 = """() => [ltShow(), [...document.querySelectorAll('#ltShow input')].filter(i => i.checked).map(i => i.value),
+              [...document.querySelectorAll('#ltRows .lt-row')].map(a => [a.dataset.lab, a.querySelector('.n .badge')?.textContent || null]),
+              document.querySelector('#ltHd h2').textContent, document.getElementById('ltSays').textContent, document.activeElement.id || document.activeElement.value || document.activeElement.tagName]"""
+            SEEN1259 = f"fetch('api/profiles/{pid1259}/latest/seen').then(r => r.json())"
 
-            def latest996(pg, pid, again=False):
-                if again:   # (the same address again is only a move within the page)
-                    pg.reload()
-                else:
-                    pg.goto(base + f"/?profile={pid}#labs-latest")
-                pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && state.labsView === 'latest'", timeout=20000)
-                pg.wait_for_timeout(300)
-                return pg.evaluate("""[Object.fromEntries([...document.querySelectorAll('#ltRows .lt-row')].map(a => [a.dataset.lab, a.querySelector('.n .badge')?.textContent || null])),
-                  document.querySelector('#ltHd h2').textContent, (() => { try { return JSON.parse(localStorage.getItem('ht-latest:' + PROFILE.id) || 'null'); } catch (e) { return 'blocked'; } })()]""")   # (its count in the heading, #1027)
+            def open1259():
+                p1259.goto(base + f"/?profile={pid1259}#labs-latest")
+                p1259.reload()   # (from another of its addresses the same page: loaded again)
+                p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1259} && state.labsView === 'latest'", timeout=20000)
+                p1259.wait_for_timeout(400)
+            open1259()
+            first1259 = [p1259.evaluate(SHOW1259), p1259.evaluate(SEEN1259)]
+            p1259.focus("#ltShow input[value=all]")
+            p1259.keyboard.press("ArrowRight")
+            p1259.wait_for_timeout(400)
+            first1259 += [p1259.evaluate(SHOW1259), p1259.evaluate("fetch('api/settings/user').then(r => r.json()).then(u => u['latest.show'])")]
+            with p1259.expect_response(lambda r: r.url.endswith(f"/api/profiles/{pid1259}/latest/seen") and r.request.method == "PUT"):
+                p1259.evaluate("pickTab('timeline')")
+            left1259 = p1259.evaluate(SEEN1259)
+            store996(pid1259, draw996(1, [("Hemoglobin", "g/dL", 12.1, 13.5, 17.5), ("Ferritin", "ng/mL", 90, 20, 200)]))
+            old1259 = draw996(1, [("Vitamin D (fictional)", "ng/mL", 31, 30, 100)])
+            old1259["events"][0]["t"] = old1259["labs"][0]["pts"][0][0] = "2019-03-04T08:00:00"
+            store996(pid1259, old1259)
+            open1259()
+            seen1259 = p1259.evaluate(SEEN1259)
+            shows1259 = {"new": p1259.evaluate(SHOW1259)}   # (remembered: the account's choice)
+            for v1259 in ("all", "day"):
+                p1259.click(f"#ltShow input[value={v1259}]", force=True)
+                p1259.wait_for_timeout(400)
+                shows1259[v1259] = p1259.evaluate(SHOW1259)
+            p1259.click("#ltShow input[value=all]", force=True)
+            p1259.evaluate("applyPreset('all')")
+            p1259.wait_for_timeout(300)
+            tag1259 = p1259.evaluate("""() => { const b = document.querySelector('#ltRows .lt-row[data-lab="Vitamin D (fictional)"] .n .badge'), c = b && getComputedStyle(b);
+              return b && [b.textContent, b.closest('a').textContent.includes('New since you last looked'), c.borderStyle !== 'none' && parseFloat(c.borderWidth) >= 1, c.fontWeight >= 600]; }""")
+            p1259.evaluate("applyPreset('2y')")
+            p1259.click("#ltShow input[value=day]", force=True)
+            p1259.wait_for_timeout(300)
+            p1259.click("#ltSays button")
+            p1259.wait_for_timeout(600)
+            drawer1259 = p1259.evaluate("[drawer.classList.contains('open'), EV.find(e => e.id === state.selEv)?.k, isoDay(EV.find(e => e.id === state.selEv).ts) === isoDay(SERIES.find(s => s.name === 'Ferritin').pts[0].ts)]")
+            p1259.evaluate("closeDrawer()")
+            look1259 = []
+            for v1259 in ("all", "new", "day"):
+                p1259.click(f"#ltShow input[value={v1259}]", force=True)
+                for theme1259 in ("light", "dark"):
+                    p1259.set_viewport_size({"width": 1400, "height": 900})
+                    p1259.evaluate("t => { document.documentElement.dataset.theme = t; }", theme1259)
+                    p1259.evaluate("document.getElementById('labsLatest').scrollIntoView()")
+                    p1259.wait_for_timeout(300)
+                    look1259 += axe_check(p1259, f"Latest, {v1259}, {theme1259}")[0]
+                    p1259.set_viewport_size({"width": 320, "height": 800})
+                    p1259.evaluate(ADOPT_CSS_JS, BIG_TEXT_CSS)
+                    p1259.evaluate("renderLabs()")
+                    p1259.wait_for_timeout(400)
+                    in1259 = p1259.evaluate(TEXT_IN849_JS, ["#labsLatest .lt-show, #ltSays, #ltRows .lt-row > *", "#labsLatest"])
+                    look1259 += [f"{v1259}, {theme1259}, 320 px, 200% text: {x}" for x in in1259["past"]] + phone_fits(p1259, f"Latest, {v1259}, 320 px, 200% text ({theme1259})")
+                    p1259.evaluate(ADOPT_CSS_JS, "")
+                p1259.set_viewport_size({"width": 1400, "height": 900})
+                p1259.emulate_media(forced_colors="active")
+                p1259.focus(f"#ltShow input[value={v1259}]")
+                p1259.keyboard.press("Tab")
+                p1259.keyboard.press("Shift+Tab")   # (back to it by the keyboard: its focus ring shown)
+                p1259.wait_for_timeout(200)
+                fc1259 = p1259.evaluate("""() => { const l = document.activeElement.closest('label'), c = getComputedStyle(l), o = getComputedStyle(l.parentNode.querySelector('label:not(:has(input:checked))'));
+                  return [c.outlineStyle !== 'none', c.backgroundColor !== o.backgroundColor]; }""")
+                look1259 += [] if fc1259 == [True, True] else [f"{v1259}, forced colours: the choice's focus or its pick not drawn {fc1259}"]
+                p1259.emulate_media(forced_colors="none")
+            p1259.evaluate("delete document.documentElement.dataset.theme")
+            p1259.click("#ltShow input[value=new]", force=True)
+            p1259.goto(base + f"/sources.html?profile={pid1259}")   # the page closed: pagehide, sent with keepalive
+            p1259.wait_for_timeout(800)
+            gone1259 = p1259.evaluate(SEEN1259)
+            open1259()
+            gone1259 = [gone1259, p1259.evaluate(SHOW1259)]
+            p1259.click("#ltSays button")
+            p1259.wait_for_timeout(400)
+            gone1259.append(p1259.evaluate(SHOW1259))
+            p1259.evaluate("fetch('api/settings/user/latest.show', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: 'all'})})")
+            c1259.close()
             db = dbm994.connect()
-            p996, q996 = (prof994.create_profile(db, n, owner_id=uid996) for n in ("Latest's New (fictional)", "Latest's New, another (fictional)"))
+            prof994.delete_profile(db, pid1259)
             db.close()
-            for pid996 in (p996, q996):
-                store996(pid996, draw996(20, [("Hemoglobin", "g/dL", 13.9, 13.5, 17.5), ("WBC", "K/uL", 6.1, 4.0, 11.0)]))
-            first996 = [latest996(page, p996), latest996(page, q996)]
-            store996(p996, draw996(1, [("Hemoglobin", "g/dL", 14.4, 13.5, 17.5), ("Ferritin", "ng/mL", 90, 20, 200)]))
-            marked996 = latest996(page, p996)
-            again996 = latest996(page, p996, again=True)
-            other996 = latest996(page, q996)
-            bctx996 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
-            bctx996.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
-            bctx996.add_init_script("Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('The operation is insecure.', 'SecurityError'); }, configurable: true})")
-            bp996, err996 = bctx996.new_page(), []
-            bp996.on("pageerror", lambda e: err996.append(str(e)))
-            blocked996 = [latest996(bp996, p996)]
-            store996(p996, draw996(0, [("WBC", "K/uL", 6.6, 4.0, 11.0)]))
-            blocked996.append(latest996(bp996, p996, again=True))
-            bctx996.close()
-            page.goto(base + "/?profile=1#labs-latest")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
-            db = dbm994.connect()
-            for pid996 in (p996, q996):
-                prof994.delete_profile(db, pid996)
-            db.close()
-            new996 = lambda b: bool(b) and b.startswith("New") and b.endswith("today")
-            check("Latest's New (#996): results imported since this browser last showed Latest for the profile are marked “New · today” and counted in its "
-                  "heading (“Latest results · 2 new”, #1027); loaded again once their rows were in view, none is; nothing on a first look",
-                  [f[0] for f in first996] == [{"Hemoglobin": None, "WBC": None}] * 2 and [f[1] for f in first996] == ["Latest results"] * 2
-                  and set(marked996[0]) == {"Hemoglobin", "WBC", "Ferritin"} and new996(marked996[0]["Hemoglobin"]) and new996(marked996[0]["Ferritin"]) and marked996[0]["WBC"] is None
-                  and marked996[1] == "Latest results · 2 new" and again996[0] == {"Hemoglobin": None, "WBC": None, "Ferritin": None} and again996[1] == "Latest results",
-                  [first996, marked996, again996])
-            check("…kept per profile in this browser, the newest import at its first look and the new results shown since, nothing more (every one "
-                  "shown, the newest import then); another profile's its own, with nothing new; with storage blocked nothing is marked, a new import too, "
-                  "and nothing breaks",
-                  first996[0][2] and set(first996[0][2]) == {"seen", "shown"} and again996[2] == {"seen": again996[2]["seen"], "shown": []} and again996[2]["seen"] > first996[0][2]["seen"]
-                  and other996[0] == {"Hemoglobin": None, "WBC": None} and other996[2] == first996[1][2] != again996[2]
-                  and [b[0] for b in blocked996] == [{"Hemoglobin": None, "WBC": None, "Ferritin": None}] * 2 and [b[1:] for b in blocked996] == [["Latest results", "blocked"]] * 2 and not err996,
-                  [first996, again996, other996, blocked996, err996])
+            today1259, NEW1259 = js("fmtD(Date.now())"), "New since you last looked"   # (a tag's words: “New”, then said)
+            check("Latest's Show (#1259): a first look, Everything, nothing marked and nothing new (no marker yet); the arrow key picks New since I last "
+                  "looked, focus on it, saved for the account (latest.show), and it says it's the first look with a way to show everything",
+                  first1259[0][:3] == ["all", ["all"], [["Hemoglobin", None], ["WBC", None]]] and first1259[1] == {"seen": None, "new": []}
+                  and first1259[2][:3] == ["new", ["new"], []] and first1259[2][4].startswith("This is your first look at Latest for this profile") and first1259[2][5] == "new"
+                  and first1259[3] == "new", first1259)
+            check("…Latest left (the Timeline), the marker moved to the newest import it had; results imported since are new to the account, by when "
+                  "they came (one dated 2019 too); New alone kept for the account: each lab's latest of them, no tag, how many more are outside the period",
+                  left1259["seen"] and left1259["new"] == [] and len(seen1259["new"]) == 2 and seen1259["seen"] == left1259["seen"]
+                  and shows1259["new"][:2] == ["new", ["new"]] and dict(shows1259["new"][2]) == {"Hemoglobin": None, "Ferritin": None} and shows1259["new"][3] == "Latest results"
+                  and "new since you last looked on " in shows1259["new"][4] and shows1259["new"][4].endswith("A longer period shows the one lab with new results outside it."),
+                  [left1259, seen1259, shows1259["new"]])
+            check("…Everything tags the new results “New” (a bordered pill in bold, said “New since you last looked”), counted in the heading, one from "
+                  "2019 with All; The latest draw day lists yesterday's labs, tagged, said with its date and a link that opens that day's drawer",
+                  dict(shows1259["all"][2]) == {"Hemoglobin": NEW1259, "WBC": None, "Ferritin": NEW1259} and shows1259["all"][3] == "Latest results · 2 new" and shows1259["all"][5] == "all"
+                  and tag1259 == [NEW1259, True, True, True]
+                  and dict(shows1259["day"][2]) == {"Hemoglobin": NEW1259, "Ferritin": NEW1259}
+                  and shows1259["day"][4].startswith("Results drawn on ") and shows1259["day"][4].endswith("Open that day's results") and drawer1259 == [True, "lab", True],
+                  [shows1259, tag1259, drawer1259])
+            check("…each choice: axe-core finds nothing in light and dark at 1400 px; at 320 px with 200% text every word in its card and nothing past the "
+                  "phone's width; in forced colours the focused choice outlined and the picked one highlighted", not look1259, look1259[:8])
+            check("…the page closed (another loaded): the marker moved, nothing new; New since I last looked says so with the day, today, and Show "
+                  "everything picks Everything, focus on it, no tag; no script error",
+                  gone1259[0]["new"] == [] and gone1259[0]["seen"]["import"] > left1259["seen"]["import"]
+                  and gone1259[1][:3] == ["new", ["new"], []] and gone1259[1][4] == f"Nothing new since you last looked on {today1259}. Show everything"
+                  and gone1259[2][:2] == ["all", ["all"]] and all(r[1] is None for r in gone1259[2][2]) and gone1259[2][5] == "all" and not err1259,
+                  [gone1259, err1259])
             # ---- #997, #1160: Labs opens on Latest, its first view. In a browser that's shown nothing yet, Labs' own address
             # (another page's tab bar links to it, ./#labs) opens Latest at 360, 412, 900 and 1400 px, Latest first in the
             # view switch, and each view's own address (#labs-chart, #labs-heatmap, #labs-compare) that view; on a phone
@@ -30064,71 +30139,10 @@ def main():
             check("…a view picked is where it opens from then on, on a reload and from another page's tab bar (Heatmap, Latest, Chart), for that profile "
                   "only: another opens on Latest still", picked997 == {v: [["labs", v, "#labs-" + v, True]] * 2 for v in ("heatmap", "latest", "chart")}
                   and other997 == ["labs", "latest", "#labs-latest", True], [picked997, other997])
-            # ---- #1027 (#1020's closing check). A result is New until Latest has shown it, its row drawn in view, the count in
-            # the heading (Latest took the newest import as shown whatever it drew: a result outside the period, hidden by
-            # Flagged only or below the fold was never marked). A profile of twelve labs drawn 20 days back, Latest's first
-            # look at 1400×500 with the period 30 days and Flagged only, then an import of ALT again (High, the first row), of
-            # Zinc, a lab with no panel (Other, the last row) and of Uric Acid 100 days back: ALT marked, "· 1 new" in the
-            # heading, and not once loaded again; Flagged only off, Zinc marked below the fold, and still once loaded again,
-            # then not once it's been scrolled into view; All, Uric Acid marked
-            NEW1027 = """[document.querySelector('#ltHd h2').textContent, [...document.querySelectorAll('#ltRows .lt-row')].filter(a => a.querySelector('.n .badge')).map(a => a.dataset.lab)]"""
-            labs1027 = [("Albumin", "g/dL", 4.1, 3.5, 5.2), ("ALT", "U/L", 30, 7, 56), ("AST", "U/L", 22, 10, 40), ("Calcium", "mg/dL", 9.4, 8.5, 10.5),
-                        ("Creatinine", "mg/dL", 0.9, 0.7, 1.3), ("Glucose", "mg/dL", 92, 70, 99), ("Hemoglobin", "g/dL", 14.1, 13.5, 17.5), ("Magnesium", "mg/dL", 2.0, 1.7, 2.2),
-                        ("Platelet Count", "K/uL", 250, 150, 400), ("Potassium", "mmol/L", 4.2, 3.5, 5.1), ("Sodium", "mmol/L", 140, 135, 145), ("WBC", "K/uL", 6.2, 4.0, 11.0)]
+            # ---- #1027 (#1020's closing check): Back's row kept with its own entry, and its words (its New marks: #1259's, above)
             db = dbm994.connect()
-            n1027 = prof994.create_profile(db, "Latest's New shown (fictional)", owner_id=uid996)
             w1027 = prof994.create_profile(db, "Latest's words (fictional)", owner_id=uid996)
             db.close()
-            store996(n1027, draw996(20, labs1027))
-            c1027 = browser.new_context(viewport={"width": 1400, "height": 500}, bypass_csp=True)
-            c1027.add_cookies(cookies997)
-            p1027 = c1027.new_page()
-
-            def latest1027(again=False):
-                if again:
-                    p1027.reload()
-                else:
-                    p1027.goto(base + f"/?profile={n1027}#labs-latest")
-                p1027.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {n1027}", timeout=20000)
-                p1027.wait_for_timeout(500)
-                return p1027.evaluate(NEW1027)
-            latest1027()
-            p1027.evaluate("() => { applyPreset('30d'); ltF.flagged = true; ltKeep({flagged: true}); renderLatest(); }")
-            p1027.wait_for_timeout(300)
-            first1027 = p1027.evaluate(NEW1027)
-            b1027 = draw996(1, [("ALT", "U/L", 75, 7, 56), ("Zinc (fictional)", "ug/dL", 90, 60, 120)])
-            b1027["labs"][0]["pts"][0][4] = "H"
-            b1027["events"].append({"id": 2, "t": (now995 - td995(days=100)).strftime("%Y-%m-%dT08:00:00"), "k": "lab", "title": "Lab results"})
-            b1027["labs"].append({"name": "Uric Acid", "unit": "mg/dL", "panel": "", "n": 1, "txt": [], "pts": [[b1027["events"][1]["t"], 5.1, 3.5, 7.2, "", "5.1"]]})
-            store996(n1027, b1027)
-            flagged1027 = [latest1027(again=True)]
-            flagged1027.append(latest1027(again=True))
-            p1027.click("#ltFlag")
-            p1027.wait_for_timeout(500)
-            below1027 = [p1027.evaluate(NEW1027), p1027.evaluate("""(a => a.getBoundingClientRect().top > innerHeight)(document.querySelector('#ltRows .lt-row[data-lab="Zinc (fictional)"]'))""")]
-            # #1070: what sign-out leaves (forgetPicks, its sg:logout) holds no result's time or value, nor anything made from them:
-            # ALT's, shown, kept by its place, its import's id and which of that import's results it is (it was "import|time|value",
-            # and a hash of that could be guessed back); Zinc still marked once loaded again, below
-            kept1070 = p1027.evaluate("""() => { forgetPicks(); const p = SERIES.find(s => s.name === 'ALT').pts.at(-1), k = JSON.parse(localStorage.getItem(LT_KEY()));
-                const all = [localStorage, sessionStorage].flatMap(s => Object.keys(s).map(x => x + '=' + s.getItem(x))).join('\\n');
-                return [k.shown.length > 0, k.shown.every(x => /^\\d+\\.\\d+$/.test(x)), k.shown.includes(ltKey(p)) && ltKey(p).startsWith(p.imp + '.'),
-                  all.includes('|' + p[0] + '|'), all.includes(String(p[0]))]; }""")
-            check("…what sign-out leaves of Latest's New holds no result's time or value, nor a hash of them: each shown result kept as its "
-                  "import's id and its place among that import's results (#1070)", kept1070 == [True, True, True, False, False], kept1070)
-            below1027.append(latest1027(again=True))
-            p1027.evaluate("""document.querySelector('#ltRows .lt-row[data-lab="Zinc (fictional)"]').scrollIntoView({block: 'center'})""")
-            p1027.wait_for_timeout(500)
-            below1027.append(latest1027(again=True))
-            p1027.evaluate("() => { applyPreset('all'); renderLatest(); }")
-            p1027.wait_for_timeout(300)
-            all1027 = p1027.evaluate(NEW1027)
-            check("Latest's New marks a result till its row has been drawn in view (#1027), the count in the heading: one imported after the first look, "
-                  "on its row in view with Flagged only, marked (“Latest results · 1 new”) and not once loaded again; one Flagged only hid, then below "
-                  "the fold, marked, and still once loaded again, not once scrolled into view; one outside the period, marked once All shows it",
-                  first1027 == ["Latest results", []] and flagged1027 == [["Latest results · 1 new", ["ALT"]], ["Latest results", []]]
-                  and below1027 == [["Latest results · 1 new", ["Zinc (fictional)"]], True, ["Latest results · 1 new", ["Zinc (fictional)"]], ["Latest results", []]]
-                  and all1027 == ["Latest results · 1 new", ["Uric Acid"]], [first1027, flagged1027, below1027, all1027])
-            c1027.close()
             # …Back's row kept with its own entry of the history, not for the page: a row opened, then Latest picked again
             # and the Timeline, Back to Latest leaves focus and the scroll as they were (it went to the row, 0 → 2368 px);
             # and a row opened, Back focuses it, Forward its chart, Back the row again (the chart had none, the row neither)
@@ -30183,8 +30197,7 @@ def main():
             words1027.append(p1027.evaluate("[document.getElementById('ltSays').textContent, document.getElementById('ltRows').textContent, `No lab has a result ${ltPeriod()}. A longer period shows the one lab.`]"))
             c1027.close()
             db = dbm994.connect()
-            for pid1027 in (n1027, w1027):
-                prof994.delete_profile(db, pid1027)
+            prof994.delete_profile(db, w1027)
             db.close()
             check("…its words say each thing once: two results at one time with no range, “no range on their reports” once; with none in the period, one "
                   "line saying so and how a longer one shows them, nothing more",

@@ -171,6 +171,8 @@ ROUTES = {
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/followups"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1138)
     ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),
+    # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
+    ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/requests"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/requests"): (USER, "editor"),   # (#1133)
     ("PUT", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"),
     ("PUT", "/api/profiles/{pid}/requests/{rid}/import"): (USER, "editor"),
@@ -352,7 +354,8 @@ class Reach(unittest.TestCase):
         U = {"olive": ok, "eddie": ok, "vera": ok, "stan": ok, "ada": ok, None: (401,)}
         table = [
             (V, [p + "/data", p + "/details?ids=1", p + "/watch", p + "/members", p + "/imports", p + "/settings", p + "/settings/sections",
-                p + "/connections", p + "/connections/warnings", p + "/calendar", p + "/journal", p + "/summary", p + "/person"]),
+                p + "/connections", p + "/connections/warnings", p + "/calendar", p + "/journal", p + "/summary", p + "/person",
+                p + "/latest/seen"]),
             (E, [p + "/export", p + "/jobs", p + "/edits", p + "/watch/receiver", p + "/cycle", p + "/condition-presets"]),
             (O, [p + "/activity", p + "/links"]),
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
@@ -486,6 +489,7 @@ PLAIN = {
 PLAIN_SETTINGS = {"sync.attachAuto", "sync.attachMaxMB", "sync.attachTypes", "sync.attachBudgetMB", "sync.staleDays", "tabs",
                   "activity.days",   # (#1002) a variable's, plain as every one is (#999)
                   "theme", "inRange", "guide", "dates.timeZone", "dates.format", "units",
+                  "latest.show",   # (#1259) what Labs → Latest shows: everything, what's new, or the latest draw day
                   "host.publicOrigins",   # General → Host (#1000): addresses the app gives out anyway, never health information
                   "phone.uploadUrl",   # General → Phone receiver (#1003): the same
                   "notify.url",   # General → Notifications (#1130): the install's own server's address (its token is apart, sealed)

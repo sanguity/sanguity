@@ -5,7 +5,8 @@
    chart: activating it charts the lab on Labs, focus on its chart, and Back returns to the row. It follows the period:
    a lab with no result in it isn't listed, and how many aren't is said. Grouped by panel, with a name filter and
    Flagged only (#994); each result's change since the one before and how long ago it was taken (#995); the results
-   added since this browser last showed it marked New (#996). Plain script; all files share one scope. */
+   new to this account since it last left Latest marked New, or shown alone, or the latest draw day's (#1259). Plain
+   script; all files share one scope. */
 "use strict";
 /* the period in the view's line: "in the last 2 years", "since diagnosis (…)", "on file" for All */
 function ltPeriod() {
@@ -33,61 +34,54 @@ function ltChange(pts, last) {
     : labChgWords(prev, q));
   return {words: each.join("; "), said: `since ${fmtD(prev.ts)}`, prev};
 }
-/* ---- New (#996): a lab's latest result added since this browser's first look at Latest for this profile (an upload,
-   a sync, typed in: from an import newer than the newest then, seen; imports' ids only grow, server/db.py) that Latest
-   hasn't shown since, its row drawn in view (#1027: what Latest last drew was taken as shown, a result outside the
-   period, hidden by Flagged only or below the fold, or Latest only passed through on the way to a chart, never
-   marked). Marked "New · today" (when its import came), counted in the heading. What's shown is kept with the filters
-   (ltKeep's seen and shown, each result by ltKey) and read once a page, so a result stays marked while the page is
-   open and not once it's loaded again after its row was in view; once every lab's latest since seen has been shown,
-   seen moves on and the list starts again. Nothing is marked on a first look or with storage blocked. Never sent
-   anywhere. Each result kept by its place, not what it says (#1070: kept as its import, time and value, values and
-   times were left in the browser after sign-out; a hash of them could be guessed back): its import's id and which of
-   that import's lab results it is, in the order the records list them (DATA.labs, a copy left out by same.js counted
-   too), "12.3". One kept as written before is found among the results and kept by its place as it's read */
-let ltBase;   // {seen, shown: Set} as this page found them: undefined till Latest is drawn, null on a first look (or blocked)
-let ltPlaces = null;   // {labs: the DATA.labs they're of, at: point -> "imp.n", was: "imp|time|value" -> "imp.n"}
-const ltPlace = () => {
-  if (ltPlaces?.labs === DATA.labs) return ltPlaces;
-  const at = new Map(), was = new Map(), n = new Map();
-  for (const s of DATA.labs) if (!s.watch) for (const p of s.pts) {
-    const k = n.get(s.imp) || 0; n.set(s.imp, k + 1);
-    at.set(p, `${s.imp}.${k}`); was.set(`${s.imp}|${p[0]}|${p[1]}`, `${s.imp}.${k}`);
-  }
-  return ltPlaces = {labs: DATA.labs, at, was};
+/* ---- New (#1259; #996 marked them for this browser alone): the results that arrived on this profile since this
+   account last left Latest, by when they came (an upload, a sync, typed in by someone else: an old result loaded today
+   is new), not what it typed in itself, as the server keeps it for each account and profile (server/latest_seen.py;
+   GET the imports that brought them, read with the records: app.js recordsDraw). Seen once Latest is left, not as it
+   opens, so they stay new while they're read: another view or tab, another profile (the page loads again) or the page
+   closed (pagehide, sent with keepalive), up to the newest import the page has (PUT). Nothing is new before the first
+   look; with the server out of reach (offline), nothing is marked. Marked "New" in Everything and the latest draw day */
+let ltSeen = null;   // {seen: {import, at} | null, new: Set of import ids}; null till read, or not read
+let ltLooked = false;   // Latest shown since the page loaded, or since it was last left
+async function ltSeenLoad() {
+  ltSeen = null;
+  try { const r = await api(`profiles/${PROFILE.id}/latest/seen`); if (r.ok) { const j = await r.json(); ltSeen = {seen: j.seen, new: new Set(j.new)}; } } catch (e) {}
+}
+const ltIsNew = p => !!ltSeen?.new.has(p.imp);
+const ltNewest = () => Math.max(0, ...Object.keys(DATA?.imports || {}).map(Number).filter(Number.isInteger));
+const ltShowing = () => state.tab === "labs" && !$("#view-labs").hidden && !$("#labsLatest").hidden;
+function ltLeave(closing) {
+  if (!ltLooked || !PROFILE) return;
+  ltLooked = false;
+  const upto = ltNewest();
+  if (ltSeen) ltSeen = {seen: {import: Math.max(upto, ltSeen.seen?.import || 0), at: Date.now() / 1000}, new: new Set([...ltSeen.new].filter(i => i > upto))};
+  api(`profiles/${PROFILE.id}/latest/seen`, {method: "PUT", body: JSON.stringify({import: upto}), keepalive: true, headers: {"X-Sanguity-Background": "1"}})
+    .then(r => r.ok && !closing ? r.json() : null).then(j => { if (j && !ltLooked) ltSeen = {seen: j.seen, new: new Set(j.new)}; }).catch(() => {});
+}
+{
+  const left = new MutationObserver(() => { if (ltLooked && !ltShowing()) ltLeave(); });
+  for (const id of ["#view-labs", "#labsLatest"]) left.observe($(id), {attributes: true, attributeFilter: ["hidden"]});
+  addEventListener("pagehide", () => ltLeave(true));
+  addEventListener("pageshow", ev => { if (ev.persisted && DATA && ltShowing()) ltLooked = true; });   // (back from the browser's cache)
+}
+const ltNew = () => el("span", {class: "badge lt-new"}, "New", el("span", {class: "vh", text: " since you last looked"}));
+/* ---- Show (#1259): Everything, New since I last looked, or The latest draw day: the account's own (the user setting
+   latest.show, server/settings.py), on every device, kept as it's picked, focus staying on the choice */
+const LT_SHOWS = ["all", "new", "day"];
+const ltShow = () => LT_SHOWS.includes(CFG.latest?.show) ? CFG.latest.show : "all";
+$("#ltShow").onchange = ev => {
+  const v = ev.target.value;
+  if (!LT_SHOWS.includes(v)) return;
+  CFG.latest = {...CFG.latest, show: v};
+  api("settings/user/latest.show", {method: "PUT", body: JSON.stringify({value: v}), keepalive: true}).catch(() => {});
+  renderLatest();
+  announce(`${$("#ltSays").textContent} ${$("#ltQn").textContent}.`);
 };
-const ltKey = p => ltPlace().at.get(p) || `${p.imp}.`;
-const ltShownKept = k => Array.isArray(k.shown) ? k.shown.map(x => String(x).includes("|") ? ltPlace().was.get(String(x)) : x).filter(Boolean) : [];
-const ltIsNew = p => ltBase != null && p.imp > ltBase.seen && !ltBase.shown.has(ltKey(p));
-const ltNewest = () => { let m = 0; for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (p.imp > m) m = p.imp; return m; };
-function ltRead() {
-  const k = ltKept();
-  if (Number.isInteger(k.seen)) ltBase = {seen: k.seen, shown: new Set(ltShownKept(k))};
-  else { ltBase = null; ltKeep({seen: ltNewest(), shown: []}); }   // (a first look: what's here now isn't new)
-}
-/* results shown (their rows drawn in view): kept, and seen moved on once every lab's latest since it has been */
-function ltShown(keys) {
-  const k = ltKept();
-  if (!Number.isInteger(k.seen)) return;
-  const shown = new Set([...ltShownKept(k), ...keys]), live = new Set(), last = [];
-  for (const s of SERIES) if (!s.watch && s.pts.length) {
-    for (const p of s.pts) if (p.imp > k.seen) live.add(ltKey(p));
-    for (const p of ckLast(s.pts)) if (p.imp > k.seen) last.push(ltKey(p));
-  }
-  ltKeep(last.every(x => shown.has(x)) ? {seen: Math.max(k.seen, ltNewest()), shown: []} : {shown: [...shown].filter(x => live.has(x))});
-}
-const ltInView = new IntersectionObserver(es => {
-  const keys = es.filter(e => e.isIntersecting && e.target.isConnected && $("#labsLatest").checkVisibility()).flatMap(e => e.target._new);
-  for (const e of es) if (e.isIntersecting) ltInView.unobserve(e.target);
-  if (keys.length) ltShown(keys);
-}, {threshold: .75});
-const ltNew = p => { const at = sourceOf(p.imp)?.at;
-  return el("span", {class: "badge"}, "New", at ? el("span", {"aria-hidden": "true", text: " · "}) : null, at ? el("span", {class: "vh", text: ", added "}) : null, at ? ltAge(at * 1000).words : null); };
 /* a lab's row: [{s, pts: its results in the period, last: those at its latest time, the flagged first}] -> an <a>; its
    change since the result before (ltChange) and how long ago it was taken (ltAge), a year or more ago dimmed (.old, its
-   words ink that keeps 4.5:1) and said "last taken 2 years ago"; marked New where its latest is (ltNew, #996), and
-   watched till it's drawn in view (ltInView). Its ranges said once where two at one time have one (#1027) */
-function ltRow({s, pts, last}, id) {
+   words ink that keeps 4.5:1) and said "last taken 2 years ago"; marked New where what it shows is (ltNew, #1259),
+   unless tags is false (New alone). Its ranges said once where two at one time have one (#1027) */
+function ltRow({s, pts, last}, id, tags) {
   const ranges = [...new Set(last.map(p => refText(p) || "no range"))].map((r, i, all) => r !== "no range" ? r
     : all.length === 1 && last.length > 1 ? "no range on their reports" : "no range on its report"), from = last.map(p => ucOrig(s, p)).filter(Boolean);
   const sep = () => el("span", {class: "vh", text: ", "}), age = ltAge(last[0].ts), chg = ltChange(pts, last);
@@ -96,17 +90,16 @@ function ltRow({s, pts, last}, id) {
   return el("a", {class: "ov-row lt-row" + (age.old ? " old" : ""), id, href: "#labs-chart", "data-lab": s.name, "data-unit": s.unit, onclick: ev => {
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) return elsewhere();
       ev.preventDefault(); ltOpen(s, id); }, onauxclick: ev => { if (ev.button === 1) elsewhere(); }},
-    el("span", {class: "n"}, nice(s.name), ...(last.some(ltIsNew) ? [" ", ltNew(last.find(ltIsNew))] : [])), sep(),
+    el("span", {class: "n"}, nice(s.name), ...(tags && last.some(ltIsNew) ? [" ", ltNew()] : [])), sep(),
     el("span", {class: "v"}, ...last.map((p, i) => { const f = FLAG_OF(p[4]);
       return el("span", {class: "lt-v"}, i ? el("span", {class: "vh", text: "; "}) : null, readText(s, p)[0],
         f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null); })), sep(),
     el("span", {class: "s", text: [ranges.join("; "), from.length ? "reported " + from.join("; ") : "", fmtD(last[0].ts), (age.old ? "last taken " : "") + age.words].filter(Boolean).join(" · ")}), sep(),
     el("span", {class: "c", "data-tip": chg.prev ? `Since ${fmtD(chg.prev.ts)}: ${readText(s, chg.prev)[0]}` : null}, chg.words, el("span", {class: "vh", text: " " + chg.said})));
 }
-const ltWatch = a => { a._new = a._last.filter(ltIsNew).map(ltKey); if (a._new.length) ltInView.observe(a); return a; };
 /* ---- its filters (#994): a name and Flagged only, kept per profile in this browser (ht-latest:<profile>, every read
    and write guarded: with storage blocked they're kept for the page). ltKept(): what's kept, {} for nothing;
-   ltKeep(part): part kept with it */
+   ltKeep(part): part kept with it. What #996 kept there of what was seen goes the first time it's read (#1259) */
 const LT_KEY = () => "ht-latest:" + (PROFILE ? PROFILE.id : "");
 function ltKept() { try { const v = JSON.parse(localStorage.getItem(LT_KEY()) || "null"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } }
 function ltKeep(part) { try { localStorage.setItem(LT_KEY(), JSON.stringify({...ltKept(), ...part})); } catch (e) {} }
@@ -114,7 +107,11 @@ let ltF = null;   // {q: the name typed, flagged: Flagged only}, read once a pro
 const ltMatch = (s, q) => !q || [s.name, nice(s.name), s.panel || ""].some(t => t.toLowerCase().includes(q));   // as Labs' filter (trends.js labMatch)
 const ltFlagged = r => r.last.some(p => FLAG_OF(p[4]));   // its latest flagged by the one rule (▲ ▼ ◆), either of two at that time
 function ltFilters() {
-  if (!ltF) { const k = ltKept(); ltF = {q: typeof k.q === "string" ? k.q : "", flagged: k.flagged === true}; $("#ltQ").value = ltF.q; }
+  if (!ltF) {
+    const k = ltKept();
+    ltF = {q: typeof k.q === "string" ? k.q : "", flagged: k.flagged === true}; $("#ltQ").value = ltF.q;
+    if ("seen" in k || "shown" in k) try { localStorage.setItem(LT_KEY(), JSON.stringify(ltF)); } catch (e) {}
+  }
   $("#ltFlag").checked = ltF.flagged;
   return {q: ltF.q.trim().toLowerCase(), flagged: ltF.flagged};
 }
@@ -131,12 +128,15 @@ function ltFilters() {
 function ltReset() { ltF.q = ""; ltF.flagged = false; $("#ltQ").value = ""; ltKeep({q: "", flagged: false}); renderLatest(); }
 /* the view, drawn for the period shown (charts.js renderLabs): its labs by panel, as everywhere they're grouped (util.js
    labGroups, #279), the most measured first in each (as Labs' list), Other last; its count in its heading ("12 of 60
-   labs, flagged only") */
+   labs, flagged only"). Shown as Show says (#1259): every lab's latest result; each lab's latest of those new since
+   you last looked (the period's; how many more are outside it said); or the labs of the latest day with results in
+   the period, that day's own (its drawer a click away: the day's results and their PDF, #1258) */
 function renderLatest() {
-  if (ltBase === undefined) ltRead();   // (#996)
-  ltInView.disconnect();
-  const f = ltFilters(), rows = [], ids = new Map();
-  let none = 0;
+  if (ltShowing()) ltLooked = true;   // (#1259: seen once it's left)
+  const show = ltShow(), f = ltFilters(), rows = [], ids = new Map();
+  for (const i of $("#ltShow").querySelectorAll("input")) i.checked = i.value === show;
+  let none = 0, out = 0, day = "";
+  if (show === "day") for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (p.ts >= state.from && p.ts <= state.to && isoDay(p.ts) > day) day = isoDay(p.ts);
   for (const s of SERIES) {
     if (s.watch || !s.pts.length) continue;
     const base = "lt_" + s.name.replace(/\W/g, "_");   // its row's id, the same whatever's filtered: a lab in two units lt_Hemoglobin_2 (#438)
@@ -144,21 +144,42 @@ function renderLatest() {
     for (let k = 2; [...ids.values()].includes(id); k++) id = base + "_" + k;
     ids.set(s, id);
     const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to);
-    if (pts.length) rows.push({s, pts, last: ckLast(pts)}); else none++;
+    const of = show === "new" ? pts.filter(ltIsNew) : show === "day" ? pts.filter(p => isoDay(p.ts) === day) : pts;
+    if (of.length) rows.push({s, pts, last: ckLast(of)});
+    else if (show === "new") { if (s.pts.some(ltIsNew)) out++; }
+    else if (show === "all" || !pts.length) none++;
   }
   const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length, k = shown.length;
-  const fresh = shown.filter(r => r.last.some(ltIsNew)).length;
+  const fresh = show === "new" ? 0 : shown.filter(r => r.last.some(ltIsNew)).length;
   $("#ltQn").textContent = (k < n ? `${k || "None"} of ${n} lab${n === 1 ? "" : "s"}` : `${n} lab${n === 1 ? "" : "s"}`) + (f.flagged ? ", flagged only" : "");
   $("#ltNew").textContent = fresh ? ` · ${fresh} new` : "";   // in the heading (#1027)
   filterLine([f.flagged && "Showing flagged labs only", f.q && `${f.flagged ? "" : "Showing labs "}matching “${ltF.q.trim()}”`], ltReset, () => $("#ltQ"), $("#ltSum"));
-  // (with none in the period, said once: #1027)
-  $("#ltSays").textContent = !n ? `No lab has a result ${ltPeriod()}. A longer period shows the ${none === 1 ? "one lab" : `${none} labs`}.`
-    : `Each lab's latest result ${ltPeriod()}.` + (none ? ` ${none} more ${none === 1 ? "has" : "have"} none in it.` : "");
+  const longer = (m, what) => ` A longer period shows the ${m === 1 ? "one lab" : `${m} labs`}${what ? " " + what : ""}.`;
+  const looked = ltSeen?.seen ? ` on ${fmtD(ltSeen.seen.at * 1000)}` : "";
+  // with nothing to list: a way to every lab's, focus on its choice
+  const everything = () => el("button", {class: "linkish", type: "button", id: "ltAll", text: "Show everything", onclick: () => {
+    const all = $("#ltShow input[value=all]"); all.click(); all.focus(); }});
+  const says = show === "new" ? (!ltSeen ? ["What's new couldn't be checked just now. ", everything()]
+      : !ltSeen.seen ? ["This is your first look at Latest for this profile, so nothing is new yet: results that arrive after you leave it will be. ", everything()]
+      : !n ? [`Nothing new since you last looked${looked}${out ? "" : "."}` + (out ? `, ${ltPeriod()}.` + longer(out, "with new results") : ""), " ", everything()]
+      : [`Each lab's latest result new since you last looked${looked}, ${ltPeriod()}.` + (out ? longer(out, "with new results outside it") : "")])
+    : show === "day" ? (!n ? [`No lab has a result ${ltPeriod()}.` + longer(none)] : ltDay(day))
+    : [!n ? `No lab has a result ${ltPeriod()}.` + longer(none)
+      : `Each lab's latest result ${ltPeriod()}.` + (none ? ` ${none} more ${none === 1 ? "has" : "have"} none in it.` : "")];   // (with none in the period, said once: #1027)
+  $("#ltSays").replaceChildren(...says);
   const by = new Map(shown.map(r => [r.s, r])), groups = labGroups(byFrequency(shown.map(r => r.s)));
   $("#ltRows").replaceChildren(...!n ? []
-    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? "No lab's latest result in this period is flagged." : "No lab matches these filters."})]
+    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"} in this period is flagged.` : "No lab matches these filters."})]
     : groups.flatMap(({panel, labs}) => [groups.length > 1 ? el("h3", {class: "lab-panel", text: panel}) : null,
-      el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltWatch(Object.assign(ltRow(by.get(s), ids.get(s)), {_last: by.get(s).last})))))].filter(Boolean)));
+      el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltRow(by.get(s), ids.get(s), show !== "new"))))].filter(Boolean)));
+}
+/* the latest draw day's line (#1259): its date, and a link to its drawer, each lab day of it (a day of two imports has
+   two, each named by where it came from, numbered where that's the same), where its results are and its PDF (#1258) */
+function ltDay(day) {
+  const draws = EV.filter(e => e.k === "lab" && isoDay(e.ts) === day), from = draws.map(e => importName(e.imp) || "the records");
+  return [`Results drawn on ${fmtD(dayTs(day))}, the latest day with results ${ltPeriod()}. `,
+    ...draws.flatMap((e, i) => [i ? " · " : "", el("button", {class: "linkish lt-day", type: "button", onclick: ev => openFrom(ev.currentTarget, () => openEvent(e)),
+      text: "Open that day's results" + (draws.length < 2 ? "" : ` from ${from[i]}` + (from.indexOf(from[i]) !== from.lastIndexOf(from[i]) ? ` (${i + 1})` : ""))})])];
 }
 /* a row's lab charted on Labs, focus on its chart (charts.js showSeries), the address a new entry (#labs-chart), so Back
    returns to Latest: focus then on the row again, and Forward on the chart. Each kept with its own entry of the history

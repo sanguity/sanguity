@@ -1434,6 +1434,21 @@ SCHEMA = [
         UPDATE profiles SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id;
     END;
     """,
+    # version 60: what's new on Labs -> Latest (#1259; latest_seen.py). Each account's own marker on each profile it can
+    # see: the newest import it had been shown when it last left Latest (an import's id; ids never come again, version
+    # 37, and a restore keeps the count past today's, so an undone or restored import is never newer than a marker set
+    # after it), and when. A result is new to the account when its import is newer and the account didn't type it in
+    # (imports.created_by). No row: the account hasn't looked yet, so nothing is new. Kept across a restore with today's
+    # access (backup.ACCESS_TABLES): what someone has seen isn't the backup's.
+    """
+    CREATE TABLE latest_seen(
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        import_id INTEGER NOT NULL,                -- no reference: an undone import's id stays the marker
+        at INTEGER NOT NULL,                       -- when the account last left Latest
+        PRIMARY KEY(user_id, profile_id));
+    CREATE INDEX latest_seen_profile ON latest_seen(profile_id);
+    """,
 ]
 
 

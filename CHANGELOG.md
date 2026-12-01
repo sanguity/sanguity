@@ -13,6 +13,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - A PDF of one day's lab results, from that day's drawer (**PDF of this day's results**): every result of the day with
   its range and flag in words, and a history chart for each lab you tick (the flagged ones ticked at first) or add,
   over 6 months to everything up to that day; the profile's activity log says who made one, for which day (#1258).
+- Labs → Latest has a Show choice, kept for your account on every device: Everything, with results new since you last
+  looked tagged New; only what's new since you last looked; or the latest draw day, with a link to that day's results.
+  What's new is yours alone on each profile (a viewer's too): results that arrived since you last left Latest, by when
+  they came, not ones you typed in yourself; undoing an import or restoring a backup makes nothing old new again
+  (#1259).
 
 ### Fixed
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can

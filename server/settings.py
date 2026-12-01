@@ -788,6 +788,14 @@ def guide_state(v):
 section("guide", "Getting started", "The guide to a profile's first records.")
 define("guide", "guide", "Getting started guide", "", guide_state, scope="user", kind="guide", private=False, screen=False)
 
+# Labs → Latest's Show (#1259): each person's own. What Latest shows: every lab's latest result, only what's new since
+# they last looked (latest_seen.py), or the latest draw day's. Kept for the account, on every device; chosen on Latest
+# itself, not on the Settings screen.
+LATEST_SHOW = {"all": "Everything", "new": "New since I last looked", "day": "The latest draw day"}
+define("latest.show", "appearance", "Latest shows", "all", one_of(LATEST_SHOW, "What Latest shows"), scope="user", kind="choice",
+       private=False, screen=False)
+CHOICES["latest.show"] = LATEST_SHOW
+
 
 # ---------------------------------------------------------------- dates and times (#42): each person's own
 
