@@ -369,6 +369,14 @@ class _ConnHTTP(http.client.HTTPConnection):
         self.sock = open_socket(self.host, self.port, self._ip, self.timeout)
 
 
+def tls_context():
+    """The TLS settings every outside connection uses: certificates checked, TLS 1.2 or later (Python's own default
+    since 3.10, said here so a reader sees it)."""
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    return ctx
+
+
 def connection(permit, url, purpose=None, ip=None, timeout=20, context=None):
     """A connection to url's host, after the permit allows it and the contact is recorded. Raises Refused."""
     scheme, name, port = _split(url)
@@ -376,7 +384,7 @@ def connection(permit, url, purpose=None, ip=None, timeout=20, context=None):
     if ip:   # (#1167's review) an address checked beforehand: not a blocked one
         address_policy([ip])
     if scheme == "https":
-        return _Conn(name, port, ip, timeout, context or ssl.create_default_context())
+        return _Conn(name, port, ip, timeout, context or tls_context())
     return _ConnHTTP(name, port, ip, timeout)
 
 
@@ -409,7 +417,7 @@ def probe(permit, url, timeout=10):
         step("connect", True, f"port {port}" + (" through the outbound proxy" if p else ""))
         if scheme == "https":
             try:
-                tls = ssl.create_default_context().wrap_socket(sock, server_hostname=name)
+                tls = tls_context().wrap_socket(sock, server_hostname=name)
                 step("tls", True, f"{tls.version()}, its certificate valid for {name}")
                 sock = tls
             except Errors as e:
