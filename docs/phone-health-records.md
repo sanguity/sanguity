@@ -24,8 +24,8 @@ on it.
 Connected sources (option 1) needs each owner to register their own app with Epic, with an HTTPS return address, and
 to request only the data types that let Epic send it to hospitals automatically (#1246). Option 2, one project app
 with a relay page, runs into Epic's guidelines. The closest open-source project, Fasten Health, ran such a relay
-([Lighthouse](https://docs.fastenhealth.com/technical/authentication.html), closed source). Fasten reported pushback
-from large institutions. Its self-hosted app's [README](https://raw.githubusercontent.com/fastenhealth/fasten-onprem/main/README.md)
+([Lighthouse](https://web.archive.org/web/20241006183547/https://docs.fastenhealth.com/technical/authentication.html),
+closed source). Fasten reported pushback from large institutions *(unverified)*. Its self-hosted app's [README](https://raw.githubusercontent.com/fastenhealth/fasten-onprem/main/README.md)
 now says it "does not integrate with EHRs directly", and the repository was archived in July 2026. TEFCA's
 Individual Access Services ([Epic Nexus](https://open.epic.com/Home/Interoperate/TEFCA/IAS)) are for apps that are
 TEFCA participants with identity proofing, which a self-hosted install can't be.
@@ -82,7 +82,9 @@ HealthKit's clinical types ([`HKClinicalTypeIdentifier`](https://developer.apple
   - ExplanationOfBenefit (claims)
   - Patient: Apple reads it from the health system but doesn't give it to apps.
 
-Sanguity's FHIR importer already reads every available type, DSTU2 included (`server/importers/fhir.py`, `IMPORTED`).
+Sanguity's FHIR importer already reads every available type except Coverage, DSTU2 included
+(`server/importers/fhir.py`, `IMPORTED`). Coverage is read only for the insurer's name on claims, which Apple doesn't
+give, so on its own it makes no record.
 
 ### Identity and dates
 
@@ -152,9 +154,9 @@ third-party README)*.
 
 - **Manual route:** the Health app's "Export All Health Data" zip, including its `clinical-records/` folder
   (`server/importers/apple_health.py`). This keeps working at no cost.
-- **Receiver:** an HTTPS receiver (`watch/receiver.py`) that takes `Authorization: Bearer <secret>` uploads, one
-  secret per profile.
-- **Importer:** a FHIR importer that reads every Health Records type.
+- **Receiver:** a receiver (`watch/receiver.py`, plain HTTP on `RECEIVER_PORT`; HTTPS through the owner's own proxy)
+  that takes `Authorization: Bearer <secret>` uploads, one secret per profile.
+- **Importer:** a FHIR importer that reads every Health Records type except Coverage.
 
 ### A companion app (proposed)
 
@@ -244,7 +246,7 @@ Health Connect doesn't fetch from hospitals. Apps have to write records into it,
 - **Precedent:** Health.md, an app on Play, reads all 12 categories and exports exact FHIR JSON to the person's own
   endpoint ([repo](https://github.com/CodyBontecou/health-md-android)). So the use is allowed. Whether its scheduled
   uploads include medical records is *(unverified)*.
-- **Life Dashboard Companion,** which Sanguity's Android guide uses, has no medical permissions
+- **Life Dashboard** (formerly Life Dashboard Companion), which Sanguity's Android guide uses, has no medical permissions
   ([repo](https://github.com/owen282000/life-dashboard-companion-app)).
 
 ### What would make it worth building
@@ -253,7 +255,7 @@ Health Connect doesn't fetch from hospitals. Apps have to write records into it,
   records would be enough.
 - **Test:** a US phone on Android 14 or later, with Google Health connected to a provider, then a Health Connect
   reader, settles it in minutes.
-- **Then:** accept Health.md's raw FHIR export at the receiver, or ask Life Dashboard Companion to add medical reads.
+- **Then:** accept Health.md's raw FHIR export at the receiver, or ask Life Dashboard to add medical reads.
   Each is cheaper than an Android app of Sanguity's own.
 
 ## Unknowns
