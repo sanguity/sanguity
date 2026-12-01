@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Draws docs/logo/sanguity-social-preview.png (1280 x 640), the picture shown when a link to the project or to
-sanguity.com is shared: the dark wordmark over the website's burgundy-to-blue glow, with its headline.
+"""Draws docs/logo/sanguity-social-preview.png (1280 x 640), a title card for when a link to sanguity.com is shared:
+the dark wordmark over the website's burgundy-to-blue glow, with its headline. The repository's own social preview on
+GitHub is the banner with the app beside it (tools/make_banner.py).
 
   pip install -r requirements-dev.txt && playwright install chromium
   python3 tools/make_social_preview.py
 
 Uses the outlined wordmark (tools/make_wordmark.py) and the app's own fonts, so it looks the same wherever it's
-drawn. GitHub's repository preview is uploaded by hand: Settings → General → Social preview.
+drawn.
 """
 import os, pathlib
 
