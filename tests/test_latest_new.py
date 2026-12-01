@@ -220,6 +220,34 @@ class LatestNew(unittest.TestCase):
             finally:
                 con.close()
 
+    def test_the_marker_goes_when_access_ends(self):
+        a = self.store(draw("2026-10-01", [("Hemoglobin", "g/dL", 14.1)]))
+        members = f"/api/profiles/{self.pid}/members"
+
+        def rows():
+            db = dbm.connect()
+            n = db.execute("SELECT COUNT(*) FROM latest_seen WHERE user_id=? AND profile_id=?", (self.uid["vera"], self.pid)).fetchone()[0]
+            db.close()
+            return n
+        try:
+            for end in ("robin", "vera"):   # the owner removes vera; vera leaves
+                self.leave("vera", a)
+                self.assertEqual(rows(), 1)
+                self.assertEqual(self.c[end].delete(f"{members}/{self.uid['vera']}", headers=H).status_code, 200)
+                self.assertEqual(rows(), 0, end)
+                r = self.c["robin"].put(members, json={"username": "vera", "role": "viewer"}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.store(draw("2026-11-20", [("WBC", "K/uL", 6.1)]))
+                # given access again: as at a first look, not from the earlier access's marker
+                self.assertEqual(self.seen("vera"), {"seen": None, "new": []})
+            self.leave("robin", a)   # someone else's access ending leaves robin's
+            self.assertEqual(self.c["robin"].delete(f"{members}/{self.uid['vera']}", headers=H).status_code, 200)
+            self.assertEqual(self.seen("robin")["seen"]["import"], a)
+        finally:
+            db = dbm.connect()
+            db.execute("INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["vera"], self.pid))
+            db.close()
+
     def test_show_is_each_accounts_own_setting(self):
         self.assertEqual(self.c["robin"].get("/api/settings/user").json()["latest.show"], "all")
         r = self.c["robin"].put("/api/settings/user/latest.show", json={"value": "new"}, headers=H)

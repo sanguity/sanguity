@@ -1439,7 +1439,8 @@ SCHEMA = [
     # 37, and a restore keeps the count past today's, so an undone or restored import is never newer than a marker set
     # after it), and when. A result is new to the account when its import is newer and the account didn't type it in
     # (imports.created_by). No row: the account hasn't looked yet, so nothing is new. Kept across a restore with today's
-    # access (backup.ACCESS_TABLES): what someone has seen isn't the backup's.
+    # access (backup.ACCESS_TABLES): what someone has seen isn't the backup's. It goes when the account's access to the
+    # profile ends (accounts.end_lost_access).
     """
     CREATE TABLE latest_seen(
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

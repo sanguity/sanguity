@@ -210,7 +210,7 @@ profile they can see and per kind (`results`, `doses`); **notify_sent** is each 
 keyed by what it's for (an import, or a profile's dose time on a day) and whose, with its state, tries and next try.
 None holds a message: what's sent is made as it's sent, from the kind and the profile's name alone. **latest_seen** (schema version 60, #1259, `server/latest_seen.py`) is each person's marker on each profile they can see: the newest
 import they'd been shown when they last left Labs → Latest, and when. A lab result is new to them when its import is newer
-and they didn't type it in (`imports.created_by`). A restore keeps today's markers, as it keeps today's access.
+and they didn't type it in (`imports.created_by`). A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends.
 
 ```mermaid
 erDiagram

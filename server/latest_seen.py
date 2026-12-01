@@ -10,7 +10,8 @@ too. So:
   - a restore keeps today's markers (backup.ACCESS_TABLES) and counts imports on past today's highest id, so the
     backup's imports are as seen as they were; only what arrives after it is new;
   - results that really come again (imported again, pulled again) come in a new import, so they are new.
-With no marker yet (the account hasn't left Latest on the profile), nothing is new.
+With no marker yet (the account hasn't left Latest on the profile), nothing is new. The marker goes when the account's
+access to the profile ends (drop_without_access): given access again, it starts with nothing new, as at a first look.
 """
 from . import db as dbm
 
@@ -38,3 +39,11 @@ def leave(db, uid, pid, upto):
                       ON CONFLICT(user_id, profile_id) DO UPDATE SET import_id=excluded.import_id, at=excluded.at""",
                    (uid, pid, to, dbm.now()))
     return state(db, uid, pid)
+
+
+def drop_without_access(db):
+    """Delete every marker whose account no longer has access to its profile (removed by an owner, or left it), as
+    calendar feeds go (#590): given access again, the account starts as at a first look, not from a marker of its
+    earlier access. Called with them (accounts.end_lost_access). Returns how many."""
+    return db.execute("""DELETE FROM latest_seen WHERE NOT EXISTS (SELECT 1 FROM memberships m
+                         WHERE m.user_id = latest_seen.user_id AND m.profile_id = latest_seen.profile_id)""").rowcount

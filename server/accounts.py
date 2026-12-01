@@ -78,13 +78,15 @@ def sign_out_others(db, s):
 def end_lost_access(db):
     """What depended on access that is gone ends for good (#590), so giving the access back doesn't bring it back:
     share links whose maker is no longer an active owner are revoked (share_links.stop_unowned), calendar feeds whose
-    person can no longer view the profile are deleted (calendar.drop_without_access), and a phone upload secret whose
+    person can no longer view the profile are deleted (calendar.drop_without_access), so are their markers of what
+    they've seen on Labs -> Latest (latest_seen.drop_without_access, #1259), and a phone upload secret whose
     maker can no longer change the profile is taken away (watch_keys.end_lost, #929). Call it, inside the same
     transaction, after a change that can take access away and before one that gives it (which also catches what an
     older version left behind)."""
-    from . import share_links, watch_keys   # (they import much of the app)
+    from . import latest_seen, share_links, watch_keys   # (they import much of the app)
     share_links.stop_unowned(db)
     calendar.drop_without_access(db)
+    latest_seen.drop_without_access(db)
     watch_keys.end_lost(db)
 
 
