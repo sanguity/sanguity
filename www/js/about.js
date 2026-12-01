@@ -263,7 +263,7 @@ function showAbout(p, a, drop = []) {
   if (a.recorded.length) {
     const MORE = 8, rows = a.recorded.map(r => el("tr", {}, el("td", {text: aboutDay(r.date)}), el("td", {}, hText(r)), el("td", {text: r.source || ""}),
       el("td", {class: "acts"}, r.inHistory ? el("span", {class: "muted", text: "In the history"})
-        : edit ? el("button", {class: "btn small", type: "button", text: "Add to the history", "aria-label": `Add the height on ${aboutDay(r.date)} to the history`,
+        : edit ? el("button", {class: "btn small", type: "button", text: "Add to the history", "aria-label": `Add to the history: the height on ${aboutDay(r.date)}`,
           onclick: () => send(`profiles/${p.id}/person/heights`, "POST", {date: r.date, unit: r.unit, cm: r.cm}, `Added the height on ${aboutDay(r.date)}.`)}) : null)));
     rows.slice(MORE).forEach(r => { r.hidden = true; });
     const all = rows.length > MORE ? el("button", {class: "btn small", type: "button", text: `Show ${rows.length - MORE} more`,

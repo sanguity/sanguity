@@ -808,7 +808,7 @@ function tabLinks(within = document.getElementById("sections")) {
     const had = s.contains(document.activeElement);
     s.dataset.off = off;
     s.replaceChildren(...(off ? [el("span", {class: "muted", text: "This tab is hidden"}),
-        tb.st.can_change ? el("button", {class: "btn small", type: "button", text: "Show it", "aria-label": `Show the ${TAB_LABEL[t]} tab`, onclick: () => tb.editor().show(t)}) : null]
+        tb.st.can_change ? el("button", {class: "btn small", type: "button", text: "Show it", "aria-label": `Show it: the ${TAB_LABEL[t]} tab`, onclick: () => tb.editor().show(t)}) : null]
       : [el("a", {href: `./?profile=${PID}#${t}`}, `Open ${TAB_LABEL[t]}`, icon("arrow-right"))]).filter(Boolean));
     if (had) s.querySelector("a, button")?.focus();
   }

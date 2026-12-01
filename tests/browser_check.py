@@ -13791,8 +13791,8 @@ def main():
                 check("…a time typed only partly stops the save: Time 2 named in the message, marked and focused, nothing saved (#1073)",
                       half1073 == ["New schedule", "Time 2 is only partly typed: finish it, or clear it.", "Time 2", "true", n1073], half1073)
                 page.locator("#dbody .mr-time input[type=time] >> nth=1").fill("20:00")
-                page.click("#dbody .mr-days button[aria-label=Saturday]")
-                page.click("#dbody .mr-days button[aria-label=Sunday]")
+                page.click("#dbody .mr-days button:text-is('Sat')")
+                page.click("#dbody .mr-days button:text-is('Sun')")
                 until162 = js("isoDay(Date.now() + 90 * DAY)")
                 page.locator("#dbody input[type=date] >> nth=1").fill(until162)
                 # #1103: with no calendar feed of this person's, a new line's Remind me starts off, saying a feed is needed
@@ -13871,8 +13871,8 @@ def main():
                 # and asks the usual amount; at 320 px with text at 200% it fits; each line said in the drawer, saved said
                 page.click("#dbody button:text-is('Add another line')")
                 settle(200)
-                for d1094 in ("Tuesday", "Wednesday", "Thursday", "Saturday", "Sunday"):
-                    page.click(f"#dbody .mr-days button[aria-label={d1094}]")
+                for d1094 in ("Tue", "Wed", "Thu", "Sat", "Sun"):
+                    page.click(f"#dbody .mr-days button:text-is('{d1094}')")
                 page.fill("#dbody [aria-label='Amount at time 1']", "1")
                 page.fill("#dbody [aria-label='Unit at time 1']", "tablet")
                 page.click("#dbody button:text-is('Add another time')")

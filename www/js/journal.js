@@ -546,7 +546,7 @@ function journalGroups(back, said, quiet) {   // quiet: said in a toast, so only
     groups.length ? el("ul", {class: "jgroups"}, ...groups.map((g, i) => el("li", {},
       el("div", {class: "t"}, el("b", {text: g.name}), el("span", {class: "s", text: g.symptoms.join(", ")})),
       w ? el("div", {class: "btns"},
-        el("button", {class: "btn primary", type: "button", text: "Log it", "aria-label": `Log ${g.name}`, onclick: () => journalGroupForm(g, () => journalGroups(back))}),
+        el("button", {class: "btn primary", type: "button", text: "Log it", "aria-label": `Log it: ${g.name}`, onclick: () => journalGroupForm(g, () => journalGroups(back))}),
         el("button", {class: "btn", type: "button", text: "Edit", "aria-label": `Edit ${g.name}`, onclick: () => journalGroupEdit(i, () => journalGroups(back))}),
         el("button", {class: "btn", type: "button", text: "Delete", "aria-label": `Delete ${g.name}`, onclick: async () => {
           // at once, with an Undo that puts it back next to its old neighbours among the groups there are then (#363,
@@ -592,7 +592,7 @@ function journalPickGroup(back) {
   const body = jDrawer("Log a symptom group", "Which group?");
   body.append(el("ul", {class: "jgroups"}, ...groups.map(g => el("li", {},
     el("div", {class: "t"}, el("b", {text: g.name}), el("span", {class: "s", text: g.symptoms.join(", ")})),
-    el("div", {class: "btns"}, el("button", {class: "btn primary", type: "button", text: "Log it", "aria-label": `Log ${g.name}`, onclick: () => journalGroupForm(g, () => journalPickGroup(back))}))))),
+    el("div", {class: "btns"}, el("button", {class: "btn primary", type: "button", text: "Log it", "aria-label": `Log it: ${g.name}`, onclick: () => journalGroupForm(g, () => journalPickGroup(back))}))))),
     el("div", {class: "btns"}, el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => back()})));
   showDrawer();
   body.querySelector("button")?.focus({preventScroll: true});

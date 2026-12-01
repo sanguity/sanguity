@@ -99,7 +99,7 @@ function openSpot(id) {
       el("a", {href: jPhotoUrl(x.p), target: "_blank", rel: "noopener", "data-tip": "Open it full size"}, jShotImg(x)),
       jShotCaption(x, `jsl-${uid}-${k}`),
       el("button", {class: "linkish", type: "button", text: "Open the entry", "aria-label": `Open the entry of ${jShotWhen(x)}: ${jTitle(x.e.j)}`, onclick: () => openEvent(x.e)}),
-      jCanWrite() ? el("button", {class: "btn", type: "button", text: "Take off this spot", "aria-label": `Take the photo of ${jShotWhen(x)} off this spot`,
+      jCanWrite() ? el("button", {class: "btn", type: "button", text: "Take off this spot", "aria-label": `Take off this spot: the photo of ${jShotWhen(x)}`,
         onclick: () => jSpotSend(`/photos/${x.p.id}`, {method: "DELETE"}, msg, n > 1 ? s.id : null, "Taken off the spot. The photo stays with its entry.")}) : null))),
     el("div", {class: "btns dgo"}, el("button", {class: "btn", type: "button", text: "All journal entries", onclick: () => journalHome(true)})), msg);
   showDrawer();

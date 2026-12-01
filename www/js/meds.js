@@ -388,12 +388,14 @@ function medReminderForm(m, r) {
   // the time added said, in place of what was said last ("Time 2 removed; 1 time left" stayed, #867)
   const more = el("button", {class: "btn small mr-add", type: "button", text: "Add another time", onclick: () => { addTime("").focus(); sayIn(msg, `Time ${times.children.length} added.`); }});
   const days = new Set(r ? r.days : MR_DAYS.map(d => d[0]));
-  const dayBox = el("div", {class: "chips mr-days", role: "group", "aria-label": "Days of the week"}, ...MR_DAYS.map(([k, short, long]) => {
-    const b = el("button", {type: "button", class: "toggle", "aria-pressed": days.has(k), "aria-label": long, text: short, onclick: () => {
+  // each day named by what it shows ("Mon"), so a person using voice control says what they see (WCAG 2.5.3), the whole
+  // day its description, which screen readers say after it (its text in a hidden span the button points to)
+  const dayBox = el("div", {class: "chips mr-days", role: "group", "aria-label": "Days of the week"}, ...MR_DAYS.map(([k, short]) => {
+    const b = el("button", {type: "button", class: "toggle", "aria-pressed": days.has(k), "aria-describedby": id("day-" + k), text: short, onclick: () => {
       days.has(k) ? days.delete(k) : days.add(k); b.setAttribute("aria-pressed", days.has(k)); }});
     b.style.setProperty("--tone", "var(--accent)");
     return b;
-  }));
+  }), MR_DAYS.map(([k, , long]) => el("span", {id: id("day-" + k), hidden: "", text: long})));
   const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : zToday();
   const until = el("input", {type: "date", id: id("until")}); until.value = r && r.until ? r.until : "";
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();

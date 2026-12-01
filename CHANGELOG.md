@@ -9,6 +9,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Fixed
+- Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can
+  say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day
+  said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust
+  corners…, a symptom group's Log it, a height's Add to the history, a hidden tab's Show it and a request's Linked.
+
 ## [0.2.1] - 2026-11-30
 
 The first release: an overview of the app is in [docs/release-notes/0.2.1.md](docs/release-notes/0.2.1.md).

@@ -115,7 +115,7 @@ function rqLinkView(r, only = null) {
     imps.length ? el("div", {}, ...imps.map(s => el("div", {class: "ov-row still"}, el("span", {class: "n", text: s.name || s.label}),
       el("span", {class: "r", text: fmtDT(s.at * 1000)}),
       el("button", {class: "btn small needs-server", type: "button", text: r.import?.id === s.id ? "Linked" : "Link", disabled: r.import?.id === s.id || null,
-        "aria-label": `Link ${s.name || s.label}, ${fmtDT(s.at * 1000)}`, onclick: () => link(s.id)}))))
+        "aria-label": `${r.import?.id === s.id ? "Linked" : "Link"}: ${s.name || s.label}, ${fmtDT(s.at * 1000)}`, onclick: () => link(s.id)}))))
       : el("p", {text: "Nothing has been imported into this profile yet."}),
     el("div", {class: "btns"}, r.import ? el("button", {class: "btn needs-server", type: "button", text: "Unlink", onclick: () => link(null)}) : null,
       el("button", {class: "btn", type: "button", text: "Back", onclick: () => openRequest(r.id)})), msg);

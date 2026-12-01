@@ -81,7 +81,7 @@ async function insForm(p, plan, ctx) {
     const st = sides[s], shown = st.blob ? st.url : st.saved && !st.drop ? savedUrl(s) : null;
     const acts = !shown ? [phone ? picker(s, "Take a photo…", true) : null, picker(s, phone ? "Choose a photo…" : "Add a photo…")]
       : [phone ? picker(s, "Retake…", true) : null, picker(s, "Choose another…"),
-        st.crop ? sbtn("Adjust corners…", `Adjust the corners of the ${what(s)}`, async () => { await cropped(s, st.crop); drawSide(s, true); }) : null,
+        st.crop ? sbtn("Adjust corners…", `Adjust corners of the ${what(s)}`, async () => { await cropped(s, st.crop); drawSide(s, true); }) : null,
         sbtn("Take off", `Take off the photo of the ${what(s)}`, () => {
           if (st.blob) Object.assign(st, {blob: null, crop: null, url: null}); else st.drop = true;
           sayIn(said, st.saved && st.drop ? `The photo of the ${what(s)} is taken off when you save.` : `Took off the new photo of the ${what(s)}.`);
@@ -109,7 +109,7 @@ async function insForm(p, plan, ctx) {
     const c = el("div", {class: "ins-sug", id: cid}, el("span", {}, from + ": ", el("b", {text})),
       el("span", {class: "acts"},
         el("button", {type: "button", class: "btn small ins-use", text: "Use", "aria-label": `Use ${text} for ${what}`, onclick: () => { apply(); target.classList.add("ins-used"); done(); }}),
-        el("button", {type: "button", class: "btn small", text: "Not this", "aria-label": `Leave ${what} as it is`, onclick: done})));
+        el("button", {type: "button", class: "btn small", text: "Not this", "aria-label": `Not this: leave ${what} as it is`, onclick: done})));
     anchor.after(c);
     target.setAttribute("aria-describedby", ((target.getAttribute("aria-describedby") || "") + " " + cid).trim());
   }
@@ -280,9 +280,9 @@ async function drawInsurance(p, focus) {
       el("figcaption", {text: INS_SIDE[s]})));
     const dates = c.start && c.end ? `From ${fmtD(c.start)} to ${fmtD(c.end)}` : c.start ? `From ${fmtD(c.start)}` : c.end ? `${past ? "Ended" : "Ends"} ${fmtD(c.end)}` : "";
     const links = [c.years?.length && `Plan years from ${c.years.map(fmtD).join(", ")}`, c.payers?.length && `claims from ${c.payers.join(", ")}`].filter(Boolean);
-    const acts = !edit ? (past ? null : el("div", {class: "acts"}, btn("Show at the desk", `Show the card for ${c.name} at the desk`, () => insDesk(p.id, c.id))))
+    const acts = !edit ? (past ? null : el("div", {class: "acts"}, btn("Show at the desk", `Show at the desk: the card for ${c.name}`, () => insDesk(p.id, c.id))))
       : el("div", {class: "acts", onclick: () => { INS_AT = i; }},
-        past ? null : btn("Show at the desk", `Show the card for ${c.name} at the desk`, () => insDesk(p.id, c.id)),
+        past ? null : btn("Show at the desk", `Show at the desk: the card for ${c.name}`, () => insDesk(p.id, c.id)),
         btn("Change…", `Change the plan ${c.name}`, () => open(c, c.id)),
         btn("Remove", `Remove the plan ${c.name}`, async () => {
           if (!await ask({title: `Remove ${c.name}?`, message: "Its member ID, numbers and card photos are deleted. This can't be undone.", action: "Remove plan", danger: true})) return;
@@ -299,7 +299,7 @@ async function drawInsurance(p, focus) {
       pics.length ? el("div", {class: "jpics"}, ...pics) : el("p", {class: "muted", text: "No photo of the card."})],
       acts, {tag: "section", "aria-labelledby": hd, "data-plan": c.id});
   };
-  const add = edit ? btn("Add a plan…", "Add an insurance plan", () => open(null, "insAdd"), {id: "insAdd"}) : null;
+  const add = edit ? btn("Add a plan…", "Add a plan for insurance", () => open(null, "insAdd"), {id: "insAdd"}) : null;
   const now = d.plans.filter(c => !insPast(c)), past = d.plans.filter(insPast);
   const rows = el("div", {}, ...now.map((c, i) => row(c, i)),
     past.length ? [el("h3", {class: "sub ins-past", id: "insPast", text: "Past"}), ...past.map((c, i) => row(c, now.length + i, true))] : null);
