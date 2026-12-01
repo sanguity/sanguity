@@ -205,6 +205,10 @@ class LabDayPdf(unittest.TestCase):
                       "a red triangle pointing up or down", "on report"):
             self.assertIn(words, flat)
         self.assertNotIn("History", " ".join(self.pdf().split()), "no charts unless asked for")
+        # an added lab last drawn before the day: its chart runs to the day's dashed line, and says that day at its right end
+        flat = " ".join(self.pdf(more=["Vitamin D, 25-OH"], span="5y").split())
+        self.assertRegex(flat, r"Vitamin D, 25-OH \(ng/mL\) .* Mar 1, 2023 Jun 10, 2025 Charts:", "the first result's day and the day's")
+        self.assertNotIn("Mar 1, 2025", flat, "not the last result's, under the dashed line")
 
     def test_in_this_persons_units(self):
         c = self.c["robin"]
