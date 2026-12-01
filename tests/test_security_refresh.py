@@ -120,7 +120,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/medications/entries"): (USER, "viewer"),     # your own medications and changes (#1091)
     ("GET", "/api/profiles/{pid}/person"): (USER, "viewer"),           # about this person (#194)
     ("GET", "/api/profiles/{pid}/summary"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/summary/questions"): (USER, "viewer"),
-    ("POST", "/api/profiles/{pid}/summary/preview"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/pdf"): (USER, "viewer"),
+    ("POST", "/api/profiles/{pid}/summary/preview"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/pdf"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/lab-day"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/emergency"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/emergency/pdf"): (USER, "viewer"),   # #1126
     ("POST", "/api/profiles/{pid}/emergency/image"): (USER, "viewer"),
     ("POST", "/api/profiles/{pid}/emergency/preview"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/emergency"): (USER, "editor"),   # #1162
