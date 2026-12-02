@@ -343,7 +343,7 @@ class FromThePage(unittest.TestCase):
     def wait(self):
         for _ in range(200):
             j = self.c.get("/api/provider-directory").json()
-            if not j["running"]:
+            if not j["running"] and j.get("last"):   # (not before it has started: a 202 answers before the job is running)
                 return j
             time.sleep(0.05)
         self.fail("the update didn't finish")
