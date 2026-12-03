@@ -56,6 +56,8 @@ TWO = {"events": [], "details": {}, "labs": [
     series("TSH 3rd Generation", "uIU/mL", [2.385], loinc="3016-3", src=LAB),
     series("Ferritin Lvl", "ng/mL", [61.5], src=LAB),
     series("Hemoglobin A1c", "%", [7.15], src=LAB),
+    # a known test in a second unit, named after its source by the importer (common.resolve_name, carespace)
+    series(f"Glucose, Blood ({CLINIC})", "mmol/L", [5.37], src=LAB),
 ]}
 
 
@@ -104,7 +106,8 @@ class LabNames(unittest.TestCase):
         by = {e["name"]: e for e in p["labs"]}
         self.assertEqual(set(by), {"Hemoglobin", "HGB", "Hemoglobin, Blood", "Hgb Lvl", "Glucose", "Glucose, Serum",
                                    "Thyroid Stim Hormone", "TSH 3rd Generation", "HDL Cholesterol", "LDL Cholesterol",
-                                   "Ferritin", "Ferritin Lvl", "Urine Color", "Hemoglobin A1c"})
+                                   "Ferritin", "Ferritin Lvl", "Urine Color", "Hemoglobin A1c",
+                                   "Glucose, Blood (a source)"})
         self.assertEqual(by["Hemoglobin"], {"name": "Hemoglobin", "units": ["g/dL"], "loinc": [], "results": 3,
                                             "charted_as": ["Hemoglobin"], "from": ["list"]})
         self.assertEqual(by["HGB"]["charted_as"], ["HGB"])   # a data file's name kept as given: the list knows it, Labs doesn't
@@ -120,7 +123,7 @@ class LabNames(unittest.TestCase):
         self.assertEqual(hgb["why"], ["same name written another way"])
         self.assertFalse(hgb["units_differ"])
         self.assertEqual(hgb["series"][0]["name"], "Hemoglobin")   # most results first
-        glu = groups[frozenset({"Glucose", "Glucose, Serum"})]
+        glu = groups[frozenset({"Glucose", "Glucose, Serum", "Glucose, Blood (a source)"})]
         self.assertTrue(glu["units_differ"])
         self.assertEqual(groups[frozenset({"Thyroid Stim Hormone", "TSH 3rd Generation"})]["why"], ["same LOINC code (3016-3)"])
         self.assertEqual(len(groups), 3, groups.keys())   # not HDL with LDL, nor A1c with Hemoglobin, nor Ferritin (one series now)

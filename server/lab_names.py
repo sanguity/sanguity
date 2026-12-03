@@ -18,7 +18,7 @@ runs with the app stopped or running (a reader takes no lock a WAL database's wr
 stopped (no -wal file beside the database) it's opened immutable too, so SQLite makes no -wal or -shm file either:
 one made by another account (docker compose exec as root) could keep the app from opening its database.
 """
-import collections, difflib, json, os, sqlite3, sys, urllib.parse
+import collections, difflib, json, os, re, sqlite3, sys, urllib.parse
 
 from . import config, crypto, db as dbm, labmap, security as sec, units as units_mod
 from .importers import common
@@ -63,8 +63,51 @@ def _unit_text(u):
     return " ".join(str(u or "").split())
 
 
+A_SOURCE = "(a source)"   # a source's name in a series' name, as printed ("Glucose, Blood (a source)")
+
+
+def _dec(text):
+    try:
+        return json.loads(crypto.dec(text))
+    except (ValueError, TypeError, crypto.KeyError_):
+        return None
+
+
+def _source_names(db, pid):
+    """The names of profile pid's sources: its results' source (a clinic's or a lab's), its events' provider and its
+    imports' own names, longest first. An importer names a known test reported in a second unit "<test> (<source>)"
+    (common.resolve_name, carespace), so one can be in a series' name."""
+    names = set()
+    for (body,) in db.execute("SELECT body FROM results WHERE profile_id=?", (pid,)):
+        b = _dec(body)
+        if isinstance(b, list) and len(b) > 6 and isinstance(b[6], str):
+            names.add(b[6])
+    for (body,) in db.execute("SELECT body FROM events WHERE profile_id=?", (pid,)):
+        b = _dec(body)
+        if isinstance(b, dict) and isinstance(b.get("provider"), str):
+            names.add(b["provider"])
+    for (name,) in db.execute("SELECT name FROM imports WHERE profile_id=? AND name IS NOT NULL", (pid,)):
+        try:
+            names.add(crypto.dec(name))
+        except (ValueError, TypeError, crypto.KeyError_):
+            pass
+    names = {" ".join(n.split()) for n in names if isinstance(n, str)}
+    return sorted((n for n in names if len(n) >= 2), key=lambda n: (-len(n), n))
+
+
+def _unsourced(name, sources):
+    """name with each source's name in it (whole words, any case or spacing) printed as "(a source)"."""
+    for src in sources:
+        pat = r"(?<!\w)" + r"\s+".join(map(re.escape, src.split())) + r"(?!\w)"
+        name = re.sub(r"\(\s*" + pat + r"\s*\)", A_SOURCE, name, flags=re.I)
+        name = re.sub(pat, A_SOURCE, name, flags=re.I)
+    return name
+
+
 def pieces(db, pid, peppered=True):
-    """Profile pid's saved series, one each: {"reported", "charted", "unit", "loinc", "results", "from"}."""
+    """Profile pid's saved series, one each: {"reported", "charted", "unit", "loinc", "results", "from"}. A source's
+    name in a series' name is "(a source)" here: never printed (a clinic's can say who someone is)."""
+    sources = _source_names(db, pid)
     shown = labmap.charted(db, pid)
     counts = {r[0]: r[1] for r in db.execute("SELECT series_id, COUNT(*) FROM results WHERE profile_id=? GROUP BY series_id", (pid,))}
     series = labmap._series(db, pid)
@@ -89,6 +132,7 @@ def pieces(db, pid, peppered=True):
             origin = "list"
         else:
             origin = "name"
+        reported, charted = _unsourced(reported, sources), _unsourced(charted, sources)
         out.append({"reported": reported, "charted": charted, "unit": _unit_text(b.get("unit")), "loinc": code,
                     "results": counts.get(sid, 0) + len(b.get("txt") or []), "from": origin})
     return out
@@ -123,6 +167,7 @@ def evened(name):
     def strip(n):
         words = labmap.even(n).split()
         return " ".join(w for w in words if w != "total") or " ".join(words)
+    name = " ".join(name.replace(A_SOURCE, " ").split()) or name   # "Glucose, Blood (a source)": Glucose, Blood
     k = strip(common.canonical_lab(name) or name)
     again = common.canonical_lab(k)
     return strip(again) if again else k

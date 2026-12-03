@@ -13,7 +13,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - `python -m server.manage lab-names [--profile ID] [--names] [--json]`: each lab name the records hold, with its units,
   LOINC codes, how many results and the test Labs charts it as (and whether Sanguity's list, a lab name match or the name
   itself put it there), then the names that are likely one test, to match in the app or send for Sanguity's list of
-  lab names. Names, units and counts only, never a value, a date, a source or a note; profiles by number unless
+  lab names. Names, units and counts only, never a value, a date, a source (one in a name is "(a source)") or a note; profiles by number unless
   --names; read-only, so it's safe while the app runs.
 - A PDF of one day's lab results, from that day's drawer (**PDF of this day's results**): every result of the day with
   its range and flag in words, and a history chart for each lab you tick (the flagged ones ticked at first) or add,
