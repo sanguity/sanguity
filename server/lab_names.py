@@ -124,7 +124,7 @@ def pieces(db, pid, peppered=True):
         if not reported:
             continue
         charted = " ".join(str(shown.get(sid, b["name"])).split())
-        code = labmap.series_loinc(b)
+        code = labmap.series_loinc(b).split("|")[0]   # a key "loinc:2345-7|mmol/L": one code in several units (ccda)
         m = found.get(sid)
         if sid in shown or (m and m["target"] and " ".join(m["target"].split()) == charted != reported):
             origin = "match"

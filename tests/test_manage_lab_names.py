@@ -47,6 +47,8 @@ ONE = {"events": [{"id": "e1", "t": DAYS[0] + "T08:15:00-05:00", "type": "lab", 
     series("LDL Cholesterol", "mg/dL", [131.5]),
     series("Ferritin", "ng/mL", [33.3]),
     {**series("Urine Color", "", []), "txt": [[DAYS[1] + "T08:15:00-05:00", TEXT]]},
+    # one code in several units: the code and the unit in its key alone (ccda)
+    {**series("Fasting Blood Sugar", "mmol/L", [5.37]), "key": "loinc:2345-7|mmol/L"},
 ]}
 TWO = {"events": [], "details": {}, "labs": [
     series("HGB", "g/dL", [12.85, 14.1], src=LAB),
@@ -56,6 +58,7 @@ TWO = {"events": [], "details": {}, "labs": [
     series("TSH 3rd Generation", "uIU/mL", [2.385], loinc="3016-3", src=LAB),
     series("Ferritin Lvl", "ng/mL", [61.5], src=LAB),
     series("Hemoglobin A1c", "%", [7.15], src=LAB),
+    series("Glucose Fasting", "mg/dL", [97.25], loinc="2345-7", src=LAB),
     # a known test in a second unit, named after its source by the importer (common.resolve_name, carespace)
     series(f"Glucose, Blood ({CLINIC})", "mmol/L", [5.37], src=LAB),
 ]}
@@ -107,13 +110,14 @@ class LabNames(unittest.TestCase):
         self.assertEqual(set(by), {"Hemoglobin", "HGB", "Hemoglobin, Blood", "Hgb Lvl", "Glucose", "Glucose, Serum",
                                    "Thyroid Stim Hormone", "TSH 3rd Generation", "HDL Cholesterol", "LDL Cholesterol",
                                    "Ferritin", "Ferritin Lvl", "Urine Color", "Hemoglobin A1c",
-                                   "Glucose, Blood (a source)"})
+                                   "Glucose, Blood (a source)", "Fasting Blood Sugar", "Glucose Fasting"})
         self.assertEqual(by["Hemoglobin"], {"name": "Hemoglobin", "units": ["g/dL"], "loinc": [], "results": 3,
                                             "charted_as": ["Hemoglobin"], "from": ["list"]})
         self.assertEqual(by["HGB"]["charted_as"], ["HGB"])   # a data file's name kept as given: the list knows it, Labs doesn't
         self.assertEqual(by["Hgb Lvl"]["from"], ["name"])
         self.assertEqual(by["Glucose, Serum"]["units"], ["mmol/L"])
         self.assertEqual(by["TSH 3rd Generation"]["loinc"], ["3016-3"])
+        self.assertEqual(by["Fasting Blood Sugar"]["loinc"], ["2345-7"])   # not "2345-7|mmol/L"
         self.assertEqual(by["Urine Color"]["results"], 1)   # a text result counts
         self.assertEqual((by["Ferritin Lvl"]["charted_as"], by["Ferritin Lvl"]["from"]), (["Ferritin"], ["match"]))
 
@@ -126,7 +130,10 @@ class LabNames(unittest.TestCase):
         glu = groups[frozenset({"Glucose", "Glucose, Serum", "Glucose, Blood (a source)"})]
         self.assertTrue(glu["units_differ"])
         self.assertEqual(groups[frozenset({"Thyroid Stim Hormone", "TSH 3rd Generation"})]["why"], ["same LOINC code (3016-3)"])
-        self.assertEqual(len(groups), 3, groups.keys())   # not HDL with LDL, nor A1c with Hemoglobin, nor Ferritin (one series now)
+        sugar = [g for k, g in groups.items() if {"Fasting Blood Sugar", "Glucose Fasting"} <= k]
+        self.assertEqual(len(sugar), 1, groups.keys())   # one code in two units: one test
+        self.assertIn("same LOINC code (2345-7)", sugar[0]["why"])
+        self.assertEqual(len(groups), 4, groups.keys())   # not HDL with LDL, nor A1c with Hemoglobin, nor Ferritin (one series now)
         text = self.run_it("--profile", str(self.pid))
         self.assertIn("Likely the same test", text)
         self.assertIn("Same test as…", text)
