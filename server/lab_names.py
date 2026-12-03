@@ -1,0 +1,262 @@
+"""The lab names a profile's records hold, for finding the same test under two names (server.manage lab-names).
+
+Many sources name one test their own way ("Hemoglobin", "HGB", "Hgb Lvl"), so Labs can chart one test as several.
+This lists, per profile, each name as its import gave it (labmap._reported: before a match), with its unit(s), its
+LOINC code(s), how many results, the series Labs charts it as now (after lab-aliases.json, the importers' rules and
+lab name matches, labmap.charted) and where that came from: "list" (lab-aliases.json: Sanguity's list of tests, by
+the name or its LOINC code), "match" (a lab name match someone made, #23/#1097) or "name" (the name itself). Then
+"Likely the same test": series charted apart that are probably one (the same LOINC code; the same name once case,
+punctuation, filler words such as Blood, Serum, Plasma, Lvl, Level and Total and the abbreviations labmap.ABBREV and
+lab-aliases.json know are evened out; or the same unit and a similar name), never two a qualifier tells apart (HDL
+and LDL, labmap.told_apart). It groups, it doesn't decide: matching is done in the app.
+
+Names, units, codes and counts only: never a value, a date, a source's name (a clinic's can say who someone is) or a
+note. A profile is "Profile <id>", its name only with --names (a profile's name may be a person's).
+
+Read-only: the database is opened with SQLite's mode=ro, never migrated or written, nor the key file made, so it
+runs with the app stopped or running (a reader takes no lock a WAL database's writer waits for). With the app
+stopped (no -wal file beside the database) it's opened immutable too, so SQLite makes no -wal or -shm file either:
+one made by another account (docker compose exec as root) could keep the app from opening its database.
+"""
+import collections, difflib, json, os, sqlite3, sys, urllib.parse
+
+from . import config, crypto, db as dbm, labmap, security as sec, units as units_mod
+from .importers import common
+
+FROM = {"list": "Sanguity's list", "match": "a lab name match", "name": "the name itself"}
+HOW = ("To chart two names as one test: on Labs, open the one to move and choose Same test as…, or on the profile's "
+       "page, Labs and ranges → Lab name matches → Add. Each match can be undone.")
+USAGE = "Usage: python -m server.manage lab-names [--profile ID] [--names] [--json]"
+
+
+def connect_readonly(path=None):
+    """The database, read-only (mode=ro): nothing is written, migrated or made; immutable when nothing has it open
+    for writing (no -wal file), so not even a -wal or -shm file is made beside it."""
+    path = path or config.DB_PATH
+    if not os.path.isfile(path):
+        sys.exit(f"No database at {path}.")
+    still = "" if os.path.exists(path + "-wal") else "&immutable=1"
+    db = sqlite3.connect(f"file:{urllib.parse.quote(os.path.abspath(path))}?mode=ro{still}", uri=True, timeout=10,
+                         check_same_thread=False)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA busy_timeout=10000")
+    return db
+
+
+def _open_secrets(db):
+    """The key (never made here) and the pepper (for the lookups of matches; never made either)."""
+    try:
+        crypto.keyring.load()
+    except crypto.KeyError_ as e:
+        sys.exit(f"{e} The records can't be read without the key they were written with.")
+    stored = dbm.meta_get(db, "pepper")
+    if stored:
+        import base64
+        try:
+            sec.set_pepper(base64.b64decode(crypto.dec(stored)))
+        except crypto.KeyError_ as e:
+            sys.exit(f"{e} The key file at {config.KEY_FILE} isn't the one this database was written with.")
+    return bool(stored)
+
+
+def _unit_text(u):
+    return " ".join(str(u or "").split())
+
+
+def pieces(db, pid, peppered=True):
+    """Profile pid's saved series, one each: {"reported", "charted", "unit", "loinc", "results", "from"}."""
+    shown = labmap.charted(db, pid)
+    counts = {r[0]: r[1] for r in db.execute("SELECT series_id, COUNT(*) FROM results WHERE profile_id=? GROUP BY series_id", (pid,))}
+    series = labmap._series(db, pid)
+    found = {}
+    if peppered:   # matches remembered for these names (the profile's own, else one for every profile)
+        by_fmt = collections.defaultdict(dict)
+        for sid, _, fmt, b in series:
+            by_fmt[fmt][sid] = (labmap._reported(b), str(b.get("unit") or ""), labmap.series_loinc(b))
+        for fmt, idents in by_fmt.items():
+            found.update(labmap.remembered(db, pid, [fmt], idents, flagged=True))
+    out = []
+    for sid, _, _, b in series:
+        reported = " ".join(labmap._reported(b).split())
+        if not reported:
+            continue
+        charted = " ".join(str(shown.get(sid, b["name"])).split())
+        code = labmap.series_loinc(b)
+        m = found.get(sid)
+        if sid in shown or (m and m["target"] and " ".join(m["target"].split()) == charted != reported):
+            origin = "match"
+        elif charted != reported or charted in common.lab_defs() or common.canonical_lab(reported, code) == charted:
+            origin = "list"
+        else:
+            origin = "name"
+        out.append({"reported": reported, "charted": charted, "unit": _unit_text(b.get("unit")), "loinc": code,
+                    "results": counts.get(sid, 0) + len(b.get("txt") or []), "from": origin})
+    return out
+
+
+def _gather(parts, by, extra):
+    """parts summed up by one of their fields: [{"name", "units", "loinc", "results", and extra's}], by name."""
+    out = {}
+    for x in parts:
+        e = out.setdefault(x[by], {"name": x[by], "units": set(), "loinc": set(), "results": 0, **{k: set() for k in extra}})
+        if x["unit"]:
+            e["units"].add(x["unit"])
+        if x["loinc"]:
+            e["loinc"].add(x["loinc"])
+        e["results"] += x["results"]
+        for k, src in extra.items():
+            e[k].add(x[src])
+    return [{k: sorted(v, key=str.lower) if isinstance(v, set) else v for k, v in e.items()}
+            for e in sorted(out.values(), key=lambda e: (e["name"].lower(), e["name"]))]
+
+
+def profile_names(parts):
+    """Each distinct name as reported: [{"name", "units", "loinc", "results", "charted_as", "from"}], by name."""
+    return _gather(parts, "reported", {"charted_as": "charted", "from": "from"})
+
+
+# ---------------------------------------------------------------- likely the same test
+
+def evened(name):
+    """A name for comparing: lab-aliases.json's name for it where it knows it, abbreviations spelled out, filler
+    words (Blood, Serum, Plasma, Lvl, Level, ...) and Total left out, then lab-aliases.json's name again."""
+    def strip(n):
+        words = labmap.even(n).split()
+        return " ".join(w for w in words if w != "total") or " ".join(words)
+    k = strip(common.canonical_lab(name) or name)
+    again = common.canonical_lab(k)
+    return strip(again) if again else k
+
+
+def _specimens(name):
+    return labmap.specimens(name) - {"blood", "serum", "plasma"}   # what blood tests are done on: not another test
+
+
+def _units_agree(a, b):
+    canon = common.canonical_lab(a["name"]) or a["name"]
+    return any(common.unit_for(canon, u) == common.unit_for(canon, v) for u in a["units"] or [""] for v in b["units"] or [""])
+
+
+def _why(a, b):
+    """Why series a and b are probably one test, or None."""
+    shared = sorted(set(a["loinc"]) & set(b["loinc"]))
+    if shared:
+        return f"same LOINC code ({', '.join(shared)})"
+    if a["loinc"] and b["loinc"]:   # two codes: two tests (a "direct LDL" isn't calculated LDL)
+        return None
+    if labmap.told_apart(a["name"], b["name"]) or _specimens(a["name"]) != _specimens(b["name"]):
+        return None
+    ka, kb = evened(a["name"]), evened(b["name"])
+    if ka == kb:
+        return "same name written another way"
+    if _units_agree(a, b) and difflib.SequenceMatcher(None, ka, kb).ratio() >= labmap.SIMILAR:
+        return "similar name, same unit"
+    return None
+
+
+def likely_same(parts):
+    """Groups of series (as charted) that are probably one test: [{"series": [{"name", "units", "loinc", "results",
+    "reported"}], "why": [...], "units_differ"}], biggest first."""
+    series = {s["name"]: s for s in _gather(parts, "charted", {"reported": "reported"})}
+    order = sorted(series, key=str.lower)
+    parent = {n: n for n in order}
+
+    def root(n):
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
+    why = collections.defaultdict(set)
+    for i, a in enumerate(order):
+        for b in order[i + 1:]:
+            w = _why(series[a], series[b])
+            if w:
+                ra, rb = root(a), root(b)
+                if ra != rb:
+                    parent[rb] = ra
+                why[(a, b)].add(w)
+    groups = collections.defaultdict(list)
+    for n in order:
+        groups[root(n)].append(n)
+    out = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        canon = next((c for m in members if (c := common.canonical_lab(m, next(iter(series[m]["loinc"]), None)))), members[0])
+        units = sorted({u for m in members for u in series[m]["units"]})
+        differ = any(units_mod.exact_factor(canon, u, units[0]) != 1 for u in units[1:])   # one unit however written (unit_for)
+        out.append({"series": [series[m] for m in sorted(members, key=lambda m: (-series[m]["results"], m.lower()))],
+                    "why": sorted({w for (a, b), ws in why.items() if a in members for w in ws}),
+                    "units_differ": differ})
+    return sorted(out, key=lambda g: (-len(g["series"]), g["series"][0]["name"].lower()))
+
+
+# ---------------------------------------------------------------- the command
+
+def gather(db, pid=None, names=False):
+    peppered = _open_secrets(db)
+    if pid is not None and not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
+        sys.exit(f"No profile {pid}.")
+    rows = db.execute("SELECT id, name FROM profiles" + (" WHERE id=?" if pid is not None else "") + " ORDER BY id",
+                      (pid,) if pid is not None else ()).fetchall()
+    out = []
+    for p in rows:
+        parts = pieces(db, p["id"], peppered)
+        out.append({"profile": p["id"], **({"name": p["name"]} if names else {}), "labs": profile_names(parts),
+                    "likely_same": likely_same(parts)})
+    return {"profiles": out, "how_to_match": HOW}
+
+
+def _table(rows, heads):
+    widths = [max(len(h), *(len(r[i]) for r in rows)) if rows else len(h) for i, h in enumerate(heads)]
+    line = lambda cells: "  ".join(c.ljust(w) for c, w in zip(cells, widths)).rstrip()   # noqa: E731
+    return [line(heads)] + [line(r) for r in rows]
+
+
+def text(report):
+    out = ["Lab names in the records: names, units, LOINC codes and counts only (no values, dates, sources or notes).",
+           "From: how it's charted as it is: Sanguity's list (lab-aliases.json), a lab name match someone made, or the name itself."]
+    for p in report["profiles"]:
+        out += ["", f"Profile {p['profile']}" + (f": {p['name']}" if "name" in p else "")]
+        if not p["labs"]:
+            out.append("  No lab results.")
+            continue
+        rows = [[e["name"], ", ".join(e["units"]) or "-", ", ".join(e["loinc"]) or "-", str(e["results"]),
+                 ", ".join(e["charted_as"]), ", ".join(FROM[f] for f in e["from"])] for e in p["labs"]]
+        out += ["  " + r for r in _table(rows, ["Name as reported", "Unit", "LOINC", "Results", "Charted as", "From"])]
+        out += ["", "  Likely the same test (suggestions only: check each before matching)"]
+        if not p["likely_same"]:
+            out.append("    None found.")
+        for i, g in enumerate(p["likely_same"], 1):
+            out.append(f"    {i}. " + "; ".join(
+                f"{s['name']} ({', '.join(s['units']) or 'no unit'}, {s['results']} result{'' if s['results'] == 1 else 's'}"
+                + (f"; reported as {', '.join(r for r in s['reported'] if r != s['name'])}" if any(r != s['name'] for r in s['reported']) else "")
+                + ")" for s in g["series"]))
+            out.append("       why: " + "; ".join(g["why"]) + ("; the units differ, so check they're one test" if g["units_differ"] else ""))
+    out += ["", report["how_to_match"]]
+    return "\n".join(out)
+
+
+def run(args):
+    """python -m server.manage lab-names [--profile ID] [--names] [--json]"""
+    pid, rest = None, list(args)
+    if "--profile" in rest:
+        i = rest.index("--profile")
+        try:
+            pid = int(rest[i + 1])
+        except (IndexError, ValueError):
+            sys.exit(USAGE)
+        del rest[i:i + 2]
+    if set(rest) - {"--json", "--names"}:
+        sys.exit(USAGE)
+    db = connect_readonly()
+    try:
+        have = db.execute("PRAGMA user_version").fetchone()[0]
+        if have != len(dbm.SCHEMA):
+            sys.exit(f"This database is at schema version {have}, and this version of Sanguity reads {len(dbm.SCHEMA)}: "
+                     "start the app once (it upgrades the database), or use the matching version.")
+        report = gather(db, pid, "--names" in rest)
+    finally:
+        db.close()
+    print(json.dumps(report, ensure_ascii=False, indent=2) if "--json" in rest else text(report))

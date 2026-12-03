@@ -25,6 +25,12 @@
                                          the app keeps with it (starting the app does this too); the watch receiver
                                          re-encrypts its own files when it restarts, and the old key can be removed
                                          only after both (it says whether the receiver's still need it)
+  lab-names [--profile ID] [--names] [--json]
+                                         each lab name as the records have it, with its units, LOINC codes, how many
+                                         results and the test Labs charts it as, then names that are likely one test
+                                         (to match in the app, or to send for lab-aliases.json); no values, dates,
+                                         sources or notes, and profiles by number (--names: their names too). Read-only,
+                                         safe while the app runs
   verify ARCHIVE                         check a backup is complete and undamaged
   check ARCHIVE                          restore a backup into a temporary folder beside it, compare it with what it
                                          says it holds, then delete the copy (the Admin page's Check a backup); safe
@@ -412,6 +418,9 @@ def run(argv):
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
+    if argv and argv[0] == "lab-names":   # read-only: never migrates or writes the database (lab_names.py)
+        from . import lab_names
+        return lab_names.run(argv[1:])
     dbm.init()
     db = dbm.connect()
     try:

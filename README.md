@@ -218,6 +218,7 @@ and aren't read from the file after that (see `corrections.example.json`).
 | `docker compose exec app python -m server.manage list` | Accounts, profiles and who has which role |
 | `docker compose exec app python -m server.manage remove-user NAME --hand-to OTHER` | Delete an account for good (also under **Settings → Install → Accounts and sign-in**); profiles only it owned go to OTHER |
 | `docker compose exec app python -m server.manage disable-2fa NAME` | Turn off two-factor sign-in for someone who lost their phone and recovery codes |
+| `docker compose exec app python -m server.manage lab-names [--profile ID] [--names] [--json]` | Each lab name in the records with its units, LOINC codes, result count and the test Labs charts it as, then names that are likely one test; names only (no values, dates or sources), read-only, safe while the app runs |
 | `git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d` | Update a checkout install, and the images it runs on |
 
 ### The server's settings
@@ -788,6 +789,10 @@ too. With none set, every name works, as before.
   only for a result with no range and no flag on its report, never instead of one, and only in the same unit
   (nothing is converted). Wherever one colours a result (Labs' charts and heatmap, the Overview, the visit summary,
   where it's printed with "(settings)"), it says "range from settings". It's your choice, not medical advice.
+- **Lab name matches:** one test from two sources under two names ("Hemoglobin", "Hgb Lvl") is charted as two until
+  they're matched: on Labs, a chart's **Same test as…**, or **Profile → Labs and ranges → Lab name matches**. To find
+  them all at once, `python -m server.manage lab-names` lists each name with its unit and count and groups the likely
+  pairs (names only: send those for Sanguity's own list, `lab-aliases.json`, so every install matches them).
 - **Each result against its own range:** every result is judged against the range on its own report (or one from
   settings), never one range across labs. When the results on a Labs chart have different ranges (two labs, or a lab
   that changed its range), the chart's shaded band steps with each result's range and a line under its name says so
