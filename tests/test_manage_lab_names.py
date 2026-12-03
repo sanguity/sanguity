@@ -63,6 +63,15 @@ TWO = {"events": [], "details": {}, "labs": [
     series(f"Glucose, Blood ({CLINIC})", "mmol/L", [5.37], src=LAB),
 ]}
 
+# different tests a similar name doesn't make one (a short or numbered word tells them apart), all in one unit
+APART = [("Hepatitis B Surface Ab", "Hepatitis B Surface Ag"), ("MCH", "MCHC"), ("Vitamin B12", "Vitamin B6"),
+         ("Vitamin B1", "Vitamin B12"), ("Free T3", "Free T4"), ("ApoA1", "ApoB"), ("Troponin I", "Troponin T"),
+         ("Complement C3", "Complement C4"), ("Factor V", "Factor VII"), ("Factor VII", "Factor VIII"),
+         ("Factor V", "Factor VIII"), ("CA 125", "CA 15-3"), ("Cortisol AM", "Cortisol PM"),
+         ("Vitamin D 25-OH", "Vitamin D 1,25-OH")]
+THREE = {"events": [], "details": {}, "labs": [series(n, "U/mL", [1.5], src=LAB)
+                                               for n in sorted({n for pair in APART for n in pair} | {"Estradiol", "Estriol"})]}
+
 
 def files():
     """The database and the files SQLite keeps beside it: {path: (mtime, sha256)}."""
@@ -84,9 +93,11 @@ class LabNames(unittest.TestCase):
         uid, _ = accounts.create(db, "labnames-wren", password="copper lantern harbor quietly")
         cls.pid = prof.create_profile(db, "Juniper Fictional", owner_id=uid)
         cls.empty = prof.create_profile(db, "Rowan Fictional", owner_id=uid)
+        cls.apart = prof.create_profile(db, "Hazel Fictional", owner_id=uid)
         with dbm.transaction(db):
             records.store(db, cls.pid, ONE, "upload", "fhir")
             records.store(db, cls.pid, TWO, "upload", "csv-labs")
+            records.store(db, cls.apart, THREE, "upload", "csv-labs")
             # Ferritin Lvl matched to Ferritin by hand (Same test as…): charted there, from a match
             labmap.set_matches(db, cls.pid, labmap.charted_as(db, cls.pid, "Ferritin Lvl"), "Ferritin",
                                {"id": uid, "username": "labnames-wren"})
@@ -139,6 +150,15 @@ class LabNames(unittest.TestCase):
         self.assertIn("Same test as…", text)
         self.assertIn("Lab name matches", text)
 
+    def test_a_short_or_numbered_word_tells_tests_apart(self):
+        rep = self.report("--profile", str(self.apart))["profiles"][0]
+        groups = [{s["name"] for s in g["series"]} for g in rep["likely_same"]]
+        for a, b in APART:
+            self.assertFalse([g for g in groups if {a, b} <= g], (a, b, groups))
+        # what's left is a pair at most (a similar name never chains three), said to be only a similar name
+        self.assertTrue(all(len(g) == 2 for g in groups), groups)
+        self.assertTrue(all(g["why"] == ["similar name, same unit"] for g in rep["likely_same"]), rep["likely_same"])
+
     def test_no_value_date_source_or_note(self):
         for out in (self.run_it(), self.run_it("--json")):
             for bad in [CLINIC, LAB, NOTE, TEXT, "08:15", "12.05", "17.45", *DAYS, *(d[:7] for d in DAYS), *VALUES]:
@@ -153,7 +173,7 @@ class LabNames(unittest.TestCase):
         self.assertEqual(rep["profiles"], [{"profile": self.empty, "labs": [], "likely_same": []}])
         self.assertIn("Lab name matches", rep["how_to_match"])
         self.assertIn("No lab results.", self.run_it("--profile", str(self.empty)))
-        self.assertEqual([p["profile"] for p in self.report()["profiles"]], sorted([self.pid, self.empty]))
+        self.assertEqual([p["profile"] for p in self.report()["profiles"]], sorted([self.pid, self.empty, self.apart]))
         with self.assertRaises(SystemExit) as e:
             self.run_it("--profile", "999")
         self.assertIn("No profile 999", str(e.exception.code))

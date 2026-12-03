@@ -182,6 +182,16 @@ def _units_agree(a, b):
     return any(common.unit_for(canon, u) == common.unit_for(canon, v) for u in a["units"] or [""] for v in b["units"] or [""])
 
 
+ROMAN = {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii"}
+SIMILAR_NAME = "similar name, same unit"
+
+
+def marks(name):
+    """The words of a name that tell one test from another of a similar name: numbered ones (B12, T3, C4, 125), short
+    ones (Ab, Ag, AM, PM, I, T) and Roman numerals (Factor V, VII, VIII)."""
+    return {w for w in evened(name).split() if any(c.isdigit() for c in w) or len(w) <= 3 or w in ROMAN}
+
+
 def _why(a, b):
     """Why series a and b are probably one test, or None."""
     shared = sorted(set(a["loinc"]) & set(b["loinc"]))
@@ -194,8 +204,12 @@ def _why(a, b):
     ka, kb = evened(a["name"]), evened(b["name"])
     if ka == kb:
         return "same name written another way"
-    if _units_agree(a, b) and difflib.SequenceMatcher(None, ka, kb).ratio() >= labmap.SIMILAR:
-        return "similar name, same unit"
+    ca, cb = common.canonical_lab(a["name"]), common.canonical_lab(b["name"])
+    if ca and cb and ca != cb:   # two tests lab-aliases.json knows apart (MCH, MCHC)
+        return None
+    if (marks(a["name"]) == marks(b["name"]) and _units_agree(a, b)
+            and difflib.SequenceMatcher(None, ka, kb).ratio() >= labmap.SIMILAR):
+        return SIMILAR_NAME
     return None
 
 
@@ -212,11 +226,13 @@ def likely_same(parts):
             n = parent[n]
         return n
 
-    why = collections.defaultdict(set)
+    why, similar = collections.defaultdict(set), []
     for i, a in enumerate(order):
         for b in order[i + 1:]:
             w = _why(series[a], series[b])
-            if w:
+            if w == SIMILAR_NAME:   # a weak link: a pair of its own, never one that joins groups (Factor V, VII, VIII)
+                similar.append((a, b))
+            elif w:
                 ra, rb = root(a), root(b)
                 if ra != rb:
                     parent[rb] = ra
@@ -224,16 +240,17 @@ def likely_same(parts):
     groups = collections.defaultdict(list)
     for n in order:
         groups[root(n)].append(n)
-    out = []
-    for members in groups.values():
-        if len(members) < 2:
-            continue
+
+    def group(members, reasons):
         canon = next((c for m in members if (c := common.canonical_lab(m, next(iter(series[m]["loinc"]), None)))), members[0])
         units = sorted({u for m in members for u in series[m]["units"]})
         differ = any(units_mod.exact_factor(canon, u, units[0]) != 1 for u in units[1:])   # one unit however written (unit_for)
-        out.append({"series": [series[m] for m in sorted(members, key=lambda m: (-series[m]["results"], m.lower()))],
-                    "why": sorted({w for (a, b), ws in why.items() if a in members for w in ws}),
-                    "units_differ": differ})
+        return {"series": [series[m] for m in sorted(members, key=lambda m: (-series[m]["results"], m.lower()))],
+                "why": sorted(reasons), "units_differ": differ}
+
+    out = [group(members, {w for (a, b), ws in why.items() if a in members for w in ws})
+           for members in groups.values() if len(members) > 1]
+    out += [group([a, b], {SIMILAR_NAME}) for a, b in similar if root(a) != root(b)]
     return sorted(out, key=lambda g: (-len(g["series"]), g["series"][0]["name"].lower()))
 
 
