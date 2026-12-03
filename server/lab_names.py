@@ -14,9 +14,13 @@ Names, units, codes and counts only: never a value, a date, a source's name (a c
 note. A profile is "Profile <id>", its name only with --names (a profile's name may be a person's).
 
 Read-only: the database is opened with SQLite's mode=ro, never migrated or written, nor the key file made, so it
-runs with the app stopped or running (a reader takes no lock a WAL database's writer waits for). With the app
-stopped (no -wal file beside the database) it's opened immutable too, so SQLite makes no -wal or -shm file either:
-one made by another account (docker compose exec as root) could keep the app from opening its database.
+runs with the app stopped or running (a reader takes no lock a WAL database's writer waits for). With no -wal file
+beside the database (nothing has it open for writing right now; the app opens a connection per request, so a
+running app that's idle has none either) it's opened immutable too, so SQLite makes no -wal or -shm file: one made by
+another account (docker compose exec as root) could keep the app from opening its database. Immutable, SQLite
+takes no lock and trusts the file not to change, so the run checks it didn't (its size and time, and whether a -wal
+came): if it did, the run is done again once (plain mode=ro if a -wal is there now), and if it changed again it
+stops and says to run it again.
 """
 import collections, difflib, json, os, re, sqlite3, sys, urllib.parse
 
@@ -29,9 +33,16 @@ HOW = ("To chart two names as one test: on Labs, open the one to move and choose
 USAGE = "Usage: python -m server.manage lab-names [--profile ID] [--names] [--json]"
 
 
+def _state(path):
+    """What tells whether the database changed during an immutable read: its size and time, and whether a -wal is there."""
+    st = os.stat(path)
+    return st.st_size, st.st_mtime_ns, os.path.exists(path + "-wal")
+
+
 def connect_readonly(path=None):
     """The database, read-only (mode=ro): nothing is written, migrated or made; immutable when nothing has it open
-    for writing (no -wal file), so not even a -wal or -shm file is made beside it."""
+    for writing right now (no -wal file: not that the app is stopped), so not even a -wal or -shm file is made beside
+    it. An immutable read takes no lock: check _state before and after (run does)."""
     path = path or config.DB_PATH
     if not os.path.isfile(path):
         sys.exit(f"No database at {path}.")
@@ -312,13 +323,22 @@ def run(args):
         del rest[i:i + 2]
     if set(rest) - {"--json", "--names"}:
         sys.exit(USAGE)
-    db = connect_readonly()
-    try:
-        have = db.execute("PRAGMA user_version").fetchone()[0]
-        if have != len(dbm.SCHEMA):
-            sys.exit(f"This database is at schema version {have}, and this version of Sanguity reads {len(dbm.SCHEMA)}: "
-                     "start the app once (it upgrades the database), or use the matching version.")
-        report = gather(db, pid, "--names" in rest)
-    finally:
-        db.close()
+    path = config.DB_PATH
+    if not os.path.isfile(path):
+        sys.exit(f"No database at {path}.")
+    for _ in range(2):   # an immutable read the app wrote during is done again once (plain mode=ro if a -wal came)
+        before = _state(path)
+        db = connect_readonly(path)
+        try:
+            have = db.execute("PRAGMA user_version").fetchone()[0]
+            if have != len(dbm.SCHEMA):
+                sys.exit(f"This database is at schema version {have}, and this version of Sanguity reads {len(dbm.SCHEMA)}: "
+                         "start the app once (it upgrades the database), or use the matching version.")
+            report = gather(db, pid, "--names" in rest)
+        finally:
+            db.close()
+        if before[2] or _state(path) == before:   # a -wal was there: plain mode=ro, which locks as any reader does
+            break
+    else:
+        sys.exit("The app wrote to the database meanwhile: run lab-names again.")
     print(json.dumps(report, ensure_ascii=False, indent=2) if "--json" in rest else text(report))

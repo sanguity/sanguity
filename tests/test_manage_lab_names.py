@@ -211,5 +211,37 @@ class LabNames(unittest.TestCase):
             w.close()
 
 
+    def test_a_write_during_an_immutable_read_reads_again(self):
+        """No -wal (nothing has it open for writing: an idle running app too) is read immutable, with no lock; the app
+        writing meanwhile means the read is done again, and a second write means it stops and says so."""
+        from server import lab_names
+        real, calls = lab_names.gather, []
+
+        def writing(times):
+            def gather(*a, **k):
+                calls.append(1)
+                if len(calls) <= times:   # the app writes (and closes: its -wal checkpointed and gone) during the read
+                    w = dbm.connect()
+                    with dbm.transaction(w):
+                        w.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('lab-names-rerun', ?)", (str(len(calls)),))
+                    w.close()
+                return real(*a, **k)
+            return gather
+
+        self.assertFalse(os.path.exists(config.DB_PATH + "-wal"))
+        try:
+            lab_names.gather = writing(1)
+            self.assertIn("Hemoglobin", self.run_it())
+            self.assertEqual(len(calls), 2)
+            calls.clear()
+            lab_names.gather = writing(2)
+            with self.assertRaises(SystemExit) as e:
+                self.run_it()
+            self.assertIn("run lab-names again", str(e.exception.code))
+            self.assertEqual(len(calls), 2)
+        finally:
+            lab_names.gather = real
+
+
 if __name__ == "__main__":
     unittest.main()
