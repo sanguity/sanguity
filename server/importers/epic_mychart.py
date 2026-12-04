@@ -43,8 +43,8 @@ import zipfile
 
 from . import ccda
 from .common import text_results
-from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, inferred_stays, iso, lab_alias, lab_day_sub, lab_day_title,
-                     lab_defs, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
+from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, inferred_stays, iso, lab_day_sub, lab_day_title,
+                     loinc_of, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
 
 NAME = "epic-mychart"
 LABEL = "Epic MyChart export"
@@ -537,18 +537,17 @@ def _fold_external(out):
 
 
 def _series_list(out):
-    defs, alias = lab_defs(), lab_alias()
     series = []
     for name, s in out.labs.items():
         pts = sorted(s["pts"], key=lambda p: (p[0], p[1]))
         votes = out.panel_votes[name]
         base = re.sub(r" \([^()]*\)$", "", name)          # "Hemoglobin (g/L)" is still hemoglobin, for its key
-        canon = alias.get(name.lower()) or alias.get(base.lower())
-        loinc = (defs.get(canon) or {}).get("loinc") or s.get("loinc")   # vitals carry their own LOINC code
+        canon = canonical_lab(name) or canonical_lab(base)
+        loinc = (loinc_of(canon) if canon else None) or s.get("loinc")   # vitals carry their own LOINC code
         key = (f"loinc:{loinc}" if loinc else f"{NAME}:component|{s['code']}" if s.get("code")
                else f"{NAME}:name|{name.strip().lower()}")
         series.append({"name": name, "unit": s["unit"], "panel": votes.most_common(1)[0][0] if votes else "",
-                       "n": len(pts), **({"loinc": defs[name]["loinc"]} if "loinc" in defs.get(name, {}) else {}),
+                       "n": len(pts), **({"loinc": loinc_of(name)} if loinc_of(name) else {}),
                        "key": key, "pts": pts, "txt": text_results(s["txt"])})
     groups = collections.defaultdict(list)   # one code in several units: each adds "|<unit as reported>"
     for s in series:

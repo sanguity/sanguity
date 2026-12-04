@@ -286,6 +286,12 @@ by LOINC code, then by the same name written another way, specimen included, wit
 is only offered, never filled in, #546, #569), and the person's choice is remembered for later
 imports. Only the series' `name` changes; its key stays, so name a series however the source does and key it by LOINC
 code (`"loinc:<code>"`, or a `loinc` field) when the source gives one.
+Take a lab's name and code from `lab-aliases.json` only through `common.canonical_lab`, `common.loinc_of` and
+`common.resolve_name`, never `lab_alias()` or `lab_defs()` directly: a name a profile remembered a choice for that the
+list has since made a spelling of a listed lab, or given a code, is read as reported there (`common.as_reported`,
+`labmap.as_reported`, #1337), so the choice is still found and the series keeps its key. A file imported before the
+list gave one of its tests a code, uploaded again, is still found as here: a series keyed `"loinc:<code>"` that the
+profile has no series of is compared with the same importer's series of that test in that unit (`preview.find`).
 Keys only recognise a record coming back from the same source. The same lab result from two sources (a file, then a
 connected source's sync) is spotted by `server/crossmatch.py` instead: the same LOINC code (or canonical series), the
 same collection time to the minute (any time that day when one side has only a date) and the same value once units

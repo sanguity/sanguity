@@ -458,7 +458,9 @@ profile's later imports, pulls and results typed in only; a match an admin made 
 name as reported, its unit and LOINC code, and the profile for a profile's own; the name and the series it goes to are
 encrypted. Only admins can change or remove one, but for undoing the import whose review made it (`import_id`, schema
 version 36, #500): that forgets it, unless another import has been saved with it since (`used`) or an admin has
-changed it. Deleting a profile forgets its own (#591, #927). At the upgrade to version 41 a review's match became its
+changed it. Deleting a profile forgets its own (#591, #927). A name a choice was remembered for that a later
+`lab-aliases.json` makes a spelling of a listed lab, or gives a LOINC code, is still read as reported by that profile's
+imports, so the choice still applies (#1337). At the upgrade to version 41 a review's match became its
 import's profile's (keyed with it at the next start), an admin's stayed for every profile, and one whose import was
 gone was left for every profile but to check, unless #546's rule would make it.
 

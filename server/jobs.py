@@ -725,7 +725,8 @@ def _read(db, jid, name, files, pid=None, options=None):
     mark = cycle_tracking.mark(db, pid) if pid else None
     mark = mark if mark and mark[0] else None
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
-    out = registry.in_child("server.importers:read", name, files, bool(mark), money,
+    reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
+    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported,
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())

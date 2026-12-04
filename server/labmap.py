@@ -46,7 +46,7 @@ match was to check, forgotten or changed doesn't apply it when it's saved, and p
 recheck, and jobs._stamp, which has rev, counting every change to labmaps). A name's specimen (blood,
 serum, urine...) is part of it: "Ketones, Blood" isn't "Ketones" written another way (SPECIMEN).
 """
-import collections, copy, difflib, json, re
+import collections, copy, difflib, json
 
 from . import crypto, db as dbm, security as sec
 from .importers import common
@@ -82,7 +82,7 @@ QUALIFIER = {"hdl", "ldl", "vldl", "non", "free", "total", "direct", "indirect",
 
 def norm(name):
     """Lower case, punctuation as spaces, runs of spaces as one: how a reported name is remembered."""
-    return " ".join(re.sub(r"[^\w%]+", " ", str(name or "").lower()).split())
+    return common.name_norm(name)
 
 
 def even(name):
@@ -143,6 +143,27 @@ def lookup(importer, name, unit, loinc, pid=None):
 
 def _known(name):
     return bool(common.lab_alias().get(str(name or "").strip().lower()))
+
+
+def as_reported(db, pid):
+    """(#1337) {importer: [name]}: the names profile pid remembered a choice for (its own, and those for every profile)
+    that lab-aliases.json now gives another name or a LOINC code, by a spelling or a code it has gained since. An
+    import reads them as reported (common.as_reported), so the choice is found and applied as before, and the series
+    keeps its source key: never filed in the listed lab unasked."""
+    out = collections.defaultdict(set)
+    for r in db.execute("SELECT importer, source FROM labmaps WHERE profile_id=? OR profile_id IS NULL", (pid,)):
+        try:
+            src = json.loads(crypto.dec(r["source"]))
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(src, dict) or not str(src.get("name") or "").strip():
+            continue
+        name, code = str(src["name"]), str(src.get("loinc") or "").strip()
+        canon = common.canonical_lab(name, code)
+        # another name, or the list's code where none or another was reported (the key a remembered identity has)
+        if canon and (norm(canon) != norm(name) or (common.loinc_of(canon) or code) != code):
+            out[str(r["importer"])].add(name)
+    return {k: sorted(v) for k, v in out.items()}
 
 
 # ---------------------------------------------------------------- what's there to match to

@@ -617,6 +617,18 @@ def keyless(db, pid, fmt):
     return events, series
 
 
+def series_of_format(db, pid, fmt):
+    """(#1337) The series imports of format fmt brought, keyed or not: [(series id, its body)]. For the duplicate check
+    of a series keyed by a LOINC code lab-aliases.json has given its name since it was saved (keyed by its name then)."""
+    out = []
+    for r in db.execute("""SELECT s.id, s.body FROM series s JOIN imports i ON i.id = s.import_id
+                           WHERE s.profile_id=? AND (? OR i.format=?)""", (pid, fmt == EXPORT_FORMAT, fmt)):
+        b = _dec(r["body"])
+        if isinstance(b, dict):
+            out.append((r["id"], b))
+    return out
+
+
 def metas(db, pid):
     """The profile-wide part (imports.meta) of each of its imports, merged as assemble() does."""
     out = {}

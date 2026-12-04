@@ -55,6 +55,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - A cell count reported per cubic millimetre ("Tho/cmm", "K/cumm", "10^3/mm3") is charted on Labs with the same test
   reported per µL (10³/µL, K/µL): it was a second series under the same name, so a lab name match from a lab that
   reports in Tho/cmm still left two. 1 mm³ is 1 µL; `lab-names` already called them one unit.
+- A lab name you matched or kept as its own test keeps going where you chose after an upgrade's list of lab names
+  makes it another spelling of a listed lab, or gives it a LOINC code: imports, pulls and results typed in read that
+  name as reported, so your choice is still applied. And a file you uploaded before the list gave one of its tests a
+  LOINC code, uploaded again after, is found as already here, not saved twice (#1337).
 
 ### Security
 - A document whose file began like a crafted PNM picture header (P1 and " #" repeated) no longer stalls the whole

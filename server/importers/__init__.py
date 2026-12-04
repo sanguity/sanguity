@@ -218,10 +218,11 @@ def check(out, files=None):
 
 # ------------------------------------------------------------------ read in a child process (server.sandbox, #1186)
 
-def read(found, name, files, cycle, money_out=None):
+def read(found, name, files, cycle, money_out=None, reported=None):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
-    reread, where it has MONEY_OUT, #1199) and check(), as plain values: {"importer", "problems"} with problems, else
+    reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
+    labmap.as_reported, #1337) and check(), as plain values: {"importer", "problems"} with problems, else
     {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
     "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None)}; None when no importer recognises the
     files."""
@@ -238,7 +239,9 @@ def read(found, name, files, cycle, money_out=None):
     found(mod.NAME)
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
-    out = mod.parse(files, cycle=True) if reads else mod.parse(files, money_out=money) if money else mod.parse(files)
+    from .common import as_reported
+    with as_reported((reported or {}).get(mod.NAME)):
+        out = mod.parse(files, cycle=True) if reads else mod.parse(files, money_out=money) if money else mod.parse(files)
     problems = check(out, files)
     if problems:
         return {"importer": mod.NAME, "problems": problems[:5]}
@@ -248,9 +251,12 @@ def read(found, name, files, cycle, money_out=None):
             "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None}
 
 
-def parse_with(found, name, files):
-    """The importer named's parse of files, run in a child process (sync's pull): {"data", "warnings" (strings)}."""
-    out = get(name).parse(files)
+def parse_with(found, name, files, reported=None):
+    """The importer named's parse of files, run in a child process (sync's pull): {"data", "warnings" (strings)}.
+    reported: the lab names it reads as reported (read's)."""
+    from .common import as_reported
+    with as_reported((reported or {}).get(name)):
+        out = get(name).parse(files)
     _waves_apart(found, out["data"])
     return {"data": out["data"], "warnings": [str(w) for w in out.get("warnings") or []]}
 

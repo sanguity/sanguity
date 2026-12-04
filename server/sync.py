@@ -629,9 +629,9 @@ def _fold_first(db, c, jid, iid):
 
 # ---------------------------------------------------------------- a later pull: new records added, changed ones updated in place
 
-def _parse(files):
-    try:   # read in a child process, as an upload is (sandbox, #1186)
-        data = registry.in_child("server.importers:parse_with", "fhir", files)["data"]
+def _parse(files, reported=None):
+    try:   # read in a child process, as an upload is (sandbox, #1186); reported: labmap.as_reported's (#1337)
+        data = registry.in_child("server.importers:parse_with", "fhir", files, reported)["data"]
     except sandbox.Refused:
         raise
     except ValueError:   # nothing in it Sanguity shows (only claims or patients, say)
@@ -643,7 +643,7 @@ def _parse(files):
     return data
 
 
-def _whole(c, store, files=None):
+def _whole(c, store, files=None, reported=None):
     """The records the connection's whole set read so far (its store) makes, as the importer reads them, with the pull's
     files (files, its attachments) beside it; None where it holds nothing Sanguity shows."""
     tmp = tempfile.mkdtemp(prefix="sanguity-sync-")
@@ -652,7 +652,7 @@ def _whole(c, store, files=None):
         path = os.path.join(tmp, "connection.json")
         with open(path, "wb") as f:
             f.write(_bundle(c["fhir_base"], store["resources"].values()))
-        return _with_ext(_parse({**{k: v for k, v in (files or {}).items() if k != "pull.json"}, "connection.json": path}))
+        return _with_ext(_parse({**{k: v for k, v in (files or {}).items() if k != "pull.json"}, "connection.json": path}, reported))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -992,8 +992,9 @@ def _later(db, c, got, who, ip):
     up = _upload(db, c, got)
     try:
         with uploads.open_plain(db, pid, up) as files:
-            delta = _with_ext(_parse(files))
-            full = _whole(c, store, files)
+            reported = labmap.as_reported(db, pid)   # (#1337) names kept as a choice remembered for them
+            delta = _with_ext(_parse(files, reported))
+            full = _whole(c, store, files, reported)
             names = set(files)
         result = _save(db, c, up, delta, full, got, store, names, report, who, ip)
     except BaseException:

@@ -290,10 +290,13 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     nothing."""
     need(db, s, pid, "editor")
     got = read(body.rows)
-    matched = _matched(db, pid, got)
+    kept = labmap.as_reported(db, pid)   # (#1337) names typed as a choice remembered for them, never renamed by the list
+    kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])]
+    with common.as_reported(kept):
+        matched = _matched(db, pid, got)
+        results = [r for _, r, p, _ in got if r and not p]
+        lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, csv_labs.build(results, source=SOURCE, sub=SOURCE)) if results else ({}, {}, [])
     recs = read_items(db, pid, body.items)
-    results = [r for _, r, p, _ in got if r and not p]
-    lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, csv_labs.build(results, source=SOURCE, sub=SOURCE)) if results else ({}, {}, [])
     base = max([e["id"] for e in lab.get("events") or []], default=0)
     found_heights = _heights(db, pid, recs)   # #224, before building: one refused isn't built
     built, origin = manual_items.build([r for r in recs if r["ok"]], base_id=base)
@@ -307,7 +310,8 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     for n, notes in manual_items.watch_replaces(have_watch, origin["watch"]).items():   # typed again, other values (#224);
         next(r for r in recs if r["n"] == n)["notes"].extend(notes)   # a weight or steps for a day there's one (#822)
 
-    shown = [_describe(*x, matched, dup_rows.get(x[0], False), copy_rows.get(x[0])) for x in got]
+    with common.as_reported(kept):
+        shown = [_describe(*x, matched, dup_rows.get(x[0], False), copy_rows.get(x[0])) for x in got]
     items = [_item(r, found.get(r["n"])) for r in recs]
     bad = [f"Row {n} {'; '.join(p)}." for n, _, p, _ in got if p]
     bad += [f"Record {r['n']} ({(r.get('label') or 'record').lower()}) {'; '.join(r['problems'])}." for r in recs if r["problems"]]

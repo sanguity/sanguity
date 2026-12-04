@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""A new spelling or LOINC code in lab-aliases.json (#1337): it changes how later imports name a series, and for the
+CSV, PDF, CareSpace and MyChart importers its source key ("loinc:<code>"), so
+
+  - a "keep as its own test" remembered for a name, that name then made a spelling of a listed lab, still keeps the
+    results of the next import of it where the person chose, and
+  - a file imported before one of its names was given a code, previewed again after, has no new results.
+
+Each runs with a copy of the list (SANGUITY_LAB_ALIASES) changed between the imports, as an upgrade would change it.
+
+Fictional data only.
+
+  python3 tests/test_lab_aliases_change.py
+"""
+import copy, io, json, logging, os, sys, tempfile, time, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TMP = tempfile.mkdtemp(prefix="sanguity-alias-change-test-")
+ALIASES = os.path.join(TMP, "lab-aliases.json")
+with open(os.path.join(ROOT, "lab-aliases.json"), encoding="utf-8") as f:
+    LIST = json.load(f)
+with open(ALIASES, "w", encoding="utf-8") as f:
+    json.dump(LIST, f)
+os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
+                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
+                  PASSWORD_MIN_LENGTH="15", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"), SANGUITY_LAB_ALIASES=ALIASES)
+os.makedirs(os.path.join(TMP, "records"))
+os.makedirs(os.path.join(TMP, "keys"))
+sys.path.insert(0, ROOT)
+
+from fastapi.testclient import TestClient   # noqa: E402
+
+from server import accounts, db as dbm, main, profiles as prof, uploads   # noqa: E402
+from server.importers import common, pdf_labs   # noqa: E402
+from tests.whole_records import whole   # noqa: E402
+
+logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+H = {"X-Sanguity": "1"}
+PW = {"robin": "harbour lantern pebble crow"}
+FIX = os.path.join(ROOT, "tests", "fixtures", "importers")
+HEAD = "Date,Test,Result,Units,Reference Range,Flag,Panel,LOINC\n"
+
+
+def csv(*rows):
+    return {"labs.csv": HEAD + "".join(",".join(r) + "\n" for r in rows)}
+
+
+def folder(rel):
+    out = {}
+    for d, _, names in os.walk(os.path.join(FIX, rel)):
+        for n in names:
+            with open(os.path.join(d, n), "rb") as f:
+                out[os.path.relpath(os.path.join(d, n), os.path.join(FIX, rel)).replace(os.sep, "/")] = f.read()
+    return out
+
+
+def use_list(change=None):
+    """lab-aliases.json as the copy LIST, changed by change(labs) when given, read anew by every importer."""
+    d = copy.deepcopy(LIST)
+    if change:
+        change(d["labs"])
+    with open(ALIASES, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    for fn in (common._aliases_file, common.lab_alias, common.ext_alias, common._by_loinc, common._panels):
+        fn.cache_clear()
+    pdf_labs._cache.clear()
+
+
+def client():
+    return TestClient(main.app, base_url="http://testserver")
+
+
+class AliasChange(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        cls.uid = accounts.create(db, "robin", password=PW["robin"])[0]
+        db.close()
+        cls.robin = client()
+        r = cls.robin.post("/api/login", json={"username": "robin", "password": PW["robin"]}, headers=H)
+        assert r.status_code == 200, r.text
+
+    @classmethod
+    def tearDownClass(cls):
+        use_list()
+        cls.ctx.__exit__(None, None, None)
+
+    def tearDown(self):
+        use_list()
+
+    def profile(self, name):
+        db = dbm.connect()
+        try:
+            return prof.create_profile(db, f"{name} (fictional)", owner_id=self.uid)
+        finally:
+            db.close()
+
+    def previewed(self, pid, files):
+        db = dbm.connect()
+        try:
+            up = uploads.create(db, pid, None)
+            for rel, data in files.items():
+                uploads.add_file(db, pid, up, rel, io.BytesIO(data if isinstance(data, bytes) else data.encode()))
+            uploads.finish(db, pid, up)
+        finally:
+            db.close()
+        r = self.robin.post(f"/api/profiles/{pid}/uploads/{up}/import", json={}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        j = self.until(pid, r.json()["id"], ("preview", "failed"))
+        self.assertEqual(j["state"], "preview", j)
+        return j
+
+    def until(self, pid, jid, states, timeout=30):
+        end = time.time() + timeout
+        while time.time() < end:
+            j = self.robin.get(f"/api/profiles/{pid}/jobs/{jid}").json()
+            if j["state"] in states:
+                return j
+            time.sleep(0.05)
+        self.fail(f"job {jid} never reached {states}: {j}")
+
+    def save(self, pid, j, labs=None):
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": [], "labs": labs or {}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        done = self.until(pid, j["id"], ("done", "failed", "discarded"))
+        self.assertIn(done["state"], ("done", "discarded"), done)
+        return done
+
+    def points(self, pid, name):
+        return sorted((p[0][:10], p[1]) for s in whole(self.robin, pid)["labs"] if s["name"] == name for p in s["pts"])
+
+    # ---------------------------------------------------------------- a remembered choice
+
+    def test_kept_as_its_own_test_then_made_a_spelling(self):
+        """Keep as its own test, remembered for "Zorblatt Ferritin 1337"; the list then makes that name a spelling of
+        Ferritin (2276-4): the next import of it still goes to its own series, unasked, and not to Ferritin's."""
+        pid = self.profile("Kept then listed")
+        self.save(pid, self.previewed(pid, csv(["2026-01-05", "Ferritin", "80", "ng/mL", "30-400", "", "", ""])))
+        j = self.previewed(pid, csv(["2026-02-05", "Zorblatt Ferritin 1337", "75", "ng/mL", "30-400", "", "", ""]))
+        e = next(e for e in j["labs"] if e["name"] == "Zorblatt Ferritin 1337")
+        self.save(pid, j, {e["ref"]: None})
+        self.assertEqual(self.points(pid, "Zorblatt Ferritin 1337"), [("2026-02-05", 75)])
+
+        use_list(lambda labs: labs["Ferritin"]["aliases"].append("Zorblatt Ferritin 1337"))
+        j = self.previewed(pid, csv(["2026-03-05", "Zorblatt Ferritin 1337", "70", "ng/mL", "30-400", "", "", ""]))
+        self.save(pid, j)
+        self.assertEqual(self.points(pid, "Zorblatt Ferritin 1337"), [("2026-02-05", 75), ("2026-03-05", 70)])
+        self.assertEqual(self.points(pid, "Ferritin"), [("2026-01-05", 80)])
+
+    def test_matched_then_made_a_spelling_of_another_test(self):
+        """A match remembered for "Zorblatt Iron 1337" (to Iron), the list then making it a spelling of Ferritin: the
+        next import of it still goes to Iron, as chosen, shown at the review as matched before; results typed in under
+        it too."""
+        pid = self.profile("Matched then listed")
+        self.save(pid, self.previewed(pid, csv(["2026-01-05", "Iron", "90", "ug/dL", "60-170", "", "", ""],
+                                              ["2026-01-05", "Ferritin", "80", "ug/dL", "30-400", "", "", ""])))
+        j = self.previewed(pid, csv(["2026-02-05", "Zorblatt Iron 1337", "85", "ug/dL", "60-170", "", "", ""]))
+        e = next(e for e in j["labs"] if e["name"] == "Zorblatt Iron 1337")
+        self.save(pid, j, {e["ref"]: "Iron"})
+
+        use_list(lambda labs: labs["Ferritin"]["aliases"].append("Zorblatt Iron 1337"))
+        j = self.previewed(pid, csv(["2026-03-05", "Zorblatt Iron 1337", "88", "ug/dL", "60-170", "", "", ""]))
+        self.assertEqual(next(e for e in j["labs"] if e["name"] == "Zorblatt Iron 1337")["before"], {"target": "Iron"})
+        self.save(pid, j)
+        rows = [{"date": "2026-04-05", "test": "Zorblatt Iron 1337", "value": "87", "unit": "ug/dL"}]
+        r = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": rows, "items": [], "save": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.points(pid, "Iron"), [("2026-01-05", 90), ("2026-02-05", 85), ("2026-03-05", 88), ("2026-04-05", 87)])
+        self.assertEqual(self.points(pid, "Ferritin"), [("2026-01-05", 80)])
+
+    def test_matched_then_its_name_listed_with_a_code(self):
+        """A match remembered for "Zorblatt Index 1337" (to Iron), the list then giving that very name a LOINC code: its
+        next import still goes to Iron. (The code would key the series by it, and the choice remembered without
+        one wouldn't be found.)"""
+        pid = self.profile("Matched then coded")
+        self.save(pid, self.previewed(pid, csv(["2026-01-05", "Iron", "90", "ug/dL", "60-170", "", "", ""])))
+        j = self.previewed(pid, csv(["2026-02-05", "Zorblatt Index 1337", "85", "ug/dL", "60-170", "", "", ""]))
+        e = next(e for e in j["labs"] if e["name"] == "Zorblatt Index 1337")
+        self.save(pid, j, {e["ref"]: "Iron"})
+        use_list(lambda labs: labs.update({"Zorblatt Index 1337": {"loinc": "2498-4", "aliases": []}}))
+        j = self.previewed(pid, csv(["2026-03-05", "Zorblatt Index 1337", "88", "ug/dL", "60-170", "", "", ""]))
+        self.save(pid, j)
+        self.assertEqual(self.points(pid, "Iron"), [("2026-01-05", 90), ("2026-02-05", 85), ("2026-03-05", 88)])
+        self.assertEqual(self.points(pid, "Zorblatt Index 1337"), [])
+
+    # ---------------------------------------------------------------- a re-upload
+
+    def again_nothing_new(self, name, files, change):
+        pid = self.profile(name)
+        first = self.previewed(pid, files)
+        self.assertGreater(first["counts"]["results"], 0)
+        self.save(pid, first)
+        use_list(change)
+        again = self.previewed(pid, files)
+        self.assertEqual(again["counts"]["results"], 0, again["counts"])
+        self.assertEqual(again["duplicates"]["results"], first["counts"]["results"])
+        self.assertFalse(again["new"], again)
+
+    def test_a_csv_again_after_a_name_was_given_a_code(self):
+        rows = csv(["2026-02-05", "Zorblatt Index 1337", "4", "ng/dL", "1-5", "", "", ""],
+                   ["2026-02-05", "Urine Clarity 1337", "Clear", "", "Clear", "", "Urinalysis", ""])
+        files = {**folder("csv/us_comma"), **{"more.csv": rows["labs.csv"]}}
+
+        def coded(labs):
+            labs["Zorblatt Index 1337"] = {"loinc": "1742-6", "aliases": []}
+            labs["Urine Clarity 1337"] = {"loinc": "5767-9", "aliases": []}
+            labs["Urine Protein"] = {"loinc": "2888-6", "aliases": []}
+            labs.pop("ALT", None)
+        self.again_nothing_new("CSV", files, coded)
+
+    def test_a_pdf_again_after_a_name_was_given_a_code(self):
+        def coded(labs):
+            labs["Vitamin D, 25-Hydroxy"] = {"loinc": "62292-8", "aliases": []}
+            labs["eGFR"] = {"loinc": "98979-8", "aliases": []}
+        self.again_nothing_new("PDF", folder("pdf-labs/labcorp"), coded)
+
+    def test_a_carespace_export_again_after_a_name_was_given_a_code(self):
+        self.again_nothing_new("CareSpace", folder("carespace/full"),
+                               lambda labs: labs.update({"Urine color": {"loinc": "5778-6", "aliases": []}}))
+
+    def test_a_mychart_export_again_after_a_name_was_given_a_code(self):
+        self.again_nothing_new("MyChart", folder("epic-mychart/willowbrook-export"),
+                               lambda labs: labs.update({"Cellularity": {"loinc": "11150-0", "aliases": []}}))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

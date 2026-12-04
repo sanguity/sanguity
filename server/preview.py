@@ -196,12 +196,16 @@ def find(db, pid, fmt, data, whole=None, source=None):
     by_name = collections.defaultdict(list)
     for s in old_series:
         by_name[(str(s.get("name")), str(s.get("unit")))].append(s)
+    renamed = _coded_since(db, pid, fmt, [s for s in labs if isinstance(s, dict) and s_hashes.get(s.get("key"))
+                                          and s_hashes[s["key"]] not in s_known])
     points, txt, empty, copies, brings, olds = {}, {}, set(), {}, {}, {}
     for i, s in enumerate(labs):
         if not isinstance(s, dict):
             continue
         h = s_hashes.get(s.get("key"))
-        if h:
+        if h and h not in s_known and renamed.get(id(s)):
+            old_pts, old_txt = records.series_points(db, pid, renamed[id(s)])
+        elif h:
             if h not in s_known:
                 continue
             old_pts, old_txt = records.series_points(db, pid, s_known[h])
@@ -245,6 +249,23 @@ def find(db, pid, fmt, data, whole=None, source=None):
     _settle(data, dups, set())
     dups["changed"] = _changed(db, pid, data, dups)
     return dups
+
+
+def _coded_since(db, pid, fmt, fresh):
+    """(#1337) {id(series): [series id]}: for each of an upload's series keyed by a LOINC code ("loinc:<code>") that no
+    series here has, the series of the same importer saved under the same test (its name, or the name lab-aliases.json
+    gives it) in the same unit, keyed otherwise. lab-aliases.json gave the test that code since: its importer keyed
+    it by its name then, so a file imported before is found as here, not saved twice."""
+    fresh = [s for s in fresh if str(s.get("key") or "").startswith("loinc:") and isinstance(s.get("name"), str)]
+    if not fresh:
+        return {}
+    test = lambda name: " ".join(str(common.canonical_lab(name) or name or "").lower().split())   # noqa: E731
+    saved = collections.defaultdict(list)
+    for sid, b in records.series_of_format(db, pid, fmt):
+        if not str(b.get("key") or "").startswith("loinc:"):
+            for n in {b.get("name"), b.get("reported")} - {None, ""}:
+                saved[(test(n), common.unit_ident(b.get("unit")))].append(sid)
+    return {id(s): sorted(set(found)) for s in fresh if (found := saved.get((test(s["name"]), common.unit_ident(s.get("unit")))))}
 
 
 def _comparable(d):

@@ -58,6 +58,7 @@ python tests/test_edits.py             # corrections made in the app
 python tests/test_recategorize.py      # chart activity and recategorizing: contact, billing codes named, rules (#236, #237)
 python tests/test_milestones.py        # milestones and workout rules on the Settings page
 python tests/test_lab_mapping.py       # matching unknown lab names
+python tests/test_lab_aliases_change.py # a new spelling or code in lab-aliases.json: choices kept, re-uploads found (#1337)
 python tests/test_summary.py           # the visit summary PDF
 python tests/test_lab_day_pdf.py       # a PDF of one day's lab results (#1258)
 python tests/test_emergency.py         # the emergency card (#1126, #1162)

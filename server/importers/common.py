@@ -3,7 +3,7 @@
 Standard library only: build.py imports this module and must keep running on a bare Python 3.
 Everything here is a plain function of its arguments, so an importer can use any piece of it on its own.
 """
-import functools, html, json, math, os, re
+import contextlib, contextvars, functools, html, json, math, os, re
 from datetime import datetime
 
 # ------------------------------------------------------------------ dates, numbers, text
@@ -402,9 +402,37 @@ def _by_loinc():
     return {d["loinc"]: c for c, d in lab_defs().items() if d.get("loinc")}
 
 
+def name_norm(name):
+    """Lower case, punctuation as spaces, runs of spaces as one: how a reported lab name is remembered (labmap.norm)."""
+    return " ".join(re.sub(r"[^\w%]+", " ", str(name or "").lower()).split())
+
+
+# (#1337) names an import reads as reported, never renamed by lab-aliases.json: those a profile remembered a choice for
+# (labmap.as_reported) that the list has since made a spelling of a listed lab or given a LOINC code, so the choice is
+# still found and applied
+_AS_REPORTED = contextvars.ContextVar("sanguity_as_reported", default=frozenset())
+
+
+@contextlib.contextmanager
+def as_reported(names):
+    """Within it, canonical_lab, loinc_of and resolve_name leave these names (name_norm's form) as reported."""
+    token = _AS_REPORTED.set(frozenset(name_norm(n) for n in names or ()))
+    try:
+        yield
+    finally:
+        _AS_REPORTED.reset(token)
+
+
+def _unlisted(name):
+    return bool(name) and name_norm(name) in _AS_REPORTED.get()
+
+
 def canonical_lab(name=None, loinc=None):
     """The canonical series name for a lab, by LOINC code first, then by name or alias (case-insensitive).
-    None when lab-aliases.json doesn't know it: keep the source's own name then."""
+    None when lab-aliases.json doesn't know it: keep the source's own name then. None too for a name read as reported
+    (as_reported, #1337)."""
+    if _unlisted(name):
+        return None
     return (loinc and _by_loinc().get(str(loinc).strip())) or (name and lab_alias().get(name.strip().lower())) or None
 
 
@@ -438,7 +466,8 @@ def vital(loinc, x, unit):
 
 
 def loinc_of(canon):
-    return lab_defs().get(canon, {}).get("loinc")
+    """lab-aliases.json's LOINC code for a lab of its, by its name; None for a name read as reported (as_reported)."""
+    return None if _unlisted(canon) else lab_defs().get(canon, {}).get("loinc")
 
 
 # ------------------------------------------------------------------ units
@@ -546,7 +575,7 @@ def resolve_name(name, unit, org, labs):
     """Map a component name onto an existing series in `labs` ({name: {"unit": ...}}) when the units agree; a known
     lab measured in other units becomes "<canonical> (<org>)" so the two don't share an axis."""
     lower = {k.lower(): k for k in labs}
-    canon = lab_alias().get(name.lower()) or lower.get(name.lower())
+    canon = (None if _unlisted(name) else lab_alias().get(name.lower())) or lower.get(name.lower())
     if not canon:
         return name
     if canon in labs and labs[canon]["unit"] and unit and _split_for(canon, labs[canon]["unit"]) != _split_for(canon, unit):
