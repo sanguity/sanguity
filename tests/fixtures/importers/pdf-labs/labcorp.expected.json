@@ -690,7 +690,7 @@
    },
    {
     "name": "Vitamin D, 25-Hydroxy",
-    "key": "pdf-labs:vitamin d, 25-hydroxy|ng/mL",
+    "key": "loinc:62292-8",
     "unit": "ng/mL",
     "panel": "Vitamin D, 25-Hydroxy",
     "n": 1,
@@ -705,7 +705,8 @@
       "Labcorp"
      ]
     ],
-    "txt": []
+    "txt": [],
+    "loinc": "62292-8"
    },
    {
     "name": "WBC",

@@ -139,6 +139,28 @@ has the details):
 - Run `python tests/test_condition_presets.py`: codes and check digits, no lab twice, a source each.
 - Word it as what's "commonly followed for" the condition, never as a test anyone should have.
 
+### Adding a lab, a spelling or a code to `lab-aliases.json`
+
+[`lab-aliases.json`](lab-aliases.json) is Sanguity's own list of labs: for each, the name its results are charted
+under, its LOINC code where there's one, the other spellings reports print (`aliases`, matched case aside), and
+`display`, Sanguity's plain name for it (sentence case, the plain name first, the kind of measure in brackets:
+"Blasts (absolute)", "Sodium (random urine)"); `panels` puts each lab in the group it's shown under when a report
+gives none. Importers name a series by its code first, then by its spelling, so every addition changes how later
+imports group results:
+
+- Read each code on [loinc.org](https://loinc.org/search/) before using it: the measure (a count or a percent), the
+  specimen and the method must be the lab's. A wrong code merges another test into the chart, and the FHIR export
+  sends it. When it can't be confirmed, add the lab without one.
+- Add a spelling only when it can mean one test: never a bare "Neutrophils", "Basophils" or "Eosinophils" (a count or
+  a percent?), and never a spelling another lab here, a `condition-presets.json` `aka` or a `lab-test-pages.json`
+  `aka` already has. A lab `condition-presets.json` names by the same code keeps that file's name.
+- Give each new lab its "What is this test?" page (below), or list it in `NO_PAGE` in
+  `tests/test_lab_test_pages.py`, and a panel only where it has two or more labs (never "Vitals" or "Other").
+- Run `python tests/test_lab_mapping.py` (each spelling and code one lab's, check digits), `test_lab_test_pages.py`,
+  `test_condition_presets.py` and the importer tests; regenerate a fixture's `*.expected.json` that changes on
+  purpose and name it in the commit. Results already saved keep their names; a choice someone made for a name
+  stays theirs (#1337).
+
 ### Adding a "What is this test?" page
 
 The link beside a lab on Labs, the heatmap, the Overview's tiles and the drawer comes from

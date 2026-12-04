@@ -1155,7 +1155,8 @@ docker/setup.py     First-run secrets and folders, data rebuilds
 docker/allinone.py  The published image's default command: every service in one container (the Unraid template)
 docker/dev-stack.sh A test copy from any branch beside a real install (see above)
 build.py            Builds a profile's data.json from the exports listed in sources.json (standard-library Python 3)
-lab-aliases.json    Canonical lab names, LOINC codes and other spellings that map onto them
+lab-aliases.json    Canonical lab names, LOINC codes, other spellings that map onto them and the panel each is shown
+                    in (CONTRIBUTING.md says how to add one)
 lab-test-pages.json "What is this test?": a plain-language page about each lab, by LOINC code or name (CONTRIBUTING.md
                     says how to add one)
 condition-presets.json  Profile → Dashboard's presets by condition: labs by LOINC code, home readings, a guideline

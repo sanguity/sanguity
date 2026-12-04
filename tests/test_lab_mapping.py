@@ -1268,6 +1268,23 @@ class LabMapping(unittest.TestCase):
         self.assertEqual([common.lab_panel(n) for n in ("Hemoglobin", "hemoglobin", "Platelets", "POTASSIUM", "Potassium, Blood", "LD", "Not a lab", "", None)],
                          ["Blood count", "Blood count", "Blood count", "Metabolic", "Metabolic", "", "", "", ""])
 
+    def test_the_list_spells_each_lab_once(self):   # #1338
+        """lab-aliases.json's labs: each name and spelling one lab's (case aside), each LOINC code one lab's and with
+        its check digit, no bare "Neutrophils", "Basophils" or "Eosinophils" (a count or a percent?), and no panel
+        named "Vitals" or "Other" (the page's own)"""
+        from server import presets
+        with open(os.path.join(ROOT, "lab-aliases.json"), encoding="utf-8") as f:
+            table = json.load(f)
+        owner, codes = {}, {}
+        for name, d in table["labs"].items():
+            for spelling in {s.lower() for s in [name] + d.get("aliases", [])}:
+                self.assertEqual(owner.setdefault(spelling, name), name, f"“{spelling}” spells two labs")
+            if d.get("loinc"):
+                self.assertTrue(presets.loinc_ok(d["loinc"]), f"{name}: {d['loinc']} isn't a LOINC code")
+                self.assertEqual(codes.setdefault(d["loinc"], name), name, f"{d['loinc']} is two labs' code")
+        self.assertFalse({"neutrophils", "basophils", "eosinophils"} & set(owner))
+        self.assertFalse({"vitals", "other"} & {p.lower() for p in table["panels"]})
+
     def test_a_series_with_no_panel_of_its_own_is_put_in_one(self):
         """the records the page reads: a series whose import gave no panel has the one another import gave a series of the
         same name, else the table's (a spelling's through its canonical name); one an import gave keeps it; none for a

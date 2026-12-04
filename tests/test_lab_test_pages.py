@@ -31,8 +31,11 @@ H = {"X-Sanguity": "1"}
 with open(os.path.join(ROOT, "lab-test-pages.json"), encoding="utf-8") as f:
     DOC = json.load(f)
 # lab-aliases.json's names with no page: MedlinePlus has none about these as tests of their own (a blood differential's
-# page doesn't name them), so they get no link rather than a page about something else
-NO_PAGE = {"Immature Granulocytes %", "Immature Granulocytes Absolute", "Metamyelocytes Relative", "Myelocytes Relative", "NRBC"}
+# page doesn't name them; no page about a random urine sodium or potassium has been reviewed yet), so they get no link
+# rather than a page about something else
+NO_PAGE = {"Immature Granulocytes %", "Immature Granulocytes Absolute", "Metamyelocytes Relative", "Myelocytes Relative", "NRBC",
+           "Blasts Absolute", "Blasts Relative", "Metamyelocytes Absolute", "Myelocytes Absolute", "Promyelocytes Absolute",
+           "Promyelocytes Relative", "NRBC Absolute", "Sodium, Random Urine", "Potassium, Random Urine"}
 
 
 def page_of(name, code=None):

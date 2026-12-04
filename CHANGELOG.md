@@ -46,6 +46,14 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - The Labs heatmap: a result in its range is the reference ranges' light blue band, as on the charts; out of range is
   red in steps either way, its ▲ or ▼ saying which, and the key is one line. A result with no range to judge it by is
   grey. In Settings, In-range results offers Blue (the default, called Grey before) or Green (#1300).
+- Sanguity's list of lab names knows more tests, each LOINC code read on loinc.org: blasts, bands, metamyelocytes,
+  myelocytes and promyelocytes as counts and percents, NRBC as a count, vitamin D (25-hydroxy), hepatitis B surface
+  antigen, hepatitis C antibody, squamous epithelial cells in urine, and sodium and potassium in a random urine; codes
+  for immature granulocytes, bands, segmented neutrophils, metamyelocytes and myelocytes as percents; and more common
+  spellings ("Lymphocytes, Absolute", "Neutrophils %, Auto", "Bilirubin, Total", "Vitamin D 25-Hydroxy Total"...). New
+  imports of these names now group with the listed lab, and in its panel (Blood count, and the new Hepatitis and Urine)
+  where the report gives none; results already saved keep their names, and a name you matched or kept as its own test
+  stays so (#1338).
 
 ### Fixed
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can

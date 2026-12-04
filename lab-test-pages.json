@@ -10,7 +10,7 @@
   {"url": "https://medlineplus.gov/lab-tests/platelet-tests/", "title": "Platelet Tests", "labs": ["777-3"]},
   {"url": "https://medlineplus.gov/lab-tests/mcv-mean-corpuscular-volume/", "title": "MCV (Mean Corpuscular Volume)", "labs": ["787-2"]},
   {"url": "https://medlineplus.gov/lab-tests/red-blood-cell-rbc-indices/", "title": "Red Blood Cell (RBC) Indices", "labs": ["785-6", "786-4"]},
-  {"url": "https://medlineplus.gov/lab-tests/blood-differential/", "title": "Blood Differential", "labs": ["751-8", "770-8", "731-0", "736-9", "742-7", "5905-5", "711-2", "713-8", "704-7", "706-2", "Bands Relative", "Segs Relative"], "aka": ["Neutrophils"]},
+  {"url": "https://medlineplus.gov/lab-tests/blood-differential/", "title": "Blood Differential", "labs": ["751-8", "770-8", "731-0", "736-9", "742-7", "5905-5", "711-2", "713-8", "704-7", "706-2", "764-1", "769-0", "26507-4"], "aka": ["Neutrophils"]},
   {"url": "https://medlineplus.gov/lab-tests/reticulocyte-count/", "title": "Reticulocyte Count", "labs": ["17849-1"]},
   {"url": "https://medlineplus.gov/lab-tests/albumin-blood-test/", "title": "Albumin Blood Test", "labs": ["1751-7"]},
   {"url": "https://medlineplus.gov/lab-tests/alkaline-phosphatase/", "title": "Alkaline Phosphatase", "labs": ["6768-6"]},
@@ -55,10 +55,10 @@
   {"url": "https://medlineplus.gov/lab-tests/natriuretic-peptide-tests-bnp-nt-probnp/", "title": "Natriuretic Peptide Tests (BNP, NT-proBNP)", "labs": ["33762-6", "30934-4"]},
   {"url": "https://medlineplus.gov/lab-tests/troponin-test/", "title": "Troponin Test", "labs": ["10839-9", "6598-7"], "aka": ["Troponin I", "Troponin T"]},
   {"url": "https://medlineplus.gov/lab-tests/vitamin-d-test/", "title": "Vitamin D Test", "labs": ["62292-8", "1989-3"], "aka": ["Vitamin D", "Vitamin D, 25-Hydroxy", "25-Hydroxyvitamin D"]},
-  {"url": "https://medlineplus.gov/lab-tests/hepatitis-testing/", "title": "Hepatitis Testing", "labs": ["16128-1"], "aka": ["Hep C Virus Ab", "Hepatitis C Antibody", "HCV Antibody"]},
+  {"url": "https://medlineplus.gov/lab-tests/hepatitis-testing/", "title": "Hepatitis Testing", "labs": ["16128-1", "5196-1"], "aka": ["Hep C Virus Ab", "Hepatitis C Antibody", "HCV Antibody"]},
   {"url": "https://medlineplus.gov/lab-tests/ana-antinuclear-antibody-test/", "title": "ANA (Antinuclear Antibody) Test", "labs": ["5048-4"], "aka": ["ANA", "ANA titer", "Antinuclear Antibody"]},
   {"url": "https://medlineplus.gov/lab-tests/protein-in-urine/", "title": "Protein in Urine", "labs": ["2888-6", "5804-0"], "aka": ["Urine Protein", "Protein, Urine"]},
-  {"url": "https://medlineplus.gov/ency/article/003579.htm", "title": "Urinalysis", "labs": ["5778-6"], "aka": ["Color of Urine", "Urine Color"]},
+  {"url": "https://medlineplus.gov/ency/article/003579.htm", "title": "Urinalysis", "labs": ["5778-6", "Squamous Epithelial Cells, UA"], "aka": ["Color of Urine", "Urine Color"]},
   {"url": "https://medlineplus.gov/lab-tests/cytomegalovirus-cmv-tests/", "title": "Cytomegalovirus (CMV) Tests", "labs": ["CMV PCR", "CMV PCR (log)"]}
  ]
 }
