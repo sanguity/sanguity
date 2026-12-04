@@ -29,6 +29,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day
   said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust
   corners…, a symptom group's Log it, a height's Add to the history, a hidden tab's Show it and a request's Linked.
+- A cell count reported per cubic millimetre ("Tho/cmm", "K/cumm", "10^3/mm3") is charted on Labs with the same test
+  reported per µL (10³/µL, K/µL): it was a second series under the same name, so a lab name match from a lab that
+  reports in Tho/cmm still left two. 1 mm³ is 1 µL; `lab-names` already called them one unit.
 
 ### Security
 - A document whose file began like a crafted PNM picture header (P1 and " #" repeated) no longer stalls the whole

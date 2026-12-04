@@ -181,12 +181,17 @@ class OneUnitTwoSpellings(unittest.TestCase):
 
     def test_one_form(self):
         from server.importers import common
-        for spellings in (["10*3/uL", "10³/µL", "10^3/uL", "x10E3/uL", "K/µL", "K/uL", "Thou/uL", "10³/μL"],
-                          ["10*6/uL", "x10E6/uL", "10⁶/µL", "M/uL", "mil/uL"], ["mm[Hg]", "mmHg"]):
-            for f in (common.unit_norm, common.unit_key):
+        for spellings in (["10*3/uL", "10³/µL", "10^3/uL", "x10E3/uL", "K/µL", "K/uL", "Thou/uL", "10³/μL",
+                           # per cubic millimetre is per µL: a basophil count in "tho/cmm" was a chart apart from "x10E3/uL"
+                           "tho/cmm", "Thou/cmm", "THOUSAND/CMM", "K/cmm", "K/cumm", "K/cu mm", "10^3/mm3", "10*3/mm3", "10³/mm³"],
+                          ["10*6/uL", "x10E6/uL", "10⁶/µL", "M/uL", "mil/uL", "mil/cmm", "M/cmm", "10^6/mm3"], ["mm[Hg]", "mmHg"]):
+            for f in (common.unit_norm, common.unit_key, lambda u: common.unit_for("Basophils Absolute", u)):
                 self.assertEqual(len({f(u) for u in spellings}), 1, (f.__name__, spellings, [f(u) for u in spellings]))
         self.assertNotEqual(common.unit_key("10*3/uL"), common.unit_key("10*6/uL"))
+        self.assertNotEqual(common.unit_key("tho/cmm"), common.unit_key("mil/cmm"))
         self.assertNotEqual(common.unit_key("mg/dL"), common.unit_key("mmol/L"))
+        self.assertEqual(common.unit_key("mm/hr"), "mm/hr")   # a millimetre on top isn't a volume
+        self.assertEqual(common.unit_ident("tho/cmm"), "tho/cmm")   # what's hashed and kept is never widened
         data = units.annotate({"labs": [{"name": "Platelet Count", "unit": "10*3/uL"}, {"name": "Platelet Count", "unit": "K/µL"},
                                         {"name": "Glucose, Blood", "unit": "mg/dL"}]})
         self.assertEqual([s["uk"] for s in data["labs"]], ["k/ul", "k/ul", "mg/dl"])
@@ -260,6 +265,32 @@ class Served(unittest.TestCase):
         self.assertEqual(sorted(p[1] for s in cr for p in s["pts"]), [0.92, 1.6])
         self.assertEqual({s["uk"] for s in cr}, {"mg/dl"})
         self.assertEqual({s["unit"] for s in cr}, {"mg/dL"})
+
+    def test_a_count_per_cmm_charts_with_one_per_ul(self):
+        """Basophils Absolute from one import in "X10E3/uL" and from another (or a lab name matched to it) in "tho/cmm"
+        was two series on Labs: the page joins on uk (common.unit_key), which had no rule for per cmm, though
+        lab-names (common.unit_for) called them one unit. Both are served with one uk now, the page charts one series,
+        and lab-names says the same."""
+        from server import lab_names
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Per cmm (fictional)", owner_id=self.uids["robin"])
+        pts = lambda day, x: [[f"2026-{day}T08:10:00", x, 0.0, 0.2, "", str(x), "fictional"]]
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "labs": [lab("Basophils Absolute", "X10E3/uL", pts("03-04", 0.05))]},
+                          "upload", "fhir")
+            records.store(db, pid, {"events": [], "details": {}, "labs": [lab("Basophils Absolute", "tho/cmm", pts("06-09", 0.07))]},
+                          "upload", "csv-labs")
+        db.close()
+        d = self.robin.get(f"/api/profiles/{pid}/data").json()
+        ba = [s for s in d["labs"] if s["name"] == "Basophils Absolute"]
+        self.assertEqual(sorted(s["unit"] for s in ba), ["X10E3/uL", "tho/cmm"])   # each kept as reported
+        self.assertEqual({s["uk"] for s in ba}, {"k/ul"})
+        self.assertTrue(lab_names._units_agree({"name": "Basophils Absolute", "units": ["X10E3/uL"]},
+                                               {"name": "Basophils Absolute", "units": ["tho/cmm"]}))
+        if not (__import__("shutil").which("node") or os.environ.get("CI")):
+            self.skipTest("needs node")
+        joined = page_js(f"joinSeries({json.dumps(ba)}).map(s => [s.name, s.pts.length])", also=("same.js",))
+        self.assertEqual(joined, [["Basophils Absolute", 2]])
 
     def test_watch_weights_but_never_a_temperature_change(self):
         summary = {"metrics": [{"key": "weight", "name": "Weight", "unit": "lb", "group": "Body", "pts": [["2026-10-01", 176.0]]},

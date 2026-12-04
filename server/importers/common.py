@@ -444,8 +444,12 @@ def loinc_of(canon):
 # ------------------------------------------------------------------ units
 
 # a count in thousands or millions, however it's written ("10³/µL", "10^3/uL", "x10E3/uL", "10*3/uL", "Thou/uL" are
-# "K/uL"), and mm[Hg] as mmHg: one unit, one chart (#1102: a FHIR file's "10³/µL" platelets beside a CSV's "K/µL")
-_COUNTS = ((re.compile(r"(?:x?10(?:[*^e]|\*\*)?3|x?10³|thou)/"), "k/"), (re.compile(r"(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil)/"), "m/"),
+# "K/uL"), per cubic millimetre as per microlitre (1 mm³ is 1 µL: "Tho/cmm", "K/cumm" and "10^3/mm3" are "K/uL"), and
+# mm[Hg] as mmHg: one unit, one chart (#1102: a FHIR file's "10³/µL" platelets beside a CSV's "K/µL"; a "Tho/cmm"
+# basophil count beside a "x10E3/uL" one was two charts of one test)
+_COUNTS = ((re.compile(r"(?:x?10(?:[*^e]|\*\*)?3|x?10³|tho(?:u(?:s(?:and)?)?)?)/"), "k/"),
+           (re.compile(r"(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil)/"), "m/"),
+           (re.compile(r"/(?:c(?:u\.?)?mm|mm(?:\^?3|³))$"), "/ul"),
            (re.compile(r"^mm\[hg\]$"), "mmhg"))
 
 
@@ -482,10 +486,10 @@ MONOVALENT = {"Sodium, Blood", "Potassium, Blood", "Chloride, Blood", "Anion Gap
 
 
 def unit_for(canon, u):
-    """unit_norm plus spellings that mean the same for this series (cells per cmm, mEq/L for monovalent ions)."""
+    """unit_norm plus spellings that mean the same for this series (seconds, mEq/L for monovalent ions). Cells per cmm
+    are per µL in unit_norm itself, so Labs (unit_key) charts together what this calls one unit."""
     u = unit_norm(u)
-    for a, c in (("tho/cmm", "k/ul"), ("thou/cmm", "k/ul"), ("k/cmm", "k/ul"), ("mil/cmm", "m/ul"), ("m/cmm", "m/ul"),
-                 ("seconds", "sec"), ("secs", "sec")):
+    for a, c in (("seconds", "sec"), ("secs", "sec")):
         u = u.replace(a, c)
     if canon in MONOVALENT:
         u = u.replace("meq/l", "mmol/l")
