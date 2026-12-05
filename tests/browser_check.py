@@ -7693,8 +7693,6 @@ def main():
                     if w >= 1000:
                         serious, other = axe_check(page, tab)
                         check(f"smoke: axe-core's WCAG A and AA rules on the {tab} tab, nothing serious", not serious, serious[:5] or other[:5])
-            nan = js("window.__nan")   # (NAN_HOOK starts afresh on each page load: read before leaving the records page)
-            check("smoke: no NaN written into an SVG attribute while the tabs drew, at 1400 and 375 px", not nan, nan[:10])
             page.set_viewport_size({"width": 1400, "height": 900})
             js("document.documentElement.dataset.theme = 'dark'")   # dark's contrast too, on each tab at 1400 px
             for tab in RENDER_PROBES:
@@ -7711,8 +7709,11 @@ def main():
             serious, other = axe_check(page, "drawer")
             check("smoke: a visit's drawer opens with its title, and axe-core finds nothing serious in it", not serious, serious[:5])
             js("closeDrawer()")
-            # each page with what it draws from the server once it has loaded: its sidebar's groups, or the guide's steps
-            for path, name, drawn in (("settings.html", "Settings", "#setNav a[data-group]"), ("sources.html", "Sources", "#srcNav a[data-group]"),
+            nan = js("window.__nan")   # (NAN_HOOK starts afresh on each page load: read before leaving the records page)
+            check("smoke: no NaN written into an SVG attribute while the tabs drew (1400 and 375 px, light and dark) or the drawer did", not nan, nan[:10])
+            # each page with what it draws from the server once it has loaded: Settings' and Profile's sidebar groups (drawn
+            # once the server's said who you are), Sources' ways in with what each brought, the guide's steps
+            for path, name, drawn in (("settings.html", "Settings", "#setNav a[data-group]"), ("sources.html", "Sources", "#srcList .src-ways li"),
                                       ("sharing.html", "Profile", "#setNav a[data-group]"), ("guide.html", "Getting started", "#guideSteps li")):
                 for w, h in ((1400, 900), (375, 800)):
                     page.set_viewport_size({"width": w, "height": h})
@@ -7726,9 +7727,6 @@ def main():
                     if w >= 1000:
                         serious, other = axe_check(page, name)
                         check(f"smoke: axe-core's WCAG A and AA rules on {name}, nothing serious", not serious, serious[:5] or other[:5])
-            page.set_viewport_size({"width": 1400, "height": 900})
-            page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback

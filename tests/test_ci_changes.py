@@ -238,18 +238,24 @@ class BrowserParts(unittest.TestCase):
         self.assertIn("part: ${{ fromJSON(needs.changes.outputs.parts) }}", code)
         self.assertIn("types: [opened, synchronize, reopened, labeled]", code)
         # the changes step makes a run full on each of these, and passes --full to changes.py
+        import re
         step = code[code.index("      - id: c"):code.index("\n  changelog:")]
-        when = step[:step.index("full=--full")]
-        for cond in ('"${{ github.event_name }}" = "schedule"', '"${{ github.event_name }}" = "workflow_dispatch"',
-                     "\"${{ startsWith(github.ref, 'refs/tags/') }}\" = \"true\"",
-                     "\"${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}\" = \"true\""):
-            self.assertIn(cond, when, "a full run on " + cond)
+        when = re.sub(r"\s*\\\n\s*", " ", step[step.index("          if [ "):step.index("; then")]).strip()
+        tests = sorted(t.strip() for t in when[len("if "):].split("||"))   # any one of them: joined by || alone
+        self.assertEqual(tests, sorted([
+            '[ "${{ github.event_name }}" = "schedule" ]', '[ "${{ github.event_name }}" = "workflow_dispatch" ]',
+            "[ \"${{ startsWith(github.ref, 'refs/tags/') }}\" = \"true\" ]",
+            "[ \"${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}\" = \"true\" ]"]), when)
         self.assertEqual(step.count("changes.py $full"), 1)
         self.assertEqual(step.count("changes.py --all $full"), 1)
-        # only the performance budgets are full runs' alone: every other test step runs on every run
-        full_only = [st.split("\n")[0] for st in code.split("\n      - ")[1:] if "needs.changes.outputs.full == 'true'" in st]
+        # only the performance budgets are full runs' alone: every other step runs on every run, and the browser job too
+        self.assertEqual(len(re.findall(r"needs\.changes\.outputs\.full\b", code)), 1, "the full flag is read once, by the performance budgets")
+        tests_job = code[code.index("\n  tests:\n"):code.index("\n  browser:\n")]
+        full_only = [st.split("\n")[0] for st in tests_job.split("\n      - ")[1:] if re.search(r"needs\.changes\.outputs\.full\b", st)]
         self.assertEqual(len(full_only), 1, full_only)
         self.assertIn("Performance budgets", full_only[0])
+        browser_job = code[code.index("\n  browser:\n"):code.index("\n  check:\n")]
+        self.assertIn("\n    if: needs.changes.outputs.app == 'true'\n", browser_job)
 
 
 if __name__ == "__main__":
