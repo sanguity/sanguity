@@ -47,6 +47,7 @@ on any script error, console error, failed request, request to another host or N
   pip install -r requirements-dev.txt && playwright install chromium
   python3 tests/browser_check.py                       # every check, one after another (about 50 minutes)
   python3 tests/browser_check.py --part records        # what every part shares, then one part's checks (--parts lists them)
+  python3 tests/browser_check.py --part smoke          # a pull request's quick check, under a minute (never in a whole run)
   BROWSER_CHECK_FULL=1 python3 tests/browser_check.py  # the size sweeps at every width, not their sample (#1029)
 """
 import io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
@@ -84,7 +85,10 @@ def sweep(every, sample):
 # parts left: an `if PART == …` prelude makes it through the app (never by writing what a check reads), and a module
 # main() needs goes in the imports at the top, since an `import` inside main() makes the name main()'s own in every
 # part.
-PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6")
+PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6", "smoke")
+# a pull request's quick check (smoke, CI's on every pull request and push to main): only with --part smoke, never in a
+# whole run, where the other parts check all it does and more. The nightly, a release and the full-ci label run the others
+QUICK = ("smoke",)
 PART = None   # this run's --part
 
 
@@ -96,8 +100,22 @@ def start_part(*names):
     """#1029: a part's try block's first line: the block is skipped unless this run is one of those parts', or all of
     them. A block of two parts makes what a later part's checks need of an earlier one's: run in each."""
     assert set(names) <= set(PARTS), names
-    if PART is not None and PART not in names:
+    if PART not in names and (PART is not None or set(names) <= set(QUICK)):
         raise Skip(names)
+
+
+# what each records tab draws when it has rendered (a count each, or several joined by ","; every one above 0): the records
+# part checks each tab with them, and so does smoke
+RENDER_PROBES = {
+    "overview": "document.querySelectorAll('#view-overview .tile').length",
+    "health": "[...document.querySelectorAll('#view-health svg')].filter(s => s._draw && s.childNodes.length > 3).length",
+    # #275: the current medications listed, and the lane's bars
+    "medications": "document.querySelectorAll('#view-medications .med-rows li').length + ',' + document.querySelectorAll('#view-medications svg.med-lane .medbar').length",
+    "timeline":"document.querySelectorAll('#tl circle.ev').length + ',' + document.querySelectorAll('#list .tl-row').length",
+    "heatmap": "document.querySelectorAll('#hm rect.cell').length + ',' + +!document.getElementById('labsHeatmap').hidden + ',' + +document.getElementById('labsChart').hidden",
+    "labs": "[...document.querySelectorAll('#charts .chart svg:not(.icon)')].filter(s => s.childNodes.length > 3).length + ',' + +!document.getElementById('labsChart').hidden",
+    "costs": "document.querySelectorAll('#view-costs .tile').length",
+}
 
 
 HTML_RECORD = 990001
@@ -7652,18 +7670,71 @@ def main():
         view_of = lambda t: "labs" if t == "heatmap" else t
 
         try:
+            start_part("smoke")   # --part smoke (only by name): a pull request's quick check, under a minute
+            # ---- smoke: what a pull request must not break, quickly. Every records tab renders its main content at 1400 and
+            # 375 px (light), fits 375 px with nothing scrolling sideways and passes axe-core's WCAG A and AA rules at 1400 px,
+            # in light and dark;
+            # an event's drawer opens; each page (Settings, Sources, Profile, Getting started, Find your provider) loads,
+            # draws its main content, fits 375 px and passes axe-core. Throughout, the shared opening's listeners fail any
+            # script or console error, failed request or request to another host, and no NaN is written into the SVGs. The
+            # nightly runs every other part, which check all of this and much more.
+            js("document.documentElement.dataset.theme = 'light'")
+            for w, h in ((1400, 900), (375, 800)):
+                page.set_viewport_size({"width": w, "height": h})
+                for tab, probe in RENDER_PROBES.items():
+                    open_tab(tab)
+                    settle()
+                    n = js(probe)
+                    drawn = js(f"!document.getElementById('view-{view_of(tab)}').hidden") and all(int(x) > 0 for x in str(n).split(","))
+                    wide = js("document.documentElement.scrollWidth")
+                    check(f"smoke: the {tab} tab renders at {w} px" + (", nothing scrolling sideways" if w < 1000 else ""),
+                          drawn and (w >= 1000 or wide <= w), [n, wide])
+                    if w >= 1000:
+                        serious, other = axe_check(page, tab)
+                        check(f"smoke: axe-core's WCAG A and AA rules on the {tab} tab, nothing serious", not serious, serious[:5] or other[:5])
+            page.set_viewport_size({"width": 1400, "height": 900})
+            js("document.documentElement.dataset.theme = 'dark'")   # dark's contrast too, on each tab at 1400 px
+            for tab in RENDER_PROBES:
+                open_tab(tab)
+                settle()
+                serious, other = axe_check(page, tab + " (dark)")
+                check(f"smoke: axe-core's WCAG A and AA rules on the {tab} tab in dark, nothing serious", not serious, serious[:5] or other[:5])
+            js("document.documentElement.dataset.theme = 'light'")
+            open_tab("timeline")
+            settle()
+            js("openEvent(EV.find(e => e.k === 'visit' && !e.hidden))")
+            page.wait_for_function("drawer.classList.contains('open') && document.getElementById('dtitle').textContent.length > 0", timeout=5000)
+            settle(300)
+            serious, other = axe_check(page, "drawer")
+            check("smoke: a visit's drawer opens with its title, and axe-core finds nothing serious in it", not serious, serious[:5])
+            js("closeDrawer()")
+            for path, name in (("settings.html", "Settings"), ("sources.html", "Sources"), ("sharing.html", "Profile"),
+                               ("guide.html", "Getting started"), ("providers.html", "Find your provider")):
+                for w, h in ((1400, 900), (375, 800)):
+                    page.set_viewport_size({"width": w, "height": h})
+                    page.goto(f"{base}/{path}?profile=1")
+                    page.wait_for_function("document.querySelector('main') && document.querySelector('main').innerText.trim().length > 40", timeout=15000)
+                    settle(800)
+                    wide = js("document.documentElement.scrollWidth")
+                    check(f"smoke: {name} ({path}) draws its main content at {w} px" + (", nothing scrolling sideways" if w < 1000 else ""),
+                          w >= 1000 or wide <= w, wide)
+                    if w >= 1000:
+                        serious, other = axe_check(page, name)
+                        check(f"smoke: axe-core's WCAG A and AA rules on {name}, nothing serious", not serious, serious[:5] or other[:5])
+            page.set_viewport_size({"width": 1400, "height": 900})
+            page.goto(base + "/")
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            nan = js("window.__nan")
+            check("smoke: no NaN written into an SVG attribute", not nan, nan[:10])
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+
+        try:
             start_part("records")   # #1029: --part records runs from here to the next start_part(…): the records tabs, their charts and drawer
             # ---- every tab renders its main content (Labs as a heatmap first, so it's left showing charts)
-            expect = {
-                "overview": "document.querySelectorAll('#view-overview .tile').length",
-                "health": "[...document.querySelectorAll('#view-health svg')].filter(s => s._draw && s.childNodes.length > 3).length",
-                # #275: the current medications listed, and the lane's bars
-                "medications": "document.querySelectorAll('#view-medications .med-rows li').length + ',' + document.querySelectorAll('#view-medications svg.med-lane .medbar').length",
-                "timeline":"document.querySelectorAll('#tl circle.ev').length + ',' + document.querySelectorAll('#list .tl-row').length",
-                "heatmap": "document.querySelectorAll('#hm rect.cell').length + ',' + +!document.getElementById('labsHeatmap').hidden + ',' + +document.getElementById('labsChart').hidden",
-                "labs": "[...document.querySelectorAll('#charts .chart svg:not(.icon)')].filter(s => s.childNodes.length > 3).length + ',' + +!document.getElementById('labsChart').hidden",
-                "costs": "document.querySelectorAll('#view-costs .tile').length",
-            }
+            expect = RENDER_PROBES
             for tab, probe in expect.items():
                 open_tab(tab)
                 settle()
