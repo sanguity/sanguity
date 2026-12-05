@@ -79,6 +79,7 @@ python tests/test_css_tokens.py        # no new raw colours, px font sizes, radi
 python tests/test_palette.py           # the kinds' colours: eight at most, through the palette checks in light and dark (#301)
 python tests/test_qr.py                # the QR encoder (www/js/qr.js, in node) against known vectors, read back (#284)
 python tests/test_cardcrop.py          # an insurance card found and straightened in fixture photos (www/js/cardcrop.js, in node, #1168)
+python tests/test_browser_parts.py     # each part of the browser check imports what it uses, so it runs alone
 python tests/browser_check.py          # headless browser: every tab, the drawer, pan/zoom, every page at 375 px,
                                        # axe-core's WCAG 2.2 AA rules and a keyboard walk (docs/accessibility.md);
                                        # --part views for one of its parts, as CI runs each (--parts lists them), and
