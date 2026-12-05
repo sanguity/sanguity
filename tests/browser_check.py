@@ -81,7 +81,7 @@ def sweep(every, sample):
 # what every part shares (the app, the pages under the CSP, the sign-in), then only the try blocks main() begins with
 # a start_part(…) naming it, each to the next start_part(…); no --part runs them all, in order, as one. A check is in
 # the part (or parts) of the start_part(…) above it.
-PARTS = ("records", "views", "pages")
+PARTS = ("records", "records-2", "records-3", "views", "pages")
 PART = None   # this run's --part
 
 
@@ -9297,6 +9297,20 @@ def main():
             day561 = [t for v in months561.values() for t, _ in v if re.match(r"^[A-Z][a-z]{2} '?\d{1,2}$", t)]
             check("Costs (#561): the charts' months are written “Sep” over “2026”, “Dec 2025” over its days, or “Sep ’26”, none as “Sep 26”, which reads as a day, on 1y and All",
                   not day561 and all(any(c == "ck-yr" and re.match(r"^([A-Z][a-z]{2} )?\d{4}$", t) for t, c in v) for v in months561.values()), day561 or months561)
+
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+        try:
+            start_part("records-2")   # #1029: --part records-2 runs from here to the next start_part(…): Costs, the Timeline and its Events list, Body's readings (glucose, blood pressure, temperature, zones, BMI, weights), each kind's drawer, FHIR export, ECG, renames and corrections, the journal and its photos, the medication timeline
+            if PART == "records-2":   # (run alone: every tab drawn once and Labs left as charts, as records' first section leaves them; then Costs, where records ends)
+                for t in ("overview", "health", "medications", "timeline", "heatmap", "labs", "costs"):
+                    open_tab(t)
+                    settle()
+                # #60's saved selection and period (records' charts section keeps them in window._was60), which the
+                # tables' check here puts back and #180's, #184's and #226's take the selection from
+                js("window._was60 = [new Set(state.sel), state.preset, state.from, state.to]")
             # ---- Costs on the chart kit (#300): the claims by month as two plots over one time axis, your share on a scale
             # of its own in --measure and what insurance paid under it in grey, each titled; the running totals on the
             # kit's time axis; both stepped through from the keyboard, the readout pinned over the plot; the ranked bars'
@@ -13795,8 +13809,8 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"check stopped: {stopped(e)}")
         try:
-            start_part("records", "pages")   # #1029: in pages too, alone: the reminder and the dose it makes are in pages' calendar feed, visit summary and share links
-            if PART == "pages":   # (run alone: Labs as charts, then the Timeline, as records leaves them)
+            start_part("records-3", "pages")   # #1029: --part records-3 runs from here to views' start_part(…): medication reminders, the dose log, the Medications tab, follow-ups and records requests, each record's source, Trends' drag and zoom, forced colours; in pages too, alone: the reminder and the dose it makes are in pages' calendar feed, visit summary and share links
+            if PART in ("records-3", "pages"):   # (run alone: Labs as charts, then the Timeline, as records-2 leaves them)
                 js("switchTab('labs', 'chart')")
                 tab_click(page, "#tab-timeline")
                 settle(300)
@@ -15140,7 +15154,7 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"check stopped: {stopped(e)}")
         try:
-            start_part("records")   # #1029: records again
+            start_part("records-3")   # #1029: records-3 again
             # ---- where each record came from (#100): a Source line in the drawer, linking to the import in the history
             visit = js("EV.find(e => e.k === 'visit' && !e.hidden).id")
             js("id => openEvent(byId.get(id))", visit)
