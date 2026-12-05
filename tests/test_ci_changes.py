@@ -252,6 +252,12 @@ class BrowserParts(unittest.TestCase):
         # exactly this line (one reader by design: a second one is a change to look at, so it fails here)
         self.assertEqual(step[step.index("; then") + len("; then"):step.index("\n          fi")].strip(), "full=--full")
         self.assertEqual(step.count("full="), 2, "full is set empty, then to --full on a full run, nowhere else")
+        self.assertIn('\n          full=""\n', step, "a run is the usual one unless a trigger makes it full")
+        on = code[:code.index("\npermissions:")]
+        for trigger in ("\n  schedule:\n", "\n  workflow_dispatch:", "\n  workflow_call:"):   # (the nightly, on demand, a release)
+            self.assertIn(trigger, on)
+        for job in ("tests", "browser"):   # (they read what changes says)
+            self.assertIn(f"\n  {job}:\n    needs: changes\n", code)
         self.assertIn("\n      full: ${{ steps.c.outputs.full }}\n", code)
         readers = [ln.strip() for ln in code.split("\n") if "outputs.full" in ln or "outputs['full']" in ln]
         self.assertEqual(readers, ["full: ${{ steps.c.outputs.full }}", "if: matrix.shard == 1 && needs.changes.outputs.full == 'true'"])
