@@ -56,6 +56,7 @@ class Changes(unittest.TestCase):
     def test_ci_itself_and_pushes_run_everything(self):
         self.assertEqual(run(".github/workflows/check.yml"), ALL)
         self.assertEqual(run(".github/scripts/changes.py", "README.md"), ALL)
+        self.assertEqual(run(".github/codeql/codeql-config.yml"), ALL, "code scanning's settings are CI too")
         self.assertEqual(run("README.md", everything=True), ALL)
         self.assertEqual(run(), ALL, "no list of changes: run everything")
 

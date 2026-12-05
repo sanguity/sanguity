@@ -18,7 +18,7 @@ import fnmatch, sys
 
 DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "LICENSE", "LICENSE.*",
         "docs/*", ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", ".github/FUNDING.yml"]
-CI = [".github/workflows/*", ".github/scripts/*"]   # CI itself: everything runs
+CI = [".github/workflows/*", ".github/scripts/*", ".github/codeql/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
 # the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run

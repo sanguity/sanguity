@@ -1,0 +1,6 @@
+# CodeQL settings for .github/workflows/codeql.yml: the default query suite, on the code that ships.
+# tests/ and tools/ never run in the app (8 of the alerts dismissed under the default setup were "used in tests"),
+# and tests/browser_check.py alone is a quarter of the Python.
+paths-ignore:
+  - tests
+  - tools

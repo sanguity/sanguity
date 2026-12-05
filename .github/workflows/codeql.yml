@@ -1,0 +1,44 @@
+name: codeql
+
+# Code scanning, replacing GitHub's default setup. JavaScript and the workflows are scanned on every pull request and
+# push to main (about a minute each). Python is scanned weekly and on demand only: under the default setup its scan
+# took 3-6 hours and half the runs hit the 6-hour limit, leaving every pull request "unstable" for hours.
+# Not a required check: branch protection requires only check.yml's `check`.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "41 4 * * 1"   # Monday, after the nightly check (03:17 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.language == 'python' && 330 || 20 }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && '["actions", "javascript-typescript", "python"]' || '["actions", "javascript-typescript"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"
