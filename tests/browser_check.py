@@ -49,7 +49,7 @@ on any script error, console error, failed request, request to another host or N
   python3 tests/browser_check.py --part records        # what every part shares, then one part's checks (--parts lists them)
   BROWSER_CHECK_FULL=1 python3 tests/browser_check.py  # the size sweeps at every width, not their sample (#1029)
 """
-import json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
+import io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
 from decimal import Decimal
 
 from playwright.sync_api import sync_playwright
@@ -78,9 +78,12 @@ def sweep(every, sample):
 
 
 # #1029: the checks in parts, run at once on CI (check.yml's browser jobs), each with its own app: `--part NAME` runs
-# what every part shares (the app, the pages under the CSP, the sign-in), then only the try blocks main() begins with
-# a start_part(…) naming it, each to the next start_part(…); no --part runs them all, in order, as one. A check is in
-# the part (or parts) of the start_part(…) above it.
+# what every part shares (the app, the browser and its hooks, the sign-in: a few seconds), then only the try blocks
+# main() begins with a start_part(…) naming it, each to the next start_part(…); no --part runs them all, in order, as
+# one. A check is in the part (or parts) of the start_part(…) above it. A part run alone starts without what earlier
+# parts left: an `if PART == …` prelude makes it through the app (never by writing what a check reads), and a module
+# main() needs goes in the imports at the top, since an `import` inside main() makes the name main()'s own in every
+# part.
 PARTS = ("records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6")
 PART = None   # this run's --part
 
@@ -7308,7 +7311,6 @@ def main():
         # #498: each table's column names, as a printed page's text has them, to find a page ending with one and no row
         heads498 = set(hp.evaluate("[...document.querySelectorAll('#shareBody thead tr:last-child')].map(r => [...r.cells].map(c => c.textContent).join(' '))"))
         from pypdf import PdfReader
-        import io
         hp.emulate_media(media="print")   # (the page is on "screen" since #289's print check, which a PDF would take)
         pages491 = [p_.extract_text().splitlines() for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
         hp.emulate_media(media="screen")
@@ -19786,7 +19788,7 @@ def main():
                   and js("document.querySelector('#step-records .up-btns input[webkitdirectory]').multiple")
                   and not js("[...document.querySelectorAll('#step-records button')].some(b => /upload/i.test(b.textContent))")
                   and js("[...document.querySelectorAll('#step-records .guide-way')].map(a => a.dataset.to)") == ["portals", "manual"])
-            import io, zipfile
+            import zipfile
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
                 z.write(os.path.join(ROOT, "tests", "fixtures", "importers", "ccda", "maple-grove-ccd", "maple-grove-ccd.xml"),
@@ -23997,7 +23999,7 @@ def main():
                 # the second profile's records, as pages' imports leave them for the visit summary (#48): the portal's
                 # C-CDA uploaded on Import and saved (#281: its visit, medications and results), and #27's two results typed
                 # in (a low HGB, out of range since the visit, and Ferritin)
-                import io, zipfile
+                import zipfile
                 buf = io.BytesIO()
                 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
                     z.write(os.path.join(ROOT, "tests", "fixtures", "importers", "ccda", "maple-grove-ccd", "maple-grove-ccd.xml"), "export/summary.xml")
@@ -26009,7 +26011,7 @@ def main():
                   body: JSON.stringify(chosen())}), a = new Uint8Array(await r.arrayBuffer()); let b = ''; for (const x of a) b += String.fromCharCode(x);
                   return [[...document.querySelectorAll('#preview .sum-head p')].find(p => p.textContent.startsWith('Since: ')).textContent, btoa(b)]; }""")
                 from pypdf import PdfReader
-                import base64, io
+                import base64
                 pdf543 = "\n".join(pg_.extract_text() for pg_ in PdfReader(io.BytesIO(base64.b64decode(got543[1]))).pages)
                 sep543[loc] = [got543[0], next((ln.strip() for ln in pdf543.splitlines() if ln.startswith("Since: ")), None), seen540[loc][4]]
                 ctx540.close()
@@ -27300,7 +27302,6 @@ def main():
             if PART == "pages-3":   # (run alone: Second person, empty at pages' start, has imports by here (pages' uploads, Type them in,
                 # a payment, a Health Link's FHIR): a fictional FHIR file of two days' results uploaded and imported for it, so its records page
                 # draws, tabs and all, as the top bar's checks expect, and Import history has a FHIR import's span of dates (#317)
-                import io
                 import shl_server
                 from server import db as dbm, uploads as up_mod
                 fhir = shl_server.bundle("2026-03-04", 13.9)
@@ -28725,7 +28726,7 @@ def main():
             # note "each result's own reference range"), and the same results are flagged in all: 22 and 26 ▼ Low (22 the
             # table's Then, which had no flag), 34 and 41 not (41 its Now and its sparkline's mark). And #717's mixed case:
             # Folate 4 typed with no range before the visit, 5–20 from settings, then 6 and 7 with their report's 3–17
-            import base64, datetime as dt649, io
+            import base64, datetime as dt649
             from pypdf import PdfReader
             d649 = lambda n: (dt649.date.today() - dt649.timedelta(days=n)).isoformat()
             db = dbm.connect()
@@ -31589,14 +31590,23 @@ def main():
                 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
                 import ranges_matrix as M752
                 pal_found = "[...document.querySelectorAll('#palList [role=option]')].map(o => [o.closest('[role=group]').firstChild.textContent, o.querySelector('.pal-t').textContent])"
-                # what pages' Health Link section (#94) leaves: its fetch for Second person, recorded as an outside contact (outside.py)
-                # for Settings → Outside connections to list; and My records shown for the whole of its records ("All"), as the
-                # ranges matrix's checks leave it, for #354's Timeline rows
-                from server import outside as outside_m
-                db = dbm.connect()
-                with dbm.transaction(db):
-                    outside_m.record(db, 2, f"localhost:{SHL.port}", outside_m.LINK)
-                db.close()
+                # what pages' Health Link section (#94) leaves: a link fetched for Second person through the app's own route
+                # (POST shl/import, as the page's Fetch sends it), which records the outside contact for Settings → Outside
+                # connections to list, so its check below still sees the app record it; the import saved, as pages saves its
+                # own. And My records shown for the whole of its records ("All"), as the ranges matrix's checks leave it, for
+                # #354's Timeline rows
+                import shl_server
+                r = page.request.post(f"{base}/api/profiles/2/shl/import", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
+                                      data=json.dumps({"link": SHL.share(shl_server.bundle("2026-11-10", 13.9), label="Fictional clinic"), "confirm": True}))
+                assert r.status == 202, (r.status, r.text())
+                job = r.json()["job"]
+                for want in ("preview", "done"):
+                    for _ in range(150):
+                        if page.request.get(f"{base}/api/profiles/2/jobs/{job}").json()["state"] == want:
+                            break
+                        page.wait_for_timeout(200)
+                    if want == "preview":
+                        page.request.post(f"{base}/api/profiles/2/jobs/{job}/confirm", headers={"X-Sanguity": "1", "Content-Type": "application/json"}, data="{}")
                 page.goto(base + "/?profile=1")
                 page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
                 js("applyPreset('all')")
