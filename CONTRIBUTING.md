@@ -40,12 +40,12 @@ the install templates (`deploy/`) just the templates job, and one that changes o
 jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main`, releases and
 changes to CI itself run every job.
 
-A pull request's browser check is its quick `smoke` part (under a minute: every tab and page renders at 1400 and
-375 px, axe-core in light and dark, the drawer, no script errors). The whole check, every other part of the browser
-check and the performance budgets, runs nightly on `main` (a failure opens a "Nightly check failed" issue), on a
+A pull request's browser check, and a push to `main`'s, is its quick `smoke` part (under a minute: every tab and page
+renders at 1400 and 375 px, axe-core in light and dark, the drawer, no script errors). The whole check, every part of
+the browser check and the performance budgets, runs nightly on `main` (a failure opens a "Nightly check failed" issue), on a
 release, on a pull request that changes `tests/browser_check.py` or CI, and on any pull request labelled `full-ci`:
 add the label when a change reaches deep into a flow (imports, connections, sharing, settings) and you want it
-checked before the merge. Run them before you push:
+checked before the merge. The label counts while it's on: a run after it's removed is a pull request's usual one. Run them before you push:
 
 ```sh
 python tests/test_api.py               # sign-in, sessions, roles, sharing, documents

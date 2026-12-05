@@ -87,7 +87,8 @@ def sweep(every, sample):
 # part.
 PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6", "smoke")
 # a pull request's quick check (smoke, CI's on every pull request and push to main): only with --part smoke, never in a
-# whole run, where the other parts check all it does and more. The nightly, a release and the full-ci label run the others
+# whole run, where the other parts check all it does and more. A full run (the nightly, a release, the full-ci label) runs
+# every part, smoke too
 QUICK = ("smoke",)
 PART = None   # this run's --part
 
@@ -7674,7 +7675,7 @@ def main():
             # ---- smoke: what a pull request must not break, quickly. Every records tab renders its main content at 1400 and
             # 375 px (light), fits 375 px with nothing scrolling sideways and passes axe-core's WCAG A and AA rules at 1400 px,
             # in light and dark;
-            # an event's drawer opens; each page (Settings, Sources, Profile, Getting started, Find your provider) loads,
+            # an event's drawer opens; each page (Settings, Sources, Profile, Getting started) loads,
             # draws its main content, fits 375 px and passes axe-core. Throughout, the shared opening's listeners fail any
             # script or console error, failed request or request to another host, and no NaN is written into the SVGs. The
             # nightly runs every other part, which check all of this and much more.
@@ -7692,6 +7693,8 @@ def main():
                     if w >= 1000:
                         serious, other = axe_check(page, tab)
                         check(f"smoke: axe-core's WCAG A and AA rules on the {tab} tab, nothing serious", not serious, serious[:5] or other[:5])
+            nan = js("window.__nan")   # (NAN_HOOK starts afresh on each page load: read before leaving the records page)
+            check("smoke: no NaN written into an SVG attribute while the tabs drew, at 1400 and 375 px", not nan, nan[:10])
             page.set_viewport_size({"width": 1400, "height": 900})
             js("document.documentElement.dataset.theme = 'dark'")   # dark's contrast too, on each tab at 1400 px
             for tab in RENDER_PROBES:
@@ -7708,24 +7711,24 @@ def main():
             serious, other = axe_check(page, "drawer")
             check("smoke: a visit's drawer opens with its title, and axe-core finds nothing serious in it", not serious, serious[:5])
             js("closeDrawer()")
-            for path, name in (("settings.html", "Settings"), ("sources.html", "Sources"), ("sharing.html", "Profile"),
-                               ("guide.html", "Getting started"), ("providers.html", "Find your provider")):
+            # each page with what it draws from the server once it has loaded: its sidebar's groups, or the guide's steps
+            for path, name, drawn in (("settings.html", "Settings", "#setNav a[data-group]"), ("sources.html", "Sources", "#srcNav a[data-group]"),
+                                      ("sharing.html", "Profile", "#setNav a[data-group]"), ("guide.html", "Getting started", "#guideSteps li")):
                 for w, h in ((1400, 900), (375, 800)):
                     page.set_viewport_size({"width": w, "height": h})
                     page.goto(f"{base}/{path}?profile=1")
-                    page.wait_for_function("document.querySelector('main') && document.querySelector('main').innerText.trim().length > 40", timeout=15000)
+                    page.wait_for_selector(drawn, state="attached", timeout=15000)
                     settle(800)
                     wide = js("document.documentElement.scrollWidth")
-                    check(f"smoke: {name} ({path}) draws its main content at {w} px" + (", nothing scrolling sideways" if w < 1000 else ""),
-                          w >= 1000 or wide <= w, wide)
+                    nan = js("window.__nan")
+                    check(f"smoke: {name} ({path}) draws its main content at {w} px" + (", nothing scrolling sideways" if w < 1000 else "") + ", no NaN in an SVG",
+                          (w >= 1000 or wide <= w) and not nan, [wide, nan[:5]])
                     if w >= 1000:
                         serious, other = axe_check(page, name)
                         check(f"smoke: axe-core's WCAG A and AA rules on {name}, nothing serious", not serious, serious[:5] or other[:5])
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
-            nan = js("window.__nan")
-            check("smoke: no NaN written into an SVG attribute", not nan, nan[:10])
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback

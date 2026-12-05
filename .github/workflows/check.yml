@@ -6,8 +6,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]   # labeled: the full-ci label runs the whole check on the pull request
   workflow_call:   # release.yml runs every check on the tagged commit before publishing
-  # the browser check's every width (BROWSER_CHECK_FULL=1, #1029): nightly on main and on demand, as on a release; a
-  # pull request or a push to main checks a fixed sample of each size sweep's widths
+  # the whole check, every width of the browser check's size sweeps (BROWSER_CHECK_FULL=1, #1029) included: nightly
+  # on main and on demand, as on a release; a pull request or a push to main runs the browser check's smoke part
+  # (changes.py), a pull request labelled full-ci every part at a fixed sample of the sweeps' widths
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:

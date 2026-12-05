@@ -14,8 +14,8 @@ Prints key=value lines for $GITHUB_OUTPUT:
   full       the whole check: every part of the browser check and the performance budgets, not only the quick
              smoke part (--full: the nightly, a run on demand, a release, the full-ci label; or a change to the browser
              check or to CI itself)
-  parts      the browser job's matrix, as JSON: tests/browser_check.py's parts, all but its QUICK ones when full, else
-             only the QUICK ones (smoke)
+  parts      the browser job's matrix, as JSON: every part of tests/browser_check.py when full (its quick smoke part
+             too, so a change that breaks smoke shows on its own pull request), else only the QUICK ones (smoke)
 
 --all (a push to main, a release, a change to CI itself) says true to every job. A path that matches no rule counts
 as code, so anything new is tested until a rule says otherwise.
@@ -70,7 +70,7 @@ def plan(paths, everything=False, full=False):
     out = classify(paths, everything)
     out["full"] = full or any(matches(p, FULL + CI) for p in paths)
     every, quick = browser_parts()
-    out["parts"] = [p for p in every if p not in quick] if out["full"] else list(quick)
+    out["parts"] = list(every) if out["full"] else list(quick)
     return out
 
 

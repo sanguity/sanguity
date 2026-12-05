@@ -206,15 +206,15 @@ class TestShards(unittest.TestCase):
 
 class BrowserParts(unittest.TestCase):
     """The browser job's matrix (changes.py's parts): the quick smoke part on a pull request or a push to main; every
-    other part of tests/browser_check.py on a full run (the nightly, on demand, a release, the full-ci label) or when the
-    browser check or CI itself changes. The performance budgets run only on a full run too (check.yml)."""
+    part of tests/browser_check.py, smoke too, on a full run (the nightly, on demand, a release, the full-ci label) or
+    when the browser check or CI itself changes. The performance budgets run only on a full run too (check.yml)."""
 
     def test_the_parts_are_browser_checks(self):
         every, quick = changes.browser_parts()
         self.assertEqual(quick, ("smoke",))
         self.assertIn("smoke", every)
         self.assertGreaterEqual(len(every), 12)
-        self.assertEqual(changes.plan(["www/js/app.js"], full=True)["parts"], [p for p in every if p != "smoke"])
+        self.assertEqual(changes.plan(["www/js/app.js"], full=True)["parts"], list(every))
 
     def test_a_pull_request_runs_smoke(self):
         for paths in (["www/js/app.js"], ["server/db.py", "tests/test_api.py"]):
@@ -228,17 +228,28 @@ class BrowserParts(unittest.TestCase):
                     changes.plan(["tests/browser_check.py"]),   # the browser check itself
                     changes.plan([".github/workflows/check.yml"])):   # CI itself
             self.assertTrue(out["full"])
-            self.assertNotIn("smoke", out["parts"])
             self.assertIn("pages-6", out["parts"])
+            self.assertIn("smoke", out["parts"], "a change that breaks smoke shows on its own pull request")
 
     def test_check_yml_reads_the_parts_and_marks_full_runs(self):
         with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
             text = f.read()
-        self.assertIn("part: ${{ fromJSON(needs.changes.outputs.parts) }}", text)
-        self.assertIn("contains(github.event.pull_request.labels.*.name, 'full-ci')", text)
-        self.assertIn("types: [opened, synchronize, reopened, labeled]", text)
-        perf = text[text.index("Performance budgets"):].split("\n")[1]
-        self.assertIn("needs.changes.outputs.full == 'true'", perf, "the performance budgets on a full run only")
+        code = "\n".join(ln.split(" #")[0] for ln in text.split("\n") if not ln.strip().startswith("#"))   # (comments aside)
+        self.assertIn("part: ${{ fromJSON(needs.changes.outputs.parts) }}", code)
+        self.assertIn("types: [opened, synchronize, reopened, labeled]", code)
+        # the changes step makes a run full on each of these, and passes --full to changes.py
+        step = code[code.index("      - id: c"):code.index("\n  changelog:")]
+        when = step[:step.index("full=--full")]
+        for cond in ('"${{ github.event_name }}" = "schedule"', '"${{ github.event_name }}" = "workflow_dispatch"',
+                     "\"${{ startsWith(github.ref, 'refs/tags/') }}\" = \"true\"",
+                     "\"${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}\" = \"true\""):
+            self.assertIn(cond, when, "a full run on " + cond)
+        self.assertEqual(step.count("changes.py $full"), 1)
+        self.assertEqual(step.count("changes.py --all $full"), 1)
+        # only the performance budgets are full runs' alone: every other test step runs on every run
+        full_only = [st.split("\n")[0] for st in code.split("\n      - ")[1:] if "needs.changes.outputs.full == 'true'" in st]
+        self.assertEqual(len(full_only), 1, full_only)
+        self.assertIn("Performance budgets", full_only[0])
 
 
 if __name__ == "__main__":
