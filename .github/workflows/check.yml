@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]   # labeled: the full-ci label runs the whole check on the pull request
   workflow_call:   # release.yml runs every check on the tagged commit before publishing
   # the browser check's every width (BROWSER_CHECK_FULL=1, #1029): nightly on main and on demand, as on a release; a
   # pull request or a push to main checks a fixed sample of each size sweep's widths
@@ -16,7 +17,11 @@ permissions:
 
 jobs:
   # Which jobs this pull request's changes can affect (.github/scripts/changes.py). A push to main, a release
-  # (workflow_call) or a change to CI runs everything. A job skipped here counts as passed for branch protection.
+  # (workflow_call) or a change to CI runs every job. A job skipped here counts as passed for branch protection.
+  # full: the whole check (every part of the browser check, the performance budgets) on the nightly, on demand, on a
+  # release, with the pull request's full-ci label, or when the browser check or CI itself changes; otherwise the
+  # browser check is its quick smoke part, and the nightly runs the rest
+  # (its failures open "Nightly check failed": nightly.yml).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -24,16 +29,24 @@ jobs:
       app: ${{ steps.c.outputs.app }}
       image: ${{ steps.c.outputs.image }}
       templates: ${{ steps.c.outputs.templates }}
+      full: ${{ steps.c.outputs.full }}
+      parts: ${{ steps.c.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2   # a pull request's merge commit and its base: the files the pull request changes
       - id: c
         run: |
+          full=""
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] \
+             || [ "${{ startsWith(github.ref, 'refs/tags/') }}" = "true" ] \
+             || [ "${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}" = "true" ]; then
+            full=--full
+          fi
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff --name-only HEAD^1 HEAD | tee /dev/stderr | python3 -I .github/scripts/changes.py >> "$GITHUB_OUTPUT"
+            git diff --name-only HEAD^1 HEAD | tee /dev/stderr | python3 -I .github/scripts/changes.py $full >> "$GITHUB_OUTPUT"
           else
-            python3 -I .github/scripts/changes.py --all < /dev/null >> "$GITHUB_OUTPUT"
+            python3 -I .github/scripts/changes.py --all $full < /dev/null >> "$GITHUB_OUTPUT"
           fi
           cat "$GITHUB_OUTPUT"
 
@@ -49,10 +62,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20   # each shard about 5-8 minutes (the steps in one job took about 20)
-    # three shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the performance
-    # budgets and the quick checks, 2 connected sources, the importers and the slower import tests, 3 the rest. A
-    # step with no `if:` runs in every shard, so one added without it is run (three times), never left out.
+    timeout-minutes: 20   # each shard about 4-5 minutes; shard 1 about 7 more on a full run (the performance budgets)
+    # three shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
+    # connected sources and the import preview (and on a full run the performance budgets), 2 the importers and the
+    # slower import tests, 3 the rest. A step with no `if:` runs in every shard, so one added without it is run (three
+    # times), never left out.
     strategy:
       fail-fast: false
       matrix:
@@ -145,13 +159,6 @@ jobs:
         if: matrix.shard == 1
         run: python tests/test_browser_parts.py
 
-      - name: "The browser job's parts are tests/browser_check.py's, in its order (#1029: a part left out would never run here)"
-        if: matrix.shard == 1
-        run: |
-          want=$(python tests/browser_check.py --parts | paste -sd, -)
-          got=$(grep -oP '^ +part: \[\K[^]]*' .github/workflows/check.yml | tr -d ' ')
-          test "$want" = "$got" || { echo "check.yml's browser matrix is [$got]; browser_check.py's PARTS are $want"; exit 1; }
-
       - name: API tests (sign-in, sessions, roles, sharing, documents)
         if: matrix.shard == 3
         run: python tests/test_api.py
@@ -173,7 +180,7 @@ jobs:
         run: python tests/test_jobs.py
 
       - name: Import preview (re-uploads are all duplicates, overlaps add only what's new, cancel, roles, stable keys)
-        if: matrix.shard == 3
+        if: matrix.shard == 1
         run: python tests/test_preview.py
 
       - name: Lab results typed in (read as a CSV's rows, same keys, bad rows refused, roles)
@@ -372,7 +379,7 @@ jobs:
         run: python -m json.tool server/directory/providers.json > /dev/null
 
       - name: Connected sources (sign-in and sync against the fake SMART on FHIR server)
-        if: matrix.shard == 2
+        if: matrix.shard == 1
         run: python tests/test_connections.py
 
       - name: Outside connections (one gateway out, unlisted hosts refused, nothing else imports the network, disconnect stops contact, the Settings view)
@@ -402,22 +409,22 @@ jobs:
         run: python tests/test_make_samples.py
 
       - name: Performance budgets on ten years of records (records data size and time, imports, a sync's pull, each tab's first draw; docs/performance.md)
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && needs.changes.outputs.full == 'true'   # (about 7 minutes: nightly, on demand, a release, full-ci)
         run: python tests/test_performance.py
 
-  # tests/browser_check.py, a part a job (--part, each with its own app and data folder), beside the tests: the parts
-  # are its PARTS, which a step of the tests job checks this list against. Twelve parts of about 8-12 minutes each, so
-  # a pull request's whole check takes about as long as its longest part; every check runs on every pull request
+  # tests/browser_check.py, a part a job (--part, each with its own app and data folder), beside the tests. The parts
+  # are changes.py's: the quick smoke part (under a minute) on a pull request or a push to main, or on a full run its
+  # twelve other parts of about 8-12 minutes each (test_ci_changes.py checks they're browser_check.py's PARTS)
   browser:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    # each part about 8-12 minutes on a pull request; every width (BROWSER_CHECK_FULL: nightly, on demand, a release) longer
-    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && 60 || 30 }}
+    # smoke under a minute; each other part about 8-12 minutes, longer at every width (BROWSER_CHECK_FULL)
+    timeout-minutes: ${{ matrix.part == 'smoke' && 10 || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && 60 || 30) }}
     strategy:
       fail-fast: false
       matrix:
-        part: [opening, records, records-2, records-3, views, views-2, pages, pages-2, pages-3, pages-4, pages-5, pages-6]
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}   # changes.py: smoke, or every other part on a full run
     env:
       BROWSER_CHECK_FULL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '1' || '' }}
     steps:
@@ -432,7 +439,7 @@ jobs:
           python -m pip install --require-hashes -r requirements-dev.txt
           python -m playwright install --with-deps chromium
 
-      - name: Browser check, part ${{ matrix.part }} (sign-in, every tab, drawer, pan/zoom, profiles, account page, every page at 375 px, no errors or NaN)
+      - name: Browser check, part ${{ matrix.part }}
         run: python tests/browser_check.py --part ${{ matrix.part }}
 
   # What branch protection asks for: the tests and every part of the browser check passed, or were skipped as the

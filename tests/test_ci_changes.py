@@ -185,19 +185,60 @@ class TestShards(unittest.TestCase):
         self.assertTrue(matrix, "the tests job has a shard matrix")
         shards = {int(x) for x in matrix.group(1).split(",")}
         steps = re.split(r"\n      - ", job)[1:]
-        named = [int(m.group(1)) for st in steps for m in [re.search(r"\n        if: matrix\.shard == (\d+)\n", st + "\n")] if m]
+        # a shard, or a shard on a full run only (the performance budgets), and nothing else
+        shard_if = r"        if: matrix\.shard == (\d+)(?: && needs\.changes\.outputs\.full == 'true')?(?:   # [^\n]*)?"
+        find = lambda st: next((m for ln in st.split("\n") for m in [re.fullmatch(shard_if, ln)] if m), None)
+        named = [int(m.group(1)) for st in steps for m in [find(st)] if m]
         self.assertGreater(len(named), 60, "the steps were read")
         self.assertLessEqual(set(named), shards, "a step names a shard the matrix hasn't: it would never run")
-        odd = [ln.strip() for ln in job.split("\n") if "matrix.shard" in ln and not re.fullmatch(r"        if: matrix\.shard == \d+", ln)
+        odd = [ln.strip() for ln in job.split("\n") if "matrix.shard" in ln and not re.fullmatch(shard_if, ln)
                and not ln.strip().startswith("#")]
-        self.assertEqual(odd, [], "a shard written any other way than `if: matrix.shard == N` isn't read here")
+        self.assertEqual(odd, [], "a shard written any other way than `if: matrix.shard == N` (&& a full run) isn't read here")
         tests_in = {n: 0 for n in shards}
         for st in steps:
-            m = re.search(r"\n        if: matrix\.shard == (\d+)\n", st + "\n")
+            m = find(st)
             if re.search(r"\bpython3?\b[^\n]*(tests/\w+\.py|-m unittest)", st):   # any way of running a test file
                 self.assertTrue(m, "a test step marked with its shard (else it runs in every one): " + st.split("\n")[0])
                 tests_in[int(m.group(1))] += 1
         self.assertTrue(all(tests_in.values()), tests_in)
+
+
+
+class BrowserParts(unittest.TestCase):
+    """The browser job's matrix (changes.py's parts): the quick smoke part on a pull request or a push to main; every
+    other part of tests/browser_check.py on a full run (the nightly, on demand, a release, the full-ci label) or when the
+    browser check or CI itself changes. The performance budgets run only on a full run too (check.yml)."""
+
+    def test_the_parts_are_browser_checks(self):
+        every, quick = changes.browser_parts()
+        self.assertEqual(quick, ("smoke",))
+        self.assertIn("smoke", every)
+        self.assertGreaterEqual(len(every), 12)
+        self.assertEqual(changes.plan(["www/js/app.js"], full=True)["parts"], [p for p in every if p != "smoke"])
+
+    def test_a_pull_request_runs_smoke(self):
+        for paths in (["www/js/app.js"], ["server/db.py", "tests/test_api.py"]):
+            out = changes.plan(paths)
+            self.assertEqual((out["full"], out["parts"]), (False, ["smoke"]), paths)
+        out = changes.plan([], everything=True)   # a push to main: every job, the browser check's smoke part
+        self.assertEqual((out["app"], out["full"], out["parts"]), (True, False, ["smoke"]))
+
+    def test_a_full_run_runs_every_other_part(self):
+        for out in (changes.plan(["www/js/app.js"], full=True),   # the nightly, on demand, a release, full-ci
+                    changes.plan(["tests/browser_check.py"]),   # the browser check itself
+                    changes.plan([".github/workflows/check.yml"])):   # CI itself
+            self.assertTrue(out["full"])
+            self.assertNotIn("smoke", out["parts"])
+            self.assertIn("pages-6", out["parts"])
+
+    def test_check_yml_reads_the_parts_and_marks_full_runs(self):
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("part: ${{ fromJSON(needs.changes.outputs.parts) }}", text)
+        self.assertIn("contains(github.event.pull_request.labels.*.name, 'full-ci')", text)
+        self.assertIn("types: [opened, synchronize, reopened, labeled]", text)
+        perf = text[text.index("Performance budgets"):].split("\n")[1]
+        self.assertIn("needs.changes.outputs.full == 'true'", perf, "the performance budgets on a full run only")
 
 
 if __name__ == "__main__":

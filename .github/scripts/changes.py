@@ -11,10 +11,16 @@ Prints key=value lines for $GITHUB_OUTPUT:
   templates  the templates job: the install templates and what deploy/check.py checks them against (TEMPLATE_INPUTS:
              the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run)
 
---all (a push to main, a release, a change to CI itself) says true to everything. A path that matches no rule
-counts as code, so anything new is tested until a rule says otherwise.
+  full       the whole check: every part of the browser check and the performance budgets, not only the quick
+             smoke part (--full: the nightly, a run on demand, a release, the full-ci label; or a change to the browser
+             check or to CI itself)
+  parts      the browser job's matrix, as JSON: tests/browser_check.py's parts, all but its QUICK ones when full, else
+             only the QUICK ones (smoke)
+
+--all (a push to main, a release, a change to CI itself) says true to every job. A path that matches no rule counts
+as code, so anything new is tested until a rule says otherwise.
 """
-import fnmatch, sys
+import ast, fnmatch, json, os, sys
 
 DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "LICENSE", "LICENSE.*",
         "docs/*", ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", ".github/FUNDING.yml"]
@@ -25,6 +31,19 @@ TEMPLATES = ["deploy/*"]
 TEMPLATE_INPUTS = ["compose.yaml", "compose.release.yaml", "docker/*", ".env.example", "nginx.conf", "server/*.py",
                    "CHANGELOG.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/*"]
 NOT_IN_IMAGE = ["tests/*", "tools/*", "deploy/*", ".github/dependabot.yml", ".gitignore", ".gitattributes"]
+FULL = ["tests/browser_check.py"]   # the browser check itself: all of it, so a check broken by the change shows now
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def browser_parts():
+    """(every part, the quick ones) of tests/browser_check.py, read from its source (it imports Playwright)."""
+    with open(os.path.join(ROOT, "tests", "browser_check.py"), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    found = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
+             if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) in ("PARTS", "QUICK")}
+    return found["PARTS"], found["QUICK"]
+
+
 IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py",   # what the image jobs run against the image
                "tests/test_ocr.py", "tests/fixtures/ocr/*"]   # (#1178: its RealTesseract, in the image)
 
@@ -45,7 +64,18 @@ def classify(paths, everything=False):
     }
 
 
+def plan(paths, everything=False, full=False):
+    """classify()'s jobs, plus whether the whole check runs and the browser job's parts."""
+    paths = [p.strip() for p in paths if p.strip()]
+    out = classify(paths, everything)
+    out["full"] = full or any(matches(p, FULL + CI) for p in paths)
+    every, quick = browser_parts()
+    out["parts"] = [p for p in every if p not in quick] if out["full"] else list(quick)
+    return out
+
+
 if __name__ == "__main__":
-    out = classify(sys.stdin.read().splitlines(), "--all" in sys.argv[1:])
+    args = sys.argv[1:]
+    out = plan(sys.stdin.read().splitlines(), "--all" in args, "--full" in args)
     for k, v in out.items():
-        print(f"{k}={'true' if v else 'false'}")
+        print(f"{k}={json.dumps(v, separators=(',', ':')) if isinstance(v, list) else 'true' if v else 'false'}")

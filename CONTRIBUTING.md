@@ -38,8 +38,14 @@ CI ([`.github/workflows/check.yml`](.github/workflows/check.yml)) runs all of th
 affect them: a pull request that changes only documentation runs just the changelog check, one that changes only
 the install templates (`deploy/`) just the templates job, and one that changes only tests or `tools/` skips the image
 jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main`, releases and
-changes to CI itself run everything. Run
-them before you push:
+changes to CI itself run every job.
+
+A pull request's browser check is its quick `smoke` part (under a minute: every tab and page renders at 1400 and
+375 px, axe-core in light and dark, the drawer, no script errors). The whole check, every other part of the browser
+check and the performance budgets, runs nightly on `main` (a failure opens a "Nightly check failed" issue), on a
+release, on a pull request that changes `tests/browser_check.py` or CI, and on any pull request labelled `full-ci`:
+add the label when a change reaches deep into a flow (imports, connections, sharing, settings) and you want it
+checked before the merge. Run them before you push:
 
 ```sh
 python tests/test_api.py               # sign-in, sessions, roles, sharing, documents
@@ -83,7 +89,8 @@ python tests/test_cardcrop.py          # an insurance card found and straightene
 python tests/test_browser_parts.py     # each part of the browser check imports what it uses, so it runs alone
 python tests/browser_check.py          # headless browser: every tab, the drawer, pan/zoom, every page at 375 px,
                                        # axe-core's WCAG 2.2 AA rules and a keyboard walk (docs/accessibility.md);
-                                       # --part views for one of its parts, as CI runs each (--parts lists them), and
+                                       # --part views for one of its parts, as CI runs each (--parts lists them),
+                                       # --part smoke for a pull request's quick check (under a minute), and
                                        # BROWSER_CHECK_FULL=1 for every width of its size sweeps, as CI does nightly
 python tests/test_performance.py       # the performance budgets on ten years of fictional records (docs/performance.md)
 ```
