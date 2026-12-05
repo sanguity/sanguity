@@ -248,12 +248,15 @@ class BrowserParts(unittest.TestCase):
             "[ \"${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}\" = \"true\" ]"]), when)
         self.assertEqual(step.count("changes.py $full"), 1)
         self.assertEqual(step.count("changes.py --all $full"), 1)
-        # only the performance budgets are full runs' alone: every other step runs on every run, and the browser job too
-        self.assertEqual(len(re.findall(r"needs\.changes\.outputs\.full\b", code)), 1, "the full flag is read once, by the performance budgets")
-        tests_job = code[code.index("\n  tests:\n"):code.index("\n  browser:\n")]
-        full_only = [st.split("\n")[0] for st in tests_job.split("\n      - ")[1:] if re.search(r"needs\.changes\.outputs\.full\b", st)]
-        self.assertEqual(len(full_only), 1, full_only)
-        self.assertIn("Performance budgets", full_only[0])
+        # ...and those four, nothing else, make it full; the job passes it on; only the performance budgets read it, on
+        # exactly this line (one reader by design: a second one is a change to look at, so it fails here)
+        self.assertEqual(step[step.index("; then") + len("; then"):step.index("\n          fi")].strip(), "full=--full")
+        self.assertEqual(step.count("full="), 2, "full is set empty, then to --full on a full run, nowhere else")
+        self.assertIn("\n      full: ${{ steps.c.outputs.full }}\n", code)
+        readers = [ln.strip() for ln in code.split("\n") if "outputs.full" in ln or "outputs['full']" in ln]
+        self.assertEqual(readers, ["full: ${{ steps.c.outputs.full }}", "if: matrix.shard == 1 && needs.changes.outputs.full == 'true'"])
+        perf = code[code.index("Performance budgets"):].split("\n")[1].strip()
+        self.assertEqual(perf, "if: matrix.shard == 1 && needs.changes.outputs.full == 'true'")
         browser_job = code[code.index("\n  browser:\n"):code.index("\n  check:\n")]
         self.assertIn("\n    if: needs.changes.outputs.app == 'true'\n", browser_job)
 
