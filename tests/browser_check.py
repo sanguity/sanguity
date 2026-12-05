@@ -23993,6 +23993,26 @@ def main():
                 want279, ov441 = js(PANELS279_JS), [None, js("(s => [s.fontSize, s.fontWeight, s.color])(getComputedStyle(document.querySelector('#view-overview .ov-panel')))")]
                 tiles = "[...document.querySelectorAll('#view-overview .tiles .tile .lbl > span:first-child')].map(s => [s.dataset.tip || s.textContent, s.textContent])"   # (as Settings' #35)
                 before = js(tiles)
+                from server import db as dbm   # (imported by pages' uploads, #281; #172's tab layout below uses it)
+                # the second profile's records, as pages' imports leave them for the visit summary (#48): the portal's
+                # C-CDA uploaded on Import and saved (#281: its visit, medications and results), and #27's two results typed
+                # in (a low HGB, out of range since the visit, and Ferritin)
+                import io, zipfile
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                    z.write(os.path.join(ROOT, "tests", "fixtures", "importers", "ccda", "maple-grove-ccd", "maple-grove-ccd.xml"), "export/summary.xml")
+                page.goto(base + "/import.html?profile=2")
+                page.wait_for_selector("#importer", state="visible", timeout=10000)
+                page.set_input_files("#pickFiles", files=[{"name": "portal-export.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+                page.wait_for_function(f"document.querySelectorAll('.import-job').length && /^Ready to import/.test({last_card}.textContent)", timeout=30000)
+                js(f"{last_card}.querySelector('.imp-actions .primary').click()")
+                page.wait_for_function(f"/^Imported/.test({last_card}.textContent)", timeout=30000)
+                js("""fetch('api/profiles/2/manual', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+                  body: JSON.stringify({save: true, rows: [
+                    {date: '2026-11-02', time: '08:10', test: 'HGB', value: '12.4', unit: 'g/dL', range: '13.5 - 17.5'},
+                    {date: '2026-11-02', time: '08:10', test: 'Ferritin', value: '88', unit: 'ng/mL', range: '30-400'}]})}).then(r => r.status)""")
+                page.goto(base + "/?profile=1")   # (back on the first profile, as Settings' checks above leave it)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
             # ---- #36 key-lab tiles: drag or keyboard-move them, with a live preview, and the Overview follows
             page.goto(base + "/sharing.html?profile=1#sec-overview")
             page.wait_for_selector("#sec-overview .set-preview .tile", timeout=10000)
