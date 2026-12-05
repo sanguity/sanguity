@@ -81,7 +81,7 @@ def sweep(every, sample):
 # what every part shares (the app, the pages under the CSP, the sign-in), then only the try blocks main() begins with
 # a start_part(…) naming it, each to the next start_part(…); no --part runs them all, in order, as one. A check is in
 # the part (or parts) of the start_part(…) above it.
-PARTS = ("records", "records-2", "records-3", "views", "views-2", "pages")
+PARTS = ("records", "records-2", "records-3", "views", "views-2", "pages", "pages-2")
 PART = None   # this run's --part
 
 
@@ -13814,8 +13814,8 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"check stopped: {stopped(e)}")
         try:
-            start_part("records-3", "pages")   # #1029: --part records-3 runs from here to views' start_part(…): medication reminders, the dose log, the Medications tab, follow-ups and records requests, each record's source, Trends' drag and zoom, forced colours; in pages too, alone: the reminder and the dose it makes are in pages' calendar feed, visit summary and share links
-            if PART in ("records-3", "pages"):   # (run alone: Labs as charts, then the Timeline, as records-2 leaves them)
+            start_part("records-3", "pages", "pages-2")   # #1029: --part records-3 runs from here to views' start_part(…): medication reminders, the dose log, the Medications tab, follow-ups and records requests, each record's source, Trends' drag and zoom, forced colours; in pages and pages-2 too, alone: the reminder and the dose it makes are in pages' calendar feed, pages-2's visit summary and share links
+            if PART in ("records-3", "pages", "pages-2"):   # (run alone: Labs as charts, then the Timeline, as records-2 leaves them)
                 js("switchTab('labs', 'chart')")
                 tab_click(page, "#tab-timeline")
                 settle(300)
@@ -19652,7 +19652,7 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"check stopped: {stopped(e)}")
         try:
-            start_part("pages")   # #1029: --part pages runs from here to the next start_part(…): profiles, imports, Sources, Settings, Admin, the visit summary, ranges, connected sources, every page's accessibility, Account and Sharing
+            start_part("pages")   # #1029: --part pages runs from here to the next start_part(…): profiles, imports, records typed in, costs, home readings, lab names, Sources' Overview, SMART Health Links, Settings, Install, backups and restores, the calendar feed
             if PART == "pages":   # (run alone: the panels and the Overview's panel names' style, as #279 and #441 found them, for Settings'
                 tab_click(page, "#tab-overview")   # checks; then the Timeline, as views leaves it)
                 settle(300)
@@ -23981,6 +23981,18 @@ def main():
             settle(300)
             check("…and Reset to defaults brings them back", js(tiles) == before, js(tiles)[:3])
 
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+        try:
+            start_part("pages-2")   # #1029: --part pages-2 runs from here to the next start_part(…): the key labs and conditions on the dashboard, the one save model, the tabs and their addresses, theme, units and switches, the visit summary, home readings in summaries and share links, targets, the command palette
+            if PART == "pages-2":   # (run alone: the panels and the Overview's panel names' style, as pages' prelude reads them, and
+                tab_click(page, "#tab-overview")   # the Overview's tiles at their defaults, as Settings (#35) reads them and its Reset leaves them)
+                settle(300)
+                want279, ov441 = js(PANELS279_JS), [None, js("(s => [s.fontSize, s.fontWeight, s.color])(getComputedStyle(document.querySelector('#view-overview .ov-panel')))")]
+                tiles = "[...document.querySelectorAll('#view-overview .tiles .tile .lbl > span:first-child')].map(s => [s.dataset.tip || s.textContent, s.textContent])"   # (as Settings' #35)
+                before = js(tiles)
             # ---- #36 key-lab tiles: drag or keyboard-move them, with a live preview, and the Overview follows
             page.goto(base + "/sharing.html?profile=1#sec-overview")
             page.wait_for_selector("#sec-overview .set-preview .tile", timeout=10000)
