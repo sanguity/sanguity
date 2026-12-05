@@ -101,6 +101,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Costs: Payments and bills now counts an unpaid bill as the Summary does: its "Not yet paid" figure (it was "Claim
   shares with no payment") adds the bills with no payment to the claim shares, the bill is listed under Every amount
   paid or owed, and it's in Total out of pocket until it's paid (#1379).
+- Emergency card: a line typed in a section's box but not added with Add was dropped on Save the card and Download
+  PDF while the page said Saved. It's now put on the card, and the message says so; typing in a box marks the card
+  unsaved (#1353).
+- Settings: Reset to defaults removed every milestone with one click (and the same for a list whose default is empty,
+  like ranges, saved views or visits counted as workouts, or lab names of your own). It now asks first, naming what it
+  removes (#1357).
 - Share links: a strength typed in for a medication ("10 mg") was left out of the share page; it's shown after the
   name, as the app's drawer shows it, and the link form's Medications line says it's sent (#1358).
 - Medications: a start date after today is asked about before it's saved, and a medication that hasn't started yet

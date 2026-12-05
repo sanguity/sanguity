@@ -38,7 +38,7 @@ async function drawEmergency(p) {
 }
 /* the answer of GET or PUT emergency, drawn: the card as saved, nothing changed yet */
 function ecTake(got, was) {
-  Object.assign(EC, {got, card: structuredClone(got.card), view: got.view, dirty: false});
+  Object.assign(EC, {got, card: structuredClone(got.card), view: got.view, dirty: false, typed: {}});
   const paper = was?.paper || (EC_LETTER.test(navigator.language || "") ? "letter" : "a4");
   Object.assign(EC, {paper, form: was?.form || "page", wallet: false});
   $("#ecBody").replaceChildren(el("div", {class: "ec-wrap"}, el("div", {class: "ec-edit", id: "ecEdit"}), el("div", {class: "ec-out", id: "ecOut"})));
@@ -130,10 +130,12 @@ function ecLines(id, h, sugs) {
       i < lines.length - 1 ? el("button", {class: "btn small", type: "button", id: `ecDown-${id}-${i}`, "aria-label": `Move line ${i + 1} of ${h} down`, onclick: () => move(i, 1)}, icon("arrow-down")) : null,
       el("button", {class: "btn small", type: "button", text: "Remove", "aria-label": `Remove line ${i + 1} of ${h}`, onclick: () => remove(i)})))))
     : el("p", {class: "muted", text: "Nothing here yet: it's left off the card."});
-  const add = el("input", {id: `ecAdd-${id}`, maxlength: 300, "aria-label": `A line of your own for ${h}`, placeholder: EC_EXAMPLE[id] || "", autocomplete: "off"});
+  // (#1353) what's typed in the box is a change: kept across redraws, and added as a line on Save if Add wasn't pressed
+  const add = el("input", {id: `ecAdd-${id}`, maxlength: 300, "aria-label": `A line of your own for ${h}`, placeholder: EC_EXAMPLE[id] || "", autocomplete: "off",
+    value: EC.typed[id] || "", oninput: ev => { EC.typed[id] = ev.target.value; if (ev.target.value.trim()) ecChanged(); }});
   const form = el("form", {class: "ec-addrow", onsubmit: ev => { ev.preventDefault();
     const t = add.value.trim(); if (!t) { add.focus(); return; }
-    lines.push({text: t, from: ""}); sayIn($("#ecMsg"), `Added “${t}” to ${h}.`); ecChanged(true, `ecAdd-${id}`); }},
+    delete EC.typed[id]; lines.push({text: t, from: ""}); sayIn($("#ecMsg"), `Added “${t}” to ${h}.`); ecChanged(true, `ecAdd-${id}`); }},
     add, el("button", {class: "btn", type: "submit", text: "Add", "aria-label": `Add your line to ${h}`}));
   return [list, ecSuggested(sugs, h, (x, next) => { lines.push({text: x.text, from: x.key}); sayIn($("#ecMsg"), `Added “${x.text}” to ${h}.`); ecChanged(true, next || `ecLine-${id}-${lines.length - 1}`); }), form];
 }
@@ -172,8 +174,14 @@ async function ecSave() {
   const at = EC;
   try {
     clearTimeout(EC.timer);
-    const got = await call(`profiles/${at.p.id}/emergency`, "PUT", {card: at.card, was: at.got.version});
-    const said = `Saved. Card last updated ${ecDay(got.view.saved)}.`;
+    // (#1353) a line typed in a section's box but not added with Add goes on the card too, and the answer says so
+    const card = structuredClone(at.card), folded = [];
+    for (const [id, text] of Object.entries(at.typed || {})) {
+      const t = text.trim();
+      if (t && card.sections[id]?.lines) { card.sections[id].lines.push({text: t, from: ""}); folded.push(`“${t}” to ${ecSec(id).heading}`); }
+    }
+    const got = await call(`profiles/${at.p.id}/emergency`, "PUT", {card, was: at.got.version});
+    const said = (folded.length ? `Added ${folded.join(" and ")}, typed but not added with Add. ` : "") + `Saved. Card last updated ${ecDay(got.view.saved)}.`;
     if (EC !== at) {
       if (EC.p.id !== at.p.id) toast(`${at.p.name}: Saved the emergency card.`);
       else if (!EC.dirty) { EC.loading = false; ecTake(got, EC); sayIn($("#ecMsg"), said); }

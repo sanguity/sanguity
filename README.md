@@ -749,7 +749,8 @@ too. With none set, every name works, as before.
   nicknames, visits counted as workouts, milestones) are changed on the **Settings** page by its owners and
   editors. A simple preference (the theme, units, the date format, a tick) is saved as it's changed, with an Undo;
   lists and values wait for the group's bar ("3 changes · Discard · Save"); "Reset to defaults" shows on a section
-  that isn't at them (#272). A lab, a result's source tag or an import can also be renamed right
+  that isn't at them (#272), asking first, with what it removes, where it would remove entries of your own (milestones,
+  lab names, ranges: #1357). A lab, a result's source tag or an import can also be renamed right
   where it's shown (the pencil beside it on Labs' charts and heatmap and the details); a lab Sanguity has a plainer name
   for says so there, with **Use Sanguity's name** and **Use the original name**, and Names lists a lab kept as the
   records name it with that same name (#1333). The name in the records is said beside a lab's name for your own rename

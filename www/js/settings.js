@@ -979,12 +979,34 @@ function discardSections(cards) {
   tabLinks();
   first?.querySelector("h2").focus();
 }
-/* Reset to defaults: at once, with an Undo that puts back what each setting was (#272); asked first only when the
-   section has changes not saved, which it loses */
+/* (#1357) what a reset removes: for each list or map setting whose default is empty (milestones, ranges, saved views…)
+   or that names things (Lab names, Result sources), the entries of one's own that aren't in the default, as
+   "Milestones (3: Diagnosis, Treatment start, …)" */
+function resetRemoves(card) {
+  const out = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const {st} of card.sgItems) {
+    if (!st.can_change || !isOwn(st) || !st.default || typeof st.default !== "object" || !st.value || typeof st.value !== "object") continue;
+    const list = Array.isArray(st.default);
+    if (!(list ? !st.default.length : !Object.keys(st.default).length || st.kind === "names")) continue;
+    const mine = list ? (Array.isArray(st.value) ? st.value.filter(v => !st.default.some(d => same(d, v))) : [])
+      : Object.keys(st.value).filter(k => !same(st.value[k], st.default[k]));
+    if (!mine.length) continue;
+    const name = v => typeof v === "string" ? v : v && typeof v === "object" ? String(v.label || v.name || v.lab || v.host || "") : "";
+    const names = mine.map(name).filter(Boolean);
+    out.push(`${st.label} (${mine.length}${names.length ? ": " + names.slice(0, 3).join(", ") + (names.length > 3 ? ", …" : "") : ""})`);
+  }
+  return out;
+}
+/* Reset to defaults: at once, with an Undo that puts back what each setting was (#272); asked first when the section
+   has changes not saved, which it loses, or when it removes entries of one's own (#1357: Milestones' took them all
+   with one click), saying which */
 async function resetSection(card) {
-  const sec = card.sgSec, pid = card.sgPid, base = baseOf(pid), msg = card.querySelector(".set-msg");
-  if (card.hasAttribute("data-dirty") && !await ask({title: `Reset the ${sec.title} settings?`, action: "Reset to defaults", danger: true,
-      message: "Each of them goes back to its default, and your changes to them not saved yet are lost."})) return;
+  const sec = card.sgSec, pid = card.sgPid, base = baseOf(pid), msg = card.querySelector(".set-msg"), removes = resetRemoves(card);
+  if ((card.hasAttribute("data-dirty") || removes.length) && !await ask({title: removes.length ? `Remove these ${sec.title} settings?` : `Reset the ${sec.title} settings?`,
+      action: removes.length ? "Remove and reset" : "Reset to defaults", danger: true,
+      message: [...removes.length ? ["Reset to defaults removes what you added here:", el("ul", {}, ...removes.map(r => el("li", {text: r})))] : [],
+        card.hasAttribute("data-dirty") ? "Each of them goes back to its default, and your changes to them not saved yet are lost."
+          : "Each of them goes back to its default. Undo, just after, puts them back."]})) return;
   const had = card.contains(document.activeElement) || document.activeElement?.id === "setReset";   // (or its Reset beside the h1, sidebar.js)
   const was = card.sgItems.filter(it => it.st.can_change && isOwn(it.st)).map(it => ({key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from}));
   const t = SHOWN, theirs = () => PID !== pid && !sec.settings.every(st => st.scope === "user") ? nameOf(pid) + ": " : "";

@@ -688,6 +688,17 @@ def public_origins(value):
     return before
 
 
+def reset_click(pg, selector):
+    """A settings section's Reset to defaults, said yes to where it asks first (#1357: it does when it removes entries
+    of one's own, like milestones or lab names). Returns the question asked, or None."""
+    pg.click(selector)
+    if not pg.locator("dialog.sg-ask[open]").count():
+        return None
+    said = pg.evaluate("document.querySelector('dialog.sg-ask[open]').innerText")
+    pg.click("dialog.sg-ask[open] button.danger")
+    return said
+
+
 def menu_click(pg, item):
     """Click an item of the top bar's menus (nav.js): open its menu first, as a person would."""
     pg.click("#userMenuBtn" if item in USER_MENU else "#profileMenuBtn" if item in PROFILE_MENU else "#addMenuBtn")
@@ -4929,6 +4940,98 @@ def emergency_changed_since_check(check, browser, base, cookies):
     finally:
         try:
             js("() => fetch('api/profiles/1/emergency', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: '{\"card\": {}}'})")
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
+def emergency_typed_check(check, browser, base, cookies):
+    """(#1353) A line typed in Critical alerts' box but not added with Add: typing marks the card unsaved, and Save the
+    card puts it on the card, saying so (it was dropped while the page said Saved); Download PDF does the same before
+    making the PDF. Puts the card back. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, accept_downloads=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    saved = "() => fetch('api/profiles/1/emergency').then(r => r.json()).then(g => g.card.sections.alerts.lines.map(x => x.text))"
+    card_back = """() => fetch('api/profiles/1/emergency', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: JSON.stringify({card: {}})}).then(r => r.status)"""
+    try:
+        ready = lambda: page.wait_for_selector("#emergency[data-profile='1'] #ecSave", timeout=20000)
+        page.goto(base + "/sharing.html?profile=1#emergency")
+        ready()
+        js(card_back)
+        page.reload()
+        ready()
+        page.fill("#ecAdd-alerts", "On blood thinners (typed, not added)")
+        dirty = js("[!document.getElementById('ecUnsaved').hidden, document.getElementById('emergency').hasAttribute('data-dirty')]")
+        check("Emergency card: typing in Critical alerts' box marks the card unsaved (#1353)", dirty == [True, True], dirty)
+        page.click("#ecSave")
+        page.wait_for_function("document.getElementById('ecMsg').textContent.includes('Saved.')", timeout=10000)
+        msg = js("document.getElementById('ecMsg').textContent")
+        check("…Save the card adds the line typed but not added, and says so (#1353)",
+              js(saved) == ["On blood thinners (typed, not added)"] and "“On blood thinners (typed, not added)” to Critical alerts" in msg
+              and js("document.getElementById('ecAdd-alerts').value") == "" and js("document.getElementById('ecUnsaved').hidden"), [msg, js(saved)])
+        page.fill("#ecAdd-alerts", "Second alert, then Download PDF")
+        with page.expect_download(timeout=15000) as dl:
+            page.click("#ecPdf")
+        check("…Download PDF saves a typed line first, then downloads (#1353)",
+              js(saved) == ["On blood thinners (typed, not added)", "Second alert, then Download PDF"]
+              and dl.value.suggested_filename.endswith(".pdf"), js(saved))
+    finally:
+        try:
+            js(card_back)
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
+def milestones_reset_check(check, browser, base, cookies):
+    """(#1357) Milestones' Reset to defaults (beside the group's title) asks first, naming the milestones it removes
+    (it took them all with one click); Cancel keeps them, and the danger button removes them. Lab names' asks the same
+    for a name of one's own. Puts both back. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    put = """([k, v]) => fetch('api/profiles/1/settings/' + k, {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: JSON.stringify({value: v})}).then(r => r.status)"""
+    drop = """k => fetch('api/profiles/1/settings/' + k, {method: 'DELETE', headers: {'X-Sanguity': '1'}}).then(r => r.status)"""
+    now = "k => fetch('api/profiles/1/settings', {cache: 'no-store'}).then(r => r.json()).then(s => s[k.split('.')[0]])"
+    try:
+        page.goto(base + "/sharing.html?profile=1#sec-milestones")
+        page.wait_for_selector("#sec-milestones", timeout=20000)
+        js(put, ["milestones", [{"date": "2025-01-10", "label": "Diagnosis 1357"}, {"date": "2025-02-01", "label": "Treatment start 1357"}]])
+        page.reload()
+        page.wait_for_selector("#sec-milestones", timeout=20000)
+        page.click(".set-nav-list a[data-group=milestones]")
+        page.click("#setReset")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        said = js("document.querySelector('dialog.sg-ask[open]').innerText")
+        page.click("dialog.sg-ask[open] button:text-is('Cancel')")
+        kept = [m["label"] for m in js(now, "milestones") or []]
+        check("Milestones' Reset to defaults asks first, naming the milestones it removes; Cancel keeps them (#1357)",
+              "Milestones (2: Diagnosis 1357, Treatment start 1357)" in said and "Remove" in said
+              and kept == ["Diagnosis 1357", "Treatment start 1357"], [said, kept])
+        asked = reset_click(page, "#setReset")
+        page.wait_for_function("document.querySelector('#sec-milestones .set-msg').textContent.includes('back to their defaults')", timeout=10000)
+        check("…and its danger button removes them (#1357)", asked and js(now, "milestones") == [], js(now, "milestones"))
+        js(put, ["labNicknames", {"Hemoglobin": "Hgb (1357)"}])
+        page.reload()
+        page.wait_for_selector("#sec-names", state="attached", timeout=20000)
+        page.click(".set-nav-list a[data-group=labs]")
+        asked = reset_click(page, "#sec-names button:text-is('Reset to defaults')")
+        check("…Lab names' asks too, naming a lab name of one's own (#1357)", asked and "Lab names (1: Hemoglobin)" in asked, asked)
+    finally:
+        try:
+            js(drop, "milestones")
+            js(drop, "labNicknames")
         except Exception:
             pass
         ctx.close()
@@ -24372,7 +24475,7 @@ def main():
             page.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
             for sec, group in (("overview", "dashboard"), ("names", "labs")):   # Names: under Labs and ranges (#402)
                 page.click(f".set-nav-list a[data-group={group}]")
-                page.click(f"#sec-{sec} button:text-is('Reset to defaults')")
+                reset_click(page, f"#sec-{sec} button:text-is('Reset to defaults')")
                 page.wait_for_function(f"document.querySelector('#sec-{sec} .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
@@ -24644,7 +24747,7 @@ def main():
             check("…the Overview shows the preset's tiles, once: nothing is linked to the preset", [t for t, _ in js(tiles)][:4] == ["Creatinine", "Potassium, Blood", "Sodium, Blood", "Hemoglobin"],
                   js(tiles)[:5])
             presets_open()
-            page.click("#sec-overview button:text-is('Reset to defaults')")
+            reset_click(page, "#sec-overview button:text-is('Reset to defaults')")
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             # the visit summary's ticks are set beside the summary (#402): Sharing → Visit summary, each tick saved as
             # it's made, the summary being made following it; their settings section stays out of sight (#1166: on the same
@@ -25275,7 +25378,7 @@ def main():
             page.click("#sec-tabs button:text-is('Reset to defaults')")
             answer_ask(page)   # (it has changes not saved, which it loses: asked first, #272)
             page.wait_for_function("document.querySelector('#sec-tabs .set-msg').textContent.includes('back to their defaults')", timeout=10000)
-            page.click("#sec-overview button:text-is('Reset to defaults')")
+            reset_click(page, "#sec-overview button:text-is('Reset to defaults')")
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
@@ -28152,7 +28255,7 @@ def main():
             page.wait_for_selector("#sec-milestones", timeout=10000)
             for sec, group, reset in (("milestones", "milestones", "#setReset"), ("health", "dashboard", "#sec-health button:text-is('Reset to defaults')")):
                 page.click(f".set-nav-list a[data-group={group}]")
-                page.click(reset)   # (a card alone in its group: its Reset beside the h1, #409; Workouts' in Dashboard since #1165)
+                reset_click(page, reset)   # (a card alone in its group: its Reset beside the h1, #409; Workouts' in Dashboard since #1165)
                 page.wait_for_function(f"document.querySelector('#sec-{sec} .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
@@ -33022,6 +33125,10 @@ def main():
             check("…and no script fails there (#1126)", not errs1126, errs1126)
             errs1192 = emergency_changed_since_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1192)", not errs1192, errs1192)
+            errs1353 = emergency_typed_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1353)", not errs1353, errs1353)
+            errs1357 = milestones_reset_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1357)", not errs1357, errs1357)
             errs1359 = med_start_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1359)", not errs1359, errs1359)
             errs1361 = dose_time_check(check, browser, base, page.context.cookies())
