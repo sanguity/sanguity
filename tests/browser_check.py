@@ -81,7 +81,7 @@ def sweep(every, sample):
 # what every part shares (the app, the pages under the CSP, the sign-in), then only the try blocks main() begins with
 # a start_part(…) naming it, each to the next start_part(…); no --part runs them all, in order, as one. A check is in
 # the part (or parts) of the start_part(…) above it.
-PARTS = ("records", "records-2", "records-3", "views", "pages")
+PARTS = ("records", "records-2", "records-3", "views", "views-2", "pages")
 PART = None   # this run's --part
 
 
@@ -3687,6 +3687,11 @@ L633 = r"""sel => { const r = e => e.getBoundingClientRect(), out = [];
 last_card = "[...document.querySelectorAll('.import-job')].pop()"
 display = "id => getComputedStyle(document.getElementById(id)).display"
 PANELS279_JS = "Object.fromEntries(labGroups(SERIES.filter(s => !s.watch).map(s => s.name)).flatMap(g => g.labs.map(n => [n, g.panel])))"   # each lab's panel (#279)
+LIST279_JS = """(() => { const id = new Map(SERIES.filter(s => !s.watch).map(s => ['s_' + s.name.replace(/\\W/g, '_'), s])), out = []; let g = null;
+  for (const x of document.querySelectorAll('#seriesRows .grp, #seriesRows .srow'))
+    if (x.classList.contains('grp')) g = x.firstChild.textContent.trim();
+    else { const s = id.get(x.querySelector('input').id); out.push([s.name, g, s.n]); }
+  return out; })()"""   # Labs' list as drawn: each lab, its group and its count (#279)
 want441 = ["CBC with differential", "Comprehensive metabolic panel", "Other"]   # the demo's panels, from capitals (#441)
 walk476_ok = lambda up, shut: len(up) == 8 and len(shut) == 3 and all(v[0] and v[3] for v in up + shut)
 
@@ -15889,7 +15894,7 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"check stopped: {stopped(e)}")
         try:
-            start_part("views")   # #1029: --part views runs from here to the next start_part(…): saved views, the period and the strip, filters, Labs' list, the phone's text sizes
+            start_part("views")   # #1029: --part views runs from here to the next start_part(…): saved views, the period and the strip, filters, Labs' list and header
             if PART == "views":   # (run alone: Labs' charts, as records leaves them)
                 js("switchTab('labs', 'chart')")
                 settle(300)
@@ -18182,11 +18187,7 @@ def main():
             open_tab("labs")
             settle(300)
             want279 = js(PANELS279_JS)
-            list279 = js("""(() => { const id = new Map(SERIES.filter(s => !s.watch).map(s => ['s_' + s.name.replace(/\\W/g, '_'), s])), out = []; let g = null;
-              for (const x of document.querySelectorAll('#seriesRows .grp, #seriesRows .srow'))
-                if (x.classList.contains('grp')) g = x.firstChild.textContent.trim();
-                else { const s = id.get(x.querySelector('input').id); out.push([s.name, g, s.n]); }
-              return out; })()""")
+            list279 = js(LIST279_JS)
             check("Labs (#279): the list groups each lab under its panel, as labGroups does, Other last",
                   list279 and all(want279.get(n) == g for n, g, _ in list279)
                   and list279[-1][1] == "Other" and "Magnesium" in [n for n, g, _ in list279 if g == "Other"]
@@ -18351,6 +18352,20 @@ def main():
                 check(f"…at {w} px the header fits, Show opening the legend in place inside the screen, 12 px from its edges",
                       not bad and box[0] >= 12 and box[1] <= w - 12 and box[2:] == [True, False, "true"], [bad, box])
                 page.click("#showBtn")
+
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+        try:
+            start_part("views-2")   # #1029: --part views-2 runs from here to the next start_part(…): the phone's and larger text's layouts (#615 to #1047), the charts' own labels, names on the lanes, "What is this test?", the Timeline's sort
+            if PART == "views-2":   # (run alone: #279's panels and Labs' list as grouped, which #441's checks below compare with, taken
+                page.set_viewport_size({"width": 1400, "height": 900})   # as #279 takes them; then Labs' charts at 320 px, as views leaves them)
+                open_tab("labs")
+                settle(300)
+                want279, list279 = js(PANELS279_JS), js(LIST279_JS)
+                page.set_viewport_size({"width": 320, "height": 800})
+                settle(200)
             # ---- #615: Body's and Labs' top on a phone (360 and 412 px, light and dark, and with text at 200%, the token sizes
             # doubled under the CSP): one row, the period's pill moved out of the records bar (hidden) beside Show and Labs'
             # switch, no row of them with one control alone pushed right; the first chart within the first screen (its
