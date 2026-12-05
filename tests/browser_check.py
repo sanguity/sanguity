@@ -27317,9 +27317,10 @@ def main():
                 job = post(f"uploads/{up}/import")["id"]
                 for want in ("preview", "done"):
                     for _ in range(150):
-                        if page.request.get(f"{base}/api/profiles/2/jobs/{job}").json()["state"] == want:
+                        if (state := page.request.get(f"{base}/api/profiles/2/jobs/{job}").json()["state"]) == want:
                             break
                         page.wait_for_timeout(200)
+                    assert state == want, f"the prelude's import ended {state}, not {want}"   # (else the part runs on without it)
                     if want == "preview":
                         post(f"jobs/{job}/confirm")
             # ---- the same top bar on every page (#264): the brand, the profile menu (#170: each profile by name and your
@@ -31602,9 +31603,10 @@ def main():
                 job = r.json()["job"]
                 for want in ("preview", "done"):
                     for _ in range(150):
-                        if page.request.get(f"{base}/api/profiles/2/jobs/{job}").json()["state"] == want:
+                        if (state := page.request.get(f"{base}/api/profiles/2/jobs/{job}").json()["state"]) == want:
                             break
                         page.wait_for_timeout(200)
+                    assert state == want, f"the prelude's import ended {state}, not {want}"   # (else the part runs on without it)
                     if want == "preview":
                         page.request.post(f"{base}/api/profiles/2/jobs/{job}/confirm", headers={"X-Sanguity": "1", "Content-Type": "application/json"}, data="{}")
                 page.goto(base + "/?profile=1")
