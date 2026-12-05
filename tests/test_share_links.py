@@ -230,13 +230,37 @@ class ShareLinks(unittest.TestCase):
         self.assertNotIn("REPORTTEXT", json.dumps(j))
         self.assertNotIn("DETAILNOTE", json.dumps(j))
 
+    def test_a_typed_strength_is_sent(self):   # #1358
+        """A medication typed in with a strength ("10 mg") shows it on the share page, as the app's drawer does (it
+        was left out: the own entry's name is the name alone). A change of strength to a record's listing too. One
+        with none sends no strength, and nothing else of the entry (route, note, prescriber) goes with it."""
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Strength (fictional)", owner_id=self.uid["robin"])
+        finally:
+            db.close()
+        p, c = f"/api/profiles/{pid}", self.c["robin"]
+        for body in ({"name": "Lisinopril", "strength": "10 mg", "dose": "1 tablet once a day", "start": D(-20),
+                      "route": "ROUTESECRET", "note": "NOTESECRET", "prescriber": "PRESCRIBERSECRET"},
+                     {"name": "Plainmed", "dose": "As needed", "start": D(-10)}):
+            r = c.post(p + "/medications/own", headers=H, json=body)
+            self.assertEqual(r.status_code, 201, r.text)
+        token, _ = self.make(pid=pid, sections=["medications"])
+        r = self.view(token)
+        meds = {m["name"]: m for m in r.json()["medications"]}
+        self.assertEqual(meds["Lisinopril"].get("strength"), "10 mg")
+        self.assertEqual(meds["Lisinopril"]["instructions"], "1 tablet once a day")
+        self.assertNotIn("strength", meds["Plainmed"], "none typed: none sent")
+        for word in ("ROUTESECRET", "NOTESECRET", "PRESCRIBERSECRET"):
+            self.assertNotIn(word, r.text)
+
     # #576: what each section sends, by field (a measure's block: by column), and the words of its line on the owner's
     # form (and the link's page) that name it. A field sent but not here, or named here but not in its line, fails
     SENT = {
         "visits": {"t": ["date"], "end": ["first and last days"], "kind": ["hospital stay"], "title": ["the title"],
                    "sub": ["the clinician and clinic", "where it was", "how many nights", "reason for admission", "admission type"]},
         "procedures": {"t": ["the date"], "kind": ["the kind"], "title": ["the title"]},
-        "medications": {"name": ["the name"], "status": ["status"], "instructions": ["the instructions"],
+        "medications": {"name": ["the name"], "strength": ["its strength"], "status": ["status"], "instructions": ["the instructions"],
                         "since": ["started"], "until": ["stopped"]},
         "results": {"label": ["the profile's name for it"], "renamed": ["the profile's name for it"], "name": ["its reports' name"], "panel": ["panel"], "unit": ["unit"],
                     "results": ["how many there are"], "results.t": ["date"], "results.value": ["value"],

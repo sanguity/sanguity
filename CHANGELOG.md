@@ -101,6 +101,14 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Costs: Payments and bills now counts an unpaid bill as the Summary does: its "Not yet paid" figure (it was "Claim
   shares with no payment") adds the bills with no payment to the claim shares, the bill is listed under Every amount
   paid or owed, and it's in Total out of pocket until it's paid (#1379).
+- Share links: a strength typed in for a medication ("10 mg") was left out of the share page; it's shown after the
+  name, as the app's drawer shows it, and the link form's Medications line says it's sent (#1358).
+- Medications: a start date after today is asked about before it's saved, and a medication that hasn't started yet
+  isn't listed in Today's doses; its row under Current says when it starts ("Starts Jan 3, 2027"), not "Since" a day
+  before a gap. A start or stop date before 1900, typed or changed, is asked about too (#1359).
+- Today's doses: **Taken** on a scheduled dose logged the moment of the tap (4:52 PM for an 8:00 AM dose caught up
+  later), in the log and the summary. It's now logged at the dose's own time (or the tap's, where that's earlier);
+  **Taken late** and **Skipped** keep the tap's time (#1361).
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can
   say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day
   said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust

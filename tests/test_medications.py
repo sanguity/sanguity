@@ -368,6 +368,47 @@ class InTheRecords(unittest.TestCase):
         finally:
             db.close()
 
+    def test_a_date_before_1900_is_kept_as_given(self):   # #1359, review round 2
+        """A start or stop before 1900 is the form's question (Add or Edit asks when one is typed), never the server's
+        refusal: an entry with one is added, edited (its dose, and a new date before 1900 too), removed and added back
+        by Undo, a medication of the records changed to one, and it goes into Export everything and loads back. A
+        refusal here lost an entry for good: Remove, then Undo, was refused."""
+        from server import export, profiles
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()
+        pid = profiles.create_profile(db, "Old start (fictional)", owner_id=uid["id"])
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("a", "2026-03-01T08:00:00", "Fictorin 5 mg tablet", instructions="Once daily", status="Active")),
+                          "connection:9", fmt="fhir")
+        db.close()
+        p = f"/api/profiles/{pid}"
+        meds = lambda: {m["name"]: m for m in self.c.get(p + "/data", headers=H).json()["medications"]}
+        for body in ({"start": "1899-12-31"}, {"start": "1890-01-01", "stop": "1899-12-31"}):
+            r = self.c.post(p + "/medications/own", headers=H, json={"name": "Oldmed", **body})
+            self.assertEqual(r.status_code, 201, r.text)
+            eid = r.json()["id"]
+            r = self.c.delete(f"{p}/medications/own/{eid}", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            r = self.c.post(p + "/medications/own", headers=H, json=r.json()["removed"])   # Undo
+            self.assertEqual(r.status_code, 201, f"Undo of Remove puts it back: {r.text}")
+            eid = r.json()["id"]
+            self.assertEqual(self.c.delete(f"{p}/medications/own/{eid}", headers=H).status_code, 200)
+        r = self.c.post(p + "/medications/own", headers=H, json={"name": "Oldmed", "start": "1899-12-31"})
+        eid = r.json()["id"]
+        body = {"name": "Oldmed", "start": "1899-12-31", "dose": "1 tablet"}
+        self.assertEqual(self.c.put(f"{p}/medications/own/{eid}", headers=H, json=body).status_code, 200, "its dose edited")
+        r = self.c.put(f"{p}/medications/own/{eid}", headers=H, json={**body, "start": "1899-12-30"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(meds()["Oldmed"]["spans"][0]["from"], "1899-12-30")
+        fic = meds()["Fictorin 5 mg tablet"]
+        r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], "name": "Fictorin 5 mg tablet", "start": "1899-06-01"})
+        self.assertEqual(r.status_code, 200, r.text)
+        db = dbm.connect()
+        raw = records.assemble(db, pid, raw=True)
+        db.close()
+        got = export.check_parts({"medEntries": raw["medEntries"]})["medEntries"]
+        self.assertEqual(sorted(b.get("start") for _, b in got), ["1899-06-01", "1899-12-30"], "they load back")
+
     def test_one_list_for_the_summary_share_links_and_fhir(self):   # #1091
         """The visit summary (preview and PDF), a share link and the FHIR export read the medications the page shows:
         one hidden is in none of them; your own entry is, and one you changed is, as changed. A profile with nothing

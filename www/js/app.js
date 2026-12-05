@@ -109,7 +109,7 @@ function logDose() {
   card.scrollIntoView({block: "start"});
   first.focus({preventScroll: true});
 }
-const doseOffer = () => $("#doseLink").toggleAttribute("data-none", !DATA || !MEDS.some(mrCurrent));   // nav.js hides it then (#401)
+const doseOffer = () => $("#doseLink").toggleAttribute("data-none", !DATA || !MEDS.some(mrStarted));   // nav.js hides it then (#401); not for one that starts after today (#1359)
 $("#optMarks").onchange = e => { state.marks = e.target.checked; renderCharts(); save(); };
 $("#optSmooth").onchange = e => { state.smooth = e.target.checked; renderCharts(); save(); };
 /* the page header's headline slot (#1270, index.html #tabHd): a tab's renderer gives its headline sentence and the lead

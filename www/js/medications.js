@@ -14,13 +14,19 @@
    Tabs): Add → Log a dose then goes to the Overview's doses (app.js logDose).
    Plain script, loaded in order by index.html after medlog.js; all files share one global scope. */
 "use strict";
-/* where its listings have run unbroken to the latest (a gap of more than a day starts again) */
+/* since when it's been taken: the listing running today, and back through those it runs on from unbroken (a gap of
+   more than a day starts again; #1359, review round 2: never "since Jun 2027" for one taken now). With none running
+   today (stopped, then listed again from a day ahead: review round 3, it said "since Feb 2025", back across the gap),
+   the day it starts, after today (the Current row says "Starts", medStarts); never back across a gap */
 function medSince(m) {
-  const s = m.spans;
-  let i = s.length - 1;
+  const s = m.spans, today = zToday();
+  let i = s.findLastIndex(x => !(x.from > today) && (x.open || x.to == null || !(x.to < today)));
+  if (i < 0) { const next = s.find(x => x.from > today); return (next || s.at(-1)).ts; }
   while (i > 0 && (s[i - 1].te == null || s[i - 1].te >= s[i].ts - DAY)) i--;
   return s[i].ts;
 }
+// "Since Mar 4, 2026" for one being taken, "Starts Jan 3, 2027" for one that starts after today
+const medStarts = m => `${mrStarted(m) ? "Since" : "Starts"} ${fmtD(medSince(m))}`;
 const medLastFill = m => m.fills.reduce((a, f) => !a || f.ts > a.ts ? f : a, null);
 /* its latest listing's words, the name apart: "Take 1 tablet twice daily" */
 const medListed = m => { const s = m.spans.at(-1); return s ? [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ") : ""; };
@@ -119,11 +125,14 @@ function medLaneWindow() {
    many medications are listed as current and since when the newest has been, in one sentence; under it the last
    pharmacy fill (this week's logged doses are said once, at the foot of Today, medlog.js doseWeekSaid). Words from the
    records only: what's listed, never that a dose is due or was missed. It fills the header and returns nothing */
-function medHero(cur) {
+function medHero(all) {
   const month = ts => zdate(ts).toLocaleDateString(undefined, {month: "short", year: "numeric"});
+  // one with a start after today is said apart, never "the newest since" a month to come (#1359)
+  const cur = all.filter(mrStarted), later = all.length - cur.length;
   const newest = cur.length ? Math.max(...cur.map(medSince)) : null;
-  const head = !cur.length ? "No medication listed as current."
-    : `${cur.length} medication${cur.length === 1 ? "" : "s"} listed as current, ${cur.length === 1 ? "since" : "the newest since"} ${month(newest)}.`;
+  const head = (!cur.length ? "No medication listed as current."
+    : `${cur.length} medication${cur.length === 1 ? "" : "s"} listed as current, ${cur.length === 1 ? "since" : "the newest since"} ${month(newest)}.`)
+    + (later ? ` ${later} more start${later === 1 ? "s" : ""} after today.` : "");
   const fills = MEDS.map(m => [m, medLastFill(m)]).filter(([, f]) => f), last = fills.reduce((a, b) => !a || b[1].ts > a[1].ts ? b : a, null);
   tabHead(head, ...present(last ? ["Last pharmacy fill: ", el("b", {text: last[0].name}), `, ${fmtD(last[1].ts)}.`] : null).flat());
 }
@@ -161,7 +170,7 @@ function renderMedications() {
       const sched = medReminds(m);
       return {to: Date.now(), s: [medK("As listed: "), medListed(m) || "Not given"],
         // its last fill's date said here, seen in the badge: "Since Mar 4, 2026 · last fill (Nov 2, 2026) for 30 days"
-        r: [`Since ${fmtD(medSince(m))} · `, ...(f ? ["last fill", el("span", {class: "vh", text: " " + fmtD(f.ts)}), f.supply ? ` for ${f.supply} days` : ""]
+        r: [`${medStarts(m)} · `, ...(f ? ["last fill", el("span", {class: "vh", text: " " + fmtD(f.ts)}), f.supply ? ` for ${f.supply} days` : ""]
           : [m.own ? "no fill" : "no fill in the records"])],   // (your own: no records)
         costs: f && costs && medClaims(m).length ? el("a", {href: medCostsHref(m), class: "med-costs", onclick: ev => medOnCosts(m, ev)}, "Its claims on Costs") : null,
         sched: sched === "None" ? "" : sched};

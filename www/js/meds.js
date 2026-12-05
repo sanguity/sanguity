@@ -314,6 +314,9 @@ const MR_MAX = 24;   // times a day on one line (server/med_reminders.TIMES_MAX)
 const mrAll = m => (Array.isArray(DATA.reminders) ? DATA.reminders : []).filter(r => r && r.med === m.key);
 const mrOf = m => mrAll(m).filter(r => !r.paused);
 const mrCurrent = m => !!m.spans.length && !!m.spans[m.spans.length - 1].open;
+/* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
+   it's neither today's doses nor counted as taken now) */
+const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (x.open || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)
 /* "8:00 AM" in this person's language, for a wall-clock "HH:MM" (no zone: it is the line's own) */
 const mrTime = t => { const [h, n] = t.split(":").map(Number); return _fmt(Date.UTC(2000, 0, 1, h, n), {hour: "numeric", minute: "2-digit", timeZone: "UTC"}); };
 const mrAnd = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);

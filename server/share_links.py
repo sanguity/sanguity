@@ -58,7 +58,7 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
                 "date, value and unit, with the reference range printed on its own report and its flag (the report's, or worked out "
                 "against that range where it prints none), how many there are and "
                 "a trend line of them, and a chart of them over each test's history"),   # (#302; no issue number in the words, #650)
-    ("medications", "Medications", "the name and its status in the records, the instructions, and the dates it was started "
+    ("medications", "Medications", "the name and its status in the records, its strength, the instructions, and the dates it was started "
                     "and stopped; each one taken in the dates chosen, so one started before them is listed too"),
     ("procedures", "Procedures, imaging and reports", "the date, the kind (procedure, imaging or report) and the title only: "
                    "not who did it or where, not the reports' text, and no documents"),
@@ -343,7 +343,11 @@ def _build(db, link, today, section):
             start, stop = (spans[0].get("from") if spans else None), m.get("stop")
             if not start or (scope["to"] and start > scope["to"]) or (scope["from"] and stop and stop < scope["from"]):
                 continue
-            meds.append({"name": _text(m.get("name") or "Medication", 200), "instructions": _text(spans[-1].get("dose")),
+            # (#1358) the strength typed in (an own entry's, or a change's to a record's listing), as the drawer shows
+            # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
+            typed = _text((m.get("own") or m.get("change") or {}).get("strength"), 100)
+            meds.append({"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
+                         "instructions": _text(spans[-1].get("dose")),
                          "since": start, "until": stop, "status": _text(spans[-1].get("status"), 40)})
         out["medications"] = sorted(meds, key=lambda m: (m["name"].lower(), m["since"]))
     cfg = None

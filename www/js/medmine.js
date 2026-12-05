@@ -196,6 +196,16 @@ function medEditForm(m) {
     if (!out.name) return bad("Give the medication's name.", inp.name);
     if (own && !out.start) return bad("Give the date it started.", inp.start);
     if (out.start && out.stop && out.stop < out.start) return bad("The stop date is before the start date.", inp.stop);
+    // (#1359) a date before 1900 typed or changed here (never one the entry has already) is asked about, as it's most
+    // likely a slip of the year (1899 for 1999), and kept if it's right; a start after today is asked about, as it isn't
+    // on Today's doses until that day
+    const early = ["start", "stop"].filter(k => out[k] && out[k] < "1900-01-01" && out[k] !== (f[k] || ""));
+    if (early.length && !await ask({title: "A date before 1900?",
+        message: `${early.map(k => `The ${k} date is ${fmtD(dayTs(out[k]))}`).join(" and ")}: before 1900. Is the year right?`,
+        action: m ? "Save" : "Add medication", cancel: "Change the date"})) { inp[early[0]].focus(); return; }
+    if (out.start > zToday() && out.start !== (f.start || "") && !await ask({title: "Start after today?",
+        message: `It starts on ${fmtD(dayTs(out.start))}, after today. It isn't listed in today's doses until then.`,
+        action: m ? "Save" : "Add medication", cancel: "Change the date"})) { inp.start.focus(); return; }
     const j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg);
     if (!j) return;
     mmOpen(j.key);

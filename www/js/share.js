@@ -107,7 +107,7 @@ const SH_DRAW = {
   visits: shList("visits", ["Date", "What", "Details"], v => [shDated(v.t, v.end), shKindOf(v) + v.title, v.sub],
     "No visits or stays in this range.", "visits and stays", "share-dated"),
   procedures: shList("procedures", ["Date", "Kind", "Title"], v => [shDay(v.t), SH_KIND[v.kind] || "", v.title], "None in this range.", "records"),
-  medications: list => shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.status ? ` (${m.status})` : ""),
+  medications: list => shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.strength ? ` ${m.strength}` : "") + (m.status ? ` (${m.status})` : ""),
     m.instructions, shDay(m.since), m.until ? shDay(m.until) : "—"]), "No medications in this range."),
   results: list => list.length ? shLatest(list) : el("p", {class: "muted", text: "No lab results in this range."}),
   appointments: list => shTable(["When", "What", "With", "Where"], list.map(a => [shDated(a.t), a.title, a.who, a.where]), "No upcoming appointments.", "share-dated"),

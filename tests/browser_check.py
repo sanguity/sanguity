@@ -4934,6 +4934,166 @@ def emergency_changed_since_check(check, browser, base, cookies):
         ctx.close()
     return errs
 
+
+def med_start_check(check, browser, base, cookies):
+    """(#1359) Add a medication with a start after today: asked first (Change the date adds nothing, focus on the date),
+    then added, and not listed in Today's doses; a start before 1900 typed in is asked about too, kept as given when said
+    yes, and not asked again for an Edit that leaves it. Removes what it added. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    named = "n => MEDS.filter(m => m.name === n).length"
+    try:
+        page.goto(base + "/")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        js("switchTab('medications')")
+        page.wait_for_selector("#medToday", timeout=10000)
+        page.click("button:text-is('Add a medication')")
+        page.fill("[id^=mm-name-]", "Futuremed 1359")
+        page.fill("[id^=mm-start-]", "2031-01-01")
+        page.click("form.jform button[type=submit]")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        said = js("document.querySelector('dialog.sg-ask[open]').innerText")
+        page.click("dialog.sg-ask[open] button:text-is('Change the date')")
+        page.wait_for_timeout(300)
+        check("Add a medication: a start after today is asked about; Change the date adds nothing, focus on the date (#1359)",
+              "after today" in said and js(named, "Futuremed 1359") == 0 and js("document.activeElement?.id || ''").startswith("mm-start-"),
+              [said, js("document.activeElement?.id")])
+        page.click("form.jform button[type=submit]")
+        page.click("dialog.sg-ask[open] button.primary")
+        page.wait_for_function("MEDS.some(m => m.name === 'Futuremed 1359')", timeout=10000)
+        js("switchTab('medications')")
+        page.wait_for_selector("#medToday", timeout=10000)
+        today = js("document.getElementById('medToday').innerText")
+        check("…added when said yes, and not listed in Today's doses before it starts (#1359)",
+              "Futuremed 1359" not in today and "Futuremed 1359" in js("document.getElementById('view-medications').innerText"), today[:300])
+        head = js("document.getElementById('tabHead').textContent")
+        check("…and the page's header says it apart (\"1 more starts after today\"), never \"the newest since\" a month to come (#1359)",
+              "1 more starts after today." in head and "2031" not in head, head)
+        # with it the only current one, Log a dose isn't offered (app.js doseOffer): MEDS narrowed for the call, then put back
+        offered = js("""() => { const keep = MEDS.slice(), at = () => !$('#doseLink').hasAttribute('data-none');
+          MEDS.splice(0, MEDS.length, ...keep.filter(m => m.name === 'Futuremed 1359')); doseOffer(); const only = at();
+          MEDS.splice(0, MEDS.length, ...keep); doseOffer(); return [only, at()]; }""")
+        check("…and with it the only current medication, Log a dose isn't offered; with the others back it is (#1359)", offered == [False, True], offered)
+        # a dose change dated ahead ends the span running now and opens a future one (server/medications.py): taken since before, so still started
+        started = js("""() => { const m = MEDS.find(m => mrStarted(m)), keep = JSON.stringify(m.spans), last = m.spans.at(-1), fut = isoDay(Date.now() + 30 * DAY);
+          Object.assign(last, {open: false, to: fut, te: dayTs(fut)});
+          m.spans.push({...last, from: fut, ts: dayTs(fut), to: null, te: null, open: true});
+          const now = mrStarted(m); m.spans.splice(0, m.spans.length, ...JSON.parse(keep)); return now; }""")
+        only_future = js("() => { const m = MEDS.find(m => m.name === 'Futuremed 1359'); return mrStarted(m); }")
+        check("a medication taken since before, with a dose change dated ahead, is still started; one whose only span starts after today is not (#1359)",
+              started is True and only_future is False, [started, only_future])
+        # (review round 2) taken now until an end a month ahead, listed again half a year ahead after the gap: the header's
+        # "since" is the span running today's, never the month to come
+        hero = js("""() => { const keep = MEDS.slice(), m = MEDS.find(m => mrStarted(m) && !m.own), spans = JSON.stringify(m.spans);
+          const last = m.spans.at(-1), end = isoDay(Date.now() + 30 * DAY), next = isoDay(Date.now() + 200 * DAY);
+          const month = ts => zdate(ts).toLocaleDateString(undefined, {month: 'short', year: 'numeric'}), was = month(medSince(m));
+          Object.assign(last, {open: false, stopped: true, to: end, te: dayTs(end)});
+          m.spans.push({...last, from: next, ts: dayTs(next), to: null, te: null, open: true, stopped: false});
+          MEDS.splice(0, MEDS.length, m); medHero(MEDS); const head = document.getElementById('tabHead').textContent;
+          m.spans.splice(0, m.spans.length, ...JSON.parse(spans)); MEDS.splice(0, MEDS.length, ...keep); medHero(MEDS);
+          return [head, was, month(dayTs(next))]; }""")
+        check("…the header's \"since\" of one taken now and listed again after a gap ahead is the span running today's, never a month to come (#1359)",
+              ("since " + hero[1]) in hero[0] and hero[2] not in hero[0], hero)
+        # (review round 3) a Current row's "since" never reaches back across a gap: stopped, then listed again from a day
+        # ahead (Started again, dated ahead), it says when it starts; taken again since a day before today, since that day
+        rows3 = js("""() => { const m = MEDS.find(m => mrStarted(m) && !m.own), spans = JSON.stringify(m.spans), first = m.spans[0];
+          const d = n => isoDay(Date.now() + n * DAY), said = t => fmtD(dayTs(t));
+          const shape = (...ss) => m.spans.splice(0, m.spans.length, ...ss.map(([a, b]) => ({...first, from: a, ts: dayTs(a), to: b, te: b ? dayTs(b) : null, open: !b, stopped: !!b})));
+          const row = () => { renderMedications(); return [...document.querySelectorAll('#medCurrent :is(li, tr)')].find(x => x.textContent.includes(m.name))?.textContent.replace(/\\s+/g, ' ') || ''; };
+          shape([d(-600), d(-400)], [d(60), null]); const ahead = [row(), said(d(60)), said(d(-600))];
+          shape([d(-600), d(-400)], [d(-100), null]); const now = [row(), said(d(-100)), said(d(-600))];
+          m.spans.splice(0, m.spans.length, ...JSON.parse(spans)); renderMedications();
+          return [ahead, now]; }""")
+        check("…its row under Current never says \"Since\" a day before a gap: listed again from a day ahead it says when it starts; "
+              "taken again since a day before today, since that day (#1359, review round 3)",
+              ("Starts " + rows3[0][1]) in rows3[0][0] and rows3[0][2] not in rows3[0][0] and "Since " not in rows3[0][0]
+              and ("Since " + rows3[1][1]) in rows3[1][0] and rows3[1][2] not in rows3[1][0], rows3)
+        page.click("button:text-is('Add a medication')")
+        page.fill("[id^=mm-name-]", "Oldmed 1359")
+        page.fill("[id^=mm-start-]", "1899-12-31")
+        page.click("form.jform button[type=submit]")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        said = js("document.querySelector('dialog.sg-ask[open]').innerText")
+        page.click("dialog.sg-ask[open] button:text-is('Change the date')")
+        page.wait_for_timeout(300)
+        check("…a start before 1900 typed in is asked about (a slip of the year?); Change the date adds nothing, focus on the date (#1359)",
+              "before 1900" in said and js(named, "Oldmed 1359") == 0 and js("document.activeElement?.id || ''").startswith("mm-start-"),
+              [said, js("document.activeElement?.id")])
+        page.click("form.jform button[type=submit]")
+        page.click("dialog.sg-ask[open] button.primary")
+        page.wait_for_function("MEDS.some(m => m.name === 'Oldmed 1359')", timeout=10000)
+        kept = js("() => MEDS.find(m => m.name === 'Oldmed 1359').spans[0].from")
+        page.wait_for_selector("#drawer.open button:text-is('Edit')", timeout=5000)
+        page.click("#drawer.open button:text-is('Edit')")
+        page.fill("[id^=mm-dose-]", "1 tablet 1359")
+        page.click("form.jform button[type=submit]")
+        page.wait_for_function("MEDS.some(m => m.name === 'Oldmed 1359' && m.own?.dose === '1 tablet 1359')", timeout=10000)
+        check("…added as given when said yes, and Edit with only its dose changed saves unasked, its start kept (#1359)",
+              kept == "1899-12-31" and js("document.querySelectorAll('dialog.sg-ask[open]').length") == 0
+              and js("() => MEDS.find(m => m.name === 'Oldmed 1359').spans[0].from") == "1899-12-31", kept)
+    finally:
+        try:
+            js("""() => Promise.all(MEDS.filter(m => m.own && /1359$/.test(m.name)).map(m => fetch(`api/profiles/${PROFILE.id}/medications/own/${m.own.id}`,
+              {method: 'DELETE', headers: {'X-Sanguity': '1'}})))""")
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
+def dose_time_check(check, browser, base, cookies):
+    """(#1361) Today's doses: Taken on a scheduled dose whose time has passed logs it at the dose's own time (it logged
+    the tap's: 4:52 PM for an 8:00 AM dose); Taken late keeps the tap's time. A medication of its own with a schedule
+    at 00:00 and 00:01 every day, removed after with its doses and schedule. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    made = {}
+    send = """([path, method, body]) => fetch('api/profiles/1/medications/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    try:
+        page.goto(base + "/")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        own = js(send, ["own", "POST", {"name": "Catchup 1361", "start": "2026-01-01", "dose": "1 tablet"}])
+        made["own"], key = own["id"], own["key"]
+        made["rem"] = js(send, ["reminders", "POST", {"med": key, "times": ["00:00", "00:01"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
+                                                     "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": "2026-01-01", "on": False,
+                                                     "tz": js("Intl.DateTimeFormat().resolvedOptions().timeZone")}])["id"]
+        page.reload()
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        js("switchTab('medications')")
+        row = lambda at: f"#medToday [data-dose-row='{key} {at}']"
+        page.click(f"{row('00:00')} .dose-quick button:text-is('Taken')")
+        page.wait_for_selector(f"{row('00:00')}.logged", timeout=10000)
+        page.click(f"{row('00:01')} .dose-quick button:text-is('Taken late')")
+        page.wait_for_selector(f"{row('00:01')}.logged", timeout=10000)
+        doses = [d for d in js(send, ["doses", "GET", None])["doses"] if d["med"] == key]
+        made["doses"] = [d["id"] for d in doses]
+        got = {d["slot"]: (d["status"], d["t"][11:]) for d in doses}
+        now = js("doseHM({ts: Date.now()})")
+        check("Today's doses: Taken logs a scheduled dose at its own time, not the tap's; Taken late at the tap's (#1361)",
+              got.get("00:00") == ("taken", "00:00") and got.get("00:01", ("", ""))[0] == "late"
+              and "00:01" < got["00:01"][1] <= now, [got, now])
+    finally:
+        try:
+            for d in made.get("doses", []):
+                js(send, [f"doses/{d}", "DELETE", None])
+            if "rem" in made:
+                js(send, [f"reminders/{made['rem']}", "DELETE", None])
+            if "own" in made:
+                js(send, [f"own/{made['own']}", "DELETE", None])
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
 def key_documents_check(check, browser, base, cookies):
     """(#1135) Key documents, as the owner whose cookies are given, on profile 1: a document's drawer marks it as an
     advance directive with where it's kept (its ⋯ menu's Mark as a key document…), said in the drawer; the Overview's
@@ -14896,6 +15056,8 @@ def main():
                           "tomorrow's 21:00, and As needed with its usual amount",
                           [r[:3] for r in rows1095] == [[f"{k1095} 08:00", "8:00 AM 1 tablet", 3], [f"{k1095} 08:00 2", "8:00 AM 5 ml", 3],
                                                         [f"{k1095} 20:00", "8:00 PM 2 tablets", 3], [f"{k1095} ", "As needed 2 puffs", 0]], rows1095)
+                    # the dose just logged is the newest by id: a Taken dose is kept at its own time (#1361), so not always the last
+                    NEWEST1095 = "(d => [d.slot, d.amount, d.unit])(DATA.doses.reduce((a, b) => b.id > a.id ? b : a))"
                     first = page.locator(f"#medToday .dose-today[data-dose-row='{k1095} 08:00'] .dose-quick button:text-is('Taken')")
                     label1095 = first.get_attribute("aria-label")
                     first.click()
@@ -14903,13 +15065,13 @@ def main():
                     settle(300)
                     one1095 = [js(ROWS1095, k1095), js("document.activeElement.closest('.dose-today')?.dataset.doseRow + ' ' + document.activeElement.className"),
                                js("[...document.querySelectorAll('#sgToasts .sg-toast')].at(-1)?.querySelector('.sg-toast-text').textContent || ''"),
-                               js("[DATA.doses.at(-1).slot, DATA.doses.at(-1).amount, DATA.doses.at(-1).unit]")]
+                               js(NEWEST1095)]
                     second1095 = page.locator(f"#medToday .dose-today[data-dose-row='{k1095} 08:00 2'] .dose-quick button:text-is('Taken')")
                     label1095b = second1095.get_attribute("aria-label")
                     second1095.click()
                     page.wait_for_function("k => document.querySelector(`#medToday .dose-today[data-dose-row=\"${k} 08:00 2\"]`)?.classList.contains('logged')", arg=k1095, timeout=20000)
                     settle(300)
-                    two1095 = [js(ROWS1095, k1095), js("[DATA.doses.at(-1).slot, DATA.doses.at(-1).amount, DATA.doses.at(-1).unit]"),
+                    two1095 = [js(ROWS1095, k1095), js(NEWEST1095),
                                js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].filter(t => t.textContent.startsWith('Logged. ')).map(t => t.textContent)"),
                                js("document.getElementById('sgStatus').textContent")]
                     check("…two at one time logged one by one: Taken on the first logs it alone (the second keeps its buttons), focus on its "
@@ -32860,6 +33022,10 @@ def main():
             check("…and no script fails there (#1126)", not errs1126, errs1126)
             errs1192 = emergency_changed_since_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1192)", not errs1192, errs1192)
+            errs1359 = med_start_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1359)", not errs1359, errs1359)
+            errs1361 = dose_time_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1361)", not errs1361, errs1361)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked

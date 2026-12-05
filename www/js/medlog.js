@@ -257,8 +257,8 @@ function doseUndo(pid, id, {row, say}) {
    As needed when its schedule has that line (Log a dose, with its usual amount); else one row when it has no schedule
    ("Any time"). Each logged dose of today beside the scheduled one it is (doseMatch: logged against its time, or the
    phone's within DOSE_WINDOW of it), the rest in an "Also" row after the medication's last (in its As needed row, with
-   one). The rows in order of their times, those with none last. Owners and editors log with one click (the time is
-   now, the amount the schedule's); viewers see what was logged, or that nothing was. None for a profile without
+   one). The rows in order of their times, those with none last. Owners and editors log with one click (Taken: the
+   dose's own time, #1361; Taken late, Skipped and a dose with no time: now; the amount the schedule's); viewers see what was logged, or that nothing was. None for a profile without
    current medications. A card: id and head, its own (the Medications tab's Today, #275: medications.js), else the
    Overview's.
    few (the Overview's, #440, so Upcoming stays on a phone's first screen): each row with nothing logged one line, Taken
@@ -282,7 +282,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) dose
 const DOSE_NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication doses"}), few = 0} = {}) {
   const write = canEdit(), today = zToday();
-  const cur = MEDS.filter(mrCurrent);
+  const cur = MEDS.filter(mrStarted);   // (#1359) one not started yet: not today's
   const todays = DOSES.filter(d => doseDay(d) === today);
   if (!cur.length) return null;
   const msg = el("p", {class: "hint edit-msg", role: "status"});
@@ -290,12 +290,14 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   const away = typeof OFFLINE !== "undefined" && OFFLINE.on, off = away ? {"aria-disabled": "true", "data-tip": "Needs the server: you're offline"} : {};
   DOSE_DAY = today;
   // s: the scheduled dose ({at, amount, unit}) or null; row: its row's data-dose-row, where focus goes once it's logged.
-  // (#1206) the time is the tap's, its day and its time read from one instant; a tap on a day's list after that day
+  // (#1206) the day is the tap's, its day and its time read from one instant; a tap on a day's list after that day
   // ended (the page left open past midnight) logs nothing: the list is drawn again for the new day, and the server
-  // refuses one whose day isn't the list's (day) too
+  // refuses one whose day isn't the list's (day) too. (#1361) Taken on a scheduled dose is at the dose's own time (a
+  // carer catching up at 4:52 PM logs the 8:00 AM dose at 8:00 AM), or the tap's where that's earlier (taken ahead of
+  // it); Taken late, Skipped and a dose with no time are at the tap's
   const log = (m, status, s, row, what) => {
     if (away) return;
-    const at = Date.now(), t = `${isoDay(at)}T${doseHM({ts: at})}`;
+    const at = Date.now(), now = doseHM({ts: at}), hm = status === "taken" && s && s.at < now ? s.at : now, t = `${isoDay(at)}T${hm}`;
     if (t.slice(0, 10) !== today) return doseNewDay();
     doseSend("", {method: "POST", body: JSON.stringify({med: m.key, t, day: today, status, slot: s ? s.at : null, note: "",
       amount: s ? s.amount ?? null : null, unit: s ? s.unit || "" : ""})}, msg, {row, say: `${DOSE_LABEL[status]}: ${what}`});
