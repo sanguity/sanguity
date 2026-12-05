@@ -84,7 +84,7 @@ def sweep(every, sample):
 # parts left: an `if PART == …` prelude makes it through the app (never by writing what a check reads), and a module
 # main() needs goes in the imports at the top, since an `import` inside main() makes the name main()'s own in every
 # part.
-PARTS = ("records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6")
+PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6")
 PART = None   # this run's --part
 
 
@@ -5400,684 +5400,686 @@ def main():
             c.on("page", lambda pg: pg.on("dialog", native_dialog))
             return c
         browser.new_page, browser.new_context = watched_page, watched_context
-        # the pages under their real Content-Security-Policy (no inline or eval'd script): every page's own scripts
-        # run, with no violation reported. Only page.evaluate here, which the CSP doesn't apply to.
-        strict = browser.new_page(viewport={"width": 1400, "height": 900})
         # no page contacts another host (#59): only the app itself, and the fake vendor's sign-in page while a test
         # signs in there (the browser visits a vendor's sign-in; the server never contacts anything unlisted)
         allowed = {base}
         origin = lambda u: "/".join(u.split("/")[:3])
         elsewhere = lambda r: (not r.url.startswith(("data:", "blob:", "about:")) and origin(r.url) not in allowed
                                and problems.append(f"request to another host: {r.url}"))
-        strict.on("request", elsewhere)
-        csp_problems = []
-        strict.on("pageerror", lambda e: csp_problems.append(f"script error: {e}"))
-        strict.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and csp_problems.append(m.text))
-        r = strict.goto(base + "/setup.html")
-        check("pages are sent with a CSP that allows no inline script", "script-src 'self';" in (r.headers.get("content-security-policy") or ""))
-        strict.wait_for_url("**/login.html", timeout=10000)   # setup.js ran: setup is done, so it sends you to sign in
-        strict.evaluate("localStorage.setItem('ht-theme', 'dark')")
-        strict.reload()
-        check("under the CSP: theme.js runs", strict.evaluate("document.documentElement.dataset.theme") == "dark")
-        # login.js rewrites the note from /api/setup (the page's own text breaks the line, so only its version matches)
-        strict.wait_for_function("document.getElementById('stay').textContent.includes('a passkey, otherwise')", timeout=5000)
-        stay = strict.evaluate("document.getElementById('stay').textContent")
-        check("sign-in page says how long a sign-in lasts", "log out: up to 30 days with two-factor sign-in or a passkey, otherwise 12 hours." in stay, stay)
-        strict.fill("#u", USER)
-        strict.fill("#p", PW)
-        strict.click("#b")
-        for _ in range(100):   # login.js signs in, then the app loads the records
-            try:
-                if strict.evaluate("location.pathname.endsWith('/') && typeof EV !== 'undefined' && EV.length > 0"):
-                    break
-            except Exception as e:   # asked while the sign-in navigates: ask again
-                if "Execution context was destroyed" not in str(e) and "navigat" not in str(e):
-                    raise
-            strict.wait_for_timeout(200)
-        check("under the CSP: login.js signs in and the app starts", strict.evaluate("typeof EV !== 'undefined' && EV.length > 0"))
-        # the fonts (#253): Inter loads from www/fonts/ under the real CSP (default-src 'self' covers font-src; a
-        # violation would be in csp_problems), and the page's text is in it, in light and dark. No font is preloaded
-        # (#328: on a slow connection a preload took bandwidth from the stylesheets and held up the first paint), and
-        # Inter's Latin file is the only one fetched: titles and values are in Inter too, as the serif went
-        fetched = strict.evaluate(FONTS_FETCHED_JS)
-        fonts, theme_before = {}, strict.evaluate("document.documentElement.dataset.theme || null")
-        for theme in ("light", "dark"):
-            strict.evaluate(f"document.documentElement.dataset.theme = '{theme}'")
-            fonts[theme] = strict.evaluate("""document.fonts.ready.then(() => [[...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded'),
+        try:
+            start_part("opening")   # #1029: --part opening runs from here to the next start_part(…): the pages under their real CSP (signed in on their own page), fonts and colours, Sources, Settings and Install, idle sign-out, one sidebar, setting rows, help text
+            # the pages under their real Content-Security-Policy (no inline or eval'd script): every page's own scripts
+            # run, with no violation reported. Only page.evaluate here, which the CSP doesn't apply to.
+            strict = browser.new_page(viewport={"width": 1400, "height": 900})
+            strict.on("request", elsewhere)
+            csp_problems = []
+            strict.on("pageerror", lambda e: csp_problems.append(f"script error: {e}"))
+            strict.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and csp_problems.append(m.text))
+            r = strict.goto(base + "/setup.html")
+            check("pages are sent with a CSP that allows no inline script", "script-src 'self';" in (r.headers.get("content-security-policy") or ""))
+            strict.wait_for_url("**/login.html", timeout=10000)   # setup.js ran: setup is done, so it sends you to sign in
+            strict.evaluate("localStorage.setItem('ht-theme', 'dark')")
+            strict.reload()
+            check("under the CSP: theme.js runs", strict.evaluate("document.documentElement.dataset.theme") == "dark")
+            # login.js rewrites the note from /api/setup (the page's own text breaks the line, so only its version matches)
+            strict.wait_for_function("document.getElementById('stay').textContent.includes('a passkey, otherwise')", timeout=5000)
+            stay = strict.evaluate("document.getElementById('stay').textContent")
+            check("sign-in page says how long a sign-in lasts", "log out: up to 30 days with two-factor sign-in or a passkey, otherwise 12 hours." in stay, stay)
+            strict.fill("#u", USER)
+            strict.fill("#p", PW)
+            strict.click("#b")
+            for _ in range(100):   # login.js signs in, then the app loads the records
+                try:
+                    if strict.evaluate("location.pathname.endsWith('/') && typeof EV !== 'undefined' && EV.length > 0"):
+                        break
+                except Exception as e:   # asked while the sign-in navigates: ask again
+                    if "Execution context was destroyed" not in str(e) and "navigat" not in str(e):
+                        raise
+                strict.wait_for_timeout(200)
+            check("under the CSP: login.js signs in and the app starts", strict.evaluate("typeof EV !== 'undefined' && EV.length > 0"))
+            # the fonts (#253): Inter loads from www/fonts/ under the real CSP (default-src 'self' covers font-src; a
+            # violation would be in csp_problems), and the page's text is in it, in light and dark. No font is preloaded
+            # (#328: on a slow connection a preload took bandwidth from the stylesheets and held up the first paint), and
+            # Inter's Latin file is the only one fetched: titles and values are in Inter too, as the serif went
+            fetched = strict.evaluate(FONTS_FETCHED_JS)
+            fonts, theme_before = {}, strict.evaluate("document.documentElement.dataset.theme || null")
+            for theme in ("light", "dark"):
+                strict.evaluate(f"document.documentElement.dataset.theme = '{theme}'")
+                fonts[theme] = strict.evaluate("""document.fonts.ready.then(() => [[...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded'),
               document.fonts.check('14px Inter'), getComputedStyle(document.body).fontFamily.split(',')[0].trim(),
               getComputedStyle(document.documentElement).colorScheme])""")
-        preload = strict.evaluate("[...document.querySelectorAll('link[rel=preload]')].map(l => new URL(l.href).pathname)")
-        check("fonts (#253, #328): Inter loads from the app itself under the CSP, nothing is preloaded, and the page's text is in Inter, in light and dark",
-              all(f == [True, True, "Inter", theme] for theme, f in fonts.items()) and preload == []
-              and fetched == ["/fonts/inter-v4.001-latin.woff2"], (fonts, preload, fetched))
-        # the swap barely moves anything (#329): each page drawn with the fonts held back is drawn in the fallbacks
-        # (base.css), and when the fonts arrive the layout shift is under 0.015 (Web Vitals call under 0.1 good). Tiles and
-        # stats, laid out at exact sizes (#338), don't change height at 1400 px or by more than a line at 375 px; cards and
-        # settings rows use the default rendering, which keeps small text crisp on Linux, and may move by a line or two.
-        # Body and activity at 320 px too, where its chart cards' headings sit beside their Chart | Table (#426); the
-        # Timeline at 1280 px too, where its kinds' chips took a row more in Inter than in the fallback (#434)
-        state = strict.context.storage_state()
-        swap_widths = {"/#health": (1400, 375, 320), "/#timeline": (1400, 1280, 375)}
-        for name, path in (("Overview", "/#overview"), ("Settings", "/settings.html"), ("Costs", "/#costs"), ("Body and activity", "/#health"), ("Timeline", "/#timeline")):
-            for width in swap_widths.get(path, (1400, 375)):
-                changed, boxes, shift, fonts_before, fonts_after = font_swap(browser, state, base + path, width)
-                drawn = (boxes > (1 if path == "/#timeline" else 3) and "Inter fallback" in fonts_before   # the Timeline's two cards at 375 px (#277) and "Inter" not in fonts_before
-                         and "Inter" in fonts_after)
-                # the Timeline's Events card at 375 px: hundreds of rows of free text, mostly below the screen, whose lines
-                # change with the font; what's on screen is the layout shift (#277)
-                worst = max((abs(b - a) for k, (a, b) in changed.items() if not (width < 640 and path == "/#timeline" and " Events (" in k)), default=0)
-                tiles = [abs(b - a) for k, (a, b) in changed.items() if k.split(" ")[0] == "tile"]
-                kinds = [k for k in changed if k.startswith("kind ")]
-                check(f"fonts (#329, #338): {name} at {width} px, drawn in the fallbacks and then the fonts, moves less than 0.015, "
-                      + ("no tile changes height" if width > 640 else "no tile by more than a line") + " and no card by more than two"
-                      + (", and no kind's chip moves or changes width (#434)" if path == "/#timeline" else ""),
-                      drawn and shift < 0.015 and (not tiles if width > 640 else max(tiles, default=0) <= 24) and worst <= 40 and not kinds,
-                      [boxes, shift, changed, fonts_before, fonts_after] if not drawn else [shift, changed])
-        # exact layout only where a width decides wrapping (#338): the tiles and stats; the page's text and its controls
-        # keep the default, which keeps small regular text crisp on Linux
-        strict.goto(base + "/#overview")
-        for _ in range(100):   # the CSP forbids wait_for_function's string; evaluate isn't
-            if strict.evaluate("document.querySelector('.tile .delta') !== null"):
-                break
-            strict.wait_for_timeout(100)
-        tr = strict.evaluate("""(() => { const r = q => { const e = document.querySelector(q); return e && getComputedStyle(e).textRendering; };
+            preload = strict.evaluate("[...document.querySelectorAll('link[rel=preload]')].map(l => new URL(l.href).pathname)")
+            check("fonts (#253, #328): Inter loads from the app itself under the CSP, nothing is preloaded, and the page's text is in Inter, in light and dark",
+                  all(f == [True, True, "Inter", theme] for theme, f in fonts.items()) and preload == []
+                  and fetched == ["/fonts/inter-v4.001-latin.woff2"], (fonts, preload, fetched))
+            # the swap barely moves anything (#329): each page drawn with the fonts held back is drawn in the fallbacks
+            # (base.css), and when the fonts arrive the layout shift is under 0.015 (Web Vitals call under 0.1 good). Tiles and
+            # stats, laid out at exact sizes (#338), don't change height at 1400 px or by more than a line at 375 px; cards and
+            # settings rows use the default rendering, which keeps small text crisp on Linux, and may move by a line or two.
+            # Body and activity at 320 px too, where its chart cards' headings sit beside their Chart | Table (#426); the
+            # Timeline at 1280 px too, where its kinds' chips took a row more in Inter than in the fallback (#434)
+            state = strict.context.storage_state()
+            swap_widths = {"/#health": (1400, 375, 320), "/#timeline": (1400, 1280, 375)}
+            for name, path in (("Overview", "/#overview"), ("Settings", "/settings.html"), ("Costs", "/#costs"), ("Body and activity", "/#health"), ("Timeline", "/#timeline")):
+                for width in swap_widths.get(path, (1400, 375)):
+                    changed, boxes, shift, fonts_before, fonts_after = font_swap(browser, state, base + path, width)
+                    drawn = (boxes > (1 if path == "/#timeline" else 3) and "Inter fallback" in fonts_before   # the Timeline's two cards at 375 px (#277) and "Inter" not in fonts_before
+                             and "Inter" in fonts_after)
+                    # the Timeline's Events card at 375 px: hundreds of rows of free text, mostly below the screen, whose lines
+                    # change with the font; what's on screen is the layout shift (#277)
+                    worst = max((abs(b - a) for k, (a, b) in changed.items() if not (width < 640 and path == "/#timeline" and " Events (" in k)), default=0)
+                    tiles = [abs(b - a) for k, (a, b) in changed.items() if k.split(" ")[0] == "tile"]
+                    kinds = [k for k in changed if k.startswith("kind ")]
+                    check(f"fonts (#329, #338): {name} at {width} px, drawn in the fallbacks and then the fonts, moves less than 0.015, "
+                          + ("no tile changes height" if width > 640 else "no tile by more than a line") + " and no card by more than two"
+                          + (", and no kind's chip moves or changes width (#434)" if path == "/#timeline" else ""),
+                          drawn and shift < 0.015 and (not tiles if width > 640 else max(tiles, default=0) <= 24) and worst <= 40 and not kinds,
+                          [boxes, shift, changed, fonts_before, fonts_after] if not drawn else [shift, changed])
+            # exact layout only where a width decides wrapping (#338): the tiles and stats; the page's text and its controls
+            # keep the default, which keeps small regular text crisp on Linux
+            strict.goto(base + "/#overview")
+            for _ in range(100):   # the CSP forbids wait_for_function's string; evaluate isn't
+                if strict.evaluate("document.querySelector('.tile .delta') !== null"):
+                    break
+                strict.wait_for_timeout(100)
+            tr = strict.evaluate("""(() => { const r = q => { const e = document.querySelector(q); return e && getComputedStyle(e).textRendering; };
             return {body: r('body'), button: r('header button, .btn'), input: r('input, select'), tile: r('.tile .delta'), card: r('.card p')}; })()""")
-        check("exact text layout only in tiles and stats (#338): the page's text and controls render as usual",
-              tr["tile"] == "geometricprecision" and all(tr[k] in ("auto", None) for k in ("body", "button", "input", "card")), tr)
-        # the colours (#254): each token is one light-dark() pair, so the system's dark (no theme chosen) and a chosen
-        # dark under a light system must give the same colours, likewise light; and the two themes differ
-        with open(os.path.join(ROOT, "www", "css", "tokens.css"), encoding="utf-8") as f:
-            names = sorted(set(re.findall(r"(--(?!font-)[\w-]+)\s*:", re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S))))
-        read_tokens = """names => Object.fromEntries(names.map(n => { const s = document.createElement('span'); s.style.color = `var(${n})`;
+            check("exact text layout only in tiles and stats (#338): the page's text and controls render as usual",
+                  tr["tile"] == "geometricprecision" and all(tr[k] in ("auto", None) for k in ("body", "button", "input", "card")), tr)
+            # the colours (#254): each token is one light-dark() pair, so the system's dark (no theme chosen) and a chosen
+            # dark under a light system must give the same colours, likewise light; and the two themes differ
+            with open(os.path.join(ROOT, "www", "css", "tokens.css"), encoding="utf-8") as f:
+                names = sorted(set(re.findall(r"(--(?!font-)[\w-]+)\s*:", re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S))))
+            read_tokens = """names => Object.fromEntries(names.map(n => { const s = document.createElement('span'); s.style.color = `var(${n})`;
           document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return [n, c]; }))"""
-        resolved = {}
-        for state, system, chosen in (("light", "light", None), ("dark", "dark", None), ("chosen light", "dark", "light"), ("chosen dark", "light", "dark")):
-            strict.emulate_media(color_scheme=system)
-            strict.evaluate("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", chosen)
-            resolved[state] = strict.evaluate(read_tokens, names)
-        strict.emulate_media(color_scheme="light")
-        differ = [n for a, b in (("light", "chosen light"), ("dark", "chosen dark")) for n in names if resolved[a][n] != resolved[b][n]]
-        check("colours (#254): every token is the same in the system's light or dark as in the chosen theme, and the themes differ",
-              not differ and len(names) > 40 and all(resolved["light"][n] != resolved["dark"][n] for n in ("--page", "--surface", "--ink", "--accent")),
-              differ[:8] or [resolved["light"]["--page"], resolved["dark"]["--page"]])
-        strict.evaluate("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_before)
-        # the Sources page (#166): its old addresses open their sections, each part drawn by its own script
-        strict.goto(base + "/import.html")
-        strict.wait_for_url(re.compile(r"/sources\.html(\?[^#]*)?#upload$"), timeout=10000)
-        strict.wait_for_selector("#importer", state="visible", timeout=10000)
-        check("under the CSP: the Sources page's scripts run, import.html opening Upload files",
-              strict.evaluate("document.querySelectorAll('#profile option').length") == 2 and strict.evaluate(
-                  "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Portals and health plans", "Phone and watch",
-                  "Upload files", "Type records in", "Paste a Health Link", "Import history"])
-        for sel in ("#srcList .src-in", "#historyList li", "#watch .w-addr", "#connList p"):
-            strict.wait_for_selector(sel, state="attached", timeout=10000)
-        check("…every section drawn, only the group's shown", strict.evaluate(
-              "['importer', 'typeIn', 'healthLink', 'mine', 'watch', 'history', 'srcOverview'].filter(id => getComputedStyle(document.getElementById(id)).display !== 'none')") == ["importer"])
-        null_cards = "[...document.querySelectorAll('main .card')].filter(c => /\\bnull\\b/.test(c.textContent)).map(c => c.id || c.className)"
-        check("no Sources card shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
-        # (#1166) the profile's settings on its own page, yours on Settings
-        strict.goto(base + "/sharing.html?profile=1#dashboard")
-        strict.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
-        check("under the CSP: settings.js runs on the profile's page, with its sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).sort().join()")
-              == "labmatches,sec-costs,sec-health,sec-milestones,sec-names,sec-overview,sec-ranges,sec-summary,sec-tabs,sec-trends")   # Visit summary (#186); Lab name matches (#1097); Costs' (#1165)
-        check("no card of the profile's page shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
-        strict.goto(base + "/settings.html")
-        strict.wait_for_selector("#sec-units .set", state="attached", timeout=10000)   # (Settings opens on Sign-in and security)
-        check("under the CSP: settings.js runs on Settings, with your own sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()")
-              == "sec-appearance,sec-dates,sec-units")
-        check("no Settings card shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
-        check("…and Settings has no Watch and scale any more (#166)", not strict.evaluate("!!document.getElementById('watch')")
-              and "Watch and scale" not in strict.evaluate("document.getElementById('setNav').textContent"))
-        strict.goto(base + "/settings.html?profile=1#watch")   # its old address: Sources → Phone and watch
-        strict.wait_for_url("**/sources.html?profile=1#phone", timeout=10000)
-        strict.wait_for_selector("#watch h2", timeout=10000)
-        check("under the CSP: the watch card shows the upload address, on Sources", strict.evaluate("document.querySelector('#watch .w-addr').textContent").endswith(":8731/ingest")
-              and strict.evaluate("document.querySelector('#srcNav a[aria-current=page]').dataset.group") == "phone")
-        # Settings → Install (#167; the Admin page before #991): Settings' sidebar in three parts, Install's each drawn by
-        # its own script
-        strict.goto(base + "/settings.html?profile=1#accounts")
-        for sel in ("#userList table", "#sec-sync .set", "#sourceList", "#dirSources ul", "#outsideBody h3", "#acctLog tbody tr", "#bkStatus .kv"):
-            strict.wait_for_selector(sel, state="attached", timeout=10000)
-        groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
-        check("under the CSP: Install's scripts run on Settings, its sidebar in two parts, You and Install (#266, #991; This person the profile's page's, #1166)", groups ==
-              ["§You", "Sign-in and security", "This device", "Display",
-               "§Install", "General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)",
-               "Outside connections", "About"], groups)   # (#1114: Lab name matches, the profile's card alone; #1153: Install in order)
-        check("…and your menu offers Settings, opening You, and no Account, Display or Admin (#991)",
-              strict.evaluate("document.getElementById('settingsLink').getAttribute('href')") == "settings.html?profile=1#you"   # (#397)
-              and not strict.evaluate("!!document.querySelector('#accountLink, #displayLink, #adminLink')"))
-        check("no Install card shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
-        # #1028: Install's start calls the scripts after it (outside.js's SgOutside, admin-sources.js's, admin-backups.js's)
-        # only once they're all there: the page's start is its last script's (settings-nav.js). With the CPU slowed four
-        # times and outside.js answered 1.5 s late, Outside connections is drawn and no script fails (Admin's start, in
-        # admin.js before it, called SgOutside once "me" was answered: "SgOutside is not defined", the cards after it not drawn)
-        import time as time1028
-        ctx1028 = browser.new_context(viewport={"width": 1400, "height": 900})
-        ctx1028.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p1028, errs1028 = ctx1028.new_page(), []
-        p1028.on("pageerror", lambda e: errs1028.append(str(e)))
-        def late1028(route):
-            got = route.fetch()
-            time1028.sleep(1.5)
-            route.fulfill(response=got)
-        p1028.route("**/js/outside.js", late1028)
-        ctx1028.new_cdp_session(p1028).send("Emulation.setCPUThrottlingRate", {"rate": 4})
-        p1028.goto(base + "/settings.html?profile=1#outside")
-        try:
-            p1028.wait_for_selector("#outsideBody h3", timeout=20000)
-            p1028.wait_for_selector("#userList table, #bkStatus .kv", state="attached", timeout=20000)
-            drawn1028 = p1028.evaluate("[...document.querySelectorAll('#outsideBody h3')].length > 0 && !!document.querySelector('#userList table') && !!document.querySelector('#bkStatus .kv')")
-        except Exception as e:
-            drawn1028 = stopped(e)
-        ctx1028.close()
-        check("Install's start waits for the scripts it calls (#1028): with the CPU slowed and outside.js late, Outside connections, Accounts and "
-              "Backups are drawn, and no script fails", drawn1028 is True and not errs1028, [drawn1028, errs1028])
-        # #1048: with no public address, Connected-source apps says to set one in General → Host (where it's set since
-        # #1000, at once: not .env and a restart), a link there; at 320 px with 200% text its example address breaks
-        env1048 = public_origins([])   # (#1158: as saved in the app)
-        ctx1048 = browser.new_context(viewport={"width": 320, "height": 760}, bypass_csp=True)
-        ctx1048.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p1048, got1048 = ctx1048.new_page(), {}
-        try:
-            p1048.goto(base + "/settings.html?profile=1#admin")
-            p1048.wait_for_selector("#addrWarn li", timeout=20000)
-            got1048["says"] = p1048.inner_text("#addrWarn")
-            p1048.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", BIG_TEXT_CSS)
-            p1048.wait_for_timeout(300)
-            got1048["past"] = p1048.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
-            p1048.click("#addrWarn a")
-            p1048.wait_for_function("() => location.hash === '#gen-host' && document.getElementById('gen-host')?.checkVisibility()", timeout=10000)
-        except Exception as e:
-            got1048["stopped"] = stopped(e)
-        finally:
-            public_origins(env1048)
-            ctx1048.close()
-        check("Connected-source apps with no public address (#1048): says to set it in Settings → Install → General → Host, a link there, not .env "
-              "and a restart; at 320 px with 200% text the page no wider than the screen", "stopped" not in got1048
-              and "in Settings → Install → General → Host:" in got1048["says"] and not re.search(r"\.env|restart|PUBLIC_ORIGINS", got1048["says"])
-              and got1048["past"] <= 0, got1048)
-        # General → Host (#1000): the public addresses, editable where the environment doesn't set them (here it does:
-        # taken out for this check, read at each use). The bar's Save says what the change does first, with the counts
-        # the server gives (source apps to register again, phones with a secret), then asks for it typed; saved, the
-        # server uses it at once, and the bar's gone
-        from server import config as config1000
-        env1000 = public_origins([])   # (#1158: as saved in the app)
-        ctx1000 = browser.new_context(viewport={"width": 1400, "height": 900})
-        ctx1000.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p1000, errs1000, got1000, eff1000 = ctx1000.new_page(), [], {}, {}
-        p1000.on("pageerror", lambda e: errs1000.append(str(e)))
-        try:
-            p1000.goto(base + "/settings.html?profile=1#general")
-            p1000.wait_for_selector("#hostOrigins:not([readonly])", timeout=20000)
-            got1000["rows"] = p1000.evaluate("[...document.querySelectorAll('#gen-host .set-row-lbl h3')].map(h => h.firstChild.textContent)")
-            p1000.click("#gen-host button[aria-label='About Public addresses']")   # (#1086: which names it answers at, and how to add one)
-            got1000["about"] = p1000.locator("#gen-host .about-words[aria-label='About Public addresses']").inner_text(timeout=5000)
-            p1000.keyboard.press("Escape")
-            p1000.fill("#hostOrigins", "https://records.example.test\n" + base)
-            with p1000.expect_response("**/api/settings/install/host.publicOrigins/effects") as r1000:
-                p1000.click("#setBar button:has-text('Save')")
-            eff1000 = r1000.value.json()
-            p1000.wait_for_selector("#gen-host .dz-body:not([hidden])", timeout=10000)
-            got1000["says"] = p1000.inner_text("#gen-host .dz-says")
-            got1000["typing"] = p1000.evaluate("document.activeElement.closest('.dz-name')?.textContent")
-            p1000.keyboard.type("change addresses")
-            p1000.keyboard.press("Enter")
-            p1000.locator("#gen-host .set-msg", has_text="Saved the public addresses.").wait_for(timeout=10000)
-            got1000["after"] = [config1000.setting("PUBLIC_ORIGINS"), p1000.evaluate("document.getElementById('gen-host').hasAttribute('data-dirty')"),
-                                p1000.evaluate("document.getElementById('setBar').hidden")]
-            back1000 = p1000.request.put(base + "/api/settings/install/host.publicOrigins", headers={"X-Sanguity": "1", "Origin": base},
-                                         data={"value": [base], "confirm": "change addresses"})
-            got1000["back"] = back1000.status
-        except Exception as e:
-            got1000["stopped"] = stopped(e)
-        finally:
-            public_origins(env1000)
-            ctx1000.close()
-        apps1000, phones1000 = eff1000.get("apps", 0), eff1000.get("phones", 0)
-        check("General → Host (#1000): the public addresses' change says what it does, with the server's counts, asks for it typed, "
-              "then applies at once", "stopped" not in got1000 and not errs1000
-              and got1000["rows"] == ["Public addresses", "Change the public addresses", "Passkey names", "This page's request",
-                                      "Published web port"]   # (#1119: the server's own setup is About's)
-              and "becomes https://records.example.test" in got1000["says"]
-              and (f"{apps1000} connected-source app" in got1000["says"]) == (apps1000 > 0)
-              and (f"The phones of {phones1000} profile" in got1000["says"]) == (phones1000 > 0)
-              and got1000["typing"] == "Type change addresses to confirm"
-              and got1000["after"] == [("https://records.example.test", base), False, True] and got1000["back"] == 200, [got1000, apps1000, phones1000])
-        check("…its ⓘ says which names are answered once one is set, that a split-DNS or Tailscale name must be listed, and how (#1086)",
-              all(w in got1000.get("about", "") for w in (".home.arpa or .internal", "nas.example.com", "ts.net", "add its address here")), got1000.get("about"))
-        # #1049: Host and another of General's parts changed together, the bar's Save: Host's typed confirmation opens with
-        # focus in it, and keeps it, its words in the bar; the other's saved after it, said too (Security's save had taken
-        # focus to its heading and the bar's words with it; Security is Accounts and sign-in's since #1119, and Backups and
-        # logging's days of activity kept, after it, Logs and activity's since #1153: so Uploads and Health Links' first
-        # number, a setting that needs a restart, #1173: saved without asking to restart while Host's confirmation has
-        # focus, said after it). Discarded and put back after
-        env1049 = public_origins([])   # (#1158: as saved in the app)
-        ctx1049 = browser.new_context(viewport={"width": 1400, "height": 900})
-        ctx1049.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p1049, errs1049, got1049 = ctx1049.new_page(), [], {}
-        p1049.on("pageerror", lambda e: errs1049.append(str(e)))
-        try:
-            p1049.goto(base + "/settings.html?profile=1#general")
-            p1049.wait_for_selector("#hostOrigins:not([readonly])", timeout=20000)
-            p1049.wait_for_selector("#gen-uploads .rs-box input[type=number]", timeout=20000)
-            rs1049 = p1049.evaluate("(i => [i.id, i.closest('[data-name]').dataset.name, i.value, i.max])(document.querySelector('#gen-uploads .rs-box input[type=number]'))")
-            p1049.fill("#hostOrigins", "https://records.example.test\n" + base)
-            p1049.fill("#" + rs1049[0], str(int(rs1049[2]) + (1 if int(rs1049[2]) < int(rs1049[3]) else -1)))   # (asked nothing)
-            p1049.focus("#setBar button:has-text('Save')")
-            p1049.keyboard.press("Enter")
-            p1049.locator("#setBar .msg", has_text="Saved “").wait_for(timeout=10000)
-            p1049.wait_for_timeout(300)
-            got1049 = p1049.evaluate("""() => ({typing: document.activeElement.closest('#gen-host .dz-body') ? document.activeElement.closest('.dz-body').querySelector('.dz-name')?.textContent : document.activeElement.id || document.activeElement.tagName,
+            resolved = {}
+            for state, system, chosen in (("light", "light", None), ("dark", "dark", None), ("chosen light", "dark", "light"), ("chosen dark", "light", "dark")):
+                strict.emulate_media(color_scheme=system)
+                strict.evaluate("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", chosen)
+                resolved[state] = strict.evaluate(read_tokens, names)
+            strict.emulate_media(color_scheme="light")
+            differ = [n for a, b in (("light", "chosen light"), ("dark", "chosen dark")) for n in names if resolved[a][n] != resolved[b][n]]
+            check("colours (#254): every token is the same in the system's light or dark as in the chosen theme, and the themes differ",
+                  not differ and len(names) > 40 and all(resolved["light"][n] != resolved["dark"][n] for n in ("--page", "--surface", "--ink", "--accent")),
+                  differ[:8] or [resolved["light"]["--page"], resolved["dark"]["--page"]])
+            strict.evaluate("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_before)
+            # the Sources page (#166): its old addresses open their sections, each part drawn by its own script
+            strict.goto(base + "/import.html")
+            strict.wait_for_url(re.compile(r"/sources\.html(\?[^#]*)?#upload$"), timeout=10000)
+            strict.wait_for_selector("#importer", state="visible", timeout=10000)
+            check("under the CSP: the Sources page's scripts run, import.html opening Upload files",
+                  strict.evaluate("document.querySelectorAll('#profile option').length") == 2 and strict.evaluate(
+                      "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Portals and health plans", "Phone and watch",
+                      "Upload files", "Type records in", "Paste a Health Link", "Import history"])
+            for sel in ("#srcList .src-in", "#historyList li", "#watch .w-addr", "#connList p"):
+                strict.wait_for_selector(sel, state="attached", timeout=10000)
+            check("…every section drawn, only the group's shown", strict.evaluate(
+                  "['importer', 'typeIn', 'healthLink', 'mine', 'watch', 'history', 'srcOverview'].filter(id => getComputedStyle(document.getElementById(id)).display !== 'none')") == ["importer"])
+            null_cards = "[...document.querySelectorAll('main .card')].filter(c => /\\bnull\\b/.test(c.textContent)).map(c => c.id || c.className)"
+            check("no Sources card shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
+            # (#1166) the profile's settings on its own page, yours on Settings
+            strict.goto(base + "/sharing.html?profile=1#dashboard")
+            strict.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
+            check("under the CSP: settings.js runs on the profile's page, with its sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).sort().join()")
+                  == "labmatches,sec-costs,sec-health,sec-milestones,sec-names,sec-overview,sec-ranges,sec-summary,sec-tabs,sec-trends")   # Visit summary (#186); Lab name matches (#1097); Costs' (#1165)
+            check("no card of the profile's page shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
+            strict.goto(base + "/settings.html")
+            strict.wait_for_selector("#sec-units .set", state="attached", timeout=10000)   # (Settings opens on Sign-in and security)
+            check("under the CSP: settings.js runs on Settings, with your own sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()")
+                  == "sec-appearance,sec-dates,sec-units")
+            check("no Settings card shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
+            check("…and Settings has no Watch and scale any more (#166)", not strict.evaluate("!!document.getElementById('watch')")
+                  and "Watch and scale" not in strict.evaluate("document.getElementById('setNav').textContent"))
+            strict.goto(base + "/settings.html?profile=1#watch")   # its old address: Sources → Phone and watch
+            strict.wait_for_url("**/sources.html?profile=1#phone", timeout=10000)
+            strict.wait_for_selector("#watch h2", timeout=10000)
+            check("under the CSP: the watch card shows the upload address, on Sources", strict.evaluate("document.querySelector('#watch .w-addr').textContent").endswith(":8731/ingest")
+                  and strict.evaluate("document.querySelector('#srcNav a[aria-current=page]').dataset.group") == "phone")
+            # Settings → Install (#167; the Admin page before #991): Settings' sidebar in three parts, Install's each drawn by
+            # its own script
+            strict.goto(base + "/settings.html?profile=1#accounts")
+            for sel in ("#userList table", "#sec-sync .set", "#sourceList", "#dirSources ul", "#outsideBody h3", "#acctLog tbody tr", "#bkStatus .kv"):
+                strict.wait_for_selector(sel, state="attached", timeout=10000)
+            groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
+            check("under the CSP: Install's scripts run on Settings, its sidebar in two parts, You and Install (#266, #991; This person the profile's page's, #1166)", groups ==
+                  ["§You", "Sign-in and security", "This device", "Display",
+                   "§Install", "General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)",
+                   "Outside connections", "About"], groups)   # (#1114: Lab name matches, the profile's card alone; #1153: Install in order)
+            check("…and your menu offers Settings, opening You, and no Account, Display or Admin (#991)",
+                  strict.evaluate("document.getElementById('settingsLink').getAttribute('href')") == "settings.html?profile=1#you"   # (#397)
+                  and not strict.evaluate("!!document.querySelector('#accountLink, #displayLink, #adminLink')"))
+            check("no Install card shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
+            # #1028: Install's start calls the scripts after it (outside.js's SgOutside, admin-sources.js's, admin-backups.js's)
+            # only once they're all there: the page's start is its last script's (settings-nav.js). With the CPU slowed four
+            # times and outside.js answered 1.5 s late, Outside connections is drawn and no script fails (Admin's start, in
+            # admin.js before it, called SgOutside once "me" was answered: "SgOutside is not defined", the cards after it not drawn)
+            import time as time1028
+            ctx1028 = browser.new_context(viewport={"width": 1400, "height": 900})
+            ctx1028.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p1028, errs1028 = ctx1028.new_page(), []
+            p1028.on("pageerror", lambda e: errs1028.append(str(e)))
+            def late1028(route):
+                got = route.fetch()
+                time1028.sleep(1.5)
+                route.fulfill(response=got)
+            p1028.route("**/js/outside.js", late1028)
+            ctx1028.new_cdp_session(p1028).send("Emulation.setCPUThrottlingRate", {"rate": 4})
+            p1028.goto(base + "/settings.html?profile=1#outside")
+            try:
+                p1028.wait_for_selector("#outsideBody h3", timeout=20000)
+                p1028.wait_for_selector("#userList table, #bkStatus .kv", state="attached", timeout=20000)
+                drawn1028 = p1028.evaluate("[...document.querySelectorAll('#outsideBody h3')].length > 0 && !!document.querySelector('#userList table') && !!document.querySelector('#bkStatus .kv')")
+            except Exception as e:
+                drawn1028 = stopped(e)
+            ctx1028.close()
+            check("Install's start waits for the scripts it calls (#1028): with the CPU slowed and outside.js late, Outside connections, Accounts and "
+                  "Backups are drawn, and no script fails", drawn1028 is True and not errs1028, [drawn1028, errs1028])
+            # #1048: with no public address, Connected-source apps says to set one in General → Host (where it's set since
+            # #1000, at once: not .env and a restart), a link there; at 320 px with 200% text its example address breaks
+            env1048 = public_origins([])   # (#1158: as saved in the app)
+            ctx1048 = browser.new_context(viewport={"width": 320, "height": 760}, bypass_csp=True)
+            ctx1048.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p1048, got1048 = ctx1048.new_page(), {}
+            try:
+                p1048.goto(base + "/settings.html?profile=1#admin")
+                p1048.wait_for_selector("#addrWarn li", timeout=20000)
+                got1048["says"] = p1048.inner_text("#addrWarn")
+                p1048.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", BIG_TEXT_CSS)
+                p1048.wait_for_timeout(300)
+                got1048["past"] = p1048.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                p1048.click("#addrWarn a")
+                p1048.wait_for_function("() => location.hash === '#gen-host' && document.getElementById('gen-host')?.checkVisibility()", timeout=10000)
+            except Exception as e:
+                got1048["stopped"] = stopped(e)
+            finally:
+                public_origins(env1048)
+                ctx1048.close()
+            check("Connected-source apps with no public address (#1048): says to set it in Settings → Install → General → Host, a link there, not .env "
+                  "and a restart; at 320 px with 200% text the page no wider than the screen", "stopped" not in got1048
+                  and "in Settings → Install → General → Host:" in got1048["says"] and not re.search(r"\.env|restart|PUBLIC_ORIGINS", got1048["says"])
+                  and got1048["past"] <= 0, got1048)
+            # General → Host (#1000): the public addresses, editable where the environment doesn't set them (here it does:
+            # taken out for this check, read at each use). The bar's Save says what the change does first, with the counts
+            # the server gives (source apps to register again, phones with a secret), then asks for it typed; saved, the
+            # server uses it at once, and the bar's gone
+            from server import config as config1000
+            env1000 = public_origins([])   # (#1158: as saved in the app)
+            ctx1000 = browser.new_context(viewport={"width": 1400, "height": 900})
+            ctx1000.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p1000, errs1000, got1000, eff1000 = ctx1000.new_page(), [], {}, {}
+            p1000.on("pageerror", lambda e: errs1000.append(str(e)))
+            try:
+                p1000.goto(base + "/settings.html?profile=1#general")
+                p1000.wait_for_selector("#hostOrigins:not([readonly])", timeout=20000)
+                got1000["rows"] = p1000.evaluate("[...document.querySelectorAll('#gen-host .set-row-lbl h3')].map(h => h.firstChild.textContent)")
+                p1000.click("#gen-host button[aria-label='About Public addresses']")   # (#1086: which names it answers at, and how to add one)
+                got1000["about"] = p1000.locator("#gen-host .about-words[aria-label='About Public addresses']").inner_text(timeout=5000)
+                p1000.keyboard.press("Escape")
+                p1000.fill("#hostOrigins", "https://records.example.test\n" + base)
+                with p1000.expect_response("**/api/settings/install/host.publicOrigins/effects") as r1000:
+                    p1000.click("#setBar button:has-text('Save')")
+                eff1000 = r1000.value.json()
+                p1000.wait_for_selector("#gen-host .dz-body:not([hidden])", timeout=10000)
+                got1000["says"] = p1000.inner_text("#gen-host .dz-says")
+                got1000["typing"] = p1000.evaluate("document.activeElement.closest('.dz-name')?.textContent")
+                p1000.keyboard.type("change addresses")
+                p1000.keyboard.press("Enter")
+                p1000.locator("#gen-host .set-msg", has_text="Saved the public addresses.").wait_for(timeout=10000)
+                got1000["after"] = [config1000.setting("PUBLIC_ORIGINS"), p1000.evaluate("document.getElementById('gen-host').hasAttribute('data-dirty')"),
+                                    p1000.evaluate("document.getElementById('setBar').hidden")]
+                back1000 = p1000.request.put(base + "/api/settings/install/host.publicOrigins", headers={"X-Sanguity": "1", "Origin": base},
+                                             data={"value": [base], "confirm": "change addresses"})
+                got1000["back"] = back1000.status
+            except Exception as e:
+                got1000["stopped"] = stopped(e)
+            finally:
+                public_origins(env1000)
+                ctx1000.close()
+            apps1000, phones1000 = eff1000.get("apps", 0), eff1000.get("phones", 0)
+            check("General → Host (#1000): the public addresses' change says what it does, with the server's counts, asks for it typed, "
+                  "then applies at once", "stopped" not in got1000 and not errs1000
+                  and got1000["rows"] == ["Public addresses", "Change the public addresses", "Passkey names", "This page's request",
+                                          "Published web port"]   # (#1119: the server's own setup is About's)
+                  and "becomes https://records.example.test" in got1000["says"]
+                  and (f"{apps1000} connected-source app" in got1000["says"]) == (apps1000 > 0)
+                  and (f"The phones of {phones1000} profile" in got1000["says"]) == (phones1000 > 0)
+                  and got1000["typing"] == "Type change addresses to confirm"
+                  and got1000["after"] == [("https://records.example.test", base), False, True] and got1000["back"] == 200, [got1000, apps1000, phones1000])
+            check("…its ⓘ says which names are answered once one is set, that a split-DNS or Tailscale name must be listed, and how (#1086)",
+                  all(w in got1000.get("about", "") for w in (".home.arpa or .internal", "nas.example.com", "ts.net", "add its address here")), got1000.get("about"))
+            # #1049: Host and another of General's parts changed together, the bar's Save: Host's typed confirmation opens with
+            # focus in it, and keeps it, its words in the bar; the other's saved after it, said too (Security's save had taken
+            # focus to its heading and the bar's words with it; Security is Accounts and sign-in's since #1119, and Backups and
+            # logging's days of activity kept, after it, Logs and activity's since #1153: so Uploads and Health Links' first
+            # number, a setting that needs a restart, #1173: saved without asking to restart while Host's confirmation has
+            # focus, said after it). Discarded and put back after
+            env1049 = public_origins([])   # (#1158: as saved in the app)
+            ctx1049 = browser.new_context(viewport={"width": 1400, "height": 900})
+            ctx1049.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p1049, errs1049, got1049 = ctx1049.new_page(), [], {}
+            p1049.on("pageerror", lambda e: errs1049.append(str(e)))
+            try:
+                p1049.goto(base + "/settings.html?profile=1#general")
+                p1049.wait_for_selector("#hostOrigins:not([readonly])", timeout=20000)
+                p1049.wait_for_selector("#gen-uploads .rs-box input[type=number]", timeout=20000)
+                rs1049 = p1049.evaluate("(i => [i.id, i.closest('[data-name]').dataset.name, i.value, i.max])(document.querySelector('#gen-uploads .rs-box input[type=number]'))")
+                p1049.fill("#hostOrigins", "https://records.example.test\n" + base)
+                p1049.fill("#" + rs1049[0], str(int(rs1049[2]) + (1 if int(rs1049[2]) < int(rs1049[3]) else -1)))   # (asked nothing)
+                p1049.focus("#setBar button:has-text('Save')")
+                p1049.keyboard.press("Enter")
+                p1049.locator("#setBar .msg", has_text="Saved “").wait_for(timeout=10000)
+                p1049.wait_for_timeout(300)
+                got1049 = p1049.evaluate("""() => ({typing: document.activeElement.closest('#gen-host .dz-body') ? document.activeElement.closest('.dz-body').querySelector('.dz-name')?.textContent : document.activeElement.id || document.activeElement.tagName,
               bar: document.querySelector('#setBar .msg').textContent, sec: document.querySelector('#setBar .msg').textContent.split('Public addresses. ')[1] || '',
               asked: !!document.querySelector('dialog.sg-ask[open]'),
               toasts: [...document.querySelectorAll('#sgToasts')].map(t => t.textContent).join(' ')})""")
-            p1049.request.put(base + "/api/settings/install/restart/values", headers={"X-Sanguity": "1", "Origin": base},
-                              data={"values": {rs1049[1]: int(rs1049[2])}})
-            got1049["back"] = p1049.request.get(base + "/api/settings/install/restart").json()["restart_needed"]
-        except Exception as e:
-            got1049["stopped"] = stopped(e)
-        finally:
-            public_origins(env1049)
-            ctx1049.close()
-        check("General → Host and a setting that needs a restart saved together (#1049; Security's before #1119, Backups and logging's "
-              "before #1153, Needs a restart's before #1173): focus stays in Host's typed confirmation, the bar's words name it, and the "
-              "other's saved is said after them, Restart now not asked meanwhile", "stopped" not in got1049 and not errs1049
-              and got1049["typing"] == "Type change addresses to confirm" and got1049["bar"].startswith("Not saved yet: confirm the change under Public addresses.")
-              and got1049["sec"].startswith("Saved") and not got1049["asked"] and "applies after a restart" in got1049["toasts"] and got1049["back"] is False, [got1049, errs1049])
-        # General → Phone receiver (#1003): the upload address saved from the bar (asked first when phones with a secret
-        # need it), used by the server at once; the receiver's own settings read-only, each naming its variable
-        ctx1003 = browser.new_context(viewport={"width": 1400, "height": 900})
-        ctx1003.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p1003, errs1003, got1003 = ctx1003.new_page(), [], {}
-        p1003.on("pageerror", lambda e: errs1003.append(str(e)))
-        try:
-            p1003.goto(base + "/settings.html?profile=1#general")
-            p1003.wait_for_selector("#phoneUrl:not([readonly])", timeout=20000)
-            got1003["rows"] = p1003.evaluate("""[...document.querySelectorAll('#gen-phone > .set-row > .set-row-lbl')].slice(1)   // (#1119: the value, then Set by: under it)
+                p1049.request.put(base + "/api/settings/install/restart/values", headers={"X-Sanguity": "1", "Origin": base},
+                                  data={"values": {rs1049[1]: int(rs1049[2])}})
+                got1049["back"] = p1049.request.get(base + "/api/settings/install/restart").json()["restart_needed"]
+            except Exception as e:
+                got1049["stopped"] = stopped(e)
+            finally:
+                public_origins(env1049)
+                ctx1049.close()
+            check("General → Host and a setting that needs a restart saved together (#1049; Security's before #1119, Backups and logging's "
+                  "before #1153, Needs a restart's before #1173): focus stays in Host's typed confirmation, the bar's words name it, and the "
+                  "other's saved is said after them, Restart now not asked meanwhile", "stopped" not in got1049 and not errs1049
+                  and got1049["typing"] == "Type change addresses to confirm" and got1049["bar"].startswith("Not saved yet: confirm the change under Public addresses.")
+                  and got1049["sec"].startswith("Saved") and not got1049["asked"] and "applies after a restart" in got1049["toasts"] and got1049["back"] is False, [got1049, errs1049])
+            # General → Phone receiver (#1003): the upload address saved from the bar (asked first when phones with a secret
+            # need it), used by the server at once; the receiver's own settings read-only, each naming its variable
+            ctx1003 = browser.new_context(viewport={"width": 1400, "height": 900})
+            ctx1003.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p1003, errs1003, got1003 = ctx1003.new_page(), [], {}
+            p1003.on("pageerror", lambda e: errs1003.append(str(e)))
+            try:
+                p1003.goto(base + "/settings.html?profile=1#general")
+                p1003.wait_for_selector("#phoneUrl:not([readonly])", timeout=20000)
+                got1003["rows"] = p1003.evaluate("""[...document.querySelectorAll('#gen-phone > .set-row > .set-row-lbl')].slice(1)   // (#1119: the value, then Set by: under it)
                 .map(l => [l.querySelector('h3').firstChild.textContent, (l.nextElementSibling.querySelector('.hint')?.textContent.match(/^Set by: .*?\\b([A-Z]+(?:_[A-Z]+)+|TZ)\\b/) || ['', ''])[1],
                   l.nextElementSibling.firstChild.textContent, !!l.nextElementSibling.querySelector('.hint a[href="#rs-restore-keep-days"]')])""")
-            p1003.wait_for_selector("#gen-phone .rs-box #rs-slot-grace-days", timeout=20000)
-            got1003["own"] = p1003.evaluate("['rs-tz', 'rs-slot-grace-days'].map(id => document.querySelector('#gen-phone .rs-box #' + id)?.value)")   # (#1173)
-            p1003.fill("#phoneUrl", "https://phones.example.test/ingest")
-            p1003.click("#setBar button:has-text('Save')")
-            asked = p1003.locator("dialog.sg-ask button.danger, dialog.sg-ask button.primary")
-            p1003.locator("#gen-phone .set-msg", has_text="Saved the upload address.").or_(asked).first.wait_for(timeout=10000)
-            if asked.count():
-                got1003["asked"] = p1003.inner_text("dialog.sg-ask")
-                asked.click()
-            p1003.locator("#gen-phone .set-msg", has_text="Saved the upload address.").wait_for(timeout=10000)
-            got1003["after"] = [config1000.setting("WATCH_UPLOAD_URL"), p1003.evaluate("document.getElementById('gen-phone').hasAttribute('data-dirty')")]
-            got1003["back"] = p1003.request.put(base + "/api/settings/install/phone.uploadUrl", headers={"X-Sanguity": "1"}, data={"value": ""}).status
-        except Exception as e:
-            got1003["stopped"] = stopped(e)
-        finally:
-            ctx1003.close()
-        check("General → Phone receiver (#1003): the upload address saved from the bar applies at once, asked first when phones need it; "
-              "the receiver's settings read-only, each naming its variable, the time zone and unclaimed data's days as the receiver has them "
-              "(#998: the app is given them too)", "stopped" not in got1003 and not errs1003
-              and [r[:2] for r in got1003["rows"]] == [["Receiver's published port", "RECEIVER_PORT"], ["What a restore replaced", "RESTORE_KEEP_DAYS"]]
-              # (#1173) its time zone and unclaimed data's days rows of its own, as the receiver has them; what a restore replaced, Backups'
-              and got1003["own"] == [os.environ.get("TZ") or "UTC", str(os.environ.get('SLOT_GRACE_DAYS') or 7)]
-              and [r[3] for r in got1003["rows"]] == [False, True]
-              and ("asked" not in got1003 or "phones.example.test" in got1003["asked"])
-              and got1003["after"] == ["https://phones.example.test/ingest", False] and got1003["back"] == 200, got1003)
-        # (#1121, #1173) a setting that needs a restart, in its own section (Needs a restart's before, whose old address
-        # opens General): saved from the bar it waits for a restart (the server's value unchanged), one past its bound is
-        # refused and stays as typed, one the environment sets a plain field at the page's value; saved, "Saved. One file
-        # applies after a restart. Restart now?" with Later, focus then back on its field; Install's bar says what waits
-        # (a polite live region, on every Install group, not on You's) with Restart now, which asks, stops the app (here:
-        # recorded, the start-up path run in-process as Docker's restart would), and once it answers the bar's gone
-        from server import server_settings as ss1121
-        ctx1121 = browser.new_context(viewport={"width": 1400, "height": 900})
-        ctx1121.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p1121, errs1121, got1121, stops1121 = ctx1121.new_page(), [], {}, []
-        p1121.on("pageerror", lambda e: errs1121.append(str(e)))
-        was1121, os.environ["SHL_TIMEOUT"] = os.environ.get("SHL_TIMEOUT"), "25"
-        stop1121, ss1121.stop_soon = ss1121.stop_soon, lambda *a, **k: (stops1121.append(1), ss1121.start(say=lambda m: None))
-        try:
-            p1121.goto(base + "/settings.html?profile=1#gen-restart")
-            p1121.wait_for_selector("#rs-upload-max-file-mb", timeout=20000)
-            got1121["place"] = p1121.evaluate("""[document.querySelector('main.sets').dataset.group, document.getElementById('rs-upload-max-file-mb').closest('section').id,
+                p1003.wait_for_selector("#gen-phone .rs-box #rs-slot-grace-days", timeout=20000)
+                got1003["own"] = p1003.evaluate("['rs-tz', 'rs-slot-grace-days'].map(id => document.querySelector('#gen-phone .rs-box #' + id)?.value)")   # (#1173)
+                p1003.fill("#phoneUrl", "https://phones.example.test/ingest")
+                p1003.click("#setBar button:has-text('Save')")
+                asked = p1003.locator("dialog.sg-ask button.danger, dialog.sg-ask button.primary")
+                p1003.locator("#gen-phone .set-msg", has_text="Saved the upload address.").or_(asked).first.wait_for(timeout=10000)
+                if asked.count():
+                    got1003["asked"] = p1003.inner_text("dialog.sg-ask")
+                    asked.click()
+                p1003.locator("#gen-phone .set-msg", has_text="Saved the upload address.").wait_for(timeout=10000)
+                got1003["after"] = [config1000.setting("WATCH_UPLOAD_URL"), p1003.evaluate("document.getElementById('gen-phone').hasAttribute('data-dirty')")]
+                got1003["back"] = p1003.request.put(base + "/api/settings/install/phone.uploadUrl", headers={"X-Sanguity": "1"}, data={"value": ""}).status
+            except Exception as e:
+                got1003["stopped"] = stopped(e)
+            finally:
+                ctx1003.close()
+            check("General → Phone receiver (#1003): the upload address saved from the bar applies at once, asked first when phones need it; "
+                  "the receiver's settings read-only, each naming its variable, the time zone and unclaimed data's days as the receiver has them "
+                  "(#998: the app is given them too)", "stopped" not in got1003 and not errs1003
+                  and [r[:2] for r in got1003["rows"]] == [["Receiver's published port", "RECEIVER_PORT"], ["What a restore replaced", "RESTORE_KEEP_DAYS"]]
+                  # (#1173) its time zone and unclaimed data's days rows of its own, as the receiver has them; what a restore replaced, Backups'
+                  and got1003["own"] == [os.environ.get("TZ") or "UTC", str(os.environ.get('SLOT_GRACE_DAYS') or 7)]
+                  and [r[3] for r in got1003["rows"]] == [False, True]
+                  and ("asked" not in got1003 or "phones.example.test" in got1003["asked"])
+                  and got1003["after"] == ["https://phones.example.test/ingest", False] and got1003["back"] == 200, got1003)
+            # (#1121, #1173) a setting that needs a restart, in its own section (Needs a restart's before, whose old address
+            # opens General): saved from the bar it waits for a restart (the server's value unchanged), one past its bound is
+            # refused and stays as typed, one the environment sets a plain field at the page's value; saved, "Saved. One file
+            # applies after a restart. Restart now?" with Later, focus then back on its field; Install's bar says what waits
+            # (a polite live region, on every Install group, not on You's) with Restart now, which asks, stops the app (here:
+            # recorded, the start-up path run in-process as Docker's restart would), and once it answers the bar's gone
+            from server import server_settings as ss1121
+            ctx1121 = browser.new_context(viewport={"width": 1400, "height": 900})
+            ctx1121.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p1121, errs1121, got1121, stops1121 = ctx1121.new_page(), [], {}, []
+            p1121.on("pageerror", lambda e: errs1121.append(str(e)))
+            was1121, os.environ["SHL_TIMEOUT"] = os.environ.get("SHL_TIMEOUT"), "25"
+            stop1121, ss1121.stop_soon = ss1121.stop_soon, lambda *a, **k: (stops1121.append(1), ss1121.start(say=lambda m: None))
+            try:
+                p1121.goto(base + "/settings.html?profile=1#gen-restart")
+                p1121.wait_for_selector("#rs-upload-max-file-mb", timeout=20000)
+                got1121["place"] = p1121.evaluate("""[document.querySelector('main.sets').dataset.group, document.getElementById('rs-upload-max-file-mb').closest('section').id,
                 document.querySelector('[data-name=UPLOAD_MAX_FILE_MB] label .rs-tag')?.textContent, !!document.getElementById('gen-restart'),
                 document.getElementById('restartBar').getAttribute('aria-live'), document.getElementById('restartBar').textContent]""")
-            got1121["env"] = p1121.evaluate("""(r => [!!r.querySelector('.tag.env'), r.querySelector('input')?.value, r.querySelector('input')?.disabled])(
+                got1121["env"] = p1121.evaluate("""(r => [!!r.querySelector('.tag.env'), r.querySelector('input')?.value, r.querySelector('input')?.disabled])(
                 document.querySelector('#gen-uploads [data-name=SHL_TIMEOUT]'))""")   # (#1158: the environment's 25 changes nothing)
-            p1121.fill("#rs-upload-max-file-mb", "99999")
-            p1121.click("#setBar button:has-text('Save')")
-            p1121.locator("#setBar .msg", has_text="Not saved").wait_for(timeout=10000)
-            got1121["refused"] = [p1121.inner_text("#setBar .msg"), p1121.input_value("#rs-upload-max-file-mb")]
-            p1121.fill("#rs-upload-max-file-mb", "2048")
-            got1121["dirty"] = p1121.evaluate("document.getElementById('gen-uploads').getAttribute('data-dirty')")
-            p1121.click("#setBar button:has-text('Save')")
-            p1121.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
-            got1121["asked"] = p1121.evaluate("""(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent,
+                p1121.fill("#rs-upload-max-file-mb", "99999")
+                p1121.click("#setBar button:has-text('Save')")
+                p1121.locator("#setBar .msg", has_text="Not saved").wait_for(timeout=10000)
+                got1121["refused"] = [p1121.inner_text("#setBar .msg"), p1121.input_value("#rs-upload-max-file-mb")]
+                p1121.fill("#rs-upload-max-file-mb", "2048")
+                got1121["dirty"] = p1121.evaluate("document.getElementById('gen-uploads').getAttribute('data-dirty')")
+                p1121.click("#setBar button:has-text('Save')")
+                p1121.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+                got1121["asked"] = p1121.evaluate("""(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent,
                 [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent), document.activeElement.textContent])(document.querySelector('dialog.sg-ask[open]'))""")
-            p1121.keyboard.press("Shift+Tab")
-            p1121.keyboard.press("Enter")   # Later
-            p1121.wait_for_selector("dialog.sg-ask", state="detached", timeout=5000)
-            p1121.wait_for_selector("#rsRestart", timeout=10000)
-            got1121["saved"] = [config1000.setting("UPLOAD_MAX_FILE_MB"), p1121.evaluate("document.activeElement.id"),
-                                p1121.evaluate("document.getElementById('gen-uploads').hasAttribute('data-dirty')"),
-                                p1121.inner_text("#restartBar"), p1121.evaluate("document.querySelector('#restartBar a')?.getAttribute('href')"),
-                                p1121.evaluate("document.querySelector('#gen-uploads [data-name=UPLOAD_MAX_FILE_MB] .hint').textContent")]
-            for w in (412, 1400) if os.environ.get("SANGUITY_SHOTS") else ():
-                p1121.set_viewport_size({"width": w, "height": 900})
-                p1121.evaluate("scrollTo(0, 0)")
-                p1121.screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"1173-restart-bar-{w}.png"))
-            p1121.set_viewport_size({"width": 1400, "height": 900})
-            shown1121 = "document.getElementById('restartBar').checkVisibility()"
-            got1121["groups"] = {}
-            for grp in ("backups", "display", "general"):   # (the same over every Install group; not over You's)
-                p1121.click(f"#setNav a[data-group={grp}]")
-                p1121.wait_for_timeout(200)
-                got1121["groups"][grp] = p1121.evaluate(shown1121)
-            p1121.focus("#rsRestart")
-            p1121.keyboard.press("Enter")
-            p1121.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
-            got1121["again"] = p1121.inner_text("dialog.sg-ask h2")
-            p1121.click("dialog.sg-ask button.primary")
-            p1121.locator("#sgToasts", has_text="Restarted with the saved settings.").wait_for(timeout=20000)
-            got1121["after"] = [stops1121, config1000.setting("UPLOAD_MAX_FILE_MB"), p1121.evaluate("!!document.getElementById('rsRestart')"),
-                                p1121.inner_text("#restartBar"), p1121.evaluate("document.activeElement.id")]
-        except Exception as e:
-            got1121["stopped"] = stopped(e)
-        finally:
-            ss1121.stop_soon = stop1121
-            os.environ.pop("SHL_TIMEOUT")
-            if was1121 is not None:
-                os.environ["SHL_TIMEOUT"] = was1121
-            if os.path.exists(ss1121.path()):
-                os.unlink(ss1121.path())
-            ss1121.forget()
-            ctx1121.close()
-        check("A setting that needs a restart in its own section (#1173; #1121): General's Uploads and Health Links, found at Needs a "
-              "restart's old address, marked Applies after a restart; saved from the bar it waits for a restart (the server's value "
-              "unchanged), past its bound refused and kept as typed, one the environment sets a plain field at the page's value (#1158)",
-              "stopped" not in got1121 and not errs1121
-              and got1121["place"] == ["general", "gen-uploads", "Applies after a restart", False, "polite", ""]
-              and got1121["env"] == [False, "20", False]
-              and got1121["refused"][0].startswith("Not saved: One file must be a whole number from 1 to 4,096") and got1121["refused"][1] == "99999"
-              and got1121["dirty"] == "1" and got1121["saved"][0] == 4096 and got1121["saved"][2] is False
-              and "In force now: 4,096 MB; 2,048 MB after a restart." in got1121["saved"][5], [got1121, errs1121])
-        check("…saving asks \"Saved. One file applies after a restart. Restart now?\" in the server's words (Restart now, Later), and "
-              "after Later focus is back on its field", "stopped" not in got1121
-              and got1121["asked"][0] == "Saved. One file applies after a restart. Restart now?"
-              and ("starts again only" in got1121["asked"][1] or "nothing is known to start it again" in got1121["asked"][1])
-              and got1121["asked"][2:] == [["Later", "Restart now"], "Restart now"] and got1121["saved"][1] == "rs-upload-max-file-mb", got1121)
-        check("…then one bar over Install says what waits (a link to it) with Restart now, on every Install group but not on You's; "
-              "Restart now asks, restarts, and once the server answers the bar's gone, the new value in force, focus on the group's title",
-              "stopped" not in got1121 and got1121["saved"][3].startswith("1 change waits for a restart: One file.")
-              and got1121["saved"][4] == "#rs-upload-max-file-mb" and got1121["groups"] == {"backups": True, "display": False, "general": True}
-              and got1121["again"] == "Restart the server now?"
-              and got1121["after"][:3] == [[1], 2048, False] and "waits for a restart" not in got1121["after"][3]
-              and got1121["after"][4] == "groupTitle", got1121)
-        # General → This server (#1159): the server's name goes into the browser's title and the top bar at once; a
-        # default for new people saved as it's picked; Logging offers the log level as a choice (#1173), and the outbound
-        # proxy with its write-only password is on Outside connections (#1167)
-        ctx1159 = browser.new_context(viewport={"width": 1400, "height": 900})
-        ctx1159.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p1159, errs1159, got1159 = ctx1159.new_page(), [], {}
-        p1159.on("pageerror", lambda e: errs1159.append(str(e)))
-        try:
-            p1159.goto(base + "/settings.html?profile=1#gen-instance")
-            p1159.wait_for_selector("#giName", timeout=20000)
-            p1159.fill("#giName", "Home lab")
-            p1159.click("#genInst button:has-text('Save name')")
-            p1159.locator("#genInstMsg", has_text="Home lab").wait_for(timeout=10000)
-            got1159["name"] = [p1159.title(), p1159.inner_text("header .brand-word")]
-            p1159.select_option("#giFormat", "dmy")
-            p1159.locator("#genInstMsg", has_text="new people start with it").wait_for(timeout=10000)
-            got1159["format"] = p1159.evaluate("[document.getElementById('giFormat').value, document.activeElement.id]")
-            got1159["fits"] = p1159.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            p1159.goto(base + "/settings.html?profile=1#rs-log-level")   # (#1173: its row's address, in Logs and activity)
-            p1159.wait_for_selector("#logging #rs-log-level", timeout=20000)
-            p1159.wait_for_selector("#outPxPw", state="attached", timeout=20000)   # (on Outside connections, another group)
-            got1159["restart"] = p1159.evaluate("""[[...document.querySelectorAll('#rs-log-level option')].map(o => o.textContent),
+                p1121.keyboard.press("Shift+Tab")
+                p1121.keyboard.press("Enter")   # Later
+                p1121.wait_for_selector("dialog.sg-ask", state="detached", timeout=5000)
+                p1121.wait_for_selector("#rsRestart", timeout=10000)
+                got1121["saved"] = [config1000.setting("UPLOAD_MAX_FILE_MB"), p1121.evaluate("document.activeElement.id"),
+                                    p1121.evaluate("document.getElementById('gen-uploads').hasAttribute('data-dirty')"),
+                                    p1121.inner_text("#restartBar"), p1121.evaluate("document.querySelector('#restartBar a')?.getAttribute('href')"),
+                                    p1121.evaluate("document.querySelector('#gen-uploads [data-name=UPLOAD_MAX_FILE_MB] .hint').textContent")]
+                for w in (412, 1400) if os.environ.get("SANGUITY_SHOTS") else ():
+                    p1121.set_viewport_size({"width": w, "height": 900})
+                    p1121.evaluate("scrollTo(0, 0)")
+                    p1121.screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"1173-restart-bar-{w}.png"))
+                p1121.set_viewport_size({"width": 1400, "height": 900})
+                shown1121 = "document.getElementById('restartBar').checkVisibility()"
+                got1121["groups"] = {}
+                for grp in ("backups", "display", "general"):   # (the same over every Install group; not over You's)
+                    p1121.click(f"#setNav a[data-group={grp}]")
+                    p1121.wait_for_timeout(200)
+                    got1121["groups"][grp] = p1121.evaluate(shown1121)
+                p1121.focus("#rsRestart")
+                p1121.keyboard.press("Enter")
+                p1121.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+                got1121["again"] = p1121.inner_text("dialog.sg-ask h2")
+                p1121.click("dialog.sg-ask button.primary")
+                p1121.locator("#sgToasts", has_text="Restarted with the saved settings.").wait_for(timeout=20000)
+                got1121["after"] = [stops1121, config1000.setting("UPLOAD_MAX_FILE_MB"), p1121.evaluate("!!document.getElementById('rsRestart')"),
+                                    p1121.inner_text("#restartBar"), p1121.evaluate("document.activeElement.id")]
+            except Exception as e:
+                got1121["stopped"] = stopped(e)
+            finally:
+                ss1121.stop_soon = stop1121
+                os.environ.pop("SHL_TIMEOUT")
+                if was1121 is not None:
+                    os.environ["SHL_TIMEOUT"] = was1121
+                if os.path.exists(ss1121.path()):
+                    os.unlink(ss1121.path())
+                ss1121.forget()
+                ctx1121.close()
+            check("A setting that needs a restart in its own section (#1173; #1121): General's Uploads and Health Links, found at Needs a "
+                  "restart's old address, marked Applies after a restart; saved from the bar it waits for a restart (the server's value "
+                  "unchanged), past its bound refused and kept as typed, one the environment sets a plain field at the page's value (#1158)",
+                  "stopped" not in got1121 and not errs1121
+                  and got1121["place"] == ["general", "gen-uploads", "Applies after a restart", False, "polite", ""]
+                  and got1121["env"] == [False, "20", False]
+                  and got1121["refused"][0].startswith("Not saved: One file must be a whole number from 1 to 4,096") and got1121["refused"][1] == "99999"
+                  and got1121["dirty"] == "1" and got1121["saved"][0] == 4096 and got1121["saved"][2] is False
+                  and "In force now: 4,096 MB; 2,048 MB after a restart." in got1121["saved"][5], [got1121, errs1121])
+            check("…saving asks \"Saved. One file applies after a restart. Restart now?\" in the server's words (Restart now, Later), and "
+                  "after Later focus is back on its field", "stopped" not in got1121
+                  and got1121["asked"][0] == "Saved. One file applies after a restart. Restart now?"
+                  and ("starts again only" in got1121["asked"][1] or "nothing is known to start it again" in got1121["asked"][1])
+                  and got1121["asked"][2:] == [["Later", "Restart now"], "Restart now"] and got1121["saved"][1] == "rs-upload-max-file-mb", got1121)
+            check("…then one bar over Install says what waits (a link to it) with Restart now, on every Install group but not on You's; "
+                  "Restart now asks, restarts, and once the server answers the bar's gone, the new value in force, focus on the group's title",
+                  "stopped" not in got1121 and got1121["saved"][3].startswith("1 change waits for a restart: One file.")
+                  and got1121["saved"][4] == "#rs-upload-max-file-mb" and got1121["groups"] == {"backups": True, "display": False, "general": True}
+                  and got1121["again"] == "Restart the server now?"
+                  and got1121["after"][:3] == [[1], 2048, False] and "waits for a restart" not in got1121["after"][3]
+                  and got1121["after"][4] == "groupTitle", got1121)
+            # General → This server (#1159): the server's name goes into the browser's title and the top bar at once; a
+            # default for new people saved as it's picked; Logging offers the log level as a choice (#1173), and the outbound
+            # proxy with its write-only password is on Outside connections (#1167)
+            ctx1159 = browser.new_context(viewport={"width": 1400, "height": 900})
+            ctx1159.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p1159, errs1159, got1159 = ctx1159.new_page(), [], {}
+            p1159.on("pageerror", lambda e: errs1159.append(str(e)))
+            try:
+                p1159.goto(base + "/settings.html?profile=1#gen-instance")
+                p1159.wait_for_selector("#giName", timeout=20000)
+                p1159.fill("#giName", "Home lab")
+                p1159.click("#genInst button:has-text('Save name')")
+                p1159.locator("#genInstMsg", has_text="Home lab").wait_for(timeout=10000)
+                got1159["name"] = [p1159.title(), p1159.inner_text("header .brand-word")]
+                p1159.select_option("#giFormat", "dmy")
+                p1159.locator("#genInstMsg", has_text="new people start with it").wait_for(timeout=10000)
+                got1159["format"] = p1159.evaluate("[document.getElementById('giFormat').value, document.activeElement.id]")
+                got1159["fits"] = p1159.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                p1159.goto(base + "/settings.html?profile=1#rs-log-level")   # (#1173: its row's address, in Logs and activity)
+                p1159.wait_for_selector("#logging #rs-log-level", timeout=20000)
+                p1159.wait_for_selector("#outPxPw", state="attached", timeout=20000)   # (on Outside connections, another group)
+                got1159["restart"] = p1159.evaluate("""[[...document.querySelectorAll('#rs-log-level option')].map(o => o.textContent),
                 !!document.querySelector('.rs-box [data-name=OUTBOUND_PROXY]'), !!document.querySelector('#outPx-OUTBOUND_PROXY'), !!document.querySelector('#outPxPw')]""")
-        except Exception as e:
-            got1159["stopped"] = stopped(e)
-        finally:
-            for k, v in (("instance.name", ""),):
-                strict.request.put(base + f"/api/settings/install/{k}", data=json.dumps({"value": v}), headers={"X-Sanguity": "1", "Content-Type": "application/json"})
-            strict.request.put(base + "/api/settings/install/defaults/dates.format", data=json.dumps({"value": None}), headers={"X-Sanguity": "1", "Content-Type": "application/json"})
-            ctx1159.close()
-        check("General → This server (#1159): its name in the title and the top bar at once, a default for new people saved as "
-              "it's picked; the log level a choice, on Logging (#1173); the outbound proxy and its password on Outside connections (#1167)", "stopped" not in got1159
-              and not errs1159 and got1159["name"] == ["Settings: General · Sanguity · Home lab", "Sanguity · Home lab"]
-              and got1159["format"] == ["dmy", "giFormat"] and got1159["fits"]
-              and got1159["restart"] == [["Info", "Debug", "Trace"], False, True, True], [got1159, errs1159])
-        # (#991) This person's and You's sections show the profile's and the person's own settings only: a server's own
-        # (scope "install", as General's will be, #1000-#1004) is Install's, read from /api/settings/install, even where
-        # the profile's sections list it beside theirs. One answered here into Dates and times, and a section of its own
-        ctx991s = browser.new_context(viewport={"width": 1400, "height": 900})
-        ctx991s.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
-        p991s = ctx991s.new_page()
-        inst991 = {"key": "test.install991", "label": "A server's own (browser check)", "help": "", "kind": "number", "scope": "install",
-                   "default": 1, "value": 1, "from": "default", "can_change": False}
-        def mixed991(route):
-            got = route.fetch()
-            j = got.json()
-            for sec in j["sections"]:
-                if sec["id"] in ("dates", "overview"):
-                    sec["settings"].append(dict(inst991))
-            j["sections"].append({"id": "server991", "title": "Server only (browser check)", "help": "", "settings": [dict(inst991, key="test.install991b")]})
-            route.fulfill(response=got, json=j)
-        # (#1166) Settings reads yours (settings/user), the profile's page the profile's
-        p991s.route("**/api/settings/user/sections", mixed991)
-        p991s.route("**/api/profiles/1/settings/sections", mixed991)
-        shown991s = []
-        for path, part in (("settings.html?profile=1#display", "#sec-dates"), ("sharing.html?profile=1#dashboard", "#sec-overview")):
-            p991s.goto(base + "/" + path)
-            p991s.wait_for_selector(f"{part} [data-key]", timeout=20000)
-            p991s.wait_for_timeout(500)
-            shown991s.append(p991s.evaluate("p => [!!document.querySelector('[data-key^=\"test.install991\"]'), !!document.getElementById('sec-server991'), "
-                                            "[...document.querySelectorAll(p + ' [data-key]')].map(s => s.dataset.key)]", part))
-        ctx991s.close()
-        check("This person's (the profile's page's, #1166) and You's sections leave a server's own settings to Install (#991), one listed among theirs or in a section "
-              "of its own", all(s[:2] == [False, False] and s[2] for s in shown991s), shown991s)
-        general_security_check(check, browser, base, strict.context.cookies())   # (#1001) Sign-in rules
-        idle_page_check(check, browser, base, strict.context.cookies())   # (#1202) idle sign-out on an open page
-        # General's sections (#998), in the page's order
-        errs1002 = general_backups_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
-                                         os.path.join(TMP, "sanguity.db"))
-        check("…and no script fails there", not errs1002, errs1002)
-        errs1004 = general_about_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
-        check("…nor on About (#1004)", not errs1004, errs1004)
-        errs1196 = stage_tag_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
-        check("…nor with the release's stage beside the version (#1196)", not errs1196, errs1196)
-        errs1119 = general_env_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
-                                     os.path.join(TMP, "sanguity.db"))   # (#1119) General with its settings set by the environment
-        check("…nor with its settings set by the environment (#1119)", not errs1119, errs1119)
-        errs1158 = settings_taken_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
-                                        os.path.join(TMP, "sanguity.db"))   # (#1158) what was taken from the environment, said once
-        check("…nor where what was taken from the environment is said (#1158)", not errs1158, errs1158)
-        errs1119m = signin_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1119) Accounts and sign-in
-        check("…nor in Accounts and sign-in (#1119)", not errs1119m, errs1119m)
-        errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
-        check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
-        errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
-        check("…nor on the profile's own page, from its old addresses and the palette (#1166)", not errs1166, errs1166)
-        # the Sharing page (#168): its sidebar, each part drawn by its own script
-        strict.goto(base + "/sharing.html#summary")   # the visit summary (#48)
-        strict.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
-        check("under the CSP: summary.js runs", strict.evaluate("document.querySelectorAll('#sumSections input:checked').length") == 6)   # #225: measures unticked (family history since #1134)
-        # #299: the preview's trends draw the kit's one sparkline (chartkit.js, loaded here too), scaled to each result's
-        # own range: a trend of fewer than three results no line, only its latest's mark against its band; and this
-        # visit's date among the appointments in ink, as the others' (it was the out-of-range red)
-        strict.wait_for_selector("#preview:not([hidden]):not([aria-busy]) #prevBody table", timeout=10000)
-        sum299 = strict.evaluate(SPARK299_JS, "#prevBody")
-        appt299 = strict.evaluate("""() => { const i = document.createElement('i'); i.style.color = 'var(--crit)'; document.body.append(i); const crit = getComputedStyle(i).color; i.remove();
+            except Exception as e:
+                got1159["stopped"] = stopped(e)
+            finally:
+                for k, v in (("instance.name", ""),):
+                    strict.request.put(base + f"/api/settings/install/{k}", data=json.dumps({"value": v}), headers={"X-Sanguity": "1", "Content-Type": "application/json"})
+                strict.request.put(base + "/api/settings/install/defaults/dates.format", data=json.dumps({"value": None}), headers={"X-Sanguity": "1", "Content-Type": "application/json"})
+                ctx1159.close()
+            check("General → This server (#1159): its name in the title and the top bar at once, a default for new people saved as "
+                  "it's picked; the log level a choice, on Logging (#1173); the outbound proxy and its password on Outside connections (#1167)", "stopped" not in got1159
+                  and not errs1159 and got1159["name"] == ["Settings: General · Sanguity · Home lab", "Sanguity · Home lab"]
+                  and got1159["format"] == ["dmy", "giFormat"] and got1159["fits"]
+                  and got1159["restart"] == [["Info", "Debug", "Trace"], False, True, True], [got1159, errs1159])
+            # (#991) This person's and You's sections show the profile's and the person's own settings only: a server's own
+            # (scope "install", as General's will be, #1000-#1004) is Install's, read from /api/settings/install, even where
+            # the profile's sections list it beside theirs. One answered here into Dates and times, and a section of its own
+            ctx991s = browser.new_context(viewport={"width": 1400, "height": 900})
+            ctx991s.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+            p991s = ctx991s.new_page()
+            inst991 = {"key": "test.install991", "label": "A server's own (browser check)", "help": "", "kind": "number", "scope": "install",
+                       "default": 1, "value": 1, "from": "default", "can_change": False}
+            def mixed991(route):
+                got = route.fetch()
+                j = got.json()
+                for sec in j["sections"]:
+                    if sec["id"] in ("dates", "overview"):
+                        sec["settings"].append(dict(inst991))
+                j["sections"].append({"id": "server991", "title": "Server only (browser check)", "help": "", "settings": [dict(inst991, key="test.install991b")]})
+                route.fulfill(response=got, json=j)
+            # (#1166) Settings reads yours (settings/user), the profile's page the profile's
+            p991s.route("**/api/settings/user/sections", mixed991)
+            p991s.route("**/api/profiles/1/settings/sections", mixed991)
+            shown991s = []
+            for path, part in (("settings.html?profile=1#display", "#sec-dates"), ("sharing.html?profile=1#dashboard", "#sec-overview")):
+                p991s.goto(base + "/" + path)
+                p991s.wait_for_selector(f"{part} [data-key]", timeout=20000)
+                p991s.wait_for_timeout(500)
+                shown991s.append(p991s.evaluate("p => [!!document.querySelector('[data-key^=\"test.install991\"]'), !!document.getElementById('sec-server991'), "
+                                                "[...document.querySelectorAll(p + ' [data-key]')].map(s => s.dataset.key)]", part))
+            ctx991s.close()
+            check("This person's (the profile's page's, #1166) and You's sections leave a server's own settings to Install (#991), one listed among theirs or in a section "
+                  "of its own", all(s[:2] == [False, False] and s[2] for s in shown991s), shown991s)
+            general_security_check(check, browser, base, strict.context.cookies())   # (#1001) Sign-in rules
+            idle_page_check(check, browser, base, strict.context.cookies())   # (#1202) idle sign-out on an open page
+            # General's sections (#998), in the page's order
+            errs1002 = general_backups_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
+                                             os.path.join(TMP, "sanguity.db"))
+            check("…and no script fails there", not errs1002, errs1002)
+            errs1004 = general_about_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+            check("…nor on About (#1004)", not errs1004, errs1004)
+            errs1196 = stage_tag_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+            check("…nor with the release's stage beside the version (#1196)", not errs1196, errs1196)
+            errs1119 = general_env_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
+                                         os.path.join(TMP, "sanguity.db"))   # (#1119) General with its settings set by the environment
+            check("…nor with its settings set by the environment (#1119)", not errs1119, errs1119)
+            errs1158 = settings_taken_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
+                                            os.path.join(TMP, "sanguity.db"))   # (#1158) what was taken from the environment, said once
+            check("…nor where what was taken from the environment is said (#1158)", not errs1158, errs1158)
+            errs1119m = signin_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1119) Accounts and sign-in
+            check("…nor in Accounts and sign-in (#1119)", not errs1119m, errs1119m)
+            errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
+            check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
+            errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
+            check("…nor on the profile's own page, from its old addresses and the palette (#1166)", not errs1166, errs1166)
+            # the Sharing page (#168): its sidebar, each part drawn by its own script
+            strict.goto(base + "/sharing.html#summary")   # the visit summary (#48)
+            strict.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
+            check("under the CSP: summary.js runs", strict.evaluate("document.querySelectorAll('#sumSections input:checked').length") == 6)   # #225: measures unticked (family history since #1134)
+            # #299: the preview's trends draw the kit's one sparkline (chartkit.js, loaded here too), scaled to each result's
+            # own range: a trend of fewer than three results no line, only its latest's mark against its band; and this
+            # visit's date among the appointments in ink, as the others' (it was the out-of-range red)
+            strict.wait_for_selector("#preview:not([hidden]):not([aria-busy]) #prevBody table", timeout=10000)
+            sum299 = strict.evaluate(SPARK299_JS, "#prevBody")
+            appt299 = strict.evaluate("""() => { const i = document.createElement('i'); i.style.color = 'var(--crit)'; document.body.append(i); const crit = getComputedStyle(i).color; i.remove();
           const h = [...document.querySelectorAll('#prevBody h3')].find(h => h.textContent.startsWith('Upcoming appointments'));
           const rows = [...h.nextElementSibling.querySelectorAll('tbody tr')];
           return {this: rows.filter(r => r.cells[1].textContent.includes('(this visit)')).length, colors: [...new Set(rows.map(r => getComputedStyle(r.cells[0]).color))], crit}; }""")
-        check("the visit summary's trends (#299): each sparkline the kit's, its band the middle 60% at most, a line only of three results or more, "
-              "with one mark, not stretched; this visit's date in ink, not red", spark299_ok(sum299)
-              and appt299["this"] == 1 and len(appt299["colors"]) == 1 and appt299["crit"] not in appt299["colors"], [sum299, appt299])
-        # #302: under the trends' table a chart of each trend of two results or more (the kit's, ckSolo), its name over it, as
-        # the PDF has (the preview says it has room for them: it's made without them where they'd push a section out)
-        # (each unit as people write it, util.js unitSaid, as the PDF says it too: #1103)
-        sum302 = strict.evaluate("""async () => { const o = await (await fetch('api/profiles/1/summary')).json();
+            check("the visit summary's trends (#299): each sparkline the kit's, its band the middle 60% at most, a line only of three results or more, "
+                  "with one mark, not stretched; this visit's date in ink, not red", spark299_ok(sum299)
+                  and appt299["this"] == 1 and len(appt299["colors"]) == 1 and appt299["crit"] not in appt299["colors"], [sum299, appt299])
+            # #302: under the trends' table a chart of each trend of two results or more (the kit's, ckSolo), its name over it, as
+            # the PDF has (the preview says it has room for them: it's made without them where they'd push a section out)
+            # (each unit as people write it, util.js unitSaid, as the PDF says it too: #1103)
+            sum302 = strict.evaluate("""async () => { const o = await (await fetch('api/profiles/1/summary')).json();
           const s = await (await fetch('api/profiles/1/summary/preview', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify({appointment: 0, since: null, labs: [], questions: document.getElementById('questions').value, sections: [...document.querySelectorAll('#sumSections input:checked')].map(i => i.value)})})).json();
           return {charts: s.charts, want: s.trends.filter(r => r.spark.filter(p => p[1] != null).length > 1).map(r => r.label + (r.unit ? ` (${unitSaid(r.unit)})` : '')),
             names: [...document.querySelectorAll('#prevBody .sum-chart > figcaption')].map(f => f.textContent),
             after: (p => p?.matches('.sum-said') ? p.previousElementSibling : p)(document.querySelector('#prevBody .sum-charts')?.previousElementSibling)?.querySelector('table') != null}; }""")   # (under its note, #752)
-        solo302s = strict.evaluate(SOLO302_JS, "#prevBody")
-        check("…and under the trends' table a chart of each trend of two results or more (#302, the kit's ckSolo): its name over it, a picture "
-              "named in words, as wide as its box, its band, line and marks each titled, nothing past its edges, as the PDF has them",
-              sum302["charts"] is True and sum302["want"] and sum302["names"] == sum302["want"] and sum302["after"]
-              and len(solo302s) == len(sum302["want"]) and solo302_ok(solo302s) and all(c["band"] for c in solo302s), [sum302, solo302s[:3]])
-        strict.wait_for_selector("#calendar:not([hidden])", state="attached", timeout=10000)   # in its own group, so not visible
-        strict.wait_for_selector("#memberList tbody tr", state="attached", timeout=10000)
-        strict.click("#setNav a[data-group=activity]")   # drawn when its group is opened
-        strict.wait_for_selector("#actBody .activity tbody tr", timeout=10000)
-        groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
-        check("under the CSP: the profile's page's scripts run (#1166; the Sharing page's before), with a sidebar of its groups in three parts, "
-              "About, Dashboard and labs, and Sharing (New profile is the profile menu's)", groups ==
-              ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs", "Dashboard", "Labs and ranges",
-               "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]   # (the emergency card, #1126)
-              and strict.evaluate("!document.querySelector('#newProfile, #profNew')"), groups)
-        check("no card of the profile's page shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
-        # ---- one sidebar (#266): the five pages' sidebars are one component (sidebar.js): a search box, the groups under
-        # their labels, the group's title as the h1 and the tab's, a card's own title only beside another card of the
-        # group (said, not shown, when it's alone), in a 1280 px shell
-        side_js = """() => { const n = document.querySelector('main > nav.set-nav'), cur = n.querySelector('a[aria-current=page]');
+            solo302s = strict.evaluate(SOLO302_JS, "#prevBody")
+            check("…and under the trends' table a chart of each trend of two results or more (#302, the kit's ckSolo): its name over it, a picture "
+                  "named in words, as wide as its box, its band, line and marks each titled, nothing past its edges, as the PDF has them",
+                  sum302["charts"] is True and sum302["want"] and sum302["names"] == sum302["want"] and sum302["after"]
+                  and len(solo302s) == len(sum302["want"]) and solo302_ok(solo302s) and all(c["band"] for c in solo302s), [sum302, solo302s[:3]])
+            strict.wait_for_selector("#calendar:not([hidden])", state="attached", timeout=10000)   # in its own group, so not visible
+            strict.wait_for_selector("#memberList tbody tr", state="attached", timeout=10000)
+            strict.click("#setNav a[data-group=activity]")   # drawn when its group is opened
+            strict.wait_for_selector("#actBody .activity tbody tr", timeout=10000)
+            groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
+            check("under the CSP: the profile's page's scripts run (#1166; the Sharing page's before), with a sidebar of its groups in three parts, "
+                  "About, Dashboard and labs, and Sharing (New profile is the profile menu's)", groups ==
+                  ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs", "Dashboard", "Labs and ranges",
+                   "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]   # (the emergency card, #1126)
+                  and strict.evaluate("!document.querySelector('#newProfile, #profNew')"), groups)
+            check("no card of the profile's page shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
+            # ---- one sidebar (#266): the five pages' sidebars are one component (sidebar.js): a search box, the groups under
+            # their labels, the group's title as the h1 and the tab's, a card's own title only beside another card of the
+            # group (said, not shown, when it's alone), in a 1280 px shell
+            side_js = """() => { const n = document.querySelector('main > nav.set-nav'), cur = n.querySelector('a[aria-current=page]');
             const parts = [...document.querySelectorAll('main > :is(section, form, div):not(.set-top), #sections > section')].filter(p => p.checkVisibility() && !p.matches('.set-nav, [id$=None]'));
             const cards = parts.flatMap(p => [...p.querySelectorAll(':scope > h2, :scope > .set-hd > h2')]);
             return {find: n.querySelector('input[type=search]')?.id, ph: n.querySelector('input[type=search]')?.placeholder, labels: n.querySelectorAll('.set-nav-part').length, h1: document.getElementById('groupTitle').textContent,
                     cur: cur && cur.textContent, title: document.title, parts: parts.length, shell: getComputedStyle(n.parentElement).maxWidth,
                     titles: cards.map(h => h.getBoundingClientRect().width > 2 && h.matches(':not(.vh)'))}; }"""
-        side_bad = []
-        for path, find, labels, alone in (("sources.html?profile=1#portals", "srcFind", 3, True), ("sharing.html?profile=1#links", "setFind", 3, True),
-                                          ("sharing.html?profile=1#dashboard", "setFind", 3, False),   # (#1166: the profile's page, About, Dashboard and labs, Sharing)
-                                          ("settings.html?profile=1#display", "setFind", 2, False), ("settings.html?profile=1#security", "setFind", 2, False),
-                                          ("settings.html?profile=1#connected", "setFind", 2, False), ("settings.html?profile=1#install-about", "setFind", 2, True)):
-            strict.goto(base + "/" + path)
-            strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-            strict.wait_for_timeout(600)
-            v = strict.evaluate(side_js)
-            page_name, find_in = {"sources": ("Sources", "Sources"), "sharing": ("My records' profile", "this profile"), "settings": ("Settings", "Settings")}[path.split(".")[0]]
-            if not (v["find"] == find and v["ph"] == f"Find in {find_in}" and v["labels"] == labels and v["h1"] == v["cur"] and v["title"] == f"{page_name}: {v['cur']} · Sanguity" and v["shell"] == "1280px"
-                    and v["titles"] and (v["titles"] == [False] if alone else all(v["titles"]) and len(v["titles"]) > 1)):
-                side_bad.append((path, v))
-        check("one sidebar (#266): Sources, the profile's page (#1166) and Settings (its You and Install too, #991) each have its search box (named “Find in …” on each, #403), group labels and the group's title as the h1, "
-              "a card's title only beside another card, in a 1280 px shell", not side_bad, side_bad)
-        # #409: in no group of any of them does a card's title shown say again what the h1 says; a card alone in its
-        # group has its Reset to defaults beside the h1 (Milestones), none in the card; Workouts' card is named by its tab,
-        # Body and activity, in Dashboard (#1165)
-        repeats_js = """() => { const out = []; for (const a of document.querySelectorAll('main > nav.set-nav a')) { a.click();
+            side_bad = []
+            for path, find, labels, alone in (("sources.html?profile=1#portals", "srcFind", 3, True), ("sharing.html?profile=1#links", "setFind", 3, True),
+                                              ("sharing.html?profile=1#dashboard", "setFind", 3, False),   # (#1166: the profile's page, About, Dashboard and labs, Sharing)
+                                              ("settings.html?profile=1#display", "setFind", 2, False), ("settings.html?profile=1#security", "setFind", 2, False),
+                                              ("settings.html?profile=1#connected", "setFind", 2, False), ("settings.html?profile=1#install-about", "setFind", 2, True)):
+                strict.goto(base + "/" + path)
+                strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+                strict.wait_for_timeout(600)
+                v = strict.evaluate(side_js)
+                page_name, find_in = {"sources": ("Sources", "Sources"), "sharing": ("My records' profile", "this profile"), "settings": ("Settings", "Settings")}[path.split(".")[0]]
+                if not (v["find"] == find and v["ph"] == f"Find in {find_in}" and v["labels"] == labels and v["h1"] == v["cur"] and v["title"] == f"{page_name}: {v['cur']} · Sanguity" and v["shell"] == "1280px"
+                        and v["titles"] and (v["titles"] == [False] if alone else all(v["titles"]) and len(v["titles"]) > 1)):
+                    side_bad.append((path, v))
+            check("one sidebar (#266): Sources, the profile's page (#1166) and Settings (its You and Install too, #991) each have its search box (named “Find in …” on each, #403), group labels and the group's title as the h1, "
+                  "a card's title only beside another card, in a 1280 px shell", not side_bad, side_bad)
+            # #409: in no group of any of them does a card's title shown say again what the h1 says; a card alone in its
+            # group has its Reset to defaults beside the h1 (Milestones), none in the card; Workouts' card is named by its tab,
+            # Body and activity, in Dashboard (#1165)
+            repeats_js = """() => { const out = []; for (const a of document.querySelectorAll('main > nav.set-nav a')) { a.click();
             const h1 = document.getElementById('groupTitle').textContent.trim().toLowerCase();
             for (const h of document.querySelectorAll('main :is(section, form, div) > h2, main .set-hd > h2'))
               if (h.checkVisibility() && !h.matches('.vh') && h.getBoundingClientRect().width > 2 && h.textContent.trim().toLowerCase() === h1) out.push(a.dataset.group + ': ' + h.textContent); }
             return out; }"""
-        repeats = {}
-        for path in ("sources.html?profile=1", "sharing.html?profile=1", "settings.html?profile=1"):
-            strict.goto(base + "/" + path)
-            strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-            strict.wait_for_timeout(1500)   # (each page's cards drawn: Phone and watch's, Settings' sections)
-            repeats[path] = strict.evaluate(repeats_js)
-        check("no card's title shown repeats its group's h1, on any group of Sources, the profile's page or Settings (with You and Install, #991) (#409: Phone and watch's)",
-              not any(repeats.values()) and strict.evaluate("document.title") != "", repeats)
-        # #550: the sidebar, sticky, within the window when that's short (it scrolls in itself), and the toasts, with no
-        # bar, in the content's column, never over it: each of its links, tabbed to with three toasts showing, in view
-        # and not more than 10% under a toast; and the toasts' stack shows each toast whole or not at all (not cut to its
-        # Undo) at 320×640, 568×320 and 844×390
-        side550_js = """() => { const a = document.activeElement, r = a.getBoundingClientRect();
+            repeats = {}
+            for path in ("sources.html?profile=1", "sharing.html?profile=1", "settings.html?profile=1"):
+                strict.goto(base + "/" + path)
+                strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+                strict.wait_for_timeout(1500)   # (each page's cards drawn: Phone and watch's, Settings' sections)
+                repeats[path] = strict.evaluate(repeats_js)
+            check("no card's title shown repeats its group's h1, on any group of Sources, the profile's page or Settings (with You and Install, #991) (#409: Phone and watch's)",
+                  not any(repeats.values()) and strict.evaluate("document.title") != "", repeats)
+            # #550: the sidebar, sticky, within the window when that's short (it scrolls in itself), and the toasts, with no
+            # bar, in the content's column, never over it: each of its links, tabbed to with three toasts showing, in view
+            # and not more than 10% under a toast; and the toasts' stack shows each toast whole or not at all (not cut to its
+            # Undo) at 320×640, 568×320 and 844×390
+            side550_js = """() => { const a = document.activeElement, r = a.getBoundingClientRect();
             const under = Math.max(0, ...[...document.querySelectorAll('#sgToasts .sg-toast')].map(t => t.getBoundingClientRect()).map(q =>
               Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)) / (r.width * r.height)));
             const seen = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height;
             return seen > 0.99 && under <= 0.1 ? null : `${a.textContent.trim()}: ${Math.round(seen * 100)}% in view, ${Math.round(under * 100)}% under a toast`; }"""
-        whole550_js = """() => { const s = document.getElementById('sgToasts').getBoundingClientRect(), ts = [...document.querySelectorAll('#sgToasts .sg-toast')].map(t => t.getBoundingClientRect());
+            whole550_js = """() => { const s = document.getElementById('sgToasts').getBoundingClientRect(), ts = [...document.querySelectorAll('#sgToasts .sg-toast')].map(t => t.getBoundingClientRect());
             return [ts.length, ts.filter(r => r.bottom > s.top + 1 && r.top < s.top - 1 || r.top < s.bottom - 1 && r.bottom > s.bottom + 1).length, ts.filter(r => r.top >= s.top - 1 && r.bottom <= s.bottom + 1).length]; }"""
-        toasts550 = "for (let i = 1; i <= 3; i++) toast(`Saved a change, number ${i} of three, with an Undo.`, {action: 'Undo', onAction() {}})"
-        side550, whole550, mixed570 = {}, {}, {}
-        try:
-            for path in ("settings.html?profile=1", "settings.html?profile=1#accounts", "sharing.html?profile=1", "sources.html?profile=1"):
-                for w, h in ((844, 390), (1100, 600), (900, 500)):
-                    strict.set_viewport_size({"width": w, "height": h})
-                    strict.goto(base + "/" + path)
-                    strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-                    strict.evaluate(toasts550)
-                    strict.wait_for_timeout(400)
-                    strict.focus("main > nav.set-nav input[type=search]")
-                    n, bad = 0, []
-                    for _ in range(30):
-                        strict.keyboard.press("Tab")
-                        strict.wait_for_timeout(50)
-                        if not strict.evaluate("!!document.activeElement.closest('nav.set-nav')"):
-                            break
-                        n += 1
-                        got = strict.evaluate(side550_js)
-                        if got:
-                            bad.append(got)
-                    if bad or n < 6:
-                        side550[f"{path.split('.')[0]} {w}x{h}"] = [n, bad[:3]]
-            for path in ("settings.html?profile=1", "sources.html?profile=1"):
-                for w, h in ((320, 640), (568, 320), (844, 390)):
-                    strict.set_viewport_size({"width": w, "height": h})
-                    strict.goto(base + "/" + path)
-                    strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", state="attached", timeout=10000)   # (Sources': none on a phone)
-                    strict.evaluate(toasts550)
-                    strict.wait_for_timeout(400)
-                    v = strict.evaluate(whole550_js)
-                    if v[0] != 3 or v[1] or not v[2]:
-                        whole550[f"{path.split('.')[0]} {w}x{h}"] = v
-            # #570: refitted as each comes and goes, toasts of mixed heights: a fourth the oldest's height kept the
-            # stack's height for the three before it, the newest two cut
-            for path in ("sharing.html?profile=1#dashboard", "settings.html?profile=1#accounts", "settings.html?profile=1#security"):   # (#1166: the profile's settings on its page)
-                for w, h in ((900, 500), (844, 390)):
-                    strict.set_viewport_size({"width": w, "height": h})
-                    strict.goto(base + "/" + path)
-                    strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", state="attached", timeout=10000)
-                    for seq in ("LSLL", "SLSLL", "LLSS"):
-                        strict.evaluate("""async seq => { document.querySelectorAll('#sgToasts .sg-toast').forEach(t => t.sgGone());
+            toasts550 = "for (let i = 1; i <= 3; i++) toast(`Saved a change, number ${i} of three, with an Undo.`, {action: 'Undo', onAction() {}})"
+            side550, whole550, mixed570 = {}, {}, {}
+            try:
+                for path in ("settings.html?profile=1", "settings.html?profile=1#accounts", "sharing.html?profile=1", "sources.html?profile=1"):
+                    for w, h in ((844, 390), (1100, 600), (900, 500)):
+                        strict.set_viewport_size({"width": w, "height": h})
+                        strict.goto(base + "/" + path)
+                        strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+                        strict.evaluate(toasts550)
+                        strict.wait_for_timeout(400)
+                        strict.focus("main > nav.set-nav input[type=search]")
+                        n, bad = 0, []
+                        for _ in range(30):
+                            strict.keyboard.press("Tab")
+                            strict.wait_for_timeout(50)
+                            if not strict.evaluate("!!document.activeElement.closest('nav.set-nav')"):
+                                break
+                            n += 1
+                            got = strict.evaluate(side550_js)
+                            if got:
+                                bad.append(got)
+                        if bad or n < 6:
+                            side550[f"{path.split('.')[0]} {w}x{h}"] = [n, bad[:3]]
+                for path in ("settings.html?profile=1", "sources.html?profile=1"):
+                    for w, h in ((320, 640), (568, 320), (844, 390)):
+                        strict.set_viewport_size({"width": w, "height": h})
+                        strict.goto(base + "/" + path)
+                        strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", state="attached", timeout=10000)   # (Sources': none on a phone)
+                        strict.evaluate(toasts550)
+                        strict.wait_for_timeout(400)
+                        v = strict.evaluate(whole550_js)
+                        if v[0] != 3 or v[1] or not v[2]:
+                            whole550[f"{path.split('.')[0]} {w}x{h}"] = v
+                # #570: refitted as each comes and goes, toasts of mixed heights: a fourth the oldest's height kept the
+                # stack's height for the three before it, the newest two cut
+                for path in ("sharing.html?profile=1#dashboard", "settings.html?profile=1#accounts", "settings.html?profile=1#security"):   # (#1166: the profile's settings on its page)
+                    for w, h in ((900, 500), (844, 390)):
+                        strict.set_viewport_size({"width": w, "height": h})
+                        strict.goto(base + "/" + path)
+                        strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", state="attached", timeout=10000)
+                        for seq in ("LSLL", "SLSLL", "LLSS"):
+                            strict.evaluate("""async seq => { document.querySelectorAll('#sgToasts .sg-toast').forEach(t => t.sgGone());
                             for (const c of seq) {   // one at a time, each measured (L: two lines and an Undo; S: one line)
                               if (c === 'L') toast('Saved a longer change, with words enough to wrap onto a second line in the stack, and an Undo.', {action: 'Undo', onAction() {}});
                               else toast('Saved.');
                               await new Promise(r => setTimeout(r, 150)); } }""", seq)
-                        strict.wait_for_timeout(300)
-                        v = strict.evaluate(whole550_js)
-                        if v[0] != 3 or v[1] or not v[2]:
-                            mixed570[f"{path.split('.')[0]} {w}x{h} {seq}"] = v
-                    strict.evaluate("document.querySelectorAll('#sgToasts .sg-toast').forEach(t => t.sgGone())")
-        finally:
-            strict.set_viewport_size({"width": 1400, "height": 900})
-        check("the sidebar of Settings (on You's and Install's groups), the profile's page and Sources at 844×390, 1100×600 and 900×500, three toasts showing: each link "
-              "tabbed to in view and not more than 10% under a toast (#550: they sat over the sidebar, which ran off a short window)", side550 == {}, side550)
-        check("…and the toasts' stack at 320×640, 568×320 and 844×390 shows each toast whole or not at all, never one cut to its Undo (#550)",
-              whole550 == {}, whole550)
-        check("…and toasts of mixed heights, four or five added on Settings (You's and Install's groups) and the profile's page at 900×500 and 844×390: none shows only part of itself (#570)",
-              mixed570 == {}, mixed570)
-        # ---- #286 one setting row: in every group of Settings, Sharing, Account and Admin with something to set, each
-        # setting is a row, its name and help on the left (about 38%) and its control on the right at 1400 px (a .wide
-        # one, a table, under its name), and the two one under the other at 375 px, as wide as the row
-        rows_js = """() => { const out = {}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
+                            strict.wait_for_timeout(300)
+                            v = strict.evaluate(whole550_js)
+                            if v[0] != 3 or v[1] or not v[2]:
+                                mixed570[f"{path.split('.')[0]} {w}x{h} {seq}"] = v
+                        strict.evaluate("document.querySelectorAll('#sgToasts .sg-toast').forEach(t => t.sgGone())")
+            finally:
+                strict.set_viewport_size({"width": 1400, "height": 900})
+            check("the sidebar of Settings (on You's and Install's groups), the profile's page and Sources at 844×390, 1100×600 and 900×500, three toasts showing: each link "
+                  "tabbed to in view and not more than 10% under a toast (#550: they sat over the sidebar, which ran off a short window)", side550 == {}, side550)
+            check("…and the toasts' stack at 320×640, 568×320 and 844×390 shows each toast whole or not at all, never one cut to its Undo (#550)",
+                  whole550 == {}, whole550)
+            check("…and toasts of mixed heights, four or five added on Settings (You's and Install's groups) and the profile's page at 900×500 and 844×390: none shows only part of itself (#570)",
+                  mixed570 == {}, mixed570)
+            # ---- #286 one setting row: in every group of Settings, Sharing, Account and Admin with something to set, each
+            # setting is a row, its name and help on the left (about 38%) and its control on the right at 1400 px (a .wide
+            # one, a table, under its name), and the two one under the other at 375 px, as wide as the row
+            rows_js = """() => { const out = {}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
             const rows = [...document.querySelectorAll('main .set-row')].filter(r => r.checkVisibility() && r.querySelector(':scope > .set-row-lbl').checkVisibility());   // (a card's one setting, nothing to mark: its control alone, #494)
             if (rows.length) out[a.dataset.group] = rows.map(r => { const b = r.getBoundingClientRect(), l = r.querySelector(':scope > .set-row-lbl').getBoundingClientRect(),
               c = r.querySelector(':scope > .set-row-ctl').getBoundingClientRect();
               return [Math.round(l.width / b.width * 100), l.right <= c.left, c.top >= l.bottom - 1, r.matches('.wide')]; }); }
           return out; }"""
-        rows286, want286 = {}, {"settings": ["security", "device", "display", "accounts", "backups", "logs", "connected"],
-                                "sharing": ["about", "milestones", "profile", "dashboard", "labs", "people", "calendar", "summary", "export"]}   # (Account's and Admin's in Settings, #991; Workouts' rows Dashboard's, #1165; This person's the profile's page's, #1166)
-        for w in (1400, 375):
-            strict.set_viewport_size({"width": w, "height": 900})
-            for name in want286:
-                strict.goto(f"{base}/{name}.html?profile=1")
-                strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-                strict.wait_for_timeout(1500)   # (each page's cards drawn)
-                rows286[f"{name} {w}"] = strict.evaluate(rows_js)
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        bad286 = [(k, g, r) for k, gs in rows286.items() for g, rs in gs.items() for r in rs
-                  if not ((r[3] or (30 <= r[0] <= 45 and r[1])) if k.endswith("1400") else (r[0] >= 95 and r[2]))]
-        missing286 = [f"{name} {w}: {g}" for name, gs in want286.items() for w in (1400, 375) for g in gs if g not in rows286[f"{name} {w}"]]
-        check("one setting row (#286): every group with something to set on Settings (its You and Install too) and Sharing sets it in rows, each "
-              "one's name and help beside its control (about 38%) at 1400 px, above it at 375 px", not bad286 and not missing286,
-              [missing286, bad286[:8]] if bad286 or missing286 else {k: sum(len(v) for v in gs.values()) for k, gs in rows286.items()})
-        # ---- #494: one pattern each. Every row's name starts level with its control (within 8 px, where they're side by
-        # side), never a hint in a name's place; a card whose rows follow its head has its line of hint there and its first
-        # rule right under it (Display's, Units, Account's, Offline records, Calendar feed); each list empty says so
-        # through emptyState(); Create account is a setting row, as Share with someone is. At 1400 and 375 px
-        con494_js = r"""() => { const out = {align: [], rule: [], nameless: [], rows: 0}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
+            rows286, want286 = {}, {"settings": ["security", "device", "display", "accounts", "backups", "logs", "connected"],
+                                    "sharing": ["about", "milestones", "profile", "dashboard", "labs", "people", "calendar", "summary", "export"]}   # (Account's and Admin's in Settings, #991; Workouts' rows Dashboard's, #1165; This person's the profile's page's, #1166)
+            for w in (1400, 375):
+                strict.set_viewport_size({"width": w, "height": 900})
+                for name in want286:
+                    strict.goto(f"{base}/{name}.html?profile=1")
+                    strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+                    strict.wait_for_timeout(1500)   # (each page's cards drawn)
+                    rows286[f"{name} {w}"] = strict.evaluate(rows_js)
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            bad286 = [(k, g, r) for k, gs in rows286.items() for g, rs in gs.items() for r in rs
+                      if not ((r[3] or (30 <= r[0] <= 45 and r[1])) if k.endswith("1400") else (r[0] >= 95 and r[2]))]
+            missing286 = [f"{name} {w}: {g}" for name, gs in want286.items() for w in (1400, 375) for g in gs if g not in rows286[f"{name} {w}"]]
+            check("one setting row (#286): every group with something to set on Settings (its You and Install too) and Sharing sets it in rows, each "
+                  "one's name and help beside its control (about 38%) at 1400 px, above it at 375 px", not bad286 and not missing286,
+                  [missing286, bad286[:8]] if bad286 or missing286 else {k: sum(len(v) for v in gs.values()) for k, gs in rows286.items()})
+            # ---- #494: one pattern each. Every row's name starts level with its control (within 8 px, where they're side by
+            # side), never a hint in a name's place; a card whose rows follow its head has its line of hint there and its first
+            # rule right under it (Display's, Units, Account's, Offline records, Calendar feed); each list empty says so
+            # through emptyState(); Create account is a setting row, as Share with someone is. At 1400 and 375 px
+            con494_js = r"""() => { const out = {align: [], rule: [], nameless: [], rows: 0}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
           const vis = n => !!n && n.checkVisibility();
           const first = box => [...box.querySelectorAll('*')].find(n => vis(n) && n.getBoundingClientRect().height > 0 && !n.closest('.vh'));
           for (const r of document.querySelectorAll('main .set-row')) {
@@ -6100,30 +6102,30 @@ def main():
             if (!hint || getComputedStyle(row).borderTopWidth === '0px' || gap < 0 || gap > 16) out.rule.push(`${name}: ${hint ? Math.round(gap) + 'px under its hint' : 'no hint'}`);
           }
         } return out; }"""
-        con494 = {}
-        for w in (1400, 375):
-            strict.set_viewport_size({"width": w, "height": 900})
-            for name in ("settings", "sharing"):   # (Settings' You and Install too: Account and Admin before #991)
-                strict.goto(f"{base}/{name}.html?profile=1")
+            con494 = {}
+            for w in (1400, 375):
+                strict.set_viewport_size({"width": w, "height": 900})
+                for name in ("settings", "sharing"):   # (Settings' You and Install too: Account and Admin before #991)
+                    strict.goto(f"{base}/{name}.html?profile=1")
+                    strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+                    strict.wait_for_timeout(1500)   # (each page's cards drawn)
+                    con494[f"{name} {w}"] = strict.evaluate(con494_js)
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            bad494 = {k: {x: v[x] for x in ("align", "rule", "nameless") if v[x]} for k, v in con494.items() if v["align"] or v["rule"] or v["nameless"]}
+            check("one card head and one row (#494): on Settings (with You and Install, #991) and Sharing at 1400 and 375 px, every row's name starts within 8 px "
+                  "of its control's top, none has a hint for a name, and each card's first rule follows its line of hint",
+                  not bad494 and all(v["rows"] for v in con494.values()), bad494 or {k: v["rows"] for k, v in con494.items()})
+            empty494 = {}
+            for path, sel in (("sharing.html?profile=1#links", "#links .share-list"), ("settings.html?profile=1#security", "#pkList"),
+                              ("settings.html?profile=1#backups", "#bkList")):
+                strict.goto(f"{base}/{path}")
                 strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-                strict.wait_for_timeout(1500)   # (each page's cards drawn)
-                con494[f"{name} {w}"] = strict.evaluate(con494_js)
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        bad494 = {k: {x: v[x] for x in ("align", "rule", "nameless") if v[x]} for k, v in con494.items() if v["align"] or v["rule"] or v["nameless"]}
-        check("one card head and one row (#494): on Settings (with You and Install, #991) and Sharing at 1400 and 375 px, every row's name starts within 8 px "
-              "of its control's top, none has a hint for a name, and each card's first rule follows its line of hint",
-              not bad494 and all(v["rows"] for v in con494.values()), bad494 or {k: v["rows"] for k, v in con494.items()})
-        empty494 = {}
-        for path, sel in (("sharing.html?profile=1#links", "#links .share-list"), ("settings.html?profile=1#security", "#pkList"),
-                          ("settings.html?profile=1#backups", "#bkList")):
-            strict.goto(f"{base}/{path}")
-            strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-            strict.wait_for_timeout(1200)
-            empty494[sel] = strict.evaluate("""sel => { const c = document.querySelector(sel); return c && [c.querySelector(':scope > .empty-state')?.textContent || null,
+                strict.wait_for_timeout(1200)
+                empty494[sel] = strict.evaluate("""sel => { const c = document.querySelector(sel); return c && [c.querySelector(':scope > .empty-state')?.textContent || null,
                 !!c.querySelector('table'), [...c.children].some(x => x.matches('p.muted, p.hint'))]; }""", sel)
-        strict.goto(base + "/sharing.html?profile=1#milestones")
-        strict.wait_for_selector("#sec-milestones .set-hd", state="attached", timeout=10000)
-        empty494["milestones, result sources"] = strict.evaluate("""() => [milestonesEditor([], () => {}, false), namesEditor({}, () => {}, false, {key: 'sources'})].map(e => {
+            strict.goto(base + "/sharing.html?profile=1#milestones")
+            strict.wait_for_selector("#sec-milestones .set-hd", state="attached", timeout=10000)
+            empty494["milestones, result sources"] = strict.evaluate("""() => [milestonesEditor([], () => {}, false), namesEditor({}, () => {}, false, {key: 'sources'})].map(e => {
             document.querySelector('main').append(e.node);
             const s = e.node.querySelector('.empty-state'), head = e.node.querySelector('.set-head'), r = [s && s.checkVisibility() && s.textContent, head.checkVisibility()];
             e.node.querySelector('.set-add button').click();
@@ -6131,18 +6133,18 @@ def main():
             e.node.querySelector('.set-line:not(.set-head) .btn').click();
             r.push(s.checkVisibility(), document.activeElement === e.node.querySelector('.set-add button'));
             e.node.remove(); return r; })""")
-        check("…every list, empty, says so through emptyState() (#494): Share links, Passkeys and Backups (or lists them), "
-              "Milestones and Result sources (their columns' names once a row is added, and back to the sentence, focus on Add a row, as it's removed)",
-              all(v and (v[0] or v[1]) and not v[2] for k, v in empty494.items() if k.startswith("#"))
-              and [r[:2] for r in empty494["milestones, result sources"]] == [["No milestones yet: each one is marked on every chart.", False],
-                                                                            ["No result sources named yet: each shows as its tag in the records.", False]]
-              and all(r[2:] == [False, True, True, True] for r in empty494["milestones, result sources"]), empty494)
-        # #499: and Install's Outside connections (it said “None yet.” and “None.”) and Set up a source's list (it showed
-        # nothing): each list the server has empty says so through emptyState(), one sentence, and none says “None”
-        strict.goto(base + "/settings.html?profile=1#outside")
-        strict.wait_for_selector("#outsideBody h3", timeout=10000)
-        strict.wait_for_selector("#sourceList > *", state="attached", timeout=10000)
-        empty499 = strict.evaluate("""async () => { const [v, s] = await Promise.all([fetch('api/outside').then(r => r.json()), fetch('api/connect/sources').then(r => r.json())]);
+            check("…every list, empty, says so through emptyState() (#494): Share links, Passkeys and Backups (or lists them), "
+                  "Milestones and Result sources (their columns' names once a row is added, and back to the sentence, focus on Add a row, as it's removed)",
+                  all(v and (v[0] or v[1]) and not v[2] for k, v in empty494.items() if k.startswith("#"))
+                  and [r[:2] for r in empty494["milestones, result sources"]] == [["No milestones yet: each one is marked on every chart.", False],
+                                                                                ["No result sources named yet: each shows as its tag in the records.", False]]
+                  and all(r[2:] == [False, True, True, True] for r in empty494["milestones, result sources"]), empty494)
+            # #499: and Install's Outside connections (it said “None yet.” and “None.”) and Set up a source's list (it showed
+            # nothing): each list the server has empty says so through emptyState(), one sentence, and none says “None”
+            strict.goto(base + "/settings.html?profile=1#outside")
+            strict.wait_for_selector("#outsideBody h3", timeout=10000)
+            strict.wait_for_selector("#sourceList > *", state="attached", timeout=10000)
+            empty499 = strict.evaluate("""async () => { const [v, s] = await Promise.all([fetch('api/outside').then(r => r.json()), fetch('api/connect/sources').then(r => r.json())]);
             const said = box => box && box.matches('.empty-state') && !/^None/.test(box.textContent) ? box.textContent : null;
             const part = h => { const kids = []; for (let n = h.nextElementSibling; n && n.tagName !== 'H3'; n = n.nextElementSibling) kids.push(n); return kids; };
             const out = {}, lists = {"May contact now": v.may_contact, "Connected sources": v.sources, "SMART Health Link fetches": v.health_links, "Health Card issuers' keys": v.card_keys};
@@ -6151,56 +6153,56 @@ def main():
             const src = document.getElementById('sourceList');
             out["Set up a source"] = [s.sources.length, said(src.querySelector(':scope > .empty-state')) || src.querySelectorAll(':scope > .empty-state').length];
             return out; }""")
-        check("…(#499) and Install's Outside connections and Set up a source: each list empty says so through emptyState(), never “None”",
-              len(empty499) == 5 and all(isinstance(v[1], str) if v[0] == 0 else v[1] == 0 for v in empty499.values())
-              and any(v[0] == 0 for v in empty499.values()), empty499)
-        strict.goto(base + "/settings.html?profile=1#accounts")
-        strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-        strict.wait_for_timeout(600)
-        new494 = strict.evaluate("""(() => { const r = document.getElementById('userNew')?.closest('.set-row');
+            check("…(#499) and Install's Outside connections and Set up a source: each list empty says so through emptyState(), never “None”",
+                  len(empty499) == 5 and all(isinstance(v[1], str) if v[0] == 0 else v[1] == 0 for v in empty499.values())
+                  and any(v[0] == 0 for v in empty499.values()), empty499)
+            strict.goto(base + "/settings.html?profile=1#accounts")
+            strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+            strict.wait_for_timeout(600)
+            new494 = strict.evaluate("""(() => { const r = document.getElementById('userNew')?.closest('.set-row');
             return [!!r, r && r.querySelector('.set-row-name')?.textContent, r && r.querySelector('.set-row-lbl .hint')?.textContent.length > 10]; })()""")
-        check("…Create account is a setting row, its name and a line on the left, the form on the right, as Share with someone is (#494)",
-              new494 == [True, "Create an account", True], new494)
-        strict.goto(base + "/settings.html?profile=1#backups")
-        strict.wait_for_selector("#bkSchedule .set-row", timeout=10000)
-        strict.wait_for_timeout(600)
-        keep494 = strict.evaluate("""(() => { const r = [...document.querySelectorAll('#bkSchedule .set-row')].find(x => x.textContent.includes('How many to keep')), h = r.querySelector('.set-row-lbl .hint');
+            check("…Create account is a setting row, its name and a line on the left, the form on the right, as Share with someone is (#494)",
+                  new494 == [True, "Create an account", True], new494)
+            strict.goto(base + "/settings.html?profile=1#backups")
+            strict.wait_for_selector("#bkSchedule .set-row", timeout=10000)
+            strict.wait_for_timeout(600)
+            keep494 = strict.evaluate("""(() => { const r = [...document.querySelectorAll('#bkSchedule .set-row')].find(x => x.textContent.includes('How many to keep')), h = r.querySelector('.set-row-lbl .hint');
             return [Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), r.querySelector('.set-row-name .info > button')?.getAttribute('aria-label')]; })()""")
-        check("…help kept to a line (#494): Backups → How many to keep says one line, the rest behind its ⓘ beside its name", keep494 == [1, "About keeping backups"], keep494)
-        strict.goto(base + "/sharing.html?profile=1#milestones")
-        strict.wait_for_selector("#sec-milestones .set-hd", state="attached", timeout=10000)
-        strict.wait_for_timeout(600)
-        lone = strict.evaluate("""(() => { const r = document.getElementById('setReset'), h = document.getElementById('groupTitle').getBoundingClientRect(), b = r.getBoundingClientRect();
+            check("…help kept to a line (#494): Backups → How many to keep says one line, the rest behind its ⓘ beside its name", keep494 == [1, "About keeping backups"], keep494)
+            strict.goto(base + "/sharing.html?profile=1#milestones")
+            strict.wait_for_selector("#sec-milestones .set-hd", state="attached", timeout=10000)
+            strict.wait_for_timeout(600)
+            lone = strict.evaluate("""(() => { const r = document.getElementById('setReset'), h = document.getElementById('groupTitle').getBoundingClientRect(), b = r.getBoundingClientRect();
             return [r.checkVisibility() && r.textContent, b.top < h.bottom && b.bottom > h.top, document.querySelector('#sec-milestones .set-hd > .btn').checkVisibility(),
                     document.querySelector('#sec-milestones .set-hd > h2').matches('.vh')]; })()""")
-        strict.click("#setNav a[data-group=dashboard]")
-        strict.wait_for_timeout(300)
-        lone.append(strict.evaluate("document.querySelector('#sec-health h2').textContent"))
-        check("…a card alone in its group (Milestones): Reset to defaults beside the group's title, the h1, and not in the card; Workouts' card "
-              "is named by its tab, in Dashboard (#409, #1165)", lone == ["Reset to defaults", True, False, True, "Body and activity"], lone)
-        strict.goto(base + "/settings.html?profile=1#backups")   # (as the sidebar's checks left it, for its search below)
-        strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-        strict.wait_for_timeout(600)
-        strict.fill("#setFind", "usb stick")
-        strict.wait_for_timeout(200)
-        found = strict.evaluate("[document.getElementById('groupTitle').textContent, [...document.querySelectorAll('main > section')].filter(s => s.checkVisibility()).map(s => s.id), "
-                                "document.querySelector('#backups > .set-hd > h2').getBoundingClientRect().width > 2, !!document.querySelector('#setNav a[aria-current=page]')]")
-        strict.fill("#setFind", "no such thing zq")
-        strict.wait_for_timeout(200)
-        empty = strict.evaluate("(b => [b.checkVisibility() && b.querySelector('p').textContent, ...[...b.querySelectorAll('button')].map(x => x.textContent)])(document.getElementById('setNone'))")
-        strict.click("#setNone button:text-is('Clear the search')")
-        back = strict.evaluate("[document.activeElement.id, document.getElementById('setFind').value, document.getElementById('groupTitle').textContent, document.getElementById('setNone').hidden]")
-        check("…its search on every page (Settings' here, from Install's Backups, #991): the parts that mention it, from every group, each with its title, or says none does, with a button that clears it",
-              found[0] == "Find in Settings" and "backups" in found[1] and "users" not in found[1] and found[2] and not found[3]
-              and empty == ["Nothing in Settings matches “no such thing zq”.", "Search everywhere for “no such thing zq”", "Clear the search"] and back == ["setFind", "", "Backups", True], (found, empty, back))
-        # ---- help text (#280, after #176's "More about this"): under a heading, one line of hint at most before what its
-        # card holds (as laid out at 1400 px, the sidebar beside it: the lines its words take, as the tile checks measure them; a disclosure
-        # counts its summary's line). The rest of a card's background is behind an ⓘ beside its heading, named "About"
-        # and the heading (its tip the same), which opens under it from the keyboard and closes with Escape, focus kept on
-        # it and put back on it; a card alone in its group has it beside the h1. No disclosure is labelled "More about
-        # this". On every group of Sources, Sharing, Settings, Account and Admin, every records tab and Getting
-        # started. What someone needs in order to act (.howto) stays in full, and isn't counted.
-        HELP_JS = r"""() => {
+            strict.click("#setNav a[data-group=dashboard]")
+            strict.wait_for_timeout(300)
+            lone.append(strict.evaluate("document.querySelector('#sec-health h2').textContent"))
+            check("…a card alone in its group (Milestones): Reset to defaults beside the group's title, the h1, and not in the card; Workouts' card "
+                  "is named by its tab, in Dashboard (#409, #1165)", lone == ["Reset to defaults", True, False, True, "Body and activity"], lone)
+            strict.goto(base + "/settings.html?profile=1#backups")   # (as the sidebar's checks left it, for its search below)
+            strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+            strict.wait_for_timeout(600)
+            strict.fill("#setFind", "usb stick")
+            strict.wait_for_timeout(200)
+            found = strict.evaluate("[document.getElementById('groupTitle').textContent, [...document.querySelectorAll('main > section')].filter(s => s.checkVisibility()).map(s => s.id), "
+                                    "document.querySelector('#backups > .set-hd > h2').getBoundingClientRect().width > 2, !!document.querySelector('#setNav a[aria-current=page]')]")
+            strict.fill("#setFind", "no such thing zq")
+            strict.wait_for_timeout(200)
+            empty = strict.evaluate("(b => [b.checkVisibility() && b.querySelector('p').textContent, ...[...b.querySelectorAll('button')].map(x => x.textContent)])(document.getElementById('setNone'))")
+            strict.click("#setNone button:text-is('Clear the search')")
+            back = strict.evaluate("[document.activeElement.id, document.getElementById('setFind').value, document.getElementById('groupTitle').textContent, document.getElementById('setNone').hidden]")
+            check("…its search on every page (Settings' here, from Install's Backups, #991): the parts that mention it, from every group, each with its title, or says none does, with a button that clears it",
+                  found[0] == "Find in Settings" and "backups" in found[1] and "users" not in found[1] and found[2] and not found[3]
+                  and empty == ["Nothing in Settings matches “no such thing zq”.", "Search everywhere for “no such thing zq”", "Clear the search"] and back == ["setFind", "", "Backups", True], (found, empty, back))
+            # ---- help text (#280, after #176's "More about this"): under a heading, one line of hint at most before what its
+            # card holds (as laid out at 1400 px, the sidebar beside it: the lines its words take, as the tile checks measure them; a disclosure
+            # counts its summary's line). The rest of a card's background is behind an ⓘ beside its heading, named "About"
+            # and the heading (its tip the same), which opens under it from the keyboard and closes with Escape, focus kept on
+            # it and put back on it; a card alone in its group has it beside the h1. No disclosure is labelled "More about
+            # this". On every group of Sources, Sharing, Settings, Account and Admin, every records tab and Getting
+            # started. What someone needs in order to act (.howto) stays in full, and isn't counted.
+            HELP_JS = r"""() => {
           const lines = e => { const tops = [], w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
             for (let n; (n = w.nextNode());) {
               if (!n.parentElement.checkVisibility() || n.parentElement.closest('.vh')) continue;
@@ -6230,208 +6232,213 @@ def main():
           }
           return {more, over, infos};
         }"""
-        INFO_KEYS = """id => { const b = document.getElementById(id), w = document.getElementById(b.getAttribute('aria-controls'));
+            INFO_KEYS = """id => { const b = document.getElementById(id), w = document.getElementById(b.getAttribute('aria-controls'));
           return [w.matches(':popover-open'), b.getAttribute('aria-expanded'), document.activeElement === b]; }"""
-        help_more, help_over, help_names, help_keys, help_seen = 0, [], [], [], {}
-        def help_here(where):
-            nonlocal help_more
-            strict.wait_for_load_state("networkidle")
-            strict.wait_for_timeout(300)
-            r = strict.evaluate(HELP_JS)
-            help_more += r["more"]
-            help_over.extend(f"{where}: {o}" for o in r["over"])
-            help_seen[where] = [i["name"] for i in r["infos"]]
-            for i in r["infos"]:
-                if not (i["about"] and i["name"] == "About " + i["about"] and i["tip"] == i["name"] and i["words"]):
-                    help_names.append((where, i))
-                strict.focus("#" + i["id"])
-                strict.keyboard.press("Enter")
-                strict.wait_for_timeout(120)
-                opened = strict.evaluate(INFO_KEYS, i["id"])
-                strict.keyboard.press("Escape")
-                strict.wait_for_timeout(120)
-                shut = strict.evaluate(INFO_KEYS, i["id"])
-                if opened != [True, "true", True] or shut != [False, "false", True]:
-                    help_keys.append((where, i["name"], opened, shut))
-        strict.set_viewport_size({"width": 1400 + 248, "height": 900})   # 1400 px of page beside the sidebar (app.css --side-w, 1100 px and wider)
-        strict.goto(base + "/")
-        for _ in range(100):   # (under the CSP: no wait_for_function, whose string is eval'd)
-            if strict.evaluate("typeof booted !== 'undefined' && booted"):
-                break
-            strict.wait_for_timeout(200)
-        for tab, how in (("Overview", "switchTab('overview')"), ("Body and activity", "switchTab('health')"), ("Medications", "switchTab('medications')"), ("Timeline", "switchTab('timeline', 'timeline')"),
-                         ("Journal", "switchTab('timeline', 'journal')"), ("Labs", "switchTab('labs', 'chart')"), ("Labs heatmap", "switchTab('labs', 'heatmap')"),
-                         ("Costs", "costState.view = 'claims'; switchTab('costs')"), ("Costs paid", "costState.view = 'paid'; switchTab('costs')")):
-            strict.evaluate(how)
-            help_here("records " + tab)
-        strict.evaluate("costState.view = 'claims'; switchTab('overview')")   # (as the checks after expect it)
-        strict.wait_for_timeout(300)
-        for page_ in ("sources", "sharing", "settings"):   # (Settings' You and Install: Account and Admin before #991)
-            strict.goto(base + f"/{page_}.html?profile=1")
-            strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-            if page_ == "sources":   # (Portals and health plans listed once /api/me has said connected sources are on, #1096)
-                strict.evaluate("SgSources.ready.then(() => true)")
-            for g in strict.evaluate("[...document.querySelectorAll('main > nav.set-nav a[data-group]')].map(a => a.dataset.group)"):
-                strict.click(f"main > nav.set-nav a[data-group='{g}']")
-                help_here(f"{page_} {g}")
-        strict.goto(base + "/guide.html?profile=1")
-        help_here("guide")
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        check("help text (#280): no disclosure is labelled “More about this”, on any group of any page, any records tab or the guide", help_more == 0, help_more)
-        check("…and no heading has more than one line of hint before its card's content, at 1400 px (beside the sidebar)", help_seen and not help_over, help_over)
-        check("…the rest behind an ⓘ beside the heading, named “About” and the heading (or the name it’s given, #460), its tip the same (a card alone: beside the h1)", not help_names, help_names)
-        n_info = sum(len(v) for v in help_seen.values())
-        check(f"…each ⓘ ({n_info}) opens under it by Enter, focus kept on it, and Escape closes it, focus on it still", n_info >= 30 and not help_keys, help_keys)
-        check("…on the pages that have background to give", all(help_seen.get(w) for w in (
-              "records Overview", "records Body and activity", "records Journal", "records Labs", "records Labs heatmap",   # (the Timeline's was how to pan, #295)
-              "sources upload", "sources portals", "sources phone", "sharing links", "sharing calendar", "sharing export",
-              "sharing dashboard", "sharing about", "settings security", "settings accounts", "settings backups", "settings outside")), help_seen)   # (#1166: Dashboard and About this person the profile page's)
-        # a card alone in its group (Sources → Upload files): its ⓘ beside the h1, and back in the card beside its own
-        # title when the search shows it among others
-        strict.goto(base + "/sources.html?profile=1#upload")
-        strict.wait_for_selector("#groupTitle + .info > button", timeout=10000)
-        strict.fill("#srcFind", "export")
-        strict.wait_for_timeout(300)
-        back_ = strict.evaluate("[!!document.querySelector('#importer .set-hd > h2 + .info'), !document.querySelector('#groupTitle + .info')]")
-        strict.fill("#srcFind", "")
-        strict.wait_for_timeout(300)
-        check("…a lone card's ⓘ beside the h1, and beside its own title while the search shows it with others",
-              back_ == [True, True] and strict.evaluate("!!document.querySelector('#groupTitle + .info') && document.querySelector('#groupTitle + .info > button').getAttribute('aria-label') === 'About Upload files'"), back_)
-        # open, in light and dark: axe finds nothing serious; on a phone it's a sheet from the screen's foot, named as
-        # the ⓘ is, closed by Escape with focus back on the ⓘ, fitting 375 and 320 px
-        strict.click("#groupTitle + .info > button")
-        strict.wait_for_timeout(200)
-        for theme in ("light", "dark"):
-            strict.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
-            strict.wait_for_timeout(150)
-            serious, minor = axe_check(strict, f"Upload files' ⓘ open ({theme})")
-            check(f"…axe finds nothing serious with one open ({theme})", not serious, "; ".join(serious + minor)[:600])
-        strict.keyboard.press("Escape")
-        for w in (375, 320):
-            strict.set_viewport_size({"width": w, "height": 800})
-            strict.wait_for_timeout(250)
-            strict.focus("#groupTitle + .info > button")
-            strict.keyboard.press("Enter")
-            strict.wait_for_timeout(400)
-            sheet = strict.evaluate("""(() => { const d = document.querySelector('dialog.sheet[open]'), r = d && d.getBoundingClientRect();
-              return d && [d.querySelector('h2').textContent, d.querySelector('.sheet-body').textContent.includes('Files go to your Sanguity server only'),
-                r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1, document.documentElement.scrollWidth <= innerWidth]; })()""")
-            strict.keyboard.press("Escape")
-            strict.wait_for_timeout(400)
-            after_ = strict.evaluate("[!!document.querySelector('dialog.sheet[open]'), document.activeElement.getAttribute('aria-label'), document.querySelector('#groupTitle + .info .about-words').textContent.includes('Files go to')]")
-            check(f"…at {w} px it opens as a sheet, named as the ⓘ is, fitting the screen; Escape closes it, focus back on the ⓘ, its words back under it",
-                  sheet == ["About Upload files", True, True, True] and after_ == [False, "About Upload files", True], (sheet, after_))
-        # (#447) an ⓘ's id is from what it's about, so a tab drawn again (a window going from 1400 to 1200 px) gives focus
-        # back to it and, left open, it opens again, on Medications, the Overview and Costs' What you paid; on a phone its
-        # sheet stays open as the phone turns, focus in it, and Escape puts focus back on the ⓘ drawn since, its words back
-        # under it, once
-        def strict_records(hash_):
-            strict.goto(base + "/?profile=1#" + hash_)
-            for _ in range(100):
+            help_more, help_over, help_names, help_keys, help_seen = 0, [], [], [], {}
+            def help_here(where):
+                nonlocal help_more
+                strict.wait_for_load_state("networkidle")
+                strict.wait_for_timeout(300)
+                r = strict.evaluate(HELP_JS)
+                help_more += r["more"]
+                help_over.extend(f"{where}: {o}" for o in r["over"])
+                help_seen[where] = [i["name"] for i in r["infos"]]
+                for i in r["infos"]:
+                    if not (i["about"] and i["name"] == "About " + i["about"] and i["tip"] == i["name"] and i["words"]):
+                        help_names.append((where, i))
+                    strict.focus("#" + i["id"])
+                    strict.keyboard.press("Enter")
+                    strict.wait_for_timeout(120)
+                    opened = strict.evaluate(INFO_KEYS, i["id"])
+                    strict.keyboard.press("Escape")
+                    strict.wait_for_timeout(120)
+                    shut = strict.evaluate(INFO_KEYS, i["id"])
+                    if opened != [True, "true", True] or shut != [False, "false", True]:
+                        help_keys.append((where, i["name"], opened, shut))
+            strict.set_viewport_size({"width": 1400 + 248, "height": 900})   # 1400 px of page beside the sidebar (app.css --side-w, 1100 px and wider)
+            strict.goto(base + "/")
+            for _ in range(100):   # (under the CSP: no wait_for_function, whose string is eval'd)
                 if strict.evaluate("typeof booted !== 'undefined' && booted"):
                     break
                 strict.wait_for_timeout(200)
-            strict.wait_for_timeout(500)
-        FIRST447 = "[...document.querySelectorAll('main .info > button')].find(b => b.checkVisibility())"
-        OPEN447 = """(() => { const a = document.activeElement;
+            for tab, how in (("Overview", "switchTab('overview')"), ("Body and activity", "switchTab('health')"), ("Medications", "switchTab('medications')"), ("Timeline", "switchTab('timeline', 'timeline')"),
+                             ("Journal", "switchTab('timeline', 'journal')"), ("Labs", "switchTab('labs', 'chart')"), ("Labs heatmap", "switchTab('labs', 'heatmap')"),
+                             ("Costs", "costState.view = 'claims'; switchTab('costs')"), ("Costs paid", "costState.view = 'paid'; switchTab('costs')")):
+                strict.evaluate(how)
+                help_here("records " + tab)
+            strict.evaluate("costState.view = 'claims'; switchTab('overview')")   # (as the checks after expect it)
+            strict.wait_for_timeout(300)
+            for page_ in ("sources", "sharing", "settings"):   # (Settings' You and Install: Account and Admin before #991)
+                strict.goto(base + f"/{page_}.html?profile=1")
+                strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+                if page_ == "sources":   # (Portals and health plans listed once /api/me has said connected sources are on, #1096)
+                    strict.evaluate("SgSources.ready.then(() => true)")
+                for g in strict.evaluate("[...document.querySelectorAll('main > nav.set-nav a[data-group]')].map(a => a.dataset.group)"):
+                    strict.click(f"main > nav.set-nav a[data-group='{g}']")
+                    help_here(f"{page_} {g}")
+            strict.goto(base + "/guide.html?profile=1")
+            help_here("guide")
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            check("help text (#280): no disclosure is labelled “More about this”, on any group of any page, any records tab or the guide", help_more == 0, help_more)
+            check("…and no heading has more than one line of hint before its card's content, at 1400 px (beside the sidebar)", help_seen and not help_over, help_over)
+            check("…the rest behind an ⓘ beside the heading, named “About” and the heading (or the name it’s given, #460), its tip the same (a card alone: beside the h1)", not help_names, help_names)
+            n_info = sum(len(v) for v in help_seen.values())
+            check(f"…each ⓘ ({n_info}) opens under it by Enter, focus kept on it, and Escape closes it, focus on it still", n_info >= 30 and not help_keys, help_keys)
+            check("…on the pages that have background to give", all(help_seen.get(w) for w in (
+                  "records Overview", "records Body and activity", "records Journal", "records Labs", "records Labs heatmap",   # (the Timeline's was how to pan, #295)
+                  "sources upload", "sources portals", "sources phone", "sharing links", "sharing calendar", "sharing export",
+                  "sharing dashboard", "sharing about", "settings security", "settings accounts", "settings backups", "settings outside")), help_seen)   # (#1166: Dashboard and About this person the profile page's)
+            # a card alone in its group (Sources → Upload files): its ⓘ beside the h1, and back in the card beside its own
+            # title when the search shows it among others
+            strict.goto(base + "/sources.html?profile=1#upload")
+            strict.wait_for_selector("#groupTitle + .info > button", timeout=10000)
+            strict.fill("#srcFind", "export")
+            strict.wait_for_timeout(300)
+            back_ = strict.evaluate("[!!document.querySelector('#importer .set-hd > h2 + .info'), !document.querySelector('#groupTitle + .info')]")
+            strict.fill("#srcFind", "")
+            strict.wait_for_timeout(300)
+            check("…a lone card's ⓘ beside the h1, and beside its own title while the search shows it with others",
+                  back_ == [True, True] and strict.evaluate("!!document.querySelector('#groupTitle + .info') && document.querySelector('#groupTitle + .info > button').getAttribute('aria-label') === 'About Upload files'"), back_)
+            # open, in light and dark: axe finds nothing serious; on a phone it's a sheet from the screen's foot, named as
+            # the ⓘ is, closed by Escape with focus back on the ⓘ, fitting 375 and 320 px
+            strict.click("#groupTitle + .info > button")
+            strict.wait_for_timeout(200)
+            for theme in ("light", "dark"):
+                strict.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+                strict.wait_for_timeout(150)
+                serious, minor = axe_check(strict, f"Upload files' ⓘ open ({theme})")
+                check(f"…axe finds nothing serious with one open ({theme})", not serious, "; ".join(serious + minor)[:600])
+            strict.keyboard.press("Escape")
+            for w in (375, 320):
+                strict.set_viewport_size({"width": w, "height": 800})
+                strict.wait_for_timeout(250)
+                strict.focus("#groupTitle + .info > button")
+                strict.keyboard.press("Enter")
+                strict.wait_for_timeout(400)
+                sheet = strict.evaluate("""(() => { const d = document.querySelector('dialog.sheet[open]'), r = d && d.getBoundingClientRect();
+              return d && [d.querySelector('h2').textContent, d.querySelector('.sheet-body').textContent.includes('Files go to your Sanguity server only'),
+                r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1, document.documentElement.scrollWidth <= innerWidth]; })()""")
+                strict.keyboard.press("Escape")
+                strict.wait_for_timeout(400)
+                after_ = strict.evaluate("[!!document.querySelector('dialog.sheet[open]'), document.activeElement.getAttribute('aria-label'), document.querySelector('#groupTitle + .info .about-words').textContent.includes('Files go to')]")
+                check(f"…at {w} px it opens as a sheet, named as the ⓘ is, fitting the screen; Escape closes it, focus back on the ⓘ, its words back under it",
+                      sheet == ["About Upload files", True, True, True] and after_ == [False, "About Upload files", True], (sheet, after_))
+            # (#447) an ⓘ's id is from what it's about, so a tab drawn again (a window going from 1400 to 1200 px) gives focus
+            # back to it and, left open, it opens again, on Medications, the Overview and Costs' What you paid; on a phone its
+            # sheet stays open as the phone turns, focus in it, and Escape puts focus back on the ⓘ drawn since, its words back
+            # under it, once
+            def strict_records(hash_):
+                strict.goto(base + "/?profile=1#" + hash_)
+                for _ in range(100):
+                    if strict.evaluate("typeof booted !== 'undefined' && booted"):
+                        break
+                    strict.wait_for_timeout(200)
+                strict.wait_for_timeout(500)
+            FIRST447 = "[...document.querySelectorAll('main .info > button')].find(b => b.checkVisibility())"
+            OPEN447 = """(() => { const a = document.activeElement;
           return [a.closest('main .info') ? a.getAttribute('aria-label') : a.tagName, [...document.querySelectorAll('main .pop-text')].filter(x => x.matches(':popover-open')).map(x => x.getAttribute('aria-label')),
                   a !== window.sg447]; })()"""
-        kept447, turned447 = {}, {}
-        for hash_ in ("medications", "overview", "costs-paid"):
-            strict.set_viewport_size({"width": 1400, "height": 900})
-            strict_records(hash_)
-            strict.evaluate(f"(window.sg447 = {FIRST447}).focus()")
-            strict.keyboard.press("Enter")
-            strict.wait_for_timeout(200)
-            before = strict.evaluate(OPEN447)
-            strict.set_viewport_size({"width": 1200, "height": 900})
-            strict.wait_for_timeout(600)   # (drawn again once the window's settled, 120 ms: timeline.js)
-            kept447[hash_] = [before, strict.evaluate(OPEN447)]
-            strict.keyboard.press("Escape")
-            strict.set_viewport_size({"width": 390, "height": 844})
-            strict_records(hash_)
-            words = strict.evaluate(f"(b => {{ window.sg447 = b; b.focus(); return [b.getAttribute('aria-label'), document.getElementById(b.getAttribute('aria-controls')).textContent]; }})({FIRST447})")
-            strict.keyboard.press("Enter")
-            strict.wait_for_timeout(400)
-            SHEET447 = "(d => [!!d && d.querySelector('h2').textContent, !!d && d.contains(document.activeElement), !window.sg447.isConnected])(document.querySelector('dialog.sheet[open]'))"
-            sheet = [strict.evaluate(SHEET447)]
-            strict.set_viewport_size({"width": 844, "height": 390})
-            strict.wait_for_timeout(600)
-            sheet.append(strict.evaluate(SHEET447))
-            strict.keyboard.press("Escape")
-            strict.wait_for_timeout(400)
-            sheet.append(strict.evaluate("""n => { const a = document.activeElement, w = a.closest('.info') && document.getElementById(a.getAttribute('aria-controls'));
-              return [!!document.querySelector('dialog.sheet[open]'), a.getAttribute('aria-label'), a.getAttribute('aria-expanded'), !!w && w.textContent]; }"""))
-            turned447[hash_] = [words, sheet]
-        check("…an ⓘ open on Medications, the Overview and What you paid stays open across a redraw (1400 to 1200 px), focus kept on it (#447)",
-              all(b[0].startswith("About ") and b[1] == [b[0]] and not b[2] and a == [b[0], b[1], True] for b, a in kept447.values()), kept447)
-        check("…on a phone its sheet stays open as the phone turns, focus in it; Escape puts focus back on the ⓘ, its words back under it once (#447)",
-              all(s[0] == [w[0], True, False] and s[1] == [w[0], True, True] and s[2] == [False, w[0], "false", w[1]] for w, s in turned447.values()), turned447)
-        # (#447) no ⓘ is named after the period: on every records tab and view, the same names whatever the period, none with its words
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        strict_records("overview")
-        names447 = {}
-        for tab, how in (("Overview", "switchTab('overview')"), ("Body and activity", "switchTab('health')"), ("Medications", "switchTab('medications')"), ("Timeline", "switchTab('timeline', 'timeline')"),
-                         ("Journal", "switchTab('timeline', 'journal')"), ("Labs", "switchTab('labs', 'chart')"), ("Labs heatmap", "switchTab('labs', 'heatmap')"),
-                         ("Costs", "switchTab('costs', 'claims')"), ("Costs paid", "switchTab('costs', 'paid')")):
-            strict.evaluate(how)
-            names447[tab] = []
-            for p_ in ("2y", "1y", "all", "m0"):
-                strict.evaluate(f"applyPreset('{p_}')")
+            kept447, turned447 = {}, {}
+            for hash_ in ("medications", "overview", "costs-paid"):
+                strict.set_viewport_size({"width": 1400, "height": 900})
+                strict_records(hash_)
+                strict.evaluate(f"(window.sg447 = {FIRST447}).focus()")
+                strict.keyboard.press("Enter")
                 strict.wait_for_timeout(200)
-                names447[tab].append(strict.evaluate("[periodLabel('all the records'), [...document.querySelectorAll('main .info > button')].filter(b => b.checkVisibility()).map(b => b.getAttribute('aria-label'))]"))
-        strict.evaluate("applyPreset('2y'); costState.view = 'claims'; switchTab('overview')")
-        named447 = {t: v for t, v in names447.items() if any(n != v[0][1] for _, n in v) or any(p_.lower() in x.lower() for p_, n in v for x in n)}
-        check("…no ⓘ is named after the period, on any records tab or view, in any period: the lane's “About the medications lane”, What you paid's “About what you paid” (#447)",
-              not named447 and "About the medications lane" in names447["Medications"][0][1] and "About what you paid" in names447["Costs paid"][0][1], named447 or names447)
-        # (#447) the words behind them say where things are from where they're read: Today's on Medications says below, the
-        # Overview's says the Medications tab; the calendar feed's names that tab
-        WORDS447 = "s => [...document.querySelectorAll(s)].map(w => w.textContent).join(' ')"
-        TODAY460 = "s => document.querySelector(s + ' .info > button')?.getAttribute('aria-label')"
-        strict.evaluate("switchTab('medications')")
-        on_meds = strict.evaluate(WORDS447, "#medToday .about-words")
-        today460 = [strict.evaluate(TODAY460, "#medToday")]
-        strict.evaluate("switchTab('overview')")
-        on_ov = strict.evaluate(WORDS447, "#ovDoses .about-words")
-        today460.append(strict.evaluate(TODAY460, "#ovDoses"))
-        check("…Today's ⓘ is named the same on Medications and the Overview, “About today's medication doses”, under either heading (#460)",
-              today460 == ["About today's medication doses"] * 2, today460)
-        strict.goto(base + "/sharing.html?profile=1#calendar")
-        strict.wait_for_selector("#calendar:not([hidden])", timeout=10000)
-        strict.wait_for_timeout(300)
-        feed = strict.evaluate("(b => b ? document.getElementById(b.getAttribute('aria-controls')).textContent : '')(document.querySelector('.info > button[aria-label=\"About Calendar feed\"]'))")   # (alone in its group: beside the h1)
-        check("…worded for where they're read: Today's ⓘ on Medications (“its details, below”) and on the Overview (“on the Medications tab”); the calendar feed's (“the Medications tab”) (#447)",
-              "(its details, below)" in on_meds and "(its details, on the Medications tab)" in on_ov and "(the Medications tab)" in " ".join(feed.split()) and "Timeline →" not in feed,
-              [on_meds[:120], on_ov[:120], feed])
-        # (#447) a section's help moved behind its ⓘ is still found by the sidebar's search: Units', from another group
-        # (Display's, on Settings: from Sign-in and security, #1166)
-        strict.goto(base + "/settings.html?profile=1#security")
-        strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
-        strict.wait_for_timeout(600)
-        strict.fill("#setFind", "Only exact conversions")
-        strict.wait_for_timeout(300)
-        units447 = strict.evaluate("[[...document.querySelectorAll('main section[id]')].filter(s => s.checkVisibility() && !s.parentElement.closest('section')).map(s => s.id), document.getElementById('setNone').hidden]")
-        strict.fill("#setFind", "")
-        check("…and Settings' search finds what's behind a section's ⓘ: “Only exact conversions” shows Units (#447)", units447 == [["sec-units"], True], units447)
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        strict.evaluate("document.documentElement.dataset.theme = 'dark'")
-        # what a person needs to decide stays in the leads (#176): a share link's reach, an export's privacy
-        strict.goto(base + "/sharing.html?profile=1#links")
-        strict.wait_for_selector("#links .share-links > p.hint", timeout=10000)
-        links_lead = strict.evaluate("document.querySelector('#links .share-links > p.hint').textContent")
-        strict.click("#setNav a[data-group=export]")
-        export_lead = strict.evaluate("document.querySelector('#export > p.hint').textContent")
-        check("…while what a person needs to decide stays in the leads: a share link's reach, an export's privacy", "Whoever has the link can open it" in links_lead
-              and "as private as the records" in export_lead, (links_lead, export_lead))
-        strict.goto(base + "/sources.html?profile=1#history")
-        strict.wait_for_selector("#historyList li", timeout=10000)
-        check("…and that undoing an import removes what it brought, with Fetch the only time a Health Link's server is contacted",
-              "Undoing an import removes the records" in strict.inner_text("#history")
-              and "only when you choose Fetch" in strict.evaluate("document.querySelector('#healthLink p.hint').textContent"))
+                before = strict.evaluate(OPEN447)
+                strict.set_viewport_size({"width": 1200, "height": 900})
+                strict.wait_for_timeout(600)   # (drawn again once the window's settled, 120 ms: timeline.js)
+                kept447[hash_] = [before, strict.evaluate(OPEN447)]
+                strict.keyboard.press("Escape")
+                strict.set_viewport_size({"width": 390, "height": 844})
+                strict_records(hash_)
+                words = strict.evaluate(f"(b => {{ window.sg447 = b; b.focus(); return [b.getAttribute('aria-label'), document.getElementById(b.getAttribute('aria-controls')).textContent]; }})({FIRST447})")
+                strict.keyboard.press("Enter")
+                strict.wait_for_timeout(400)
+                SHEET447 = "(d => [!!d && d.querySelector('h2').textContent, !!d && d.contains(document.activeElement), !window.sg447.isConnected])(document.querySelector('dialog.sheet[open]'))"
+                sheet = [strict.evaluate(SHEET447)]
+                strict.set_viewport_size({"width": 844, "height": 390})
+                strict.wait_for_timeout(600)
+                sheet.append(strict.evaluate(SHEET447))
+                strict.keyboard.press("Escape")
+                strict.wait_for_timeout(400)
+                sheet.append(strict.evaluate("""n => { const a = document.activeElement, w = a.closest('.info') && document.getElementById(a.getAttribute('aria-controls'));
+              return [!!document.querySelector('dialog.sheet[open]'), a.getAttribute('aria-label'), a.getAttribute('aria-expanded'), !!w && w.textContent]; }"""))
+                turned447[hash_] = [words, sheet]
+            check("…an ⓘ open on Medications, the Overview and What you paid stays open across a redraw (1400 to 1200 px), focus kept on it (#447)",
+                  all(b[0].startswith("About ") and b[1] == [b[0]] and not b[2] and a == [b[0], b[1], True] for b, a in kept447.values()), kept447)
+            check("…on a phone its sheet stays open as the phone turns, focus in it; Escape puts focus back on the ⓘ, its words back under it once (#447)",
+                  all(s[0] == [w[0], True, False] and s[1] == [w[0], True, True] and s[2] == [False, w[0], "false", w[1]] for w, s in turned447.values()), turned447)
+            # (#447) no ⓘ is named after the period: on every records tab and view, the same names whatever the period, none with its words
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            strict_records("overview")
+            names447 = {}
+            for tab, how in (("Overview", "switchTab('overview')"), ("Body and activity", "switchTab('health')"), ("Medications", "switchTab('medications')"), ("Timeline", "switchTab('timeline', 'timeline')"),
+                             ("Journal", "switchTab('timeline', 'journal')"), ("Labs", "switchTab('labs', 'chart')"), ("Labs heatmap", "switchTab('labs', 'heatmap')"),
+                             ("Costs", "switchTab('costs', 'claims')"), ("Costs paid", "switchTab('costs', 'paid')")):
+                strict.evaluate(how)
+                names447[tab] = []
+                for p_ in ("2y", "1y", "all", "m0"):
+                    strict.evaluate(f"applyPreset('{p_}')")
+                    strict.wait_for_timeout(200)
+                    names447[tab].append(strict.evaluate("[periodLabel('all the records'), [...document.querySelectorAll('main .info > button')].filter(b => b.checkVisibility()).map(b => b.getAttribute('aria-label'))]"))
+            strict.evaluate("applyPreset('2y'); costState.view = 'claims'; switchTab('overview')")
+            named447 = {t: v for t, v in names447.items() if any(n != v[0][1] for _, n in v) or any(p_.lower() in x.lower() for p_, n in v for x in n)}
+            check("…no ⓘ is named after the period, on any records tab or view, in any period: the lane's “About the medications lane”, What you paid's “About what you paid” (#447)",
+                  not named447 and "About the medications lane" in names447["Medications"][0][1] and "About what you paid" in names447["Costs paid"][0][1], named447 or names447)
+            # (#447) the words behind them say where things are from where they're read: Today's on Medications says below, the
+            # Overview's says the Medications tab; the calendar feed's names that tab
+            WORDS447 = "s => [...document.querySelectorAll(s)].map(w => w.textContent).join(' ')"
+            TODAY460 = "s => document.querySelector(s + ' .info > button')?.getAttribute('aria-label')"
+            strict.evaluate("switchTab('medications')")
+            on_meds = strict.evaluate(WORDS447, "#medToday .about-words")
+            today460 = [strict.evaluate(TODAY460, "#medToday")]
+            strict.evaluate("switchTab('overview')")
+            on_ov = strict.evaluate(WORDS447, "#ovDoses .about-words")
+            today460.append(strict.evaluate(TODAY460, "#ovDoses"))
+            check("…Today's ⓘ is named the same on Medications and the Overview, “About today's medication doses”, under either heading (#460)",
+                  today460 == ["About today's medication doses"] * 2, today460)
+            strict.goto(base + "/sharing.html?profile=1#calendar")
+            strict.wait_for_selector("#calendar:not([hidden])", timeout=10000)
+            strict.wait_for_timeout(300)
+            feed = strict.evaluate("(b => b ? document.getElementById(b.getAttribute('aria-controls')).textContent : '')(document.querySelector('.info > button[aria-label=\"About Calendar feed\"]'))")   # (alone in its group: beside the h1)
+            check("…worded for where they're read: Today's ⓘ on Medications (“its details, below”) and on the Overview (“on the Medications tab”); the calendar feed's (“the Medications tab”) (#447)",
+                  "(its details, below)" in on_meds and "(its details, on the Medications tab)" in on_ov and "(the Medications tab)" in " ".join(feed.split()) and "Timeline →" not in feed,
+                  [on_meds[:120], on_ov[:120], feed])
+            # (#447) a section's help moved behind its ⓘ is still found by the sidebar's search: Units', from another group
+            # (Display's, on Settings: from Sign-in and security, #1166)
+            strict.goto(base + "/settings.html?profile=1#security")
+            strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
+            strict.wait_for_timeout(600)
+            strict.fill("#setFind", "Only exact conversions")
+            strict.wait_for_timeout(300)
+            units447 = strict.evaluate("[[...document.querySelectorAll('main section[id]')].filter(s => s.checkVisibility() && !s.parentElement.closest('section')).map(s => s.id), document.getElementById('setNone').hidden]")
+            strict.fill("#setFind", "")
+            check("…and Settings' search finds what's behind a section's ⓘ: “Only exact conversions” shows Units (#447)", units447 == [["sec-units"], True], units447)
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            strict.evaluate("document.documentElement.dataset.theme = 'dark'")
+            # what a person needs to decide stays in the leads (#176): a share link's reach, an export's privacy
+            strict.goto(base + "/sharing.html?profile=1#links")
+            strict.wait_for_selector("#links .share-links > p.hint", timeout=10000)
+            links_lead = strict.evaluate("document.querySelector('#links .share-links > p.hint').textContent")
+            strict.click("#setNav a[data-group=export]")
+            export_lead = strict.evaluate("document.querySelector('#export > p.hint').textContent")
+            check("…while what a person needs to decide stays in the leads: a share link's reach, an export's privacy", "Whoever has the link can open it" in links_lead
+                  and "as private as the records" in export_lead, (links_lead, export_lead))
+            strict.goto(base + "/sources.html?profile=1#history")
+            strict.wait_for_selector("#historyList li", timeout=10000)
+            check("…and that undoing an import removes what it brought, with Fetch the only time a Health Link's server is contacted",
+                  "Undoing an import removes the records" in strict.inner_text("#history")
+                  and "only when you choose Fetch" in strict.evaluate("document.querySelector('#healthLink p.hint').textContent"))
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
         # ---- keyboard and screen-reader basics (#209), under the CSP: on every page with the top bar, Tab's first stop
         # is "Skip to content", shown while it has focus (readable on this page's dark theme, at 1400 and 375 px), and
         # Enter moves focus to the page's main part without changing the address; the browser tab's title names the
         # view shown; a group picked in a sidebar is said through the page's one shared status line (util.js)
+        # (contrast, said and focused here, and AMPM509 below, outside the opening's blocks: later parts use them)
         def contrast(c1, c2):   # WCAG contrast of two computed "rgb(…)" colours
             def lum(c):
                 f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
@@ -6449,236 +6456,238 @@ def main():
             return ""
         focused = """(() => { const a = document.activeElement, r = a.getBoundingClientRect(), cs = getComputedStyle(a);
             return {text: a.textContent, top: r.top, right: r.right, color: cs.color, bg: cs.backgroundColor}; })()"""
-        # (#1036: …and hidden it's off the screen, above its top, at 320, 412 and 1400 px with text as usual and at 200%;
-        # focused, wholly on it: element screenshots at 320 px with 200% text had shown it over the page, its position not)
-        SKIP1036 = r"""css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : [];
+        try:
+            start_part("opening")   # #1029: the opening, continued: keyboard and screen-reader basics, share links made and opened
+            # (#1036: …and hidden it's off the screen, above its top, at 320, 412 and 1400 px with text as usual and at 200%;
+            # focused, wholly on it: element screenshots at 320 px with 200% text had shown it over the page, its position not)
+            SKIP1036 = r"""css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : [];
           const a = document.querySelector('.skip-link'), box = () => { const b = a.getBoundingClientRect(); return [b.top, b.bottom, b.left, b.right].map(Math.round); };
           document.activeElement && document.activeElement.blur(); const hidden = box(); a.focus(); const shown = box(); a.blur(); document.adoptedStyleSheets = [];
           return {hidden, shown, ok: hidden[1] <= 0 && shown[0] >= 0 && shown[2] >= 0 && shown[1] <= innerHeight && shown[3] <= innerWidth}; }"""
-        skips, titles, skip1036 = {}, {}, {}
-        for path, ready, title, width in (("", "#view-overview .card", None, 1400), ("sources.html?profile=1", "#srcList .src-in", "Sources: All sources", 375),
-                                          ("sharing.html?profile=1#people", "#memberList tbody tr", "My records' profile: People", 375),
-                                          ("settings.html?profile=1#security", "#setNav a", "Settings: Sign-in and security", 1400),   # Account's and Admin's (#991)
-                                          ("sharing.html?profile=1#dashboard", "#sec-overview .set-labs li", "My records' profile: Dashboard", 1400),   # (#1166: Settings' before)
-                                          ("guide.html?profile=1#name", "#step-name:not([hidden])", "Getting started: Whose records", 375),
-                                          # (after another page: from Sign-in and security it'd be the same page, only its # changed)
-                                          ("settings.html?profile=1#accounts", "#userList table", "Settings: Accounts and sign-in", 375)):   # #199 (a named profile opens at its first step not done, #290: this one asked for)
-            strict.set_viewport_size({"width": width, "height": 800})
-            strict.goto(base + "/" + path)
-            strict.wait_for_selector(ready, state="attached", timeout=10000)
-            strict.wait_for_timeout(200)
-            title = title or strict.evaluate("document.querySelector('.tabs [aria-current=page]').textContent") + " · My records"
-            hash_was = strict.evaluate("location.hash")
-            strict.keyboard.press("Tab")
-            f = strict.evaluate(focused)
+            skips, titles, skip1036 = {}, {}, {}
+            for path, ready, title, width in (("", "#view-overview .card", None, 1400), ("sources.html?profile=1", "#srcList .src-in", "Sources: All sources", 375),
+                                              ("sharing.html?profile=1#people", "#memberList tbody tr", "My records' profile: People", 375),
+                                              ("settings.html?profile=1#security", "#setNav a", "Settings: Sign-in and security", 1400),   # Account's and Admin's (#991)
+                                              ("sharing.html?profile=1#dashboard", "#sec-overview .set-labs li", "My records' profile: Dashboard", 1400),   # (#1166: Settings' before)
+                                              ("guide.html?profile=1#name", "#step-name:not([hidden])", "Getting started: Whose records", 375),
+                                              # (after another page: from Sign-in and security it'd be the same page, only its # changed)
+                                              ("settings.html?profile=1#accounts", "#userList table", "Settings: Accounts and sign-in", 375)):   # #199 (a named profile opens at its first step not done, #290: this one asked for)
+                strict.set_viewport_size({"width": width, "height": 800})
+                strict.goto(base + "/" + path)
+                strict.wait_for_selector(ready, state="attached", timeout=10000)
+                strict.wait_for_timeout(200)
+                title = title or strict.evaluate("document.querySelector('.tabs [aria-current=page]').textContent") + " · My records"
+                hash_was = strict.evaluate("location.hash")
+                strict.keyboard.press("Tab")
+                f = strict.evaluate(focused)
+                strict.keyboard.press("Enter")
+                skips[path or "records"] = [f["text"], f["top"] >= 0 and f["right"] <= width, contrast(f["color"], f["bg"]),
+                                            strict.evaluate("document.activeElement === document.querySelector('main')"), strict.evaluate("location.hash") == hash_was]
+                titles[path or "records"] = [strict.title(), title + " · Sanguity"]
+                for w1036 in (320, 412, 1400):
+                    strict.set_viewport_size({"width": w1036, "height": 800})
+                    for big1036 in ("", BIG_TEXT_CSS):
+                        skip1036[f"{path or 'records'} at {w1036} px{', 200% text' if big1036 else ''}"] = strict.evaluate(SKIP1036, big1036)
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            check("on every page with the top bar, Tab's first stop is “Skip to content”, shown while focused, readable on the dark theme, at 1400 and 375 px (#209)",
+                  len(skips) == 7 and all(v[0] == "Skip to content" and v[1] and v[2] >= 4.5 for v in skips.values()), skips)
+            check("…Enter moves focus to the page's main part, the address unchanged", all(v[3] and v[4] for v in skips.values()), skips)
+            check("…hidden it's above the screen's top and focused wholly on it, on each of those pages at 320, 412 and 1400 px with text "
+                  "as usual and at 200% (#1036)", len(skip1036) == 42 and all(v["ok"] for v in skip1036.values()),
+                  {k: v for k, v in skip1036.items() if not v["ok"]} or "all 42")
+            # #247: hidden, it casts no shadow (its 16 px shadow showed at the top-left of every page in light mode); focused, it does
+            skip_look = "(() => { const s = document.querySelector('.skip-link'); return [s === document.activeElement, getComputedStyle(s).boxShadow, s.getBoundingClientRect().bottom]; })()"
+            shadows = {}
+            for theme in ("light", "dark"):
+                strict.evaluate(f"document.documentElement.dataset.theme = '{theme}'; document.activeElement && document.activeElement.blur(); scrollTo(0, 0)")
+                hidden = strict.evaluate(skip_look)
+                strict.focus(".skip-link")
+                shadows[theme] = [hidden, strict.evaluate(skip_look)]
+            check("…hidden, it casts no shadow on the page's top-left, and focused it has one, in light and dark (#247)",
+                  all(h[1] == "none" and h[2] <= 0 and not h[0] and f[0] and f[1] != "none" for h, f in shadows.values()), shadows)
+            check("…and the browser tab's title names what's shown: “Labs · My records · Sanguity”, “My records' profile: Dashboard · Sanguity”",
+                  all(a == b for a, b in titles.values()), titles)
+            check("…every page has the one shared status line: role=status, and role=alert for errors", strict.evaluate(
+                  "[...document.querySelectorAll('.sg-live')].map(x => [x.id, x.getAttribute('role')])") == [["sgStatus", "status"], ["sgAlert", "alert"]])
+            group_said = {}
+            for path, ready, link, want in (("sharing.html?profile=1", "#memberList tbody tr", "#setNav a[data-group=links]", "My records' profile: Share links"),
+                                            ("settings.html?profile=1", "#sec-units .set", "#setNav a[data-group=display]", "Settings: Display")):
+                strict.goto(base + "/" + path)
+                strict.wait_for_selector(ready, state="attached", timeout=10000)
+                strict.wait_for_timeout(200)
+                strict.evaluate("document.getElementById('sgStatus').textContent = ''")
+                strict.click(link)
+                group_said[path] = [strict.title(), said(strict), want]
+            check("…a group picked in a sidebar becomes the title, and is said through the status line (a link says nothing of what it shows)",
+                  all(t == w + " · Sanguity" and s == w for t, s, w in group_said.values()), group_said)
+            strict.goto(base + "/providers.html?q=medicare")   # find your provider (#93): the bundled list, searched
+            strict.wait_for_selector(".dir-hit", timeout=10000)
+            check("under the CSP: providers.js searches the directory", "Medicare" in strict.evaluate("document.querySelector('.dir-hit').textContent"))
+            strict.wait_for_selector("#srcNote:not([hidden])", timeout=10000)
+            note = strict.evaluate("document.getElementById('srcNote').textContent")
+            check("…saying which lists aren't loaded, with no command: an admin gets a link to Settings → Provider directory (#167, #991)", "build_directory" not in note and "python" not in note
+                  and strict.evaluate("document.querySelector('#srcNote a').getAttribute('href')") == "settings.html#directory", note)
+            check("…in the connect step of Sources → Portals and health plans (#166)", strict.evaluate("location.pathname + location.search + location.hash")
+                  in ("/sources.html?q=medicare#portals", "/sources.html?q=medicare&profile=1#portals")   # (with the profile shown, #415)
+                  and strict.evaluate("getComputedStyle(document.getElementById('mine')).display") != "none")
+            strict.click(".dir-hit")
+            strict.wait_for_selector("#detail h3", timeout=10000)
+            detail = strict.inner_text("#detail")
+            set_up = strict.evaluate("document.querySelector('#detail a[href^=\"settings.html?\"]').getAttribute('href')")
+            check("…a provider not set up here sends an admin to set it up, with no copy of the vendor's steps",
+                  "Not set up on this server yet" in detail and "Return address" not in detail and "Scopes" not in detail
+                  and set_up.startswith("settings.html?vendor=insurer&issuer=https") and set_up.endswith("#admin"), (detail[:300], set_up))   # (#apps before #1153)
+            strict.goto(base + "/" + set_up)
+            strict.wait_for_selector("#guide ol li", timeout=10000)
+            check("…where Settings → Connected sources' Set up a source has the steps (one copy), the form filled in with the provider",
+                  strict.evaluate("[document.getElementById('fVendor').value, document.getElementById('fIssuer').value.startsWith('https://'), "
+                                  "document.getElementById('fName').value]") == ["insurer", True, "Medicare (Blue Button 2.0)"]
+                  and "Blue Button" in strict.inner_text("#guide"), strict.evaluate("document.getElementById('fName').value"))
+            # ---- share links (#47), under the CSP: an owner makes one on the Sharing page, saying what a holder sees; a
+            # browser with no session opens it (at 1400 and 375 px) and sees only the chosen sections and lab, with no
+            # cookie set; the view is in the profile's activity; once revoked, the link says it doesn't work
+            def sl_until(pg, expr, tries=100):   # wait_for_function evaluates a string, which the CSP forbids; evaluate isn't
+                for _ in range(tries):
+                    if pg.evaluate(expr):
+                        return True
+                    pg.wait_for_timeout(100)
+                raise TimeoutError(expr)
+            # #306: New share link clicked while the panel's links are still on their way waits for them, then opens the form
+            # (the form is built from the sections and labs that come with them; it used to throw, and nothing opened)
+            held, links_api = [], "**/api/profiles/1/links"
+            strict.route(links_api, lambda route: held.append(route))
+            strict.goto(base + "/sharing.html?profile=1#links")
+            strict.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
+            strict.locator("#links button", has_text="New share link").click()
+            strict.wait_for_timeout(300)
+            early = [len(held), strict.locator("#links .share-form").count()]
+            for r in held:
+                r.continue_()
+            strict.unroute(links_api)
+            strict.wait_for_selector("#links .share-form input[aria-label='Name for this link']", timeout=10000)
+            check("share links: New share link clicked before the panel has loaded opens the form once it has (#306)",
+                  early == [1, 0] and strict.locator("#links .share-form").count() == 1, early)
+            # #498: Cancel closes the form with focus back on New share link, in sight (it fell to the page)
+            strict.locator("#links .share-form button", has_text="Cancel").focus()
             strict.keyboard.press("Enter")
-            skips[path or "records"] = [f["text"], f["top"] >= 0 and f["right"] <= width, contrast(f["color"], f["bg"]),
-                                        strict.evaluate("document.activeElement === document.querySelector('main')"), strict.evaluate("location.hash") == hash_was]
-            titles[path or "records"] = [strict.title(), title + " · Sanguity"]
-            for w1036 in (320, 412, 1400):
-                strict.set_viewport_size({"width": w1036, "height": 800})
-                for big1036 in ("", BIG_TEXT_CSS):
-                    skip1036[f"{path or 'records'} at {w1036} px{', 200% text' if big1036 else ''}"] = strict.evaluate(SKIP1036, big1036)
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        check("on every page with the top bar, Tab's first stop is “Skip to content”, shown while focused, readable on the dark theme, at 1400 and 375 px (#209)",
-              len(skips) == 7 and all(v[0] == "Skip to content" and v[1] and v[2] >= 4.5 for v in skips.values()), skips)
-        check("…Enter moves focus to the page's main part, the address unchanged", all(v[3] and v[4] for v in skips.values()), skips)
-        check("…hidden it's above the screen's top and focused wholly on it, on each of those pages at 320, 412 and 1400 px with text "
-              "as usual and at 200% (#1036)", len(skip1036) == 42 and all(v["ok"] for v in skip1036.values()),
-              {k: v for k, v in skip1036.items() if not v["ok"]} or "all 42")
-        # #247: hidden, it casts no shadow (its 16 px shadow showed at the top-left of every page in light mode); focused, it does
-        skip_look = "(() => { const s = document.querySelector('.skip-link'); return [s === document.activeElement, getComputedStyle(s).boxShadow, s.getBoundingClientRect().bottom]; })()"
-        shadows = {}
-        for theme in ("light", "dark"):
-            strict.evaluate(f"document.documentElement.dataset.theme = '{theme}'; document.activeElement && document.activeElement.blur(); scrollTo(0, 0)")
-            hidden = strict.evaluate(skip_look)
-            strict.focus(".skip-link")
-            shadows[theme] = [hidden, strict.evaluate(skip_look)]
-        check("…hidden, it casts no shadow on the page's top-left, and focused it has one, in light and dark (#247)",
-              all(h[1] == "none" and h[2] <= 0 and not h[0] and f[0] and f[1] != "none" for h, f in shadows.values()), shadows)
-        check("…and the browser tab's title names what's shown: “Labs · My records · Sanguity”, “My records' profile: Dashboard · Sanguity”",
-              all(a == b for a, b in titles.values()), titles)
-        check("…every page has the one shared status line: role=status, and role=alert for errors", strict.evaluate(
-              "[...document.querySelectorAll('.sg-live')].map(x => [x.id, x.getAttribute('role')])") == [["sgStatus", "status"], ["sgAlert", "alert"]])
-        group_said = {}
-        for path, ready, link, want in (("sharing.html?profile=1", "#memberList tbody tr", "#setNav a[data-group=links]", "My records' profile: Share links"),
-                                        ("settings.html?profile=1", "#sec-units .set", "#setNav a[data-group=display]", "Settings: Display")):
-            strict.goto(base + "/" + path)
-            strict.wait_for_selector(ready, state="attached", timeout=10000)
-            strict.wait_for_timeout(200)
-            strict.evaluate("document.getElementById('sgStatus').textContent = ''")
-            strict.click(link)
-            group_said[path] = [strict.title(), said(strict), want]
-        check("…a group picked in a sidebar becomes the title, and is said through the status line (a link says nothing of what it shows)",
-              all(t == w + " · Sanguity" and s == w for t, s, w in group_said.values()), group_said)
-        strict.goto(base + "/providers.html?q=medicare")   # find your provider (#93): the bundled list, searched
-        strict.wait_for_selector(".dir-hit", timeout=10000)
-        check("under the CSP: providers.js searches the directory", "Medicare" in strict.evaluate("document.querySelector('.dir-hit').textContent"))
-        strict.wait_for_selector("#srcNote:not([hidden])", timeout=10000)
-        note = strict.evaluate("document.getElementById('srcNote').textContent")
-        check("…saying which lists aren't loaded, with no command: an admin gets a link to Settings → Provider directory (#167, #991)", "build_directory" not in note and "python" not in note
-              and strict.evaluate("document.querySelector('#srcNote a').getAttribute('href')") == "settings.html#directory", note)
-        check("…in the connect step of Sources → Portals and health plans (#166)", strict.evaluate("location.pathname + location.search + location.hash")
-              in ("/sources.html?q=medicare#portals", "/sources.html?q=medicare&profile=1#portals")   # (with the profile shown, #415)
-              and strict.evaluate("getComputedStyle(document.getElementById('mine')).display") != "none")
-        strict.click(".dir-hit")
-        strict.wait_for_selector("#detail h3", timeout=10000)
-        detail = strict.inner_text("#detail")
-        set_up = strict.evaluate("document.querySelector('#detail a[href^=\"settings.html?\"]').getAttribute('href')")
-        check("…a provider not set up here sends an admin to set it up, with no copy of the vendor's steps",
-              "Not set up on this server yet" in detail and "Return address" not in detail and "Scopes" not in detail
-              and set_up.startswith("settings.html?vendor=insurer&issuer=https") and set_up.endswith("#admin"), (detail[:300], set_up))   # (#apps before #1153)
-        strict.goto(base + "/" + set_up)
-        strict.wait_for_selector("#guide ol li", timeout=10000)
-        check("…where Settings → Connected sources' Set up a source has the steps (one copy), the form filled in with the provider",
-              strict.evaluate("[document.getElementById('fVendor').value, document.getElementById('fIssuer').value.startsWith('https://'), "
-                              "document.getElementById('fName').value]") == ["insurer", True, "Medicare (Blue Button 2.0)"]
-              and "Blue Button" in strict.inner_text("#guide"), strict.evaluate("document.getElementById('fName').value"))
-        # ---- share links (#47), under the CSP: an owner makes one on the Sharing page, saying what a holder sees; a
-        # browser with no session opens it (at 1400 and 375 px) and sees only the chosen sections and lab, with no
-        # cookie set; the view is in the profile's activity; once revoked, the link says it doesn't work
-        def sl_until(pg, expr, tries=100):   # wait_for_function evaluates a string, which the CSP forbids; evaluate isn't
-            for _ in range(tries):
-                if pg.evaluate(expr):
-                    return True
-                pg.wait_for_timeout(100)
-            raise TimeoutError(expr)
-        # #306: New share link clicked while the panel's links are still on their way waits for them, then opens the form
-        # (the form is built from the sections and labs that come with them; it used to throw, and nothing opened)
-        held, links_api = [], "**/api/profiles/1/links"
-        strict.route(links_api, lambda route: held.append(route))
-        strict.goto(base + "/sharing.html?profile=1#links")
-        strict.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
-        strict.locator("#links button", has_text="New share link").click()
-        strict.wait_for_timeout(300)
-        early = [len(held), strict.locator("#links .share-form").count()]
-        for r in held:
-            r.continue_()
-        strict.unroute(links_api)
-        strict.wait_for_selector("#links .share-form input[aria-label='Name for this link']", timeout=10000)
-        check("share links: New share link clicked before the panel has loaded opens the form once it has (#306)",
-              early == [1, 0] and strict.locator("#links .share-form").count() == 1, early)
-        # #498: Cancel closes the form with focus back on New share link, in sight (it fell to the page)
-        strict.locator("#links .share-form button", has_text="Cancel").focus()
-        strict.keyboard.press("Enter")
-        strict.wait_for_timeout(150)
-        cancel498 = [strict.evaluate(IN_SIGHT), strict.locator("#links .share-form").count()]
-        check("share links: Cancel closes the form, focus back on New share link, in sight (#498)",
-              (cancel498[0] or [0])[0] == "BUTTON" and cancel498[0][3] == "New share link" and cancel498[1] == 0, cancel498)
-        strict.goto(base + "/sharing.html?profile=1#links")
-        strict.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
-        mine = strict.locator("#links")
-        check("share links: the panel is open in its group, with no button to open it",
-              strict.evaluate("document.querySelector('#links .share-links-wrap > button').hidden && !document.querySelector('#links .share-links').hidden"))
-        mine.locator("button", has_text="New share link").click()
-        form = mine.locator(".share-form")
-        strict.wait_for_timeout(150)   # (announce() says it a moment later)
-        said492 = strict.evaluate("document.getElementById('sgStatus').textContent")
-        # #1103: Records from starts empty (every record, of any date, said so), not a year back; on a phone each section's
-        # box is its name alone, what it shows said in full in what a holder sees
-        from1103 = strict.evaluate("""() => { const f = document.querySelector('#links .share-form'), vis = () => [...f.querySelectorAll('.sl-what')].filter(w => w.checkVisibility()).length;
-            return [f.querySelector('input[aria-label=From]').value, f.querySelector('.share-sees').textContent.includes('of any date'), vis()]; }""")
-        strict.set_viewport_size({"width": 375, "height": 900})
-        strict.wait_for_timeout(100)
-        from1103.append(strict.evaluate("[...document.querySelectorAll('#links .share-form .sl-what')].filter(w => w.checkVisibility()).length"))
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        strict.wait_for_timeout(100)
-        check("share links: Records from starts empty, every record (“of any date”), and a phone's boxes are the sections' names alone (#1103)",
-              from1103[0] == "" and from1103[1] and from1103[2] > 0 and from1103[3] == 0, from1103)
-        form.locator("input[aria-label='Name for this link']").fill("Dr. Fictional")
-        form.locator("input[value=medications]").uncheck()
-        form.locator("input[aria-label=From]").fill("")
-        form.locator(".share-labs input[type=radio]").nth(1).check()
-        lab = form.locator(".share-labpick input").first.get_attribute("value")
-        form.locator(".share-labpick input").first.check()
-        sees = form.locator(".share-sees").inner_text()
-        check("share links: the form says plainly what a holder of the link can see",
-              all(w in sees for w in ("Anyone who has this link", "My records", "Visits and hospital stays", f"only {lab}", "of any date",
-                                      "no documents", "nothing can be changed", "logged")) and "Medications" not in sees, sees[:400])
-        # #288: what a holder will see beside the choices where there's room, with Make the link under it; one under the
-        # other, fitting, narrower and on a phone; an option changed changes it. #1275: by the panel's own width (810 px,
-        # about 1400 px beside the sidebar), measured well clear of the switch so a pixel more or less of the shell
-        # doesn't break it: beside at 1440 px, under at 1340
-        side288 = {}
-        for w in (1440, 1340, 375, 320):
-            strict.set_viewport_size({"width": w, "height": 900})
             strict.wait_for_timeout(150)
-            side288[w] = strict.evaluate("""w => { scrollTo(0, 0);   // (the side is sticky: at the top, level with the choices)
+            cancel498 = [strict.evaluate(IN_SIGHT), strict.locator("#links .share-form").count()]
+            check("share links: Cancel closes the form, focus back on New share link, in sight (#498)",
+                  (cancel498[0] or [0])[0] == "BUTTON" and cancel498[0][3] == "New share link" and cancel498[1] == 0, cancel498)
+            strict.goto(base + "/sharing.html?profile=1#links")
+            strict.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
+            mine = strict.locator("#links")
+            check("share links: the panel is open in its group, with no button to open it",
+                  strict.evaluate("document.querySelector('#links .share-links-wrap > button').hidden && !document.querySelector('#links .share-links').hidden"))
+            mine.locator("button", has_text="New share link").click()
+            form = mine.locator(".share-form")
+            strict.wait_for_timeout(150)   # (announce() says it a moment later)
+            said492 = strict.evaluate("document.getElementById('sgStatus').textContent")
+            # #1103: Records from starts empty (every record, of any date, said so), not a year back; on a phone each section's
+            # box is its name alone, what it shows said in full in what a holder sees
+            from1103 = strict.evaluate("""() => { const f = document.querySelector('#links .share-form'), vis = () => [...f.querySelectorAll('.sl-what')].filter(w => w.checkVisibility()).length;
+            return [f.querySelector('input[aria-label=From]').value, f.querySelector('.share-sees').textContent.includes('of any date'), vis()]; }""")
+            strict.set_viewport_size({"width": 375, "height": 900})
+            strict.wait_for_timeout(100)
+            from1103.append(strict.evaluate("[...document.querySelectorAll('#links .share-form .sl-what')].filter(w => w.checkVisibility()).length"))
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            strict.wait_for_timeout(100)
+            check("share links: Records from starts empty, every record (“of any date”), and a phone's boxes are the sections' names alone (#1103)",
+                  from1103[0] == "" and from1103[1] and from1103[2] > 0 and from1103[3] == 0, from1103)
+            form.locator("input[aria-label='Name for this link']").fill("Dr. Fictional")
+            form.locator("input[value=medications]").uncheck()
+            form.locator("input[aria-label=From]").fill("")
+            form.locator(".share-labs input[type=radio]").nth(1).check()
+            lab = form.locator(".share-labpick input").first.get_attribute("value")
+            form.locator(".share-labpick input").first.check()
+            sees = form.locator(".share-sees").inner_text()
+            check("share links: the form says plainly what a holder of the link can see",
+                  all(w in sees for w in ("Anyone who has this link", "My records", "Visits and hospital stays", f"only {lab}", "of any date",
+                                          "no documents", "nothing can be changed", "logged")) and "Medications" not in sees, sees[:400])
+            # #288: what a holder will see beside the choices where there's room, with Make the link under it; one under the
+            # other, fitting, narrower and on a phone; an option changed changes it. #1275: by the panel's own width (810 px,
+            # about 1400 px beside the sidebar), measured well clear of the switch so a pixel more or less of the shell
+            # doesn't break it: beside at 1440 px, under at 1340
+            side288 = {}
+            for w in (1440, 1340, 375, 320):
+                strict.set_viewport_size({"width": w, "height": 900})
+                strict.wait_for_timeout(150)
+                side288[w] = strict.evaluate("""w => { scrollTo(0, 0);   // (the side is sticky: at the top, level with the choices)
                 const o = document.querySelector('#links .share-opts').getBoundingClientRect(),
                 s = document.querySelector('#links .share-side').getBoundingClientRect();
                 return [o.right <= s.left && Math.abs(o.top - s.top) < 2, s.top >= o.bottom,
                         !!document.querySelector('#links .share-side .share-sees + .row button[type=submit]'),
                         document.documentElement.scrollWidth <= w]; }""", w)
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        form.locator("input[value=journal]").check()
-        sees288 = form.locator(".share-sees").inner_text()
-        form.locator("input[value=journal]").uncheck()
-        check("share links: what a holder will see is beside the choices at 1440 px, under them at 1340, and fitting at 375 and "
-              "320 px, and follows a section ticked (#288, #1275)", side288 == {1440: [True, False, True, True], 1340: [False, True, True, True],
-                                                                 375: [False, True, True, True], 320: [False, True, True, True]}
-              and "Journal" in sees288 and "Journal" not in form.locator(".share-sees").inner_text(), [side288, sees288[:200]])
-        # #492: what a holder will see isn't a live region (drawn again at each key typed in Name, it was all read out
-        # again); it's said once as the form opens. And the panel has no left border of its own: at 375 px the form starts
-        # at the card's edge, as the rest of the card does
-        strict.set_viewport_size({"width": 375, "height": 800})
-        strict.wait_for_timeout(150)
-        live492 = strict.evaluate("""(() => { const s = document.querySelector('#links .share-sees'), b = getComputedStyle(document.querySelector('#links .share-links'));
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            form.locator("input[value=journal]").check()
+            sees288 = form.locator(".share-sees").inner_text()
+            form.locator("input[value=journal]").uncheck()
+            check("share links: what a holder will see is beside the choices at 1440 px, under them at 1340, and fitting at 375 and "
+                  "320 px, and follows a section ticked (#288, #1275)", side288 == {1440: [True, False, True, True], 1340: [False, True, True, True],
+                                                                     375: [False, True, True, True], 320: [False, True, True, True]}
+                  and "Journal" in sees288 and "Journal" not in form.locator(".share-sees").inner_text(), [side288, sees288[:200]])
+            # #492: what a holder will see isn't a live region (drawn again at each key typed in Name, it was all read out
+            # again); it's said once as the form opens. And the panel has no left border of its own: at 375 px the form starts
+            # at the card's edge, as the rest of the card does
+            strict.set_viewport_size({"width": 375, "height": 800})
+            strict.wait_for_timeout(150)
+            live492 = strict.evaluate("""(() => { const s = document.querySelector('#links .share-sees'), b = getComputedStyle(document.querySelector('#links .share-links'));
             return [s.getAttribute('role'), s.getAttribute('aria-live'), !!s.closest('[aria-live], [role=status], [role=alert]'), b.borderLeftStyle, b.paddingLeft,
                     Math.round(document.querySelector('#links .share-form').getBoundingClientRect().left - document.getElementById('linksBody').getBoundingClientRect().left)]; })()""")
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        check("share links: what a holder will see isn't live, said once as the form opens; the panel has no border of its own, the form at "
-              "the card's edge on a phone (#492)", live492 == [None, None, False, "none", "0px", 0]
-              and "New share link: choose what it shows. What anyone with the link will see" in said492, [live492, said492])
-        form.locator("button[type=submit]").click()
-        strict.wait_for_selector(".share-made .share-url", timeout=10000)
-        share_url = strict.input_value(".share-made .share-url")
-        strict.wait_for_timeout(200)
-        made493 = strict.evaluate(IN_SIGHT)
-        check("share links: …focus then on its Copy, in sight, as the card says “Copy the link now” (#493: it fell to the page)",
-              (made493 or [0])[0] == "BUTTON" and made493[3] == "Copy" and strict.evaluate("!!document.activeElement.closest('.share-made')"), made493)
-        said1066 = strict.evaluate("document.getElementById('sgStatus').textContent")
-        check("share links: …and the live line says it's made and to copy it (#1066: it kept “New share link: choose what it shows…”)",
-              said1066.endswith("is made. Copy the link now.") and "choose what it shows" not in said1066, said1066)
-        check("share links: the link is shown once, with its token after the #", re.fullmatch(re.escape(base) + r"/share\.html#[\w-]{43}", share_url), share_url)
-        # #284: the new link as a QR code under it (qr.js), read back to the address by tests/test_qr.py's reader, named
-        # for a screen reader, dark on white in both themes
-        from tests.test_qr import path_modules, read_qr
-        # #495: behind its "QR code" button beside Copy, as Phone setup's are (it was always shown); Copy the app's one
-        # (it said "Copied" for good, unannounced), named for the link
-        sl495 = strict.evaluate("""() => { const q = document.querySelector('.share-made button[aria-label="QR code of the share link"]'), c = document.querySelector('.share-made .copy-btn');
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            check("share links: what a holder will see isn't live, said once as the form opens; the panel has no border of its own, the form at "
+                  "the card's edge on a phone (#492)", live492 == [None, None, False, "none", "0px", 0]
+                  and "New share link: choose what it shows. What anyone with the link will see" in said492, [live492, said492])
+            form.locator("button[type=submit]").click()
+            strict.wait_for_selector(".share-made .share-url", timeout=10000)
+            share_url = strict.input_value(".share-made .share-url")
+            strict.wait_for_timeout(200)
+            made493 = strict.evaluate(IN_SIGHT)
+            check("share links: …focus then on its Copy, in sight, as the card says “Copy the link now” (#493: it fell to the page)",
+                  (made493 or [0])[0] == "BUTTON" and made493[3] == "Copy" and strict.evaluate("!!document.activeElement.closest('.share-made')"), made493)
+            said1066 = strict.evaluate("document.getElementById('sgStatus').textContent")
+            check("share links: …and the live line says it's made and to copy it (#1066: it kept “New share link: choose what it shows…”)",
+                  said1066.endswith("is made. Copy the link now.") and "choose what it shows" not in said1066, said1066)
+            check("share links: the link is shown once, with its token after the #", re.fullmatch(re.escape(base) + r"/share\.html#[\w-]{43}", share_url), share_url)
+            # #284: the new link as a QR code under it (qr.js), read back to the address by tests/test_qr.py's reader, named
+            # for a screen reader, dark on white in both themes
+            from tests.test_qr import path_modules, read_qr
+            # #495: behind its "QR code" button beside Copy, as Phone setup's are (it was always shown); Copy the app's one
+            # (it said "Copied" for good, unannounced), named for the link
+            sl495 = strict.evaluate("""() => { const q = document.querySelector('.share-made button[aria-label="QR code of the share link"]'), c = document.querySelector('.share-made .copy-btn');
             const f = q && document.getElementById(q.getAttribute('aria-controls')), r = [f && f.hidden, q && q.getAttribute('aria-expanded'), c && c.getAttribute('aria-label')];
             q?.click(); return [...r, f && !f.hidden, q && q.getAttribute('aria-expanded')]; }""")
-        strict.click(".share-made .copy-btn")
-        strict.wait_for_timeout(200)
-        sl495.append([strict.inner_text(".share-made .copy-btn"), strict.evaluate("document.getElementById('sgStatus').textContent")])
-        strict.wait_for_timeout(2100)
-        sl495.append(strict.inner_text(".share-made .copy-btn"))
-        check("share links: the new link's QR code is behind its button beside Copy, the one Copy, named for the link, said, and back to Copy after (#495)",
-              sl495[:5] == [True, "false", "Copy the share link", True, "true"] and sl495[5] in (["Copied", "Copied."], ["Selected", "Selected: press Ctrl+C or ⌘C to copy it."])
-              and sl495[6] == "Copy", sl495)
-        qr284 = strict.evaluate("""() => { const s = document.querySelector('.share-made figure.qr-fig > svg.qr'); if (!s) return null;
+            strict.click(".share-made .copy-btn")
+            strict.wait_for_timeout(200)
+            sl495.append([strict.inner_text(".share-made .copy-btn"), strict.evaluate("document.getElementById('sgStatus').textContent")])
+            strict.wait_for_timeout(2100)
+            sl495.append(strict.inner_text(".share-made .copy-btn"))
+            check("share links: the new link's QR code is behind its button beside Copy, the one Copy, named for the link, said, and back to Copy after (#495)",
+                  sl495[:5] == [True, "false", "Copy the share link", True, "true"] and sl495[5] in (["Copied", "Copied."], ["Selected", "Selected: press Ctrl+C or ⌘C to copy it."])
+                  and sl495[6] == "Copy", sl495)
+            qr284 = strict.evaluate("""() => { const s = document.querySelector('.share-made figure.qr-fig > svg.qr'); if (!s) return null;
             const ink = t => { document.documentElement.dataset.theme = t; return [getComputedStyle(s).backgroundColor, getComputedStyle(s.querySelector('path')).fill]; };
             const was = document.documentElement.dataset.theme, inks = [ink('light'), ink('dark')];
             if (was) document.documentElement.dataset.theme = was; else delete document.documentElement.dataset.theme;
             return [s.getAttribute('role'), s.getAttribute('aria-label'), s.viewBox.baseVal.width - 8, s.querySelector('path').getAttribute('d'), inks,
               s.closest('figure').querySelector('figcaption').textContent]; }""")
-        check("share links: the new link has a QR code under it that reads back to the link, named, dark on white in light and dark (#284)",
-              qr284 and qr284[:2] == ["img", "The share link, as a QR code"] and read_qr(path_modules(qr284[3], qr284[2])).decode() == share_url
-              and qr284[4] == [["rgb(255, 255, 255)", "rgb(21, 18, 19)"]] * 2 and "scan it" in qr284[5], qr284 and qr284[:3] + qr284[4:])
-        rows352 = {}   # #352: Copy beside the link, the field's height, at 1400 and 320 px
-        for w in (1400, 320):
-            strict.set_viewport_size({"width": w, "height": 900 if w > 400 else 640})
+            check("share links: the new link has a QR code under it that reads back to the link, named, dark on white in light and dark (#284)",
+                  qr284 and qr284[:2] == ["img", "The share link, as a QR code"] and read_qr(path_modules(qr284[3], qr284[2])).decode() == share_url
+                  and qr284[4] == [["rgb(255, 255, 255)", "rgb(21, 18, 19)"]] * 2 and "scan it" in qr284[5], qr284 and qr284[:3] + qr284[4:])
+            rows352 = {}   # #352: Copy beside the link, the field's height, at 1400 and 320 px
+            for w in (1400, 320):
+                strict.set_viewport_size({"width": w, "height": 900 if w > 400 else 640})
+                strict.wait_for_timeout(150)
+                rows352[f"Share links {w}"] = strict.evaluate(FIELD_ROWS_JS)
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            check("share links: the list names it, not yet opened", "Dr. Fictional" in mine.locator(".share-links table").inner_text()
+                  and "never" in mine.locator(".share-links table").inner_text())
+            # #501: at 375×667 the new link's QR code, opened from its button at the screen's foot, is brought into sight, clear
+            # of the top bar and the phone's tabs (it opened below the fold, nothing seen to change); and at 320 px the list
+            # of links has a cell a line: no word broken mid-word ("made by demo" did), Revoke on one line (a letter a line)
+            strict.set_viewport_size({"width": 375, "height": 667})
             strict.wait_for_timeout(150)
-            rows352[f"Share links {w}"] = strict.evaluate(FIELD_ROWS_JS)
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        check("share links: the list names it, not yet opened", "Dr. Fictional" in mine.locator(".share-links table").inner_text()
-              and "never" in mine.locator(".share-links table").inner_text())
-        # #501: at 375×667 the new link's QR code, opened from its button at the screen's foot, is brought into sight, clear
-        # of the top bar and the phone's tabs (it opened below the fold, nothing seen to change); and at 320 px the list
-        # of links has a cell a line: no word broken mid-word ("made by demo" did), Revoke on one line (a letter a line)
-        strict.set_viewport_size({"width": 375, "height": 667})
-        strict.wait_for_timeout(150)
-        qr501 = strict.evaluate("""async () => { const q = document.querySelector('.share-made button[aria-label="QR code of the share link"]'), f = document.getElementById(q.getAttribute('aria-controls'));
+            qr501 = strict.evaluate("""async () => { const q = document.querySelector('.share-made button[aria-label="QR code of the share link"]'), f = document.getElementById(q.getAttribute('aria-controls'));
           if (!f.hidden) q.click();
           q.scrollIntoView({block: 'end'}); await new Promise(r => setTimeout(r, 100));
           const pad = getComputedStyle(document.documentElement), was = Math.round(q.getBoundingClientRect().bottom);
@@ -6686,9 +6695,9 @@ def main():
           const r = f.getBoundingClientRect(), b = q.getBoundingClientRect();
           return [!f.hidden, r.top >= parseFloat(pad.scrollPaddingTop) - 1 && r.bottom <= innerHeight - parseFloat(pad.scrollPaddingBottom) + 1,
             b.top >= parseFloat(pad.scrollPaddingTop) - 1, was, Math.round(r.top), Math.round(r.bottom), innerHeight]; }""")
-        strict.set_viewport_size({"width": 320, "height": 640})
-        strict.wait_for_timeout(150)
-        list501 = strict.evaluate("""() => { const bad = [], t = document.querySelector('#links .share-list table');
+            strict.set_viewport_size({"width": 320, "height": 640})
+            strict.wait_for_timeout(150)
+            list501 = strict.evaluate("""() => { const bad = [], t = document.querySelector('#links .share-list table');
           for (const td of t.querySelectorAll('tbody td')) {
             const w = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
             for (let n; (n = w.nextNode());) for (const m of n.textContent.matchAll(/\\S+/g)) {
@@ -6696,13 +6705,13 @@ def main():
               if (new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size > 1) bad.push(m[0]); } }
           const rv = [...t.querySelectorAll('tbody button')].filter(b => b.textContent === 'Revoke').map(b => Math.round(b.getBoundingClientRect().height));
           return [bad, rv, document.documentElement.scrollWidth <= innerWidth]; }""")
-        # #505: at 768 px (the sidebar beside the list) and 900, no date in the list, with its time, on more than two
-        # lines (they ran a word a line at 768: "Nov / 28, / 2026, / 5:52 / AM"), and the list not scrolled sideways
-        dates505 = {}
-        for w in (768, 900):
-            strict.set_viewport_size({"width": w, "height": 900})
-            strict.wait_for_timeout(150)
-            dates505[w] = strict.evaluate("""() => { const t = document.querySelector('#links .share-list table'), out = [];
+            # #505: at 768 px (the sidebar beside the list) and 900, no date in the list, with its time, on more than two
+            # lines (they ran a word a line at 768: "Nov / 28, / 2026, / 5:52 / AM"), and the list not scrolled sideways
+            dates505 = {}
+            for w in (768, 900):
+                strict.set_viewport_size({"width": w, "height": 900})
+                strict.wait_for_timeout(150)
+                dates505[w] = strict.evaluate("""() => { const t = document.querySelector('#links .share-list table'), out = [];
               for (const td of t.querySelectorAll('tbody td')) {
                 const ns = [], tw = document.createTreeWalker(td, NodeFilter.SHOW_TEXT); let s = '';
                 for (let n; (n = tw.nextNode());) { ns.push([n, s.length]); s += n.textContent; }
@@ -6713,6 +6722,10 @@ def main():
                   const tops = [...rg.getClientRects()].filter(q => q.width > 0).map(q => q.top).sort((a, b) => a - b);
                   out.push([m[0], tops.filter((y, i) => !i || y - tops[i - 1] > 4).length]); } }
               return [out, t.offsetWidth <= t.parentElement.clientWidth]; }""")
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
         # #509: at 600 and 640 px the list is a table, as it fits (the phones' grid of every table stacked it: one rule, its
         # own width); and from 900 to 1200 px, no time in it with its AM or PM on a line of its own ("7:15 / AM")
         AMPM509 = """sel => { const out = [];   // each time whose AM or PM is on another line than its minutes, in what sel picks
@@ -6724,269 +6737,271 @@ def main():
               const ra = a.getBoundingClientRect(), rz = z.getBoundingClientRect();
               if (ra.height && Math.abs(ra.top - rz.top) > 2) out.push(n.data.slice(Math.max(0, m.index - 14), m.index + m[0].length)); } }
           return out; }"""
-        list509, ampm509 = {}, {}
-        for w in (600, 640, 900, 1000, 1100, 1200):
-            strict.set_viewport_size({"width": w, "height": 900})
-            strict.wait_for_timeout(150)
-            if w <= 640:
-                list509[w] = strict.evaluate("""() => { const t = document.querySelector('#links .share-list table');
+        try:
+            start_part("opening")   # #1029: the opening, continued: share links at a tablet's widths, the clinician's page and its printouts, a share link's count, activity and revoking, a button beside a field; then a sign-out and the CSP's violations
+            list509, ampm509 = {}, {}
+            for w in (600, 640, 900, 1000, 1100, 1200):
+                strict.set_viewport_size({"width": w, "height": 900})
+                strict.wait_for_timeout(150)
+                if w <= 640:
+                    list509[w] = strict.evaluate("""() => { const t = document.querySelector('#links .share-list table');
                   return [getComputedStyle(t.tHead).display, getComputedStyle(t.tBodies[0].rows[0]).display, t.offsetWidth <= t.parentElement.clientWidth]; }""")
-            ampm509[w] = strict.evaluate(AMPM509, "#links .share-list tbody")
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        check("share links: …at 768 and 900 px no date in the list, with its time, on more than two lines, the list not scrolled sideways "
-              "(#505: a word a line at 768 px, beside the sidebar)",
-              all(len(v[0]) >= 2 and all(n <= 2 for _, n in v[0]) and v[1] for v in dates505.values()), dates505)
-        check("share links: …at 600 and 640 px the list is a table, as it fits; from 900 to 1200 px no time in it has its AM or PM on a line of "
-              "its own (#509: a phone's grid stacked it; “7:15 / AM”)",
-              list509 == {600: ["table-header-group", "table-row", True], 640: ["table-header-group", "table-row", True]}
-              and not any(ampm509.values()), [list509, ampm509])
-        check("share links: at 375×667 the new link's QR code, opened from its button at the screen's foot, comes into sight, its button too (#501)",
-              qr501[:3] == [True, True, True] and qr501[3] > qr501[6] - 120, qr501)
-        check("share links: …at 320 px the list has no word broken mid-word and Revoke on one line (#501: Revoke a letter a line)",
-              not list501[0] and list501[1] and max(list501[1]) < 50 and list501[2], list501)
-        holder =browser.new_context(viewport={"width": 1400, "height": 900})   # the real CSP, no cookies, no session
-        hp = holder.new_page()
-        hp.on("request", elsewhere)
-        hp.on("pageerror", lambda e: csp_problems.append(f"share page script error: {e}"))
-        hp.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and csp_problems.append(m.text))
-        api_paths = []
-        hp.on("request", lambda r: "/api/" in r.url and api_paths.append(r.url.split("/api/", 1)[1]))
-        r = hp.goto(share_url)
-        check("share links: the page is sent with the pages' CSP", "script-src 'self'" in (r.headers.get("content-security-policy") or ""))
-        hp.wait_for_selector("#share-visits", timeout=10000)
-        shown = hp.evaluate("[...document.querySelectorAll('#shareBody > section')].map(s => s.id)")
-        check("share links: only the chosen sections", shown == ["share-visits", "share-results"], shown)
-        labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
+                ampm509[w] = strict.evaluate(AMPM509, "#links .share-list tbody")
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            check("share links: …at 768 and 900 px no date in the list, with its time, on more than two lines, the list not scrolled sideways "
+                  "(#505: a word a line at 768 px, beside the sidebar)",
+                  all(len(v[0]) >= 2 and all(n <= 2 for _, n in v[0]) and v[1] for v in dates505.values()), dates505)
+            check("share links: …at 600 and 640 px the list is a table, as it fits; from 900 to 1200 px no time in it has its AM or PM on a line of "
+                  "its own (#509: a phone's grid stacked it; “7:15 / AM”)",
+                  list509 == {600: ["table-header-group", "table-row", True], 640: ["table-header-group", "table-row", True]}
+                  and not any(ampm509.values()), [list509, ampm509])
+            check("share links: at 375×667 the new link's QR code, opened from its button at the screen's foot, comes into sight, its button too (#501)",
+                  qr501[:3] == [True, True, True] and qr501[3] > qr501[6] - 120, qr501)
+            check("share links: …at 320 px the list has no word broken mid-word and Revoke on one line (#501: Revoke a letter a line)",
+                  not list501[0] and list501[1] and max(list501[1]) < 50 and list501[2], list501)
+            holder =browser.new_context(viewport={"width": 1400, "height": 900})   # the real CSP, no cookies, no session
+            hp = holder.new_page()
+            hp.on("request", elsewhere)
+            hp.on("pageerror", lambda e: csp_problems.append(f"share page script error: {e}"))
+            hp.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and csp_problems.append(m.text))
+            api_paths = []
+            hp.on("request", lambda r: "/api/" in r.url and api_paths.append(r.url.split("/api/", 1)[1]))
+            r = hp.goto(share_url)
+            check("share links: the page is sent with the pages' CSP", "script-src 'self'" in (r.headers.get("content-security-policy") or ""))
+            hp.wait_for_selector("#share-visits", timeout=10000)
+            shown = hp.evaluate("[...document.querySelectorAll('#shareBody > section')].map(s => s.id)")
+            check("share links: only the chosen sections", shown == ["share-visits", "share-results"], shown)
+            labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
           .map(r => r.textContent)""")   # #289: its row, and its history (under the profile's name for it, the report's in the history)
-        check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
-        check("share links: the page says whose records, until when, and not medical advice",
-              "My records" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))
-        check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
-        check("share links: no cookie is set for the holder", holder.cookies() == [], holder.cookies())
-        sh_wraps = [["share.html, 1400 px"] + w for w in hp.evaluate(SCROLL_TABLES_JS, ".share-scroll")]
-        hp.set_viewport_size({"width": 375, "height": 800})
-        hp.wait_for_timeout(200)
-        check("share links: the shared page fits 375 px", hp.evaluate("document.documentElement.scrollWidth") <= 375, hp.evaluate("document.documentElement.scrollWidth"))
-        sh_wraps += [["share.html, 375 px"] + w for w in hp.evaluate(SCROLL_TABLES_JS, ".share-scroll")]
-        check("share links: …at 1400 and 375 px each table's wrapper is a named region in the Tab order while it scrolls, and neither "
-              "while it doesn't (#340)", sh_wraps and not scroll_table_faults(sh_wraps), scroll_table_faults(sh_wraps)[:6] or sh_wraps)
-        cl_tables, cl_bad = cell_labels(hp, "share.html")   # #320: each table's values under their columns' names
-        # (#1314: on a phone the tables are the Overview's ledger rows, their columns' names kept as visually hidden headings
-        # a screen reader reads, so a table's cells need labels only where its headings are hidden from it too)
-        check("share links: …each table's columns named to a screen reader on a phone, by its hidden headings or each cell's label (#320, #1314)",
-              not cl_bad and cl_tables and all(t[3] or not t[1] for t in cl_tables), cl_bad[:6] or cl_tables)
-        shared_bad = phone_fits(hp, "light")   # #61: and no control cut off or overlapping, in light and dark
-        shared_axe = axe_check(hp, "share.html, light")   # #202: and axe-core's WCAG A and AA rules, under the real CSP
-        hp.emulate_media(color_scheme="dark")
-        hp.wait_for_timeout(100)
-        shared_bad += phone_fits(hp, "dark") + ([] if hp.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") else ["dark: not dark"])
-        shared_axe = [a + b for a, b in zip(shared_axe, axe_check(hp, "share.html, dark"))]
-        hp.emulate_media(color_scheme=None)
-        check("share links: …with no control cut off or overlapping, in light and dark (#61)", not shared_bad, shared_bad[:8] or "")
-        check("share links: …and no serious or critical axe-core finding, in light and dark (WCAG 2.2 AA, #202)", not shared_axe[0],
-              (shared_axe[0] + shared_axe[1])[:8] or "")
-        shared_outline, shared_hbad = heading_outline(hp, "share.html")
-        check("share links: …one h1, whose records they are, and no heading level skipped (#331)", not shared_hbad, shared_hbad or shared_outline)
-        # ---- the clinician's page (#289): a link to visits, every lab and medications, of any date. Lab results is one
-        # Latest results table, a row per test by the profile's name for it (Settings → Names: the demo's "Neutrophils
-        # (absolute)"), under its panel, flagged in words, whose name opens its history under it (a row per result, the
-        # report's name above them); Open every history opens them all. The sections' bar sticks under the header, its
-        # chips scrolling to a section, focus on its heading, and marking it (pressed, in Highlight in forced colours: #1277), the
-        # token untouched. Printed, it's light whatever the theme, without the bar or the buttons. With every history
-        # open: axe at 1400, 375 and 320 px in light and dark, fitting 375 and 320 px and WCAG's text spacing, and the
-        # keyboard's stops each shown and clear of the two sticky bars, at 1400 and 375 px
-        made289 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
+            check("share links: the page says whose records, until when, and not medical advice",
+                  "My records" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))
+            check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
+            check("share links: no cookie is set for the holder", holder.cookies() == [], holder.cookies())
+            sh_wraps = [["share.html, 1400 px"] + w for w in hp.evaluate(SCROLL_TABLES_JS, ".share-scroll")]
+            hp.set_viewport_size({"width": 375, "height": 800})
+            hp.wait_for_timeout(200)
+            check("share links: the shared page fits 375 px", hp.evaluate("document.documentElement.scrollWidth") <= 375, hp.evaluate("document.documentElement.scrollWidth"))
+            sh_wraps += [["share.html, 375 px"] + w for w in hp.evaluate(SCROLL_TABLES_JS, ".share-scroll")]
+            check("share links: …at 1400 and 375 px each table's wrapper is a named region in the Tab order while it scrolls, and neither "
+                  "while it doesn't (#340)", sh_wraps and not scroll_table_faults(sh_wraps), scroll_table_faults(sh_wraps)[:6] or sh_wraps)
+            cl_tables, cl_bad = cell_labels(hp, "share.html")   # #320: each table's values under their columns' names
+            # (#1314: on a phone the tables are the Overview's ledger rows, their columns' names kept as visually hidden headings
+            # a screen reader reads, so a table's cells need labels only where its headings are hidden from it too)
+            check("share links: …each table's columns named to a screen reader on a phone, by its hidden headings or each cell's label (#320, #1314)",
+                  not cl_bad and cl_tables and all(t[3] or not t[1] for t in cl_tables), cl_bad[:6] or cl_tables)
+            shared_bad = phone_fits(hp, "light")   # #61: and no control cut off or overlapping, in light and dark
+            shared_axe = axe_check(hp, "share.html, light")   # #202: and axe-core's WCAG A and AA rules, under the real CSP
+            hp.emulate_media(color_scheme="dark")
+            hp.wait_for_timeout(100)
+            shared_bad += phone_fits(hp, "dark") + ([] if hp.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") else ["dark: not dark"])
+            shared_axe = [a + b for a, b in zip(shared_axe, axe_check(hp, "share.html, dark"))]
+            hp.emulate_media(color_scheme=None)
+            check("share links: …with no control cut off or overlapping, in light and dark (#61)", not shared_bad, shared_bad[:8] or "")
+            check("share links: …and no serious or critical axe-core finding, in light and dark (WCAG 2.2 AA, #202)", not shared_axe[0],
+                  (shared_axe[0] + shared_axe[1])[:8] or "")
+            shared_outline, shared_hbad = heading_outline(hp, "share.html")
+            check("share links: …one h1, whose records they are, and no heading level skipped (#331)", not shared_hbad, shared_hbad or shared_outline)
+            # ---- the clinician's page (#289): a link to visits, every lab and medications, of any date. Lab results is one
+            # Latest results table, a row per test by the profile's name for it (Settings → Names: the demo's "Neutrophils
+            # (absolute)"), under its panel, flagged in words, whose name opens its history under it (a row per result, the
+            # report's name above them); Open every history opens them all. The sections' bar sticks under the header, its
+            # chips scrolling to a section, focus on its heading, and marking it (pressed, in Highlight in forced colours: #1277), the
+            # token untouched. Printed, it's light whatever the theme, without the bar or the buttons. With every history
+            # open: axe at 1400, 375 and 320 px in light and dark, fitting 375 and 320 px and WCAG's text spacing, and the
+            # keyboard's stops each shown and clear of the two sticky bars, at 1400 and 375 px
+            made289 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
           body: JSON.stringify({sections: ['visits', 'results', 'medications'], label: 'Clinician (browser check)', hours: 1})}).then(r => r.json())""")
-        hp.set_viewport_size({"width": 1400, "height": 900})
-        hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
-        hp.goto(base + "/" + made289["path"])
-        hp.wait_for_selector("#share-results .share-latest", timeout=10000)
-        l289 = hp.evaluate("""() => { const t = document.querySelectorAll('#share-results table.share-latest'), rows = [...t[0].tBodies].flatMap(b => [...b.rows]);
+            hp.set_viewport_size({"width": 1400, "height": 900})
+            hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
+            hp.goto(base + "/" + made289["path"])
+            hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            l289 = hp.evaluate("""() => { const t = document.querySelectorAll('#share-results table.share-latest'), rows = [...t[0].tBodies].flatMap(b => [...b.rows]);
           const tests = rows.filter(r => r.querySelector(':scope>th>.share-open'));
           return {tables: t.length, h3: document.querySelectorAll('#share-results h3').length, tests: tests.map(r => r.querySelector('.share-open').textContent),
             panels: rows.filter(r => r.classList.contains('share-panel')).map(r => r.textContent), cols: [...t[0].tHead.rows[0].cells].map(c => c.textContent),
             hists: rows.filter(r => r.classList.contains('share-hist')).length, open: rows.filter(r => r.classList.contains('share-hist') && !r.hidden).length,
             flags: tests.map(r => r.querySelector('.share-flag')?.textContent || '').filter(Boolean), sparks: t[0].querySelectorAll('svg.share-spark').length}; }""")
-        check("share links (#289): Lab results is one Latest results table (test with its range, latest with its flag, its place in its range, trend, results: #1314), a row per test by the "
-              "profile's name for it, not the report's, under its panel, flagged in words, its history closed",
-              l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Within its range", "Trend", "Results"]
-              and "Neutrophils (absolute)" in l289["tests"] and "Automated Abs Neutrophil Cnt" not in l289["tests"] and len(l289["panels"]) >= 2
-              and l289["hists"] == len(l289["tests"]) and l289["open"] == 0 and l289["sparks"] > 0
-              and all(f[0] in "▲▼◆" and f[2:] for f in l289["flags"]), l289)
-        sh299 = hp.evaluate(SPARK299_JS, "#share-results")
-        check("…its trends the kit's one sparkline (#299), scaled to each result's own range (its band the middle 60% at most), a line only of "
-              "three results or more, with one mark, not stretched", spark299_ok(sh299) and len(sh299["sparks"]) == len(l289["tests"]), sh299)
-        undrawn302 = hp.evaluate("[...document.querySelectorAll('#share-results svg.ck-solo')].map(s => s.hasAttribute('viewBox'))")
-        HIST289 = """name => { const b = [...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent === name),
+            check("share links (#289): Lab results is one Latest results table (test with its range, latest with its flag, its place in its range, trend, results: #1314), a row per test by the "
+                  "profile's name for it, not the report's, under its panel, flagged in words, its history closed",
+                  l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Within its range", "Trend", "Results"]
+                  and "Neutrophils (absolute)" in l289["tests"] and "Automated Abs Neutrophil Cnt" not in l289["tests"] and len(l289["panels"]) >= 2
+                  and l289["hists"] == len(l289["tests"]) and l289["open"] == 0 and l289["sparks"] > 0
+                  and all(f[0] in "▲▼◆" and f[2:] for f in l289["flags"]), l289)
+            sh299 = hp.evaluate(SPARK299_JS, "#share-results")
+            check("…its trends the kit's one sparkline (#299), scaled to each result's own range (its band the middle 60% at most), a line only of "
+                  "three results or more, with one mark, not stretched", spark299_ok(sh299) and len(sh299["sparks"]) == len(l289["tests"]), sh299)
+            undrawn302 = hp.evaluate("[...document.querySelectorAll('#share-results svg.ck-solo')].map(s => s.hasAttribute('viewBox'))")
+            HIST289 = """name => { const b = [...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent === name),
           h = document.getElementById(b.getAttribute('aria-controls')), row = b.closest('tr');
           return {expanded: b.getAttribute('aria-expanded'), shown: h.checkVisibility(), next: row.nextElementSibling === h,
             rows: h.querySelector('table').tBodies[0].rows.length, count: row.cells[row.cells.length - 1].textContent, named: h.querySelector('.hint')?.textContent || ''}; }"""
-        nbtn = hp.locator("#share-results .share-open", has_text="Neutrophils (absolute)")
-        nbtn.click()
-        opened = hp.evaluate(HIST289, "Neutrophils (absolute)")
-        # #302: a chart over its history's table (the kit's ckSolo), from what the link sends: a dot or ▲/▼/◆ a result, the
-        # flagged ones as many as its table's flags, drawn as it's opened (none while closed)
-        hp.wait_for_timeout(100)   # (drawn as its size is seen, a frame on)
-        nsolo302 = hp.evaluate("""name => { const b = [...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent === name),
+            nbtn = hp.locator("#share-results .share-open", has_text="Neutrophils (absolute)")
+            nbtn.click()
+            opened = hp.evaluate(HIST289, "Neutrophils (absolute)")
+            # #302: a chart over its history's table (the kit's ckSolo), from what the link sends: a dot or ▲/▼/◆ a result, the
+            # flagged ones as many as its table's flags, drawn as it's opened (none while closed)
+            hp.wait_for_timeout(100)   # (drawn as its size is seen, a frame on)
+            nsolo302 = hp.evaluate("""name => { const b = [...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent === name),
           h = document.getElementById(b.getAttribute('aria-controls')), rows = [...h.querySelector('table').tBodies[0].rows];
           return {charts: h.querySelectorAll('.share-chart > svg.ck-solo').length, first: h.querySelector('.share-chart + .share-scroll table') != null,
             rows: rows.length, flags: rows.filter(r => r.querySelector('.share-flag')).length}; }""", "Neutrophils (absolute)")
-        nsolo302["solo"] = hp.evaluate(SOLO302_JS, "#share-results .share-hist:not([hidden])")
-        nbtn.click()
-        closed = hp.evaluate(HIST289, "Neutrophils (absolute)")
-        check("…a test's history has a chart over its table (#302, the kit's ckSolo), drawn as it's opened (none while closed): a picture named "
-              "in words, as wide as its box, its band and line, a dot or ▲/▼/◆ each result, as many flagged as its table's flags, each titled, "
-              "nothing past its edges",
-              undrawn302 and not any(undrawn302) and nsolo302["charts"] == 1 and nsolo302["first"] and len(nsolo302["solo"]) == 1
-              and solo302_ok(nsolo302["solo"]) and nsolo302["solo"][0]["band"] >= 1
-              and nsolo302["solo"][0]["dots"] + nsolo302["solo"][0]["abn"] == nsolo302["rows"] and nsolo302["solo"][0]["abn"] == nsolo302["flags"]
-              and nsolo302["solo"][0]["label"].startswith("Neutrophils (absolute): a chart of"), [undrawn302[:4], nsolo302])
-        every = hp.locator("#share-results .share-tools button", has_text="Open every history")
-        every.click()
-        all_open = hp.evaluate("[...document.querySelectorAll('#share-results .share-hist')].every(h => !h.hidden) && [...document.querySelectorAll('#share-results .share-open')].every(b => b.getAttribute('aria-expanded') === 'true')")
-        check("…a test's name opens its history under it, a row per result as many as its count, the report's name above them; again "
-              "closes it; Open every history opens every one",
-              opened["expanded"] == "true" and opened["shown"] and opened["next"] and opened["rows"] == int(re.match(r"\d+", opened["count"]).group()) > 1
-              and "“Automated Abs Neutrophil Cnt”" in opened["named"] and closed["expanded"] == "false" and not closed["shown"]
-              and all_open and every.get_attribute("aria-pressed") == "true", [opened, closed, all_open])
-        # #491: Open every history follows the histories: one closed by hand and it's no longer pressed, so the next press
-        # opens them all again (it closed them); every one opened by hand and it's pressed
-        ALL491 = "[...document.querySelectorAll('#share-results .share-hist')].map(h => h.hidden ? 0 : 1).join('')"
-        nbtn.click()
-        follow491 = [every.get_attribute("aria-pressed")]
-        every.click()
-        follow491 += [every.get_attribute("aria-pressed"), "0" not in hp.evaluate(ALL491)]
-        every.click()
-        follow491 += [every.get_attribute("aria-pressed"), "1" not in hp.evaluate(ALL491)]
-        for i in range(hp.locator("#share-results .share-open").count()):
-            hp.locator("#share-results .share-open").nth(i).click()
-        follow491 += [every.get_attribute("aria-pressed"), "0" not in hp.evaluate(ALL491)]
-        check("…Open every history follows the histories: not pressed once one is closed by hand, so a press opens them all; "
-              "pressed once each is opened by hand (#491)", follow491 == ["false", "true", True, "false", True, "true", True], follow491)
-        hp.evaluate("scrollTo(0, 0)")
-        hp.wait_for_timeout(200)
-        BAR289 = """() => { const b = document.getElementById('shareBar'), h = document.activeElement;
+            nsolo302["solo"] = hp.evaluate(SOLO302_JS, "#share-results .share-hist:not([hidden])")
+            nbtn.click()
+            closed = hp.evaluate(HIST289, "Neutrophils (absolute)")
+            check("…a test's history has a chart over its table (#302, the kit's ckSolo), drawn as it's opened (none while closed): a picture named "
+                  "in words, as wide as its box, its band and line, a dot or ▲/▼/◆ each result, as many flagged as its table's flags, each titled, "
+                  "nothing past its edges",
+                  undrawn302 and not any(undrawn302) and nsolo302["charts"] == 1 and nsolo302["first"] and len(nsolo302["solo"]) == 1
+                  and solo302_ok(nsolo302["solo"]) and nsolo302["solo"][0]["band"] >= 1
+                  and nsolo302["solo"][0]["dots"] + nsolo302["solo"][0]["abn"] == nsolo302["rows"] and nsolo302["solo"][0]["abn"] == nsolo302["flags"]
+                  and nsolo302["solo"][0]["label"].startswith("Neutrophils (absolute): a chart of"), [undrawn302[:4], nsolo302])
+            every = hp.locator("#share-results .share-tools button", has_text="Open every history")
+            every.click()
+            all_open = hp.evaluate("[...document.querySelectorAll('#share-results .share-hist')].every(h => !h.hidden) && [...document.querySelectorAll('#share-results .share-open')].every(b => b.getAttribute('aria-expanded') === 'true')")
+            check("…a test's name opens its history under it, a row per result as many as its count, the report's name above them; again "
+                  "closes it; Open every history opens every one",
+                  opened["expanded"] == "true" and opened["shown"] and opened["next"] and opened["rows"] == int(re.match(r"\d+", opened["count"]).group()) > 1
+                  and "“Automated Abs Neutrophil Cnt”" in opened["named"] and closed["expanded"] == "false" and not closed["shown"]
+                  and all_open and every.get_attribute("aria-pressed") == "true", [opened, closed, all_open])
+            # #491: Open every history follows the histories: one closed by hand and it's no longer pressed, so the next press
+            # opens them all again (it closed them); every one opened by hand and it's pressed
+            ALL491 = "[...document.querySelectorAll('#share-results .share-hist')].map(h => h.hidden ? 0 : 1).join('')"
+            nbtn.click()
+            follow491 = [every.get_attribute("aria-pressed")]
+            every.click()
+            follow491 += [every.get_attribute("aria-pressed"), "0" not in hp.evaluate(ALL491)]
+            every.click()
+            follow491 += [every.get_attribute("aria-pressed"), "1" not in hp.evaluate(ALL491)]
+            for i in range(hp.locator("#share-results .share-open").count()):
+                hp.locator("#share-results .share-open").nth(i).click()
+            follow491 += [every.get_attribute("aria-pressed"), "0" not in hp.evaluate(ALL491)]
+            check("…Open every history follows the histories: not pressed once one is closed by hand, so a press opens them all; "
+                  "pressed once each is opened by hand (#491)", follow491 == ["false", "true", True, "false", True, "true", True], follow491)
+            hp.evaluate("scrollTo(0, 0)")
+            hp.wait_for_timeout(200)
+            BAR289 = """() => { const b = document.getElementById('shareBar'), h = document.activeElement;
           return {chips: [...b.querySelectorAll('.chip')].map(c => c.textContent), sticky: getComputedStyle(b).position, top: parseFloat(getComputedStyle(b).top),
             head: document.querySelector('body>header').offsetHeight, current: b.querySelector('[aria-current=true]')?.textContent || '',
             focus: h.tagName + ' ' + h.textContent, in: h.closest('section')?.id || '', bottom: b.getBoundingClientRect().bottom,
             h2: document.querySelector('#share-results h2').getBoundingClientRect().top, hash: location.hash.length, marked: getComputedStyle(b.querySelector('[aria-current]')).backgroundColor !== getComputedStyle(b.querySelector('.chip:not([aria-current])')).backgroundColor}; }"""
-        bar_at = hp.evaluate(BAR289)
-        hp.locator("#shareBar .chip", has_text="Lab results").click()
-        hp.wait_for_timeout(1200)
-        bar_went = hp.evaluate(BAR289)
-        hp.emulate_media(forced_colors="active")
-        bar_forced = hp.evaluate(BAR289)["marked"]
-        hp.emulate_media(forced_colors="none")
-        check("…the sections' bar: a chip each, sticky under the header, the first marked; Lab results scrolls there, its heading "
-              "just under the bar with focus, marked (pressed, in forced colours too), the token kept",
-              bar_at["chips"] == ["Visits and hospital stays", "Lab results", "Medications"] and bar_at["sticky"] == "sticky"
-              and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Visits and hospital stays"
-              and bar_went["focus"] == "H2 Lab results" and bar_went["in"] == "share-results" and bar_went["bottom"] <= bar_went["h2"] < bar_went["bottom"] + 60
-              and bar_went["current"] == "Lab results" and bar_went["hash"] == bar_at["hash"] == 44 and bar_went["marked"] and bar_forced is True, [bar_at, bar_went, bar_forced])
-        hp.set_viewport_size({"width": 760, "height": 1000})   # about a letter page's width
-        hp.emulate_media(media="print", color_scheme="dark")
-        printed = hp.evaluate("""() => ({gone: ['#shareBar', '#theme', '#shareHead .btn', '#share-results .share-tools .btn', '#share-results .share-open .icon']
+            bar_at = hp.evaluate(BAR289)
+            hp.locator("#shareBar .chip", has_text="Lab results").click()
+            hp.wait_for_timeout(1200)
+            bar_went = hp.evaluate(BAR289)
+            hp.emulate_media(forced_colors="active")
+            bar_forced = hp.evaluate(BAR289)["marked"]
+            hp.emulate_media(forced_colors="none")
+            check("…the sections' bar: a chip each, sticky under the header, the first marked; Lab results scrolls there, its heading "
+                  "just under the bar with focus, marked (pressed, in forced colours too), the token kept",
+                  bar_at["chips"] == ["Visits and hospital stays", "Lab results", "Medications"] and bar_at["sticky"] == "sticky"
+                  and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Visits and hospital stays"
+                  and bar_went["focus"] == "H2 Lab results" and bar_went["in"] == "share-results" and bar_went["bottom"] <= bar_went["h2"] < bar_went["bottom"] + 60
+                  and bar_went["current"] == "Lab results" and bar_went["hash"] == bar_at["hash"] == 44 and bar_went["marked"] and bar_forced is True, [bar_at, bar_went, bar_forced])
+            hp.set_viewport_size({"width": 760, "height": 1000})   # about a letter page's width
+            hp.emulate_media(media="print", color_scheme="dark")
+            printed = hp.evaluate("""() => ({gone: ['#shareBar', '#theme', '#shareHead .btn', '#share-results .share-tools .btn', '#share-results .share-open .icon']
             .map(s => getComputedStyle(document.querySelector(s)).display), header: getComputedStyle(document.querySelector('body>header')).position,
           ink: getComputedStyle(document.querySelector('#share-results h2')).color, fits: document.documentElement.scrollWidth <= innerWidth,
           hist: document.querySelector('#share-results .share-hist').checkVisibility(),
           line: getComputedStyle(document.querySelector('#share-results .share-chart path.line')).stroke,
           charts: [...document.querySelectorAll('#share-results .share-chart > svg')].filter(s => s.checkVisibility() && s.getBoundingClientRect().width <= innerWidth).length})""")
-        hp.emulate_media(media="screen", color_scheme=None)
-        check("…printed (in a dark theme too): light ink, the header not sticky, no bar or buttons, the open histories printed with their charts "
-              "(#302, the line the light theme's blue), nothing wider than the page",
-              printed["gone"] == ["none"] * 5 and printed["header"] == "static" and printed["ink"] == "rgb(21, 18, 19)" and printed["fits"] and printed["hist"]
-              and printed["line"] == "rgb(42, 120, 214)" and printed["charts"] >= len(l289["tests"]) - 2, printed)
-        a289, f289 = [], []
-        for width in (1400, 375, 320):
-            hp.set_viewport_size({"width": width, "height": 900 if width > 400 else 740})
-            for theme in ("light", "dark"):
-                hp.emulate_media(color_scheme=theme)
-                hp.wait_for_timeout(150)
-                a289 += axe_check(hp, f"share page (#289), every history open, {width} px, {theme}")[0]
-                if width < 400:
-                    f289 += phone_fits(hp, f"share page (#289), {width} px, {theme}")
-            if width < 1400 and os.environ.get("SANGUITY_SHOTS"):
-                hp.screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"289-share-{width}-dark.png"), full_page=True)
-        hp.emulate_media(color_scheme=None)
-        hp.set_viewport_size({"width": 375, "height": 800})
-        hp.evaluate("""() => { const s = new CSSStyleSheet(); s.replaceSync('* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important } '
+            hp.emulate_media(media="screen", color_scheme=None)
+            check("…printed (in a dark theme too): light ink, the header not sticky, no bar or buttons, the open histories printed with their charts "
+                  "(#302, the line the light theme's blue), nothing wider than the page",
+                  printed["gone"] == ["none"] * 5 and printed["header"] == "static" and printed["ink"] == "rgb(21, 18, 19)" and printed["fits"] and printed["hist"]
+                  and printed["line"] == "rgb(42, 120, 214)" and printed["charts"] >= len(l289["tests"]) - 2, printed)
+            a289, f289 = [], []
+            for width in (1400, 375, 320):
+                hp.set_viewport_size({"width": width, "height": 900 if width > 400 else 740})
+                for theme in ("light", "dark"):
+                    hp.emulate_media(color_scheme=theme)
+                    hp.wait_for_timeout(150)
+                    a289 += axe_check(hp, f"share page (#289), every history open, {width} px, {theme}")[0]
+                    if width < 400:
+                        f289 += phone_fits(hp, f"share page (#289), {width} px, {theme}")
+                if width < 1400 and os.environ.get("SANGUITY_SHOTS"):
+                    hp.screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"289-share-{width}-dark.png"), full_page=True)
+            hp.emulate_media(color_scheme=None)
+            hp.set_viewport_size({"width": 375, "height": 800})
+            hp.evaluate("""() => { const s = new CSSStyleSheet(); s.replaceSync('* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important } '
           + 'p { margin-bottom: 2em !important }'); document.adoptedStyleSheets = [s]; }""")   # WCAG's text spacing (1.4.12), under the CSP
-        hp.wait_for_timeout(200)
-        f289 += phone_fits(hp, "share page (#289), 375 px, text spacing")
-        hp.evaluate("document.adoptedStyleSheets = []")
-        k289 = []
-        for width in (1400, 375):
-            hp.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
-            hp.wait_for_timeout(150)
-            k289 += focus_walk(hp, f"share page (#289), {width} px", stops=45)
-        hp.set_viewport_size({"width": 1400, "height": 900})
-        check("…with every history open: no serious axe-core finding at 1400, 375 and 320 px, light and dark; fitting 375 and 320 px and "
-              "with WCAG's text spacing; each Tab stop shown and clear of the header and the bar, at 1400 and 375 px",
-              not a289 and not f289 and not k289, (a289 + f289 + k289)[:8])
-        # ---- the clinician's page with every section the demo offers, of any date (#491). Printed to PDF with every history
-        # open (pypdf reads each page back): no page short of rows (a test's row isn't left at a page's foot, its history
-        # carried to the next: each history breaks across pages, and no table's first or last row is alone), and each
-        # history's pages name its test above its column names; no page ends with a table's head (#498). At 1400 and 641 px
-        # the bar's chips wrap to two rows at most, scrolling sideways beyond them, a mouse reaching each (eight or more);
-        # under 700 px tall it isn't sticky (#498), and at 568×320, a phone on its side, a chip's section comes in at the
-        # top. The title in the pages' title style, as on Sharing. Scrolled down the page, the bar never marks a section
-        # all out of sight. The view sends a long section's latest 20 rows (#498); Costs' claims show them, saying so, and
-        # Show all asks for the rest and lists them, the first of them focused (the ten-year fixture's 2,000 and the
-        # page's height: tests/test_performance.py)
-        made491 = strict.evaluate("""async () => { const h = {'X-Sanguity': '1', 'Content-Type': 'application/json'};
+            hp.wait_for_timeout(200)
+            f289 += phone_fits(hp, "share page (#289), 375 px, text spacing")
+            hp.evaluate("document.adoptedStyleSheets = []")
+            k289 = []
+            for width in (1400, 375):
+                hp.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+                hp.wait_for_timeout(150)
+                k289 += focus_walk(hp, f"share page (#289), {width} px", stops=45)
+            hp.set_viewport_size({"width": 1400, "height": 900})
+            check("…with every history open: no serious axe-core finding at 1400, 375 and 320 px, light and dark; fitting 375 and 320 px and "
+                  "with WCAG's text spacing; each Tab stop shown and clear of the header and the bar, at 1400 and 375 px",
+                  not a289 and not f289 and not k289, (a289 + f289 + k289)[:8])
+            # ---- the clinician's page with every section the demo offers, of any date (#491). Printed to PDF with every history
+            # open (pypdf reads each page back): no page short of rows (a test's row isn't left at a page's foot, its history
+            # carried to the next: each history breaks across pages, and no table's first or last row is alone), and each
+            # history's pages name its test above its column names; no page ends with a table's head (#498). At 1400 and 641 px
+            # the bar's chips wrap to two rows at most, scrolling sideways beyond them, a mouse reaching each (eight or more);
+            # under 700 px tall it isn't sticky (#498), and at 568×320, a phone on its side, a chip's section comes in at the
+            # top. The title in the pages' title style, as on Sharing. Scrolled down the page, the bar never marks a section
+            # all out of sight. The view sends a long section's latest 20 rows (#498); Costs' claims show them, saying so, and
+            # Show all asks for the rest and lists them, the first of them focused (the ten-year fixture's 2,000 and the
+            # page's height: tests/test_performance.py)
+            made491 = strict.evaluate("""async () => { const h = {'X-Sanguity': '1', 'Content-Type': 'application/json'};
           const secs = (await (await fetch('api/profiles/1/links', {headers: h})).json()).sections.map(s => s.id);
           return (await fetch('api/profiles/1/links', {method: 'POST', headers: h, body: JSON.stringify({sections: secs, label: 'Every section (browser check)', hours: 1})})).json(); }""")
-        hp.set_viewport_size({"width": 1400, "height": 900})
-        hp.goto("about:blank")
-        with hp.expect_response(lambda x: x.url.endswith("/api/share/view")) as first498:
-            hp.goto(base + "/" + made491["path"])
-        hp.wait_for_selector("#share-results .share-latest", timeout=10000)
-        # #498: the view sends a long section's latest 20 rows and how many it has, the rest only on Show all
-        sent498 = first498.value.json()
-        long498 = {k: len(v["rows"] if isinstance(v, dict) else v) for k, v in sent498.items()
-                   if k in ("visits", "procedures", "costs") or isinstance(v, dict) and "rows" in v}
-        # #576: for every section, the form's line names each column and detail its share page shows (Costs' Service,
-        # a stay's nights and reason, a medication's status, Immunizations' "by whom" weren't). Each heading (a measure's
-        # without its unit, a glucose range's numbers as #) and each detail shown, with the words of the line that name it
-        SAYS576 = {
-            "visits": {"Date": "date", "What": "the title", "Details": "the clinician and clinic", "stay": "hospital stay",
-                       "until": "first and last days", "nights": "how many nights", "admit": "reason for admission"},
-            "procedures": {"Date": "the date", "Kind": "the kind", "Title": "the title"},
-            "medications": {"Medication": "the name", "Instructions": "the instructions", "From": "started", "Until": "stopped", "status": "status"},
-            "results": {"Test": "each test", "Latest": "value", "Within its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",
-                        "Results": "how many there are", "Date": "date", "Result": "value", "Reference range": "reference range",
-                        "panel": "under its panel", "named": "its reports' name", "unit": "unit"},
-            "appointments": {"When": "the date and time", "What": "the title", "With": "with whom", "Where": "where"},
-            "journal": {"kind": "notes, symptoms, side effects and moods", "when": "date and time", "note": "what it says", "severity": "severity",
-                        "mood": "mood and energy", "med": "the medication an entry is linked to", "where": "where on the body",
-                        "group": "the symptom group it was logged with", "pic": "the photos attached"},
-            "costs": {"Date": "date", "Service": "the service or medicine it was for", "Provider": "the provider", "Billed": "what was billed",
-                      "Insurance paid": "what insurance paid", "Your share": "your share"},
-            "about": {"Birth date": "the birth date", "Sex used for reference ranges": "the sex labs base reference ranges on",
-                      "Date": "with its date", "Height": "each height"},
-            "home_bp": {"Date and time": "the date and time", "Systolic/diastolic": "both pressures", "Pulse": "the pulse", "Device": "the device"},
-            "glucose": {"Date": "each day", "Readings": "each reading", "Low–high": "lowest and highest", "Average": "the average",
-                        "#–#": "the standard published ranges", "Below #": "the standard published ranges", "Above #": "the standard published ranges"},
-            "temperature": {"Date and time": "the date and time", "Temperature": "the temperature", "Device": "the device"},
-            "oxygen": {"Date": "each day", "Readings": "each reading sent one at a time or typed in", "Average": "average", "Lowest": "lowest"},
-            "respiratory": {"Date": "each day", "Rate": "rate"},
-            "vo2max": {"Date": "its date", "VO2 max": "each estimate"},
-            "immunizations": {"Date": "the date", "Vaccine": "the vaccine", "Dose": "the dose", "Where or by whom": "where or by whom"},
-            "ecg": {"Date": "the date", "What the watch said": "what the watch said", "Details": "average heart rate"},
-            "bmi": {"Date": "on its day", "Measure": "each weight", "Value": "the BMI", "Percentile": "growth charts", "From": "where each weight came from"},
-            "targets": {"Measure": "each target", "Your target": "each target", "Set by": "who set it", "Set on": "and when",
-                        "In this period": "were above or below it"},   # readings at home, or days of steps (#650)
-            "medlog": {"Date and time": "the date and time", "Medication": "the medication", "What happened": "taken, taken late or skipped",
-                       "Note": "its note", "From": "where it came from"},
-        }
-        strict.goto(base + "/sharing.html?profile=1#links")   # (the form opened, read and cancelled: Sharing as it was)
-        strict.locator("#links .share-links button", has_text="New share link").click()
-        strict.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
-        lines576 = strict.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-form .share-sections label')]
+            hp.set_viewport_size({"width": 1400, "height": 900})
+            hp.goto("about:blank")
+            with hp.expect_response(lambda x: x.url.endswith("/api/share/view")) as first498:
+                hp.goto(base + "/" + made491["path"])
+            hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            # #498: the view sends a long section's latest 20 rows and how many it has, the rest only on Show all
+            sent498 = first498.value.json()
+            long498 = {k: len(v["rows"] if isinstance(v, dict) else v) for k, v in sent498.items()
+                       if k in ("visits", "procedures", "costs") or isinstance(v, dict) and "rows" in v}
+            # #576: for every section, the form's line names each column and detail its share page shows (Costs' Service,
+            # a stay's nights and reason, a medication's status, Immunizations' "by whom" weren't). Each heading (a measure's
+            # without its unit, a glucose range's numbers as #) and each detail shown, with the words of the line that name it
+            SAYS576 = {
+                "visits": {"Date": "date", "What": "the title", "Details": "the clinician and clinic", "stay": "hospital stay",
+                           "until": "first and last days", "nights": "how many nights", "admit": "reason for admission"},
+                "procedures": {"Date": "the date", "Kind": "the kind", "Title": "the title"},
+                "medications": {"Medication": "the name", "Instructions": "the instructions", "From": "started", "Until": "stopped", "status": "status"},
+                "results": {"Test": "each test", "Latest": "value", "Within its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",
+                            "Results": "how many there are", "Date": "date", "Result": "value", "Reference range": "reference range",
+                            "panel": "under its panel", "named": "its reports' name", "unit": "unit"},
+                "appointments": {"When": "the date and time", "What": "the title", "With": "with whom", "Where": "where"},
+                "journal": {"kind": "notes, symptoms, side effects and moods", "when": "date and time", "note": "what it says", "severity": "severity",
+                            "mood": "mood and energy", "med": "the medication an entry is linked to", "where": "where on the body",
+                            "group": "the symptom group it was logged with", "pic": "the photos attached"},
+                "costs": {"Date": "date", "Service": "the service or medicine it was for", "Provider": "the provider", "Billed": "what was billed",
+                          "Insurance paid": "what insurance paid", "Your share": "your share"},
+                "about": {"Birth date": "the birth date", "Sex used for reference ranges": "the sex labs base reference ranges on",
+                          "Date": "with its date", "Height": "each height"},
+                "home_bp": {"Date and time": "the date and time", "Systolic/diastolic": "both pressures", "Pulse": "the pulse", "Device": "the device"},
+                "glucose": {"Date": "each day", "Readings": "each reading", "Low–high": "lowest and highest", "Average": "the average",
+                            "#–#": "the standard published ranges", "Below #": "the standard published ranges", "Above #": "the standard published ranges"},
+                "temperature": {"Date and time": "the date and time", "Temperature": "the temperature", "Device": "the device"},
+                "oxygen": {"Date": "each day", "Readings": "each reading sent one at a time or typed in", "Average": "average", "Lowest": "lowest"},
+                "respiratory": {"Date": "each day", "Rate": "rate"},
+                "vo2max": {"Date": "its date", "VO2 max": "each estimate"},
+                "immunizations": {"Date": "the date", "Vaccine": "the vaccine", "Dose": "the dose", "Where or by whom": "where or by whom"},
+                "ecg": {"Date": "the date", "What the watch said": "what the watch said", "Details": "average heart rate"},
+                "bmi": {"Date": "on its day", "Measure": "each weight", "Value": "the BMI", "Percentile": "growth charts", "From": "where each weight came from"},
+                "targets": {"Measure": "each target", "Your target": "each target", "Set by": "who set it", "Set on": "and when",
+                            "In this period": "were above or below it"},   # readings at home, or days of steps (#650)
+                "medlog": {"Date and time": "the date and time", "Medication": "the medication", "What happened": "taken, taken late or skipped",
+                           "Note": "its note", "From": "where it came from"},
+            }
+            strict.goto(base + "/sharing.html?profile=1#links")   # (the form opened, read and cancelled: Sharing as it was)
+            strict.locator("#links .share-links button", has_text="New share link").click()
+            strict.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
+            lines576 = strict.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-form .share-sections label')]
           .map(l => [l.querySelector('input').value, l.querySelector('.muted').textContent.trim()]))""")
-        form650 = strict.inner_text("#links .share-form")
-        strict.locator("#links .share-form button", has_text="Cancel").click()
-        shown576 = hp.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody > section')].map(s => {
+            form650 = strict.inner_text("#links .share-form")
+            strict.locator("#links .share-form button", has_text="Cancel").click()
+            shown576 = hp.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody > section')].map(s => {
           const got = new Set([...s.querySelectorAll('thead tr:not(.share-printed) th')].map(h => h.textContent.trim()));
           const add = (k, sel, re) => { if ([...s.querySelectorAll(sel)].some(e => !re || re.test(e.textContent))) got.add(k); };
           if (s.id === 'share-visits') {
@@ -7002,123 +7017,123 @@ def main():
             add('where', '.share-entry p.muted', /^Where: /); add('group', '.share-entry p.muted', /Logged with/); add('pic', '.share-pic');
           }
           return [s.id.slice(6), [...got]]; }))""")
-        miss576 = []
-        for s, got in shown576.items():
-            says = SAYS576.get(s, {})
-            for h in got:
-                h_ = re.sub(r"\b\d[\d.]*", "#", re.sub(r" \(.*\)$", "", h))
-                if h_ not in says or says[h_] not in lines576.get(s, "") + (" " + lines576.get("journal_photos", "") if s == "journal" else ""):
-                    miss576.append([s, h, says.get(h_), lines576.get(s, "")[:80]])
-        check("share links (#576): for every section, the form's line names each column and detail its share page shows (Costs' "
-              "Service, a stay's nights and reason for admission, a medication's status, Immunizations' “by whom” weren't); and "
-              "Procedures, showing a date, kind and title, is sent only those (it was sent each one's clinician and place too)",
-              len(shown576) >= 8 and set(shown576) <= set(lines576) and not miss576 and sent498.get("procedures")
-              and all(set(r) == {"t", "kind", "title"} for r in sent498["procedures"]), [miss576[:8], sorted(shown576), (sent498.get("procedures") or [None])[0]])
-        # #650: no issue number in the words of the form (every section's line) or of a link's page with every section
-        num650 = {w: re.findall(r".{0,30}#\d+\)?", t) for w, t in (("form", form650), ("page", hp.inner_text("body")))}
-        check("share links (#650): no issue number in the form's words, every section's line among them, nor on a link's page with every "
-              "section (Lab results' line ended “(#302)”)", "Lab results" in form650 and not any(num650.values()), num650)
-        # #581: and what a column holds, not only its heading. A link with every section of a profile with each kind of
-        # source (a device's blood oxygen one reading at a time, an ECG's and a notification's device, a phone's dose with
-        # its app and amount, a CGM's day; stays transferred between hospitals and one told from inpatient results; a
-        # pharmacy claim, its service the medicine): each section's "Shows …" line on the page names each
-        from datetime import date as date581, timedelta as td581
-        from server import db as dbm581, medications as meds581, profiles as prof581, records as rec581
-        D581 = lambda n: (date581.today() - td581(days=n)).isoformat()
-        U581 = lambda n, h: f"{D581(n)}T{h:02d}:00:00+00:00"
-        wf581 = os.path.join(TMP, "watch581", "daily.json")
-        os.makedirs(os.path.dirname(wf581), exist_ok=True)
-        with open(wf581, "w") as f:
-            json.dump({"tz": "UTC", "exercise": [], "metrics": [
-                {"key": "spo2_avg", "unit": "%", "pts": [[D581(10), 97.2]]}, {"key": "spo2_min", "unit": "%", "pts": [[D581(10), 92.0]]},
-                *({"key": "glucose_" + k, "unit": "", "pts": [[D581(5), v]]} for k, v in (("avg", 131.0), ("min", 62.0), ("max", 212.0), ("n", 288),
-                    ("hours", 23.5), ("lt54", 0.0), ("lt70", 4.0), ("in", 78.0), ("gt180", 18.0)))],
-                "bp_readings": [[U581(9, 8), 132, 84, 68, "Fictional cuff", "Health Connect"]],
-                "spo2_readings": [[U581(4, 8), 95, "FICTIONAL-OXIMETER-X1", "Health Connect"]],
-                "ecg": [{"key": "ecg:0123456789abcdef", "type": "ecg", "start": U581(6, 10), "classification": "Sinus Rhythm", "avg_hr": 72,
-                         "device": "FICTIONAL-WATCH-DEVICE"},
-                        {"key": "rhythm:0123456789abcdee", "type": "irregular_rhythm", "start": U581(7, 3), "end": U581(7, 4), "device": "FICTIONAL-WATCH-DEVICE"}],
-                "med_doses": [[U581(5, 9), "Fictionalol 10 mg tablet", "taken", 2, "FICTIONAL-UNITS", "FICTIONAL-APP"]]}, f)
-        db581 = dbm581.connect()
-        pid581 = prof581.create_profile(db581, "Every source (fictional)", watch_file=wf581,
-                                        owner_id=db581.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
-        with dbm581.transaction(db581):
-            rec581.store(db581, pid581, {"events": [
-                {"id": 1, "t": D581(15) + "T00:00:00", "end": D581(12) + "T23:59:00", "k": "stay", "title": "Hospital stay · Fictional General",
-                 "sub": "Ward 5 · 3 nights · transferred to Other Fictional Hospital"},
-                {"id": 2, "t": D581(50) + "T00:00:00", "end": D581(48) + "T23:59:00", "k": "stay", "title": "Hospital stay",
-                 "sub": f"Admitted {D581(50)} · last inpatient result {D581(48)}"},
-                {"id": 3, "t": D581(25) + "T09:00:00", "k": "med", "title": "Fictionalol 10 mg tablet"}],
-                "labs": [], "details": {"3": {"instructions": "Once daily", "status": "Active"}},
-                "costs": [{"id": 4, "d": D581(25), "billed": 40.0, "paid": 30.0, "owe": 10.0, "kind": "pharmacy", "cat": "Pharmacy",
-                           "title": "Fictionalol 10 mg tablet", "prov": "Fictional Corner Pharmacy"}]}, "dataset")
-        db581.close()
-        try:
-            made581 = strict.evaluate("""async ([pid, med, t]) => { const h = {'X-Sanguity': '1', 'Content-Type': 'application/json'};
+            miss576 = []
+            for s, got in shown576.items():
+                says = SAYS576.get(s, {})
+                for h in got:
+                    h_ = re.sub(r"\b\d[\d.]*", "#", re.sub(r" \(.*\)$", "", h))
+                    if h_ not in says or says[h_] not in lines576.get(s, "") + (" " + lines576.get("journal_photos", "") if s == "journal" else ""):
+                        miss576.append([s, h, says.get(h_), lines576.get(s, "")[:80]])
+            check("share links (#576): for every section, the form's line names each column and detail its share page shows (Costs' "
+                  "Service, a stay's nights and reason for admission, a medication's status, Immunizations' “by whom” weren't); and "
+                  "Procedures, showing a date, kind and title, is sent only those (it was sent each one's clinician and place too)",
+                  len(shown576) >= 8 and set(shown576) <= set(lines576) and not miss576 and sent498.get("procedures")
+                  and all(set(r) == {"t", "kind", "title"} for r in sent498["procedures"]), [miss576[:8], sorted(shown576), (sent498.get("procedures") or [None])[0]])
+            # #650: no issue number in the words of the form (every section's line) or of a link's page with every section
+            num650 = {w: re.findall(r".{0,30}#\d+\)?", t) for w, t in (("form", form650), ("page", hp.inner_text("body")))}
+            check("share links (#650): no issue number in the form's words, every section's line among them, nor on a link's page with every "
+                  "section (Lab results' line ended “(#302)”)", "Lab results" in form650 and not any(num650.values()), num650)
+            # #581: and what a column holds, not only its heading. A link with every section of a profile with each kind of
+            # source (a device's blood oxygen one reading at a time, an ECG's and a notification's device, a phone's dose with
+            # its app and amount, a CGM's day; stays transferred between hospitals and one told from inpatient results; a
+            # pharmacy claim, its service the medicine): each section's "Shows …" line on the page names each
+            from datetime import date as date581, timedelta as td581
+            from server import db as dbm581, medications as meds581, profiles as prof581, records as rec581
+            D581 = lambda n: (date581.today() - td581(days=n)).isoformat()
+            U581 = lambda n, h: f"{D581(n)}T{h:02d}:00:00+00:00"
+            wf581 = os.path.join(TMP, "watch581", "daily.json")
+            os.makedirs(os.path.dirname(wf581), exist_ok=True)
+            with open(wf581, "w") as f:
+                json.dump({"tz": "UTC", "exercise": [], "metrics": [
+                    {"key": "spo2_avg", "unit": "%", "pts": [[D581(10), 97.2]]}, {"key": "spo2_min", "unit": "%", "pts": [[D581(10), 92.0]]},
+                    *({"key": "glucose_" + k, "unit": "", "pts": [[D581(5), v]]} for k, v in (("avg", 131.0), ("min", 62.0), ("max", 212.0), ("n", 288),
+                        ("hours", 23.5), ("lt54", 0.0), ("lt70", 4.0), ("in", 78.0), ("gt180", 18.0)))],
+                    "bp_readings": [[U581(9, 8), 132, 84, 68, "Fictional cuff", "Health Connect"]],
+                    "spo2_readings": [[U581(4, 8), 95, "FICTIONAL-OXIMETER-X1", "Health Connect"]],
+                    "ecg": [{"key": "ecg:0123456789abcdef", "type": "ecg", "start": U581(6, 10), "classification": "Sinus Rhythm", "avg_hr": 72,
+                             "device": "FICTIONAL-WATCH-DEVICE"},
+                            {"key": "rhythm:0123456789abcdee", "type": "irregular_rhythm", "start": U581(7, 3), "end": U581(7, 4), "device": "FICTIONAL-WATCH-DEVICE"}],
+                    "med_doses": [[U581(5, 9), "Fictionalol 10 mg tablet", "taken", 2, "FICTIONAL-UNITS", "FICTIONAL-APP"]]}, f)
+            db581 = dbm581.connect()
+            pid581 = prof581.create_profile(db581, "Every source (fictional)", watch_file=wf581,
+                                            owner_id=db581.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+            with dbm581.transaction(db581):
+                rec581.store(db581, pid581, {"events": [
+                    {"id": 1, "t": D581(15) + "T00:00:00", "end": D581(12) + "T23:59:00", "k": "stay", "title": "Hospital stay · Fictional General",
+                     "sub": "Ward 5 · 3 nights · transferred to Other Fictional Hospital"},
+                    {"id": 2, "t": D581(50) + "T00:00:00", "end": D581(48) + "T23:59:00", "k": "stay", "title": "Hospital stay",
+                     "sub": f"Admitted {D581(50)} · last inpatient result {D581(48)}"},
+                    {"id": 3, "t": D581(25) + "T09:00:00", "k": "med", "title": "Fictionalol 10 mg tablet"}],
+                    "labs": [], "details": {"3": {"instructions": "Once daily", "status": "Active"}},
+                    "costs": [{"id": 4, "d": D581(25), "billed": 40.0, "paid": 30.0, "owe": 10.0, "kind": "pharmacy", "cat": "Pharmacy",
+                               "title": "Fictionalol 10 mg tablet", "prov": "Fictional Corner Pharmacy"}]}, "dataset")
+            db581.close()
+            try:
+                made581 = strict.evaluate("""async ([pid, med, t]) => { const h = {'X-Sanguity': '1', 'Content-Type': 'application/json'};
               await fetch(`api/profiles/${pid}/medications/doses`, {method: 'POST', headers: h, body: JSON.stringify({med, t, status: 'late'})});
               const secs = (await (await fetch(`api/profiles/${pid}/links`, {headers: h})).json()).sections.map(s => s.id);
               return (await fetch(`api/profiles/${pid}/links`, {method: 'POST', headers: h,
                 body: JSON.stringify({sections: secs, label: 'Every source (browser check)', hours: 1})})).json(); }""",
-                [pid581, meds581.med_key("Fictionalol 10 mg tablet"), D581(4) + "T08:00"])
-            hp581 = holder.new_page()
-            hp581.goto(base + "/" + made581["path"])
-            hp581.wait_for_selector("#share-medlog tbody td", timeout=10000)
-            page581 = hp581.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody > section')].map(s => [s.id.slice(6),
+                    [pid581, meds581.med_key("Fictionalol 10 mg tablet"), D581(4) + "T08:00"])
+                hp581 = holder.new_page()
+                hp581.goto(base + "/" + made581["path"])
+                hp581.wait_for_selector("#share-medlog tbody td", timeout=10000)
+                page581 = hp581.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody > section')].map(s => [s.id.slice(6),
               [s.querySelector('h2 + .hint')?.textContent || '', [...s.querySelectorAll(s.id === 'share-visits' ? 'tbody td:nth-child(3)'
                 : s.id === 'share-costs' ? 'tbody td:nth-child(2)' : 'tbody td')].map(td => td.textContent.trim())]]))""")
-            hp581.close()
-        finally:
-            db581 = dbm581.connect()
-            prof581.delete_profile(db581, pid581)
-            db581.close()
-        KINDS581 = [   # (section, a cell its page shows, the words of its line that name it)
-            ("home_bp", r"^Fictional cuff \(Health Connect\)$", ["the device and app that sent it"]),
-            ("oxygen", r"^FICTIONAL-OXIMETER-X1 \(Health Connect\), \d\d:\d\d$", ["sent one at a time", "its time", "the device and app that sent it"]),
-            ("glucose", r"^CGM: 288 in 23\.5 h$", ["how many readings there were", "hours worn"]),
-            ("ecg", r"^72 bpm average · FICTIONAL-WATCH-DEVICE$", ["average heart rate", "the device that made it"]),
-            ("ecg", r"^FICTIONAL-WATCH-DEVICE$", ["notification", "the device that made it"]),
-            ("medlog", r"^FICTIONAL-APP, 2 FICTIONAL-UNITS$", ["the app that sent it", "the dose taken"]),
-            ("medlog", r"^Typed in$", ["“Typed in”"]),
-            ("visits", r"transferred to Other Fictional Hospital", ["a transfer to or from another hospital"]),
-            ("visits", r"last inpatient result", ["the date of its last inpatient result"]),
-            ("costs", r"^Fictionalol 10 mg tablet$", ["the service or medicine it was for"])]
-        miss581 = [[s, rx, w, page581.get(s, ["", []])[0][:90]] for s, rx, words in KINDS581 for w in words
-                   if not any(re.search(rx, c) for c in page581.get(s, ["", []])[1]) or w not in page581[s][0]]
-        check("share links (#581): on a link with every section, each column's kinds of content are named by its section's line on the "
-              "page: a device's blood oxygen, one reading at a time, with its device and app; an ECG's and a notification's device; a "
-              "phone's dose with its app and the dose taken; a CGM day's readings and hours worn; a stay's transfer and an inferred "
-              "stay's last inpatient result; a pharmacy claim's medicine", page581 and not miss581, miss581[:8])
-        # a mouse reaches each chip, the bar scrolled sideways to it where its two rows are wider than the page (#498)
-        reach491 = hp.evaluate("""() => { const bar = document.getElementById('shareBar');
+                hp581.close()
+            finally:
+                db581 = dbm581.connect()
+                prof581.delete_profile(db581, pid581)
+                db581.close()
+            KINDS581 = [   # (section, a cell its page shows, the words of its line that name it)
+                ("home_bp", r"^Fictional cuff \(Health Connect\)$", ["the device and app that sent it"]),
+                ("oxygen", r"^FICTIONAL-OXIMETER-X1 \(Health Connect\), \d\d:\d\d$", ["sent one at a time", "its time", "the device and app that sent it"]),
+                ("glucose", r"^CGM: 288 in 23\.5 h$", ["how many readings there were", "hours worn"]),
+                ("ecg", r"^72 bpm average · FICTIONAL-WATCH-DEVICE$", ["average heart rate", "the device that made it"]),
+                ("ecg", r"^FICTIONAL-WATCH-DEVICE$", ["notification", "the device that made it"]),
+                ("medlog", r"^FICTIONAL-APP, 2 FICTIONAL-UNITS$", ["the app that sent it", "the dose taken"]),
+                ("medlog", r"^Typed in$", ["“Typed in”"]),
+                ("visits", r"transferred to Other Fictional Hospital", ["a transfer to or from another hospital"]),
+                ("visits", r"last inpatient result", ["the date of its last inpatient result"]),
+                ("costs", r"^Fictionalol 10 mg tablet$", ["the service or medicine it was for"])]
+            miss581 = [[s, rx, w, page581.get(s, ["", []])[0][:90]] for s, rx, words in KINDS581 for w in words
+                       if not any(re.search(rx, c) for c in page581.get(s, ["", []])[1]) or w not in page581[s][0]]
+            check("share links (#581): on a link with every section, each column's kinds of content are named by its section's line on the "
+                  "page: a device's blood oxygen, one reading at a time, with its device and app; an ECG's and a notification's device; a "
+                  "phone's dose with its app and the dose taken; a CGM day's readings and hours worn; a stay's transfer and an inferred "
+                  "stay's last inpatient result; a pharmacy claim's medicine", page581 and not miss581, miss581[:8])
+            # a mouse reaches each chip, the bar scrolled sideways to it where its two rows are wider than the page (#498)
+            reach491 = hp.evaluate("""() => { const bar = document.getElementById('shareBar');
           const out = [...bar.querySelectorAll('.chip')].map(c => { const b = bar.getBoundingClientRect(); let r = c.getBoundingClientRect();
             if (r.right > b.right || r.left < b.left) { bar.scrollLeft += r.left - b.left - 8; r = c.getBoundingClientRect(); }
             const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [c.textContent, c.contains(hit) && r.left >= 0 && r.right <= innerWidth]; });
           bar.scrollLeft = 0; return out; }""")
-        BAR498 = """() => { const b = document.getElementById('shareBar'), s = getComputedStyle(b);
+            BAR498 = """() => { const b = document.getElementById('shareBar'), s = getComputedStyle(b);
           return [new Set([...b.querySelectorAll('.chip')].map(c => Math.round(c.getBoundingClientRect().top))).size, s.position,
             b.scrollWidth <= b.clientWidth || s.scrollbarWidth !== 'none' && s.overflowX === 'auto']; }"""
-        bar498 = {}
-        for w, h in ((1400, 900), (641, 900), (1400, 600)):
-            hp.set_viewport_size({"width": w, "height": h})
-            hp.wait_for_timeout(200)
-            bar498[f"{w}x{h}"] = hp.evaluate(BAR498)
-        # #501: on a phone upright the bar's one row sticks (the rule for a laptop's two rows under 700 px tall caught it)
-        stick501 = {}
-        for w, h in ((375, 667), (320, 568)):
-            hp.set_viewport_size({"width": w, "height": h})
-            hp.wait_for_timeout(200)
-            stick501[f"{w}x{h}"] = hp.evaluate("[getComputedStyle(shareBar).position, new Set([...shareBar.querySelectorAll('.chip')].map(c => Math.round(c.getBoundingClientRect().top))).size]")
-        # #509: no time on the page with its AM or PM on a line of its own ("Mar 24, 2025, 10:30 / AM" in Visits), at 1400,
-        # 900 and 375 px; and at 320 px its tables (but a measure's, which scrolls sideways) a cell a line, as share links'
-        # list: no word broken, no cell beyond its row (each row sized its own two columns: Details a word a line)
-        ampm509s, cells509 = {}, None
-        for w in (1400, 900, 375, 320):
-            hp.set_viewport_size({"width": w, "height": 900 if w > 400 else 740})
-            hp.wait_for_timeout(200)
-            if w > 320:
-                ampm509s[w] = hp.evaluate(AMPM509, "main")
-                continue
-            cells509 = hp.evaluate("""() => { const bad = [], tables = [...document.querySelectorAll('#shareBody table.tbl:not(.measures)')];
+            bar498 = {}
+            for w, h in ((1400, 900), (641, 900), (1400, 600)):
+                hp.set_viewport_size({"width": w, "height": h})
+                hp.wait_for_timeout(200)
+                bar498[f"{w}x{h}"] = hp.evaluate(BAR498)
+            # #501: on a phone upright the bar's one row sticks (the rule for a laptop's two rows under 700 px tall caught it)
+            stick501 = {}
+            for w, h in ((375, 667), (320, 568)):
+                hp.set_viewport_size({"width": w, "height": h})
+                hp.wait_for_timeout(200)
+                stick501[f"{w}x{h}"] = hp.evaluate("[getComputedStyle(shareBar).position, new Set([...shareBar.querySelectorAll('.chip')].map(c => Math.round(c.getBoundingClientRect().top))).size]")
+            # #509: no time on the page with its AM or PM on a line of its own ("Mar 24, 2025, 10:30 / AM" in Visits), at 1400,
+            # 900 and 375 px; and at 320 px its tables (but a measure's, which scrolls sideways) a cell a line, as share links'
+            # list: no word broken, no cell beyond its row (each row sized its own two columns: Details a word a line)
+            ampm509s, cells509 = {}, None
+            for w in (1400, 900, 375, 320):
+                hp.set_viewport_size({"width": w, "height": 900 if w > 400 else 740})
+                hp.wait_for_timeout(200)
+                if w > 320:
+                    ampm509s[w] = hp.evaluate(AMPM509, "main")
+                    continue
+                cells509 = hp.evaluate("""() => { const bad = [], tables = [...document.querySelectorAll('#shareBody table.tbl:not(.measures)')];
               for (const t of tables) for (const tr of t.tBodies[0]?.rows || []) {
                 const row = tr.getBoundingClientRect();
                 for (const td of tr.cells) {
@@ -7129,16 +7144,16 @@ def main():
                     const rg = document.createRange(); rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
                     if (new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size > 1) bad.push(['broken', m[0]]); } } }
               return [tables.map(t => t.closest('section').id), bad.slice(0, 8)]; }""")
-            # #514: …where each opened history's Flag column is in view, not past its box (its no-wrap head made it 288-313
-            # px in 262)
-            hp.locator("#share-results .share-tools button", has_text="Open every history").click()
-            flag514 = hp.evaluate("""() => [...document.querySelectorAll('#share-results .share-hist:not([hidden]) table')].map(t => {
+                # #514: …where each opened history's Flag column is in view, not past its box (its no-wrap head made it 288-313
+                # px in 262)
+                hp.locator("#share-results .share-tools button", has_text="Open every history").click()
+                flag514 = hp.evaluate("""() => [...document.querySelectorAll('#share-results .share-hist:not([hidden]) table')].map(t => {
               const box = t.closest('.share-scroll').getBoundingClientRect(), hd = t.tHead.rows[t.tHead.rows.length - 1].cells, r = hd[hd.length - 1].getBoundingClientRect();
               return r.left >= box.left - 0.5 && r.right <= box.right + 0.5; })""")
-            # #523: …with the widest flag, "◆ Flagged" (shFlag's word for a C-CDA A or AA, #819), in each history's first
-            # result: its flag beside its value, under it if need be, no column past its box (in a column of its own it
-            # put every history 15-23 px past its 262 px box)
-            wide523 = hp.evaluate("""() => [...document.querySelectorAll('#share-results .share-hist:not([hidden]) table')].map(t => {
+                # #523: …with the widest flag, "◆ Flagged" (shFlag's word for a C-CDA A or AA, #819), in each history's first
+                # result: its flag beside its value, under it if need be, no column past its box (in a column of its own it
+                # put every history 15-23 px past its 262 px box)
+                wide523 = hp.evaluate("""() => [...document.querySelectorAll('#share-results .share-hist:not([hidden]) table')].map(t => {
               const td = t.tBodies[0].rows[0].cells[1], was = [...td.childNodes];
               td.replaceChildren(el('span', {}, td.textContent + ' ', shFlag('Flagged')));
               const box = t.closest('.share-scroll'), hd = t.tHead.rows[t.tHead.rows.length - 1].cells, b = box.getBoundingClientRect(),
@@ -7148,440 +7163,444 @@ def main():
                 && f.getBoundingClientRect().right <= b.right + 0.5 && new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size === 1;
               td.replaceChildren(...was);
               return ok; })""")
-            # #302: …each history's chart drawn whole, as wide as its box, nothing past its edges; and so with text at 200%
-            # (the font tokens doubled, as #622's), the histories closed and opened again
-            hp.wait_for_timeout(100)
-            solo302 = {"320": hp.evaluate(SOLO302_JS, "#share-results .share-hist:not([hidden])")}
-            hp.evaluate("""() => { const s = new CSSStyleSheet(); s.replaceSync(':root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}');
+                # #302: …each history's chart drawn whole, as wide as its box, nothing past its edges; and so with text at 200%
+                # (the font tokens doubled, as #622's), the histories closed and opened again
+                hp.wait_for_timeout(100)
+                solo302 = {"320": hp.evaluate(SOLO302_JS, "#share-results .share-hist:not([hidden])")}
+                hp.evaluate("""() => { const s = new CSSStyleSheet(); s.replaceSync(':root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}');
               document.adoptedStyleSheets = [s]; }""")
-            for _ in range(2):
-                hp.locator("#share-results .share-tools button", has_text="Open every history").click()
-            hp.wait_for_timeout(200)
-            solo302["320, 200%"] = hp.evaluate(SOLO302_JS, "#share-results .share-hist:not([hidden])")
-            hp.evaluate("document.adoptedStyleSheets = []")
-            # #518: …and no flag, in a history or a test's row, on two lines ("▲" above "High")
-            flag518 = hp.evaluate("""() => { const fl = [...document.querySelectorAll('#share-results .share-flag')].filter(f => f.getClientRects().length);
+                for _ in range(2):
+                    hp.locator("#share-results .share-tools button", has_text="Open every history").click()
+                hp.wait_for_timeout(200)
+                solo302["320, 200%"] = hp.evaluate(SOLO302_JS, "#share-results .share-hist:not([hidden])")
+                hp.evaluate("document.adoptedStyleSheets = []")
+                # #518: …and no flag, in a history or a test's row, on two lines ("▲" above "High")
+                flag518 = hp.evaluate("""() => { const fl = [...document.querySelectorAll('#share-results .share-flag')].filter(f => f.getClientRects().length);
               return [fl.length, fl.filter(f => { const rg = document.createRange(); rg.selectNodeContents(f);
                 return new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size > 1; }).map(f => f.textContent).slice(0, 6)]; }""")
-            hp.locator("#share-results .share-tools button", has_text="Open every history").click()   # closed again
-        # #514: at 600 and 640 px the page's tables are tables, as they fit there (#509's phone rule stacked them, a claim
-        # 250 px tall), by their own width (a container rule, as share links' list): the head shown, no word broken
-        tables514 = {}
-        for w in (600, 640):
-            hp.set_viewport_size({"width": w, "height": 900})
-            hp.wait_for_timeout(200)
-            tables514[w] = hp.evaluate("""() => [...document.querySelectorAll('#shareBody table.tbl:not(.measures):not(.share-latest)')].filter(t => {
+                hp.locator("#share-results .share-tools button", has_text="Open every history").click()   # closed again
+            # #514: at 600 and 640 px the page's tables are tables, as they fit there (#509's phone rule stacked them, a claim
+            # 250 px tall), by their own width (a container rule, as share links' list): the head shown, no word broken
+            tables514 = {}
+            for w in (600, 640):
+                hp.set_viewport_size({"width": w, "height": 900})
+                hp.wait_for_timeout(200)
+                tables514[w] = hp.evaluate("""() => [...document.querySelectorAll('#shareBody table.tbl:not(.measures):not(.share-latest)')].filter(t => {
               const shown = getComputedStyle(t.tHead).display === 'table-header-group' && getComputedStyle(t.tBodies[0].rows[0]).display === 'table-row';
               const tw = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
               for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(/\\S+/g)) {
                 const rg = document.createRange(); rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
                 if (new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size > 1) return true; }
               return !shown || t.closest('.share-scroll').scrollWidth > t.closest('.share-scroll').clientWidth + 1; }).map(t => t.closest('section').id)""")
-        # #514: no visit's title repeats its kind ("Hospital stay: Hospital stay · Northfield General Hospital")
-        kinds514 = hp.evaluate("""() => [...document.querySelectorAll('#share-visits tbody tr')].map(r => r.cells[1].textContent)
+            # #514: no visit's title repeats its kind ("Hospital stay: Hospital stay · Northfield General Hospital")
+            kinds514 = hp.evaluate("""() => [...document.querySelectorAll('#share-visits tbody tr')].map(r => r.cells[1].textContent)
           .filter(t => /^([^:]+): \\1/i.test(t))""")
-        stays514 = hp.evaluate("[...document.querySelectorAll('#share-visits tbody tr')].filter(r => r.cells[1].textContent.startsWith('Hospital stay')).length")
-        # #501: each chip Tab reaches is wholly in the bar's view, at 1400×900 and 768 (it reached ones partly shown, cut)
-        CHIP501 = """() => { const a = document.activeElement, bar = document.getElementById('shareBar'), r = a.getBoundingClientRect(), b = bar.getBoundingClientRect();
+            stays514 = hp.evaluate("[...document.querySelectorAll('#share-visits tbody tr')].filter(r => r.cells[1].textContent.startsWith('Hospital stay')).length")
+            # #501: each chip Tab reaches is wholly in the bar's view, at 1400×900 and 768 (it reached ones partly shown, cut)
+            CHIP501 = """() => { const a = document.activeElement, bar = document.getElementById('shareBar'), r = a.getBoundingClientRect(), b = bar.getBoundingClientRect();
           return a.matches('#shareBar .chip') ? [a.textContent, r.left >= b.left - 0.5 && r.right <= b.left + bar.clientWidth + 0.5] : null; }"""
-        tab501 = {}
-        for w, h in ((1400, 900), (768, 1024)):
-            hp.set_viewport_size({"width": w, "height": h})
-            hp.evaluate("scrollTo(0, 0)")
-            hp.wait_for_timeout(200)
-            hp.focus("#shareHead .btn")
-            tab501[w] = []
-            for _ in range(30):
-                hp.keyboard.press("Tab")
-                if not (c := hp.evaluate(CHIP501)):
-                    break
-                tab501[w].append(c)
-            for _ in range(len(tab501[w])):   # and back
-                hp.keyboard.press("Shift+Tab")
-                if c := hp.evaluate(CHIP501):
+            tab501 = {}
+            for w, h in ((1400, 900), (768, 1024)):
+                hp.set_viewport_size({"width": w, "height": h})
+                hp.evaluate("scrollTo(0, 0)")
+                hp.wait_for_timeout(200)
+                hp.focus("#shareHead .btn")
+                tab501[w] = []
+                for _ in range(30):
+                    hp.keyboard.press("Tab")
+                    if not (c := hp.evaluate(CHIP501)):
+                        break
                     tab501[w].append(c)
-            hp.evaluate("document.getElementById('shareBar').scrollLeft = 0")
-        hp.set_viewport_size({"width": 1400, "height": 900})
-        hp.wait_for_timeout(200)
-        # (the h1 shown: Sharing's no-profile card has the other, hidden, #518)
-        H1_491 ="() => { const c = getComputedStyle([...document.querySelectorAll('main h1')].find(h => h.checkVisibility())); return [c.fontFamily, c.fontSize, c.fontWeight, c.letterSpacing]; }"
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        h1_491 = [hp.evaluate(H1_491), strict.evaluate(H1_491), strict.url]
-        spy491 = hp.evaluate("""async () => { const bar = document.getElementById('shareBar'), off = [];
+                for _ in range(len(tab501[w])):   # and back
+                    hp.keyboard.press("Shift+Tab")
+                    if c := hp.evaluate(CHIP501):
+                        tab501[w].append(c)
+                hp.evaluate("document.getElementById('shareBar').scrollLeft = 0")
+            hp.set_viewport_size({"width": 1400, "height": 900})
+            hp.wait_for_timeout(200)
+            # (the h1 shown: Sharing's no-profile card has the other, hidden, #518)
+            H1_491 ="() => { const c = getComputedStyle([...document.querySelectorAll('main h1')].find(h => h.checkVisibility())); return [c.fontFamily, c.fontSize, c.fontWeight, c.letterSpacing]; }"
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            h1_491 = [hp.evaluate(H1_491), strict.evaluate(H1_491), strict.url]
+            spy491 = hp.evaluate("""async () => { const bar = document.getElementById('shareBar'), off = [];
           for (let y = 0; y < document.documentElement.scrollHeight - innerHeight; y += 37) {
             scrollTo(0, y); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
             const on = bar.querySelector('[aria-current]'), s = document.getElementById(on.dataset.for).getBoundingClientRect();
             if (s.bottom <= bar.getBoundingClientRect().bottom || s.top >= innerHeight) off.push([y, on.textContent]); }
           return off; }""")
-        hp.evaluate("scrollTo(0, 0)")
-        costs491 = hp.evaluate("""() => { const s = document.getElementById('share-costs'), m = s.querySelector('.share-more');
+            hp.evaluate("scrollTo(0, 0)")
+            costs491 = hp.evaluate("""() => { const s = document.getElementById('share-costs'), m = s.querySelector('.share-more');
           return [s.querySelectorAll('tbody tr').length, m?.querySelector('.hint').textContent, m?.querySelector('button').textContent]; }""")
-        # #531: each measure's lead lines and its "The latest 20 of …" note ("of 1,064 rows" for glucose; "1381 readings"
-        # in a lead over "of 1,381 readings")
-        notes531 = hp.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody section')].filter(s => s.querySelector('table.measures'))
+            # #531: each measure's lead lines and its "The latest 20 of …" note ("of 1,064 rows" for glucose; "1381 readings"
+            # in a lead over "of 1,381 readings")
+            notes531 = hp.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody section')].filter(s => s.querySelector('table.measures'))
           .map(s => [s.id, [[...s.querySelectorAll('p:not(.hint):not(.muted)')].map(p => p.textContent),
             [...s.querySelectorAll('p.hint')].map(p => p.textContent).find(t => t.startsWith('The latest ')) || '']]))""")
-        # #535, #540: the same in a German and an Indian English browser: counts are written one way, the app's ("1,381"),
-        # the page's own ("The latest 20 of 1,381 readings.") and the server's (its leads, "CGM: 1,234 in 23.5 h", a count
-        # and a decimal on one line) alike, and the server's text as it is (#540: a typed note "120,135,140 · took 2,500
-        # IU" read "120.135.140 · took 2.500 IU" in German, "12,01,35,140" in Indian English; and "1.096 days · average
-        # 96.4%"). The fixture's counts are under 1,000 here, so the view's blood pressure is given 1,381 readings and a
-        # CGM day 1,234, as the server writes them (test_summary.py: measures' counts with their separator), and a dose
-        # in the medication log that note
-        typed540 = "BP before and after: 120,135,140 · took 2,500 IU"
+            # #535, #540: the same in a German and an Indian English browser: counts are written one way, the app's ("1,381"),
+            # the page's own ("The latest 20 of 1,381 readings.") and the server's (its leads, "CGM: 1,234 in 23.5 h", a count
+            # and a decimal on one line) alike, and the server's text as it is (#540: a typed note "120,135,140 · took 2,500
+            # IU" read "120.135.140 · took 2.500 IU" in German, "12,01,35,140" in Indian English; and "1.096 days · average
+            # 96.4%"). The fixture's counts are under 1,000 here, so the view's blood pressure is given 1,381 readings and a
+            # CGM day 1,234, as the server writes them (test_summary.py: measures' counts with their separator), and a dose
+            # in the medication log that note
+            typed540 = "BP before and after: 120,135,140 · took 2,500 IU"
 
-        def big535(route):
-            got = route.fetch()
-            j = got.json()
-            if isinstance(j.get("home_bp"), dict) and j["home_bp"].get("lead"):
-                j["home_bp"]["lead"][0] = re.sub(r"^[\d,]+ readings", "1,381 readings", j["home_bp"]["lead"][0])
-                j["home_bp"]["total"] = 1381
-            for r in (j.get("glucose") or {}).get("rows") or []:
-                if isinstance(r[1], str) and r[1].startswith("CGM: "):
-                    r[1] = re.sub(r"^CGM: \d+( in [\d.]+ h)?", "CGM: 1,234 in 23.5 h", r[1])
-                    break
-            if not (j.get("medlog") or {}).get("rows"):   # (a section of its own, as the server sends one)
-                j["sections"] = [s for s in j["sections"] if s["id"] != "medlog"] + [{"id": "medlog", "label": "Medication log", "what": "each dose logged"}]
-                j["medlog"] = {"cols": [["Date and time", "time", 110], ["Medication", "text", 150], ["What happened", "text", 80], ["Note", "text", 150],
-                                        ["From", "text", None]], "rows": [["2026-11-14T08:00", "Vitamin D3 (fictional)", "Taken", "", "Typed in"]],
-                               "lead": ["Vitamin D3 (fictional): 1 taken"], "note": "", "empty": "No doses logged in this period.", "total": 1, "of": "doses"}
-            j["medlog"]["rows"][0][3] = typed540
-            for c_ in (j.get("costs") or [])[:1]:   # (#543: amounts the reviewer saw written "22,06 $" and "-3,79 $")
-                c_.update(billed=22.06, paid=-3.79)
-            route.fulfill(response=got, json=j)
-        notes535, money543 = {}, {}
-        for loc in ("de-DE", "en-IN", "fr-FR"):
-            de535 = browser.new_context(viewport={"width": 1400, "height": 900}, locale=loc)
-            dep = de535.new_page()
-            dep.route("**/api/share/view", big535)
-            dep.goto(base + "/" + made491["path"])
-            dep.wait_for_selector("#share-results .share-latest", timeout=10000)
-            notes535[loc] = dep.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody section')].filter(s => s.querySelector('table.measures'))
+            def big535(route):
+                got = route.fetch()
+                j = got.json()
+                if isinstance(j.get("home_bp"), dict) and j["home_bp"].get("lead"):
+                    j["home_bp"]["lead"][0] = re.sub(r"^[\d,]+ readings", "1,381 readings", j["home_bp"]["lead"][0])
+                    j["home_bp"]["total"] = 1381
+                for r in (j.get("glucose") or {}).get("rows") or []:
+                    if isinstance(r[1], str) and r[1].startswith("CGM: "):
+                        r[1] = re.sub(r"^CGM: \d+( in [\d.]+ h)?", "CGM: 1,234 in 23.5 h", r[1])
+                        break
+                if not (j.get("medlog") or {}).get("rows"):   # (a section of its own, as the server sends one)
+                    j["sections"] = [s for s in j["sections"] if s["id"] != "medlog"] + [{"id": "medlog", "label": "Medication log", "what": "each dose logged"}]
+                    j["medlog"] = {"cols": [["Date and time", "time", 110], ["Medication", "text", 150], ["What happened", "text", 80], ["Note", "text", 150],
+                                            ["From", "text", None]], "rows": [["2026-11-14T08:00", "Vitamin D3 (fictional)", "Taken", "", "Typed in"]],
+                                   "lead": ["Vitamin D3 (fictional): 1 taken"], "note": "", "empty": "No doses logged in this period.", "total": 1, "of": "doses"}
+                j["medlog"]["rows"][0][3] = typed540
+                for c_ in (j.get("costs") or [])[:1]:   # (#543: amounts the reviewer saw written "22,06 $" and "-3,79 $")
+                    c_.update(billed=22.06, paid=-3.79)
+                route.fulfill(response=got, json=j)
+            notes535, money543 = {}, {}
+            for loc in ("de-DE", "en-IN", "fr-FR"):
+                de535 = browser.new_context(viewport={"width": 1400, "height": 900}, locale=loc)
+                dep = de535.new_page()
+                dep.route("**/api/share/view", big535)
+                dep.goto(base + "/" + made491["path"])
+                dep.wait_for_selector("#share-results .share-latest", timeout=10000)
+                notes535[loc] = dep.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#shareBody section')].filter(s => s.querySelector('table.measures'))
               .map(s => [s.id, [[...s.querySelectorAll('p:not(.hint):not(.muted)')].map(p => p.textContent),
                 [...s.querySelectorAll('p.hint')].map(p => p.textContent).find(t => t.startsWith('The latest ')) || '',
                 [...s.querySelectorAll('table.measures td')].map(td => td.textContent).filter(t => /^(CGM|Meter): |\\d+ of \\d|^BP /.test(t))]]))""")
-            # #543: …and money as the app writes it, "$22.06", in any browser (it was "22,06 $" in de-DE, "22,06 $US" in fr-FR)
-            money543[loc] = dep.evaluate("[...document.querySelectorAll('#share-costs tbody td')].map(td => td.textContent).filter(t => /\\d/.test(t) && /\\$|€/.test(t))")
-            de535.close()
-        # #501: Show all keeps focus while it loads (aria-disabled, not disabled: focus fell to the page), saying
-        # "Loading…" in the line it's described by, a live region; a failure said there, focus still on it; and the rows
-        # come without pulling focus to them once it has moved on (another long section's: costs' are below)
-        SHOW501 = """id => { const b = document.querySelector('#share-' + id + ' .share-more button'), a = document.activeElement, n = document.getElementById('shMore-' + id);
+                # #543: …and money as the app writes it, "$22.06", in any browser (it was "22,06 $" in de-DE, "22,06 $US" in fr-FR)
+                money543[loc] = dep.evaluate("[...document.querySelectorAll('#share-costs tbody td')].map(td => td.textContent).filter(t => /\\d/.test(t) && /\\$|€/.test(t))")
+                de535.close()
+            # #501: Show all keeps focus while it loads (aria-disabled, not disabled: focus fell to the page), saying
+            # "Loading…" in the line it's described by, a live region; a failure said there, focus still on it; and the rows
+            # come without pulling focus to them once it has moved on (another long section's: costs' are below)
+            SHOW501 = """id => { const b = document.querySelector('#share-' + id + ' .share-more button'), a = document.activeElement, n = document.getElementById('shMore-' + id);
           return [a === b, b?.getAttribute('aria-disabled'), b?.textContent, n?.getAttribute('role'), b?.getAttribute('aria-describedby') === n?.id, n?.textContent]; }"""
-        held501, view_api = [], "**/api/share/view"
-        hp.route(view_api, lambda route: route.fulfill(status=500, body="{}") if "section" in (route.request.post_data or "") else route.continue_())
-        hp.focus("#share-costs .share-more button")
-        hp.keyboard.press("Enter")
-        sl_until(hp, "document.getElementById('shMore-costs').textContent.includes(\"couldn't\")")
-        show501 = [hp.evaluate(SHOW501, "costs")]
-        hp.unroute(view_api)
-        other501 = next((k for k in sent498.get("cut", {}) if k != "costs" and hp.evaluate("id => !!document.querySelector('#share-' + id + ' .share-more button')", k)), None)
-        if other501:
-            hp.route(view_api, lambda route: held501.append(route) if "section" in (route.request.post_data or "") else route.continue_())
-            hp.focus(f"#share-{other501} .share-more button")
+            held501, view_api = [], "**/api/share/view"
+            hp.route(view_api, lambda route: route.fulfill(status=500, body="{}") if "section" in (route.request.post_data or "") else route.continue_())
+            hp.focus("#share-costs .share-more button")
             hp.keyboard.press("Enter")
-            sl_until(hp, f"document.getElementById('shMore-{other501}').textContent === 'Loading…'")
-            show501.append(hp.evaluate(SHOW501, other501))
-            hp.focus("#shareHead .btn")   # moved on
-            for r_ in held501:
-                r_.continue_()
+            sl_until(hp, "document.getElementById('shMore-costs').textContent.includes(\"couldn't\")")
+            show501 = [hp.evaluate(SHOW501, "costs")]
             hp.unroute(view_api)
-            sl_until(hp, f"!document.querySelector('#share-{other501} .share-more button')")
-            show501.append(hp.evaluate("document.activeElement === document.querySelector('#shareHead .btn')"))
-            # #505: …and that's said, in the page's live line, which stays (the note went with the button)
-            try:
-                sl_until(hp, "/shown\\.$/.test(document.getElementById('sgStatus').textContent)")
-            except TimeoutError:
-                pass
-            said505 = hp.evaluate(f"""[document.getElementById('sgStatus').textContent, document.querySelector('#share-{other501} h2').textContent,
+            other501 = next((k for k in sent498.get("cut", {}) if k != "costs" and hp.evaluate("id => !!document.querySelector('#share-' + id + ' .share-more button')", k)), None)
+            if other501:
+                hp.route(view_api, lambda route: held501.append(route) if "section" in (route.request.post_data or "") else route.continue_())
+                hp.focus(f"#share-{other501} .share-more button")
+                hp.keyboard.press("Enter")
+                sl_until(hp, f"document.getElementById('shMore-{other501}').textContent === 'Loading…'")
+                show501.append(hp.evaluate(SHOW501, other501))
+                hp.focus("#shareHead .btn")   # moved on
+                for r_ in held501:
+                    r_.continue_()
+                hp.unroute(view_api)
+                sl_until(hp, f"!document.querySelector('#share-{other501} .share-more button')")
+                show501.append(hp.evaluate("document.activeElement === document.querySelector('#shareHead .btn')"))
+                # #505: …and that's said, in the page's live line, which stays (the note went with the button)
+                try:
+                    sl_until(hp, "/shown\\.$/.test(document.getElementById('sgStatus').textContent)")
+                except TimeoutError:
+                    pass
+                said505 = hp.evaluate(f"""[document.getElementById('sgStatus').textContent, document.querySelector('#share-{other501} h2').textContent,
               document.querySelectorAll('#share-{other501} tbody tr').length, !!document.getElementById('shMore-{other501}')]""")
-        check("…Show all keeps focus while it loads, saying “Loading…” in the live line it's described by; a failure is said there, focus still "
-              "on it; the rows come without pulling focus once it's moved on (#501)",
-              other501 and show501[0][:5] == [True, None, show501[0][2], "status", True] and show501[0][2].startswith("Show all")
-              and show501[0][5] == "The rest couldn't be loaded. Try again, or reload the page."
-              and show501[1] == [True, "true", "Loading…", "status", True, "Loading…"] and show501[2] is True, [other501, show501])
-        check("…Show all loaded after focus has moved on says so in the page's live line: the section, “all N … shown” (#505: the note went with its button)",
-              other501 and re.fullmatch(re.escape(said505[1]) + r": all [\d,]+ [a-z ]+ shown\.", said505[0]) is not None
-              and f"all {said505[2]:,} " in said505[0] and said505[3] is False, [other501, said505 if other501 else None])
-        hp.locator("#share-costs .share-more button").click()   # (#498: asks the server for the rest)
-        sl_until(hp, "document.querySelectorAll('#share-costs tbody tr').length > 20")
-        costs491 += hp.evaluate("""() => { const rows = [...document.querySelectorAll('#share-costs tbody tr')];
+            check("…Show all keeps focus while it loads, saying “Loading…” in the live line it's described by; a failure is said there, focus still "
+                  "on it; the rows come without pulling focus once it's moved on (#501)",
+                  other501 and show501[0][:5] == [True, None, show501[0][2], "status", True] and show501[0][2].startswith("Show all")
+                  and show501[0][5] == "The rest couldn't be loaded. Try again, or reload the page."
+                  and show501[1] == [True, "true", "Loading…", "status", True, "Loading…"] and show501[2] is True, [other501, show501])
+            check("…Show all loaded after focus has moved on says so in the page's live line: the section, “all N … shown” (#505: the note went with its button)",
+                  other501 and re.fullmatch(re.escape(said505[1]) + r": all [\d,]+ [a-z ]+ shown\.", said505[0]) is not None
+                  and f"all {said505[2]:,} " in said505[0] and said505[3] is False, [other501, said505 if other501 else None])
+            hp.locator("#share-costs .share-more button").click()   # (#498: asks the server for the rest)
+            sl_until(hp, "document.querySelectorAll('#share-costs tbody tr').length > 20")
+            costs491 += hp.evaluate("""() => { const rows = [...document.querySelectorAll('#share-costs tbody tr')];
           return [rows.length, rows.indexOf(document.activeElement), !document.querySelector('#share-costs .share-more')]; }""")
-        hp.locator("#share-results .share-tools button", has_text="Open every history").click()
-        # #498: each table's column names, as a printed page's text has them, to find a page ending with one and no row
-        heads498 = set(hp.evaluate("[...document.querySelectorAll('#shareBody thead tr:last-child')].map(r => [...r.cells].map(c => c.textContent).join(' '))"))
-        from pypdf import PdfReader
-        hp.emulate_media(media="print")   # (the page is on "screen" since #289's print check, which a PDF would take)
-        pages491 = [p_.extract_text().splitlines() for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
-        hp.emulate_media(media="screen")
-        hp.locator("#share-results .share-tools button", has_text="Open every history").click()   # closed again
-        dated = [sum(1 for ln in pg if re.search(r"\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b", ln)) for pg in pages491]
-        unnamed = [i + 1 for i, pg in enumerate(pages491) for j, ln in enumerate(pg) if ln.strip() == "Date Result Reference range"   # (#523: its flag beside its value)
-                   and not (j and pg[j - 1].rstrip().endswith(": every result"))]
-        headed498 = [(i + 1, pg[-2:]) for i, pg in enumerate(pages491) if pg and pg[-1].strip() in heads498]
-        hp.set_viewport_size({"width": 568, "height": 320})
-        hp.evaluate("scrollTo(0, 1500)")
-        hp.wait_for_timeout(200)
-        side491 = hp.evaluate("""() => { const b = document.getElementById('shareBar'); return {sticky: getComputedStyle(b).position, top: Math.round(b.getBoundingClientRect().top),
+            hp.locator("#share-results .share-tools button", has_text="Open every history").click()
+            # #498: each table's column names, as a printed page's text has them, to find a page ending with one and no row
+            heads498 = set(hp.evaluate("[...document.querySelectorAll('#shareBody thead tr:last-child')].map(r => [...r.cells].map(c => c.textContent).join(' '))"))
+            from pypdf import PdfReader
+            hp.emulate_media(media="print")   # (the page is on "screen" since #289's print check, which a PDF would take)
+            pages491 = [p_.extract_text().splitlines() for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
+            hp.emulate_media(media="screen")
+            hp.locator("#share-results .share-tools button", has_text="Open every history").click()   # closed again
+            dated = [sum(1 for ln in pg if re.search(r"\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b", ln)) for pg in pages491]
+            unnamed = [i + 1 for i, pg in enumerate(pages491) for j, ln in enumerate(pg) if ln.strip() == "Date Result Reference range"   # (#523: its flag beside its value)
+                       and not (j and pg[j - 1].rstrip().endswith(": every result"))]
+            headed498 = [(i + 1, pg[-2:]) for i, pg in enumerate(pages491) if pg and pg[-1].strip() in heads498]
+            hp.set_viewport_size({"width": 568, "height": 320})
+            hp.evaluate("scrollTo(0, 1500)")
+            hp.wait_for_timeout(200)
+            side491 = hp.evaluate("""() => { const b = document.getElementById('shareBar'); return {sticky: getComputedStyle(b).position, top: Math.round(b.getBoundingClientRect().top),
           head: getComputedStyle(document.querySelector('body>header')).position}; }""")
-        hp.locator("#shareBar .chip", has_text="Medications").click()
-        y491 = None
-        for _ in range(40):   # till the smooth scroll has stopped
-            hp.wait_for_timeout(150)
-            if y491 == (y491 := hp.evaluate("scrollY")):
-                break
-        side491.update(hp.evaluate("""() => ({bottom: document.getElementById('shareBar').getBoundingClientRect().bottom,
+            hp.locator("#shareBar .chip", has_text="Medications").click()
+            y491 = None
+            for _ in range(40):   # till the smooth scroll has stopped
+                hp.wait_for_timeout(150)
+                if y491 == (y491 := hp.evaluate("scrollY")):
+                    break
+            side491.update(hp.evaluate("""() => ({bottom: document.getElementById('shareBar').getBoundingClientRect().bottom,
           h2: document.querySelector('#share-medications h2').getBoundingClientRect().top})"""))
-        f491 = phone_fits(hp, "share page, every section, 568×320 (#491)")
-        hp.set_viewport_size({"width": 1400, "height": 900})
-        strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made491["link"]["id"])
-        check("…every section, printed with every history open: no page short of rows, and each history's pages name its test (#491)",
-              len(pages491) > 3 and min(dated[:-1]) >= 8 and dated[-1] >= 2 and not unnamed
-              and sum(1 for pg in pages491 for ln in pg if ln.rstrip().endswith(": every result")) > len(l289["tests"]), [dated, unnamed])
-        check("…no printed page ends with a table's column names and no row under them (#498: Latest results' head was left at page 1's foot)",
-              heads498 and not headed498, [headed498, sorted(heads498)])
-        check("…the view sends a long section's latest 20 rows and how many it has, no section more than 40 (#498: every claim was sent)",
-              sent498.get("cut", {}).get("costs", 0) > 40 and all(n <= 40 and (n == 20) == (k in sent498["cut"]) for k, n in long498.items())
-              and "costs" in long498, [sent498.get("cut"), long498])
-        check("…the bar's chips in two rows at most at 1400 and 641 px, scrolling sideways beyond them with a scrollbar; not sticky at "
-              "1400×600 (#498: 3 to 4 rows, stuck, were a third of the window)",
-              [v[1] for v in bar498.values()] == ["sticky", "sticky", "static"] and all(v[0] <= 2 and v[2] for v in bar498.values()), bar498)
-        check("…on a phone upright, 375×667 and 320×568, the bar's one row sticks (#501: the rule for two rows under 700 px tall caught it)",
-              stick501 == {"375x667": ["sticky", 1], "320x568": ["sticky", 1]}, stick501)
-        check("…no time on it with its AM or PM on a line of its own at 1400, 900 and 375 px; at 320 px its tables a cell a line, no word "
-              "broken and no cell beyond its row (#509: “10:30 / AM”; Details a word a line)",
-              len(ampm509s) == 3 and not any(ampm509s.values()) and cells509 and {"share-visits", "share-costs"} <= set(cells509[0]) and not cells509[1],
-              [ampm509s, cells509])
-        check("…at 320 px each opened history's Flag column in view, without scrolling it sideways (#514: past its 262 px box)",
-              len(flag514) >= 8 and all(flag514), flag514)
-        check("…and with “◆ Flagged”, the widest flag, beside a result, every history's columns still in view, the flag on one line (#523: its own column was past the box)",
-              len(wide523) >= 8 and all(wide523), wide523)
-        check("…and no flag in Lab results on two lines at 320 px, every history open (#518: “▲” above “High”)",
-              flag518[0] >= 1 and not flag518[1], flag518)
-        check("…at 320 px, every history open, each one's chart drawn whole: as wide as its box, every mark titled, nothing past its edges; "
-              "and so with text at 200%, opened again (#302)",
-              all(len(v) >= 8 and solo302_ok(v) for v in solo302.values()), {k: [c for c in v if not solo302_ok([c])][:3] or len(v) for k, v in solo302.items()})
-        check("…at 600 and 640 px its tables (but a measure's) tables, as they fit: their heads shown, no word broken, none scrolling (#514: a cell a line)",
-              tables514 == {600: [], 640: []}, tables514)
-        check("…no visit's title repeats its kind (#514: “Hospital stay: Hospital stay · …”)", not kinds514 and stays514 >= 1, [kinds514, stays514])
-        check("…each chip Tab reaches, and Shift+Tab back, is wholly in the bar's view at 1400×900 and 768 (#501: “Journal” was cut to “Jou”)",
-              all(len(v) >= 16 and all(c[1] for c in v) for v in tab501.values()), tab501)
-        check("…at 1400 px a mouse reaches each of the bar's chips (eight or more; #498: the bar scrolled sideways to it); at 568×320 the "
-              "header and the bar scroll away, a chip's section coming in at the top (#491, #498: not sticky under 700 px tall)",
-              len(reach491) >= 8 and all(r[1] for r in reach491) and side491["sticky"] == "static" and side491["head"] != "sticky"
-              and 0 <= side491["h2"] < 60 and not f491, [reach491, side491, f491[:4]])
-        # (#1316: the pages' titles semibold, as the approved design's headline is)
-        check("…its title in the pages' title style, as Sharing's: the display face (Inter) at 26 px, semibold (#491, #1270)",
-              h1_491[0] == h1_491[1] and "Inter" in h1_491[0][0] and h1_491[0][1:3] == ["26px", "600"], h1_491)
-        check("…scrolled down the page, the bar never marks a section all out of sight (#491)", not spy491, spy491[:6])
-        n491 = int(re.sub(r"\D", "", costs491[2] or "") or 0)
-        check("…Costs' claims (more than 40): the latest 20, saying so, and Show all asks for the rest and lists them, the first of them focused (#491, #498)",
-              n491 > 40 and costs491 == [20, f"The latest 20 of {n491:,} claims.", f"Show all {n491:,}", n491, 20, True], costs491)
-        cut531 = {k: re.fullmatch(r"The latest \d+ of ([\d,]+) (.+)\.", v[1]) for k, v in notes531.items() if v[1]}
-        same531 = {k: [m[1], [ln for ln in notes531[k][0] if re.match(r"[\d,]+ ", ln) and re.sub(r"\D", "", ln.split()[0]) == re.sub(r"\D", "", m[1])]]
-                   for k, m in cut531.items() if m}
-        check("…no measure's note on it says “rows”, each naming them (#531: “The latest 20 of 1,064 rows.” for glucose), and a count its lead "
-              "has too written the same way in both, with a thousands separator (#531: “1381 readings” over “of 1,381 readings”)",
-              len(cut531) >= 2 and all(m and m[2] != "rows" for m in cut531.values())
-              and any(v[1] for v in same531.values()) and all(ln.startswith(n + " ") for n, lns in same531.values() for ln in lns)
-              and not any(re.search(r"(?<![\d.,:–-])\d{4,}(?![\d.,:–-])", t) for v in notes531.values() for t in v[0] + [v[1]]), notes531)
-        check("…(#543) in de-DE, en-IN and fr-FR Costs' amounts read as the app writes money, “$22.06” and “-$3.79” (it was “22,06 $”, “22,06 $US”)",
-              len(money543) == 3 and all({"$22.06", "-$3.79"} <= set(v) and all(re.fullmatch(r"-?\$\d{1,3}(,\d{3})*\.\d\d", t) for t in v) for v in money543.values()),
-              {k: v[:8] for k, v in money543.items()})
-        for loc, n535 in notes535.items():
-            if loc == "fr-FR":
-                continue   # (#543's amounts only)
-            cut535 = {k: re.fullmatch(r"The latest \d+ of ([\d,]+) (.+)\.", v[1]) for k, v in n535.items() if v[1]}
-            same535 = {k: [m[1], [ln for ln in n535[k][0] if re.match(r"[\d.,]+ ", ln) and re.sub(r"\D", "", ln.split()[0]) == re.sub(r"\D", "", m[1])]]
-                       for k, m in cut535.items() if m}
-            check(f"…(#535, #540) with {loc}, a measure's lead and the note under it write a count the same way, “1,381”, the app's way, as the "
-                  "server's “CGM: 1,234 in 23.5 h” does beside its decimal; no count of four digits or more written otherwise in a lead, note or cell; "
-                  "and a dose's note “120,135,140 · took 2,500 IU” as typed (#540: “120.135.140 · took 2.500 IU”, “12,01,35,140”)",
-                  len(cut535) >= 2 and any(v[1] for v in same535.values()) and all(ln.startswith(n + " ") for n, lns in same535.values() for ln in lns)
-                  and same535.get("share-home_bp", [""])[0] == "1,381" and "CGM: 1,234 in 23.5 h" in n535.get("share-glucose", [[], "", []])[2]
-                  and n535.get("share-medlog", [[], "", []])[2] == [typed540]
-                  and not any(re.search(r"\d\.\d{3}(?!\d)|\d,\d\d,|(?<![\d.,:–-])\d{4,}(?![\d.,:–-])", t) for v in n535.values() for t in v[0] + [v[1]] + v[2]), n535)
-        # #501: a year's link to visits, lab results and medications (the form's default sections and dates, the year to
-        # the demo's last day), printed with every history open: no page before the last is more than a quarter empty
-        # (Chrome breaks a table row only when it's longer than a page, so a history went to the next whole, its test's
-        # row with it: Lab results moved to page 2 left page 1 about 420 pt short). Each page's lowest text, in points up
-        # from its foot (a Letter page is 792 tall)
-        made501 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            f491 = phone_fits(hp, "share page, every section, 568×320 (#491)")
+            hp.set_viewport_size({"width": 1400, "height": 900})
+            strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made491["link"]["id"])
+            check("…every section, printed with every history open: no page short of rows, and each history's pages name its test (#491)",
+                  len(pages491) > 3 and min(dated[:-1]) >= 8 and dated[-1] >= 2 and not unnamed
+                  and sum(1 for pg in pages491 for ln in pg if ln.rstrip().endswith(": every result")) > len(l289["tests"]), [dated, unnamed])
+            check("…no printed page ends with a table's column names and no row under them (#498: Latest results' head was left at page 1's foot)",
+                  heads498 and not headed498, [headed498, sorted(heads498)])
+            check("…the view sends a long section's latest 20 rows and how many it has, no section more than 40 (#498: every claim was sent)",
+                  sent498.get("cut", {}).get("costs", 0) > 40 and all(n <= 40 and (n == 20) == (k in sent498["cut"]) for k, n in long498.items())
+                  and "costs" in long498, [sent498.get("cut"), long498])
+            check("…the bar's chips in two rows at most at 1400 and 641 px, scrolling sideways beyond them with a scrollbar; not sticky at "
+                  "1400×600 (#498: 3 to 4 rows, stuck, were a third of the window)",
+                  [v[1] for v in bar498.values()] == ["sticky", "sticky", "static"] and all(v[0] <= 2 and v[2] for v in bar498.values()), bar498)
+            check("…on a phone upright, 375×667 and 320×568, the bar's one row sticks (#501: the rule for two rows under 700 px tall caught it)",
+                  stick501 == {"375x667": ["sticky", 1], "320x568": ["sticky", 1]}, stick501)
+            check("…no time on it with its AM or PM on a line of its own at 1400, 900 and 375 px; at 320 px its tables a cell a line, no word "
+                  "broken and no cell beyond its row (#509: “10:30 / AM”; Details a word a line)",
+                  len(ampm509s) == 3 and not any(ampm509s.values()) and cells509 and {"share-visits", "share-costs"} <= set(cells509[0]) and not cells509[1],
+                  [ampm509s, cells509])
+            check("…at 320 px each opened history's Flag column in view, without scrolling it sideways (#514: past its 262 px box)",
+                  len(flag514) >= 8 and all(flag514), flag514)
+            check("…and with “◆ Flagged”, the widest flag, beside a result, every history's columns still in view, the flag on one line (#523: its own column was past the box)",
+                  len(wide523) >= 8 and all(wide523), wide523)
+            check("…and no flag in Lab results on two lines at 320 px, every history open (#518: “▲” above “High”)",
+                  flag518[0] >= 1 and not flag518[1], flag518)
+            check("…at 320 px, every history open, each one's chart drawn whole: as wide as its box, every mark titled, nothing past its edges; "
+                  "and so with text at 200%, opened again (#302)",
+                  all(len(v) >= 8 and solo302_ok(v) for v in solo302.values()), {k: [c for c in v if not solo302_ok([c])][:3] or len(v) for k, v in solo302.items()})
+            check("…at 600 and 640 px its tables (but a measure's) tables, as they fit: their heads shown, no word broken, none scrolling (#514: a cell a line)",
+                  tables514 == {600: [], 640: []}, tables514)
+            check("…no visit's title repeats its kind (#514: “Hospital stay: Hospital stay · …”)", not kinds514 and stays514 >= 1, [kinds514, stays514])
+            check("…each chip Tab reaches, and Shift+Tab back, is wholly in the bar's view at 1400×900 and 768 (#501: “Journal” was cut to “Jou”)",
+                  all(len(v) >= 16 and all(c[1] for c in v) for v in tab501.values()), tab501)
+            check("…at 1400 px a mouse reaches each of the bar's chips (eight or more; #498: the bar scrolled sideways to it); at 568×320 the "
+                  "header and the bar scroll away, a chip's section coming in at the top (#491, #498: not sticky under 700 px tall)",
+                  len(reach491) >= 8 and all(r[1] for r in reach491) and side491["sticky"] == "static" and side491["head"] != "sticky"
+                  and 0 <= side491["h2"] < 60 and not f491, [reach491, side491, f491[:4]])
+            # (#1316: the pages' titles semibold, as the approved design's headline is)
+            check("…its title in the pages' title style, as Sharing's: the display face (Inter) at 26 px, semibold (#491, #1270)",
+                  h1_491[0] == h1_491[1] and "Inter" in h1_491[0][0] and h1_491[0][1:3] == ["26px", "600"], h1_491)
+            check("…scrolled down the page, the bar never marks a section all out of sight (#491)", not spy491, spy491[:6])
+            n491 = int(re.sub(r"\D", "", costs491[2] or "") or 0)
+            check("…Costs' claims (more than 40): the latest 20, saying so, and Show all asks for the rest and lists them, the first of them focused (#491, #498)",
+                  n491 > 40 and costs491 == [20, f"The latest 20 of {n491:,} claims.", f"Show all {n491:,}", n491, 20, True], costs491)
+            cut531 = {k: re.fullmatch(r"The latest \d+ of ([\d,]+) (.+)\.", v[1]) for k, v in notes531.items() if v[1]}
+            same531 = {k: [m[1], [ln for ln in notes531[k][0] if re.match(r"[\d,]+ ", ln) and re.sub(r"\D", "", ln.split()[0]) == re.sub(r"\D", "", m[1])]]
+                       for k, m in cut531.items() if m}
+            check("…no measure's note on it says “rows”, each naming them (#531: “The latest 20 of 1,064 rows.” for glucose), and a count its lead "
+                  "has too written the same way in both, with a thousands separator (#531: “1381 readings” over “of 1,381 readings”)",
+                  len(cut531) >= 2 and all(m and m[2] != "rows" for m in cut531.values())
+                  and any(v[1] for v in same531.values()) and all(ln.startswith(n + " ") for n, lns in same531.values() for ln in lns)
+                  and not any(re.search(r"(?<![\d.,:–-])\d{4,}(?![\d.,:–-])", t) for v in notes531.values() for t in v[0] + [v[1]]), notes531)
+            check("…(#543) in de-DE, en-IN and fr-FR Costs' amounts read as the app writes money, “$22.06” and “-$3.79” (it was “22,06 $”, “22,06 $US”)",
+                  len(money543) == 3 and all({"$22.06", "-$3.79"} <= set(v) and all(re.fullmatch(r"-?\$\d{1,3}(,\d{3})*\.\d\d", t) for t in v) for v in money543.values()),
+                  {k: v[:8] for k, v in money543.items()})
+            for loc, n535 in notes535.items():
+                if loc == "fr-FR":
+                    continue   # (#543's amounts only)
+                cut535 = {k: re.fullmatch(r"The latest \d+ of ([\d,]+) (.+)\.", v[1]) for k, v in n535.items() if v[1]}
+                same535 = {k: [m[1], [ln for ln in n535[k][0] if re.match(r"[\d.,]+ ", ln) and re.sub(r"\D", "", ln.split()[0]) == re.sub(r"\D", "", m[1])]]
+                           for k, m in cut535.items() if m}
+                check(f"…(#535, #540) with {loc}, a measure's lead and the note under it write a count the same way, “1,381”, the app's way, as the "
+                      "server's “CGM: 1,234 in 23.5 h” does beside its decimal; no count of four digits or more written otherwise in a lead, note or cell; "
+                      "and a dose's note “120,135,140 · took 2,500 IU” as typed (#540: “120.135.140 · took 2.500 IU”, “12,01,35,140”)",
+                      len(cut535) >= 2 and any(v[1] for v in same535.values()) and all(ln.startswith(n + " ") for n, lns in same535.values() for ln in lns)
+                      and same535.get("share-home_bp", [""])[0] == "1,381" and "CGM: 1,234 in 23.5 h" in n535.get("share-glucose", [[], "", []])[2]
+                      and n535.get("share-medlog", [[], "", []])[2] == [typed540]
+                      and not any(re.search(r"\d\.\d{3}(?!\d)|\d,\d\d,|(?<![\d.,:–-])\d{4,}(?![\d.,:–-])", t) for v in n535.values() for t in v[0] + [v[1]] + v[2]), n535)
+            # #501: a year's link to visits, lab results and medications (the form's default sections and dates, the year to
+            # the demo's last day), printed with every history open: no page before the last is more than a quarter empty
+            # (Chrome breaks a table row only when it's longer than a page, so a history went to the next whole, its test's
+            # row with it: Lab results moved to page 2 left page 1 about 420 pt short). Each page's lowest text, in points up
+            # from its foot (a Letter page is 792 tall)
+            made501 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
           body: JSON.stringify({sections: ['visits', 'results', 'medications'], from: '2025-11-15', label: 'A year (browser check)', hours: 1})}).then(r => r.json())""")
-        hp.goto("about:blank")
-        hp.goto(base + "/" + made501["path"])
-        hp.wait_for_selector("#share-results .share-latest", timeout=10000)
-        hp.locator("#share-results .share-tools button", has_text="Open every history").click()
-        # #514: a test its lab names otherwise (its history starts "Named “…” on its reports.") printed with its row and
-        # that line on one page and its history from the next (Total Bilirubin, Platelet Count, every time): the page of
-        # each such test's row, and of its history's head (“Platelets (K/uL): every result”)
-        RENAMED514 = "() => [...document.querySelectorAll('#share-results .share-hist')].filter(h => h.querySelector('.hint')).map(h => document.querySelector(`[aria-controls=${h.id}]`).textContent)"
-        apart514 = lambda pages, names: [(t, r, h) for t in names for r, h in [[next((i for i, pg in enumerate(pages) for ln in pg if ln.startswith(t) and ": every result" not in ln), None),
-                                                                                 next((i for i, pg in enumerate(pages) for ln in pg if re.match(re.escape(t) + r"( \(.*\))?: every result$", ln)), None)]] if r is None or r != h]
-        renamed514 = {"year": hp.evaluate(RENAMED514)}
-        hp.emulate_media(media="print")
-        low501, apart514s = [], {}
-        lines514 = []
-        for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages:
-            ys = []
-            lines514.append([ln.strip() for ln in p_.extract_text(visitor_text=lambda t, cm, tm, fd, fs: ys.append(tm[5] * cm[3] + cm[5]) if t.strip() else None).splitlines()])
-            low501.append(round(min(ys)) if ys else 792)
-        hp.emulate_media(media="screen")
-        apart514s["year"] = apart514(lines514, renamed514["year"])
-        strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made501["link"]["id"])
-        check("…a year's link to visits, lab results and medications, printed with every history open: no page before the last more than a "
-              "quarter empty (#501: a history and its test's row moved to the next page whole, page 1 left 420 pt short)",
-              len(low501) > 2 and max(low501[:-1]) <= 792 / 4, low501)
-        # #514: a six-month link to lab results (short histories), printed with every history open: Latest results' column
-        # names at most once a page (they were above each test's row after a history, 12 times over 4 pages): a short
-        # history stays in its row (share.js SH_ROWS), whole on its test's page
-        made514 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            hp.goto("about:blank")
+            hp.goto(base + "/" + made501["path"])
+            hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            hp.locator("#share-results .share-tools button", has_text="Open every history").click()
+            # #514: a test its lab names otherwise (its history starts "Named “…” on its reports.") printed with its row and
+            # that line on one page and its history from the next (Total Bilirubin, Platelet Count, every time): the page of
+            # each such test's row, and of its history's head (“Platelets (K/uL): every result”)
+            RENAMED514 = "() => [...document.querySelectorAll('#share-results .share-hist')].filter(h => h.querySelector('.hint')).map(h => document.querySelector(`[aria-controls=${h.id}]`).textContent)"
+            apart514 = lambda pages, names: [(t, r, h) for t in names for r, h in [[next((i for i, pg in enumerate(pages) for ln in pg if ln.startswith(t) and ": every result" not in ln), None),
+                                                                                     next((i for i, pg in enumerate(pages) for ln in pg if re.match(re.escape(t) + r"( \(.*\))?: every result$", ln)), None)]] if r is None or r != h]
+            renamed514 = {"year": hp.evaluate(RENAMED514)}
+            hp.emulate_media(media="print")
+            low501, apart514s = [], {}
+            lines514 = []
+            for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages:
+                ys = []
+                lines514.append([ln.strip() for ln in p_.extract_text(visitor_text=lambda t, cm, tm, fd, fs: ys.append(tm[5] * cm[3] + cm[5]) if t.strip() else None).splitlines()])
+                low501.append(round(min(ys)) if ys else 792)
+            hp.emulate_media(media="screen")
+            apart514s["year"] = apart514(lines514, renamed514["year"])
+            strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made501["link"]["id"])
+            check("…a year's link to visits, lab results and medications, printed with every history open: no page before the last more than a "
+                  "quarter empty (#501: a history and its test's row moved to the next page whole, page 1 left 420 pt short)",
+                  len(low501) > 2 and max(low501[:-1]) <= 792 / 4, low501)
+            # #514: a six-month link to lab results (short histories), printed with every history open: Latest results' column
+            # names at most once a page (they were above each test's row after a history, 12 times over 4 pages): a short
+            # history stays in its row (share.js SH_ROWS), whole on its test's page
+            made514 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
           body: JSON.stringify({sections: ['results'], from: '2026-05-15', label: 'Six months of results (browser check)', hours: 1})}).then(r => r.json())""")
-        hp.goto("about:blank")
-        hp.goto(base + "/" + made514["path"])
-        hp.wait_for_selector("#share-results .share-latest", timeout=10000)
-        hp.locator("#share-results .share-tools button", has_text="Open every history").click()
-        renamed514["six months"] = hp.evaluate(RENAMED514)
-        hp.emulate_media(media="print")
-        six514 = [[ln.strip() for ln in p_.extract_text().splitlines()] for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
-        hp.emulate_media(media="screen")
-        apart514s["six months"] = apart514(six514, renamed514["six months"])
-        heads514 = [pg.count("Test Latest Within its range Trend Results") for pg in six514]
-        strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made514["link"]["id"])
-        check("…a six-month link to lab results, printed with every history open: Latest results' column names at most once a page, on "
-              "page 1 (#514: above each test's row after a history, 3 or 4 a page)",
-              len(six514) >= 2 and heads514[0] == 1 and max(heads514) == 1, heads514)
-        # #505: a ten-year link to lab results, printed with every history open: Latest results' column names head each
-        # page it spans (#501's block of one-row tables printed them on page 1 only), its breaks kept. #509: above the
-        # first of its rows on each page with them, and not on a page holding only a history (it was over the history's
-        # own head); the histories back in its table after (share.js). On the ten-year fixture too: test_performance.py
-        made505 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            hp.goto("about:blank")
+            hp.goto(base + "/" + made514["path"])
+            hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            hp.locator("#share-results .share-tools button", has_text="Open every history").click()
+            renamed514["six months"] = hp.evaluate(RENAMED514)
+            hp.emulate_media(media="print")
+            six514 = [[ln.strip() for ln in p_.extract_text().splitlines()] for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
+            hp.emulate_media(media="screen")
+            apart514s["six months"] = apart514(six514, renamed514["six months"])
+            heads514 = [pg.count("Test Latest Within its range Trend Results") for pg in six514]
+            strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made514["link"]["id"])
+            check("…a six-month link to lab results, printed with every history open: Latest results' column names at most once a page, on "
+                  "page 1 (#514: above each test's row after a history, 3 or 4 a page)",
+                  len(six514) >= 2 and heads514[0] == 1 and max(heads514) == 1, heads514)
+            # #505: a ten-year link to lab results, printed with every history open: Latest results' column names head each
+            # page it spans (#501's block of one-row tables printed them on page 1 only), its breaks kept. #509: above the
+            # first of its rows on each page with them, and not on a page holding only a history (it was over the history's
+            # own head); the histories back in its table after (share.js). On the ten-year fixture too: test_performance.py
+            made505 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
           body: JSON.stringify({sections: ['results'], from: '2016-11-15', label: 'Ten years of results (browser check)', hours: 1})}).then(r => r.json())""")
-        hp.goto("about:blank")
-        hp.goto(base + "/" + made505["path"])
-        hp.wait_for_selector("#share-results .share-latest", timeout=10000)
-        hp.locator("#share-results .share-tools button", has_text="Open every history").click()
-        head505 = " ".join(hp.evaluate("[...document.querySelectorAll('#share-results .share-latest>thead th')].map(c => c.textContent)"))
-        tests509 = hp.evaluate("[...document.querySelectorAll('#share-results .share-open')].map(b => b.textContent)")
-        renamed514["ten years"] = hp.evaluate(RENAMED514)
-        hp.emulate_media(media="print")
-        pages505, lines514 = [], []   # each page: the line of Latest results' first head and of its first row (a test's name, not its history's), its lowest text
-        for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages:
-            ys = []
-            lines = [ln.strip() for ln in p_.extract_text(visitor_text=lambda t, cm, tm, fd, fs: ys.append(tm[5] * cm[3] + cm[5]) if t.strip() else None).splitlines()]
-            lines514.append(lines)
-            # (a row's lines after the section's heading where the page has it: the page's headline over it can name a
-            # flagged test, "Magnesium ▲ High on …", #1314; as test_performance.py's)
-            sec505 = lines.index("Lab results") if "Lab results" in lines else -1
-            pages505.append([[i for i, ln in enumerate(lines) if ln == head505][:1], round(min(ys)) if ys else 792,
-                             [i for i, ln in enumerate(lines) if i > sec505 and any(ln.startswith(t) for t in tests509) and not ln.endswith(": every result")][:1]])
-        hp.emulate_media(media="screen")
-        apart514s["ten years"] = apart514(lines514, renamed514["ten years"])
-        check("…printed with every history open, a year's, six months' and ten years' link: no test its lab names otherwise has its row on "
-              "one page and its history from the next (#514: Total Bilirubin, Lymphocytes Absolute, Platelet Count)",
-              all(len(v) >= 2 for v in renamed514.values()) and not any(apart514s.values()), [renamed514, apart514s])
-        back509 = hp.evaluate("[!document.querySelector('.share-split'), document.querySelectorAll('#share-results .share-latest').length]")
-        strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made505["link"]["id"])
-        check("…a ten-year link to lab results, printed with every history open: Latest results' column names above its first row on each page "
-              "with its rows, on none holding only a history, no page before the last more than a quarter empty, its histories back after "
-              "(#505: on page 1 only; #509: over a history alone)",
-              head505 == "Test Latest Within its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]
-              and all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for h, _, rs in pages505)
-              and max(p[1] for p in pages505[:-1]) <= 792 / 4, [head505, back509, pages505])
-        strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made289["link"]["id"])
-        hp.goto("about:blank")
-        hp.goto(share_url)   # back to the first link, which is revoked below
-        hp.wait_for_selector("#share-visits", timeout=10000)
-        strict.set_viewport_size({"width": 375, "height": 800})
-        strict.wait_for_timeout(200)
-        check("share links: the owner's panel fits 375 px", strict.evaluate("document.documentElement.scrollWidth") <= 375, strict.evaluate("document.documentElement.scrollWidth"))
-        cl_tables, cl_bad = cell_labels(strict, "Sharing → Share links")
-        check("share links: …the list's cells labelled with their columns' names: Link, Shows, Ends, Opened (#320)",
-              not cl_bad and any(t[1] and t[3] >= 4 for t in cl_tables), cl_bad[:6] or cl_tables)
-        strict.set_viewport_size({"width": 1400, "height": 900})
-        # #543: a link opened 1,381 times says so with its separator, as every count does (“1381 times”; the list's first
-        # link given the count in the database, and its own back after: a route on this page, which a service worker controls,
-        # didn't see the list's request)
-        from server import db as dbm543
-        strict.goto(base + "/sharing.html?profile=1#links")
-        strict.wait_for_selector("#links .share-links tbody tr[data-link]", timeout=10000)
-        id543 = int(strict.evaluate("document.querySelector('#links .share-links tbody tr[data-link]').dataset.link"))
-        db = dbm543.connect()
-        was543 = db.execute("SELECT views, last_viewed FROM share_links WHERE id=?", (id543,)).fetchone()
-        with dbm543.transaction(db):
-            db.execute("UPDATE share_links SET views=1381, last_viewed=COALESCE(last_viewed, created) WHERE id=?", (id543,))
-        strict.reload()
-        strict.wait_for_selector(f"#links .share-links tbody tr[data-link='{id543}']", timeout=10000)
-        opened543 = strict.evaluate("id => document.querySelector(`#links .share-links tbody tr[data-link='${id}'] td:nth-child(4)`).textContent", id543)
-        with dbm543.transaction(db):
-            db.execute("UPDATE share_links SET views=?, last_viewed=? WHERE id=?", (was543["views"], was543["last_viewed"], id543))
-        db.close()
-        check("share links: a link opened 1,381 times says “1,381 times” (#543: “1381 times”)", opened543.startswith("1,381 times, last "), opened543)
-        strict.goto(base + "/sharing.html?profile=1#activity")   # the same page: Activity is read afresh when it's opened
-        sl_until(strict, "[...document.querySelectorAll('#actBody .activity tbody tr')].some(r => r.textContent.includes('opened the share link “Dr. Fictional”'))")
-        row = strict.evaluate("[...document.querySelectorAll('#actBody .activity tbody tr')].find(r => r.textContent.includes('opened the share link')).textContent")
-        check("share links: the view is in the profile's activity, as the share link", "share link" in row and share_url.split("#")[1] not in row, row)
-        strict.click("#setNav a[data-group=links]")
-        strict.wait_for_selector("#links .share-links button:has-text('Revoke')", timeout=10000)
-        mine.locator(".share-links button", has_text="Revoke").first.click()
-        answer_ask(strict)
-        sl_until(strict, "document.querySelector('#links .share-links table').textContent.includes('revoked')")
-        strict.wait_for_timeout(200)
-        rv493 = strict.evaluate(IN_SIGHT)
-        check("share links: after Revoke, focus on the next link's Revoke, else New share link, in sight (#493: it fell to the page)",
-              (rv493 or [0])[0] == "BUTTON" and rv493[3] in ("Revoke", "New share link"), rv493)
-        hp.reload()
-        sl_until(hp, "document.querySelector('#shareHead h1').textContent === \"This link doesn't work\"")
-        check("share links: a revoked link shows nothing", hp.evaluate("document.getElementById('shareBody').children.length") == 0)
-        hp.goto(base + "/share.html#not-a-real-token-at-all-0000000000000000000")
-        sl_until(hp, "document.querySelector('#shareHead h1').textContent === \"This link doesn't work\"")
-        check("share links: a made-up link says it doesn't work", True)
-        holder.close()
-        # #352, #374: a button in a row of fields is the fields' height (the default button, not .small), on every group of
-        # Sharing, Settings (with You and Install, Account and Admin before #991) and Sources, at 1400 and 320 px (with the share link's Copy, above): those
-        # #352 named must have such a row at 1400 px (the profile's page's People's Share, Rename or delete, Visit summary's Add,
-        # About this person's Clear, Dashboard's Add and a lab name's Remove), and Sources → Type records in
-        # its result row's ✕, with a typed record's form open too, whose ✕ must be 44 px on a phone (Settings → Display's
-        # "Use this device's" shows only in another time zone: checked with the time zones, below)
-        ready352 = {"people": "#memberList tbody tr", "profile": "#profileBody input", "about": "#aboutBirth", "summary": "#labIn",
-                    "dashboard": ".set-add input", "manual": "#manKind-visit"}
-        del374 = []
-        for path in ("sharing.html?profile=1", "settings.html?profile=1", "sources.html?profile=1"):
-            strict.goto(f"{base}/{path}")
-            strict.wait_for_selector(".set-nav a[data-group]", timeout=10000)
-            for g in strict.evaluate("[...document.querySelectorAll('.set-nav a[data-group]')].filter(a => a.checkVisibility()).map(a => a.dataset.group)"):
-                strict.click(f".set-nav a[data-group={g}]")
-                if g in ready352:
-                    strict.wait_for_selector(ready352[g], state="attached", timeout=10000)
-                strict.wait_for_timeout(300)
-                if path.startswith("sources") and g == "manual":
-                    strict.evaluate("() => { document.getElementById('manKind-visit').click(); document.getElementById('manKind-labs').click(); }")
-                    strict.wait_for_selector("#manItems .man-item .del", timeout=5000)   # a visit, and lab results back (put away by the visit)
-                for w in (1400, 320):
-                    strict.set_viewport_size({"width": w, "height": 900 if w > 400 else 640})
-                    strict.wait_for_timeout(200)
-                    rows352[f"{path.split('.')[0]}#{g} {w}"] = strict.evaluate(FIELD_ROWS_JS)
+            hp.goto("about:blank")
+            hp.goto(base + "/" + made505["path"])
+            hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            hp.locator("#share-results .share-tools button", has_text="Open every history").click()
+            head505 = " ".join(hp.evaluate("[...document.querySelectorAll('#share-results .share-latest>thead th')].map(c => c.textContent)"))
+            tests509 = hp.evaluate("[...document.querySelectorAll('#share-results .share-open')].map(b => b.textContent)")
+            renamed514["ten years"] = hp.evaluate(RENAMED514)
+            hp.emulate_media(media="print")
+            pages505, lines514 = [], []   # each page: the line of Latest results' first head and of its first row (a test's name, not its history's), its lowest text
+            for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages:
+                ys = []
+                lines = [ln.strip() for ln in p_.extract_text(visitor_text=lambda t, cm, tm, fd, fs: ys.append(tm[5] * cm[3] + cm[5]) if t.strip() else None).splitlines()]
+                lines514.append(lines)
+                # (a row's lines after the section's heading where the page has it: the page's headline over it can name a
+                # flagged test, "Magnesium ▲ High on …", #1314; as test_performance.py's)
+                sec505 = lines.index("Lab results") if "Lab results" in lines else -1
+                pages505.append([[i for i, ln in enumerate(lines) if ln == head505][:1], round(min(ys)) if ys else 792,
+                                 [i for i, ln in enumerate(lines) if i > sec505 and any(ln.startswith(t) for t in tests509) and not ln.endswith(": every result")][:1]])
+            hp.emulate_media(media="screen")
+            apart514s["ten years"] = apart514(lines514, renamed514["ten years"])
+            check("…printed with every history open, a year's, six months' and ten years' link: no test its lab names otherwise has its row on "
+                  "one page and its history from the next (#514: Total Bilirubin, Lymphocytes Absolute, Platelet Count)",
+                  all(len(v) >= 2 for v in renamed514.values()) and not any(apart514s.values()), [renamed514, apart514s])
+            back509 = hp.evaluate("[!document.querySelector('.share-split'), document.querySelectorAll('#share-results .share-latest').length]")
+            strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made505["link"]["id"])
+            check("…a ten-year link to lab results, printed with every history open: Latest results' column names above its first row on each page "
+                  "with its rows, on none holding only a history, no page before the last more than a quarter empty, its histories back after "
+                  "(#505: on page 1 only; #509: over a history alone)",
+                  head505 == "Test Latest Within its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]
+                  and all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for h, _, rs in pages505)
+                  and max(p[1] for p in pages505[:-1]) <= 792 / 4, [head505, back509, pages505])
+            strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made289["link"]["id"])
+            hp.goto("about:blank")
+            hp.goto(share_url)   # back to the first link, which is revoked below
+            hp.wait_for_selector("#share-visits", timeout=10000)
+            strict.set_viewport_size({"width": 375, "height": 800})
+            strict.wait_for_timeout(200)
+            check("share links: the owner's panel fits 375 px", strict.evaluate("document.documentElement.scrollWidth") <= 375, strict.evaluate("document.documentElement.scrollWidth"))
+            cl_tables, cl_bad = cell_labels(strict, "Sharing → Share links")
+            check("share links: …the list's cells labelled with their columns' names: Link, Shows, Ends, Opened (#320)",
+                  not cl_bad and any(t[1] and t[3] >= 4 for t in cl_tables), cl_bad[:6] or cl_tables)
+            strict.set_viewport_size({"width": 1400, "height": 900})
+            # #543: a link opened 1,381 times says so with its separator, as every count does (“1381 times”; the list's first
+            # link given the count in the database, and its own back after: a route on this page, which a service worker controls,
+            # didn't see the list's request)
+            from server import db as dbm543
+            strict.goto(base + "/sharing.html?profile=1#links")
+            strict.wait_for_selector("#links .share-links tbody tr[data-link]", timeout=10000)
+            id543 = int(strict.evaluate("document.querySelector('#links .share-links tbody tr[data-link]').dataset.link"))
+            db = dbm543.connect()
+            was543 = db.execute("SELECT views, last_viewed FROM share_links WHERE id=?", (id543,)).fetchone()
+            with dbm543.transaction(db):
+                db.execute("UPDATE share_links SET views=1381, last_viewed=COALESCE(last_viewed, created) WHERE id=?", (id543,))
+            strict.reload()
+            strict.wait_for_selector(f"#links .share-links tbody tr[data-link='{id543}']", timeout=10000)
+            opened543 = strict.evaluate("id => document.querySelector(`#links .share-links tbody tr[data-link='${id}'] td:nth-child(4)`).textContent", id543)
+            with dbm543.transaction(db):
+                db.execute("UPDATE share_links SET views=?, last_viewed=? WHERE id=?", (was543["views"], was543["last_viewed"], id543))
+            db.close()
+            check("share links: a link opened 1,381 times says “1,381 times” (#543: “1381 times”)", opened543.startswith("1,381 times, last "), opened543)
+            strict.goto(base + "/sharing.html?profile=1#activity")   # the same page: Activity is read afresh when it's opened
+            sl_until(strict, "[...document.querySelectorAll('#actBody .activity tbody tr')].some(r => r.textContent.includes('opened the share link “Dr. Fictional”'))")
+            row = strict.evaluate("[...document.querySelectorAll('#actBody .activity tbody tr')].find(r => r.textContent.includes('opened the share link')).textContent")
+            check("share links: the view is in the profile's activity, as the share link", "share link" in row and share_url.split("#")[1] not in row, row)
+            strict.click("#setNav a[data-group=links]")
+            strict.wait_for_selector("#links .share-links button:has-text('Revoke')", timeout=10000)
+            mine.locator(".share-links button", has_text="Revoke").first.click()
+            answer_ask(strict)
+            sl_until(strict, "document.querySelector('#links .share-links table').textContent.includes('revoked')")
+            strict.wait_for_timeout(200)
+            rv493 = strict.evaluate(IN_SIGHT)
+            check("share links: after Revoke, focus on the next link's Revoke, else New share link, in sight (#493: it fell to the page)",
+                  (rv493 or [0])[0] == "BUTTON" and rv493[3] in ("Revoke", "New share link"), rv493)
+            hp.reload()
+            sl_until(hp, "document.querySelector('#shareHead h1').textContent === \"This link doesn't work\"")
+            check("share links: a revoked link shows nothing", hp.evaluate("document.getElementById('shareBody').children.length") == 0)
+            hp.goto(base + "/share.html#not-a-real-token-at-all-0000000000000000000")
+            sl_until(hp, "document.querySelector('#shareHead h1').textContent === \"This link doesn't work\"")
+            check("share links: a made-up link says it doesn't work", True)
+            holder.close()
+            # #352, #374: a button in a row of fields is the fields' height (the default button, not .small), on every group of
+            # Sharing, Settings (with You and Install, Account and Admin before #991) and Sources, at 1400 and 320 px (with the share link's Copy, above): those
+            # #352 named must have such a row at 1400 px (the profile's page's People's Share, Rename or delete, Visit summary's Add,
+            # About this person's Clear, Dashboard's Add and a lab name's Remove), and Sources → Type records in
+            # its result row's ✕, with a typed record's form open too, whose ✕ must be 44 px on a phone (Settings → Display's
+            # "Use this device's" shows only in another time zone: checked with the time zones, below)
+            ready352 = {"people": "#memberList tbody tr", "profile": "#profileBody input", "about": "#aboutBirth", "summary": "#labIn",
+                        "dashboard": ".set-add input", "manual": "#manKind-visit"}
+            del374 = []
+            for path in ("sharing.html?profile=1", "settings.html?profile=1", "sources.html?profile=1"):
+                strict.goto(f"{base}/{path}")
+                strict.wait_for_selector(".set-nav a[data-group]", timeout=10000)
+                for g in strict.evaluate("[...document.querySelectorAll('.set-nav a[data-group]')].filter(a => a.checkVisibility()).map(a => a.dataset.group)"):
+                    strict.click(f".set-nav a[data-group={g}]")
+                    if g in ready352:
+                        strict.wait_for_selector(ready352[g], state="attached", timeout=10000)
+                    strict.wait_for_timeout(300)
                     if path.startswith("sources") and g == "manual":
-                        del374 += [[w] + d for d in strict.evaluate("""() => [...document.querySelectorAll('.imp :is(.man-row, .man-item) > .del')].filter(b => b.checkVisibility())
+                        strict.evaluate("() => { document.getElementById('manKind-visit').click(); document.getElementById('manKind-labs').click(); }")
+                        strict.wait_for_selector("#manItems .man-item .del", timeout=5000)   # a visit, and lab results back (put away by the visit)
+                    for w in (1400, 320):
+                        strict.set_viewport_size({"width": w, "height": 900 if w > 400 else 640})
+                        strict.wait_for_timeout(200)
+                        rows352[f"{path.split('.')[0]}#{g} {w}"] = strict.evaluate(FIELD_ROWS_JS)
+                        if path.startswith("sources") and g == "manual":
+                            del374 += [[w] + d for d in strict.evaluate("""() => [...document.querySelectorAll('.imp :is(.man-row, .man-item) > .del')].filter(b => b.checkVisibility())
                             .map(b => [b.parentElement.classList[0], b.className, Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height)])""")]
-                strict.set_viewport_size({"width": 1400, "height": 900})
-            if path.startswith("sources"):
-                strict.evaluate("() => { for (const b of document.querySelectorAll('#manItems .man-item .del')) b.click(); }")   # the typed record's form, gone
-        need352 = ["sharing#people", "sharing#profile", "sharing#about", "sharing#summary", "sharing#dashboard", "sources#manual"]   # (#1166: Settings' This person on the profile's page)
-        bad352 = [f"{k}: {b}" for k, v in rows352.items() for b in v["bad"]] + [f"{k} 1400: no field and button in a row" for k in need352 if not rows352.get(f"{k} 1400", {}).get("n")]
-        bad352 += [f"{w} px: {k}'s {c} {bw}×{bh}" for w, k, c, bw, bh in del374 if c != "del btn quiet" or w < 400 and (bw < 44 or bh < 44)]
-        check("a button beside a field is the field's height, on every group of Sharing, Settings and Sources "
-              "and Share links, at 1400 and 320 px; Sources → Type records in's ✕ is the quiet button, 44 px on a phone (#352, #374)",
-              not bad352 and rows352["Share links 1400"]["n"] and len(rows352) > 30 and {x[1] for x in del374} == {"man-row", "man-item"},
-              bad352[:8] or [del374, {k: v for k, v in rows352.items() if v["n"]}])
-        strict.goto(base + "/settings.html?profile=1#security")
-        strict.wait_for_selector("#userMenuBtn", state="visible")
-        strict.wait_for_timeout(500)
-        menu_click(strict, "#logout")
-        strict.wait_for_url("**/login.html", timeout=10000)
-        check("under the CSP: no violations", not csp_problems, "; ".join(csp_problems)[:500])
-        strict.evaluate("localStorage.clear()")
-        strict.close()
+                    strict.set_viewport_size({"width": 1400, "height": 900})
+                if path.startswith("sources"):
+                    strict.evaluate("() => { for (const b of document.querySelectorAll('#manItems .man-item .del')) b.click(); }")   # the typed record's form, gone
+            need352 = ["sharing#people", "sharing#profile", "sharing#about", "sharing#summary", "sharing#dashboard", "sources#manual"]   # (#1166: Settings' This person on the profile's page)
+            bad352 = [f"{k}: {b}" for k, v in rows352.items() for b in v["bad"]] + [f"{k} 1400: no field and button in a row" for k in need352 if not rows352.get(f"{k} 1400", {}).get("n")]
+            bad352 += [f"{w} px: {k}'s {c} {bw}×{bh}" for w, k, c, bw, bh in del374 if c != "del btn quiet" or w < 400 and (bw < 44 or bh < 44)]
+            check("a button beside a field is the field's height, on every group of Sharing, Settings and Sources "
+                  "and Share links, at 1400 and 320 px; Sources → Type records in's ✕ is the quiet button, 44 px on a phone (#352, #374)",
+                  not bad352 and rows352["Share links 1400"]["n"] and len(rows352) > 30 and {x[1] for x in del374} == {"man-row", "man-item"},
+                  bad352[:8] or [del374, {k: v for k, v in rows352.items() if v["n"]}])
+            strict.goto(base + "/settings.html?profile=1#security")
+            strict.wait_for_selector("#userMenuBtn", state="visible")
+            strict.wait_for_timeout(500)
+            menu_click(strict, "#logout")
+            strict.wait_for_url("**/login.html", timeout=10000)
+            check("under the CSP: no violations", not csp_problems, "; ".join(csp_problems)[:500])
+            strict.evaluate("localStorage.clear()")
+            strict.close()
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
         # the checks below drive the page with Playwright's waits, which evaluate script the CSP would refuse
         page = browser.new_page(viewport={"width": 1400, "height": 900}, bypass_csp=True)
         page.add_init_script(NAN_HOOK)
