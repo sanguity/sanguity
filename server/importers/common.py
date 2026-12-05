@@ -452,9 +452,18 @@ _COUNTS = ((re.compile(r"(?:x?10(?:[*^e]|\*\*)?3|x?10³|tho(?:u(?:s(?:and)?)?)?)
            (re.compile(r"/(?:c(?:u\.?)?mm|mm(?:\^?3|³))$"), "/ul"),
            (re.compile(r"^mm\[hg\]$"), "mmhg"))
 
+# _COUNTS as it was before per cubic millimetre joined it, for unit_split and resolve_name only. An importer keeps a
+# test's results in two units apart with them, and a series it splits is kept under its own key ("loinc:704-7|<unit>")
+# or name ("<test> (<lab>)"): with the wider rule, a file imported before would give one series under another key on
+# a re-upload, and its results would be added again. Never widen it (a change needs a schema step re-keying series).
+_COUNTS_SPLIT = ((re.compile(r"(?:x?10(?:[*^e]|\*\*)?3|x?10³|thou)/"), "k/"),
+                 (re.compile(r"(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil)/"), "m/"), (re.compile(r"^mm\[hg\]$"), "mmhg"))
+_CMM_SPLIT = (("tho/cmm", "k/ul"), ("thou/cmm", "k/ul"), ("k/cmm", "k/ul"), ("mil/cmm", "m/ul"), ("m/cmm", "m/ul"))
 
-def _counts(u):
-    for rx, to in _COUNTS:
+
+def _counts(u, rules=_COUNTS):
+    u = (u or "").strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u")
+    for rx, to in rules:
         u = rx.sub(to, u)
     return u
 
@@ -473,23 +482,24 @@ def unit_ident(u):
     return u
 
 
-def unit_norm(u):
-    """A unit reduced to a comparable form: "x10E3/uL", "10*3/uL" and "10³/µL" all become "k/ul". For comparing only;
-    a hash that's kept uses unit_ident."""
-    u = _counts((u or "").strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u"))
+def _norm(u, rules):
+    u = _counts(u, rules)
     for a, c in _NORM:
         u = u.replace(a, c)
     return u
 
 
+def unit_norm(u):
+    """A unit reduced to a comparable form: "x10E3/uL", "10*3/uL" and "10³/µL" all become "k/ul". For comparing only;
+    a hash that's kept uses unit_ident."""
+    return _norm(u, _COUNTS)
+
+
 MONOVALENT = {"Sodium, Blood", "Potassium, Blood", "Chloride, Blood", "Anion Gap", "CO2"}   # mEq/L == mmol/L
 
 
-def unit_for(canon, u):
-    """unit_norm plus spellings that mean the same for this series (seconds, mEq/L for monovalent ions). Cells per cmm
-    are per µL in unit_norm itself, so Labs (unit_key) charts together what this calls one unit."""
-    u = unit_norm(u)
-    for a, c in (("seconds", "sec"), ("secs", "sec")):
+def _for(canon, u, also=()):
+    for a, c in also + (("seconds", "sec"), ("secs", "sec")):
         u = u.replace(a, c)
     if canon in MONOVALENT:
         u = u.replace("meq/l", "mmol/l")
@@ -498,13 +508,38 @@ def unit_for(canon, u):
     return u
 
 
-def unit_key(u):
-    """A looser comparable form than unit_norm, for deciding whether two sources' series can share a chart."""
-    u = _counts((u or "").strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u"))
-    for a, b in (("x10e3/ul", "k/ul"), ("10*3/ul", "k/ul"), ("thou/ul", "k/ul"), ("x10e6/ul", "m/ul"), ("10*6/ul", "m/ul"),
-                 ("mil/ul", "m/ul"), ("iu/l", "u/l"), ("ml/min/1.73m2", "ml/min"), ("ml/min/1.73m^2", "ml/min"), ("ratio", "")):
+def unit_for(canon, u):
+    """unit_norm plus spellings that mean the same for this series (seconds, mEq/L for monovalent ions). Cells per cmm
+    are per µL in unit_norm itself, so Labs (unit_key) charts together what this calls one unit."""
+    return _for(canon, unit_norm(u))
+
+
+_KEY = (("x10e3/ul", "k/ul"), ("10*3/ul", "k/ul"), ("thou/ul", "k/ul"), ("x10e6/ul", "m/ul"), ("10*6/ul", "m/ul"),
+        ("mil/ul", "m/ul"), ("iu/l", "u/l"), ("ml/min/1.73m2", "ml/min"), ("ml/min/1.73m^2", "ml/min"), ("ratio", ""))
+
+
+def _key(u, rules):
+    u = _counts(u, rules)
+    for a, b in _KEY:
         u = u.replace(a, b)
     return u
+
+
+def unit_key(u):
+    """A looser comparable form than unit_norm, for deciding whether two sources' series can share a chart (Labs)."""
+    return _key(u, _COUNTS)
+
+
+def unit_split(u):
+    """unit_key as it was before per cubic millimetre joined _COUNTS: whether an importer keeps a test's results in two
+    units apart. Frozen (see _COUNTS_SPLIT), so a re-upload gives the series and keys it gave before; Labs then
+    charts the two together by unit_key."""
+    return _key(u, _COUNTS_SPLIT)
+
+
+def _split_for(canon, u):
+    """unit_for as it was before per cubic millimetre joined _COUNTS, for resolve_name's "<test> (<lab>)": frozen."""
+    return _for(canon, _norm(u, _COUNTS_SPLIT), _CMM_SPLIT)
 
 
 def resolve_name(name, unit, org, labs):
@@ -514,7 +549,7 @@ def resolve_name(name, unit, org, labs):
     canon = lab_alias().get(name.lower()) or lower.get(name.lower())
     if not canon:
         return name
-    if canon in labs and labs[canon]["unit"] and unit and unit_for(canon, labs[canon]["unit"]) != unit_for(canon, unit):
+    if canon in labs and labs[canon]["unit"] and unit and _split_for(canon, labs[canon]["unit"]) != _split_for(canon, unit):
         return f"{canon} ({org})"
     return canon
 

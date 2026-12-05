@@ -56,7 +56,7 @@ from datetime import datetime, timezone
 
 from . import common
 from .common import (JSON_MEMORY, canonical_lab, comparator, json_cost, json_too_large, range_edge, range_text, report_flag,
-                     unit_key)
+                     unit_split)
 
 NAME = "fhir"
 LABEL = "FHIR records (Apple Health, Blue Button, patient portals)"
@@ -827,7 +827,7 @@ def parse(files):
             base = canonical_lab(name, loinc) or name   # the series: lab-aliases.json's name when it knows the test
         key = base
         s = labs.get(key)
-        if s and s["unit"] and s_unit and unit_key(s["unit"]) != unit_key(s_unit):   # same name, other unit: keep apart
+        if s and s["unit"] and s_unit and unit_split(s["unit"]) != unit_split(s_unit):   # same name, other unit: keep apart (frozen: keys)
             key = f"{base} ({s_unit})"
             s = labs.get(key)
         if s is None:

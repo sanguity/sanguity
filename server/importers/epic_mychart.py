@@ -44,7 +44,7 @@ import zipfile
 from . import ccda
 from .common import text_results
 from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, inferred_stays, iso, lab_alias, lab_day_sub, lab_day_title,
-                     lab_defs, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_key)
+                     lab_defs, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
 
 NAME = "epic-mychart"
 LABEL = "Epic MyChart export"
@@ -460,7 +460,7 @@ def _vitals(out, doc, tag):
             continue
         name = canonical_lab(v["name"], v["loinc"]) or v["name"]
         s = out.labs.get(name)
-        if s is not None and s["unit"] and unit_key(s["unit"]) != unit_key(v["unit"]):
+        if s is not None and s["unit"] and unit_split(s["unit"]) != unit_split(v["unit"]):
             name = f"{name} ({v['unit']})"        # a result of the same name in other units: never one axis
             s = out.labs.get(name)
         if s is None:
@@ -520,7 +520,7 @@ def _fold_external(out):
                                                    if n.endswith(" (External)") and n not in ext_alias()]:
         if ext in out.labs and canon in out.labs:
             a, b = out.labs[ext], out.labs[canon]
-            if not a["unit"] or not b["unit"] or unit_key(a["unit"]) == unit_key(b["unit"]):
+            if not a["unit"] or not b["unit"] or unit_split(a["unit"]) == unit_split(b["unit"]):
                 b["pts"] += [p[:6] + ["EXT"] + p[7:] for p in a["pts"]]
                 b["txt"] += a["txt"]
                 out.panel_votes[canon].update(out.panel_votes[ext])

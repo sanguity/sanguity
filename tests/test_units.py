@@ -197,6 +197,35 @@ class OneUnitTwoSpellings(unittest.TestCase):
         self.assertEqual([s["uk"] for s in data["labs"]], ["k/ul", "k/ul", "mg/dl"])
 
 
+class SplitKeysKept(unittest.TestCase):
+    """An importer that keeps one test in two units apart keys each series by its unit, and that key is how a re-upload
+    finds what it already added. Per cubic millimetre joining per µL must not change what an importer splits, or a
+    file imported before would come back as one series under a new key, its results added a second time."""
+
+    def test_a_split_by_an_importer_stays_split(self):
+        from server.importers import common, fhir
+
+        def obs(i, day, unit):
+            return {"resource": {"resourceType": "Observation", "id": f"o{i}", "status": "final",
+                                 "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+                                 "code": {"coding": [{"system": "http://loinc.org", "code": "704-7"}], "text": "Basophils Absolute"},
+                                 "effectiveDateTime": f"{day}T08:00:00Z", "valueQuantity": {"value": 0.05, "unit": unit}}}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "b.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection",
+                           "entry": [obs(1, "2026-03-04", "10*3/uL"), obs(2, "2026-06-09", "10*3/mm3")]}, f)
+            labs = units.annotate(fhir.parse({"b.json": path})["data"])["labs"]
+        ba = [s for s in labs if s.get("loinc") == "704-7"]
+        self.assertEqual(sorted(s["key"] for s in ba), ["loinc:704-7|10*3/mm3", "loinc:704-7|10*3/uL"])   # as before
+        self.assertEqual({s["uk"] for s in ba}, {"k/ul"})   # and Labs charts them together
+        for u, was in (("10*3/mm3", "k/mm3"), ("K/cumm", "k/cumm"), ("tho/cmm", "tho/cmm"), ("thou/uL", "k/ul"), ("X10E3/uL", "k/ul")):
+            self.assertEqual(common.unit_split(u), was)   # frozen: never widened
+        labs = {"Basophils Absolute": {"unit": "X10E3/uL"}}
+        self.assertEqual(common.resolve_name("Basophils Absolute", "K/cumm", "Lab B", labs), "Basophils Absolute (Lab B)")
+        self.assertEqual(common.resolve_name("Basophils Absolute", "tho/cmm", "Lab B", labs), "Basophils Absolute")
+
+
 class UnitSaid(unittest.TestCase):
     def test_a_unit_as_people_write_it(self):   # #1103
         self.assertEqual({u: units.said(u) for u in UNIT_CASES}, UNIT_SAID)
@@ -288,7 +317,7 @@ class Served(unittest.TestCase):
         self.assertTrue(lab_names._units_agree({"name": "Basophils Absolute", "units": ["X10E3/uL"]},
                                                {"name": "Basophils Absolute", "units": ["tho/cmm"]}))
         if not (__import__("shutil").which("node") or os.environ.get("CI")):
-            self.skipTest("needs node")
+            self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
         joined = page_js(f"joinSeries({json.dumps(ba)}).map(s => [s.name, s.pts.length])", also=("same.js",))
         self.assertEqual(joined, [["Basophils Absolute", 2]])
 

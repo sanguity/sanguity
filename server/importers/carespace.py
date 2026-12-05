@@ -28,7 +28,7 @@ import collections, hashlib, json, posixpath, re
 from . import ccda
 from .common import text_results
 from .common import (JSON_MEMORY, NUMBER, canonical_lab, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
-                     json_cost, json_too_large, report_flag, unit_key, value_number, ymd)
+                     json_cost, json_too_large, report_flag, unit_split, value_number, ymd)
 
 NAME = "carespace"
 LABEL = "CareSpace / OncoEMR portal export"
@@ -228,7 +228,7 @@ def parse(files, org=None, tag=None):
         if x is None and not raw:
             continue
         name = canon
-        if name in labs and unit_key(labs[name]["unit"]) != unit_key(unit) and (x is not None or unit and labs[name]["unit"]):
+        if name in labs and unit_split(labs[name]["unit"]) != unit_split(unit) and (x is not None or unit and labs[name]["unit"]):
             name = f"{canon} ({org})"
         s = labs.setdefault(name, {"unit": unit, "pts": [], "txt": [], "base": canon})
         if x is not None:
