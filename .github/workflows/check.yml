@@ -404,7 +404,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # each part about 8-12 minutes on a pull request; every width (BROWSER_CHECK_FULL), nightly, longer
+    # each part about 8-12 minutes on a pull request; every width (BROWSER_CHECK_FULL: nightly, on demand, a release) longer
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -850,33 +851,3 @@ jobs:
           docker compose down -v
           rm -f .env
           (cd "$RUNNER_TEMP/previous" 2>/dev/null && docker compose down -v) || true
-
-  # The nightly run (schedule) failed: one open issue, "Nightly check failed", names each job that failed with a link
-  # to its log; a later failing night comments on it rather than opening another. The morning task in the owner's
-  # environment reads it, reproduces each failure and opens a pull request with the fix (it never merges). Closing
-  # the issue is that pull request's job.
-  nightly-failed:
-    needs: [changes, changelog, tests, browser, check, docker, templates, release-image, upgrade]
-    if: always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      issues: write
-    steps:
-      - name: Open or update the "Nightly check failed" issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          failed=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- \(.name): \(.conclusion), [log](\(.html_url))"')
-          body=$(printf 'The nightly check of main at %s on %s failed:\n\n%s\n\nThe run: %s\n' "${GITHUB_SHA::10}" "$(date -u +%F)" "$failed" "$RUN_URL")
-          n=$(gh issue list --state open --search 'in:title "Nightly check failed"' --json number,title \
-            --jq '[.[] | select(.title == "Nightly check failed")][0].number // empty')
-          if [ -n "$n" ]; then
-            gh issue comment "$n" --body "$body"
-          else
-            gh issue create --title "Nightly check failed" --label bug --body "$body"
-          fi

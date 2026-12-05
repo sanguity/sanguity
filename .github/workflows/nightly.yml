@@ -1,0 +1,46 @@
+name: nightly
+
+# When the nightly run of check.yml (its schedule: every width of the browser check, on main) fails, one open issue,
+# "Nightly check failed", names each job that failed with a link to its log; a later failing night comments on it
+# rather than opening another. The morning task in the owner's environment reads it, reproduces each failure and
+# opens a pull request with the fix (it never merges); closing the issue is that pull request's job.
+# Its own workflow, not a job in check.yml: release.yml calls check.yml with read-only permissions, and a called
+# workflow may not ask for more (issues: write), even in a job that wouldn't run.
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  issue:
+    if: github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open or update the "Nightly check failed" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          failed=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- \(.name): \(.conclusion), [log](\(.html_url))"')
+          [ -n "$failed" ] || failed="- (no job failed: the run ended $CONCLUSION)"
+          body=$(printf 'The nightly check of main at %s on %s failed:\n\n%s\n\nThe run: %s\n' "${RUN_SHA::10}" "$(date -u +%F)" "$failed" "$RUN_URL")
+          n=$(gh issue list --state open --search 'in:title "Nightly check failed"' --json number,title \
+            --jq '[.[] | select(.title == "Nightly check failed")][0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body "$body"
+          else
+            gh issue create --title "Nightly check failed" --label bug --body "$body"
+          fi

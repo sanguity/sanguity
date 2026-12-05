@@ -187,10 +187,13 @@ class TestShards(unittest.TestCase):
         named = [int(m.group(1)) for st in steps for m in [re.search(r"\n        if: matrix\.shard == (\d+)\n", st + "\n")] if m]
         self.assertGreater(len(named), 60, "the steps were read")
         self.assertLessEqual(set(named), shards, "a step names a shard the matrix hasn't: it would never run")
+        odd = [ln.strip() for ln in job.split("\n") if "matrix.shard" in ln and not re.fullmatch(r"        if: matrix\.shard == \d+", ln)
+               and not ln.strip().startswith("#")]
+        self.assertEqual(odd, [], "a shard written any other way than `if: matrix.shard == N` isn't read here")
         tests_in = {n: 0 for n in shards}
         for st in steps:
             m = re.search(r"\n        if: matrix\.shard == (\d+)\n", st + "\n")
-            if re.search(r"\n        run: python (tests/test_\w+\.py|-m unittest)", st):
+            if re.search(r"\bpython3?\b[^\n]*(tests/\w+\.py|-m unittest)", st):   # any way of running a test file
                 self.assertTrue(m, "a test step marked with its shard (else it runs in every one): " + st.split("\n")[0])
                 tests_in[int(m.group(1))] += 1
         self.assertTrue(all(tests_in.values()), tests_in)
