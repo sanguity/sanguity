@@ -78,7 +78,8 @@ def _denials(adjudications):
 
 
 def _date(x):
-    return (x or "")[:10] if isinstance(x, str) else ""
+    """A claim's day, "" for none or one that isn't on the calendar (iso, #1360: never another day in its place)."""
+    return x[:10] if isinstance(x, str) and x[:10] and iso(x[:10]) else ""
 
 
 def _name(s):

@@ -30071,7 +30071,7 @@ def main():
             kpid887 = prof_r.create_profile(db, "One ticked (fictional)", owner_id=owner)
             db.close()
             t887, bad887 = M752.day(9), []
-            rows887 = [("ALT", "U/L", t887, "45", "10-40"), ("C-Reactive Protein", "mg/L", t887, "5", "<=5"), ("Potassium", "mmol/L", t887, "5.1", "3.5-5.0"),
+            rows887 = [("ALT", "U/L", t887, "45", "10-40"), ("CRP", "mg/L", t887, "5", "<=5"), ("Potassium", "mmol/L", t887, "5.1", "3.5-5.0"),
                        ("Sodium", "mmol/L", t887, "140", "135-145")]
             for k887 in (0, 1):
                 page.goto(base + f"/import.html?profile={kpid887}")
@@ -30351,6 +30351,39 @@ def main():
                   [[b for b in bad993m if "change of" in b][:8], [r for r in two993["latest"] if r[0] == "Potassium"]])
             db = dbm.connect()
             prof_r.delete_profile(db, apid)
+            db.close()
+            # ---- #1356: a result dated after today (a year typed wrong) is never the latest draw: the Overview's headline
+            # and Key labs' "Latest draw" say the draw before it, its LDL above its range, not the future one's in range
+            past1356 = js("() => { const d = zdate(dayTs(zToday()) - 30 * DAY); return d.iso(); }")
+            ahead1356 = js("() => { const d = zdate(dayTs(zToday()) + 400 * DAY); return d.iso(); }")
+            older1356 = js("() => { const d = zdate(dayTs(zToday()) - 90 * DAY); return d.iso(); }")   # with oldest1356: three up to today, so
+            oldest1356 = js("() => { const d = zdate(dayTs(zToday()) - 150 * DAY); return d.iso(); }")   # the featured trend draws it
+            db = dbm.connect()
+            fpid = prof_r.create_profile(db, "Ahead (fictional)", owner_id=owner)
+            with dbm.transaction(db):
+                rec_r.store(db, fpid, {"built": "2026-11-15", "source": "fictional",
+                                       "events": [{"id": i + 1, "t": f"{d_}T12:00:00", "k": "lab", "title": "1 lab result"} for i, d_ in enumerate((oldest1356, older1356, past1356, ahead1356))],
+                                       "details": {}, "costs": [], "upcoming": [],
+                                       "labs": [{"name": "LDL Cholesterol", "unit": "mg/dL", "panel": "Lipids", "n": 4, "txt": [],
+                                                 "pts": [[f"{oldest1356}T12:00:00", 118.5, None, 100, "H", "118.5"], [f"{older1356}T12:00:00", 121.5, None, 100, "H", "121.5"], [f"{past1356}T12:00:00", 130.5, None, 100, "H", "130.5"],
+                                                         [f"{ahead1356}T12:00:00", 99, None, 100, "", "99"]]}]},
+                            "upload", fmt="csv")
+            db.close()
+            page.goto(base + f"/?profile={fpid}")
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {fpid}", timeout=20000)
+            settle(400)
+            got1356 = js("() => [document.getElementById('tabHead').textContent, ovLastDraw() && isoDay(ovLastDraw()), document.getElementById('ovKeyLabs')?.textContent || '']")
+            day1356 = js("d => fmtD(dayTs(d)).replace(/, \\d{4}$/, '')", past1356)
+            check("#1356: a lab result dated after today is never the latest draw: the Overview's headline says the draw before it (its result "
+                  "outside its range), and Key labs' Latest draw is that draw's day",
+                  got1356[0] == "1 of 1 results from the " + day1356.replace(" ", "\u00a0") + " draw is outside its reference range"
+                  and got1356[1] == past1356 and f"Latest draw {day1356}" in got1356[2], [got1356, past1356, day1356])
+            # …nor Key labs' tile value nor the featured trend's end ("within its reference range since" the future one)
+            feat1356 = js("() => [document.querySelector('#ovKeyLabs [data-lab=\"LDL Cholesterol\"] .val')?.textContent || '', document.getElementById('ovFeatured')?.textContent || '']")
+            check("#1356: …nor is it Key labs' LDL tile value or the featured trend's latest: they say 130.5, above its range",
+                  "130.5" in feat1356[0] and "99" not in feat1356[0] and feat1356[1] != "" and "within its reference range" not in feat1356[1], feat1356)
+            db = dbm.connect()
+            prof_r.delete_profile(db, fpid)
             db.close()
         except Skip:   # #1029: a part this run leaves out
             pass
@@ -31092,7 +31125,7 @@ def main():
                 if rows780 != want780:
                     bad780.append(f"Labs' {n780} table: {rows780} not {want780}")
             js("labs => { for (const n of labs) state.tables.delete(n); }", list(M752.PRINTED))
-            for n780, (out780, range780) in {"C-Reactive Protein": ("▲ 4 above", "< 5 and ≤ 5 mg/L"), "eGFR": ("▼ 4 below", "> 60 and ≥ 60 mL/min/1.73m²")}.items():   # (#1103: the unit as people write it)
+            for n780, (out780, range780) in {"Serum Amyloid A": ("▲ 4 above", "< 5 and ≤ 5 mg/L"), "eGFR": ("▼ 4 below", "> 60 and ≥ 60 mL/min/1.73m²")}.items():   # (#1103: the unit as people write it)
                 js("n => openLab(SERIES.find(s => s.name === n))", n780)   # its panel: counted by the same flags, each range said so
                 settle(300)
                 panel780 = js("Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].map(d => [d.dataset.k, d.textContent]))")
@@ -31357,6 +31390,17 @@ def main():
                   "as a value and in a range, in each mode (a CareSpace export's, a spreadsheet's with commas in thousands, one's with decimal commas), "
                   "with SI and conventional units chosen, is in the other unit by the number its import read, and stays as printed where "
                   "its import kept it as text or left the range unread (“0,500” was converted as 0.5 there)", not bad886, bad886[:12])
+            # ---- #892: with SI chosen, a point whose number its import read from "1,250" (commas in thousands, which the
+            # page leaves unread) is converted from that number, its bound kept, and its "Reported …" keeps its unit: it was
+            # "Reported 1,250, ref 70–99", said as text of its own
+            got892 = js("""() => { const was = CFG.units, mk = v => Object.assign(['2026-01-01T08:00:00', 1250, 70, 99, 'H', v], {ts: 1});
+              const s = {name: 'Glucose 892', unit: 'mg/dL', conv: {si: ['mmol/L', 0.0555, 0]}, pts: [mk('1,250'), mk('<1,250'), mk('Positive')]};
+              CFG.units = {...(was || {}), lab: 'si'};
+              try { applyUnits([s]); } finally { CFG.units = was; }
+              return s.pts.map(p => [p[5], ucOrig(s, p)]); }""")
+            check("#892: with SI chosen, a result its import read from “1,250” is converted from that number, its bound kept, and its "
+                  "“Reported …” keeps its unit (it was “1,250, ref 70–99”); text stays text",
+                  got892 == [["69.4", "1,250 mg/dL, ref 70–99"], ["<69.4", "<1,250 mg/dL, ref 70–99"], ["69.4", "Positive, ref 70–99"]], got892)
             # ---- #839: a flag stored as its report printed it (an older import's "N", ">", "HH", "Normal") is read as a new
             # import of it would, by the one rule for a printed flag, on the page as on the server (ranges.js readFlag,
             # server/ranges.py read_flag: common.report_flag): the page read every one but H and L as ◆ Flagged, the summary

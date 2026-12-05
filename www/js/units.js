@@ -76,12 +76,14 @@ function applyUnits(list) {
       // value as ranges.js valueRead reads one ("4,5", "=<5" and "> OR = 60" are, #874: they were said as their number)
       // its report's range said as Labs says one (ranges.js rangeWords, #782), not one from settings, which isn't the report's;
       // r, its report's low and high as its import read them (#886: its drawer row's, applyUnitsToRows), not another copy's
-      p.orig = {v: p.said || shown, ref: p.rs === "settings" ? null : rangeWords(p), own: !!p.said || has && !read,
+      // own: what was reported says its own unit, or isn't the number its import read ("1,250" is, #892: ranges.js numberShaped)
+      p.orig = {v: p.said || shown, ref: p.rs === "settings" ? null : rangeWords(p), own: !!p.said || has && !read && !(typeof p[1] === "number" && numberShaped(shown)),
         r: p.rs === "settings" || s.rangeFrom?.[j] != null || p[2] == null && p[3] == null ? null : [p[2], p[3]]};
       if (typeof p[1] === "number") p[1] = p[1] * uc.a + uc.b;
       for (const i of [2, 3]) { const n = ucNum(p[i]); if (n != null) p[i] = +ucFmt(n * uc.a + uc.b, ucSig(p[i])); }
       // its number as imported, converted, with its bound as printed ("=<0.500")
-      if (has) p[5] = typeof p[1] === "number" ? (read ? read.b : "") + ucFmt(p[1], read ? read.sig : ucSig(shown)) : read ? ucText(uc, shown) : shown;
+      // (one the page leaves unread, "<1,250", its bound as printed too: #892)
+      if (has) p[5] = typeof p[1] === "number" ? (read ? read.b : (RANGE_BOUND.exec(shown)?.[0] ?? "").trimStart()) + ucFmt(p[1], read ? read.sig : ucSig(shown)) : read ? ucText(uc, shown) : shown;
       for (const k of ["lo", "hi"]) if (typeof p[k] === "number") p[k] = p[k] * uc.a + uc.b;
     }
   }

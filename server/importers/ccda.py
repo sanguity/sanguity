@@ -253,7 +253,7 @@ def cda_time(v):
         return None
     y, mo, d, hh, mi, ss, tz = m.groups()
     s = f"{y}-{mo or '01'}-{d or '01'}T{hh or '12'}:{mi or '00'}:{ss or '00'}"
-    return s + (f"{tz[:3]}:{tz[3:]}" if tz and hh else "")
+    return common.real(s + (f"{tz[:3]}:{tz[3:]}" if tz and hh else ""))   # None for 20260230: not another day (#1360)
 
 
 def _when(el, which="low"):
@@ -820,6 +820,7 @@ def _visits(doc, out):
             _visit(doc, out, enc)
 
 
+@common.says_impossible_dates
 def parse(files):
     """Turn the C-CDA documents in an upload into data.json-shaped records: {"data": {...}, "warnings": [...]}."""
     picked = [(rel, path) for rel, path in sorted(files.items()) if _score(_head(path)) > 0]

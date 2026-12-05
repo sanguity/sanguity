@@ -361,7 +361,11 @@ class _Warnings:
     KEPT = {"value": lambda n: f"{n} value{'s' if n != 1 else ''} couldn't be read as a number, so "
                                f"{'they were' if n != 1 else 'it was'} kept as text, not charted",
             "range": lambda n: f"{n} range{'s' if n != 1 else ''} couldn't be read, so {'they aren' if n != 1 else 'it isn'}'t "
-                               f"used for the flag"}
+                               f"used for the flag",
+            # a value that isn't a number at all ("Negative", or a typo such as "abc"), as Type them in's note says it
+            # (routes_manual.read, #1356: the review counted "abc" as a result and said nothing)
+            "text": lambda n: f"{n} value{'s' if n != 1 else ''} {'aren' if n != 1 else 'isn'}'t a number, so "
+                              f"{'they were' if n != 1 else 'it was'} kept as a text result, not charted"}
 
     def __init__(self):
         self.plain, self.kinds, self.unread = [], collections.OrderedDict(), collections.OrderedDict()
@@ -486,6 +490,8 @@ def parse(files, mapping=None):
                 continue
             for part, said in r["unread"]:   # kept, and said (#859)
                 warn.kept(part, f"{where} ({said!r})")
+            if r["x"] is None and not any(part == "value" for part, _ in r["unread"]):   # (#1356)
+                warn.kept("text", f"{where} ({r['reported']!r})")
             results.append({**r, "file": rel})
     results, dupes = dedupe(results)
     if dupes:

@@ -279,20 +279,22 @@ def _ver(r):
 # ------------------------------------------------------------------ small FHIR helpers
 
 def iso(s):
-    """FHIR date/dateTime/instant -> the ISO form data.json uses (date only -> noon, Z -> +00:00)."""
+    """FHIR date/dateTime/instant -> the ISO form data.json uses (date only -> noon, Z -> +00:00). None for a date that
+    isn't on the calendar ("2026-02-30", "2026-13"), noted for the parse's warning (common.real, #1360), never another
+    day in its place."""
     if not s or not isinstance(s, str):
         return None
     s = s.strip()
     if re.fullmatch(r"\d{4}", s):
         return s + "-07-01T12:00:00"
     if re.fullmatch(r"\d{4}-\d{2}", s):
-        return s + "-15T12:00:00"
+        return common.real(s + "-15T12:00:00")
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-        return s + "T12:00:00"
+        return common.real(s + "T12:00:00")
     if not re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", s):
         return None
     s = s.replace("Z", "+00:00")
-    return re.sub(r"T(\d{2}:\d{2})(?=[+-]|$)", r"T\1:00", s)
+    return common.real(re.sub(r"T(\d{2}:\d{2})(?=[+-]|$)", r"T\1:00", s))
 
 
 def text_of(cc):
@@ -467,9 +469,12 @@ class Builder:
         return self.eid
 
 
-def _obs_time(o):
-    return iso(o.get("effectiveDateTime") or (o.get("effectivePeriod") or {}).get("start") or o.get("effectiveInstant")
-               or o.get("issued"))
+def _obs_time(o, default=None):
+    """An Observation's time; default (a report's) when it gives none; None for a date it gives that isn't on the
+    calendar or the clock (#1360), never the default in its place."""
+    raw = (o.get("effectiveDateTime") or (o.get("effectivePeriod") or {}).get("start") or o.get("effectiveInstant")
+           or o.get("issued"))
+    return iso(raw) if raw else default
 
 
 def _category(r):
@@ -752,6 +757,7 @@ class Home:
         return out
 
 
+@common.says_impossible_dates
 def parse(files):
     warnings = []
     resources = _load(files, warnings)
@@ -843,10 +849,13 @@ def parse(files):
             s["txt"].append([t, rep])
         return [name, rep, unit, rtxt, flag], bool(flag)
 
-    def obs_rows(o, panel, src):
-        """Detail rows for an Observation (one per component for panels such as blood pressure)."""
-        t = _obs_time(o)
+    def obs_rows(o, panel, src, default=None):
+        """Detail rows for an Observation (one per component for panels such as blood pressure); none for one whose
+        date isn't on the calendar (#1360: left out, the parse says so), one with no date takes the report's (default)."""
+        t = _obs_time(o, default)
         rows, abn = [], 0
+        if not t:
+            return rows, abn
         comps = o.get("component") or []
         if comps and not any(k.startswith("value") for k in o):
             for c in comps:
@@ -861,15 +870,16 @@ def parse(files):
         return rows, abn
 
     def add_labitem(key, t, order, members, report, prov, status, lab, specimen, panel=None):
+        """The result event of a report's members; False when none of them is left (each one's date impossible)."""
         rows, keys, abn = [], [], 0
         for o in members:
             src = lab or SOURCE
-            rr, a = obs_rows(o, order if panel is None else panel, src)
+            rr, a = obs_rows(o, order if panel is None else panel, src, t)
             rows += rr
             keys += [rkey(o)] * len(rr)   # (#885) the Observation each row is: a day's key isn't one source's record
             abn += a
         if not rows:
-            return
+            return False
         det = {"type": "result", "order": order, "name": order, "collected": t[:16].replace("T", " "),
                "resulted": t[:10], "provider": prov, "status": status, "specimen": specimen, "lab": lab, "dx": [],
                "rows": rows, "keys": keys, "report": report, "comments": []}
@@ -882,6 +892,7 @@ def parse(files):
         m["abn"] += abn
         m["n"] += len(rows)
         m["orders"].add(order)
+        return True
 
     def document(key, t, title, att, owner, rel, org, kind="document"):
         nonlocal inline, remote, missing
@@ -924,12 +935,18 @@ def parse(files):
             if o and o.get("resourceType") == "Observation":
                 members.append(o)
                 used_obs.add(id(o))
-        t = t or next((_obs_time(o) for o in members if _obs_time(o)), None)
-        if not t:
-            continue
+        if not t:   # its first member's date on the calendar; an impossible one is said once, where its member is read
+            with common.dates_unnoted():
+                t = next((x for x in map(_obs_time, members) if x), None)
+            if not t:
+                for o in members:
+                    _obs_time(o)   # (said: what only they dated is left out)
+                continue
         report = [["impression", r["conclusion"], 0]] if r.get("conclusion") else []
-        if members:
-            add_labitem(rkey(r), t, order, members, report, prov, status, org, "")
+        # its members, or with every one of them left out (#1360: dates not on the calendar) the report itself, its
+        # conclusion dated by its own date, as a report with no members is
+        if members and add_labitem(rkey(r), t, order, members, report, prov, status, org, ""):
+            pass
         elif report or (r.get("text") or {}).get("div"):
             if not report:
                 report = [["narrative", r["text"]["div"], 1]]

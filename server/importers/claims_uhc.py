@@ -12,6 +12,7 @@ How claims link to visits: see `_claims`.
 """
 import posixpath
 
+from .common import says_a_date, says_impossible_dates
 from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys, nice_drug
 
 NAME = "uhc"
@@ -46,6 +47,7 @@ def _details(raw):
     return out
 
 
+@says_impossible_dates
 def parse(files, insurer=None):
     """Claims from a UHC claims.json. `insurer` names the plan on the Costs tab (default "UnitedHealthcare")."""
     insurer = insurer or INSURER
@@ -64,8 +66,8 @@ def parse(files, insurer=None):
         d, b = det.get(c.get("claimKey")) or {}, c.get("balance") or {}
         billed, paid, owe = money(b.get("totalBilledAmount")), money(b.get("healthPlanPays")), money(b.get("patientResponsibility"))
         status, date = c.get("claimStatus") or "", c.get("serviceDate")
-        if not date:
-            no_date += 1
+        if not iso(date):   # none, or not on the calendar (#1360: said once, by the parse's own warning)
+            no_date += not says_a_date(date)
             continue
         cid = claim_key(c.get("claimId"), date[:10])
         key = out.key(cid, c.get("claimKey") and f"{NAME}:key:{c['claimKey']}",

@@ -12,6 +12,7 @@ Source keys: "bcbs:<claimId>" ("|<service date>" added when one claim number app
 """
 import posixpath
 
+from .common import says_a_date, says_impossible_dates
 from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys
 
 NAME = "bcbs"
@@ -37,6 +38,7 @@ def detect(files):
     return score if posixpath.basename(rel).lower() == "claims.json" else score - 0.05
 
 
+@says_impossible_dates
 def parse(files, insurer=None):
     """Claims from a BCBS claims.json. `insurer` names the plan on the Costs tab (default "Blue Cross Blue Shield")."""
     insurer = insurer or INSURER
@@ -52,8 +54,8 @@ def parse(files, insurer=None):
         if not isinstance(c, dict):
             continue
         date = (c.get("serviceFromDate") or "")[:10]
-        if not date:
-            no_date += 1
+        if not iso(date):   # none, or not on the calendar (#1360: said once, by the parse's own warning)
+            no_date += not says_a_date(date)
             continue
         billed, paid, owe = money(c.get("billedChargeAmount")), money(c.get("bcbsnePaidAmount")), money(c.get("memberPayableAmount"))
         status = c.get("claimStatus") or ""

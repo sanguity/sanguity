@@ -153,7 +153,9 @@
   "CRP": {
    "loinc": "1988-5",
    "aliases": [
-    "CRP (C-Reactive Protein)"
+    "CRP (C-Reactive Protein)",
+    "C-Reactive Protein",
+    "C Reactive Protein"
    ]
   },
   "D-Dimer": {

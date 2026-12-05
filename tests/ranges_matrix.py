@@ -120,9 +120,9 @@ OUT_OF_RANGE = {"Sodium": ["133", "Low", "135–145", 1, 1], "Amylase": [">120",
 # ">=60" keeps it. Each lab's reports print one, then the other (two band steps, "< 5" then "≤ 5"), with results at and
 # past the edge, some given as bounds (">=5" against "<5" is high, against "<=5" may be inside it). PRINTED: each
 # result's range as printed, in CASES' order; EDGES: its edge as kept (pts[7]: "<" the high left out, ">" the low)
-UNITS.update({"C-Reactive Protein": "mg/L", "eGFR": "mL/min/1.73m2"})
+UNITS.update({"Serum Amyloid A": "mg/L", "eGFR": "mL/min/1.73m2"})
 CASES.update({
-    "C-Reactive Protein": [(100, 4, None, 5, "", "4"), (90, 5, None, 5, "", "5"), (80, 5, None, 5, "", ">=5"),
+    "Serum Amyloid A": [(100, 4, None, 5, "", "4"), (90, 5, None, 5, "", "5"), (80, 5, None, 5, "", ">=5"),
                            (70, 5, None, 5, "", "<5"), (40, 5, None, 5, "", "5"), (30, 6, None, 5, "", "6"),
                            (20, 5, None, 5, "", ">=5"), (10, 5, None, 5, "", ">5")],
     "eGFR": [(100, 61, 60, None, "", "61"), (90, 60, 60, None, "", "60"), (80, 60, 60, None, "", "<=60"),
@@ -131,20 +131,20 @@ CASES.update({
 })
 # #850: each spelled as reports print it, the matrix's through the CSV importer (THROUGH_CSV below): "=>60" was read
 # as a high of 60 (59 against it in range, 60 High), "< OR = 5", "> OR = 60" and "less than or equal to 5" not at all
-PRINTED = {"C-Reactive Protein": ["<5", "< 5", "less than 5", "under 5", "<=5", "< OR = 5", "less than or equal to 5", "=<5"],
+PRINTED = {"Serum Amyloid A": ["<5", "< 5", "less than 5", "under 5", "<=5", "< OR = 5", "less than or equal to 5", "=<5"],
            "eGFR": [">60", "> 60", "greater than 60", "over 60", ">=60", "=>60", "> OR = 60", "greater than or equal to 60"]}
-EDGES = {"C-Reactive Protein": ["<"] * 4 + [""] * 4, "eGFR": [">"] * 4 + [""] * 4}
+EDGES = {"Serum Amyloid A": ["<"] * 4 + [""] * 4, "eGFR": [">"] * 4 + [""] * 4}
 JUDGED.update({
-    "C-Reactive Protein": [["", None, 5, R], ["H", None, 5, R], ["H", None, 5, R], ["", None, 5, R],
+    "Serum Amyloid A": [["", None, 5, R], ["H", None, 5, R], ["H", None, 5, R], ["", None, 5, R],
                            ["", None, 5, R], ["H", None, 5, R], ["", None, 5, R], ["H", None, 5, R]],
     "eGFR": [["", 60, None, R], ["L", 60, None, R], ["L", 60, None, R], ["", 60, None, R],
              ["", 60, None, R], ["L", 60, None, R], ["", 60, None, R], ["L", 60, None, R]],
 })
-STEPS.update({"C-Reactive Protein": [[[0, 1, 2, 3], "< 5 on report"], [[4, 5, 6, 7], "≤ 5 on report"]],
+STEPS.update({"Serum Amyloid A": [[[0, 1, 2, 3], "< 5 on report"], [[4, 5, 6, 7], "≤ 5 on report"]],
               "eGFR": [[[0, 1, 2, 3], "> 60 on report"], [[4, 5, 6, 7], "≥ 60 on report"]]})
-TRENDS.update({"C-Reactive Protein": [("<5", None, ["report range", "< 5"]), (">5", "High", None), "≤ 5"],
+TRENDS.update({"Serum Amyloid A": [("<5", None, ["report range", "< 5"]), (">5", "High", None), "≤ 5"],
                "eGFR": [(">60", None, ["report range", "> 60"]), ("<60", "Low", None), "≥ 60"]})
-OUT_OF_RANGE.update({"C-Reactive Protein": [">5", "High", "≤ 5", 2, 4], "eGFR": ["<60", "Low", "≥ 60", 2, 4]})
+OUT_OF_RANGE.update({"Serum Amyloid A": [">5", "High", "≤ 5", 2, 4], "eGFR": ["<60", "Low", "≥ 60", 2, 4]})
 # and in a unit Labs converts (#780 with #782): in SI units "Reported … ref" says its report's range as printed, "< 100"
 # then "≤ 100", the drawer's row converted with its series. Not printed for the importers (PRINTED): stored as read
 UNITS["Glucose, Blood"] = "mg/dL"
@@ -166,7 +166,7 @@ CASES["ALT"] = [(100, 30, 7, 56, "", "30"), (90, 40, 7, 56, "A", "40"), (80, 60,
                 (60, 50, 7, 56, "Abnormal", "50"), (40, 45, None, None, "Critical", "45"), (30, 35, 7, 56, "N", "35"),
                 (20, 25, 7, 56, "AA", "25"), (10, 20, 7, 56, "A", "20")]
 # (#850: and the one-sided cases, each range spelled as PRINTED has it: the one parser of a range as text's reading)
-THROUGH_CSV = ["ALT", "C-Reactive Protein", "eGFR"]
+THROUGH_CSV = ["ALT", "Serum Amyloid A", "eGFR"]
 JUDGED["ALT"] = [["", 7, 56, R], ["A", 7, 56, R], ["H", 7, 56, R], ["L", 7, 56, R], ["A", 7, 56, R], ["A", None, None, R],
                  ["", 7, 56, R], ["A", 7, 56, R], ["A", 7, 56, R]]
 # and pasted into Type them in (#835: pasted() as a spreadsheet's copy, the flags in an "Abnormal" column, some as
@@ -445,7 +445,7 @@ def commas_back(today=None):
     a, b = day(2, today)[:10], day(1, today)[:10]
     return [("commas-eu.csv", "Date;Time;Test;Value;Unit;Reference range\n"
                               f"{a};08:00;Potassium;4,5;mmol/L;3,5 - 5,1\n{a};08:00;Creatinine;0,500;mg/dL;0,6 - 1,3\n"
-                              f"{a};08:00;C-Reactive Protein;=<5;mg/L;<5\n{a};08:00;Hemoglobin;12,5;g/dL;13,5 - 17,5\n"),
+                              f"{a};08:00;Serum Amyloid A;=<5;mg/L;<5\n{a};08:00;Hemoglobin;12,5;g/dL;13,5 - 17,5\n"),
             ("commas-us.csv", "Date,Time,Test,Value,Unit,Reference range\n"
                               f"{b},08:00,Platelet Count,\"1,250\",x10^3/uL,150 - 400\n{b},08:00,eGFR,≥60,mL/min/1.73m2,>=60\n"
                               f"{b},08:00,Sodium,147.0,mmol/L,135-145\n")]
@@ -627,40 +627,40 @@ COPIES_OUT_SAME = {**{k: v for k, v in COPIES_OUT.items() if k != ("Hemoglobin",
 # "< 0.04" (High), its edge with it. A result with an edge has it as its seventh, and [flag, low, high, edge] in the
 # tables; its row in the drawer prints its range as its report did ("<5")
 COPIES.update({
-    ("C-Reactive Protein", "mg/L"): {1: [(25, 5, None, None, "", "5")], 2: [(25, 5, None, 5, "", "5", "<")]},
+    ("Serum Amyloid A", "mg/L"): {1: [(25, 5, None, None, "", "5")], 2: [(25, 5, None, 5, "", "5", "<")]},
     ("Troponin I", "ng/mL"): {1: [(12, 0.04, None, None, "", "0.04")]},
     ("Troponin I", "ng/L"): {2: [(12, 40, None, 40, "", "40", "<")]},
 })
-COPIES_SEEN.update({("C-Reactive Protein", "mg/L"): [["", None, None], ["H", None, 5, "<"]],
+COPIES_SEEN.update({("Serum Amyloid A", "mg/L"): [["", None, None], ["H", None, 5, "<"]],
                     ("Troponin I", "ng/mL"): [["", None, None]], ("Troponin I", "ng/L"): [["H", None, 40, "<"]]})
-COPIES_ONCE.update({("C-Reactive Protein", "mg/L"): [["H", None, 5, "<"]],
+COPIES_ONCE.update({("Serum Amyloid A", "mg/L"): [["H", None, 5, "<"]],
                     ("Troponin I", "ng/mL"): [["", None, None]], ("Troponin I", "ng/L"): [["H", None, 40, "<"]]})
-COPIES_SAME.update({("C-Reactive Protein", "mg/L"): [["H", None, 5, "<"]], ("Troponin I", "ng/mL"): [["H", None, 0.04, "<"]]})
-COPIES_LABS += ["C-Reactive Protein", "Troponin I"]
-COPIES_TRENDS.update({("C-Reactive Protein", "mg/L"): [None, ["5", "High"], "< 5"], ("Troponin I", "ng/mL"): [None, ["0.04", None], ""],
+COPIES_SAME.update({("Serum Amyloid A", "mg/L"): [["H", None, 5, "<"]], ("Troponin I", "ng/mL"): [["H", None, 0.04, "<"]]})
+COPIES_LABS += ["Serum Amyloid A", "Troponin I"]
+COPIES_TRENDS.update({("Serum Amyloid A", "mg/L"): [None, ["5", "High"], "< 5"], ("Troponin I", "ng/mL"): [None, ["0.04", None], ""],
                       ("Troponin I", "ng/L"): [None, ["40", "High"], "< 40"]})
-COPIES_TRENDS_SAME.update({("C-Reactive Protein", "mg/L"): [None, ["5", "High"], "< 5"],
+COPIES_TRENDS_SAME.update({("Serum Amyloid A", "mg/L"): [None, ["5", "High"], "< 5"],
                            ("Troponin I", "ng/mL"): [None, ["0.04", "High"], "< 0.04"]})
-COPIES_OUT.update({("C-Reactive Protein", "mg/L"): ["5", "High", "< 5", 1, 1], ("Troponin I", "ng/L"): ["40", "High", "< 40", 1, 1]})
-COPIES_OUT_SAME.update({("C-Reactive Protein", "mg/L"): ["5", "High", "< 5", 1, 1], ("Troponin I", "ng/mL"): ["0.04", "High", "< 0.04", 1, 1]})
-COPIES_LINKED = ["C-Reactive Protein", "Calcium", "Hemoglobin", "Potassium", "Sodium", "Troponin I"]   # what Same result links
+COPIES_OUT.update({("Serum Amyloid A", "mg/L"): ["5", "High", "< 5", 1, 1], ("Troponin I", "ng/L"): ["40", "High", "< 40", 1, 1]})
+COPIES_OUT_SAME.update({("Serum Amyloid A", "mg/L"): ["5", "High", "< 5", 1, 1], ("Troponin I", "ng/mL"): ["0.04", "High", "< 0.04", 1, 1]})
+COPIES_LINKED = ["Serum Amyloid A", "Calcium", "Hemoglobin", "Potassium", "Sodium", "Troponin I"]   # what Same result links
 # each import's lab days (#782: a lab day each draw day, its rows as its report prints them), by (import, days back):
 # each row's lab and its flag as Labs shows its result, which the drawer says and the Timeline's badge counts. Before
 # Same result each copy's own; after it the kept one's, the other's rows folded into it and its lab day gone with them
 COPIES_DAYS = {
     (1, 100): [("Glucose, Blood", "")], (1, 60): [("Sodium", "L")], (1, 30): [("Potassium", ""), ("Glucose, Blood", "L")],
-    (1, 25): [("C-Reactive Protein", "")], (1, 20): [("Calcium", "L")], (1, 15): [("Hemoglobin", "")], (1, 12): [("Troponin I", "")],
+    (1, 25): [("Serum Amyloid A", "")], (1, 20): [("Calcium", "L")], (1, 15): [("Hemoglobin", "")], (1, 12): [("Troponin I", "")],
     (1, 10): [("Sodium", "")], (1, 5): [("Potassium", "")],
-    (2, 60): [("Sodium", "L")], (2, 30): [("Potassium", "L")], (2, 25): [("C-Reactive Protein", "H")], (2, 20): [("Calcium", "")],
+    (2, 60): [("Sodium", "L")], (2, 30): [("Potassium", "L")], (2, 25): [("Serum Amyloid A", "H")], (2, 20): [("Calcium", "")],
     (2, 15): [("Hemoglobin", "L")], (2, 12): [("Troponin I", "H")], (2, 10): [("Glucose, Blood", "")],
 }
 COPIES_DAYS_SAME = {**{k: v for k, v in COPIES_DAYS.items() if k[0] == 1}, (1, 30): [("Potassium", "L"), ("Glucose, Blood", "L")],
-                    (1, 25): [("C-Reactive Protein", "H")], (1, 15): [("Hemoglobin", "L")], (1, 12): [("Troponin I", "H")],
+                    (1, 25): [("Serum Amyloid A", "H")], (1, 15): [("Hemoglobin", "L")], (1, 12): [("Troponin I", "H")],
                     (2, 10): [("Glucose, Blood", "")]}
 # #825: before Same result too, a result twice is one result, each copy with any range and flag either has
 # (crossmatch.copies, as the summary's ranges.copies): Labs shows it once, and each import's lab day flags its row so
 COPIES_SEEN = COPIES_ONCE
-COPIES_DAYS.update({(1, 30): [("Potassium", "L"), ("Glucose, Blood", "L")], (1, 25): [("C-Reactive Protein", "H")],
+COPIES_DAYS.update({(1, 30): [("Potassium", "L"), ("Glucose, Blood", "L")], (1, 25): [("Serum Amyloid A", "H")],
                     (2, 20): [("Calcium", "L")]})
 # the lab days with a row that has no range to be within and no flag, each day's count of them, before and after Same
 # result (the drawer's finding says so, #1295: "1 result from … none with a reference range"): a unit's copy that Same
@@ -853,21 +853,21 @@ def uploaded_days(order):
 # result as Labs, the summary and a share link show it; TYPED_DAYS each typed import's lab day (its rows' tests as
 # typed and the flags Labs shows); TYPED_TRENDS and TYPED_OUT the summary's since TYPED_SINCE days back
 TYPED_BACK, TYPED_SINCE = 4, 10
-TYPED = [[("C-Reactive Protein", "mg/L", "5", "<5"), ("Potassium", "mmol/L", "5.3", ""), ("Sodium", "mmol/L", "150", "135-145")],
-         [("C-Reactive Protein", "mg/L", "5", "<=5"), ("Potassium", "mmol/L", "5.3", "3.5-5.1"), ("Sodium", "mmol/L", "150", "135-145")]]
+TYPED = [[("Serum Amyloid A", "mg/L", "5", "<5"), ("Potassium", "mmol/L", "5.3", ""), ("Sodium", "mmol/L", "150", "135-145")],
+         [("Serum Amyloid A", "mg/L", "5", "<=5"), ("Potassium", "mmol/L", "5.3", "3.5-5.1"), ("Sodium", "mmol/L", "150", "135-145")]]
 TYPED_SAID = ["range", "range", None]
 COPY_SAID = {"range": "already in this profile: added again with its range, so neither is lost",
              "flag": "already in this profile: added again with its flag, so neither is lost",
              None: "already in this profile: it won't be saved again"}
 TYPED_SAVED = "Saved 2 results. 1 was in this profile already and left out."
-TYPED_SEEN = {("C-Reactive Protein", "mg/L"): [["", None, 5], ["H", None, 5, "<"]], ("Potassium, Blood", "mmol/L"): [["H", 3.5, 5.1]],
+TYPED_SEEN = {("Serum Amyloid A", "mg/L"): [["", None, 5], ["H", None, 5, "<"]], ("Potassium, Blood", "mmol/L"): [["H", 3.5, 5.1]],
               ("Sodium, Blood", "mmol/L"): [["H", 135, 145]]}
-TYPED_DAYS = {(1, TYPED_BACK): [("C-Reactive Protein", "H"), ("Potassium", "H"), ("Sodium", "H")],
-              (2, TYPED_BACK): [("C-Reactive Protein", ""), ("Potassium", "H")]}
-TYPED_LABS = ["C-Reactive Protein", "Potassium, Blood", "Sodium, Blood"]
-TYPED_TRENDS = {("C-Reactive Protein", "mg/L"): [None, ["5", "High"], "< 5"], ("Potassium, Blood", "mmol/L"): [None, ["5.3", "High"], "3.5–5.1"],
+TYPED_DAYS = {(1, TYPED_BACK): [("Potassium", "H"), ("Serum Amyloid A", "H"), ("Sodium", "H")],
+              (2, TYPED_BACK): [("Potassium", "H"), ("Serum Amyloid A", "")]}
+TYPED_LABS = ["Serum Amyloid A", "Potassium, Blood", "Sodium, Blood"]
+TYPED_TRENDS = {("Serum Amyloid A", "mg/L"): [None, ["5", "High"], "< 5"], ("Potassium, Blood", "mmol/L"): [None, ["5.3", "High"], "3.5–5.1"],
                 ("Sodium, Blood", "mmol/L"): [None, ["150", "High"], "135–145"]}
-TYPED_OUT = {("C-Reactive Protein", "mg/L"): ["5", "High", "< 5", 1, 2], ("Potassium, Blood", "mmol/L"): ["5.3", "High", "3.5–5.1", 1, 1],
+TYPED_OUT = {("Serum Amyloid A", "mg/L"): ["5", "High", "< 5", 1, 2], ("Potassium, Blood", "mmol/L"): ["5.3", "High", "3.5–5.1", 1, 1],
              ("Sodium, Blood", "mmol/L"): ["150", "High", "135–145", 1, 1]}
 # ---- where #868 meets #870 (round 7 together): a copy printed with a decimal comma, Albumin's "5,5" (5.5 typed in, by
 # the one reader of a number), typed with no range, then again with "3,5 - 5,2": kept with its range as Potassium's is,
@@ -987,7 +987,7 @@ AT_ONCE_SAID = {"each": ["5.6 mmol/L ▲ High (3.5–5.3)", "5.0 mmol/L (3.5–5
 # records to store (records.store) as an upload of that format. MANY_SEEDS: the profiles #900's check draws, two
 # the review found moving the chart at many sizes
 MANY_LABS = [("Potassium", "mmol/L", 3.5, 5.1, 1), ("eGFR", "mL/min/1.73m2", 60, None, 0), ("Creatinine", "mg/dL", 0.6, 1.3, 2),
-             ("C-Reactive Protein", "mg/L", None, 5, 1), ("Hemoglobin", "g/dL", 13.5, 17.5, 1), ("Platelet Count", "x10^3/uL", 150, 400, 0)]
+             ("Serum Amyloid A", "mg/L", None, 5, 1), ("Hemoglobin", "g/dL", 13.5, 17.5, 1), ("Platelet Count", "x10^3/uL", 150, 400, 0)]
 MANY_SEEDS = (41, 51)
 
 

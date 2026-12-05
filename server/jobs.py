@@ -733,7 +733,7 @@ def _read(db, jid, name, files, pid=None, options=None):
     mod = registry.get(out["importer"])
     if out["problems"]:
         raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: " + "; ".join(out["problems"]) + ".")
-    warnings = out["warnings"]
+    warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")

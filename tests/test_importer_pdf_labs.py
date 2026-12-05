@@ -188,7 +188,7 @@ class NeverGuess(Base):
         said = lambda out: {s["name"]: [p[1:6] for p in s["pts"]] + [t[1] for t in s["txt"]] for s in out["data"]["labs"]}   # noqa: E731
         self.assertEqual(said(out), {"TROPONIN I": ["0,500"], "Creatinine": [[0.05, 0.6, 1.3, "L", "0,05"]],
                                      "Platelet Count": [[1250, 140, 400, "H", "1,250"]], "WBC": [[12500, 3.8, 10.8, "H", "12,500"]],
-                                     "Potassium, Blood": [[4.5, 3.5, 5.3, "", "4,5"]], "C-REACTIVE PROTEIN": [[5, None, 8.0, "", "=<5"]],
+                                     "Potassium, Blood": [[4.5, 3.5, 5.3, "", "4,5"]], "CRP": [[5, None, 8.0, "", "=<5"]],
                                      "EGFR": [[60, 60, None, "", "> OR = 60"]], "Lipase": [[5, None, None, "", "5"]]})
         pdf_labs._cache.clear()   # a layout whose lab doesn't say its decimal mark: Quest's, but for its DECIMAL_COMMA
         unsaid = types.ModuleType("unsaid")

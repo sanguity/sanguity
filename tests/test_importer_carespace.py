@@ -179,6 +179,27 @@ class Edges(unittest.TestCase):
         self.assertIn("1 lab result had no date and was left out.", out["warnings"])
         self.assertIn("1 lab result had no test name and was left out.", out["warnings"])
 
+    def test_a_time_that_isnt_on_the_clock_is_left_out_with_a_warning(self):   # review of #1360
+        """Property-style: an observationDateTz with an impossible time or day never raises (it was a TypeError at the
+        sort), the same twice, leaves out that result only and says so once, not also as "had no date"."""
+        for bad in ("2026-04-01T25:45:00-05:00", "2026-04-01T09:61:00-05:00", "2026-02-30T08:30:00-06:00", "2026-13-01"):
+            outs = []
+            for _ in range(2):
+                with tempfile.TemporaryDirectory() as d:
+                    dst = copy("unnamed", d)
+                    p = os.path.join(dst, "api", "lab_results.json")
+                    with open(p, encoding="utf-8") as f:
+                        doc = json.load(f)
+                    doc["data"].append({"name": "HGB", "value": {"value": "13"}, "observationDateTz": bad})
+                    with open(p, "w", encoding="utf-8") as f:
+                        json.dump(doc, f)
+                    outs.append(carespace.parse(reg.files_in(dst)))
+            self.assertEqual(outs[0], outs[1], bad)
+            out = outs[0]
+            self.assertEqual(len([w for w in out["warnings"] if "exist on the calendar" in w]), 1, (bad, out["warnings"]))
+            self.assertFalse([w for w in out["warnings"] if "had no date" in w], (bad, out["warnings"]))
+            self.assertTrue(all(isinstance(p[0], str) for s in out["data"]["labs"] for p in s["pts"] + s["txt"]), bad)
+
     def test_a_flag_that_says_no_way_is_kept(self):
         """#817: a report's own flag comes first. An interpretationCode "A" or "AA" (abnormal, no way) is placed by the
         range where it can be, and kept as "A" where it can't (a value inside its range, or a text result), on the point
@@ -206,14 +227,14 @@ class Edges(unittest.TestCase):
         self.assertEqual(days[0].get("abn"), 3 + 3, "the lab day counts them: HGB, GLUCOSE and HCT were flagged before")
 
     def test_a_test_it_doesnt_know_is_charted_by_its_own_name(self):
-        """#851: a result whose name lab-aliases.json doesn't know ("C-Reactive Protein", "eGFR") was kept in its
+        """#851: a result whose name lab-aliases.json doesn't know ("Serum Amyloid A", "eGFR") was kept in its
         report's rows alone: no series, so Labs had nothing of it and the upload said nothing. It's a series of its own
         name now, as the FHIR, C-CDA and spreadsheet importers name one (its range, flag and source as any other's), so
         it charts and the review offers to match its name; a value that isn't a number is its text result."""
-        new = [{"id": "lr-901", "name": "C-Reactive Protein", "value": {"value": "12.4", "unit": "mg/L"},
+        new = [{"id": "lr-901", "name": "Serum Amyloid A", "value": {"value": "12.4", "unit": "mg/L"},
                 "referenceRange": {"upperLimit": 10, "unit": "mg/L"}, "referenceRangeDisplay": "<10.0", "interpretationCode": "H",
                 "observationDateTz": "2026-04-01T07:45:00-05:00", "labPanelRecordId": "pn-103"},
-               {"id": "lr-902", "name": "C-Reactive Protein", "value": {"value": "3,1", "unit": "mg/L"},
+               {"id": "lr-902", "name": "Serum Amyloid A", "value": {"value": "3,1", "unit": "mg/L"},
                 "referenceRange": {"upperLimit": 10, "unit": "mg/L"}, "referenceRangeDisplay": "<10.0",
                 "observationDateTz": "2026-03-02T08:30:00-06:00", "labPanelRecordId": "pn-101"},
                {"id": "lr-903", "name": "eGFR", "value": {"value": ">60", "unit": "mL/min/1.73m2"}, "referenceRangeDisplay": ">=60",
@@ -230,8 +251,8 @@ class Edges(unittest.TestCase):
                 json.dump(doc, f)
             out = carespace.parse(reg.files_in(dst))
             self.assertEqual(reg.check(out, reg.files_in(dst)), [])
-        crp, egfr = series(out["data"], "C-Reactive Protein"), series(out["data"], "eGFR")
-        self.assertEqual((crp["key"], crp["unit"], crp["n"]), ("carespace:name|c-reactive protein", "mg/L", 2))
+        crp, egfr = series(out["data"], "Serum Amyloid A"), series(out["data"], "eGFR")
+        self.assertEqual((crp["key"], crp["unit"], crp["n"]), ("carespace:name|serum amyloid a", "mg/L", 2))
         self.assertEqual([p[:7] for p in crp["pts"]], [["2026-03-02T08:30:00-06:00", 3.1, None, 10, "", "3,1", ORG],
                                                       ["2026-04-01T07:45:00-05:00", 12.4, None, 10, "H", "12.4", ORG]])
         self.assertEqual((egfr["key"], egfr["n"], [p[1:5] for p in egfr["pts"]], egfr["txt"]),

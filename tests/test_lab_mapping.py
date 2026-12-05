@@ -1052,6 +1052,24 @@ class LabMapping(unittest.TestCase):
         self.assertEqual(next(x for x in self.own(pid) if x["name"] == "HEMOGLOBIN.")["target"], "Hemoglobin")
         self.assertEqual(self.points(pid, "Hemoglobin"), [("2026-01-05", 13.1), ("2026-02-05", 12.0)])
 
+    def test_one_series_name_per_loinc_code_across_importers(self):   # #893
+        """A FHIR Observation coded 1988-5 landed in "CRP" (lab-aliases.json's name for that code) while a spreadsheet's
+        "C-Reactive Protein", with no code, kept its own name: two Labs series for one test. Each spelling the list
+        knows for a code is that code's series, whichever importer reads it, and the review asks about neither."""
+        pid = self.profile("One CRP 893")
+        obs = {"resourceType": "Observation", "id": "crp-893", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+               "code": {"coding": [{"system": "http://loinc.org", "code": "1988-5", "display": "C reactive protein"}], "text": "C-Reactive Protein"},
+               "effectiveDateTime": "2026-01-05", "valueQuantity": {"value": 3.1, "unit": "mg/L"}}
+        j = self.previewed(pid, {"bundle.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": obs}]})})
+        self.assertEqual(j["labs"], [])
+        self.save(pid, j)
+        for i, name in enumerate(("C-Reactive Protein", "C Reactive Protein", "c-reactive protein"), 1):
+            j = self.previewed(pid, csv([f"2026-02-0{i}", name, "4.2", "mg/L", "<10", "", "", ""]))
+            self.assertEqual(j["labs"], [], name)
+            self.save(pid, j)
+        self.assertEqual(sorted({s["name"] for s in self.data(pid)["labs"]}), ["CRP"])
+        self.assertEqual(self.points(pid, "CRP"), [("2026-01-05", 3.1), ("2026-02-01", 4.2), ("2026-02-02", 4.2), ("2026-02-03", 4.2)])
+
     def test_keep_separate_at_a_review_is_listed_and_honoured(self):
         """Keep separate, chosen at a review, is saved like a match: listed as kept as its own test, the next import
         not asking; changed on the page, the next import follows that."""

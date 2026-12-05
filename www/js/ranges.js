@@ -49,9 +49,15 @@ function valueRead(t) {
 /* {x, sig, dec} of a number as printed (common.number_text, a file's decimal mark not known), else null: valueRead's.
    dec, the decimal places it's written to ("4,5" 1, "0.50" 2, "1.2E-3" 4, "120" 0), so a median or a change is said to
    the same places (lab-panel.js labDec, #888: "4,5" had none, its change "+0") */
+const NUMBER_SHAPE = /^[-+]?(?:[\d.,]*\d(?:e[-+]?\d+)?|[\d.,]*[.,]\d+)$/i;
+const numberText = t => String(t ?? "").trim().replace(/[\u00a0\u202f']/g, "");
+/* whether t is printed as a number, given as a bound or not, though numberRead may leave it unread ("1,250": in
+   thousands, or a decimal comma?): its import read it (a point's number), so what was reported is that number in its
+   series' unit, not text of its own (units.js applyUnits, #892: "Reported 1,250, ref 70\u201399", its mg/dL gone) */
+const numberShaped = t => NUMBER_SHAPE.test(numberText(String(t ?? "").replace(RANGE_BOUND, "")));
 function numberRead(t) {
-  let s = String(t ?? "").trim().replace(/[\u00a0\u202f']/g, "");
-  if (!/^[-+]?(?:[\d.,]*\d(?:e[-+]?\d+)?|[\d.,]*[.,]\d+)$/i.test(s)) return null;
+  let s = numberText(t);
+  if (!NUMBER_SHAPE.test(s)) return null;
   const thousands = sep => new RegExp(`^[-+]?[1-9]\\d{0,2}(?:\\${sep}\\d{3})+$`).test(s);   // "1,250", never "0,500"
   if (s.includes(",") && s.includes(".")) {   // the last one the decimal mark, the other in thousands: "1,234.5", "1.234,5"
     const point = s.lastIndexOf(".") > s.lastIndexOf(",") ? "." : ",", sep = point === "." ? "," : ".", at = s.lastIndexOf(point), frac = s.slice(at + 1);

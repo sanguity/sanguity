@@ -28,7 +28,7 @@ import collections, hashlib, json, posixpath, re
 from . import ccda
 from .common import text_results
 from .common import (JSON_MEMORY, NUMBER, canonical_lab, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
-                     json_cost, json_too_large, report_flag, unit_split, value_number, ymd)
+                     json_cost, json_too_large, real, report_flag, says_a_date, says_impossible_dates, unit_split, value_number, ymd)
 
 NAME = "carespace"
 LABEL = "CareSpace / OncoEMR portal export"
@@ -151,11 +151,12 @@ def _cda_time(v):
     if not m:
         return None
     y, mo, d, hh, mi = m.groups()
-    return f"{y}-{mo}-{d}T{hh or '12'}:{mi or '00'}:00"
+    return real(f"{y}-{mo}-{d}T{hh or '12'}:{mi or '00'}:00")   # None for 20260230: not another day (#1360)
 
 
 # ------------------------------------------------------------------ parse
 
+@says_impossible_dates
 def parse(files, org=None, tag=None):
     """`org` names the clinic instead of the C-CDA's custodian, and `tag` is the source tag on lab points and lab days
     instead of the clinic's name: build.py takes both from sources.json."""
@@ -202,8 +203,10 @@ def parse(files, org=None, tag=None):
         if not isinstance(v, dict):
             v = {"value": v}
         t = r.get("observationDateTz") or r.get("observationDate")
-        if not t or not ymd(t):
+        if not t or not says_a_date(t):
             no_date += 1
+            continue
+        if not ymd(t) or not iso(t):   # not on the calendar or the clock (#1360): left out, said once by the parse's own warning
             continue
         if not r.get("name"):
             no_name += 1
@@ -348,7 +351,7 @@ def parse(files, org=None, tag=None):
     for rel in sorted(p for p in files if p.startswith(root + "documents/") and "/" not in p[len(root + "documents/"):]):
         name = posixpath.basename(rel)
         mm = DOC_RE.match(name)
-        if mm:
+        if mm and iso(mm.group(1)):   # a name's date that isn't on the calendar: left out, said (#1360)
             d, typ, title = mm.groups()
             add(iso(d), "document", title, f"{typ} · {org}", {"type": "file", "url": rel, "ext": "pdf"},
                 key=f"{NAME}:document/{name}", ver={"source": said} if said else None)   # (#968) whose, as the export says

@@ -48,6 +48,7 @@ history (routes_person.apply, in the same transaction, logged as that setting's 
 it; a save of heights alone makes no import (import_id None). One dated before the birth date is refused here.
 """
 import collections, os
+from datetime import date, timedelta
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -126,6 +127,8 @@ def read(rows):
             problems.append(WHY.get(why[0], why[0]) + (f" ({c['date']})" if why[1] else ""))
             out.append((n, None, problems, notes))
             continue
+        if r["t"][:10] > (date.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead, as a
+            problems.append(f"has a date after today ({c['date']})")       # home reading's (manual_items._home_when, #1356)
         ident = csv_labs._identity(r)
         if ident in seen:
             problems.append(f"repeats row {seen[ident]}")

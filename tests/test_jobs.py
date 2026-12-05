@@ -161,6 +161,28 @@ class Jobs(unittest.TestCase):
                                        {"name": "B", "pts": [], "txt": [["2026-11-09", "Negative"]]}]}
         self.assertEqual({k: jobs.summarise(data)["counts"][k] for k in ("series", "results")}, {"series": 2, "results": 3})
 
+    def test_the_review_questions_a_result_after_today_and_a_value_not_a_number(self):   # #1356, C-F10
+        """A spreadsheet's result dated after today and a value that isn't a number went into the review with no word
+        ("Latest Mar 1, 2027", "Sodium, Blood abc"): the review says both, and saves nothing until it's confirmed."""
+        from datetime import date, timedelta
+        ahead = (date.today() + timedelta(days=400)).isoformat()
+        csv = ("Date,Test,Value,Unit,Range\n"
+               f"{ahead},Potassium,4.1,mmol/L,3.5-5.1\n"
+               f"{ahead},\"Sodium, Blood\",abc,mmol/L,135-145\n"
+               "2026-01-05,Potassium,4.0,mmol/L,3.5-5.1\n")
+        before = count(self.pid)
+        j = self.wait(self.start(self.upload({"labs.csv": csv})), confirm=False)
+        self.assertEqual((j["state"], j["importer"]), ("preview", "csv"), j)
+        self.assertIn(f"2 lab results are dated after today ({ahead}). If those dates are a typo, cancel and correct the "
+                      f"file: saved, they would be shown as dated ahead of today.", j["warnings"])
+        self.assertIn("1 value isn't a number, so it was kept as a text result, not charted: labs.csv line 3 ('abc').",
+                      j["warnings"])
+        self.assertEqual(count(self.pid), before)
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
+        today = reg.ahead_of_today({"labs": [{"pts": [["2026-03-01T12:00:00", 1]], "txt": []}]}, date(2026, 2, 28))
+        self.assertEqual(today, [])   # a day's slack for a time zone ahead
+        self.assertEqual(len(reg.ahead_of_today({"labs": [{"pts": [], "txt": [["2026-03-02T12:00:00", "x"]]}]}, date(2026, 2, 28))), 1)
+
     def test_imports_through_the_registry(self):
         before = count(self.pid)
         jid = self.start(self.fixture_upload())

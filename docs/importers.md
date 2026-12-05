@@ -393,6 +393,7 @@ The pieces build.py uses, as plain functions (standard library only):
 | Helper | |
 |---|---|
 | `iso(s)`, `ymd(s)`, `num(s)`, `strip_html(h)` | Dates to ISO, `YYYY-MM-DD` from the start of a string, the number in `"<0.5"`, HTML to text |
+| `real(s)`, `@says_impossible_dates` | An ISO date or time when it's on the calendar and the clock, else `None` (#1360: `2026-02-30` is never moved to Mar 2); `iso`, `ymd`, fhir's `iso` and ccda's `cda_time` read through it. A `parse` decorated with it adds one warning naming the dates it refused (or, with nothing left to show, says them in its refusal) |
 | `canonical_lab(name=None, loinc=None)` | The series name from [`lab-aliases.json`](../lab-aliases.json), by LOINC code or by name/alias |
 | `loinc_of(canon)`, `lab_defs()`, `lab_alias()` | The LOINC code for a series; the alias table itself |
 | `lab_display(name)`, `lab_names(names, rows, reserved)`, `display_name(name, nicknames, shown)` | Sanguity's name for a lab (#1332): `lab-aliases.json`'s `display` for a series named exactly as the lab is there, or `"<that name> (<org or unit>)"` with the same brackets (never through an alias); `{name: Sanguity's name}` for a profile's series and its result rows' own names, one that would read as another series' name left out, a visit's Vitals' and a watch's chart names (`reserved`, `records.watch_charts`) among them (the records' `labNames`, which `python -m server.manage lab-names` prints for the names not in the list, #1336); and the name a series is shown by, the user's (`labNicknames`) before Sanguity's before the name itself. Only what people read: never a key, a match or an export's code. `renamed(name, nicknames, shown)`: whether that name is the user's own rename, one that reads neither as the name itself nor as Sanguity's name for it in the records' `labNames` (`shown`; letter case and punctuation aside, so a default name such as "Platelets" is none), as the page's `labRenamed` has it: only then does a share link's page say the report's name (#1335) |
@@ -425,6 +426,9 @@ hospitals. Those modules, and `common.py`, must stay standard-library only.
   expat parser doesn't fetch external entities) and never with anything that does.
 - **Treat every upload as hostile.** Don't open paths that aren't in `files`, don't follow paths from inside a
   file to elsewhere on disk, don't run anything from it, and stream large files rather than reading them whole.
+- **A date that isn't on the calendar is refused, never moved.** Read dates through `common.real` (or a reader that
+  does, above) and decorate `parse` with `@says_impossible_dates`, so `2026-02-30` leaves out what only it dated
+  with a warning, as `csv_labs` and `pdf_labs` already refuse one.
 - **Deterministic output.** The same upload gives the same records: no `datetime.now()` in the records, sort what
   you collect from dicts or folders.
 - **Never put real records in the repo.** Fixtures are made up: fictional people, providers and values, like

@@ -132,10 +132,16 @@ function openUpcoming(u) {
    (same.js joinSeries) */
 const ovPrev = s => s.pts.findLast(p => p.ts < s.pts.at(-1).ts);
 /* each lab's series with its latest result: a lab kept in two units is two series of one name (#438), and its tile, its
-   flag and the featured trend are the one with the latest result (#451), the earlier first on a tie. -> Map name to series */
+   flag and the featured trend are the one with the latest result (#451), the earlier first on a tie. A result dated after
+   today is left out, so it's never a tile's latest or the featured trend's end (#1356): Labs says it's dated ahead of
+   today. -> Map name to series (a copy without those results where it has any) */
 function ovNewest() {
-  const m = new Map();
-  for (const s of SERIES) if (!s.watch && s.pts.length && !(m.get(s.name)?.pts.at(-1).ts >= s.pts.at(-1).ts)) m.set(s.name, s);
+  const m = new Map(), end = ovTodayEnd();
+  for (const s0 of SERIES) {
+    if (s0.watch) continue;
+    const pts = s0.pts.filter(p => p.ts < end), s = pts.length === s0.pts.length ? s0 : {...s0, pts};
+    if (pts.length && !(m.get(s.name)?.pts.at(-1).ts >= pts.at(-1).ts)) m.set(s.name, s);
+  }
   return m;
 }
 /* a key lab's tile: its latest value, the status only when it's outside its range, the change since the result before
@@ -185,8 +191,7 @@ function ovKeyLabs(lastDraw) {
   for (const s of shown) { const p = ovPrev(s); if (p) { const d = isoDay(p.ts); tally.set(d, (tally.get(d) || 0) + 1); } }
   const since = [...tally].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] || null;   // the date most tiles compare with
   const out = [];
-  for (const s of SERIES) {
-    if (newest.get(s.name) !== s) continue;   // a unit superseded by a later result in another isn't "its latest" (#438)
+  for (const s of newest.values()) {   // a unit superseded by a later result in another isn't "its latest" (#438)
     const last = s.pts.at(-1), key = keyLabs.includes(s.name);
     if (!last[4] || !(key || lastDraw && last.ts >= lastDraw - 14 * DAY)) continue;
     let i = s.pts.length - 1; while (i > 0 && s.pts[i - 1][4] === last[4]) i--;
@@ -223,7 +228,7 @@ function ovKeyLabs(lastDraw) {
    outside its range said first, and the next appointment under it as its lead. Words from the records only: what's
    flagged against the reports' own ranges, never a judgement of it. It fills the header and returns nothing */
 function ovHeadline(lastDraw) {
-  const find = drawFinding(lastDraw);   // lab-ledger.js (#1268)
+  const find = drawFinding(lastDraw, {upTo: ovTodayEnd()});   // lab-ledger.js (#1268); each lab's latest up to today (#1356)
   const today = zToday(), up = upFrom(today);
   const first = up.filter(u => upDay(u) === upDay(up[0]));
   const past = MILESTONES.filter(m => m.date <= today).at(-1), months = past ? Math.round((dayTs(today) - dayTs(past.date)) / DAY / 30.44) : 0;
@@ -254,7 +259,10 @@ function ovFrom(end, first, at = end) {
 }
 /* the period in words, for Key labs' ⓘ: "the last 2 years", "all the results", "since diagnosis" */
 const ovSpanWords = at => { const sp = ovSpanOf(at); return sp[0] === "all" ? "all the results" : sp[0] === "ms" ? lcLabel(sp[1]) : "the last " + sp[1]; };
-const ovLastDraw = () => { const d = EV.filter(e => e.k === "lab").map(e => e.ts); return d.length ? Math.max(...d) : null; };
+/* the end of today in this person's time zone (dates.js dayTs is its noon). A result dated after it is never the latest
+   draw (#1356: one typed 2028 for 2026 became the headline's "Feb 29 draw"): Labs says it's dated ahead of today */
+const ovTodayEnd = () => dayTs(zToday()) + DAY / 2;
+const ovLastDraw = () => { const end = ovTodayEnd(), d = EV.filter(e => e.k === "lab" && e.ts < end).map(e => e.ts); return d.length ? Math.max(...d) : null; };
 /* the bar's segment; a press draws the featured trend and Key labs again, focus kept on the pressed one */
 function ovPeriodSeg(at) {
   return el("div", {class: "seg ov-feat-span", role: "group", "aria-label": "Period shown"}, ...ovSpans(at).map(([k, t]) =>

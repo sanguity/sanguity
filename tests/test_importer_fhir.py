@@ -619,6 +619,133 @@ class Flags(unittest.TestCase):
                           "Basophils": "", "Urine culture": "A"})
 
 
+class ImpossibleDates(unittest.TestCase):
+    """#1360: an Observation dated 2026-02-30 was kept as written, and the browser read it as Mar 2 ("Mar 2, 2026 HDL
+    Cholesterol 55 mg/dL", no warning). A date that isn't on the calendar is refused with a warning, never moved."""
+    BAD = ["2026-02-30", "2026-02-29", "2025-04-31", "2025-13-01", "2025-00-10", "2025-06-00", "2025-13",
+           "2026-02-30T08:00:00Z", "2025-03-04T25:00:00-06:00", "2025-03-04T09:61:00Z"]
+    GOOD = ["2024-02-29", "2025-12-31", "2025-03", "2025-03-04T23:59:60Z", "2025-03-04T09:45:00-06:00"]
+
+    def parse(self, when, alone=False):
+        """A bundle of HDL dated when, and (unless alone) an LDL on a real day."""
+        obs = lambda i, name, t: {"resource": {   # noqa: E731
+            "resourceType": "Observation", "id": i, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+            "code": {"text": name}, "effectiveDateTime": t, "valueQuantity": {"value": 55, "unit": "mg/dL"}}}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        p = os.path.join(tmp, "b.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection",
+                       "entry": [obs("hdl", "HDL Cholesterol", when)] + ([] if alone else [obs("ldl", "LDL Cholesterol", "2025-01-10")])}, f)
+        return fhir.parse({"b.json": p})
+
+    def test_iso_refuses_what_isnt_on_the_calendar(self):
+        for s in self.BAD:
+            self.assertIsNone(fhir.iso(s), s)
+        for s in self.GOOD:
+            self.assertTrue(fhir.iso(s), s)
+        self.assertEqual(fhir.iso("2024-02-29"), "2024-02-29T12:00:00")
+
+    def test_never_raises_never_moved_a_warning_instead(self):
+        """Property-style: each impossible date, parsed twice, gives the same, dates nothing and says so in a warning
+        (alone in the upload, in the plain refusal, never an exception of another kind); each real one gives its result
+        and no such warning."""
+        for when in self.BAD:
+            a, b = self.parse(when), self.parse(when)
+            self.assertEqual(a, b, when)
+            self.assertEqual([(s["name"], p[0][:10]) for s in a["data"]["labs"] for p in s["pts"]],
+                             [("LDL Cholesterol", "2025-01-10")], when)
+            self.assertEqual({e["t"][:10] for e in a["data"]["events"]}, {"2025-01-10"}, when)
+            said = [w for w in a["warnings"] if "exist on the calendar" in w]
+            self.assertEqual(len(said), 1, (when, a["warnings"]))
+            self.assertIn("1 date in the upload doesn't exist on the calendar", said[0])
+            with self.assertRaises(ValueError) as cm:   # alone: refused, and the refusal says why
+                self.parse(when, alone=True)
+            self.assertIn("doesn't exist on the calendar", str(cm.exception))
+        for when in self.GOOD:
+            out = self.parse(when)
+            self.assertEqual(sorted(len(s["pts"]) for s in out["data"]["labs"]), [1, 1], when)
+            self.assertFalse(any("calendar" in w for w in out["warnings"]), when)
+
+    def parse_report(self, when, alone=False, conclusion=None, dated=True):
+        """A DiagnosticReport on a real day (dated=False: none of its own) whose member HDL is dated when (None: no
+        date), and (unless alone) an LDL member; with a conclusion if given."""
+        obs = lambda i, name, t: {"fullUrl": f"urn:uuid:{i}", "resource": {   # noqa: E731
+            "resourceType": "Observation", "id": i, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+            "code": {"text": name}, "valueQuantity": {"value": 55, "unit": "mg/dL"}, **({"effectiveDateTime": t} if t else {})}}
+        members = [("hdl", "HDL Cholesterol", when)] + ([] if alone else [("ldl", "LDL Cholesterol", "2025-03-04T09:45:00-06:00")])
+        rep = {"fullUrl": "urn:uuid:rep", "resource": {"resourceType": "DiagnosticReport", "id": "rep", "status": "final",
+               "code": {"text": "Lipids"}, **({"effectiveDateTime": "2025-03-04T09:45:00-06:00"} if dated else {}),
+               **({"conclusion": conclusion} if conclusion else {}),
+               "result": [{"reference": f"urn:uuid:{m[0]}"} for m in members]}}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        p = os.path.join(tmp, "b.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [rep] + [obs(*m) for m in members]}, f)
+        return fhir.parse({"b.json": p})
+
+    def test_a_report_members_date_is_left_out_never_saved_undated(self):
+        """(review of #1360) a DiagnosticReport's member Observation dated 2025-02-30 is left out with the warning, not
+        saved with no date (nor reported by the import review as dated after today); one with no date takes the report's."""
+        from server.importers import ahead_of_today
+        for when in self.BAD:
+            a, b = self.parse_report(when), self.parse_report(when)
+            self.assertEqual(a, b, when)
+            self.assertEqual([(s["name"], p[0][:10]) for s in a["data"]["labs"] for p in s["pts"]],
+                             [("LDL Cholesterol", "2025-03-04")], when)
+            self.assertEqual(len([w for w in a["warnings"] if "exist on the calendar" in w]), 1, (when, a["warnings"]))
+            self.assertEqual(ahead_of_today(a["data"]), [], when)
+            try:
+                self.parse_report(when, alone=True)
+            except ValueError:   # nothing left to show: refused, never another kind of error
+                pass
+        out = self.parse_report(None)
+        self.assertEqual(sorted((s["name"], p[0][:10]) for s in out["data"]["labs"] for p in s["pts"]),
+                         [("HDL Cholesterol", "2025-03-04"), ("LDL Cholesterol", "2025-03-04")], "no date: the report's")
+        self.assertEqual(ahead_of_today({"labs": [{"pts": [[None, 1, None, None, "", "1", ""]], "txt": [[None, "x"]]}]}), [],
+                         "a point with no date isn't dated after today")
+
+    def test_a_report_whose_members_are_all_left_out_keeps_its_conclusion(self):
+        """(review round 2 of #1360) a report on a real day whose only member is dated 2025-02-30 keeps its conclusion,
+        dated by the report's own date, as before the impossible dates were refused; only the member is left out."""
+        said = "Lipid panel reviewed: no change needed (fictional)"
+        for when in ("2025-02-30T09:45:00-06:00", "2025-13-01"):
+            out = self.parse_report(when, alone=True, conclusion=said)
+            kept = [(e["t"][:10], e["k"]) for e in out["data"]["events"]
+                    if said in str(out["data"]["details"].get(str(e["id"]), out["data"]["details"].get(e["id"])))]
+            self.assertEqual(kept, [("2025-03-04", "study")], (when, out["data"]["events"]))
+            self.assertEqual([s for s in out["data"]["labs"] if s["pts"]], [], "the member is left out")
+            said_cal = [w for w in out["warnings"] if "exist on the calendar" in w]
+            self.assertEqual(len(said_cal), 1, out["warnings"])
+            self.assertIn("1 date in the upload doesn't exist on the calendar", said_cal[0])
+        out = self.parse_report("2025-03-04T09:45:00-06:00", alone=True, conclusion=said)   # its member on a real day: as it was
+        self.assertEqual(sorted({e["k"] for e in out["data"]["events"]}), ["lab", "labitem"])
+
+    def test_one_impossible_date_is_counted_once(self):
+        """(review round 2 of #1360) a report with no date of its own, its first member dated 2025-02-30: that date was
+        counted twice ("2 dates … don't exist") as the report's date was looked for among its members."""
+        out = self.parse_report("2025-02-30T09:45:00-06:00", dated=False)
+        said = [w for w in out["warnings"] if "exist on the calendar" in w]
+        self.assertEqual(len(said), 1, out["warnings"])
+        self.assertIn("1 date in the upload doesn't exist on the calendar", said[0])
+        self.assertEqual([(s["name"], p[0][:10]) for s in out["data"]["labs"] for p in s["pts"]], [("LDL Cholesterol", "2025-03-04")])
+        with self.assertRaises(ValueError) as cm:   # every member impossible, no date of its own: refused, each said once
+            self.parse_report("2025-02-30T09:45:00-06:00", alone=True, dated=False)
+        self.assertIn("1 date in the upload doesn't exist on the calendar", str(cm.exception))
+
+    def test_the_other_readers(self):
+        from server.importers import ccda, common
+        self.assertIsNone(ccda.cda_time("20260230"))
+        self.assertIsNone(ccda.cda_time("20250304250000"))
+        self.assertEqual(ccda.cda_time("20240229"), "2024-02-29T12:00:00")
+        self.assertIsNone(common.iso("2026-02-30"))
+        self.assertIsNone(common.iso("2026-02-30T08:00:00Z"))
+        self.assertIsNone(common.ymd("20260230"))
+        self.assertEqual(common.ymd("2024-02-29"), "2024-02-29")
+        self.assertEqual(common.iso("2025-03-04T08:00:00Z"), "2025-03-04T08:00:00+00:00")
+
+
 class Malformed(unittest.TestCase):
     def test_broken_json_raises_plain_message(self):
         with self.assertRaises(ValueError) as cm:

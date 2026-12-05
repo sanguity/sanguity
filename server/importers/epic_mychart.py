@@ -43,7 +43,7 @@ import zipfile
 
 from . import ccda
 from .common import text_results
-from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, inferred_stays, iso, lab_day_sub, lab_day_title,
+from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, inferred_stays, iso, lab_day_sub, lab_day_title, says_impossible_dates,
                      loinc_of, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
 
 NAME = "epic-mychart"
@@ -300,7 +300,8 @@ def _messages(out, msg, long_full, org):
         msgs = (full or c).get("messages") or []
         xu = (full or {}).get("users") or c.get("users") or {}
         msgs = sorted(msgs, key=lambda x: x.get("deliveryInstantISO") or "")
-        if not msgs or not msgs[0].get("deliveryInstantISO"):
+        msgs = [x for x in msgs if iso(x.get("deliveryInstantISO"))]   # one with no date or not on the calendar (#1360) is left out, the rest kept
+        if not msgs:
             continue
         folders = (listing.get(hid) or {}).get("folders") or []
         kind = "appt_msg" if 7 in folders else "auto_msg" if 6 in folders else "message"
@@ -351,6 +352,8 @@ def _documents(out, files, root, org):
         mm = DOC_NAME.match(rel.rsplit("/", 1)[-1])
         if not mm or mm.group(3).lower() == "json":
             skipped += not rel.lower().endswith(".json")
+            continue
+        if not iso(mm.group(1)):   # a date that isn't on the calendar: left out, said (#1360)
             continue
         date, name, ext = mm.groups()
         out.add(iso(date), "document", name, ext.upper() + (f" · {org}" if org else ""),
@@ -564,6 +567,7 @@ def _series_list(out):
     return series
 
 
+@says_impossible_dates
 def parse(files, org=None, tag=None):
     """Turn the Epic MyChart exports in an upload into data.json-shaped records: {"data": {...}, "warnings": [...]}.
 

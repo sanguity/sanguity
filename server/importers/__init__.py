@@ -136,6 +136,22 @@ def run(files, name=None, modules=None):
     return {"importer": mod.NAME, "label": mod.LABEL, "data": out["data"], "warnings": warnings}
 
 
+def ahead_of_today(data, today=None):
+    """The import review's note on lab results dated after today (#1356: a year typed wrong, 2028 for 2026, went in
+    with no word and became the latest draw), with a day's slack for a time zone ahead, as Type them in's home
+    readings have it (manual_items._home_when): [] or [one warning]. today: a date (date.today() when None)."""
+    from datetime import date, timedelta
+    after = ((today or date.today()) + timedelta(days=1)).isoformat()
+    ahead = sorted(str(p[0])[:10] for s in data.get("labs") or [] if isinstance(s, dict)
+                   for p in (s.get("pts") or []) + (s.get("txt") or []) if p and isinstance(p[0], str) and p[0][:10] > after)
+    if not ahead:
+        return []
+    n, days = len(ahead), sorted(set(ahead))
+    return [f"{n} lab result{'s are' if n != 1 else ' is'} dated after today ({', '.join(days[:3])}"
+            f"{', …' if len(days) > 3 else ''}). If {'those dates are' if n != 1 else 'that date is'} a typo, "
+            f"cancel and correct the file: saved, {'they' if n != 1 else 'it'} would be shown as dated ahead of today."]
+
+
 def check(out, files=None):
     """Problems with what a parse() returned, as plain sentences; [] when it keeps to the contract. Checks the shape
     the app relies on, not the medical content. With `files`, document links must name a file in the upload."""

@@ -300,6 +300,20 @@ class Parse(Tmp):
         kinds = {e["title"]: e["k"] for e in data["events"] if e["k"].endswith("msg") or e["k"] == "message"}
         self.assertEqual(kinds, {"Question about my white count": "message", "Appointment reminder": "appt_msg", "(no subject)": "auto_msg"})
 
+    def test_a_conversation_whose_first_message_date_is_impossible_keeps_the_others(self):   # review of #1360
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "x"))
+        p = os.path.join(d, "messages", "willowbrook_messages_long_conversations_full.json")
+        with open(p, encoding="utf-8") as f:
+            doc = json.load(f)
+        doc["c1"]["messages"][1]["deliveryInstantISO"] = "2026-02-30T08:00:00-06:00"   # the first, in time
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+        out = epic.parse(reg.files_in(d))
+        conv = next(e for e in out["data"]["events"] if e["title"] == "Question about my white count")
+        self.assertEqual(conv["t"][:10], "2026-02-15")
+        self.assertEqual([m["t"][:10] for m in out["data"]["details"][conv["id"]]["messages"]], ["2026-02-15"], "the dated one kept")
+        self.assertEqual(len([w for w in out["warnings"] if "exist on the calendar" in w]), 1, out["warnings"])
+
     def test_keys_are_stable(self):
         a = epic.parse(reg.files_in(FIXTURE))
         d = copy_tree(FIXTURE, os.path.join(self.tmp(), "somewhere", "else"))

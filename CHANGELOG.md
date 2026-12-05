@@ -112,6 +112,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   makes it another spelling of a listed lab, or gives it a LOINC code: imports, pulls and results typed in read that
   name as reported, so your choice is still applied. And a file you uploaded before the list gave one of its tests a
   LOINC code, uploaded again after, is found as already here, not saved twice (#1337).
+- A lab result dated after today (a year typed wrong) is questioned: Type records in refuses it as it refuses a home
+  reading's, and an import's review says so, so you can cancel and correct the file. One already saved is never the
+  Overview's latest draw. The review also says which spreadsheet values aren't a number, kept as text results (#1356).
+- An imported date that isn't on the calendar (February 30, month 13) is no longer moved to another day: what only it
+  dated is left out and the review says so (FHIR, C-CDA, Epic MyChart, CareSpace and insurer claims files, #1360).
+- A spreadsheet's, PDF's or portal's "C-Reactive Protein" (or "C Reactive Protein") is charted as CRP, where a FHIR
+  result coded 1988-5 already goes, not as a second series of the same test. Results imported before keep their
+  series; match its name to CRP on Labs to join them (#893).
+- With SI (or conventional) units chosen, a spreadsheet's "1,250" (commas in thousands) is said as reported with its
+  unit ("Reported 1,250 mg/dL"), and "<1,250" keeps its "<" when converted (#892).
 
 ### Security
 - A document whose file began like a crafted PNM picture header (P1 and " #" repeated) no longer stalls the whole

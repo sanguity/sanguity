@@ -202,6 +202,21 @@ class Manual(unittest.TestCase):
         self.assertEqual([x["date"] for x in r.json()["rows"]], ["2026-04-03", "2026-04-25"])
         self.assertEqual(count(self.bad_pid), before)
 
+    def test_a_result_dated_after_today_is_questioned(self):
+        """#1356: a lab result typed with a year wrong (2028 for 2026) went in with no question and became the latest
+        draw the Overview reported. Refused as a home reading's is, with a day's slack for a time zone ahead."""
+        from datetime import date, timedelta
+        before = count(self.bad_pid)
+        ahead, tomorrow = (date.today() + timedelta(days=2)).isoformat(), (date.today() + timedelta(days=1)).isoformat()
+        r = self.post([{"date": "2026-01-05", "test": "LDL Cholesterol", "value": "130.5", "unit": "mg/dL"},
+                       {"date": ahead, "test": "LDL Cholesterol", "value": "99", "unit": "mg/dL", "range": "<100"}], pid=self.bad_pid)
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertEqual(r.json()["problems"], [f"Row 2 has a date after today ({ahead})."])
+        self.assertEqual([x["ok"] for x in r.json()["rows"]], [True, False])
+        self.assertEqual(count(self.bad_pid), before)
+        r = self.post([{"date": tomorrow, "test": "LDL Cholesterol", "value": "99", "unit": "mg/dL"}], save=False, pid=self.bad_pid)
+        self.assertEqual(r.json()["problems"], [])   # tomorrow: today somewhere ahead of the server's time zone
+
     def test_checking_saves_nothing_and_says_what_each_row_became(self):
         before = count(self.pid)
         r = self.post([{"date": "2026-03-01", "test": "hgb", "value": "18.1 H", "unit": "g/dL", "range": "13.5-17.5"},

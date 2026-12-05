@@ -8,20 +8,95 @@ from datetime import datetime
 
 # ------------------------------------------------------------------ dates, numbers, text
 
+# dates a file gives that aren't on the calendar ("2026-02-30", "2026-13-01", "T25:00"), noted by real() while a parse
+# that says_impossible_dates runs (#1360: an impossible date was kept as written and the browser moved it to Mar 2)
+_IMPOSSIBLE = contextvars.ContextVar("impossible_dates", default=None)
+_ISO_START = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?")
+
+
+def real(s):
+    """s, an ISO date or time ("2026-03-01", "2026-03-01T08:30:00-05:00"), when its date and time are on the calendar
+    and the clock; None, noted for the parse's warning (says_impossible_dates), when they aren't: never another day
+    in its place (#1360). Text that doesn't start with an ISO date is given back as it is, for its reader to judge."""
+    m = _ISO_START.match(s) if isinstance(s, str) else None
+    if not m:
+        return s
+    y, mo, d, hh, mi, ss = (int(x) if x is not None else 0 for x in m.groups())
+    try:
+        datetime(y, mo, d)
+        ok = hh <= 23 and mi <= 59 and ss <= 60   # 60: a leap second, as FHIR's dateTime allows
+    except ValueError:
+        ok = False
+    if ok:
+        return s
+    seen = _IMPOSSIBLE.get()
+    if seen is not None:
+        seen.append(m.group(0))
+    return None
+
+
+def says_impossible_dates(parse):
+    """A parse() that adds one warning for the dates real() refused while it ran (#1360), as the records they dated
+    were left out (or dated by another date the file gives) rather than moved to another day. Nested parses say it
+    once, the outermost."""
+    @functools.wraps(parse)
+    def wrapped(*args, **kwargs):
+        if _IMPOSSIBLE.get() is not None:
+            return parse(*args, **kwargs)
+        seen = []
+        token = _IMPOSSIBLE.set(seen)
+        said = lambda: (f"{n} date{'s' if n != 1 else ''} in the upload {'don' if n != 1 else 'doesn'}'t exist on the "   # noqa: E731
+                        f"calendar (like {sorted(set(seen))[0]}). Sanguity didn't move {'them' if n != 1 else 'it'} to "
+                        f"another day: what only {'they' if n != 1 else 'it'} dated was left out.")
+        try:
+            out = parse(*args, **kwargs)
+        except ValueError as e:   # nothing left to show: the refusal says why, when these dates are part of it
+            if not seen or type(e) is not ValueError:
+                raise
+            n = len(seen)
+            raise ValueError(f"{e} {said()}") from e
+        finally:
+            _IMPOSSIBLE.reset(token)
+        if seen and isinstance(out, dict):
+            n = len(seen)
+            out.setdefault("warnings", []).append(said())
+        return out
+    return wrapped
+
+
+@contextlib.contextmanager
+def dates_unnoted():
+    """Within it, real() notes nothing: a date only looked at to choose another by (a report's date from its first
+    member's) is said once, where what it dates is read, not twice (#1360)."""
+    token = _IMPOSSIBLE.set(None)
+    try:
+        yield
+    finally:
+        _IMPOSSIBLE.reset(token)
+
+
 def iso(s):
-    """Normalise to an ISO string with offset (local -05/-06 kept when present); a bare date becomes noon."""
+    """Normalise to an ISO string with offset (local -05/-06 kept when present); a bare date becomes noon. None for a
+    date that isn't on the calendar (real)."""
     if not s:
         return None
     s = s.strip()
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-        return s + "T12:00:00"
-    return s.replace("Z", "+00:00")
+        return real(s + "T12:00:00")
+    return real(s.replace("Z", "+00:00"))
+
+
+def says_a_date(s):
+    """True when s starts with a date written as one ("2026-03-01...", "20260301..."), on the calendar or not: told from
+    no date at all, so a warning for an impossible one (says_impossible_dates) isn't said again as "had no date"."""
+    return bool(re.match(r"\d{4}-?\d{2}-?\d{2}", (s or "").strip())) if isinstance(s, str) else False
 
 
 def ymd(s):
-    """YYYY-MM-DD from the start of "2026-03-01...", "20260301..." and the like; None when there's no date."""
+    """YYYY-MM-DD from the start of "2026-03-01...", "20260301..." and the like; None when there's no date, or one that
+    isn't on the calendar (real)."""
     m = re.match(r"(\d{4})-?(\d{2})-?(\d{2})", (s or "").strip())
-    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else None
+    return real(f"{m.group(1)}-{m.group(2)}-{m.group(3)}") if m else None
 
 
 # a number as printed, for a reader that finds one inside text (a value with its unit or flag after it, a range, a

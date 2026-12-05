@@ -156,6 +156,19 @@ class Insurers(Written):
         self.assertEqual([e["key"] for e in out["data"]["events"]], ["bcbs:id:a", "bcbs:id:b", "bcbs:X1|2026-01-09"])
         self.assertEqual(out["warnings"], ["1 claim had no service date and was left out."])
 
+    def test_an_impossible_date_is_said_once_not_also_as_no_date(self):   # review of #1360
+        out = claims_bcbs.parse(self.write("claims.json", {"details": {
+            "a": {"claimId": "X1", "serviceFromDate": "2026-01-02", "billedChargeAmount": 1, "memberPayableAmount": 1},
+            "b": {"claimId": "X2", "serviceFromDate": "2026-02-30", "billedChargeAmount": 1, "memberPayableAmount": 1},
+            "c": {"claimId": "X3", "billedChargeAmount": 5, "memberPayableAmount": 5}}}))
+        self.assertEqual(len([w for w in out["warnings"] if "exist on the calendar" in w]), 1, out["warnings"])
+        self.assertEqual([w for w in out["warnings"] if "no service date" in w], ["1 claim had no service date and was left out."])
+        out = claims_uhc.parse(self.write("claims.json", {"list": [
+            {"claimKey": "k1", "claimId": "U1", "serviceDate": "2026-02-30", "claimStatus": "PROCESSED", "balance": {"patientResponsibility": 1}},
+            {"claimKey": "k2", "claimId": "U2", "serviceDate": "2026-01-02", "claimStatus": "PROCESSED", "balance": {"patientResponsibility": 1}}], "details": {}}))
+        self.assertEqual(len([w for w in out["warnings"] if "exist on the calendar" in w]), 1, out["warnings"])
+        self.assertFalse([w for w in out["warnings"] if "no service date" in w], out["warnings"])
+
     def test_unreadable(self):
         files = self.write("claims.json", '{"list": [{"claimKey": "k", "patientResponsibility": 1}')
         with self.assertRaisesRegex(ValueError, "isn't readable JSON"):
