@@ -284,6 +284,57 @@ class PlanYears(unittest.TestCase):
         for imp in (n["import_id"], r.json()["import_id"]):
             self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{imp}/undo", headers=H).status_code, 200)
 
+    def test_8_a_bill_paid_in_parts(self):   # #1355, #1379
+        """A self-pay bill paid in instalments: the payments to its provider that add up to it exactly pay it, each
+        payment one bill's only; one payment short of it pays none of it (the whole bill stays not yet paid), and one
+        that would go past the bill pays no bill. A payment of another amount to a payee with no word in common pays no
+        bill, and isn't matched to one by hand either."""
+        def year(d):
+            return next(y for y in self.years()[0]["years"] if y["start"] <= d <= y["end"])
+
+        def pay(*items):
+            r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"save": True, "items": [
+                {"kind": "payment", "date": d, "payee": who, "amount": str(a)} for d, who, a in items]}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            return r.json()["import_id"]
+        before = year("2026-11-02")
+        b = self.newest(self.send("POST", "bills", {"service": "2026-11-02", "provider": "Harbor Imaging (fictional)", "amount": 300}, 201))
+        b2 = self.newest(self.send("POST", "bills", {"service": "2026-11-03", "provider": "Harbor Imaging", "amount": 300}, 201))
+        self.assertEqual(year("2026-11-02")["notPaid"], round(before["notPaid"] + 600, 2))
+        imps = [pay(("2026-11-12", "Harbor Imaging", 150))]
+        x = self.bills()[b["id"]]
+        self.assertEqual((x["paid"], x["payments"], year("2026-11-02")["notPaid"]), (0.0, [], round(before["notPaid"] + 600, 2)),
+                         "half a bill isn't worked out to be this bill's")
+        # the second instalment on another date, then a third and a fourth: two a bill, the older bill first
+        imps.append(pay(("2026-11-15", "Harbor Imaging", 150), ("2026-11-20", "Harbor Imaging", 150), ("2026-12-01", "Harbor Imaging", 150),
+                        ("2026-12-02", "Harbor Imaging", 150)))
+        o = self.years()[0]
+        bs = {x["id"]: x for x in o["bills"]}
+        by = {p["i"]: p for p in o["payments"]}
+        for x in (bs[b["id"]], bs[b2["id"]]):
+            self.assertEqual((x["paid"], len(x["payments"]), x["left"], x["paidBy"]), (300.0, 2, 0.0, "auto"))
+        self.assertFalse(set(bs[b["id"]]["payments"]) & set(bs[b2["id"]]["payments"]), "a payment pays one bill")
+        self.assertEqual(sorted(by[i]["bill"] for i in bs[b["id"]]["payments"] + bs[b2["id"]]["payments"]), sorted([b["id"]] * 2 + [b2["id"]] * 2))
+        spare = [p for p in o["payments"] if p["bill"] is None and p["claim"] is None and p["key"].startswith("manual:")]
+        self.assertEqual(len(spare), 1, "the fifth $150 would go past both bills: paying none")
+        y = year("2026-11-02")
+        self.assertEqual(y["notPaid"], before["notPaid"], "paid, so no longer not yet paid")
+        self.assertEqual(y["outOfPocket"], round(y["unpaidShares"] + y["unpaidBills"] + y["paid"], 2))
+        # another amount, a payee with no word in common: worked out to pay no bill, and it can't be matched by hand
+        self.send("DELETE", f"bills/{b2['id']}")
+        b3 = self.newest(self.send("POST", "bills", {"service": "2027-03-01", "provider": "Bayview Surgery (fictional)", "amount": 300}, 201))
+        imps.append(pay(("2027-03-10", "Pay desk", 270)))
+        d = whole(self.robin, self.pid)
+        p270 = next(p for p in d["oop"]["payments"] if d["outOfPocket"]["payments"][p["i"]]["amount"] == 270)
+        self.assertIsNone(p270["bill"])
+        self.assertEqual(year("2027-03-01")["notPaid"] - year("2027-03-01")["unpaidShares"], 300.0)
+        out = self.send("PUT", "mark", {"payment": p270["key"], "bill": b3["id"], "hsa": "auto"})
+        self.assertEqual({b["id"]: b for b in out["oop"]["bills"]}[b3["id"]]["payments"], [])
+        for bid in (b["id"], b3["id"]):
+            self.send("DELETE", f"bills/{bid}")
+        for imp in imps:
+            self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{imp}/undo", headers=H).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

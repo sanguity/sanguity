@@ -472,6 +472,46 @@ class Costs(unittest.TestCase):
                 self.saved(jid)
             self.assertEqual(counted(), ([60.0, 60.0], 3))
 
+    def test_93_an_export_with_costs_loads_back_and_a_refund_pays_no_bill(self):   # #1355 review
+        """Export everything with a bill, payments (one a refund) and marks on them loads into another profile, saves
+        and loads again; a payment can't be said to have paid a bill by hand (a "bill" in a mark changes nothing), and a
+        refund (a negative payment) is never a bill's payment."""
+        from server import profiles as prof
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        a, b = (prof.create_profile(db, f"Costs {n} (fictional)", owner_id=uid) for n in ("from", "to"))
+        db.close()
+        self.pid = a
+        csv = ("Date,Payee,Amount,Account,Memo\n10/02/2026,Bayview Surgery (fictional),-270.00,Checking,Bill\n"
+               "10/09/2026,Bayview Surgery (fictional),50.00,Checking,Refund\n")
+        self.saved(self.job(self.upload("oct.csv", csv.encode()))[0])
+        r = self.robin.post(f"/api/profiles/{a}/costs/bills", json={"service": "2026-10-01", "provider": "Bayview Surgery (fictional)", "amount": 300}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        d = self.data()
+        bill = d["oop"]["bills"][0]
+        rows = d["outOfPocket"]["payments"]
+        refund = next(p for p in d["oop"]["payments"] if rows[p["i"]]["amount"] < 0 and abs(rows[p["i"]]["amount"]) == 50)
+        paid = next(p for p in d["oop"]["payments"] if abs(rows[p["i"]]["amount"]) == 270)
+        for p in (refund, paid):   # a "bill" says nothing the Costs tab keeps: only the tag below is marked
+            out = self.mark(payment=p["key"], bill=bill["id"], hsa="HSA")
+            now = {x["key"]: x for x in out["oop"]["payments"]}[p["key"]]
+            self.assertEqual((now["bill"], now["hsa"]), (None, "HSA"), "no hand match to a bill")
+        self.mark(payment=paid["key"], claim=0)
+        x = {y["id"]: y for y in self.data()["oop"]["bills"]}[bill["id"]]
+        self.assertEqual((x["paid"], x["payments"], x["left"]), (0.0, [], 300.0), "a refund and a part-paid sum pay nothing")
+        r = self.robin.get(f"/api/profiles/{a}/export")
+        self.assertEqual(r.status_code, 200)
+        self.pid = b
+        for n in range(2):
+            jid, j = self.job(self.upload("export.zip", r.content))
+            self.assertEqual((j["state"], j["importer"]), ("preview", "sanguity"), j)
+            self.assertEqual((j["restores"].get("costBills"), j["restores"].get("corrections", 0) >= 2), (1, True), j)
+            if n == 0:
+                self.saved(jid)
+        got = self.data()
+        self.assertEqual(len(got["oop"]["bills"]), 1)
+        self.assertEqual(sorted(p["hsa"] for p in got["oop"]["payments"]), ["HSA", "HSA"])
+
     def test_9b_a_payments_spreadsheet_with_both_signs(self):
         """#1199: a budgeting app's export (money out negative) saved, then one overlapping it with a refund row: only
         the new payment and the refund are new, the rest already here; the review says how it read the signs, and

@@ -36,7 +36,8 @@ The same money can arrive two of those ways, so annotate() works out, for every 
   premium   a payment for insurance (its "For" says premium): never matched to a claim, and never out of pocket
 
 Out of pocket is one figure, defined here and nowhere else (#1163): what care cost you, the claims' shares counted
-(no payment matched) plus the payments for care, each counted once; premiums are never in it, and are shown on
+(no payment matched) and what's left of the bills with no claim (#1379), plus the payments for care, each counted
+once; premiums are never in it, and are shown on
 their own line. costplan.years sums it per plan or calendar year (Costs' Summary) from the flows annotate() works
 out; the page adds up the same rows for a period (costs.js oopFigures), and the tax-year report lists premiums apart.
 
@@ -55,7 +56,8 @@ before):
   claims    [{id (event id), key, owe, by ([i] matched), paid, counted, hsa, marked}]   claim shares over zero
   plans     the plan years typed in (costplan.plans, #1127)
   bills     the bills typed in, each lined up against a claim (costplan.lined_up, #1128); one with no claim is paid
-            by a payment matched to it as one is to a claim (_pay_bills, #1193): the payment's "bill" is its id
+            by the payments matched to it (_pay_bills, #1193, #1355): each payment's "bill" is its id, the bill's
+            "left" what's still not paid
   years     the deductible and out-of-pocket sums per plan year, or calendar year outside them, with the year's
             payments, premiums and what's not yet paid (costplan.years, flows())
 Never stored from an import (records.SERVED): an export's data.json has it, worked out again when loaded.
@@ -345,32 +347,63 @@ def annotate(db, pid, data, imps=()):
 
 
 def _pay_bills(counted, bills):
-    """A bill with no claim (self-pay, "no claim yet", or its claim's import undone) is paid by a payment matched to
-    it the way one is to a claim (#1193): one counted for care and paying no claim, the bill's amount, dated from
-    MATCH_BEFORE days before to MATCH_AFTER days after its date of service, a payee sharing a word with its provider;
-    the nearest in time, one payment a bill. Sets the bill's paid, payments and paidBy ("auto"), the payment's bill."""
-    pairs = []
+    """A bill with no claim (self-pay, "no claim yet", or its claim's import undone) is paid by the payments matched
+    to it (#1193, #1355), each payment one bill's at most, and only one counted for care and paying no claim:
+      one       the bill's amount, dated from MATCH_BEFORE days before to MATCH_AFTER days after its date of service,
+                a payee sharing a word with its provider (or none): the nearest in time
+      parts     for a bill still with none, oldest first: the payments in those days to a payee sharing a word with
+                its provider, each less than the bill, taken in date order while their sum stays within it, and
+                matched only when they add up to it exactly (two $150 payments for a $300 bill); a sum short of it
+                is left unmatched, never guessed to be this bill's (the person changes the bill's amount)
+    Sets the bill's paid (the sum), payments, paidBy ("auto") and left (what's still not
+    paid: the amount less what was paid, never below 0; None for a bill with a claim, whose share is counted instead),
+    and the payment's bill and match ("auto")."""
+    open_ = {b["id"]: b for b in bills if b.get("claim") is None}
+    for b in bills:
+        b["left"] = None if b.get("claim") is not None else _money(b.get("amount"))
+
+    def link(p, b, how):
+        p["bill"], p["match"] = b["id"], how
+        b["payments"].append(p["i"])
+        b["paid"] = round(b["paid"] + p["_amt"], 2)
+        b["paidBy"] = how
+        b["left"] = round(max(0.0, _money(b.get("amount")) - b["paid"]), 2)
+
+    def free(p):
+        return p["claim"] is None and not p["premium"] and p["bill"] is None
+
+    near = []   # (payment, bill, days apart): a payment that may be one of the bill's
     for p in counted:
-        if p["claim"] is not None or p["premium"] or p["_day"] is None or p["_amt"] <= 0:
+        if not free(p) or p["_day"] is None or p["_amt"] <= 0:
             continue
-        for b in bills:
+        for b in open_.values():
             d = _day(b.get("service"))
-            if b.get("claim") is not None or d is None or abs(_money(b.get("amount")) - p["_amt"]) >= 0.005:
-                continue
-            gap = p["_day"] - d
-            if -MATCH_BEFORE <= gap <= MATCH_AFTER and _alike(p["_p"].get("payee"), b.get("provider")):
-                pairs.append((abs(gap), p["i"], b["id"], p, b))
-    pairs.sort(key=lambda t: t[:3])
-    for _, _, _, p, b in pairs:
+            if d is not None and -MATCH_BEFORE <= p["_day"] - d <= MATCH_AFTER and _alike(p["_p"].get("payee"), b.get("provider")):
+                near.append((p, b, abs(p["_day"] - d)))
+    one = sorted(((gap, p["i"], b["id"], p, b) for p, b, gap in near if abs(_money(b.get("amount")) - p["_amt"]) < 0.005),
+                 key=lambda t: t[:3])
+    for _, _, _, p, b in one:
         if p["bill"] is None and not b["payments"]:
-            p["bill"] = b["id"]
-            b.update(paid=p["_amt"], payments=[p["i"]], paidBy="auto")
+            link(p, b, "auto")
+    for b in sorted(open_.values(), key=lambda b: (str(b.get("service") or ""), b["id"])):
+        amount, named = _money(b.get("amount")), words(b.get("provider"))
+        if b["payments"] or amount <= 0 or not named:
+            continue
+        took, total = [], 0.0
+        for p in sorted((p for p, x, _ in near if x is b and p["bill"] is None and p["_amt"] < amount - 0.005
+                         and words(p["_p"].get("payee")) & named), key=lambda p: (p["_day"], p["i"])):
+            if total + p["_amt"] <= amount + 0.005:
+                took.append(p)
+                total = round(total + p["_amt"], 2)
+        if len(took) > 1 and abs(total - amount) < 0.005:
+            for p in took:
+                link(p, b, "auto")
 
 
 def flows(data, counted, claims, bills):
     """The money of each day, for costplan.years: [(ISO day, what, amount)], what one of costplan.FLOWS. A payment
-    counted is paid (for care) or premiums; a claim's share counted is unpaidShares and notPaid; a bill lined up with
-    no claim and no payment matched to it is notPaid; an HSA or FSA tag adds it to hsa or fsa too."""
+    counted is paid (for care) or premiums; a claim's share counted is unpaidShares and notPaid; what's left of a bill
+    with no claim (its "left", _pay_bills) is unpaidBills and notPaid; an HSA or FSA tag adds it to hsa or fsa too."""
     days = {c.get("id"): str(c.get("d") or "")[:10] for c in data.get("costs") or [] if isinstance(c, dict)}
     out = []
     for p in counted:
@@ -384,6 +417,7 @@ def flows(data, counted, claims, bills):
             out += [(d, "unpaidShares", cl["counted"]), (d, "notPaid", cl["counted"])]
             if cl["hsa"]:
                 out.append((d, cl["hsa"].lower(), cl["counted"]))
-    out += [(b["service"], "notPaid", _money(b.get("amount"))) for b in bills
-            if b.get("claim") is None and not b.get("payments") and b.get("service")]
+    for b in bills:
+        if b.get("claim") is None and b.get("left") and b.get("service"):
+            out += [(b["service"], "unpaidBills", b["left"]), (b["service"], "notPaid", b["left"])]
     return out

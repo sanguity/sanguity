@@ -94,6 +94,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   stays so (#1338).
 
 ### Fixed
+- Costs: a bill with no claim paid in instalments now shows as paid: payments to its provider in the six months after it
+  that add up to it exactly are matched to it (two $150 payments for a $300 bill), never one payment to two bills, and
+  never more than the bill. Payments that don't add up to it (one $150 payment so far) aren't matched, and the whole
+  bill stays in Not yet paid; if you paid another amount, change the bill's amount (#1355).
+- Costs: Payments and bills now counts an unpaid bill as the Summary does: its "Not yet paid" figure (it was "Claim
+  shares with no payment") adds the bills with no payment to the claim shares, the bill is listed under Every amount
+  paid or owed, and it's in Total out of pocket until it's paid (#1379).
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can
   say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day
   said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust

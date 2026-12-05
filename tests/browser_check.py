@@ -9534,8 +9534,8 @@ def main():
             page.click("#costView button:text-is('Payments and bills')")
             settle(200)
             kept278 = [js(more), js("document.getElementById('oopTax').checkVisibility()")]
-            check("…What you paid: its own three figures, total out of pocket (premiums apart, #1163), paid for care and claim shares with no payment, the rest under More figures; focus on it",
-                  paid278[0] == ["Total out of pocket", "Paid for care", "Claim shares with no payment"] and paid278[1][:1] == [False] and paid278[1][1] >= 3
+            check("…What you paid: its own three figures, total out of pocket (premiums apart, #1163), paid for care and not yet paid (claim shares and bills, as the Summary counts it, #1379), the rest under More figures; focus on it",
+                  paid278[0] == ["Total out of pocket", "Paid for care", "Not yet paid"] and paid278[1][:1] == [False] and paid278[1][1] >= 3
                   and paid278[2] == "Payments and bills" and paid278[3] == [True, False], paid278)
             check("…More figures opened stays open, the HSA and FSA by year in it", kept278[0][0] is True and kept278[1] is True, kept278)
             js("costState.more = false; costState.view = 'claims'; renderCosts()")

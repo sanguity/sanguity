@@ -360,6 +360,11 @@ function oopRows() {
     rows.push({type: "claim", d: c.d, who: c.prov || "", group: c.kind === "pharmacy" ? "Pharmacy" : "Medical bills", amount: s.owe, counted: s.counted,
       src: "claim", hsa: s.hsa || null, claim: c, id: s.id, marked: s.marked, ins: c.ins || ""});
   }
+  // (#1379) what's left of a bill with no claim, as the Summary's Not yet paid counts it (oop.py flows): owed, like a
+  // claim's share with no payment, until the payments matched to it add up to it
+  for (const b of o.bills || []) if (b.claim == null && b.left >= 0.005 && b.service)
+    rows.push({type: "bill", d: b.service, who: b.provider || "", group: "Medical bills", amount: b.amount, counted: b.left,
+      src: "bill", hsa: null, id: b.id, bill: b, paid: b.paid || 0});
   return rows;
 }
 function paidRows() { return inPeriod(oopRows()); }
@@ -367,11 +372,13 @@ function paidRows() { return inPeriod(oopRows()); }
    care), and the premiums apart, never added in */
 function oopOf(rows) {
   const sum = xs => xs.reduce((a, r) => a + r.counted, 0), care = rows.filter(r => r.counted && !r.premium), prem = rows.filter(r => r.counted && r.premium);
-  return {care, prem, total: sum(care), premiums: sum(prem), paid: sum(care.filter(r => r.type === "pay")), shares: sum(care.filter(r => r.type === "claim"))};
+  return {care, prem, total: sum(care), premiums: sum(prem), paid: sum(care.filter(r => r.type === "pay")), shares: sum(care.filter(r => r.type === "claim")),
+    bills: sum(care.filter(r => r.type === "bill"))};
 }
 const srcText = r => r.type === "claim" ? `Your share, per ${r.ins ? r.ins + "'s" : "the"} claim; no payment recorded`
+  : r.type === "bill" ? (r.paid ? `A bill you typed in; ${usd2(r.paid)} of ${usd2(r.amount)} paid` : "A bill you typed in; no payment recorded")
   : (OOP_SRC[r.src] || OOP_SRC.records) + (r.est ? " (estimated)" : "");
-const oopKey = r => r.type === "claim" ? "c" + r.id : "p" + r.i;
+const oopKey = r => r.type === "claim" ? "c" + r.id : r.type === "bill" ? "b" + r.id : "p" + r.i;
 /* focus once the editor's own buttons have drawn the list again (never <body>): Close's back to the row's date, the
    button that opened it (#448); a mark's (key) where it was, else, the button gone ("These are two payments" isn't
    drawn once they are, #1198), the editor's Save; its row filtered out since (a row above or HSA only picked, the
@@ -396,6 +403,7 @@ function oopEditor(r) {
   const msg = el("p", {class: "hint oop-msg"});   // shown and said by sayIn (util.js, #209)
   const box = el("div", {class: "oop-edit", id: "oopEdit"});
   box.append(el("h4", {class: "sub", text: r.type === "claim" ? `Your share of “${r.claim.title}”, ${fmtD(dayTs(r.d))}`
+    : r.type === "bill" ? `The bill from ${r.who || "(no provider)"}, ${fmtD(dayTs(r.d))}`
     : `${usd2(r.amount)} to ${r.who || "(no payee)"}, ${fmtD(dayTs(r.d))}`}));
   const lines = [];
   if (r.type === "pay") {
@@ -408,11 +416,15 @@ function oopEditor(r) {
       if (o) lines.push(`Counted as its own payment. The payment of ${fmtD(dayTs(o.d))} is the same amount to the same payee; if it's this one, say so.`);
     }
     if (r.claim) lines.push(`Paid the claim “${r.claim.title}” of ${fmtD(dayTs(r.claim.d))} (your share ${usd2(r.claim.owe)}), ${r.match === "auto" ? "matched by amount, date and provider" : "matched by hand"}; that share isn't counted again.`);
-    else if (r.bill != null) {   // a bill with no claim, paid by this one (#1193)
+    else if (r.bill != null) {   // a bill with no claim, paid by this one, or by it and others (#1193, #1355)
       const b = ((DATA.oop || {}).bills || []).find(x => x.id === r.bill);
-      lines.push(b ? `Paid the bill from ${b.provider} of ${fmtD(dayTs(b.service))}, matched by provider, amount and date; it's no longer counted as not yet paid.` : "Paid a bill.");
-    } else if (r.counted) lines.push("Not matched to a claim.");
+      lines.push(b ? `Paid the bill from ${b.provider} of ${fmtD(dayTs(b.service))} (${usd2(b.amount)}), ${b.payments.length > 1 ? `with ${b.payments.length - 1} other payment${b.payments.length > 2 ? "s" : ""} to that provider that add up to it`
+        : "matched by provider, amount and date"}; ${b.left >= 0.005 ? `${usd2(b.left)} of it is still counted as not yet paid` : "it's no longer counted as not yet paid"}.` : "Paid a bill.");
+    } else if (r.counted) lines.push("Not matched to a claim or a bill.");
     if (r.hsa) lines.push(`Tagged ${r.hsa}${r.hsaFrom === "account" ? " from what it was paid with" : r.hsaFrom === "typed" ? " when it was typed in" : ""}.`);
+  } else if (r.type === "bill") {   // (#1379) a bill with no claim, owed until its payments add up to it
+    lines.push(`Where the number came from: the bill you typed in, ${usd2(r.amount)}${r.paid ? `, less ${usd2(r.paid)} paid in the payment${r.bill.payments.length === 1 ? "" : "s"} matched to it` : ""}. It's counted as not yet paid until the payments matched to it add up to it.`,
+      "If you paid a different amount, change the bill's amount under Bills.");
   } else lines.push(`Where the number came from: the claim's patient responsibility${r.ins ? ", as " + r.ins + " reported it" : ""}. It's counted until a payment is matched to the claim.`);
   for (const l of lines) box.append(el("p", {class: "hint", style: {margin: "2px 0"}, text: l}));
   const btns = el("div", {class: "btns my-2"});
@@ -420,7 +432,7 @@ function oopEditor(r) {
   if (r.claim && byId.get(r.claim.id)) btns.append(el("button", {class: "btn", type: "button", text: "Open claim", onclick: () => openEvent(byId.get(r.claim.id))}));
   btns.append(el("button", {class: "btn", type: "button", text: "Close", onclick: () => { paidState.open = null; renderCosts(); oopFocus(oopKey(r)); }}));
   box.append(btns);
-  if (canEdit()) {
+  if (canEdit() && r.type !== "bill") {   // a bill's own row: changed under Bills, its payments matched from theirs
     const target = r.type === "claim" ? {event: r.id} : {payment: r.key};
     const now = r.type === "claim" ? (r.hsa || "auto") : r.hsaFrom === "marked" ? (r.hsa || "none") : "auto";
     const opts = r.type === "claim" ? [["auto", "Not tagged"], ["HSA", "HSA"], ["FSA", "FSA"]]
@@ -462,17 +474,18 @@ function renderPaid(box, claimRows) {
   }
   const rows = paidRows(), counted = rows.filter(r => r.counted);
   const sum = xs => xs.reduce((a, r) => a + r.counted, 0);
-  const pays = counted.filter(r => r.type === "pay"), shares = counted.filter(r => r.type === "claim");
+  const pays = counted.filter(r => r.type === "pay"), shares = counted.filter(r => r.type === "claim"), owed = counted.filter(r => r.type === "bill");
   const has = s => all.some(r => r.src === s);
   // each source: its name, what the ⓘ adds, its shorter name where two are named and its shortest where three are
   // (one line at 390 px, #465, #467)
   const ways = [has("typed") && ["payments typed in", ""], has("file") && ["a payments file you uploaded", "", "a payments file", "a file"],
-    has("records") && ["payments imported with your records", "", "payments imported", "imported"], has("claim") && ["claims' shares", " with no payment matched", "", "claims"]].filter(Boolean);
+    has("records") && ["payments imported with your records", "", "payments imported", "imported"], has("claim") && ["claims' shares", " with no payment matched", "", "claims"],
+    has("bill") && ["bills typed in", " not yet paid in full", "", "bills"]].filter(Boolean);
   const from = whole => "From " + (xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1))(ways.map(w => whole ? w[0] + w[1]
     : ways.length > 2 && w[3] || ways.length > 1 && w[2] || w[0])) + ".";
   // the view's heading, its figures under it in their card (#448); its hint one line, where the amounts came from, and
   // the rest behind its ⓘ: how each amount is counted (#280, #465)
-  const top = [head1, aboutWords({name: "what you paid"}, from(true), "A payment that arrived two ways is counted once, and a claim's share only until a payment is matched to it. Click a row below to see where its number came from."),
+  const top = [head1, aboutWords({name: "what you paid"}, from(true), "A payment that arrived two ways is counted once, a claim's share only until a payment is matched to it, and a bill with no claim until the payments matched to it add up to it. Click a row below to see where its number came from."),
     el("p", {class: "hint", text: from(false)})];
   const tile = statTile, o = oopOf(counted), forCare = o.care.filter(r => r.type === "pay"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const typed = sum(forCare.filter(r => r.src === "typed")), file = sum(forCare.filter(r => r.src === "file")), imp = sum(forCare.filter(r => r.src === "records"));
@@ -481,13 +494,15 @@ function renderPaid(box, claimRows) {
   // the figures (#278): out of pocket and its two parts first (with no claims, the HSA's), the rest under More
   // figures; premiums on a tile of their own, never in out of pocket (#1163)
   const hsaTile = tile("Paid with an HSA", usd(hsa), "tagged HSA", "oopHsa");
-  const head = [tile("Total out of pocket", usd(o.total), `${n(forCare.length, "payment")} for care${shares.length ? ` + ${n(shares.length, "claim share")}` : ""}; premiums not included`, "oopTotal"),
+  const head = [tile("Total out of pocket", usd(o.total), `${n(forCare.length, "payment")} for care${shares.length ? ` + ${n(shares.length, "claim share")}` : ""}${owed.length ? ` + ${n(owed.length, "bill")} not yet paid` : ""}; premiums not included`, "oopTotal"),
     tile("Paid for care", usd(o.paid), [typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
-    claims ? tile("Claim shares with no payment", usd(o.shares), "per the insurers; counted until a payment matches") : hsaTile];
+    // (#1379) what's not yet paid, as the Summary counts it: claim shares and bills with no payment recorded
+    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), "claim shares and bills with no payment recorded", "oopOwed") : hsaTile];
   const tiles = [];
   if (o.prem.length) tiles.push(tile("Premiums paid", usd(o.premiums), (o.prem.some(r => r.est) ? "includes estimated months; " : "") + "insurance premiums, apart from out of pocket", "oopPrem"));
   if (claims) tiles.push(tile("Payments matched to claims", matched.toLocaleString("en-US"), dups ? `${dups} that arrived twice, counted once` : "by amount, date and provider, or by hand"), hsaTile);
   else if (dups) tiles.push(tile("Counted once", dups.toLocaleString("en-US"), "payments that arrived twice"));
+  if (!claims && owed.length) tiles.push(hsaTile);
   tiles.push(tile("Paid with an FSA", usd(fsa), "tagged FSA", "oopFsa"));
   // HSA and FSA by year, under More figures too
   const years = new Map();
@@ -578,11 +593,13 @@ function renderPaid(box, claimRows) {
       el("td", {style: {whiteSpace: "nowrap"}}, el("button", {class: "cell-btn", type: "button", "aria-expanded": paidState.open === oopKey(r), "aria-controls": r === open ? "oopEdit" : null, text: fmtD(dayTs(r.d)),
         onclick: ev => { ev.stopPropagation(); toggle(r); $(`#paidTable tr[data-oop="${oopKey(r)}"] .cell-btn`)?.focus({preventScroll: true}); }})),
       el("td", {text: r.who || "—"}),
-      el("td", {"data-tip": r.memo || null, text: r.type === "claim" ? `${r.group} · ${r.claim.title}` : r.group + (r.claim ? " · paid a claim" : "")}),
+      el("td", {"data-tip": r.memo || null, text: r.type === "claim" ? `${r.group} · ${r.claim.title}` : r.type === "bill" ? `${r.group} · bill not yet paid`
+        : r.group + (r.claim ? " · paid a claim" : r.bill != null ? " · paid a bill" : "")}),
       el("td", {text: srcText(r) + (r.receipt != null ? " · receipt" : "")}),
       el("td", {text: r.hsa || ""}),
       el("td", {class: "num", style: {whiteSpace: "nowrap", color: r.amount < 0 ? "var(--good-text)" : null},
-        text: (r.amount < 0 ? `${usd2(-r.amount)} refund` : usd2(r.amount)) + (r.dup != null ? " · counted once" : "")})),
+        text: r.type === "bill" && r.paid ? `${usd2(r.counted)} of ${usd2(r.amount)} left`
+          : (r.amount < 0 ? `${usd2(-r.amount)} refund` : usd2(r.amount)) + (r.dup != null ? " · counted once" : "")})),
       r === open ? el("tr", {class: "oop-open"}, el("td", {colspan: 6}, edit)) : null].filter(Boolean)))))));
   if (list.length > shown) tw.append(showAll(list.length,
     () => { paidState.limit = list.length; renderCosts(); document.querySelectorAll("#paidTable tbody tr[data-oop] .cell-btn")[shown]?.focus(); }));   // the first one added
@@ -813,10 +830,11 @@ function billCard() {
     const lines = [billFacts(b)];
     if (b.claim != null) lines.push(`Billed ${usd2(b.amount)} · owed per plan ${usd2(b.owe)} · paid so far ${usd2(b.paid)}${b.payments.length ? ` (${b.payments.length} payment${b.payments.length === 1 ? "" : "s"})` : ""}`,
       `Claim of ${c ? fmtD(dayTs(c.t)) : "—"}${c ? `: ${c.title}` : ""}, ${b.match === "auto" ? "matched by provider, date and amount" : "chosen by hand"}.`);
-    else if (b.payments.length) {   // no claim: paid by a payment matched to the bill itself (#1193)
-      const p = ((DATA.outOfPocket || {}).payments || [])[b.payments[0]];
-      lines.push(`Paid ${usd2(b.paid)}${p ? ` on ${fmtD(dayTs(p.d))}` : ""}, the payment matched by provider, amount and date.`);
-    }
+    else if (b.payments.length) {   // no claim: paid by the payments matched to the bill itself (#1193, #1355)
+      const ps = (DATA.outOfPocket || {}).payments || [], p = b.payments.length === 1 ? ps[b.payments[0]] : null;
+      lines.push(`Paid ${usd2(b.paid)} of ${usd2(b.amount)}${p ? ` on ${fmtD(dayTs(p.d))}` : ` in ${b.payments.length} payments`}${b.left >= 0.005 ? `; ${usd2(b.left)} not yet paid` : ""}.`,
+        b.payments.length === 1 ? "The payment matched by provider, amount and date." : "Payments to the provider that add up to the bill.");
+    } else lines.push("Not yet paid: no payment matched to it. A payment is matched by its provider, amount and date; if you paid a different amount, change the bill's amount.");
     if (b.due) lines.push(`Due ${fmtD(dayTs(b.due))}.`);
     const part = el("div", {id: "bill-" + b.id, class: "mt-3 bill-lines"}, el("h4", {class: "sub", text: `${b.provider}, ${fmtD(dayTs(b.service))} · ${usd2(b.amount)}`}),
       ...lines.map((l, i) => el("p", {class: i ? "hint" : null, text: l})));

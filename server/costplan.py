@@ -20,8 +20,9 @@ years(data, plans, flows) -> [{start, end, plan (its id, or None for a calendar 
 familyDeductible, familyOop (the limits typed, None when not), towardDeductible, share (the claims' shares, what the
 out-of-pocket max counts), claims ([event ids] that count), noSplit (how many of those give no deductible part),
 claimCount, insurancePaid, and the year's money as oop.annotate works it out (#1163): paid (payments for care),
-premiums, unpaidShares (claims' shares with no payment matched), notPaid (those and bills with no claim),
-outOfPocket (unpaidShares + paid: oop.py's one definition), hsa, fsa}], newest first. Costs' Summary is one of these
+premiums, unpaidShares (claims' shares with no payment matched), unpaidBills (what's left of the bills with no
+claim, less the payments matched to them, #1355), notPaid (unpaidShares + unpaidBills), outOfPocket (unpaidShares +
+unpaidBills + paid: oop.py's one definition), hsa, fsa}], newest first. Costs' Summary is one of these
 years; oop.annotate serves them as data["oop"]["years"] and the plan years themselves as data["oop"]["plans"].
 """
 import json, math
@@ -181,7 +182,7 @@ def _money(x):
     return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else 0.0
 
 
-FLOWS = ("paid", "premiums", "notPaid", "unpaidShares", "hsa", "fsa")
+FLOWS = ("paid", "premiums", "notPaid", "unpaidShares", "unpaidBills", "hsa", "fsa")
 
 
 def years(data, typed, flows=()):
@@ -216,7 +217,7 @@ def years(data, typed, flows=()):
                  claims=[c["id"] for c in rs], noSplit=sum(1 for c in rs if not isinstance(c.get("ded"), (int, float))),
                  insurancePaid=round(sum(_money(c.get("paid")) for c in alls), 2), claimCount=len(alls),
                  **{k: round(sum(v for w, v in fl if w == k), 2) for k in FLOWS})
-        y["outOfPocket"] = round(y["unpaidShares"] + y["paid"], 2)   # the one definition (oop.py)
+        y["outOfPocket"] = round(y["unpaidShares"] + y["unpaidBills"] + y["paid"], 2)   # the one definition (oop.py)
     return sorted(out + list(cal.values()), key=lambda y: y["start"], reverse=True)
 
 
