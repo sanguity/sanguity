@@ -49,7 +49,14 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # about 13 minutes (#1029: the browser check, 63 more, is the browser job's now)
+    timeout-minutes: 20   # each shard about 5-8 minutes (the steps in one job took about 20)
+    # three shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the performance
+    # budgets and the quick checks, 2 connected sources, the importers and the slower import tests, 3 the rest. A
+    # step with no `if:` runs in every shard, so one added without it is run (three times), never left out.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
 
@@ -58,31 +65,40 @@ jobs:
           python-version: "3.12"
 
       - name: Python files compile
+        if: matrix.shard == 1
         run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py
 
       - name: Which jobs a pull request runs (docs only, templates only, tests only, CI itself)
+        if: matrix.shard == 1
         run: python tests/test_ci_changes.py
 
       - name: Shell scripts parse
+        if: matrix.shard == 1
         run: bash -n docker/dev-stack.sh
 
       - name: "Styles from the tokens (#252): no more raw colours, px font sizes, radii, shadows or script-set styles than allowed"
+        if: matrix.shard == 1
         run: python tests/test_css_tokens.py
 
       - name: "The kinds of record's colours (#301): eight at most, through the palette checks in light and dark"
+        if: matrix.shard == 1
         run: python tests/test_palette.py
 
       - name: "QR codes (#284): our own encoder against published vectors and an independent encoder's symbols, every length read back (node, as the runner has it)"
+        if: matrix.shard == 1
         run: python tests/test_qr.py
 
       - name: "Insurance cards' photos (#1168): the card found and straightened in fixture photos, straight, skewed, turned and in low contrast (node)"
+        if: matrix.shard == 1
         run: python tests/test_cardcrop.py
 
       - name: JSON templates parse
+        if: matrix.shard == 1
         run: for f in *.example.json lab-aliases.json condition-presets.json lab-test-pages.json; do python -m json.tool "$f" > /dev/null || exit 1; done
 
 
       - uses: astral-sh/setup-uv@v10.4.0
+        if: matrix.shard == 1
         with:
           version: "0.13.8"
 
@@ -90,6 +106,7 @@ jobs:
       # keeping the pins it already has: every package of the .in, with hashes and platform markers. Comments
       # are left out of the comparison, so a different uv version's annotations don't matter.
       - name: Lock files match requirements.in (also checks Dependabot's regenerated locks)
+        if: matrix.shard == 1
         run: |
           mkdir -p /tmp/locks
           for lock in requirements.txt requirements-dev.txt; do
@@ -102,11 +119,13 @@ jobs:
           done
 
       - name: compose.yaml and compose.release.yaml are valid
+        if: matrix.shard == 1
         run: |
           docker compose config --quiet
           docker compose -f compose.release.yaml config --quiet
 
       - name: Demo data is deterministic
+        if: matrix.shard == 1
         run: |
           python -I demo/generate.py /tmp/demo --end 2026-11-15
           sha256sum /tmp/demo/data.json > /tmp/first
@@ -123,195 +142,259 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: "The browser job's parts are tests/browser_check.py's, in its order (#1029: a part left out would never run here)"
+        if: matrix.shard == 1
         run: |
           want=$(python tests/browser_check.py --parts | paste -sd, -)
           got=$(grep -oP '^ +part: \[\K[^]]*' .github/workflows/check.yml | tr -d ' ')
           test "$want" = "$got" || { echo "check.yml's browser matrix is [$got]; browser_check.py's PARTS are $want"; exit 1; }
 
       - name: API tests (sign-in, sessions, roles, sharing, documents)
+        if: matrix.shard == 3
         run: python tests/test_api.py
 
       - name: "A fresh install starts empty; the demo is a profile of its own, added on request and removed whole (#1101)"
+        if: matrix.shard == 3
         run: python tests/test_first_run.py
 
       - name: Backups in Admin (Back up now in the background, the schedule, pruning only its own files, late warning, restore check on good and damaged backups, live data untouched, permissions)
+        if: matrix.shard == 3
         run: python tests/test_backups.py
 
       - name: Upload tests (who may upload, refused paths and zips, limits, encryption, export, cleanup)
+        if: matrix.shard == 3
         run: python tests/test_uploads.py
 
       - name: Background imports (format detection, nothing left by a failed import, roles, interrupted jobs)
+        if: matrix.shard == 2
         run: python tests/test_jobs.py
 
       - name: Import preview (re-uploads are all duplicates, overlaps add only what's new, cancel, roles, stable keys)
+        if: matrix.shard == 3
         run: python tests/test_preview.py
 
       - name: Lab results typed in (read as a CSV's rows, same keys, bad rows refused, roles)
+        if: matrix.shard == 3
         run: python tests/test_manual.py
 
       - name: Imported watch data (stored per profile, merged with the receiver's, replaced by identity, export)
+        if: matrix.shard == 3
         run: python tests/test_watch_store.py
 
       - name: iPhone sync through Health Auto Export (same summary as an export, bearer secret, duplicates dropped)
+        if: matrix.shard == 3
         run: python tests/test_receiver_hae.py
 
       - name: Blood glucose from both phone apps (#181; the same days from each, mg/dL and mmol/L, time in ranges, meter or CGM, a year's size)
+        if: matrix.shard == 3
         run: python tests/test_glucose.py
 
       - name: Home readings from the phone apps (blood pressure, body temperature, blood oxygen; the same from both apps, once)
+        if: matrix.shard == 3
         run: python tests/test_receiver_vitals.py
 
       - name: "Cycle tracking, opt-in (#183): off keeps nothing, not even in raw/; owners only; deletion reaches every copy it can"
+        if: matrix.shard == 2
         run: python tests/test_cycle.py
 
       - name: "ECGs and irregular rhythm notifications (#182; the same events from an export and the phone, samples apart and sealed, never shared)"
+        if: matrix.shard == 3
         run: python tests/test_ecg.py
 
       - name: Respiratory rate, VO2 max and workouts' heart rate zones from the phone apps and an export (#226, #197; the same days from each, zones from age or a measured maximum)
+        if: matrix.shard == 3
         run: python tests/test_receiver_activity.py
 
       - name: Import history and undo (restores records, watch data and costs exactly; roles; raw files; by origin)
+        if: matrix.shard == 3
         run: python tests/test_import_history.py
 
       - name: "Ids that never come back (#588; a deleted profile's phone data, a stale page's edit or delete, a view after a sign-out, the upgrade to schema version 39)"
+        if: matrix.shard == 3
         run: python tests/test_ids.py
 
       - name: Corrections in the app (each edit applied, kept through re-imports, roles, encryption, corrections.json moved once)
+        if: matrix.shard == 3
         run: python tests/test_edits.py
 
       - name: "Chart activity and recategorizing (#236, #237; encounters that weren't visits as contact, visits titled by a billing code named, an entry moved to another category and the same change to similar ones at once, rules for a source's new imports, roles)"
+        if: matrix.shard == 3
         run: python tests/test_recategorize.py
 
       - name: Journal (notes, symptoms and side effects added, changed and deleted; roles; encrypted; in the records and the export)
+        if: matrix.shard == 3
         run: python tests/test_journal.py
 
       - name: "Export everything loaded elsewhere (#589; corrections, same-result decisions, the journal and its photos, doses and reminders back and undoable, by the command line and by upload; the activity log only in an owner's)"
+        if: matrix.shard == 3
         run: python tests/test_export.py
 
       - name: "Export as FHIR (#205; the same records read back over the demo and every FHIR fixture, valid against the FHIR R4 schema, stable ids, parts and cycle records as ticked)"
+        if: matrix.shard == 3
         run: python tests/test_fhir_export.py
 
       - name: Medication timeline (listings as spans with dose changes and stops, fills marked, in the records only when there are some, FHIR prescriber and RxNorm)
+        if: matrix.shard == 3
         run: python tests/test_medications.py
 
       - name: Family history (read from FHIR and C-CDA, your own entries and hiding, the visit summary, the FHIR export)
+        if: matrix.shard == 3
         run: python tests/test_family.py
       - name: "Insurance cards (#1137; plans and their card photos, roles, encrypted, member ID never logged; share links only when ticked; export and backup)"
+        if: matrix.shard == 3
         run: python tests/test_insurance.py
       - name: "What's new on Labs → Latest (#1259; each account's own marker per profile, viewers too, another profile's unreachable; new by arrival, not your own typing; undo and restore make nothing old new; Show per account)"
+        if: matrix.shard == 3
         run: python tests/test_latest_new.py
 
       - name: Medication log (doses logged, corrected and removed; roles; encrypted; kept on undo; export; summary and links only when ticked; the phone's)
+        if: matrix.shard == 3
         run: python tests/test_med_log.py
 
       - name: Out-of-pocket costs (sources, receipts, HSA/FSA, matched to claims, counted once; marks, roles, encrypted)
+        if: matrix.shard == 3
         run: python tests/test_costs.py
 
       - name: Where every record came from (each record names its import, matches the history, gone on undo, merges, payload size)
+        if: matrix.shard == 3
         run: python tests/test_sources.py
 
       - name: Same result from two sources (the match rule, flagged at the preview and in the records, shown once when confirmed, undo, roles)
+        if: matrix.shard == 3
         run: python tests/test_crossmatch.py
 
       - name: Lab names matched on import (LOINC and similar-name suggestions, the choice sticks, admins edit, encrypted, hand entry)
+        if: matrix.shard == 3
         run: python tests/test_lab_mapping.py
 
       - name: server.manage lab-names (names, units and counts only; likely the same test; read-only)
+        if: matrix.shard == 3
         run: python tests/test_manage_lab_names.py
 
       - name: Settings (every key round-trips, defaults and precedence, roles by scope, reset, settings.json moved in once, export, encryption)
+        if: matrix.shard == 3
         run: python tests/test_settings.py
 
       - name: Calendar feeds (valid iCalendar, stable UIDs, minimal details by default, rotation and revocation, bare 404s, throttling, expected labs)
+        if: matrix.shard == 3
         run: python tests/test_calendar.py
 
       - name: Visit summary PDF (every section read back with pypdf, each result against its own report's range, questions draft, roles, nothing on disk, two pages at most)
+        if: matrix.shard == 3
         run: python tests/test_summary.py
 
       - name: "A PDF of one day's lab results (each result with its range and flag in words, charts over the span to that day, the person's units, roles, nothing kept; #1258)"
+        if: matrix.shard == 3
         run: python tests/test_lab_day_pdf.py
 
       - name: "Emergency card (what goes on it: hidden medications out, allergies' wording, blood type from labs or typed; the PDF on Letter and A4 with the title alone; roles; #1126)"
+        if: matrix.shard == 3
         run: python tests/test_emergency.py
 
       - name: Key documents (marked by owners and editors, sealed, found again after a re-import, in the export, on the emergency card; #1135)
+        if: matrix.shard == 3
         run: python tests/test_keydocs.py
 
       - name: Share links (only the chosen sections, labs and dates; hash-only token; revoke, expiry and owner checks; bare 404s; no cookie; throttling; every view logged)
+        if: matrix.shard == 3
         run: python tests/test_share_links.py
 
       - name: Security review checks (each route's access as the review lists it, who can reach what, every column encrypted or plain on purpose, error logs without record text, no nginx access log; #203)
+        if: matrix.shard == 3
         run: python tests/test_security_refresh.py
 
       - name: Host check (#1064, DNS rebinding; with public addresses set only this server's names are answered, IP addresses and localhost always)
+        if: matrix.shard == 3
         run: python tests/test_host_check.py
 
       - name: General → Host and Phone receiver (#1000, #1003; the public and upload addresses guarded, applied at once)
+        if: matrix.shard == 3
         run: python tests/test_general_host.py
 
       - name: Settings that need a restart (#1121; applied at start, the environment's taken in once, bounded, a value that fails falls back, Restart now, config reset)
+        if: matrix.shard == 3
         run: python tests/test_server_settings.py
       - name: Every variable read is a page setting or the container's, with why (#1158)
+        if: matrix.shard == 3
         run: python tests/test_env_audit.py
       - name: The places of the app the docs and templates name exist, as groups.js lists them (#1173)
+        if: matrix.shard == 3
         run: python tests/test_doc_places.py
       - name: Searchable scanned documents (#1129; read in the background, found by search, text encrypted, PDFs' own text, caps, language files checked, downloads only when on)
+        if: matrix.shard == 3
         run: python tests/test_ocr.py
 
       - name: Milestones and workout rules (moved in once, edited, one primary, roles, encrypted; bad and catastrophic regular expressions refused)
+        if: matrix.shard == 3
         run: python tests/test_milestones.py
 
       - name: Reference ranges from settings (checks, which row fits by lab, unit, sex and age, never over a report's own range, in the visit summary)
+        if: matrix.shard == 3
         run: python tests/test_ranges.py
 
       - name: About this person (birth date, sex used for reference ranges, height history; encrypted, roles, moved in from #44's settings once, share links leave it out unless ticked; #194)
+        if: matrix.shard == 3
         run: python tests/test_person.py
 
       - name: BMI and growth charts (kg and lb, cm and feet and inches, the height of each day, the WHO's adult categories; the bundled WHO and CDC tables against published percentiles, their sources and checksums; #195, #196)
+        if: matrix.shard == 3
         run: python tests/test_growth.py
 
       - name: Dashboard presets by condition (the definitions file's LOINC codes, sources and spellings; labs matched to a profile's series, the problem list's suggestion, children; #186)
+        if: matrix.shard == 3
         run: python tests/test_condition_presets.py
 
       - name: 'The "What is this test?" links (every address https on MedlinePlus with nothing but a path, each lab once, the demo''s and the starter conditions'' labs covered; the route; #163)'
+        if: matrix.shard == 3
         run: python tests/test_lab_test_pages.py
 
       - name: Fake FHIR server for connected sources (PKCE sign-in, refresh and revocation, scopes, paging, _lastUpdated, 429/5xx, request record)
+        if: matrix.shard == 3
         run: python tests/test_fakefhir.py
 
       - name: SMART Health Links and Cards (nothing fetched before confirming, passcodes, signatures, HTTPS and public hosts only, caps)
+        if: matrix.shard == 3
         run: python tests/test_shl.py
 
       - name: Find your provider (the directory built from fictional vendor lists, search by name, place and misspelling, no network)
+        if: matrix.shard == 3
         run: python tests/test_directory.py
 
       - name: Bundled provider directory parses
+        if: matrix.shard == 3
         run: python -m json.tool server/directory/providers.json > /dev/null
 
       - name: Connected sources (sign-in and sync against the fake SMART on FHIR server)
+        if: matrix.shard == 2
         run: python tests/test_connections.py
 
       - name: Outside connections (one gateway out, unlisted hosts refused, nothing else imports the network, disconnect stops contact, the Settings view)
+        if: matrix.shard == 3
         run: python tests/test_outside.py
 
       - name: Phone app (manifest, icons and service worker served with the right types and headers; /api/ never kept)
+        if: matrix.shard == 3
         run: python tests/test_pwa.py
 
       - name: Unit preferences (exact conversions only, one table with the cross-source match, per-user setting)
+        if: matrix.shard == 3
         run: python tests/test_units.py
 
       # tests/test_importers.py (registry, every importer's fixtures, build.py output unchanged) and each importer's own
       # tests/test_importer_<name>.py: a new importer's tests run here without editing this file
       - name: Importer tests
+        if: matrix.shard == 2
         run: python -m unittest discover -s tests -p "test_importer*.py" -v
 
       - name: "Anonymising an export (tools/anonymise.py over every fixture: imports the same, no names, identifiers or original dates left; unsafe zips refused)"
+        if: matrix.shard == 3
         run: python tests/test_anonymise.py
 
       - name: "Sample imports pack for testers (tools/make_samples.py: every fixture case folder and nothing else, each picked by its importer, the same bytes twice; a case left out stops it)"
+        if: matrix.shard == 3
         run: python tests/test_make_samples.py
 
       - name: Performance budgets on ten years of records (records data size and time, imports, a sync's pull, each tab's first draw; docs/performance.md)
+        if: matrix.shard == 1
         run: python tests/test_performance.py
 
   # tests/browser_check.py, a part a job (--part, each with its own app and data folder), beside the tests: the parts

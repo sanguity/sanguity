@@ -171,5 +171,30 @@ class Stage(unittest.TestCase):
                 self.assertNotIn('"beta"', f.read(), js)
 
 
+class TestShards(unittest.TestCase):
+    """The tests job in shards run at once (check.yml's matrix.shard): every shard a step names is in the matrix and runs
+    at least one test file, and every test step names one, so a step can't be left in a shard that never runs."""
+
+    def test_every_step_in_a_shard_that_runs(self):
+        import re
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+            text = f.read()
+        job = text[text.index("\n  tests:\n"):text.index("\n  # tests/browser_check.py")]
+        matrix = re.search(r"\n        shard: \[([\d, ]+)\]", job)
+        self.assertTrue(matrix, "the tests job has a shard matrix")
+        shards = {int(x) for x in matrix.group(1).split(",")}
+        steps = re.split(r"\n      - ", job)[1:]
+        named = [int(m.group(1)) for st in steps for m in [re.search(r"\n        if: matrix\.shard == (\d+)\n", st + "\n")] if m]
+        self.assertGreater(len(named), 60, "the steps were read")
+        self.assertLessEqual(set(named), shards, "a step names a shard the matrix hasn't: it would never run")
+        tests_in = {n: 0 for n in shards}
+        for st in steps:
+            m = re.search(r"\n        if: matrix\.shard == (\d+)\n", st + "\n")
+            if re.search(r"\n        run: python (tests/test_\w+\.py|-m unittest)", st):
+                self.assertTrue(m, "a test step marked with its shard (else it runs in every one): " + st.split("\n")[0])
+                tests_in[int(m.group(1))] += 1
+        self.assertTrue(all(tests_in.values()), tests_in)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
