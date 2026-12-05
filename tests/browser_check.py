@@ -81,7 +81,7 @@ def sweep(every, sample):
 # what every part shares (the app, the pages under the CSP, the sign-in), then only the try blocks main() begins with
 # a start_part(…) naming it, each to the next start_part(…); no --part runs them all, in order, as one. A check is in
 # the part (or parts) of the start_part(…) above it.
-PARTS = ("records", "records-2", "records-3", "views", "views-2", "pages", "pages-2")
+PARTS = ("records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6")
 PART = None   # this run's --part
 
 
@@ -27291,6 +27291,36 @@ def main():
                   typed == [False, "/"] and off_slash in ([False, "Search (Ctrl+K)"], [False, "Search (⌘K)"]) and js("document.getElementById('barSearch').dataset.tip").endswith(" or /)"),
                   [typed, off_slash])
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+        try:
+            start_part("pages-3")   # #1029: --part pages-3 runs from here to the next start_part(…): the same top bar, milestones, time zones, Settings by role, the guide by role, Phone and watch, reference ranges and the ranges matrix (#752 to #982)
+            if PART == "pages-3":   # (run alone: Second person, empty at pages' start, has imports by here (pages' uploads, Type them in,
+                # a payment, a Health Link's FHIR): a fictional FHIR file of two days' results uploaded and imported for it, so its records page
+                # draws, tabs and all, as the top bar's checks expect, and Import history has a FHIR import's span of dates (#317)
+                import io
+                import shl_server
+                from server import db as dbm, uploads as up_mod
+                fhir = shl_server.bundle("2026-03-04", 13.9)
+                fhir["entry"] += shl_server.bundle("2026-06-10", 14.2)["entry"][1:]
+                db = dbm.connect()
+                try:
+                    up = up_mod.create(db, 2, None)
+                    up_mod.add_file(db, 2, up, "export.json", io.BytesIO(json.dumps(fhir).encode()))
+                    up_mod.finish(db, 2, up)
+                finally:
+                    db.close()
+                post = lambda path: page.request.post(f"{base}/api/profiles/2/{path}", headers={"X-Sanguity": "1", "Content-Type": "application/json"}, data="{}").json()
+                job = post(f"uploads/{up}/import")["id"]
+                for want in ("preview", "done"):
+                    for _ in range(150):
+                        if page.request.get(f"{base}/api/profiles/2/jobs/{job}").json()["state"] == want:
+                            break
+                        page.wait_for_timeout(200)
+                    if want == "preview":
+                        post(f"jobs/{job}/confirm")
             # ---- the same top bar on every page (#264): the brand, the profile menu (#170: each profile by name and your
             # role, the profile's own pages, New profile), the records tabs as links, Add and your menu. The page follows
             # the profile picked and keeps its section; the address's ?profile= and this browser follow it. (On the records page
@@ -30074,6 +30104,24 @@ def main():
             db = dbm.connect()
             prof_r.delete_profile(db, apid)
             db.close()
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+        try:
+            start_part("pages-4")   # #1029: --part pages-4 runs from here to the next start_part(…): Labs' Latest (#993 to #1027), the range and number readers (#780 to #839), About this person, heights, children's growth and a child's preset
+            if PART == "pages-4":   # (run alone: what pages-3's reference ranges (#44) and ranges matrix (#752) leave for these: the
+                # server's modules, the owner's id, the matrix (tests/ranges_matrix.py) and its words and flags as said; and this
+                # browser's profile, which the checks after About this person put back)
+                from server import db as dbm, profiles as prof_r, ranges as rng, records as rec_r
+                db = dbm.connect()
+                owner = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+                db.close()
+                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+                import ranges_matrix as M752
+                words752 = M752.words
+                FLAG752 = {"H": "▲ High", "L": "▼ Low", "A": "◆ Flagged", "": ""}
+                was_profile = js("localStorage.getItem('ht-profile')")
             # ---- Labs' Latest (#993, latest.js): Labs' first view (#1160), at #labs-latest. A row for each lab with a result in the
             # period, its latest as its chart's table gives it (latest993: value and unit, flag, range and day), a line
             # saying how many have none in it; a list of links, each named by its lab and its latest. Activating a row (a
@@ -31525,6 +31573,33 @@ def main():
             prof_r.delete_profile(db, cpid)
             db.close()
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+        try:
+            start_part("pages-5")   # #1029: --part pages-5 runs from here to the next start_part(…): connected sources, outside connections, insurers, #1096 to #1197, every page at 375 px, icons, and WCAG 2.2 AA on every page (its Sources are the connected profile's)
+            if PART == "pages-5":   # (run alone: what pages-3's reference ranges (#44) and ranges matrix (#752) leave for these: the
+                # server's modules, the owner's id, the matrix (tests/ranges_matrix.py: #905's C-CDA); and the command palette's
+                # list as pages' palette check (#273) reads it, for #519's search as Lee)
+                from server import db as dbm, profiles as prof_r
+                db = dbm.connect()
+                owner = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+                db.close()
+                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+                import ranges_matrix as M752
+                pal_found = "[...document.querySelectorAll('#palList [role=option]')].map(o => [o.closest('[role=group]').firstChild.textContent, o.querySelector('.pal-t').textContent])"
+                # what pages' Health Link section (#94) leaves: its fetch for Second person, recorded as an outside contact (outside.py)
+                # for Settings → Outside connections to list; and My records shown for the whole of its records ("All"), as the
+                # ranges matrix's checks leave it, for #354's Timeline rows
+                from server import outside as outside_m
+                db = dbm.connect()
+                with dbm.transaction(db):
+                    outside_m.record(db, 2, f"localhost:{SHL.port}", outside_m.LINK)
+                db.close()
+                page.goto(base + "/?profile=1")
+                page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+                js("applyPreset('all')")
             # ---- connected sources (#32, #91), against the fake SMART on FHIR server standing in for an Epic sandbox:
             # an admin sets the source up and tests it, the profile connects by signing in, the first pull is previewed
             # and saved, Sync now brings a new result, and when the patient ends access the page asks to reconnect
@@ -33189,6 +33264,14 @@ def main():
                   "and hidden again as the form is sent (#290)",
                   show290 == [True, True, "Show password", "text", "current-password", "Hide password", "pShow", "password"], show290)
 
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+        try:
+            start_part("pages-6")   # #1029: --part pages-6 runs from here to the next start_part(…): Settings → You and its passwords and two-factor, the app's own dialog, role changes that ask first, sign-out (#220), passkeys; and the two blocks after: install as a phone app and offline records, first run
+            if PART == "pages-6":   # (run alone: the server's db module, as pages' earlier sections import it)
+                from server import db as dbm
             # ---- Settings → You (#991; the account page before): password and devices; profiles and their sharing on the
             # Sharing page (#168); Settings → Install: accounts (#167)
             page.goto(base + "/settings.html?profile=1#security")
@@ -35533,7 +35616,7 @@ def main():
         # available; turned on, the last profile opens read-only with the time it was loaded; turning it off, the
         # sign-in's end time and signing out each delete the copy. Signed in with a session of its own.
         try:
-            start_part("pages")   # #1029
+            start_part("pages-6")   # #1029: pages-6 too
             before = len(problems)
             from server import config as sg_config, db as sg_db, security as sg_sec
             db = sg_db.connect()
@@ -36321,7 +36404,7 @@ def main():
         # a visit), Sources' Overview and Import history; at 375 px in light and dark, the guide's steps too
         fresh = None
         try:
-            start_part("pages")   # #1029
+            start_part("pages-6")   # #1029: pages-6 too
             before = len(problems)
             fdir = os.path.join(TMP, "fresh")
             for d in ("keys", "watch-keys"):
