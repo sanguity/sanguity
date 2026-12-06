@@ -42,9 +42,11 @@ function renameButton(kind, key) {
    server keeps it as the user's, {name: name}, when Sanguity has a name for it, even one hidden here because another lab
    reads as it, settings.rename). Typing Sanguity's name, where it's shown, is Use Sanguity's name; where it's hidden it
    is kept as the user's name. Save with the name as it was only closes the form.
-   A popover="auto" (#363), as a menu is: the browser closes it on Escape (before the drawer's Escape, drawer.js) and on
-   a click or tap outside it, and when a menu or another one opens; its own button opens and closes it. As it closes
-   with focus in it, or lost (a click on nothing), focus goes back to the button. */
+   A popover="manual" (#772: as an "auto" one, #363, a click outside it, in the drawer too, closed it, the name typed
+   gone): Save, Cancel and Escape (taken before the drawer's Escape, drawer.js) close it, and its own button opens and
+   closes it. A click outside it closes it only while it holds no name typed (the name as it's shown); with one, it
+   stays, the name kept. It goes with the drawer it's in (closeDrawer) and with the tab (switchTab). As it closes with
+   focus in it, or lost (a click on nothing), focus goes back to the button. */
 let renameBox = null, renameHints = 0;
 function closeRename(refocus = true) {
   if (!renameBox) return;
@@ -76,7 +78,7 @@ function openRename(anchor, kind, key) {
       afterRename(kind, key);
     } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); }
   };
-  const box = el("form", {class: "rename-box", role: "dialog", "aria-label": `Rename ${shown}`, popover: "auto"},
+  const box = el("form", {class: "rename-box", role: "dialog", "aria-label": `Rename ${shown}`, popover: "manual"},
     el("label", {}, el("span", {text: `Show “${original}” as`}), input),
     built ? el("p", {class: "hint", id: hintId, text: `“${built}” is Sanguity's name for it.`}) : null,
     same,
@@ -93,7 +95,7 @@ function openRename(anchor, kind, key) {
     if (to === shown.trim()) { closeRename(); return; }   // nothing changed (#1333)
     save(built && to === built ? "" : to);   // Sanguity's name typed: the user's name taken away (#1333)
   });
-  const me = {box, anchor, kind, key, refocus: true};
+  const me = {box, anchor, kind, key, refocus: true, typed: () => input.value.trim() !== shown.trim()};
   box.addEventListener("beforetoggle", ev => {
     if (ev.newState !== "closed") return;
     if (renameBox === me) renameBox = null;
@@ -123,7 +125,9 @@ addEventListener("resize", placeRename);
 addEventListener("scroll", placeRename, {passive: true, capture: true});   // the page or the drawer scrolled
 /* the new name, everywhere: the open tab again, the drawer's event again, then focus back where the rename began */
 function afterRename(kind, key) {
+  const saved = renameBox?.box;
   closeRename(false);
+  saved?.remove();   // (its form, saved, isn't a change in the drawer drawn again below: drawer.js drawerChanged)
   renderAll();
   if (drawer.classList.contains("open") && state.selEv != null && byId.has(state.selEv)) {
     const keep = $("#dbody").scrollTop; openEvent(byId.get(state.selEv)); $("#dbody").scrollTop = keep;
@@ -132,3 +136,15 @@ function afterRename(kind, key) {
     .find(b => b.getClientRects().length);   // the one on screen (another tab keeps its own, hidden)
   if (again) again.focus({preventScroll: true});
 }
+/* (#772) Escape closes it wherever focus is, and nothing else takes that Escape (the drawer under it, a dialog); a click
+   outside it (not on its own button, whose click opens and closes it) closes it only while no name is typed in it */
+addEventListener("keydown", ev => {
+  if (ev.key !== "Escape" || !renameBox || ev.defaultPrevented || ev.target.closest?.("dialog.sg-ask")) return;
+  ev.preventDefault(); ev.stopPropagation();
+  closeRename();
+}, true);
+addEventListener("click", ev => {   // (as it's let go: focus has gone where the press put it, so it comes back to ✎)
+  const r = renameBox;
+  if (!r || r.box.contains(ev.target) || r.anchor.contains?.(ev.target) || r.typed()) return;
+  closeRename();
+}, true);
