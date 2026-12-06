@@ -385,13 +385,64 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.post(b, **good), 429, "a signed upload from it waits too, its body unread")
         self.assertEqual(self.post(b, Authorization="Bearer fictional-first-profile-secret"), 200,
                          "a right secret is known before the body, so it isn't held up")
-        self.assertEqual(self.post(b, Authorization="Bearer a-guess"), 401)   # counted: a wrong secret is a bad one too
+        self.assertEqual(self.post(b, Authorization="Bearer a-guess"), 401)   # (#1221.3) counted apart, not here
         rx.throttle.fail("ip:127.0.0.1")
         self.assertGreater(rx.throttle.wait("ip:127.0.0.1"), int(head["retry-after"]), "each bad one more waits longer")
         with rx.throttle._lock:   # 15 minutes on: the address may send again
             rx.throttle._fails = {k: [t - 16 * 60 for t in v] for k, v in rx.throttle._fails.items()}
         self.assertEqual(self.post(b, **good), 200)
         self.assertEqual([slot for slot, _, _ in self.queued()], ["", "7"])
+
+    # ---- (#1221.3) behind a reverse proxy: the caller's own address, and wrong bearer secrets counted apart
+    def signed(self, good=True):
+        b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+        key = b"fictional-second-profile-secret" if good else b"a-guessed-secret"
+        return b, {"X-Signature": "sha256=" + hmac.new(key, b, hashlib.sha256).hexdigest()}
+
+    def test_with_no_proxy_named_every_upload_counts_by_the_address_it_comes_from(self):
+        """The default, as before: X-Forwarded-For is believed from nobody, so callers can't claim to be another."""
+        self.assertEqual(rx.PROXIES, [], "none named unless the settings name one")
+        b, bad = self.signed(False)
+        for i in range(rx.BAD_FREE):
+            self.assertEqual(self.post(b, **bad, **{"X-Forwarded-For": f"203.0.113.{i + 1}"}), 401)
+        b, good = self.signed()
+        self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "198.51.100.7"}), 429,
+                         "a claimed address changes nothing: the receiver's peer is the one counted")
+        self.assertEqual(self.queued(), [])
+
+    def test_behind_a_named_proxy_a_strangers_bad_uploads_hold_up_only_the_stranger(self):
+        from unittest import mock
+        with mock.patch.object(rx, "PROXIES", rx.trusted_proxies("127.0.0.1")):   # the uploads' reverse proxy
+            b, bad = self.signed(False)
+            for _ in range(rx.BAD_FREE):
+                self.assertEqual(self.post(b, **bad, **{"X-Forwarded-For": "203.0.113.9"}), 401)
+            b, good = self.signed()
+            self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "203.0.113.9"}), 429, "the stranger waits")
+            self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "198.51.100.7, 203.0.113.9"}), 429,
+                             "what the stranger wrote in front of the address the proxy saw isn't believed")
+            self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "198.51.100.7"}), 200,
+                             "a phone uploading through the same proxy isn't held up")
+            self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "198.51.100.7, 127.0.0.1"}), 200,
+                             "a proxy named in front of another is passed over to the caller")
+            self.assertEqual(self.post(b, **good), 200, "no forwarded address: the proxy's own, not waiting")
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7", "7", "7"])
+
+    def test_the_trusted_proxies_as_the_settings_give_them(self):
+        nets = rx.trusted_proxies("10.0.0.5, 172.16.0.0/12, fd00::/8, not-an-address, *, 0.0.0.0/0, 10.0.0.5/8")
+        self.assertEqual([str(n) for n in nets], ["10.0.0.5/32", "172.16.0.0/12", "fd00::/8"],
+                         "only addresses and networks, never every address")
+        for none in ("", None, 3, ["10.0.0.5"]):
+            self.assertEqual(rx.trusted_proxies(none), [])
+
+    def test_wrong_bearer_secrets_counted_apart_from_signed_uploads(self):
+        b, good = self.signed()
+        for _ in range(3 * rx.BAD_FREE):
+            status = self.post(b, Authorization="Bearer a-guess")
+        self.assertEqual(status, 429, "a guesser of bearer secrets is told to wait")
+        self.assertEqual(self.post(b, **good), 200, "signed uploads from the address aren't held up by them")
+        self.assertEqual(self.post(body(hae_payload()), Authorization="Bearer fictional-first-profile-secret"), 200,
+                         "nor a right bearer secret")
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7", ""])
 
     # ---- (#1221.2) bodies read before their signature is checked: a few at once, and none held open for long
     def stalled(self, n, wait=3):

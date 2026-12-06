@@ -18,7 +18,7 @@ RESTARTS = ("UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UP
             "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT",
             "HASH_PARALLEL", "FORWARDED_ALLOW_IPS", "TZ", "SLOT_GRACE_DAYS", "RESTORE_KEEP_DAYS", "OIDC_TIMEOUT", "NOTIFY_TIMEOUT",
             "DIRECTORY_TIMEOUT", "DOWNLOAD_TIMEOUT", "URL_BASE", "HTTPS_CERT", "HTTPS_KEY", "HTTPS_PORT", "HTTPS_HSTS", "LOG_LEVEL",
-            "OUTBOUND_PROXY", "OUTBOUND_PROXY_USER", "OUTBOUND_PROXY_BYPASS")
+            "OUTBOUND_PROXY", "OUTBOUND_PROXY_USER", "OUTBOUND_PROXY_BYPASS", "RECEIVER_TRUSTED_PROXIES")
 for name in RESTARTS + ("SANGUITY_SAVED_SETTINGS", "TZ_DEFAULT", "PUBLIC_ORIGINS", "SANGUITY_DEPLOYMENT"):
     os.environ.pop(name, None)
 os.environ["CONNECTED_SOURCES"] = "1"
@@ -46,14 +46,16 @@ GOOD = {"UPLOAD_MAX_FILE_MB": 2048, "UPLOAD_MAX_TOTAL_MB": 8192, "UPLOAD_MAX_FIL
         "TZ": "America/Chicago", "SLOT_GRACE_DAYS": 14, "RESTORE_KEEP_DAYS": 60, "OIDC_TIMEOUT": 30, "NOTIFY_TIMEOUT": 20,
         "DIRECTORY_TIMEOUT": 120, "DOWNLOAD_TIMEOUT": 90, "URL_BASE": "/sanguity", "HTTPS_CERT": "tls/cert.pem",
         "HTTPS_KEY": "tls/key.pem", "HTTPS_PORT": 9443, "HTTPS_HSTS": "on", "LOG_LEVEL": "debug", "OUTBOUND_PROXY": "http://proxy.lan:3128",
-        "OUTBOUND_PROXY_USER": "sanguity", "OUTBOUND_PROXY_BYPASS": ".example.org, 10.0.0.0/8"}
+        "OUTBOUND_PROXY_USER": "sanguity", "OUTBOUND_PROXY_BYPASS": ".example.org, 10.0.0.0/8",
+        "RECEIVER_TRUSTED_PROXIES": "172.18.0.2, 10.0.0.0/8"}
 BAD = {"UPLOAD_MAX_FILE_MB": 5000, "UPLOAD_MAX_TOTAL_MB": 0, "UPLOAD_MAX_FILES": 10**6, "UPLOAD_MAX_ZIP_RATIO": 5, "JOURNAL_PHOTO_MAX_MB": 26,
        "SYNC_HOURS": 0, "SYNC_MAX_RESOURCES": 10, "SYNC_MAX_ATTACHMENT_MB": 2048, "CONNECT_TIMEOUT": 1, "SHL_MAX_MB": 1000,
        "SHL_MAX_FILES": 0, "SHL_TIMEOUT": 600, "HASH_PARALLEL": 64, "FORWARDED_ALLOW_IPS": "proxy.example.test",
        "TZ": "Mars/Olympus_Mons", "SLOT_GRACE_DAYS": 0, "RESTORE_KEEP_DAYS": 1.5, "OIDC_TIMEOUT": 61, "NOTIFY_TIMEOUT": 2,
        "DIRECTORY_TIMEOUT": 9, "DOWNLOAD_TIMEOUT": 301, "URL_BASE": "/api/x", "HTTPS_CERT": "../elsewhere.pem",
        "HTTPS_KEY": "/etc/ssl/private/key.pem", "HTTPS_PORT": 80, "HTTPS_HSTS": "yes", "LOG_LEVEL": "verbose", "OUTBOUND_PROXY": "ftp://proxy.lan:21",
-       "OUTBOUND_PROXY_USER": "two words", "OUTBOUND_PROXY_BYPASS": "not a host!"}
+       "OUTBOUND_PROXY_USER": "two words", "OUTBOUND_PROXY_BYPASS": "not a host!",
+       "RECEIVER_TRUSTED_PROXIES": "*"}
 CHANGE_IT = "change it"   # (#1159) typed to confirm the URL base, built-in HTTPS and the proxy
 
 
@@ -230,6 +232,10 @@ class RestartSettings(unittest.TestCase):
             self.assertEqual(r.status_code, 400, (name, v, r.text))
         for v in ("", "*, 10.0.0.1", "::/0, 10.0.0.1", "10.0.0.1/40", ["10.0.0.1"] * 21):
             self.assertEqual(self.put({"FORWARDED_ALLOW_IPS": v}).status_code, 400 if v else 200, v)
+        r = self.put({"RECEIVER_TRUSTED_PROXIES": "0.0.0.0/0"})   # (#1221.3) the receiver's port is published
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertIn("every address", r.json()["detail"])
+        self.assertEqual(self.put({"RECEIVER_TRUSTED_PROXIES": ""}).status_code, 200, "none, as before")
         self.assertEqual(self.put({"NOT_A_SETTING": 1}).status_code, 404)
         self.assertEqual(self.put({"SESSION_DAYS": 3}).status_code, 404, "one that applies at once isn't changed here")
         self.assertEqual(ss.next_values(), {})
@@ -344,7 +350,8 @@ class RestartSettings(unittest.TestCase):
     def test_i_the_receiver_reads_its_copy(self):
         """The receiver takes the app's copy as it starts, never its own environment's (#1158), a zone it doesn't know
         left at UTC; and it sees the copy change (then restarts)."""
-        ss.write_receiver({"TZ": "Europe/Paris", "SLOT_GRACE_DAYS": 10, "RESTORE_KEEP_DAYS": 60}, say=QUIET)
+        ss.write_receiver({"TZ": "Europe/Paris", "SLOT_GRACE_DAYS": 10, "RESTORE_KEEP_DAYS": 60,
+                           "RECEIVER_TRUSTED_PROXIES": "172.18.0.2, 10.0.0.0/8"}, say=QUIET)
 
         def receiver(**env):
             with mock.patch.dict(os.environ, {"KEYS_FILE": os.path.join(KEYS, "receiver-secrets.json"), "DATA": TMP, **env}):
@@ -354,6 +361,7 @@ class RestartSettings(unittest.TestCase):
                 return rx
         rx = receiver()
         self.assertEqual((rx.DEFAULT_TZ, rx.SLOT_GRACE, rx.RESTORE_KEEP), ("Europe/Paris", 10 * 86400, 60 * 86400))
+        self.assertEqual([str(n) for n in rx.PROXIES], ["172.18.0.2/32", "10.0.0.0/8"], "(#1221.3) its reverse proxies")
         self.assertFalse(rx.settings_changed())
         rx2 = receiver(TZ_DEFAULT="Asia/Tokyo", TZ="Asia/Tokyo", SLOT_GRACE_DAYS="3", RESTORE_KEEP_DAYS="5")
         self.assertEqual((rx2.DEFAULT_TZ, rx2.SLOT_GRACE, rx2.RESTORE_KEEP), ("Europe/Paris", 10 * 86400, 60 * 86400))
@@ -364,6 +372,7 @@ class RestartSettings(unittest.TestCase):
         with open(ss.receiver_path(), "w") as f:
             json.dump({"TZ": "Mars/Olympus_Mons"}, f)
         self.assertEqual(receiver().DEFAULT_TZ, "UTC")
+        self.assertEqual(receiver().PROXIES, [], "(#1221.3) none named: every upload counted by its own peer, as before")
 
     def test_j_manage_config_reset(self):
         """server.manage config show lists them (and the value after a restart); config reset NAME, or --all, puts
