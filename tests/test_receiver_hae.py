@@ -603,6 +603,26 @@ class Upload(unittest.TestCase):
                              "a phone at another address isn't held up")
         self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
 
+    def test_a_silent_upload_counts_as_a_bad_try(self):
+        """(#1221.2's re-review) A signed upload that goes silent after its head, closed at the handler's timeout long
+        before it could fall behind the rate (IDLE left at 30 seconds), is counted as a bad try for its address too."""
+        from unittest import mock
+        for _ in range(rx.BAD_FREE - 1):
+            rx.throttle.fail("ip:127.0.0.1")
+        self.assertEqual(rx.throttle.wait("ip:127.0.0.1"), 0)
+        self.assertEqual(rx.IDLE, 30)
+        with mock.patch.object(rx.H, "timeout", 1):
+            with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10) as c:
+                c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Length: 1000000\r\n"
+                           f"X-Signature: sha256={'0' * 64}\r\n\r\n").encode() + b"{" * 100)
+                self.assertEqual(c.recv(64), b"", "closed, unanswered, at the handler's timeout")
+        for _ in range(50):   # (counted as its handler ends)
+            if rx.throttle.wait("ip:127.0.0.1"):
+                break
+            threading.Event().wait(0.1)
+        b, good = self.signed()
+        self.assertEqual(self.post(b, **good), 429, "the tenth bad try: the address waits")
+
     def test_a_slow_sender_is_cut_off(self):
         self.assertEqual(getattr(rx.H, "timeout", None), 30, "a connection that sends nothing for 30 seconds is closed")
         from unittest import mock
