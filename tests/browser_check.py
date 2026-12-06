@@ -20146,6 +20146,7 @@ def main():
                 bs.forEach(([t, a], i) => bs.slice(i + 1).forEach(([u, b]) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) labels.push(t + ' over ' + u); }));
               }
               return {over: tabs.filter(a => a.scrollWidth > a.clientWidth + 1).map(a => a.id || a.className),
+                fs: Math.min(...tabs.map(a => parseFloat(getComputedStyle(a).fontSize))),
                 words: tabs.map(a => a.matches('.tab-more') ? shown(a.querySelector('.menu-word')) : a.dataset.short ? getComputedStyle(a, '::after').content !== 'none' : shown(a.querySelector('.tab-long'))),
                 named: tabs.every(a => (a.getAttribute('aria-label') || a.textContent).trim().length > 3), icons: tabs.every(a => a.querySelector('.icon').checkVisibility()),
                 barH: Math.round(bar.height), room: parseFloat(getComputedStyle(document.body).paddingBottom), profWhole: name.scrollWidth <= name.clientWidth + 1 && r(name).right <= innerWidth,
@@ -20153,26 +20154,30 @@ def main():
             sel622, theme622, bad622 = js("[...state.sel]"), js("document.documentElement.dataset.theme || null"), {}
             open_tab("labs")
             js("state.tables.clear(); state.sel = new Set(SERIES.filter(s => !s.watch && s.n >= 2).map(s => s.name))")
-            for w in (360, 412):
+            for w in (320, 360, 375, 412):
                 page.set_viewport_size({"width": w, "height": 800})
                 for mode in ("light", "dark"):
-                    for big in (False, True):
+                    for k in (1, 1.5, 2):
+                        big = k > 1
                         js("([t, css]) => { document.documentElement.dataset.theme = t; const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; renderLabs(); }",
-                           [mode, BIG622 if big else ""])
+                           [mode, big_text_css(k)])
                         settle(500)
                         # and the bar fitted: its observers' frame, then fit()'s own and the one its change brings (a slow
                         # runner's frame of Labs' charts outlasts the 500 ms, the bar measured before it was fitted)
                         js("() => new Promise(r => { let n = 4; const f = () => --n ? requestAnimationFrame(f) : r(); requestAnimationFrame(f); })")
                         got = js(T622)
                         ok = not got["over"] and got["named"] and got["icons"] and got["profWhole"] and not got["labels"] and got["charts"] >= 10 and got["barH"] <= got["room"] + 1
-                        ok = ok and (not all(got["words"]) and (got["profRow"] or w != 360) if big else all(got["words"]) and not got["profRow"])
+                        # every tab keeps its word at every size, none smaller than today's 12.5 px (#1386)
+                        ok = ok and all(got["words"]) and got["fs"] >= 12.5 - 0.01
+                        ok = ok and ((got["profRow"] or w != 360) if k == 2 else (not got["profRow"] if k == 1 else True))
                         if not ok:
-                            bad622[f"{w} {mode}{' 200%' if big else ''}"] = got
-                        if big and os.environ.get("SANGUITY_SHOTS"):
+                            bad622[f"{w} {mode} {k * 100:g}%"] = got
+                        if k == 2 and os.environ.get("SANGUITY_SHOTS"):
                             page.screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"622-labs-{w}-{mode}-200.png"))
             js("([s, t]) => { document.adoptedStyleSheets = []; if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; state.sel = new Set(s); renderLabs(); }", [sel622, theme622])
             settle(300)
-            check("With text at 200% at 360 and 412 px, light and dark (#622, 1.4.4): the phone's tabs inside their places, icons alone, still named, the bar "
+            check("With text at 150% and 200% at 320, 360, 375 and 412 px, light and dark (#622, 1.4.4): the phone's tabs keep a word under each icon at every text "
+                  "size (#1386; #622 had hidden them), each inside its place and no smaller than 12.5 px, still named, the bar "
                   "as tall as the page leaves it; the profile's name whole, on a row of its own at 360; Labs' chart, axis and event-track labels inside their "
                   "charts, none over another. At the usual size the tabs keep their words and the profile its place", not bad622, bad622)
             # ---- #746: a pick-one menu's tick clear of its item's words, with text at 200% and as usual: the period's sheet on a
