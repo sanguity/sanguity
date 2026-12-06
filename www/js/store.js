@@ -170,7 +170,7 @@ function labDayWords() {
     SERIES.filter(s => !s.watch && s.panel !== "Vitals"), p => p.ts, isoDay);
   for (const e of draws) {
     const d = DATA.details[e.id], names = [...new Set((e.res = own.get(e.id)).map(([s]) => s.name))];
-    e._q = e._q0 + " " + [...(d ? d.ids.map(i => byId.get(i)?.title || "") : []), ...names, ...names.map(nice), ...(d ? rowNames(DATA.details, d.ids) : [])].join(" ").toLowerCase();
+    e._q = e._q0 + " " + [...(d ? d.ids.map(i => byId.get(i)?.title || "") : []), ...names, ...names.map(nice), ...wordsOnly(DATA.labs, listed(e).map(x => x.ts))].join(" ").toLowerCase();
   }
 }
 /* the records' span, every lab result (#841) and the watch's last day included, and the journal's and cycle
