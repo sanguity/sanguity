@@ -125,6 +125,7 @@ function logDose() {
 }
 function logDoseGo() {
   if (drawerHeld(logDoseGo, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  if (drawer.classList.contains("open")) closeDrawer({force: true});   // force: asked above, or nothing to ask; the drawer goes on its own tab too (switchTab closes it only for another, re-review I-A)
   const t = shownTabs().includes("medications") ? "medications" : "overview";
   if (DATA) switchTab(t);
   const card = canEdit() && $(t === "medications" ? "#medToday" : "#ovDoses");
