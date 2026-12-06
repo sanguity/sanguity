@@ -134,7 +134,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
 
   /* what isn't set up on the server, in words (#167): admins are pointed to the setup guide, everyone else to them */
   const GUIDE = "the setup guide's “Connecting a phone” section says how";
-  const address = () => ST.addresses.length ? [...ST.addresses.map(a => value("Upload address", a, {what: "the upload address", qr: true})), local()]
+  const address = (warn = true) => ST.addresses.length ? [...ST.addresses.map(a => value("Upload address", a, {what: "the upload address", qr: true})), warn ? local() : null]
     : el("p", {class: "msg bad", text: ME.user.is_admin ? `The upload address isn't known yet: ${GUIDE} to set this server's address.` : "The upload address isn't known yet: ask your admin."});
   /* (#1103) an address naming this computer itself (localhost, 127.0.0.1, ::1): a phone that's given it reaches only
      itself, so it's said, with where the server's own address is set */
@@ -174,7 +174,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
      automation per data type, the secret in a header */
   const haeSteps = () => [
     step("Get Health Auto Export", para("On the iPhone, from the App Store. Sending to a server takes its Premium subscription or its trial.")),
-    step("Add a REST API automation", para("In Health Auto Export, open ", b("Automations"), ", add one and choose ", b("REST API"), ". Its ", b("URL"), " is this upload address:"), address()),
+    step("Add a REST API automation", para("In Health Auto Export, open ", b("Automations"), ", add one and choose ", b("REST API"), ". Its ", b("URL"), " is this upload address:"), address(false)),   // (Life Dashboard's step above says if it's unreachable)
     step("Put the secret in a header", para("Under ", b("Headers"), ", add one with this key and value: ", b("Bearer"), ", a space, then the secret."),
       value("Key", "Authorization", {what: "the header key"}),
       SECRET ? value("Value", "Bearer " + SECRET, {what: "the header value", qr: true, cls: "w-secret"}) : value("Value", "Bearer <the secret>", {cls: "w-secret"})),

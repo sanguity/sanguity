@@ -88,10 +88,12 @@ class IPhone(Base):
         self.assertEqual(a["exercise"], b["exercise"])
 
     def test_iphone_hrv_is_sdnn(self):
+        """Alone, an iPhone's HRV is on hrv, the line Body and activity's Heart card draws, named SDNN (as Health Auto
+        Export's always was)."""
         self.ingest(ios(heart_rate_variability=hrv(D1, 42)))
         s = self.store.summary()
-        self.assertEqual((pts(s, "hrv_sdnn"), pts(s, "hrv")), ({D1: 42}, {}))
-        self.assertEqual(names(s)["hrv_sdnn"], "HRV (SDNN)")
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 42}, {}))
+        self.assertEqual(names(s)["hrv"], "HRV (SDNN)")
 
     def test_android_then_iphone_hrv(self):
         self.ingest(android(heart_rate_variability=hrv(D1, 30)))
@@ -107,18 +109,29 @@ class IPhone(Base):
         self.ingest({"data": {"metrics": [{"name": "heart_rate_variability", "units": "ms", "data": [
             {"date": "2024-03-10 08:00:00 -0600", "qty": 50, "source": WATCH}]}]}})
         s = self.store.summary()
-        self.assertEqual((pts(s, "hrv_sdnn"), pts(s, "hrv")), ({D1: 42, D2: 50}, {}))
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 42, D2: 50}, {}))
 
     def test_a_deleted_iphone_hrv_goes(self):
         self.ingest(ios(heart_rate_variability=hrv(D1, 42)))
         self.ingest(ios(seq=2, deleted_records=[{"type": "heart_rate_variability", "uuid": f"hrv-{D1}"}]))
-        self.assertEqual(pts(self.store.summary(), "hrv_sdnn"), {})
+        self.assertEqual(pts(self.store.summary(), "hrv"), {})
 
     def test_iphone_hrv_buckets_are_sdnn(self):
         self.ingest(ios(heart_rate_variability=[{"bucket_start": "2024-03-09T14:00:00Z", "bucket_end": "2024-03-09T15:00:00Z",
                                                  "sample_count": 4, "avg": 40, "min": 35, "max": 46, "sources": [WATCH]}]))
         s = self.store.summary()
-        self.assertEqual((pts(s, "hrv_sdnn"), pts(s, "hrv")), ({D1: 40}, {}))
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 40}, {}))
+
+    def test_a_workout_from_both_iphone_apps_counts_once(self):
+        """Health Auto Export's Workouts automation kept beside Life Dashboard: the same run from both is listed once,
+        Life Dashboard's; a workout only Health Auto Export sent stays."""
+        self.ingest(ios(exercise=[{"uuid": "ex-1", "type": "running", "start_time": "2024-03-09T13:00:00Z", "end_time": "2024-03-09T13:30:00Z",
+                                   "duration_seconds": 1800, "source": WATCH}]))
+        self.ingest({"data": {"workouts": [
+            {"id": "FICTIONAL-RUN", "name": "Outdoor Run", "start": "2024-03-09 07:00:30 -0600", "end": "2024-03-09 07:30:10 -0600", "duration": 1780},
+            {"id": "FICTIONAL-WALK", "name": "Outdoor Walk", "start": "2024-03-10 17:00:00 -0600", "end": "2024-03-10 17:40:00 -0600", "duration": 2400}]}})
+        got = [(x["start"][:16], x["kind"]) for x in self.store.summary()["exercise"]]
+        self.assertEqual(got, [("2024-03-09T13:00", "running"), ("2024-03-10T23:00", "outdoor_walk")])
 
     def test_iphone_readings_say_apple_health(self):
         self.ingest(ios(blood_pressure=[{"uuid": "bp-1", "systolic": 121, "diastolic": 79, "time": "2024-03-09T13:05:00Z", "source": CUFF}]))

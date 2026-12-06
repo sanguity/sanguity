@@ -962,11 +962,11 @@ class Store:
                 out.setdefault(key, {})[d] = round(v, 2)
 
         # measured series: weighted mean over raw samples + buckets
-        # (an HRV from Health Connect is RMSSD, on hrv; an iPhone's is Apple Health's SDNN, on hrv_sdnn: its samples by
-        # their app, its buckets by a type of their own)
+        # (an HRV from Health Connect is RMSSD, on hrv; an iPhone's is Apple Health's SDNN, read apart (_sdnn: its samples
+        # by their app, its buckets by a type of their own) and put on hrv, or on hrv_sdnn beside an RMSSD, below)
         for typ, kavg, kmin, kmax, which, btyp in (("heart_rate", "hr_avg", "hr_min", "hr_max", "1", None),
                                       ("heart_rate_variability", "hrv", None, None, "app IS NULL", None),
-                                      ("heart_rate_variability", "hrv_sdnn", None, None, f"app = '{IOS}'", SDNN),
+                                      ("heart_rate_variability", "_sdnn", None, None, f"app = '{IOS}'", SDNN),
                                       ("oxygen_saturation", "spo2_avg", "spo2_min", None, "1", None),
                                       ("respiratory_rate", "resp", None, None, "1", None),
                                       ("vo2_max", "vo2max", None, None, "1", None),   # cardio fitness (#226)
@@ -1018,14 +1018,20 @@ class Store:
                 if a[k]:
                     put(f"sleep_{k}_min", d, a[k] / 60)
         rmssd = "hrv" in out   # Health Connect's HRV; Apple's (SDNN) measures something else, so not on its line
+        sdnn = out.pop("_sdnn", {})   # an iPhone's, through Life Dashboard: on hrv (the Heart card's line) unless RMSSD is there
+        if sdnn:
+            out["hrv_sdnn" if rmssd else "hrv"] = sdnn
         for k, days in self._hae_summary().items():
-            k = "hrv_sdnn" if k == "hrv" and (rmssd or "hrv_sdnn" in out) else k   # (an iPhone's SDNN beside it: one line)
+            k = "hrv_sdnn" if k == "hrv" and rmssd else k   # (Health Auto Export's SDNN: on the same line as an iPhone's)
             for d, v in days.items():
                 out.setdefault(k, {}).setdefault(d, v)   # a day Health Connect gave this metric for keeps its value
+        rows = q("SELECT start_t, end_t, type, name, title, duration, hr, src FROM exercise ORDER BY start_t").fetchall()
+        ld = [(s, e) for s, e, *_, src in rows if src != "health_auto_export"]
         exercises =[{"start": datetime.fromtimestamp(s, timezone.utc).isoformat(), "end": datetime.fromtimestamp(e, timezone.utc).isoformat(),
                       "name": (title or name or f"type {typ}"), "kind": name or typ, "minutes": round((dur or (e - s)) / 60),
                       **({"hr": h} if (h := self._workout_hr(s, e, hr)) else {})}   # its heart rate (#197)
-                     for s, e, typ, name, title, dur, hr in q("SELECT start_t, end_t, type, name, title, duration, hr FROM exercise ORDER BY start_t")]
+                     for s, e, typ, name, title, dur, hr, src in rows
+                     if not (src == "health_auto_export" and any(same_workout(s, e, a, b) for a, b in ld))]   # (sent by both: once)
         META = {
             "steps": ("Steps", "steps", "Activity"), "distance_km": ("Distance", "km", "Activity"),
             "active_cal": ("Active calories", "kcal", "Activity"),
@@ -1346,6 +1352,12 @@ def hae_workout_hr(w, s, e):
     if m is None and top:
         m = max(top)
     return hrzones.packed(hist, a if a is not None else avg, m if m is not None else mx) or None
+
+
+def same_workout(s, e, s2, e2):
+    """Whether two workouts (start, end in epoch seconds) are one recorded twice: Life Dashboard's and Health Auto
+    Export's of the same run overlap for most of the shorter one."""
+    return min(e, e2) - max(s, s2) >= 0.5 * max(1, min(e - s, e2 - s2))
 
 
 def is_hae(p):
