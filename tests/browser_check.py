@@ -1139,8 +1139,9 @@ def stage_tag_check(browser, base, cookies, check):
             const v = p.querySelector('#footVer a'), V = v.getBoundingClientRect(), T = t.getBoundingClientRect(), with_ = h();
             // on the version's line, or, where the version fills its line (with text that really is 200% since #1364), first
             // on the line just under it: nothing of the footer before it there
-            const rg = document.createRange(); rg.selectNodeContents(p);
-            const first = [...rg.getClientRects()].filter(r => r.width && Math.abs(r.top - T.top) < 5).every(r => r.left >= T.left - 1);
+            const texts = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);   // (its text: the spans around the tag start at its margin)
+            for (let n; (n = w.nextNode());) if (n.data.trim() && !t.contains(n)) { const rg = document.createRange(); rg.selectNodeContents(n); texts.push(...rg.getClientRects()); }
+            const first = texts.filter(r => r.width && r.bottom > T.top + 2 && r.top < T.bottom - 2).every(r => r.left >= T.right - 1);
             const same = Math.abs(y() - V.top) < 20 || (T.top >= V.bottom - 2 && T.top - V.bottom < V.height && first);
             t.hidden = true; const without = h(); t.hidden = false; return [with_, without, same]; })()""")
         pg.evaluate("document.documentElement.style.fontSize = ''")   # (back to 100% before the forced colours' tag is measured)
