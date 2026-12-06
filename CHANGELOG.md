@@ -105,6 +105,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   stays so (#1338).
 
 ### Fixed
+- Records page: a reload, Back to another page, closing the tab or Log out with words typed in the drawer asks first
+  instead of dropping them; nothing is asked while a save is on its way or after it. (#1407)
 - Picking another profile with words typed in a records drawer asks first, in the app's own dialog; Keep editing keeps the
   words, the profile shown and its menu as they were. (#1407)
 - First run, from a first-run app test: the setup code is accepted without its dashes, and setup says where it is

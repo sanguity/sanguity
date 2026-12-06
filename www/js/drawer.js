@@ -286,6 +286,15 @@ document.addEventListener("change", ev => {
   pick.value = String(PROFILE.id);
   drawerGuard(() => { pick.value = wanted; pick.dispatchEvent(new Event("change", {bubbles: true})); });
 }, true);
+/* leaving the page with words typed in the drawer (#1407): a reload, Back to another page and closing the tab ask in the
+   browser's own Leave site? (it gives a page no other way), as Settings' sections do (sidebar.js, #388). Log out (util.js
+   logOut) and another tab's Log out (pwa.js) ask through this same event, in the app's dialog. Not asked: while a save from
+   the drawer is on its way (data-saving, left on where the answer reloads the page: a journal's first entry on an empty
+   profile, #472), nor after a PDF form is closed (it's forgotten, drawerHolds needs the drawer open); nor once Log out has
+   been said yes to (sgLeaving). A save that failed frees its form: asked again. */
+addEventListener("beforeunload", ev => {
+  if (!sgLeaving && drawerHolds() && !drawer.querySelector("[data-saving]")) { ev.preventDefault(); ev.returnValue = ""; }
+});
 function drawerHeld(f, args) {
   if (!drawerHolds()) return false;
   drawerGuard(() => f(...args));
