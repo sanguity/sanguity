@@ -4938,6 +4938,14 @@ def emergency_card_check(check, browser, base, cookies):
               read_qr(q["mods"]).decode() == q["text"] and q["text"].startswith("EMERGENCY CARD\nRobin Quinn Example (fictional)\n")
               and "- Irradiated blood products only" in q["text"] and "http" not in q["text"] and "It holds all of the card" in q["left"], q)
 
+        # #1220: the printed card's preview is its words to a screen reader, its QR code by its own name: it was one image
+        # ("Preview of the printed card", role img, its words hidden), so someone who can't see it couldn't read the card
+        snap1220 = page.locator("#ecPrint").aria_snapshot()
+        role1220 = js("['role', 'aria-label'].map(a => document.getElementById('ecPrint').getAttribute(a))")
+        check("…the printed card's preview is read as its words, a group named “Preview of the printed card”, the QR code by its own name (#1220)",
+              role1220 == ["group", "Preview of the printed card"] and all(w in snap1220 for w in ("Robin Quinn Example (fictional)", "CRITICAL ALERTS",
+              "Irradiated blood products only", "Sam Example (Spouse): +1 555 0100", "The card's text as a QR code")), [role1220, snap1220[:600]])
+
         # ---- saved, and there after a reload
         page.click("#ecSave")
         page.wait_for_function("document.getElementById('ecStatus')?.textContent.startsWith('Card last updated') && !document.getElementById('emergency').hasAttribute('data-dirty')", timeout=10000)   # (saved: not a card saved before)
