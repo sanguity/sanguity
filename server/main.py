@@ -1142,7 +1142,9 @@ def two_factor_start(body: TwoFactorStart, request: Request, s=Depends(settled),
     if s["totp_secret"]:
         raise HTTPException(409, "Two-factor sign-in is already on.")
     _password(request, db, s, body.password, "turn on two-factor sign-in")
-    secret = twofactor.new_secret()
+    # (#1435) one already waiting to be confirmed is the one given again (the page reloaded, or Cancel then Turn on): the
+    # key scanned still works. It's cleared once confirmed, and when two-factor sign-in is turned off (accounts.py)
+    secret = crypto.dec(s["totp_pending"]) if s["totp_pending"] else twofactor.new_secret()
     db.execute("UPDATE users SET totp_pending=? WHERE id=?", (crypto.enc(secret), s["id"]))
     link = twofactor.uri(secret, s["username"])
     return {"secret": secret, "uri": link}

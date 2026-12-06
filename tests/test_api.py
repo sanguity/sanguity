@@ -721,6 +721,9 @@ class Api(unittest.TestCase):
         started = tess.post("/api/me/2fa/start", json={"password": "tess keeps a long passphrase"}, headers=H).json()
         secret = started["secret"]
         self.assertTrue(started["uri"].startswith("otpauth://totp/Sanguity:tess?") and "qr" not in started)   # the page draws it (qr.js, #495)
+        # (#1435) started again before it's confirmed (the page reloaded): the same key, so the one scanned still works
+        again = tess.post("/api/me/2fa/start", json={"password": "tess keeps a long passphrase"}, headers=H).json()
+        self.assertEqual((again["secret"], again["uri"]), (secret, started["uri"]))
         self.assertEqual(tess.post("/api/me/2fa/confirm", json={"code": "000000", "password": "tess keeps a long passphrase"}, headers=H).status_code, 400)
         first_code = code(secret)   # kept: the same code must not work again
         r = tess.post("/api/me/2fa/confirm", json={"code": first_code, "password": "tess keeps a long passphrase"}, headers=H)
