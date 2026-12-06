@@ -1467,3 +1467,8 @@ async function logOut() {
   SgLogout.tell();   // the other tabs, to the sign-in page (#432)
   location.replace("login.html");
 }
+
+/* (#1436) the names of a lab day's reports' rows (details: the records' details by event id; ids: its reports'), a
+   result in words only ("Color of Urine: Yellow") among them: it has no points, so no series of Labs' names it. The
+   Timeline's search (store.js labDayWords) and the command palette's (palette.js fromData) both find them */
+const rowNames = (details, ids) => (ids || []).flatMap(i => (details?.[i]?.rows || []).map(r => Array.isArray(r) ? r[0] : "")).filter(Boolean);

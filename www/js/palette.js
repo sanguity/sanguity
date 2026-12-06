@@ -137,7 +137,8 @@ const SgPalette = (() => {
     const draws = (d.events || []).filter(e => e.k === "lab").map(e => ({id: e.id, imp: e.imp, ts: ts.get(e.id), at: listed(e).map(i => ts.get(i)),
       items: listed(e).map(i => [ts.get(i), imp.get(i)]), folded: listed(e).flatMap(i => (folded.get(i) || []).map(([x, t, n]) => [x, zParse(t), n]))}));   // (#972)
     const own = labDraws(draws, lab, p => zParse(p[0]), isoDay);
-    const labDay = e => { const names = [...new Set(own.get(e.id).map(([x]) => x.name))]; return [...(d.details?.[e.id]?.ids || []).map(i => title.get(i)), ...names, ...names.map(n => labNameShown(n, nick, d.labNames))]; };
+    const labDay = e => { const names = [...new Set(own.get(e.id).map(([x]) => x.name))]; return [...(d.details?.[e.id]?.ids || []).map(i => title.get(i)), ...names, ...names.map(n => labNameShown(n, nick, d.labNames)),
+      ...rowNames(d.details, d.details?.[e.id]?.ids || [])]; };   // (#1436: a result in words only, util.js rowNames)
     const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, _q: words.filter(Boolean).join(" ").toLowerCase()});
     const events = (d.events || []).map(e => ev(e, [e.title, e.sub, KIND_LABEL[e.k], keyDocWords(e), ...(e.k === "lab" ? labDay(e) : [])], ts.get(e.id)));   // (a key document's kind, #1135)
     const wids = new Set();

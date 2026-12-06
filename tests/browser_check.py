@@ -25290,6 +25290,21 @@ def main():
                   body: JSON.stringify({save: true, rows: [
                     {date: '2026-11-02', time: '08:10', test: 'HGB', value: '12.4', unit: 'g/dL', range: '13.5 - 17.5'},
                     {date: '2026-11-02', time: '08:10', test: 'Ferritin', value: '88', unit: 'ng/mL', range: '30-400'}]})}).then(r => r.status)""")
+                # (#1436) a result in words only, the C-CDA's "Color of Urine: Yellow", is found by its name: the Timeline's
+                # search on the records page, and the command palette from another page (it found nothing for "urine")
+                page.goto(base + "/?profile=2")
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+                urine_rec = js("EV.filter(e => e.k === 'lab' && e._q.includes('urine')).map(e => e.title)")
+                page.goto(base + "/sources.html?profile=2")
+                page.wait_for_load_state("networkidle")
+                page.keyboard.press("Control+k")
+                page.wait_for_selector("dialog.palette[open]", timeout=5000)
+                page.fill("#palQ", "urine")
+                page.wait_for_function("[...document.querySelectorAll('dialog.palette [role=option]')].length > 0 || /Nothing matches/.test(document.querySelector('dialog.palette').textContent)", timeout=10000)
+                urine_pal = js("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim().slice(0, 60))")
+                page.keyboard.press("Escape")
+                check("a lab result in words only (Color of Urine: Yellow) is found by its name: the Timeline's search and the command palette (#1436)",
+                      len(urine_rec) == 1 and "lab result" in urine_rec[0] and any("lab result" in o for o in urine_pal), [urine_rec, urine_pal])
                 page.goto(base + "/?profile=1")   # (back on the first profile, as Settings' checks above leave it)
                 page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
             # ---- #36 key-lab tiles: drag or keyboard-move them, with a live preview, and the Overview follows
