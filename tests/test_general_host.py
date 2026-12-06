@@ -222,8 +222,9 @@ class AboutSettingsWhere(unittest.TestCase):
             for w in ("ports", "folders", "user"):
                 self.assertIn(w, t.lower(), kind)
         self.assertNotIn("container", general.KINDS["other"]["deployed"].lower())
-        for sec in ("General", "Accounts and sign-in", "Backups", "Connected sources"):
+        for sec in ("General", "Accounts and sign-in", "Backups"):
             self.assertIn(sec, general.SETTINGS_WHERE)
+        self.assertNotIn("Connected sources", general.SETTINGS_WHERE)   # hidden while they're off (#1442)
 
 
 if __name__ == "__main__":

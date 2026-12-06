@@ -73,7 +73,7 @@ KINDS = {
 
 # (#1367) About's "Settings" row: where the install settings are changed; the container's own are KINDS' "settings"
 SETTINGS_WHERE = ("Changed here, on Settings → Install, in the section each belongs to (General, Accounts and sign-in, Backups, "
-                  "Logs and activity, Connected sources, Outside connections), and kept with the data. The environment set them "
+                  "Logs and activity, Outside connections), and kept with the data. The environment set them "
                   "once, on the first start of 0.2.0; a later change there is ignored, with a warning in the log.")
 
 
