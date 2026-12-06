@@ -1136,18 +1136,24 @@ def stage_tag_check(browser, base, cookies, check):
         pg.evaluate("document.documentElement.style.fontSize = '200%'")
         lines = pg.evaluate("""(() => { const p = document.querySelector('#footVer').parentElement, t = p.querySelector('.tag.stage'),
             h = () => Math.round(p.getBoundingClientRect().height), y = () => Math.round(t.getBoundingClientRect().top);
-            const v = p.querySelector('#footVer a'), with_ = h(), same = Math.abs(y() - v.getBoundingClientRect().top) < 20;
+            const v = p.querySelector('#footVer a'), V = v.getBoundingClientRect(), T = t.getBoundingClientRect(), with_ = h();
+            // on the version's line, or, where the version fills its line (with text that really is 200% since #1364), first
+            // on the line just under it: nothing of the footer before it there
+            const rg = document.createRange(); rg.selectNodeContents(p);
+            const first = [...rg.getClientRects()].filter(r => r.width && Math.abs(r.top - T.top) < 5).every(r => r.left >= T.left - 1);
+            const same = Math.abs(y() - V.top) < 20 || (T.top >= V.bottom - 2 && T.top - V.bottom < V.height && first);
             t.hidden = true; const without = h(); t.hidden = false; return [with_, without, same]; })()""")
+        pg.evaluate("document.documentElement.style.fontSize = ''")   # (back to 100% before the forced colours' tag is measured)
         pg.emulate_media(forced_colors="active")
         forced = pg.evaluate(tag, "#footVer")
         pg.emulate_media(forced_colors="none")
-        pg.evaluate("document.documentElement.style.fontSize = ''")
         pg.set_viewport_size({"width": 1400, "height": 900})
         pg.goto(base + "/settings.html?profile=1#install-about")
         pg.wait_for_selector("#genAbout .kv", state="visible", timeout=15000)
         about = pg.evaluate(tag, "#genAbout")
         check("the release's stage (#1196): /api/me's \"beta\" a tag beside the footer's version and About's, read as \"beta version\"; "
-              "outlined in forced colours; at 320 px with 200% text on the version's line, the footer no line taller for it",
+              "outlined in forced colours; at 320 px with 200% text on the version's line (or first on the next, where the version fills "
+              "its line), the footer no line taller for it",
               stage == "beta" and foot and foot[:2] == ["beta version", "absolute"] and about and about[:2] == foot[:2]
               and forced and forced[2] == "solid" and lines[0] - lines[1] < 8 and lines[2], [stage, foot, about, forced, lines])
     except Exception as e:
