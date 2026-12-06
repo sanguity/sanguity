@@ -720,7 +720,12 @@ def _opens(head, src):
 
 
 def _check_key(archive):
-    """Refuse a backup this install's key can't open, before anything is replaced."""
+    """Refuse a backup this install's key can't open, before anything is replaced: a sealed file in it, or, with none
+    (typed-in records only, #1215), the pepper in its database."""
+    def refuse(e):
+        raise BackupError(f"This backup can't be read with this install's encryption key ({e}) It was "
+                          f"made with a different key: put that key file at {config.KEY_FILE} "
+                          "(or add its line to the key file), then restore again.") from None
     with tarfile.open(archive, "r:gz") as tar:
         for m in tar.getmembers():
             if m.name in ("manifest.json", "sanguity.db"):
@@ -730,9 +735,21 @@ def _check_key(archive):
                 if _opens(src.read(4), src):
                     return
             except crypto.KeyError_ as e:
-                raise BackupError(f"This backup can't be read with this install's encryption key ({e}) It was "
-                                  f"made with a different key: put that key file at {config.KEY_FILE} "
-                                  "(or add its line to the key file), then restore again.") from None
+                refuse(e)
+        with tempfile.TemporaryDirectory(prefix=".sanguity-key-check-", dir=config.DATA_DIR) as tmp:
+            path = os.path.join(tmp, "sanguity.db")
+            _extract(tar, tar.getmember("sanguity.db"), path)
+            con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            try:
+                r = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone()
+                if r and r[0]:
+                    crypto.dec(r[0])
+            except crypto.KeyError_ as e:
+                refuse(e)
+            except sqlite3.Error:
+                pass   # not a database this can read: the restore's own checks say so
+            finally:
+                con.close()
 
 
 def _extract(tar, m, target):

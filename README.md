@@ -1019,7 +1019,7 @@ then still asks it to). Where the app can't write `WATCH_DIR/keys/`, the restore
 (the backup still has it).
 
 **Restoring on another machine** needs the `auth/data_key` the backup was made with: put it in place first.
-A restore checks the backup opens with the key before replacing anything.
+A restore checks the key opens the backup, by a sealed file in it or, when it has none, by its database, and refuses before replacing anything if it doesn't.
 
 ### Encryption at rest
 
