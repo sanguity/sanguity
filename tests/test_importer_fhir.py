@@ -809,6 +809,27 @@ class Malformed(unittest.TestCase):
             self.assertIsNone(fhir.num(x))
         self.assertEqual(fhir.num(2.5), 2.5)
 
+    def test_an_integer_too_large_for_a_number_is_left_out_with_a_warning(self):
+        """(review of batch 2 task 3) a lab value written as a 400-digit integer (1e999's integer form) stopped the
+        whole import with an OverflowError, and a connected source holding one failed every later pull. It is left
+        out, said in the warning, as 1e999 is; the rest is read."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        obs = lambda i, name, value: (   # noqa: E731
+            '{"resource": {"resourceType": "Observation", "id": "%s", "status": "final", "category": [{"coding": '
+            '[{"code": "laboratory"}]}], "code": {"text": "%s"}, "effectiveDateTime": "2025-03-04T09:45:00-06:00", '
+            '"valueQuantity": {"value": %s, "unit": "%%"}}}' % (i, name, value))
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            f.write('{"resourceType": "Bundle", "type": "collection", "entry": [%s, %s]}'
+                    % (obs("a", "RDW", "1" + "0" * 400), obs("b", "Basophils", "2")))
+        out = fhir.parse({"b.json": os.path.join(tmp, "b.json")})
+        self.assertIn("Left out 1 number too large to keep or not a number at all (such as Infinity or NaN).", out["warnings"])
+        pts = {s["name"]: s["pts"] for s in out["data"]["labs"]}
+        self.assertEqual([p[1] for p in pts["Basophils"]], [2])
+        self.assertFalse(pts.get("RDW"))
+        self.assertIsNone(fhir.num(10 ** 400))
+        self.assertEqual(fhir.num(10 ** 20), 10 ** 20)
+
     def test_no_fhir_raises(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)

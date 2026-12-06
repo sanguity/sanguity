@@ -360,6 +360,27 @@ class SanguityImporter(unittest.TestCase):
             self.assertEqual(sanguity.parse(reg.files_in(d))["data"]["outOfPocket"]["payments"][0]["amount"], 1e300)
 
 
+    def test_an_integer_too_large_for_a_number_is_refused(self):
+        """(#1217, review of batch 2 task 3) 1e999 written as a 400-digit integer: Python reads it as an int, which no
+        float can hold, so it was kept, and the Costs sums and the tax-year preview then stopped with an error. A
+        data.json holding one is refused as 1e999 is, and check() refuses one in any importer's records."""
+        from server.importers import sanguity
+        big = "1" + "0" * 400
+        with tempfile.TemporaryDirectory() as d:
+            for amount in (big, "-" + big, "9" * 5000):
+                with self.subTest(digits=len(amount)):
+                    with open(os.path.join(d, "data.json"), "w") as f:
+                        f.write('{"events": [], "outOfPocket": {"payments": [{"d": "2026-02-01", "payee": "Lakeside Clinic", '
+                                '"amount": %s}]}}' % amount)
+                    with self.assertRaisesRegex(ValueError, r"^data\.json holds a number too large to keep"):
+                        sanguity.parse(reg.files_in(d))
+            with open(os.path.join(d, "data.json"), "w") as f:
+                f.write('{"events": [], "outOfPocket": {"payments": [{"d": "2026-02-01", "payee": "Lakeside Clinic", "amount": 12345678901234567890}]}}')
+            self.assertEqual(sanguity.parse(reg.files_in(d))["data"]["outOfPocket"]["payments"][0]["amount"], 12345678901234567890)
+        out = {"data": {"events": [], "details": {}, "labs": [], "costs": [{"id": 1, "amount": 10 ** 400}]}, "warnings": []}
+        self.assertTrue(any("too large to keep" in p for p in reg.check(out)), reg.check(out))
+
+
 class Common(unittest.TestCase):
     def test_units(self):
         self.assertEqual(common.unit_norm("x10E3/uL"), common.unit_norm("10*3/µL"))

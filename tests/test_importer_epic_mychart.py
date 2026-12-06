@@ -399,6 +399,20 @@ class Parse(Tmp):
         self.assertEqual(on("WBC"), [[11.8, None, 11, "H"]])
         self.assertEqual(on("Sodium, Blood"), [[141, 135, None, ""]])
 
+    def test_an_integer_too_large_for_a_number_is_left_out_with_a_warning(self):
+        """(review of batch 2 task 3) a result's number written as a 400-digit integer (1e999's integer form) is left
+        out with the warning, as 1e999 is."""
+        up = self.tmp()
+        copy_tree(FIXTURE, os.path.join(up, "export"))
+        p = os.path.join(up, "export", "test-results", "willowbrook_test_results_raw.json")
+        doc = load(p)
+        doc["details"]["a1"]["results"][0]["resultComponents"][0]["componentResultInfo"]["numericValue"] = 123456.789
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(json.dumps(doc).replace("123456.789", "1" + "0" * 400))
+        out = epic.parse(reg.files_in(up))
+        self.assertIn("Left out 1 number too large to keep or not a number at all (such as Infinity or NaN).", out["warnings"])
+        self.assertFalse([q for s in out["data"]["labs"] if s["name"] == "Hemoglobin" for q in s["pts"] if q[0].startswith("2026-02-14")])
+
     def test_damaged_visit_records_are_skipped_with_a_warning(self):
         d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
         with open(os.path.join(d, "visit-records", "broken.zip"), "wb") as f:

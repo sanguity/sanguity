@@ -176,6 +176,27 @@ class TaxReport(unittest.TestCase):
         for x in (float("nan"), float("inf"), float("-inf")):
             self.assertEqual((oop._money(x), taxreport._money(x)), (0.0, 0.0))
 
+    def test_6_a_stored_amount_too_large_for_a_number(self):
+        """(review of batch 2 task 3) a payment of a 400-digit integer (1e999's integer form, imported before such
+        numbers were refused) is counted as nothing: the preview stopped with an OverflowError."""
+        r = self.robin.post("/api/profiles", json={"name": "Tax big (fictional)"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        other = r.json()["id"]
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, other, {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": [
+                    pay("2026-02-01", "Lakeside Clinic", 10 ** 400), pay("2026-02-04", "Lakeside Clinic", 20.0)]}}, "dataset")
+        finally:
+            db.close()
+        self.start(1)
+        r = self.robin.get(f"/api/profiles/{other}/costs/tax-report", params={"year": 2026, "preview": 1})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["count"], r.json()["total"]), (2, 20.0))
+        for x in (10 ** 400, -10 ** 400):
+            self.assertEqual((oop._money(x), taxreport._money(x)), (0.0, 0.0))
+        self.assertEqual(oop._money(10 ** 20), 1e20)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
