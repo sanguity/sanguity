@@ -38,7 +38,7 @@ class Entry(BaseModel):
     kind: Literal["note", "symptom", "side_effect", "mood"]
     t: str                                   # YYYY-MM-DD or YYYY-MM-DDTHH:MM (a mood: the day only)
     title: Optional[str] = None              # symptom, side effect: what it was
-    severity: Optional[int] = None           # symptom, side effect: 0-10
+    severity: Optional[StrictInt] = None     # symptom, side effect: 0-10 (true or "7" refused, not taken as 1 or 7)
     note: Optional[str] = None
     med: Optional[str] = None                # symptom, side effect: one of the profile's medications, by name
     where: Optional[list] = None             # symptom, side effect: body regions (journal.REGIONS ids)
