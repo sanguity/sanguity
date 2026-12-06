@@ -9920,6 +9920,30 @@ def main():
             day561 = [t for v in months561.values() for t, _ in v if re.match(r"^[A-Z][a-z]{2} '?\d{1,2}$", t)]
             check("Costs (#561): the charts' months are written “Sep” over “2026”, “Dec 2025” over its days, or “Sep ’26”, none as “Sep 26”, which reads as a day, on 1y and All",
                   not day561 and all(any(c == "ck-yr" and re.match(r"^([A-Z][a-z]{2} )?\d{4}$", t) for t, c in v) for v in months561.values()), day561 or months561)
+            # (#1404's walk) Costs at a laptop's widths with text at 200%: no view scrolls the page sideways, the payments
+            # table's Amount column in the screen too (its rows stack where the table would be wider than its box: the
+            # stacking width grows with the text). Each view after the one before, as a person switches them.
+            was1404 = js("[costState.view, innerWidth]")
+            wide1404 = {}
+            js(ADOPT_CSS_JS, big_text_css(2))
+            try:
+                for w1404 in (780, 900, 1000):
+                    page.set_viewport_size({"width": w1404, "height": 900})
+                    page.evaluate(RESIZED_JS)
+                    for v1404 in ("summary", "claims", "paid", "claims", "paid"):
+                        js("v => { costState.view = v; renderCosts(); }", v1404)
+                        settle(300)
+                        over = js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                        if over > 0:
+                            wide1404[f"{v1404} at {w1404}"] = [over, js("(W => [...document.querySelectorAll('#view-costs th, #view-costs td')].filter(c => c.getBoundingClientRect().right > W + 1)"
+                                                                       ".slice(0, 2).map(c => c.textContent.trim().slice(0, 20)))(document.documentElement.clientWidth)")]
+            finally:
+                js(ADOPT_CSS_JS, "")
+                page.set_viewport_size({"width": was1404[1], "height": 900})
+                js("v => { costState.view = v; renderCosts(); }", was1404[0])
+                settle(300)
+            check("Costs at 780, 900 and 1000 px with text at 200% (#1404): Summary, Claims and Payments and bills, each after the others, never scroll the page sideways",
+                  not wide1404, wide1404)
 
         except Skip:   # #1029: a part this run leaves out
             pass
