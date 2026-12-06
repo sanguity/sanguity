@@ -194,6 +194,8 @@ MOTION = re.compile(r"(?:transition|animation)(?:-duration|-delay)?")
 PX_SPACE = re.compile(r"(?<![\w.#-])-?(?:\d*\.)?\d+px\b")
 NUMBER = re.compile(r"(?<![\w.#/$-])-?(?:\d*\.)?\d+(?![\w.%/(-])")
 TIME = re.compile(r"(?<![\w.#-])(?:\d*\.)?\d+m?s\b")
+# (#1364) a px font size a script writes: in a declaration (font-size:12px, the font shorthand) or a style object's key
+SCRIPT_PX_FONT = re.compile(r"font(?:-size)?\s*:\s*[^;\"'`}]*?\d(?:\.\d+)?px")
 DISTINCT = ("px font sizes", "radii", "shadows", "px spacing")   # counted by their different values, not their uses
 
 FIX = {
@@ -896,8 +898,15 @@ class CssTokens(unittest.TestCase):
         for path in files("js"):
             with open(path, encoding="utf-8") as f:
                 js = blank_comments(f.read(), JS_COMMENTS)
-            found += [f"{rel(path)}: {m}" for m in re.findall(r"font(?:-size)?\s*:\s*[^;\"'`}]*?\d(?:\.\d+)?px", js)]
+            found += [f"{rel(path)}: {m}" for m in SCRIPT_PX_FONT.findall(js)]
         self.assertEqual(found, [])
+
+    def test_script_px_font_forms(self):   # #1364: every way a script names a px font size, a style object's key too
+        for said in ('font-size:12px', '"font: 600 13px Inter"', 'style: {fontSize: "12px"}', "{'font-size': '12.5px'}",
+                     '{"font-size": "12px"}', 'fontSize: `9px`'):
+            self.assertTrue(SCRIPT_PX_FONT.search(said), said)
+        for said in ('getComputedStyle(e).fontSize', 'font-size:var(--fs-2)', "fontSize: '1.2em'", 'font: inherit; width: 12px'):
+            self.assertFalse(SCRIPT_PX_FONT.search(said), said)
 
     def test_one_family(self):   # #1318
         """Inter is the one family (#253): no font-family, font shorthand or --font-* token names a serif face or serif"""
