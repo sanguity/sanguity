@@ -1189,6 +1189,34 @@ class Reminders(unittest.TestCase):
         self.assertEqual(ev["DTSTART"][1][:4], "1900")
         self.assertNotIn("UNTIL", ev["RRULE"][1])
 
+    def test_a_line_from_the_last_days_of_9999(self):   # final review of batch 2
+        """A restored schedule line from 9999-12-30 on Mondays, or from 9999-12-31 at 23:55 (an export loads any date),
+        ran past the last date there is and the profile's calendar feed answered 500. A line that starts after the
+        calendar's last day has nothing to remind of in it: the feed leaves it out and still lists the others."""
+        from server import med_reminders
+        db = dbm.connect()
+        try:
+            base = med_reminders_check(db, self.pid)
+            with dbm.transaction(db):
+                for extra in ({"from": "9999-12-30", "days": ["mo"]}, {"from": "9999-12-31", "times": ["23:55"]},
+                              {"from": "9999-12-31", "times": ["23:55"], "tz": ""}, {"from": "2201-01-01"}):
+                    med_reminders.add(db, self.pid, {"id": Calendar.uid["lee"], "username": "lee"},
+                                      {**base, **extra, "until": None})
+                med_reminders.add(db, self.pid, {"id": Calendar.uid["lee"], "username": "lee"}, base)
+        finally:
+            db.close()
+        for tz in ("America/Chicago", "UTC"):
+            r = self.c["robin"].post(f"/api/profiles/{self.pid}/calendar", json={"tz": tz}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            try:
+                got = client().get("/" + r.json()["path"])
+            finally:
+                self.c["robin"].delete(f"/api/profiles/{self.pid}/calendar", headers=H)
+            self.assertEqual(got.status_code, 200, got.text[:300])
+            (ev,) = self.reminders(parse(got.text))
+            self.assertEqual(ev["DTSTART"][1][:8], D(0).replace("-", ""), "the ordinary line still listed")
+        self.assertEqual(self.c["lee"].get(f"/api/profiles/{self.pid}/data").status_code, 200)
+
     def test_an_export_with_such_a_date_still_restores(self):   # review of batch 2 task 3
         """A schedule line, follow-up or records request typed before dates were held to 1900 to 2200 ("until
         9999-12-31" meant as no end, a year mistyped 0202) is in the person's own export: loading it is not refused
