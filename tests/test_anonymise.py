@@ -373,6 +373,37 @@ class PublicSamples(unittest.TestCase):
         for w in ZQ + ["Zelle", "Corner store", "Office visit"]:
             self.assertNotIn(w.lower(), said.lower(), "the report names columns and lines, never what they hold")
 
+    def test_a_ccda_keeps_no_policy_holder_agent_health_system_or_member_id(self):   # #1240.2
+        """A C-CDA names the policy holder and a healthcare agent under playingEntity, the health system in an id's
+        assigningAuthorityName, and the member ID in its Insurance table alone: none kept. A place's name is still
+        replaced as an organisation's, and an allergy's substance kept."""
+        doc = ('<?xml version="1.0" encoding="UTF-8"?>\n<ClinicalDocument xmlns="urn:hl7-org:v3">\n'
+               '  <id root="2.16.840.1.113883.19.5.1" extension="TEST-1240-2" assigningAuthorityName="Ostrander Valley Health System"/>\n'
+               '  <recordTarget><patientRole><id extension="000777" root="2.16.840.1.113883.19.5.2"/>\n'
+               '    <patient><name><given>Thaddeus</given><family>Fothergill</family></name></patient></patientRole></recordTarget>\n'
+               '  <component><structuredBody>\n'
+               '    <component><section><title>Insurance</title>\n'
+               '      <text><table><thead><tr><th>Payer</th><th>Member ID</th><th>Relationship</th></tr></thead>\n'
+               '        <tbody><tr><td>Lakeshore Health Plan</td><td>48291</td><td>Dependent</td></tr></tbody></table></text>\n'
+               '      <entry><act classCode="ACT" moodCode="EVN"><entryRelationship typeCode="COMP"><act classCode="ACT" moodCode="EVN">\n'
+               '        <participant typeCode="HLD"><participantRole><id root="2.16.840.1.113883.19.5.3" extension="MB-1240"/>\n'
+               '          <playingEntity><name>Zebulon Quackenbush</name></playingEntity></participantRole></participant>\n'
+               '      </act></entryRelationship></act></entry></section></component>\n'
+               '    <component><section><title>Advance directives</title>\n'
+               '      <entry><observation classCode="OBS" moodCode="EVN">\n'
+               '        <participant typeCode="CST"><participantRole classCode="AGNT">\n'
+               '          <playingEntity><name>Wilhelmina Ostrander</name></playingEntity></participantRole></participant>\n'
+               '        <participant typeCode="LOC"><participantRole classCode="SDLOC"><playingEntity classCode="PLC"><name>Gruenwald Family Practice</name></playingEntity></participantRole></participant>\n'
+               '        <participant typeCode="CSM"><participantRole classCode="MANU"><playingEntity classCode="MMAT"><name>Penicillin G</name></playingEntity></participantRole></participant>\n'
+               '      </observation></entry></section></component>\n'
+               '  </structuredBody></component>\n</ClinicalDocument>\n')
+        out, rep, said = self.copy({"summary.xml": doc})
+        self.assertNoneLeft(out)
+        self.assertNotIn("48291", out["summary.xml"], "the member ID in the Insurance table")
+        self.assertIn("Penicillin G", out["summary.xml"], "a substance is no person")
+        self.assertIn("Family Practice", out["summary.xml"])
+        self.assertIn("Health System", out["summary.xml"], "the health system's kind of name kept, as an organisation's")
+
 
 def b64(s):
     return base64.b64encode(s.encode("utf-8")).decode("ascii")
