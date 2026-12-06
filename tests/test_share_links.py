@@ -266,7 +266,7 @@ class ShareLinks(unittest.TestCase):
                     "results": ["how many there are"], "results.t": ["date"], "results.value": ["value"],
                     "results.v": ["a trend line"], "results.range": ["reference range"], "results.lo": ["reference range"],
                     "results.hi": ["reference range"], "results.flag": ["flag"],
-                    "texts": ["a result given in words"], "texts.t": ["with its date"], "texts.value": ["a result given in words"]},   # #1236
+                    "texts": ["or its words"], "texts.t": ["each result's date"], "texts.value": ["or its words"]},   # #1236
         "appointments": {"t": ["the date and time"], "title": ["the title"], "who": ["with whom"], "where": ["where"]},
         "journal": {"t": ["date and time"], "kind": ["notes, symptoms, side effects and moods"], "title": ["its title"],
                     "note": ["what it says"], "severity": ["severity"], "mood": ["mood and energy"], "energy": ["mood and energy"],

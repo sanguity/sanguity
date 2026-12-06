@@ -173,10 +173,12 @@ let SH_HIST = 0;
 function shResults(list) {
   const nums = list.filter(s => s.results.length), words = list.filter(s => (s.texts || []).length);
   if (!nums.length && !words.length) return el("p", {class: "muted", text: "No lab results in this range."});
+  const box = nums.length ? shLatest(nums) : el("div");   // (Latest results' own box, as it was: its print's page breaks are its, #501)
+  if (!words.length) return box;
   const n = words.reduce((a, s) => a + s.texts.length, 0);
-  return el("div", {}, nums.length ? shLatest(nums) : null, words.length ? el("p", {class: "share-count",
-      text: `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"} given in words, in ${words.length.toLocaleString("en-US")} test${words.length === 1 ? "" : "s"}.`}) : null,
-    words.length ? shTable(["Test", "Date", "Result"], words.flatMap(s => s.texts.map(w => [s.label, shDay(w.t), w.value])), "", "", "Results given in words") : null);
+  box.append(el("p", {class: "share-count", text: `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"} given in words, in ${words.length.toLocaleString("en-US")} test${words.length === 1 ? "" : "s"}.`}),
+    shTable(["Test", "Date", "Result"], words.flatMap(s => s.texts.map(w => [s.label, shDay(w.t), w.value])), "", "", "Results given in words"));
+  return box;
 }
 function shLatest(list) {
   const groups = labGroups(list, list), heads = ["Test", "Latest", "Within its range", "Trend", "Results"], hists = [];
