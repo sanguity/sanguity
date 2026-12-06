@@ -153,11 +153,14 @@ def name_map(most=500):
 # quantifier that repeats more than once around something that is itself repeated, optional or has alternatives (the
 # "(a+)+" shape, and #1221.11's "(a?){26}"); no more than REGEX_WAYS ways through its alternatives and optional
 # parts together, since each choice side by side multiplies the work on a title that doesn't match ("(.|)" * 24
-# took seconds); no backreferences, lookarounds or inline flags. And only a title's first TITLE_MAX characters are
+# took seconds), and no more than REGEX_WAYS_WIDE with two repeats that match more than once, whose work each way runs
+# again ("(.|)" * 8 + ".*.*!" took a second); all counted as written, as the page's JavaScript runs it, not as Python
+# simplifies it (_as_written); no backreferences, lookarounds or inline flags. And only a title's first TITLE_MAX characters are
 # matched, which bounds what's left.
 
 PATTERN_MAX, REGEX_MAX, REGEX_REPEATS, REGEX_WIDE, REGEX_BOUND, TITLE_MAX = 200, 100, 8, 2, 100, 200
 REGEX_WAYS = 2 ** REGEX_REPEATS   # as many as eight optional parts side by side make, as before
+REGEX_WAYS_WIDE = 16              # ... and with two repeats that match more than once, whose work each way runs again
 _REGEX_SIGNS = re.compile(r"[\\^$.|?*+()\[\]{}]")
 
 
@@ -174,66 +177,123 @@ def safe_regex(pattern):
         raise SettingError("Regular expressions here can't use named groups or (?#…) comments.")
     if tree.state.flags != P.parse("").state.flags:   # (?i) and the like at the start
         raise SettingError("Regular expressions here can't set flags; matching always ignores case.")
-    repeats = wide = 0
-    REPEAT = {C.MAX_REPEAT, C.MIN_REPEAT}
     BANNED = {C.GROUPREF, C.GROUPREF_EXISTS, C.ASSERT, C.ASSERT_NOT, C.ATOMIC_GROUP, C.POSSESSIVE_REPEAT}
 
-    def complex_(items):   # does this part repeat at all (#1221.11: an optional ? or {0,1} too), or have alternatives, inside?
-        for op, av in items:
-            if op in REPEAT or op == C.BRANCH:
-                return True
-            if op == C.SUBPATTERN and complex_(av[3]):
-                return True
-        return False
-
-    def walk(items):
-        nonlocal repeats, wide
+    def banned(items):
         for op, av in items:
             if op in BANNED:
                 raise SettingError("Regular expressions here can't use backreferences, lookarounds (?=…), atomic groups "
                                    "or possessive repeats (++).")
             if op == C.AT and av in (C.AT_BEGINNING_STRING, C.AT_END_STRING):
                 raise SettingError("Use ^ and $ for the start and end of the title (\\A and \\Z aren't supported).")
-            if op in REPEAT:
-                lo, hi, body = av
-                repeats += 1
-                if repeats > REGEX_REPEATS:
-                    raise SettingError(f"A regular expression can repeat at most {REGEX_REPEATS} things (*, +, ? or {{…}}).")
-                if hi != C.MAXREPEAT and hi > REGEX_BOUND or lo > REGEX_BOUND:
-                    raise SettingError(f"A repeat count can be at most {REGEX_BOUND}.")
-                wide += hi > 1
-                if wide > REGEX_WIDE:
-                    raise SettingError(f"A regular expression can have at most {REGEX_WIDE} repeats that match more "
-                                       "than once (*, + or {…}): more can make matching very slow.")
-                if hi > 1 and complex_(body):
-                    raise SettingError("A repeat around something that itself repeats, is optional or has alternatives, "
-                                       "like (a+)+, (a?){20} or (a|b)*, can make matching very slow, so it isn't allowed.")
-                walk(body)
+            if op in (C.MAX_REPEAT, C.MIN_REPEAT):
+                banned(av[2])
             elif op == C.SUBPATTERN:
                 if av[1] or av[2]:
                     raise SettingError("Regular expressions here can't set flags; matching always ignores case.")
-                walk(av[3])
+                banned(av[3])
             elif op == C.BRANCH:
                 for b in av[1]:
-                    walk(b)
-    def ways(items):   # the ways through alternatives and optional parts: side by side they multiply
-        n = 1
-        for op, av in items:
-            if op == C.BRANCH:
-                n *= sum(ways(b) for b in av[1])
-            elif op in REPEAT and av[1] <= 1:   # optional (? or {0,1}): skipped, or once
-                n *= (av[0] == 0) + ways(av[2])
-            elif op == C.SUBPATTERN:
-                n *= ways(av[3])
-            # (a repeat that matches more than once has nothing optional or alternative inside: refused above)
-            if n > REGEX_WAYS:
-                raise SettingError(f"A regular expression can have at most {REGEX_WAYS} ways through its alternatives "
-                                   "(a|b) and optional parts (?) together: more can make matching very slow.")
-        return n
-
-    walk(tree)
-    ways(tree)
+                    banned(b)
+    banned(tree)
+    _regex_shape(_as_written(pattern))
     return pattern
+
+
+# The shape of a pattern is judged as written, not from Python's parse: Python makes (\w|a) one set [\wa] and ab|ac
+# a(?:b|c), but the page's JavaScript tries each alternative as written, so (\w|a) is two ways there (twelve of
+# them before .*.*! took 16 seconds in node and a millisecond on the server). _as_written reads a pattern Python has
+# already parsed, and the checks above have left only ( and (?: for groups.
+_QUANT = re.compile(r"(?:[?*+]|\{(\d*)(,?)(\d*)\})\??")
+
+
+def _as_written(pattern):
+    """[alternative, ...], each [(lo, hi, part), ...]: part None for one character, a class or ^ $, else a group's
+    alternatives. hi None: no limit."""
+    i, n = 0, len(pattern)
+
+    def alternatives():
+        nonlocal i
+        alts, seq = [], []
+        while i < n and pattern[i] != ")":
+            c = pattern[i]
+            if c == "|":
+                alts.append(seq)
+                seq, i = [], i + 1
+                continue
+            if c == "(":
+                i += 3 if pattern.startswith("(?:", i) else 1
+                part = alternatives()
+                i += 1   # its )
+            elif c == "[":
+                i += 2 if pattern.startswith("[^", i) else 1
+                i += pattern[i] == "]"   # a ] first is itself
+                while pattern[i] != "]":
+                    i += 2 if pattern[i] == "\\" else 1
+                part, i = None, i + 1
+            else:
+                part, i = None, i + (2 if c == "\\" else 1)
+            lo = hi = 1
+            q = _QUANT.match(pattern, i)
+            if q and (q[0][0] != "{" or q[1] or q[2]):   # {} and {x} are plain characters, as in Python
+                i = q.end()
+                lo, hi = {"?": (0, 1), "*": (0, None), "+": (1, None)}.get(q[0][0], (None, None))
+                if q[0][0] == "{":
+                    lo = int(q[1] or 0)
+                    hi = lo if not q[2] else int(q[3]) if q[3] else None
+            seq.append((lo, hi, part))
+        return alts + [seq]
+    return alternatives()
+
+
+def _regex_shape(alts):
+    """Raise SettingError unless the pattern, as written (_as_written), is within the limits described above."""
+    repeats = wide = 0
+
+    def complex_(alts):   # does this part repeat at all (#1221.11: an optional ? or {0,1} too), or have alternatives, inside?
+        return len(alts) > 1 or any((lo, hi) != (1, 1) or part and complex_(part) for seq in alts for lo, hi, part in seq)
+
+    def walk(alts):   # the ways through alternatives and optional parts: side by side they multiply
+        nonlocal repeats, wide
+        total = 0
+        for seq in alts:
+            ways = 1
+            for lo, hi, part in seq:
+                inner = walk(part) if part else 1
+                if (lo, hi) != (1, 1):
+                    repeats += 1
+                    if repeats > REGEX_REPEATS:
+                        raise SettingError(f"A regular expression can repeat at most {REGEX_REPEATS} things (*, +, ? or {{…}}).")
+                    if lo > REGEX_BOUND or hi is not None and hi > REGEX_BOUND:
+                        raise SettingError(f"A repeat count can be at most {REGEX_BOUND}.")
+                if hi is None or hi > 1:
+                    wide += 1
+                    if wide > REGEX_WIDE:
+                        raise SettingError(f"A regular expression can have at most {REGEX_WIDE} repeats that match more "
+                                           "than once (*, + or {…}): more can make matching very slow.")
+                    if part and complex_(part):
+                        raise SettingError("A repeat around something that itself repeats, is optional or has "
+                                           "alternatives, like (a+)+, (a?){20} or (a|b)*, can make matching very slow, "
+                                           "so it isn't allowed.")
+                elif hi == 1:   # optional (? or {0,1}): skipped, or once
+                    ways *= (lo == 0) + inner
+                else:
+                    ways *= inner
+                if ways > REGEX_WAYS:
+                    raise _too_many_ways(REGEX_WAYS)
+            total += ways
+        if total > REGEX_WAYS:
+            raise _too_many_ways(REGEX_WAYS)
+        return total
+
+    ways = walk(alts)
+    if wide == REGEX_WIDE and ways > REGEX_WAYS_WIDE:   # each way runs the two wide repeats' work again
+        raise _too_many_ways(REGEX_WAYS_WIDE, f" with {REGEX_WIDE} repeats that match more than once")
+
+
+def _too_many_ways(most, wide=""):
+    return SettingError(f"A regular expression can have at most {most} ways through its alternatives (a|b) and optional "
+                        f"parts (?) together{wide}: more can make matching very slow.")
 
 
 def workout_rules(most=50):
