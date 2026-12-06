@@ -45,7 +45,11 @@ renders at 1400 and 375 px, axe-core in light and dark, the drawer, no script er
 the browser check and the performance budgets, runs nightly on `main` (a failure opens a "Nightly check failed" issue), on a
 release, on a pull request that changes `tests/browser_check.py` or CI, and on any pull request labelled `full-ci`:
 add the label when a change reaches deep into a flow (imports, connections, sharing, settings) and you want it
-checked before the merge. The label counts while it's on: a run after it's removed is a pull request's usual one. Run them before you push:
+checked before the merge. The label counts while it's on: a run after it's removed is a pull request's usual one.
+
+The unit tests are plain scripts (`unittest`, no pytest), each run as its own process, one file at a time:
+`/opt/venv/bin/python3 tests/test_x.py` (or `python tests/test_x.py`). Pointing pytest at the folder, or running
+several files in one process, isn't how they're written to run. Run them before you push:
 
 ```sh
 python tests/test_api.py               # sign-in, sessions, roles, sharing, documents
