@@ -37983,7 +37983,7 @@ def main():
             # the guide opens by itself once (a first user's feedback, 2026-12-06): seen, the records page's own address
             # (the logo, a bookmark: no tab chosen) is the records page, never sent back to the guide again and again
             fp.goto(fbase + "/?profile=1")
-            fp.wait_for_function("location.pathname.endsWith('guide.html') || [...document.querySelectorAll('#view-overview .empty-next')].some(a => a.checkVisibility())", timeout=15000)
+            f_until("location.pathname.endsWith('guide.html') || [...document.querySelectorAll('#view-overview .empty-next')].some(a => a.checkVisibility())", 15000)
             fp.wait_for_timeout(500)
             once = fp.evaluate("[location.pathname, [...document.querySelectorAll('#view-overview .empty-next')].filter(a => a.checkVisibility()).map(a => a.getAttribute('href'))]")
             check("…and opens by itself only once: seen, the records page's own address stays the Overview, with Get started leading back to it",
