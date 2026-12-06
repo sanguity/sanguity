@@ -740,8 +740,11 @@ const SgNav = (() => {
      the tabs fitted again as the bar's room changes (the window, the profile's name, the fonts arriving), in the
      next frame, not inside the observer's own */
   function barH() { document.documentElement.style.setProperty("--bar-h", (barSide() ? 0 : header.offsetHeight) + "px"); }   // (the sidebar and its rail are over none of it)
+  // (#1386) a phone's tab bar, fixed at the foot, as --tabbar-h: the page ends above it however large the text or few the tabs
+  function tabbarH() { const r = document.documentElement.style; if (getComputedStyle(tabs).position === "fixed" && tabs.offsetHeight) r.setProperty("--tabbar-h", tabs.offsetHeight + "px"); else r.removeProperty("--tabbar-h"); }
+  new ResizeObserver(tabbarH).observe(tabs);
   new ResizeObserver(() => {
-    barH();
+    barH(); tabbarH();
     requestAnimationFrame(fit);
   }).observe(header);
   for (const x of [wrap, menus]) new ResizeObserver(() => requestAnimationFrame(fit)).observe(x);
