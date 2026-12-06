@@ -324,6 +324,56 @@ class Options(unittest.TestCase):
         self.assertEqual(reg.run(reg.files_in(dst), name="apple-health")["warnings"], [])
 
 
+# (#1240) made-up names that are nobody's, for the samples below
+ZQ = ["Zebulon", "Quackenbush", "Wilhelmina", "Ostrander", "Thaddeus", "Fothergill", "Philomena", "Gruenwald"]
+
+
+class PublicSamples(unittest.TestCase):
+    """A name or record number a sample people post publicly still held (#1240)."""
+    def setUp(self):
+        self.work = tempfile.mkdtemp(prefix="anonymise-test-")
+        self.addCleanup(shutil.rmtree, self.work, True)
+
+    def copy(self, files, **kw):
+        """Anonymise {rel: text} as a folder; ({rel: text} of the copy, its paths included, the report, its text)."""
+        src = os.path.join(self.work, "export")
+        for rel, body in files.items():
+            os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
+            with open(os.path.join(src, rel), "w", encoding="utf-8", newline="") as f:
+                f.write(body)
+        dst = os.path.join(self.work, "copy")
+        rep = run(src, dst, **kw)
+        return dict(texts(dst)), rep, rep["_report"].text(dst)
+
+    def assertNoneLeft(self, out, words=ZQ):
+        for rel, text in out.items():
+            for w in words:
+                self.assertIsNone(re.search(rf"(?i){re.escape(w)}", text), f"{w!r} is still in {rel}")
+
+    def test_a_card_or_claims_download_keeps_no_name_and_says_what_it_kept(self):   # #1240.1
+        """A card's or bank's activity download and an insurer's claims list: the cardholder in every row, the payee,
+        the member and a child under For and Family Member, the doctor under Seen By, and a line above the header
+        naming the member. Each such column is a person's, and replaced; a column the tool can't classify, and each
+        line above the header, are named in the report (never what they hold)."""
+        card = ("Date,Description,Card Member,Account #,Amount,Paid to\r\n"
+                "11/02/2026,Zelle payment to Wilhelmina Ostrander,ZEBULON QUACKENBUSH,-71004,25.00,Wilhelmina Ostrander\r\n"
+                "11/05/2026,Corner store,ZEBULON QUACKENBUSH,-71004,8.10,Corner store\r\n")
+        claims = ("Claims for Zebulon Quackenbush\n"
+                  "Date of Service,Seen By,For,Family Member,Billed,Category\n"
+                  "11/03/2026,Dr. Thaddeus Fothergill,Zebulon Quackenbush,Philomena Quackenbush,120.00,Office visit\n"
+                  "11/04/2026,Dr. Thaddeus Fothergill,Philomena Gruenwald,Philomena Gruenwald,80.00,Office visit\n")
+        out, rep, said = self.copy({"activity.csv": card, "claims.csv": claims})
+        self.assertNoneLeft(out)
+        self.assertIn(("activity.csv", 'column "Description"'), [tuple(x) for x in rep["kept_cells"]])
+        self.assertIn(("claims.csv", "line 1"), [tuple(x) for x in rep["kept_cells"]])
+        self.assertIn(("claims.csv", 'column "Category"'), [tuple(x) for x in rep["kept_cells"]])
+        self.assertNotIn(("activity.csv", 'column "Amount"'), [tuple(x) for x in rep["kept_cells"]], "numbers only: nothing to read")
+        self.assertIn('activity.csv: column "Description"', said)
+        self.assertIn("claims.csv: line 1", said)
+        for w in ZQ + ["Zelle", "Corner store", "Office visit"]:
+            self.assertNotIn(w.lower(), said.lower(), "the report names columns and lines, never what they hold")
+
+
 def b64(s):
     return base64.b64encode(s.encode("utf-8")).decode("ascii")
 
