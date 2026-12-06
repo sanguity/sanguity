@@ -393,6 +393,70 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.post(b, **good), 200)
         self.assertEqual([slot for slot, _, _ in self.queued()], ["", "7"])
 
+    # ---- (#1221.2) bodies read before their signature is checked: a few at once, and none held open for long
+    def stalled(self, n, wait=3):
+        """n connections opened at once (threads and a Barrier), each sending a signed upload's head saying 32 MB
+        follow and then 1 KB of it, and stalling: [status, or None for no answer within wait seconds], and the
+        sockets, still open."""
+        gate, socks, got = threading.Barrier(n), [None] * n, [None] * n
+
+        def one(i):
+            c = socks[i] = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=wait)
+            gate.wait()
+            c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Type: application/json\r\n"
+                       f"Content-Length: {rx.MAX_BODY}\r\nX-Signature: sha256={'0' * 64}\r\n\r\n").encode() + b"{" * 1024)
+            try:
+                line = c.makefile("rb").readline()
+                got[i] = (int(line.split()[1]), line) if line else ("closed", line)
+            except (socket.timeout, TimeoutError):
+                got[i] = None
+            except OSError:   # cut off while sending
+                got[i] = ("closed", b"")
+        threads = [threading.Thread(target=one, args=(i,)) for i in range(n)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        return got, socks
+
+    def test_a_flood_of_unchecked_bodies_is_answered_503(self):
+        most = getattr(rx, "PREAUTH_READS", 4)
+        got, socks = self.stalled(most + 6)
+        try:
+            self.assertEqual(sum(1 for g in got if g is None), most, f"{most} bodies read at once, the rest not: {got}")
+            self.assertEqual([g[0] for g in got if g is not None], [503] * 6, got)
+            with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=3) as c:   # what it says
+                c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Length: 10\r\n"
+                           f"X-Signature: sha256={'0' * 64}\r\n\r\n").encode())
+                answer = c.makefile("rb").read().decode()
+            self.assertIn("503", answer.splitlines()[0])
+            self.assertIn("Retry-After:", answer)
+            self.assertIn("Too many uploads", answer.split("\r\n\r\n", 1)[1], "a refusal says why, in plain words")
+            b = body(hae_payload())
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-first-profile-secret"), 200,
+                             "a right bearer secret is known before its body, so the flood doesn't hold it up")
+        finally:
+            for c in socks:
+                c.close()
+        b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+        good = {"X-Signature": "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()}
+        for _ in range(50):   # the stalled ones gone, their reads are free again
+            if self.post(b, **good) == 200:
+                break
+            threading.Event().wait(0.1)
+        else:
+            self.fail("a signed upload is still refused once the flood has gone")
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["", "7"])
+
+    def test_a_slow_sender_is_cut_off(self):
+        self.assertEqual(getattr(rx.H, "timeout", None), 30, "a connection that sends nothing for 30 seconds is closed")
+        from unittest import mock
+        with mock.patch.object(rx.H, "timeout", 1):   # (1 second here, for the test's sake)
+            got, socks = self.stalled(getattr(rx, "PREAUTH_READS", 4), wait=6)
+            for c in socks:
+                c.close()
+        self.assertEqual([g and g[0] for g in got], ["closed"] * len(got), "each stalled body cut off by the receiver")
+
 
 class QuietLog(Base):
     """An upload that doesn't fold in, a snapshot that can't be saved and an earlier upload that can't be read are
