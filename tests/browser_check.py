@@ -37896,6 +37896,8 @@ def main():
             f_expect = {"401"}   # statuses the browser logs as errors that are expected here (403: a wrong setup code, #498)
             fp.on("console", lambda m: m.type == "error" and not any(s in m.text for s in f_expect) and problems.append(f"console error (first run): {m.text}"))
 
+            # a page under the real CSP (no unsafe-eval) is polled with evaluate, as here: page.wait_for_function with a string
+            # is compiled by the page and the CSP refuses it, so the wait fails at once or never ends
             def f_until(expr, ms=20000):
                 for _ in range(ms // 100):
                     if fp.evaluate(expr):
