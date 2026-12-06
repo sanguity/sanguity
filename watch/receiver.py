@@ -14,6 +14,10 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   PREAUTH_READS (4) signed bodies are read at once before their signature is checked (more are answered 503, saying
   why), a connection that sends nothing for 30 seconds is closed, and an unchecked body that, after those 30 seconds,
   averages under PREAUTH_RATE (16 KB a second) is answered 408 and closed, however steadily it trickles (#1221.2).
+  A signed body that never arrives whole (too slow, silent, or ended by its caller) is a bad signature for its
+  address too. What remains: callers at several addresses, each sending at least 16 KB a second, can still keep the
+  four reads busy and signed uploads answered 503 for as long as they keep sending (a 32 MB body takes up to about
+  35 minutes), each address waiting after BAD_FREE of them; uploads with a bearer secret are never held up.
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
 - Folds records into an SQLite database following docs/webhook.md:
   dedupe on uuid / sequence, bucket replace-vs-combine, deletions.
@@ -220,7 +224,8 @@ def read_paced(sock, rfile, n, silent=IDLE):
     """(#1221.2's review) n bytes of an unchecked body, or TooSlow once fewer have come than PREAUTH_RATE a second
     after IDLE seconds: so within IDLE + n / PREAUTH_RATE (about 35 minutes for 32 MB), however steadily it trickles.
     The per-read timeout alone let a byte every 29 seconds hold a pre-auth read for good. silent: the handler's own
-    timeout, which still closes one that sends nothing that long (TimeoutError, as before)."""
+    timeout, which still closes one that sends nothing that long (TimeoutError, as before). None: the caller closed or
+    reset the connection before the body was all here."""
     start, parts, got = time.monotonic(), [], 0
     try:
         while got < n:
@@ -234,7 +239,7 @@ def read_paced(sock, rfile, n, silent=IDLE):
                 if time.monotonic() >= start + IDLE + got / PREAUTH_RATE:
                     raise TooSlow from None
                 raise   # silent past the handler's timeout: closed by handle_one_request, as before
-            except OSError:   # the caller reset it: nothing to check, nobody to answer
+            except OSError:   # the caller reset it: nobody to answer (counted by the caller, as a bad try)
                 return None
             if not part:
                 return None   # the caller closed it before its body was all here
@@ -1659,17 +1664,25 @@ class H(BaseHTTPRequestHandler):
             if not reading.acquire(blocking=False):   # (#1221.2) as many unchecked bodies as it reads at once
                 log("refused: too many uploads being checked at once, from", who)
                 return self._refuse(503, 30, BUSY)
-            try:
+            try:   # (#1221.2's re-review) a body that never arrives whole is a bad try too, as one that fails (#222):
+                # else a caller could hold the reads by reconnecting, or skip the count by leaving just short of the end
                 body = read_paced(self.connection, self.rfile, n, self.timeout)
             except TooSlow:
+                throttle.fail(ip)
                 log("refused: an upload came in too slowly, from", who)
                 try:
                     return self._refuse(408, 0, SLOW)
                 except OSError:   # gone meanwhile
                     return
+            except TimeoutError:   # silent past the handler's timeout: closed by handle_one_request
+                throttle.fail(ip)
+                log("closed: an upload stopped coming, from", who)
+                raise
             finally:
                 reading.release()
-            if body is None:   # it went before its body was all here: not counted, not answered
+            if body is None:   # it went before its body was all here: counted, nobody to answer
+                throttle.fail(ip)
+                log("rejected: an upload ended before its body was all sent, from", who)
                 self.close_connection = True
                 return
             for s, key in keys():   # every one compared, so the time taken doesn't say which matched
