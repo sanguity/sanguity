@@ -221,7 +221,8 @@ main :is(h2,h3),.card h3,.sheet-hd h2{letter-spacing:-.02em}   /* titles in Inte
 .tiles,.stats{--tile:210px;--tile-em:9.5em;--tile-fill:auto-fill;display:grid;grid-template-columns:repeat(var(--tile-fill),minmax(min(100%,max(var(--tile),var(--tile-em))),1fr));
   gap:0 var(--sp-3);margin-bottom:var(--sp-3)}   /* and each tile's margin (below) */
 .tiles.compact{--tile:160px}
-.stats{--tile:140px;--tile-fill:auto-fit}
+.stats{--tile:140px;--tile-em:11em;--tile-fill:auto-fit}   /* Costs' More figures: its column at least a figure's width at --fs-7
+   ("$85,758" 292 px at 200% text, past a 9.5em column: #1364, text that really is 200%) */
 .stats.three{grid-template-columns:repeat(auto-fit,minmax(clamp((100% - 2 * var(--sp-3)) / 3 - 1px,(480px - 100%) * 999,100%),1fr))}   /* the claims'
    three figures on Costs (#448): in a row where a third is wide enough, else one under another, never two and one */
 .stats.three.one{grid-template-columns:1fr}   /* and where a figure is wider than its third (threeFigures, costs.js, #456) */
