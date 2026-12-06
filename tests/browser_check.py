@@ -29558,6 +29558,8 @@ def main():
                 sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, ?)", (uid991, "viewer" if role == "one-time" else role))
                 made991[role] = uid991
             menus991, ctx991, once991 = {}, [], None
+            stray1363 = {}
+            STRAY_NULL_1363 = "[...document.querySelectorAll('main *')].flatMap(e => [...e.childNodes]).filter(n => n.nodeType === 3 && n.data.trim() === 'null').map(n => n.parentElement.id || n.parentElement.className)"
             sdb.execute("UPDATE memberships SET role='viewer' WHERE user_id=? AND profile_id=1", (uid2,))   # (an editor since the watch card's check)
             try:
                 pages991 = {"admin": za, "viewer": zb}
@@ -29586,6 +29588,13 @@ def main():
                     pg.wait_for_function("document.getElementById('groupTitle').textContent === 'About this person' && !!document.querySelector('#setNav a[data-group=labs]')", timeout=20000)
                     nav1166 = pg.get_by_role("navigation", name="My records' profile sections", exact=True)   # (#1273: named by the page's one name)
                     got["profile parts"] = {n: nav1166.get_by_role("list", name=n, exact=True).get_by_role("link").all_inner_texts() for n in ("About", "Dashboard and labs", "Sharing")}
+                    # (#1363) its Labs and ranges and Insurance cards: no text node that is just "null" (a part left out, written out)
+                    for grp991, body991 in (("labs", "labmatchesBody"), ("insurance", "insuranceBody")):
+                        pg.goto(base + "/sharing.html?profile=1#" + grp991)
+                        pg.wait_for_function("id => { const b = document.getElementById(id); return !!b && b.checkVisibility() && b.children.length > 0 }", arg=body991, timeout=20000)
+                        stray = pg.evaluate(STRAY_NULL_1363)
+                        if stray:
+                            stray1363[role + " " + grp991] = stray
                     menus991[role] = got
                 # a one-time password to replace first: signed in, Settings → Sign-in and security's Password alone, no
                 # sidebar, nothing in the menus but the theme and Log out (Account's before, #991)
@@ -29636,6 +29645,8 @@ def main():
                   "Install the admin's alone, and Install's routes refused the others (403); the profile's page a list per part, About (Rename or "
                   "delete for owners alone), Dashboard and labs, and Sharing (as the role allows)",
                   menus991 == want991 and all(menus991[r]["you"][2] in ("Dark mode", "Light mode") for r in menus991), menus991)
+            check("the profile's Labs and ranges and Insurance cards print no stray \u201cnull\u201d, for an admin, owner, editor and viewer (#1363)",
+                  stray1363 == {}, stray1363)
             check("…and with a one-time password to replace, sign-in lands on Settings → Password, focus in it, that card alone with no "
                   "sidebar, the menus only the theme and Log out (#991: Account's before); the one-time password isn't asked again, "
                   "and once a new one is chosen, the records (#1430)",
