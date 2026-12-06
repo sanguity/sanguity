@@ -37980,15 +37980,14 @@ def main():
                   fp.evaluate(steps_js) == ["Whose records", "First records", "Phone (optional)", "Sign-in", "Backups", "Overview"] and fp.evaluate(done_js) == ["✓Whose records (done)"]
                   and fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => p.name))") == ["Robin"]
                   and fp.is_visible("#skipGuide") and guide_is() == "shown", [fp.evaluate(steps_js), fp.evaluate(done_js)])
-            # the guide opens by itself once: left by the menu (not its Skip link), the Overview stays the Overview, never
-            # sent back to the guide again and again (a first user's feedback, 2026-12-06)
-            fp.click("#tab-overview")
-            fp.wait_for_url("**/?profile=1#overview", timeout=10000)
-            fp.wait_for_selector("main .empty .empty-next", timeout=15000)
+            # the guide opens by itself once (a first user's feedback, 2026-12-06): seen, the records page's own address
+            # (the logo, a bookmark: no tab chosen) is the records page, never sent back to the guide again and again
+            fp.goto(fbase + "/?profile=1")
+            fp.wait_for_function("location.pathname.endsWith('guide.html') || [...document.querySelectorAll('#view-overview .empty-next')].some(a => a.checkVisibility())", timeout=15000)
             fp.wait_for_timeout(500)
-            once = fp.evaluate("[location.pathname + location.hash, document.querySelector('main .empty .empty-next').getAttribute('href')]")
-            check("…and opens by itself only once: left by the menu, the Overview stays, with Get started leading back to it",
-                  once == ["/#overview", "guide.html?profile=1"], once)
+            once = fp.evaluate("[location.pathname, [...document.querySelectorAll('#view-overview .empty-next')].filter(a => a.checkVisibility()).map(a => a.getAttribute('href'))]")
+            check("…and opens by itself only once: seen, the records page's own address stays the Overview, with Get started leading back to it",
+                  once == ["/", ["guide.html?profile=1"]], once)
             fp.goto(fbase + "/guide.html?profile=1#records")
             fp.wait_for_selector("#step-records:not([hidden])", timeout=10000)
             # the steps are one line, at 1400 and at 320 px (they wrapped into a 2×2 block on a phone), joined by a rule
