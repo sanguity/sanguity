@@ -17870,6 +17870,10 @@ def main():
             page.keyboard.press("Escape")
             settle(200)
             r1b["over"] = [js("!document.querySelector('#dmoreList:popover-open')"), js(BOX1B)]
+            if not js("!!document.querySelector('.rename-box')"):   # (closed by that Escape: opened again for the palette's)
+                page.click("#dbody > .source [data-rename=import]")
+                page.wait_for_selector(".rename-box input", timeout=5000)
+                page.fill(".rename-box input", "Typed under the menu (browser check)")
             page.click(".rename-box input")
             page.keyboard.press("Control+k")
             page.wait_for_selector("dialog:modal:not(#drawer)", timeout=5000)
