@@ -17778,7 +17778,7 @@ def main():
             page.fill(".rename-box input", "Renamed while held (browser check)")
             page.keyboard.press("Enter")
             settle(300)
-            page.keyboard.press("Enter")   # (a second Enter while it's on its way: sends nothing more)
+            js("document.querySelector('.rename-box')?.requestSubmit()")   # (sent again while it's on its way, as a second Enter does: sends nothing more)
             settle(300)
             js("id => openEvent(byId.get(id))", b1b)   # (the name typed is sent, no longer a change: nothing asked)
             settle(400)
