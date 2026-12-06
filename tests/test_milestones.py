@@ -349,6 +349,37 @@ class WorkoutRules(unittest.TestCase):
         with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:   # the page cuts titles the same
             self.assertIn(f"slice(0, {settings.TITLE_MAX})", f.read())
 
+    def test_alternatives_counted_as_written(self):
+        """The page's JavaScript runs a rule as written: (\\w|a) is two ways there, though Python makes it one set
+        [\\wa] and runs it in a millisecond. "(\\w|a)" * 12 + ".*.*!" took 16 seconds in node on a 200-character
+        title, freezing the Body and activity tab for everyone on the profile; and the ways multiply with the repeats
+        that match more than once, so "(.|)" * 8 + ".*.*!", within both limits, took a second."""
+        for p in ["(\\w|a)" * 12 + ".*.*!", "(.|)" * 8 + "(\\w|a)" * 4 + ".*.*!", "(\\w|a)" * 15 + ".*.*!",
+                  "(.|)" * 8 + ".*.*!", "(a|b)*!", "(\\w|a)*!", "(a+b|a+c)*!", "(\\d|[0-9])" * 9 + "!", "(ab|ac)" * 9 + "!"]:
+            self.refused(p, "very slow")
+
+    def test_accepted_ones_run_fast_in_a_browser(self):
+        """Every rule the tests accept runs quickly in JavaScript too (node, as the page would), on a 200-character
+        title made to make it backtrack: Python's regular expressions backtrack differently."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node isn't installed")
+        ok = ["^physical therapy\\b", "^(physical|occupational) therapy", "PT|OT", "therap(y|ies)", "visit #\\d+",
+              "[a-z]+ therapy", "(?:pt|ot) session", "a{2,5}", "^rehab.*gym$", "(physical )?therapy", "(\\w+)? therapy",
+              "visit \\(?follow", "(a?b?)?c", "a?a?a?a?a?a?a?a?", "(ab){2,5}", "^(morning|evening) (run|walk|swim|ride)",
+              "(physical|occupational|speech) therap(y|ies)", "(pt|ot)( session| visit)?", "(?:ab|a)c", "(.|)" * 8 + "!",
+              "^(a|b)c", "a*a*b", ".*a.*x", "[a ]+$x", "a+(?:b|c)?a*x", "run|walk|cycle", "(.|)" * 8 + ".*!",
+              "(.|)" * 4 + ".*.*!", "[\\wa]" * 12 + ".*.*!", "(physical )?therapy.*gym.*x"]
+        for p in ok:
+            self.check([{"match": p, "regex": True, "name": "X", "minutes": 30}])
+        js = ("const t = 'a'.repeat(200), out = {};"
+              "for (const p of JSON.parse(process.argv[1])) { const re = new RegExp(p, 'i'), s = Date.now();"
+              " re.test(t); out[p] = (Date.now() - s) / 1000; } console.log(JSON.stringify(out));")
+        run = subprocess.run(["timeout", "10", node, "-e", js, json.dumps(ok)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr or "node took longer than 10 seconds")
+        for p, took in json.loads(run.stdout).items():
+            self.assertLess(took, 0.2, p)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
