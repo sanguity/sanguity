@@ -304,6 +304,11 @@ INJECTED = {
     "closeDrawer({force: true}) with no reason": 'function zzH() { closeDrawer({force: true}); }',
     "drawerForget() of every form": 'function zzI() { drawerForget(); }   // saved',
     "drawerForget(form) with no reason": 'function zzJ(form) { drawerForget(form); }',
+    # (Gemini review 12a, each shown missed by a verifier) an arrow inside a held function runs later, past its question
+    "closeDrawer() then pickTab() in an arrow inside a held function":
+        'function zzK(x) {\n  if (drawerHeld(zzK, arguments)) return;\n  btn.onclick = () => {\n    closeDrawer();\n    pickTab("labs");\n  };\n}',
+    "closeDrawer({force: true}) over several lines, no reason": 'function zzL() {\n  closeDrawer({\n    force: true\n  });\n}',
+    "drawerForget(drawer): every form in it": 'function zzM() { drawerForget(drawer); }   // saved',
 }
 
 
