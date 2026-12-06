@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 43**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 60**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -29,6 +29,7 @@ erDiagram
     users ||--o{ devices : "is known on"
     users ||--o{ passkeys : "has"
     users ||--o{ recovery_codes : "has"
+    users ||--o{ oidc_identities : "is linked to"
     users |o--o{ signin_failures : "failed sign-ins for"
     profiles |o--o{ activity : "logs"
     users |o--o{ activity : "did"
@@ -94,6 +95,16 @@ erDiagram
         int created
         int last_used
     }
+    oidc_identities {
+        int id PK
+        text issuer "the sign-in provider's, without a trailing slash"
+        text subject "the ID token's sub; unique with issuer"
+        int user_id FK "the account it is linked to"
+        text name "🔒 the name the provider gave, to show"
+        int created
+        int last_used
+        int linked_by FK "the admin who linked it by its subject"
+    }
     recovery_codes {
         int user_id PK, FK
         text code_hash PK
@@ -120,7 +131,8 @@ erDiagram
 ```
 
 `meta` (`k`, `v`) holds install-wide values: the pepper for password hashes (encrypted), the setup code's hash, and
-one-off migration markers. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
+one-off migration markers. **oidc_identities** (schema version 49, #1109) links an account to its identity at the
+install's sign-in provider, found by (issuer, subject); none is made automatically. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
 before #885 have no `keys` (each row's own record), which the rows and results don't say and which are encrypted, so
 `sync.backfill_keys` gives them theirs at start-up from the connection's store of what it has read, then clears it;
 a pull gives those of the days it reads theirs as it goes (`sync._give_keys`, #909). Schema version 39 sets
@@ -472,11 +484,26 @@ imports, so the choice still applies (#1337). At the upgrade to version 41 a rev
 import's profile's (keyed with it at the next start), an admin's stayed for every profile, and one whose import was
 gone was left for every profile but to check, unless #546's rule would make it.
 
+A profile's re-filing of results under another test (Settings → This person → Labs and ranges, and Labs' Same test
+as…, #1097) is a row of **labmap_changes** (schema version 48): the matches as they were and as it left them, and which
+of the profile's series it moved. It is applied as the records are put together and never written into them, so its
+Undo (deleting the row) is exact; it goes with its profile.
+
 ```mermaid
 erDiagram
     users |o--o{ labmaps : "created or changed"
     imports |o--o{ labmaps : "made by its review"
+    profiles ||--o{ labmap_changes : "re-files its results by"
+    users |o--o{ labmap_changes : "made"
 
+    labmap_changes {
+        int id PK
+        int profile_id FK
+        int series "how many series it charts under another test; 0: none, kept for its Undo only, a while"
+        text value "🔒 JSON: series id to the name it is charted under, the matches before, the matches after"
+        int created_by FK
+        int at
+    }
     labmaps {
         int id PK
         text lookup "HMAC of importer, name, unit, LOINC (unique)"
@@ -1028,6 +1055,8 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `cost_marks` | `target_key`, `value` |
 | `cost_plans`, `cost_bills` | `body` |
 | `labmaps` | `source`, `target` |
+| `labmap_changes` | `value` |
+| `oidc_identities` | `name` |
 | `settings` | `sealed` |
 | `summary_drafts` | `sealed` |
 | `smart_clients` | `secret` |
@@ -1051,9 +1080,9 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, calendar feeds, share links, undo history, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, calendar feeds, share links, undo history, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
 | An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, and cost marks (they belong to the profile) |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
 | A connection (disconnect) | its tokens, key, patient id and stored resources; its imports too, if chosen; its hosts from "may contact" | the row, as disconnected; its outside contacts, listed as earlier ones |
 | A profile's cycle records (#183: Delete all cycle data, or turning cycle tracking off) | the watch receiver's rows, and the records in every upload it archived (rewritten without them); `cycle.json` keeps only which deletion was done, until the app has seen it (then it goes, tracking off, #946); what imported Apple Health exports brought (`watch/cycle/`, #223), a waiting preview's, and the uploaded exports themselves, each `export.xml` written again without them (#555; one uploaded while tracking is off is kept without them, and never with sexual activity) | backups made before, exports and visit summaries already downloaded, the phone's own |
-| An account | sessions, devices, passkeys, recovery codes, memberships, its own settings, its visit summary drafts, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |
+| An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its visit summary drafts, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |
