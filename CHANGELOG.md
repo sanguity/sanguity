@@ -105,6 +105,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   stays so (#1338).
 
 ### Fixed
+- Picking another profile with words typed in a records drawer asks first, in the app's own dialog; Keep editing keeps the
+  words, the profile shown and its menu as they were. (#1407)
 - First run, from a first-run app test: the setup code is accepted without its dashes, and setup says where it is
   for the way the server is installed (TrueNAS: its app's Logs) (#1428); a new account's one-time password is four
   groups of four lowercase letters and digits, easy to read aloud, and isn't asked for again when choosing one's own

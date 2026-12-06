@@ -274,6 +274,18 @@ function drawerGuard(run, after) {
     });
   return false;
 }
+/* picking another profile with words typed in the drawer (#1407): the page reloads on it (app.js renderProfileMenu), which
+   dropped them unasked. Asked first, as Add and a row are (drawerGuard): the change is stopped before nav.js's own
+   (remember() writes ht-profile and the address), the select put back to the profile shown (nav.js draws after its
+   dispatch), and the pick made again once Discard has been said, the drawer's forms then untouched, so it passes here */
+document.addEventListener("change", ev => {
+  const pick = ev.target;
+  if (pick?.id !== "profile" || !drawerHolds()) return;
+  ev.stopImmediatePropagation();
+  const wanted = pick.value;
+  pick.value = String(PROFILE.id);
+  drawerGuard(() => { pick.value = wanted; pick.dispatchEvent(new Event("change", {bubbles: true})); });
+}, true);
 function drawerHeld(f, args) {
   if (!drawerHolds()) return false;
   drawerGuard(() => f(...args));
