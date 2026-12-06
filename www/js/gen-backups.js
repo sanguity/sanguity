@@ -48,7 +48,7 @@ function drawGenBackups() {
     row,
     gbLines([["The app's output", logs],
       ["Security log", "In the same output, one line for each event, starting “security ”: sign-ins, refusals and the fresh check. Never health data."],
-      ["Activity", [el("a", {href: "#installLog", text: "Install activity"}), ", below, for the server's own; each profile's on its Sharing page."]]]),
+      ["Activity", [el("a", {href: "#installLog", text: "Install activity"}), ", below, for the server's own; each profile's under Profile → Sharing → Activity."]]]),
     el("div", {id: "genBkReauth", class: "reauth", hidden: true}),
     el("span", {class: "msg", id: "genBkMsg", role: "status"}));
   mark();

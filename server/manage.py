@@ -173,14 +173,15 @@ def _say_access(a, created, aside):
                "kept from it")
         print(f"{why}: the {ACCESS_WORDS} are the backup's, as they were on {created}. A share link revoked, a member "
               "removed, an account removed or disabled, or a password or passkey changed since then is as it was then: "
-              f"check Settings → Install → Accounts and each profile's Sharing before you share the address again. {out}")
+              f"check Settings → Install → Accounts and sign-in, and Profile → Sharing → People for each profile, before you "
+              f"share the address again. {out}")
         print(CYCLE_THEN)
         named = a.get("settings") or []
         print("The server's own settings are the backup's too, as they were then: " + (
             ", ".join(named) + "." if named else "it had none saved, so each is its default (or the environment's)."))
     for pid, name in a.get("back") or ():
         print(f"Profile {pid} ({name}) was deleted after the backup was made and is back, with nobody given access to it: "
-              "an admin gives it an owner under Settings → Install → Accounts (Profiles without an owner), or with "
+              "an admin gives it an owner under Settings → Install → Accounts and sign-in (Profiles without an owner), or with "
               f"python -m server.manage share {pid} USERNAME owner.")
     for pid, name in a.get("gone") or ():
         print(f"Profile {pid} ({name}) was made after the backup and isn't in it: its records are in {aside}.")
@@ -189,8 +190,8 @@ def _say_access(a, created, aside):
               f"same number (made on another copy of this install, or a number given again by an older version). "
               f"{now}'s members, share links, calendar feeds, notifications, phone upload secret, cycle tracking and "
               f"connected sources weren't given to {then}, and {now}'s records are in {aside}. {then} is back with "
-              "nobody given access to it: an admin gives it an owner under Settings → Install → Accounts (Profiles "
-              f"without an owner), or with python -m server.manage share {pid} USERNAME owner.")
+              "nobody given access to it: an admin gives it an owner under Settings → Install → Accounts and sign-in "
+              f"(Profiles without an owner), or with python -m server.manage share {pid} USERNAME owner.")
 
 
 WHERE = {"environment": "set by the container", "install": "saved in the app", "file": "changed on the page, applied at start",

@@ -77,7 +77,7 @@ def migrate(db):
             corr = old(json.loads(crypto.read_file(path).decode("utf-8")))
         except (OSError, ValueError) as e:
             print(f"corrections.json can't be read ({type(e).__name__}); its milestones weren't moved into the "
-                  "app. Add them on the Settings page.", flush=True)
+                  "app. Add them on the profile's page, under Profile → Milestones.", flush=True)
     linked = [r["id"] for r in db.execute("SELECT id FROM profiles WHERE linked_build=1 ORDER BY id")] or pids[:1]
     n = 0
     with dbm.transaction(db):

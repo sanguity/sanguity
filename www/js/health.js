@@ -1057,7 +1057,7 @@ function tempCard(box, a, b, legend, head, {unit, chosen, home, clinic}, per) {
   const inP = [...home, ...clinic].filter(r => r.t >= a && r.t <= b).sort((p, q) => p.t - q.t), latest = [...home, ...clinic].sort((p, q) => p.t - q.t).at(-1);
   const find = (inP.length ? hReadsSay("temperature", inP, val, per) : hNoneSay("temperature readings", per, latest?.t, latest && val(latest))) + hFlagSay(inP);   // (#1281)
   const card = el("div", {class: "card", id: "h-temp", tabindex: -1}, head("Body temperature", "#h-temp"), hFind(find),
-    el("p", {class: "hint", text: `Each reading of a thermometer at home, and the readings taken at visits, in ${unit}${chosen ? " (Settings → Units)" : ""}.`
+    el("p", {class: "hint", text: `Each reading of a thermometer at home, and the readings taken at visits, in ${unit}${chosen ? " (Settings → Display → Units)" : ""}.`
       + (clinic.some(r => r.f[0]) ? " ▲ or ▼ marks a reading the clinic's report flagged as high or low." : "")}));
   box.append(card);
   const all = [...home, ...clinic].filter(r => r.t >= a && r.t <= b).sort((p, q) => p.t - q.t);

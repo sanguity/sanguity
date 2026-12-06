@@ -36,7 +36,7 @@ function giDraw(note) {
       [el("label", {class: "check switch"}, upd), u.on ? el("button", {type: "button", class: "btn", id: "giUpdNow", text: "Check now", onclick: giCheck}) : null]),
     el("h3", {class: "sub", text: "Defaults for new people"}),
     el("p", {class: "hint", text: "What someone starts with when they first sign in."}),   // (#494: one line; the rest behind its ⓘ)
-    aboutWords("Each person can still change their own, under Settings → Dates and times and Units; nobody who has chosen already is changed."),
+    aboutWords("Each person can still change their own, under Settings → Display → Dates and times and Units; nobody who has chosen already is changed."),
     setRow([el("label", {for: "giZone", text: "Time zone"})],
       sel("giZone", [["", "Their browser's own"], ...zones], d["dates.timeZone"], null, ev => giDefault("dates.timeZone", ev.target.value || null, ev.target))),
     setRow([el("label", {for: "giFormat", text: "Date format"})],

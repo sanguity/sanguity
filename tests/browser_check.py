@@ -11556,7 +11556,7 @@ def main():
             settle(300)
             tu = js("[H.vit.temp.unit, H.vit.temp.clinic.map(r => +r.v[0].toFixed(1)), document.querySelector('#h-temp .hint').textContent, H.vit.temp.home[0].v[0]]")
             check("…with °C chosen in Settings → Units, every reading is in °C, the visits' converted (100.6 °F is 38.1 °C)",
-                  tu[0] == "°C" and 38.1 in tu[1] and "in °C (Settings → Units)" in tu[2] and tu[3] == 37.9, tu)
+                  tu[0] == "°C" and 38.1 in tu[1] and "in °C (Settings → Display → Units)" in tu[2] and tu[3] == 37.9, tu)
             js("CFG.units = {...CFG.units, temperature: 'reported'}; H.vit = null; renderHealth()")
             # from Labs: the temperature and SpO2 charts link to their cards
             for series, card in (("Temperature", "h-temp"), ("SpO2 (clinic)", "h-oxygen")):

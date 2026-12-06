@@ -551,7 +551,7 @@ def notify_url(v):
 
 section("notify", "Notifications", "Sent only to a notification server you run yourself, and only to the people who "
         "turn them on.\nA self-hosted ntfy server. Nothing is sent until it's set and someone turns them on for a profile, "
-        "under Settings → Notifications: each person gets a topic of their own there, unguessable, that only they "
+        "under Settings → You → Notifications: each person gets a topic of their own there, unguessable, that only they "
         "subscribe to, and only the profiles they can see. Each says only which profile and what kind (\u201cSanguity: "
         "new results for Ben\u201d, \u201cSanguity: a dose is due for Ben\u201d): never a result, a medication or "
         "anything else of the records. Tapping one opens Sanguity, where its person signs in to see what it is.")
@@ -608,7 +608,7 @@ define("security.idleMinutes", "security", "Sign out when unused for (minutes)",
 PROFILE_MAKERS = {"everyone": "Everyone signed in", "admins": "Admins only"}
 define("security.profiles", "security", "Who may create profiles", "everyone", one_of(PROFILE_MAKERS, "Who may create profiles"),
        scope="install", private=False, kind="choice",
-       help="A new profile is its maker's, to share from its Sharing page. Admins only: others ask an admin, who makes "
+       help="A new profile is its maker's, to share under Profile → Sharing → People. Admins only: others ask an admin, who makes "
             "it and shares it with them.")
 CHOICES["security.profiles"] = PROFILE_MAKERS
 define("security.passwordMin", "security", "Shortest password (characters)", 12, whole(12, 64, "The shortest password"),
@@ -743,7 +743,7 @@ SUMMARY_TICKS = {"home_bp": "Blood pressure at home", "glucose": "Blood glucose 
                  "respiratory": "Respiratory rate from the watch", "vo2max": "Cardio fitness (VO2 max)",
                  "immunizations": "Immunizations", "ecg": "ECGs and irregular rhythm notifications", "bmi": "BMI and growth",
                  "targets": "Your targets for home readings", "medlog": "Medication log"}   # as measures.LABELS (#234, #235)
-section("summary", "Visit summary", "What the visit summary on the Sharing page ticks before you choose.")
+section("summary", "Visit summary", "What the visit summary (Profile → Sharing → Visit summary) ticks before you choose.")
 define("summary.ticked", "summary", "Measures ticked at first", [], some_of(SUMMARY_TICKS, "Measures ticked at first"),
        kind="choices", help="Those this profile has some of are ticked in the visit summary at first; you can still "
                             "untick them there. The others start unticked.")
@@ -1104,7 +1104,7 @@ def _ecard_check(v):
 
 
 define("emergency.card", "person", "Emergency card", _ecard.empty(), _ecard_check, kind="emergencycard", screen=False,
-       help="What's on the emergency card, as added in its editor (Sharing → Emergency card), and where (#1162).")
+       help="What's on the emergency card, as added in its editor (Profile → Emergency card), and where (#1162).")
 from . import targets as _targets   # #234: targets of your own for home readings, as the care team gave them
 
 

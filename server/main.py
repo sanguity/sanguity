@@ -133,8 +133,8 @@ async def lifespan(app):
                 print(f"Removed {gone} folder(s) and file(s) of exports loaded with server.manage import that are no longer "
                       "kept: what no import is loaded from any more, and their activity logs and cycle records.", flush=True)
             if (moved := settings.migrate_files(db, prof.profile_dir)):
-                print(f"Moved the settings.json of {moved} profile(s) into the database; settings are changed on the "
-                      "Settings page now, and each file was deleted.", flush=True)
+                print(f"Moved the settings.json of {moved} profile(s) into the database; settings are changed in the app now "
+                      "(Settings, and each profile's page), and each file was deleted.", flush=True)
             if (kept := watch_store.migrate(db)):
                 print(f"Kept the imported watch data of {kept} profile(s) as an import that can't be undone.", flush=True)
             if settings.keep_sources_on(db):   # (#1096) once: an install with a registered app or a connection
@@ -157,7 +157,7 @@ async def lifespan(app):
                       "and aren't read any more. Make event corrections in the app's event panel.", flush=True)
             if (moved := milestones.migrate(db)):
                 print(f"Moved the milestones of {moved} profile(s) into their settings; milestones are changed on the "
-                      "Settings page now, and corrections.json is no longer needed.", flush=True)
+                      "profile's page now (Profile → Milestones), and corrections.json is no longer needed.", flush=True)
             prof.sync_build(db)
             if (gone := uploads.cleanup(db)):
                 print(f"Removed {gone} upload(s) left unfinished for over a day.", flush=True)
@@ -1526,7 +1526,7 @@ def share(pid: int, body: MemberIn, request: Request, s=Depends(user), db=Depend
     need(db, s, pid, "owner")
     u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
     if not u:
-        raise HTTPException(404, "No active account with that username. An admin can create it under Settings → Install → Accounts.")
+        raise HTTPException(404, "No active account with that username. An admin can create it under Settings → Install → Accounts and sign-in.")
     with dbm.transaction(db):
         accounts.end_lost_access(db)   # what they had before losing access stays ended (#590)
         before, old = dbm.active_owners(db, pid), role_of(db, u["id"], pid)

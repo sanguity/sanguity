@@ -392,7 +392,7 @@ function medReminderSection(m) {
     onclick: () => medReminderForm(m, null)})));
   else if (write && !cur && m.stop) out.push(el("p", {class: "hint", text: "This medication is stopped, so no new schedule can be set for it. Started again, above, takes it up again."}));
   out.push(el("p", {class: "hint"}, "Today lists each dose it gives. With Remind me on, its times reach your calendar app through ",
-    el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Sharing → Calendar feed"}), "; nothing is sent unless you set up notifications to your own server."), msg);
+    el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "; nothing is sent unless you set up notifications to your own server."), msg);
   return out;
 }
 /* a typed amount: a number above 0 (a comma as the point too), null for none, or NaN */
@@ -462,13 +462,13 @@ function medReminderForm(m, r) {
   const remindBox = feeds ? el("div", {class: "btns"}, el("label", {class: "toggle"}, remind, "Remind me in my calendar"))
     : el("div", {}, el("div", {class: "btns"}, el("label", {class: "toggle"}, remind, "Remind me in my calendar")),
       el("p", {class: "hint", id: id("feed")}, "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under ",
-      el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Sharing → Calendar feed"}), "."));
+      el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "."));
   const shown = () => { timed.hidden = remindBox.hidden = need.checked; usualBox.hidden = !need.checked; };
   const form = el("form", {class: "jform", novalidate: true},
     timed, el("div", {class: "btns"}, el("label", {class: "toggle"}, need, "As needed")), usualBox,
     el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "Days"}), dayBox),
     el("div", {class: "jwhen"}, row("From", from), row("Until (optional)", until)), remindBox,
-    el("p", {class: "hint", text: `Times are in ${zone}` + (r && r.tz ? ", the time zone it was set in." : ", your time zone (Settings → Dates and times).") +
+    el("p", {class: "hint", text: `Times are in ${zone}` + (r && r.tz ? ", the time zone it was set in." : ", your time zone (Settings → Display → Dates and times).") +
       " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed."}),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)

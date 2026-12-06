@@ -593,7 +593,7 @@ Off by default: nothing is sent unless you set up notifications to your own serv
 `https://ntfy.example.com` (https only, unless the server is on your local network), its access token if it needs
 one (saved encrypted and never shown again, or `NOTIFY_TOKEN` in the server's environment; either is sent only to the
 scheme and host it's for, the environment's to the first one it's used with), and **Send a test**. Then each person
-turns them on under **Settings → Notifications**, for each profile they can see: **Dose reminders** (at the times of the medication schedules with Remind me
+turns them on under **Settings → You → Notifications**, for each profile they can see: **Dose reminders** (at the times of the medication schedules with Remind me
 on, in the time zone they were set in; paused ones don't remind). Each person has a topic of their own on that
 server, made for them, that can't be guessed: subscribe to the address shown there in the ntfy app, and **Make a new
 topic** if it's been seen by someone else. It's made new for you, as your calendar feeds end, when you change your
