@@ -278,7 +278,7 @@ that ends at once), there are two ways back in without the page:
 | Command | What it does |
 |---|---|
 | `docker compose exec app python -m server.manage config show` | Each setting's value, and whether it was saved in the app or it's the default |
-| `docker compose exec app python -m server.manage config reset SETTING` | Takes away the value saved in the app for one (its variable, like `PUBLIC_ORIGINS`, or a key like `sync.staleDays`); the running app uses the default within seconds |
+| `docker compose exec app python -m server.manage config reset SETTING` | Takes away the value saved in the app for one (its variable, like `PUBLIC_ORIGINS`, or a key like `security.sessionDays`); the running app uses the default within seconds |
 | `docker compose exec app python -m server.manage config reset --all` | The same for every one |
 | `docker compose exec app python -m server.manage config set SETTING VALUE` | Saves a value for one, checked as the page checks it (one that needs a restart: at the next start) |
 
@@ -600,8 +600,7 @@ your Sanguity, so outside your home network or tailnet that means HTTPS from the
 **The address links are given at.** With a public address set (`PUBLIC_ORIGINS`), share links, calendar feed addresses
 and their QR codes are made from it, its first `https://` address (by name; else its first), whatever address you
 opened Sanguity at: a link made on the server's home-network address still opens for the clinician you send it to.
-Without one, they're made from the address you opened it at. The link back in each calendar event, and connected
-sources' return address, come from the same public address.
+Without one, they're made from the address you opened it at. The link back in each calendar event comes from the same public address.
 
 **The names it answers at.** With a public address set, Sanguity answers only at its names, so a web page elsewhere
 can't point a name of its own at your server and sign-in guess from your browser (DNS rebinding): an IP address (any
@@ -960,7 +959,7 @@ and phone upload secrets, so a link revoked, a member removed or a password chan
 Each profile's cycle tracking stays as it is now too,
 on or off: where it's off now, or its cycle records were deleted after the backup was made, the cycle records the
 backup holds aren't brought back (the watch receiver deletes its copy when it starts). So do the server's own
-settings saved in the app: those on **Settings → Install → General**, the sync defaults, any other install-wide setting, the
+settings saved in the app: those on **Settings → Install → General**, any other install-wide setting, the
 backup schedule and how many backups it keeps, and those that need a restart (`server-settings.json`) with built-in
 HTTPS's certificate and key (the backup holds them, the key sealed with the data key, but leaves today's in place). Everyone is signed out. A profile deleted since comes back with nobody given access to it (an admin gives it an
 owner under **Settings → Install → Accounts and sign-in**, Profiles without an owner), and one made since isn't in the backup (its records are

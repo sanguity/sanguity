@@ -2,7 +2,7 @@
 
 Connected sources are a patient portal's or a health plan's FHIR API (SMART on FHIR, Epic first) that a profile signs in
 to once, so new records come in on a schedule; **Find your provider** and its directory help find the right one. They are
-experimental and not ready for a release, so while they are off nothing in the app or the README shows or names them.
+experimental and not supported in this release, so while they are off nothing in the app or the README shows or names them.
 An install upgraded with a source set up or a connection keeps them on (#1096), and what was connected before is kept
 and syncs again once they're on. This page is for developers; the rest of this page is the description that was in the
 README.
@@ -20,7 +20,7 @@ nothing after the first start (#1158).
 
 On, the profile's Sources has **Portals and health plans**, the connect step has Find your provider, **Settings →
 Notifications** offers **New results**, and **Settings → Install → Outside connections** lists the connected sources and
-provider directory switches. Off, the server refuses every connections, sync and directory route and contacts nobody for
+provider directory switches. Off, the server refuses every connection, sync and directory route and contacts nobody for
 them.
 
 ## Connected sources
@@ -50,9 +50,7 @@ Then owners and editors connect a profile by signing in at the vendor. The first
 records in place by their source key, and each pull is an import you can undo from the history. When the vendor ends
 access, the page asks you to sign in again; "vendor unavailable" is retried with backoff instead. Disconnecting
 revokes the token where the vendor supports it, deletes the stored tokens and key, and keeps or removes the records,
-as you choose. The count of connections per source is shown to admins and never sent anywhere. Other settings, under
-**Settings → Install → Connected sources → Sync defaults** (each applies after a restart): `SYNC_MAX_RESOURCES` (20000 per pull), `SYNC_MAX_ATTACHMENT_MB` (50, the most any attachment can be),
-`CONNECT_TIMEOUT` (30 seconds).
+as you choose. The count of connections per source is shown to admins and never sent anywhere. Other settings are under **Settings → Install → Connected sources → Sync defaults** (see Settings that need a restart below).
 
 When connecting, you choose what to pull: lab results, vital signs, visits and stays, appointments, problems,
 allergies, medications, pharmacy fills, immunizations, documents (with imaging studies), and claims where the source
