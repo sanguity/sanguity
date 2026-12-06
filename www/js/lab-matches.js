@@ -196,11 +196,11 @@ async function drawLabMatches(p, focus) {
     none.textContent = q && !n ? "No match has that in it." : "";
   };
   if (find) find.oninput = filter;
-  body.replaceChildren(
+  body.replaceChildren(...present(
     add || find ? el("div", {class: "row"}, add, find ? el("label", {}, "Find a match ", find) : null) : null,
     list.length ? rows : emptyState("None yet. Matches are made when you review an import's lab names" + (add ? ", or here with Add a match." : "."),
       edit ? {href: `import.html?profile=${p.id}`, text: "Import results"} : null, {cls: ""}),
-    none, all);
+    none, all));
   card.lmWith = lmNamesNow();   // (#1335) the names it's drawn with
   if (find && LM_FIND) filter();
   if (focus === "lmAdd" && $("#lmAdd")) $("#lmAdd").focus();

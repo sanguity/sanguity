@@ -303,9 +303,9 @@ async function drawInsurance(p, focus) {
   const now = d.plans.filter(c => !insPast(c)), past = d.plans.filter(insPast);
   const rows = el("div", {}, ...now.map((c, i) => row(c, i)),
     past.length ? [el("h3", {class: "sub ins-past", id: "insPast", text: "Past"}), ...past.map((c, i) => row(c, now.length + i, true))] : null);
-  body.replaceChildren(
+  body.replaceChildren(...present(
     d.plans.length ? rows : emptyState("No insurance plan yet." + (edit ? " Add one with what its card says, and a photo of each side." : ""), null, {cls: ""}),
-    add && d.plans.length < 10 ? el("div", {class: "row"}, add) : null);
+    add && d.plans.length < 10 ? el("div", {class: "row"}, add) : null));
   if (focus === "insAdd" && $("#insAdd")) $("#insAdd").focus();
   else if (typeof focus === "string" && document.getElementById(focus)) document.getElementById(focus).focus();
   else if (focus != null) {
