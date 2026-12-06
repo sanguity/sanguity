@@ -1577,6 +1577,8 @@ dialog.ins-desk:not([open]){display:none}
   .imp .man-row .f-lab{grid-column:3 / 7}
 }
 @container (width < 17em){ .imp .man-row :is(.f-date,.f-time){grid-column:1 / -1} }   /* each on a line of its own where both don't fit */
+/* (#1329) where Value, Unit and Flag don't each fit their own words side by side, each on a line of its own, Unit under Value */
+@container (width < 22em){ .imp .man-row :is(.f-value,.f-unit,.f-flag,.f-lab,.f-range){grid-column:1 / -1} }
 @container (36em <= width < 55em){
   .imp .man-row{grid-template-columns:minmax(min-content,1fr) minmax(min-content,1fr) repeat(3,minmax(0,1fr)) auto}
   /* (#1310: by content, a date and a time took the width of the range, flag and lab under them; #1325: at least their own,
