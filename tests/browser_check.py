@@ -669,6 +669,11 @@ def start_app():
     return srv, f"http://127.0.0.1:{port}"
 
 
+# a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
+EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
+# each shown tab of an empty profile, and the next steps its empty state offers
+EMPTY_TABS = """shownTabs().map(t => { switchTab(t); const v = document.getElementById('view-' + t);
+    return [t, [...v.querySelectorAll('.empty-next, .empty-state a, .empty-state button')].filter(x => x.checkVisibility()).length > 0]; })"""
 USER_MENU = {"#logout", "#theme", "#settingsLink", "#guideLink"}   # (#991: Settings, Account, Display and Admin before)
 PROFILE_MENU = {"#sharingLink", "#emergencyLink", "#sourcesLink", "#newProfileLink"}   # #264 (#1166: the profile's page, "<name>'s profile", first)
 
@@ -20933,7 +20938,7 @@ def main():
             js("""api('settings/user/theme', {method: 'PUT', body: JSON.stringify({value: 'dark'})})
                 .then(() => { localStorage.removeItem('ht-theme'); localStorage.removeItem('ht-theme-default'); })""")
             pick_profile(page, label="Second person (owner)")
-            page.wait_for_function("document.querySelector('main .empty') && PROFILE && PROFILE.name === 'Second person'", timeout=10000)
+            page.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.name === 'Second person'", timeout=10000)
             check("an empty profile's tab layout is applied on the records page, Costs first and Body and activity hidden, as the other pages show it (#425), Medications in its place (#275)",
                   js(tabs425) == "costs,overview,medications,timeline,labs", js(tabs425))
             check("…and the account's theme, dark, as a profile with records shows it (#430)",
@@ -20944,11 +20949,13 @@ def main():
                 def == null ? localStorage.removeItem('ht-theme-default') : localStorage.setItem('ht-theme-default', def); applyTheme(); })""", was430)
             js(f"({put425})(null)")
             check("the period is kept per profile (not carried to another)", js("state.preset") == "2y", js("state.preset"))
-            check("empty profile explains itself", "no records yet" in page.inner_text("main"))
-            check("empty profile hides the tabs and filters", js("document.querySelector('.tabs').hidden && document.querySelector('.filters').hidden && getComputedStyle(document.querySelector('.tabs')).display === 'none'"))
-            check("empty profile's one next step is the getting-started guide, with no redirect there for an account with records elsewhere (#199)",
-                  js("[...document.querySelectorAll('main .empty-next')].map(a => a.getAttribute('href'))") == ["guide.html?profile=2"]
-                  and js("location.pathname") == "/", js("[...document.querySelectorAll('main .empty-next')].map(a => a.getAttribute('href'))"))
+            lead199 = js("[state.tab, !document.querySelector('.tabs').hidden, document.querySelector('#view-overview h2')?.textContent, document.querySelector('#view-overview .empty-acts a')?.getAttribute('href'), location.pathname]")
+            check("an empty profile keeps its tabs and opens on the Overview, its Get started leading to the guide, with no redirect there for an account with records elsewhere (#199)",
+                  lead199 == ["overview", True, "Get started", "guide.html?profile=2", "/"], lead199)
+            tabs199 = js(EMPTY_TABS)
+            check("…and each of its tabs says what would appear there, with a next step (not one card in place of them all)",
+                  len(tabs199) > 3 and all(ok for _, ok in tabs199), tabs199)
+            js("switchTab('overview')")
             check("the header links to the import page", js("!document.getElementById('importLink').hidden"))
             # #472: a journal entry saved there (Add offers it) is shown at once, on the Timeline's Journal view, as on
             # every load while the profile has nothing imported, and the palette finds it (it said "no records yet", and
@@ -20957,7 +20964,7 @@ def main():
             js("void jSend('', {method: 'POST', body: JSON.stringify({kind: 'symptom', t: '2026-03-02', title: 'Fictional earache', severity: 3})}, el('p'), {created: true})")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 2", timeout=20000)
             settle(300)
-            only472 = js("""[location.hash, state.tab, state.tlView, !!document.querySelector('main .empty'), !document.querySelector('.tabs').hidden,
+            only472 = js("""[location.hash, state.tab, state.tlView, !!document.querySelector('main > .empty'), !document.querySelector('.tabs').hidden,
                 document.getElementById('journalHome')?.checkVisibility() && document.getElementById('journalHome').innerText.includes('Fictional earache')]""")
             page.keyboard.press("Control+k")
             page.wait_for_selector("dialog.palette[open]", timeout=5000)
@@ -20986,11 +20993,11 @@ def main():
             js("Promise.all(JOURNAL.map(e => api(`profiles/${PROFILE.id}/journal/${e.j.id}`, {method: 'DELETE'})))")
             js("s => s === null ? localStorage.removeItem('ht-state:2') : localStorage.setItem('ht-state:2', s)", state472)
             page.goto(base + "/?profile=2")
-            page.wait_for_function("document.querySelector('main .empty') && PROFILE && PROFILE.name === 'Second person'", timeout=10000)
+            page.wait_for_function(f"{EMPTY_DRAWN} && !(DATA.journal || []).length && PROFILE.name === 'Second person'", timeout=10000)
             check("an empty profile with a journal entry shows it on the records page, on the Timeline's Journal view, saved there and on a load, axe-clean; "
                   "the palette finds it; deleted, the profile has no records yet again (#472)",
                   only472 == ["#timeline-journal", "timeline", "journal", False, True, True, ["#timeline-journal", "timeline", "journal"]] and not bad472
-                  and "no records yet" in page.inner_text("main"), [only472, bad472])
+                  and js("state.tab") == "overview", [only472, bad472])
             # (#500) that empty page (Get started, no records bar or Events card), resized across 700 px, where the
             # dates and search move between the bar and the phone's sheets: no script error
             errs500 = []
@@ -21021,7 +21028,7 @@ def main():
             page.goto(base + f"/?profile={wpid}")
             page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {wpid}", timeout=20000)
             settle(300)
-            watch477 = js("""[location.hash, state.tab, !document.querySelector('main .empty'),
+            watch477 = js("""[location.hash, state.tab, !document.querySelector('main > .empty'),
                 [...document.querySelectorAll('#view-health svg')].filter(s => s._draw && s.childNodes.length > 3).length > 0]""")
             stay479 = js("[STAYS.length, document.querySelector('#view-health .overlays').hidden, document.querySelector('#view-health .h-stay-key').hidden]")
             check("…with no hospital stays, Body and activity offers no Hospital stays to show, in its bar or its Legend (#479)", stay479 == [0, True, True], stay479)
@@ -21034,14 +21041,14 @@ def main():
             check("a profile with a phone connected and nothing imported opens on Body and activity, with its charts; its Overview leads with Get started, no phone to connect (#477)",
                   watch477 == ["#health", "health", True, True, [f"guide.html?profile={wpid}", f"sources.html?profile={wpid}#upload", f"sources.html?profile={wpid}#manual"]], watch477)
             page.goto(base + "/?profile=2")
-            page.wait_for_function("document.querySelector('main .empty') && PROFILE && PROFILE.name === 'Second person'", timeout=10000)
+            page.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.name === 'Second person'", timeout=10000)
 
             # ---- uploading (#281): a fictional C-CDA in a zip, into the empty profile, from the guide's step 2 (#199: Get
             # started, which opens there: its first step, the name, is done, #290), which has Sources' drop target. Chosen,
             # it starts at once: sent, unpacked, recognised and read in the background (#20), then its review, all in one
             # card with no other click, focus on the review. Saved, its records reach the timeline. Then Sources →
             # Upload files, the same target
-            page.click("main .empty a")
+            page.click("#view-overview .empty-acts a[href^='guide.html']")
             page.wait_for_selector("#step-records .up-drop", state="visible", timeout=10000)
             check("the guide's step 2 has the drop target, files or a folder chosen or dropped, with no Upload button (#281)",
                   js("[...document.querySelectorAll('#step-records .up-btns label')].map(l => l.textContent)") == ["Choose files", "Choose a folder"]
@@ -21904,7 +21911,7 @@ def main():
             epid504 = prof497.create_profile(db, "Empty (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
             db.close()
             page.goto(base + f"/?profile={epid504}")
-            page.wait_for_function(f"PROFILE && PROFILE.id === {epid504} && !!document.querySelector('main > .empty')", timeout=20000)
+            page.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {epid504}", timeout=20000)
             js("window._page504 = 1")
             h1_514 = [heading_outline(page, "an empty profile")]   # #514: one h1 (emptyCard dropped it with <main>'s tabs)
             title518 = [page.title()]   # #518: and the document's title names the profile ("Sanguity" alone)
@@ -21915,7 +21922,7 @@ def main():
             js(f"{dcards504}[0].querySelector('.imp-actions .primary').click()")
             page.wait_for_function(f"/^Imported/.test({dcards504}[0].textContent)", timeout=30000)
             page.click("dialog.up-dlg .sheet-x")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && DATA && !document.querySelector('main > .empty')", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && DATA && Object.keys(DATA.imports || {}).length > 0", timeout=20000)
             empty504 = js(f"""[window._page504, document.querySelector('.tabs').hidden, !!document.querySelector('#sgToasts .sg-toast button')
                 && [...document.querySelectorAll('#sgToasts .sg-toast button')].some(b => b.textContent === 'Undo…'),
                 {dcards504}.length, /^Ready to import/.test({dcards504}[1].textContent), document.querySelector('dialog.up-dlg').open]""")
@@ -21927,19 +21934,19 @@ def main():
             # would show it, without one; focus in sight on the page, not on the "Undone" toast's ✕
             page.click("#sgToasts .sg-toast button:text-is('Undo…')")
             answer_ask(page)
-            page.wait_for_function("!!document.querySelector('main > .empty')", timeout=20000)
+            page.wait_for_function(EMPTY_DRAWN, timeout=20000)
             settle(300)
-            undo508 = js("""[window._page504, !DATA, document.querySelector('.tabs').hidden, document.querySelector('main > .empty .empty-next')?.textContent,
+            undo508 = js("""[window._page504, !Object.keys(DATA.imports).length, !document.querySelector('.tabs').hidden, document.querySelector('#view-overview .empty-acts a')?.textContent,
                 !!document.activeElement.closest('#sgToasts'), document.activeElement !== document.body && inSight(document.activeElement)]""")
-            check("after the toast's Undo on the records page, the dialog closed, the records are gone and the empty card back without a reload, "
-                  "focus in sight and not on a toast (#508)", undo508 == [1, True, True, "Get started", False, True],
+            check("after the toast's Undo on the records page, the dialog closed, the records are gone and the empty tabs back without a reload, "
+                  "focus in sight and not on a toast (#508)", undo508 == [1, True, True, "Open the guide", False, True],
                   [undo508, js("document.activeElement.outerHTML.slice(0, 120)")])
             h1_514.append(heading_outline(page, "an empty profile, its records undone"))
             title518.append(page.title())
-            check("an empty profile's records page has one h1, as it loads and with its empty card back after an Undo, no heading level skipped (#514: none)",
+            check("an empty profile's records page has one h1, as it loads and with its empty tabs back after an Undo, no heading level skipped (#514: none)",
                   not any(b for _, b in h1_514) and all(": h1 " in o for o, _ in h1_514), h1_514)
             check("…and its document title names the profile, the tab's name once records come, and again after the Undo (#518: “Sanguity” alone)",
-                  title518[0] == title518[2] == "Empty (fictional): no records yet · Sanguity" and title518[1].endswith(" · Empty (fictional) · Sanguity"), title518)
+                  all(t.endswith(" · Empty (fictional) · Sanguity") for t in title518), title518)
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             # (#526) then an Apple Health zip with home readings added from the dialog, its toast's Undo (the empty card
             # back), and a lab CSV added: Body and activity draws no watch card (the undone readings were kept and drawn
@@ -21950,12 +21957,12 @@ def main():
                 js(f"{dcard497}.querySelector('.imp-actions .primary').click()")
                 page.wait_for_function(f"/^Imported/.test({dcard497}.textContent)", timeout=30000)
                 page.click("dialog.up-dlg .sheet-x")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && DATA && !document.querySelector('main > .empty')", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && DATA && Object.keys(DATA.imports || {}).length > 0", timeout=20000)
 
             def undo526():
                 page.click("#sgToasts .sg-toast:last-child button:text-is('Undo…')")
                 answer_ask(page)
-                page.wait_for_function("!!document.querySelector('main > .empty')", timeout=20000)
+                page.wait_for_function(EMPTY_DRAWN, timeout=20000)
                 js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             add526(dropzip522, [list(zip522.getvalue()), "watch-526.zip"], "watch-526.zip")
             watch526 = [js("!!WATCH")]
@@ -28665,7 +28672,7 @@ def main():
             page.wait_for_function("PID === 2 && !!document.querySelector('#sections > section')", timeout=10000)
             check("…on the profile's page too, its settings drawn for it, keeping its group", js("location.hash") == "#dashboard" and js("localStorage.getItem('ht-profile')") == "2")
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted || !!document.querySelector('main .empty')", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
             check("…and the records page opens the profile chosen there", js("PROFILE.id") == 2 and js("document.getElementById('profile').value") == "2")
             pick_profile(page, "1")   # the records page loads again for it
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
@@ -29613,18 +29620,19 @@ def main():
                   "ask them" in said["connect.html"] and "Ask your admin" in said["providers.html"] and "original receiver secret" in said["settings.html?profile=1#watch"],
                   {k: t[:200] for k, t in said.items()})
             # ---- the getting-started guide by role (#199): someone given another person's empty profile gets none of
-            # its owner's steps. As a viewer, the records page says its owners and editors bring records in and links
-            # to who has access, and the guide has no steps; as an editor, Get started opens the guide at the first
-            # records, with no naming the profile. Neither is sent to the guide by itself.
+            # its owner's steps. As a viewer, the records page's Overview says its owners and editors bring records in
+            # and links to who has access, and the guide has no steps; as an editor, its Get started opens the guide at
+            # the first records, with no naming the profile. Neither is sent to the guide by itself.
             from server import profiles as sprof
             pid3 = sprof.create_profile(sdb, "Shared empty profile", owner_id=sdb.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0])
             sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uid2, pid3))
             zb.goto(base + f"/?profile={pid3}")
-            zb.wait_for_selector("main .empty-state", timeout=10000)
-            nexts = "[...document.querySelectorAll('main .empty-next')].map(a => [a.textContent, a.getAttribute('href')])"
-            check("guide by role: a viewer of an empty profile is told who brings records in, with one link to who has access",
-                  zb.evaluate("location.pathname") == "/" and "its owners and editors bring them in" in zb.inner_text("main")
-                  and zb.evaluate(nexts) == [["See who has access", f"sharing.html?profile={pid3}#people"]], zb.evaluate(nexts))
+            zb.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {pid3}", timeout=10000)
+            nexts = "[...document.querySelectorAll('#view-overview .empty-next')].filter(a => a.checkVisibility()).map(a => [a.textContent, a.getAttribute('href')])"
+            check("guide by role: a viewer of an empty profile is told on its Overview who brings records in, with one link to who has access",
+                  zb.evaluate("location.pathname") == "/" and "its owners and editors bring records in" in zb.inner_text("#view-overview")
+                  and (zb.evaluate(nexts) or [None])[0] == ["See who has access", f"sharing.html?profile={pid3}#people"]
+                  and not any(h and h.startswith("guide.html") for _, h in zb.evaluate(nexts)), zb.evaluate(nexts))
             zb.goto(base + f"/guide.html?profile={pid3}")
             zb.wait_for_selector("#step-view:not([hidden])", timeout=10000)
             check("…and the guide gives them no steps, only the Overview", zb.evaluate(
@@ -29632,9 +29640,9 @@ def main():
                   == "step-view|true|true" and "owners and editors" in zb.inner_text("#step-view"), zb.inner_text("main")[:300])
             sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=?", (uid2, pid3))
             zb.goto(base + f"/?profile={pid3}")
-            zb.wait_for_selector("main .empty-state", timeout=10000)
-            check("…an editor gets Get started", zb.evaluate(nexts) == [["Get started", f"guide.html?profile={pid3}"]], zb.evaluate(nexts))
-            zb.click("main .empty-next")
+            zb.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {pid3}", timeout=10000)
+            check("…an editor's Overview leads with Get started, the guide first", (zb.evaluate(nexts) or [[None, None]])[0] == ["Open the guide", f"guide.html?profile={pid3}"], zb.evaluate(nexts))
+            zb.click(f"#view-overview .empty-acts a[href='guide.html?profile={pid3}']")
             zb.wait_for_selector("#step-records:not([hidden])", timeout=10000)
             check("…which opens the guide at the first records, with no step naming the profile (its owners' to do)",
                   zb.evaluate("[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent.replace(/^\\d/, ''))") == ["First records", "Phone (optional)", "Overview"]
@@ -29663,7 +29671,7 @@ def main():
                   add: [...v.querySelectorAll('button')].some(b => b.textContent === 'Add a medication'), edit: d.includes('Edit') && d.includes('Remove')}; }"""   # (#1092, #1093)
             role275 = {"viewer": zb.evaluate(meds_role)}
             zb.goto(base + f"/?profile={pid3}")
-            zb.wait_for_selector("main .empty-state", timeout=10000)
+            zb.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {pid3}", timeout=10000)
             zb.wait_for_selector("#addMenuBtn", timeout=10000)
             own_empty = zb.evaluate(add_offers)
             check("Add follows the profile shown (#401): nothing for one they can only view; on the empty one they edit, all but Log a dose",
@@ -38081,11 +38089,13 @@ def main():
                 body: JSON.stringify({name: n})}).then(r => r.json()).then(j => j.id)""", name)
             pid2 = new_profile("Sam Example")
             fp.goto(fbase + f"/?profile={pid2}")
-            fp.wait_for_selector("main .empty-state", timeout=10000)
+            fp.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {pid2}", timeout=10000)
             nexts = "sel => [...document.querySelectorAll(sel + ' .empty-next')].map(a => [a.textContent, a.getAttribute('href')])"
-            check("empty states: an empty profile says what would appear and has one next step, Get started (the guide)",
-                  fp.evaluate(nexts, "main") == [["Get started", f"guide.html?profile={pid2}"]] and "no records yet" in fp.inner_text("main")
-                  and fp.evaluate("location.pathname") == "/", fp.evaluate(nexts, "main"))
+            tabs_e = fp.evaluate(EMPTY_TABS)
+            fp.evaluate("switchTab('overview')")
+            check("empty states: an empty profile keeps its tabs, each saying what would appear with a next step, the Overview's first the guide",
+                  (fp.evaluate(nexts, "#view-overview .empty-acts") or [[None]])[0] == ["Open the guide", f"guide.html?profile={pid2}"]
+                  and len(tabs_e) > 3 and all(ok for _, ok in tabs_e) and fp.evaluate("location.pathname") == "/", [fp.evaluate(nexts, "#view-overview"), tabs_e])
             fp.goto(fbase + f"/sources.html?profile={pid2}")
             fp.wait_for_selector("#srcList .empty-state", timeout=10000)
             src_next = fp.evaluate(nexts, "#srcList")
