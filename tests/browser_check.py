@@ -2626,6 +2626,18 @@ def ax_said(page, selector):
         cdp.detach()
 
 
+# (#1220) whether Chromium's accessibility tree gives a screen reader the words text inside the first element a selector
+# finds: a node of its subtree named so, not ignored (an image's own words are, its children presentational)
+def ax_reads(page, selector, text):
+    cdp = page.context.new_cdp_session(page)
+    try:
+        root = cdp.send("DOM.getDocument", {"depth": 0})["root"]["nodeId"]
+        node = cdp.send("DOM.querySelector", {"nodeId": root, "selector": selector})["nodeId"]
+        return bool(node) and any(not n.get("ignored") for n in cdp.send("Accessibility.queryAXTree", {"nodeId": node, "accessibleName": text})["nodes"])
+    finally:
+        cdp.detach()
+
+
 # …and every element of the page whose description its name already says, as [role, name, description]
 def ax_echoes(page):
     cdp = page.context.new_cdp_session(page)
@@ -4942,9 +4954,11 @@ def emergency_card_check(check, browser, base, cookies):
         # ("Preview of the printed card", role img, its words hidden), so someone who can't see it couldn't read the card
         snap1220 = page.locator("#ecPrint").aria_snapshot()
         role1220 = js("['role', 'aria-label'].map(a => document.getElementById('ecPrint').getAttribute(a))")
+        read1220 = {w: ax_reads(page, "#ecPrint", w) for w in ("Robin Quinn Example (fictional)", "CRITICAL ALERTS", "Irradiated blood products only",
+                                                              "Sam Example (Spouse): +1 555 0100", "The card's text as a QR code")}
         check("…the printed card's preview is read as its words, a group named “Preview of the printed card”, the QR code by its own name (#1220)",
-              role1220 == ["group", "Preview of the printed card"] and all(w in snap1220 for w in ("Robin Quinn Example (fictional)", "CRITICAL ALERTS",
-              "Irradiated blood products only", "Sam Example (Spouse): +1 555 0100", "The card's text as a QR code")), [role1220, snap1220[:600]])
+              role1220 == ["group", "Preview of the printed card"] and all(read1220.values()) and all(w in snap1220 for w in read1220),
+              [role1220, read1220, snap1220[:600]])
 
         # ---- saved, and there after a reload
         page.click("#ecSave")
