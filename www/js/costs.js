@@ -804,7 +804,14 @@ function billForm(b) {   // a bill typed: new (b null) or changed
   if (drop) form.append(drop);
   const back = () => { billState.edit = null; billState.first = false; keepFocus(renderCosts);   // from the empty page: back to it
     ($(b ? `#bill-${b.id} .bill-change` : "#billAdd") || $("#billFirst"))?.focus(); };
-  form.append(el("button", {class: "btn primary", type: "button", text: "Save", onclick: async () => {
+  let busy = false;   // (#1228) a Save at a time: another click waits for this one, its file taken back if it was refused
+  form.append(el("button", {class: "btn primary", type: "button", text: "Save", onclick: async ev => {
+    if (busy) return;
+    busy = true;
+    ev.currentTarget.setAttribute("aria-disabled", "true");
+    try { await billSave(); } finally { busy = false; $("#billEdit .btn.primary")?.removeAttribute("aria-disabled"); }
+  }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
+  async function billSave() {
     const body = {service: $("#bill-service").value, provider: $("#bill-provider").value.trim(), amount: amountIn($("#bill-amount").value),
       due: $("#bill-due").value || null, claim: +claim.value, drop_file: !!$("#bill-drop")?.checked};
     if (Number.isNaN(body.amount)) { sayIn(msg, "Type the amount billed as an amount, such as 1240.", true); $("#bill-amount").focus(); return; }
@@ -820,11 +827,16 @@ function billForm(b) {   // a bill typed: new (b null) or changed
     }
     const saved = await costSend(b ? `bills/${b.id}` : "bills", b ? "PUT" : "POST", body, msg, () => { billState.edit = null;
       requestAnimationFrame(() => { ($(b ? `#bill-${b.id} .bill-change` : "#billAdd") || $("#billCard h3")).focus(); announce("Bill saved."); }); });
-    // the bill refused: its file's import taken back, so the next Save doesn't add a second copy (#1228); its
-    // refusal stays said. Not when the server wasn't reached: the bill may have been saved with it
-    if (saved === false && body.file_import != null)
-      api(`profiles/${PROFILE.id}/imports/${body.file_import}/undo`, {method: "POST"}).catch(() => {});
-  }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
+    // the bill refused: its file's import taken back before the next Save can start, so it doesn't add a second copy
+    // (#1228); its refusal stays said, and if the file can't be taken back, that too. Not when the server wasn't
+    // reached: the bill may have been saved with it
+    if (saved === false && body.file_import != null) {
+      const refused = msg.textContent;
+      const undone = await api(`profiles/${PROFILE.id}/imports/${body.file_import}/undo`, {method: "POST"}).then(r => r.ok, () => false);
+      if (!undone) sayIn(msg, `${refused} Its file was saved as a document all the same and couldn't be taken back: undo it under ` +
+        "Sources → Import history before you save again, or the bill will have it twice.", true);
+    }
+  }
   return el("div", {class: "oop-edit", id: "billEdit"}, el("h4", {class: "sub", text: b ? "Change the bill" : "Add a bill"}), form, msg);
 }
 function billCard() {
