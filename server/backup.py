@@ -736,20 +736,23 @@ def _check_key(archive):
                     return
             except crypto.KeyError_ as e:
                 refuse(e)
-        with tempfile.TemporaryDirectory(prefix=".sanguity-key-check-", dir=config.DATA_DIR) as tmp:
-            path = os.path.join(tmp, "sanguity.db")
-            _extract(tar, tar.getmember("sanguity.db"), path)
-            con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-            try:
-                r = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone()
-                if r and r[0]:
-                    crypto.dec(r[0])
-            except crypto.KeyError_ as e:
-                refuse(e)
-            except sqlite3.Error:
-                pass   # not a database this can read: the restore's own checks say so
-            finally:
-                con.close()
+        try:
+            with tempfile.TemporaryDirectory(prefix=".sanguity-key-check-", dir=config.DATA_DIR) as tmp:
+                path = os.path.join(tmp, "sanguity.db")
+                _extract(tar, tar.getmember("sanguity.db"), path)
+                con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+                try:
+                    r = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone()
+                    if r and r[0]:
+                        crypto.dec(r[0])
+                except crypto.KeyError_ as e:
+                    refuse(e)
+                except sqlite3.Error:
+                    pass   # not a database this can read: the restore's own checks say so
+                finally:
+                    con.close()
+        except OSError as e:
+            raise BackupError(_unwritable(e)) from None
 
 
 def _extract(tar, m, target):
@@ -1244,6 +1247,8 @@ def restore(archive):
         con = sqlite3.connect(ready, isolation_level=None)
         try:
             dbm.upgrade(con)   # an older backup's schema
+        except SystemExit as e:   # one a newer Sanguity migrated: refused in words, without stopping the app running this
+            raise BackupError(str(e.code)) from None
         finally:
             con.close()
         manifest["access"] = _ready(ready, live if os.path.isfile(live) else None)

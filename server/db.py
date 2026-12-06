@@ -1476,7 +1476,7 @@ def init():
 def _refuse_newer(db):
     """(#1215) Stop, writing nothing, on a database a newer Sanguity has migrated: this one doesn't know its tables."""
     if db.execute("PRAGMA user_version").fetchone()[0] > len(SCHEMA):
-        raise RuntimeError("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
+        raise SystemExit("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
 
 
 def upgrade(db):
