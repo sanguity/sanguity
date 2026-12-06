@@ -30208,6 +30208,7 @@ def main():
                   and "Change: not worked out from a value given as “<5” or “>90”." in pdf718
                   and got718["tile"] == [["6mg/L", "change not worked out"]],
                   [got718, re.findall(r"C-Reactive Protein \(mg/L\) .{0,60}|Change: .{0,60}", pdf718)])
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, rpid)
             db.close()
@@ -30722,6 +30723,7 @@ def main():
             js("document.querySelectorAll('#seriesRows details').forEach(d => d.open = false)")
             check("#872: each lab's box in Labs' list is named by the lab and its latest alone (“Hemoglobin, 14.4 g/dL”, “ALT, 20 U/L, Flagged”), its "
                   "“What is this test?” link beside it with its own name, not in the box's (as the accessibility tree gives them)", not bad872 and links872 >= 5, bad872 or links872)
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, mpid)
             db.close()
@@ -31005,6 +31007,7 @@ def main():
                 want846 = {M752.SHOWN.get(n, n): [f"{v} {unit_said(u)} {SUM781[f]}", f"ref {r}" if r else ""] for (n, u), (v, f, r, *_) in M752.UPLOADED_OUT.items()}
                 if got846 != want846:
                     bad846.append(f"{when846}: the Overview's out-of-range list {got846} not {want846}")
+                leave_profile(page)
                 db = dbm.connect()
                 prof_r.delete_profile(db, upid846)
                 db.close()
@@ -31052,6 +31055,7 @@ def main():
               return (await r.json()).path.split('#')[1]; }""", [tpid868, M752.TYPED_LABS])
             bad868 += views781("typed again", M752.TYPED_SEEN, M752.TYPED_SEEN, M752.TYPED_TRENDS, M752.TYPED_OUT, M752.TYPED_DAYS,
                                pid=tpid868, tok=tok868, labs=M752.TYPED_LABS, every=M752.TYPED_OUT)
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, tpid868)
             db.close()
@@ -31111,6 +31115,7 @@ def main():
                        for r, _ in M752.RESENT_DAYS[(1, M752.RESENT_BACK)]]
             if got869 != want869 or len(want869) != len(M752.RESENT_RANGES):
                 bad869.append(f"the drawer's ranges {got869} not {want869}")
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, rpid869)
             db.close()
@@ -31172,6 +31177,7 @@ def main():
             now920 = js("[DATA.medications.map(m => [m.name, m.spans.at(-1).open, m.spans.at(-1).status]), (DATA.problems || []).map(p => [p.name, p.status])]")
             if now920 != [[["Metoprolol succinate 25 mg tablet", False, "Stopped"]], [["Atrial fibrillation", "Resolved"]]]:
                 bad920.append(f"the records say {now920}")
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, cpid920)
             db.close()
@@ -31199,6 +31205,7 @@ def main():
                   and (rev1103[3] or "").startswith("for 2 tests"), rev1103)
             js(f"{card846}.querySelector('.imp-actions button:not(.primary)').click()")   # (Cancel: nothing kept)
             page.wait_for_function(f"{card846}.textContent.startsWith('Cancelled.')", timeout=10000)
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, npid1103)   # (gone again, as the checks after expect the profiles they know)
             db.close()
@@ -31248,6 +31255,7 @@ def main():
             want887 = [[1, "4 lab results", "4 lab results", [[n, f"{v} {u}"] for n, u, _, v, _ in rows887]], [2, "1 lab result", "1 lab result", [["ALT", "45 U/L"]]]]
             if got887 != want887:
                 bad887.append(f"the draw's lab days {got887} not {want887}")
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, kpid887)
             db.close()
@@ -31490,6 +31498,7 @@ def main():
                   "unit's, copies, Not the same), the two at the latest time each theirs: “↑ 1.5; ↑ 0.9”",
                   not [b for b in bad993m if "change of" in b] and [r[4] for r in two993["latest"] if r[0] == "Potassium"] == ["↑ 1.5; ↑ 0.9"],
                   [[b for b in bad993m if "change of" in b][:8], [r for r in two993["latest"] if r[0] == "Potassium"]])
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, apid)
             db.close()
@@ -31523,6 +31532,7 @@ def main():
             feat1356 = js("() => [document.querySelector('#ovKeyLabs [data-lab=\"LDL Cholesterol\"] .val')?.textContent || '', document.getElementById('ovFeatured')?.textContent || '']")
             check("#1356: …nor is it Key labs' LDL tile value or the featured trend's latest: they say 130.5, above its range",
                   "130.5" in feat1356[0] and "99" not in feat1356[0] and feat1356[1] != "" and "within its reference range" not in feat1356[1], feat1356)
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, fpid)
             db.close()
@@ -32528,6 +32538,7 @@ def main():
                         if not ok886:
                             bad886.append(f"{choice886}, {['decimal mark unknown', 'commas in thousands', 'decimal commas'][mode886]}: {v!r}"
                                           f"{' in ' + repr(r) if r else ''} (read as {read886}) shown as {cell}")
+                leave_profile(page)
                 db886 = dbm.connect()
                 prof_r.delete_profile(db886, cpid886)
                 db886.close()

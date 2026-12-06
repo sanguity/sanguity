@@ -210,6 +210,8 @@ class TestShards(unittest.TestCase):
         elsewhere = [st.get("name", st.get("run", ""))[:60] for st in steps
                      if any("matrix.shard" in str(v) for k, v in st.items() if k != "if")]
         self.assertEqual(elsewhere, [], "matrix.shard read in a step other than its `if:` isn't read here")
+        outside = [k for k, v in job.items() if k != "steps" and "matrix.shard" in yaml.safe_dump(v)]   # (the job's name, if, env...)
+        self.assertEqual(outside, [], "matrix.shard read in the job outside its steps isn't read here")
         tests_in = {n: 0 for n in shards}
         for st, m in marks:
             if re.search(r"\bpython3?\b[^\n]*(tests/\w+\.py|-m unittest)", str(st.get("run", ""))):   # any way of running a test file
