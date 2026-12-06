@@ -517,6 +517,41 @@ class View(unittest.TestCase):
             db.close()
         self.assertEqual(netguard.take(), [])
 
+    def test_switches_and_history_leave_out_connected_sources_while_off(self):   # #1442
+        """Connected sources off: Outside connections has no Connected sources or Provider directory updates switch, and
+        its history lists none of their contacts (a filter by either kind is empty); on again, all are back."""
+        from server import settings
+        sid = self.source()
+        cid = self.connect(sid)
+        self.assertTrue(self.pull(cid)["ok"])
+        cs = ("sources", "directory")
+        db = dbm.connect()
+
+        def kinds(c):
+            return [k["kind"] for k in self.view(c)["switches"]["kinds"]]
+
+        def logged(c, **params):
+            return [x["kind"] for x in c.get("/api/outside/log", params=params).json()["contacts"]]
+        try:
+            self.assertEqual(kinds(self.robin), list(outside.KINDS))
+            self.assertIn("sources", logged(self.robin))
+            settings.put(db, "experimental.connectedSources", False)
+            settings.forget_saved()
+            self.assertEqual(kinds(self.robin), [k for k in outside.KINDS if k not in cs])
+            for c in (self.robin, self.lee):
+                self.assertFalse(set(logged(c)) & set(cs))
+            self.assertEqual(logged(self.robin, kind="sources"), [])
+            self.assertEqual(logged(self.robin, kind="directory"), [])
+            settings.put(db, "experimental.connectedSources", True)
+            settings.forget_saved()
+            self.assertEqual(kinds(self.robin), list(outside.KINDS))
+            self.assertIn("sources", logged(self.robin))
+            self.assertIn("sources", logged(self.lee))
+        finally:
+            settings.put(db, "experimental.connectedSources", True)
+            settings.forget_saved()
+            db.close()
+
     # ---------------------------------------------------------------- the page
 
     def test_settings_install_has_the_section_without_inline_script(self):

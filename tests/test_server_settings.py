@@ -865,6 +865,12 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             outside._password.clear()
             db.close()
 
+    def test_outbound_proxy_words_name_no_connected_sources(self):   # #1442
+        from server import routes_settings
+        for text in (ss.DEFS["OUTBOUND_PROXY"].help, routes_settings.RISKY_SAYS["Outbound proxy"]):
+            self.assertNotIn("connected source", text.lower())
+            self.assertIn("Health Links", text)
+
 
 def tearDownModule():
     shutil.rmtree(TMP, True)

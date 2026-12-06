@@ -4444,6 +4444,14 @@ def connected_sources_switch_check(check, browser, base, cookies):
           why.startswith("Off: Set up a source, the sync defaults and the Provider directory are hidden"), why)
     serious, _ = axe_check(ap, "Connected sources, off")
     check("…no serious axe finding there", not serious, serious)
+    ap.goto(base + "/settings.html?profile=1#outside")
+    ap.wait_for_selector("#outsideBody h3", timeout=20000)
+    out_off = ap.evaluate("""() => [[...document.querySelectorAll('#outsideBody .set-row-name, #outsideBody h3, #outsideBody label')].map(e => e.textContent.trim())
+      .filter(t => t.includes('Connected sources') || t.includes('Provider directory updates')),
+      [...document.querySelectorAll('#outsideBody select option')].map(o => o.textContent.trim())
+      .filter(t => t.includes('Connected sources') || t.includes('Provider directory'))]""")
+    check("…off, Outside connections has no “Connected sources” or “Provider directory updates” switch row, and the history's kind filter offers neither (#1442)",
+          out_off == [[], []], out_off)
     host_off = host_and_log(ap)
     check("…off, General → Host names no connected sources' return, changing the public addresses says only the phones, and a "
           "profile's activity log offers no “Connected sources” kind",
@@ -4483,8 +4491,8 @@ def connected_sources_switch_check(check, browser, base, cookies):
             ap.fill("#setFind", w)
             ap.wait_for_timeout(250)
             # (what's listed: no part of the group; the install's own history, activity and outside connections' lists, may still
-            # hold a past connected source's rows, which Find reads like any text, so those two cards are left out)
-            finds.append(ap.evaluate("""() => [...document.querySelectorAll('main > section')].filter(e => e.checkVisibility() && !['installLog', 'outside'].includes(e.id)).map(e => e.id)"""))
+            # hold a past connected source's rows, which Find reads like any text, so that card is left out)
+            finds.append(ap.evaluate("""() => [...document.querySelectorAll('main > section')].filter(e => e.checkVisibility() && !['installLog'].includes(e.id)).map(e => e.id)"""))
         gone[frag] = [r[0], here, finds, ap.evaluate("document.querySelector('main').dataset.group")]   # (the address itself stays, until the group it names is listed)
     check("…loaded again while off, Settings has no Connected sources group: not in the sidebar, the address opens another group (the first), "
           "no #cs-switch or other part of theirs shown, Find in Settings finds nothing for “connected” or “epic”; the same for the "
@@ -4492,10 +4500,14 @@ def connected_sources_switch_check(check, browser, base, cookies):
           all("connected" not in v[0] and v[3] != "connected" and v[1][1] == [] and v[2] == [[], []] for v in gone.values()), gone)
     cli = subprocess.run([sys.executable, "-m", "server.manage", "config", "set", "CONNECTED_SOURCES", "1"],
                          cwd=ROOT, env=os.environ, capture_output=True, text=True)
+    cli_ok = cli.returncode == 0
     deadline = time.time() + 10
     while time.time() < deadline and not ap.evaluate("fetch('api/me').then(r => r.json()).then(m => m.connected_sources)"):
         time.sleep(0.5)
     on = reopen(ap, "#connected")
+    _, in_off = switch(ap, False)   # the in-page path, off and back on (#1442's review: left unrun when the CLI replaced it)
+    _, in_on = switch(ap, True)
+    back = [c for c in in_on[4] if c != "syncNotice"]
     shown = {"host": host_and_log(ap)}
     ap.goto(base + "/sources.html?profile=1#portals")
     ap.wait_for_function("!document.getElementById('mine').hidden && location.hash === '#portals'", timeout=20000)
@@ -4524,7 +4536,9 @@ def connected_sources_switch_check(check, browser, base, cookies):
           and "experimental, not recommended yet" in shown["upload"] and shown["apps"].startswith("Experimental, not recommended yet")
           and shown["directory"].startswith("Experimental") and shown["guide"] and "Experimental, not recommended yet" in shown["guide"]
           and "connected sources' return" in shown["host"][0] and "Connected sources" in shown["host"][2]
-          and "CONNECTED_SOURCES: on, saved in the app" in cli.stdout, [on, shown, cli.stdout, cli.stderr])
+          and "CONNECTED_SOURCES: on, saved in the app" in cli.stdout and cli_ok
+          and in_off[2] is False and in_on[2:4] == [True, True] and back == ["cs-switch", "admin", "sec-sync", "directory"],
+          [on, shown, cli.stdout, cli.stderr, in_off, in_on])
     return errs
 
 
@@ -5551,6 +5565,27 @@ def notify_check(check, browser, base, cookies):
         db.close()
         check("…You → Notifications, once a server is set: each profile this person can see with New results and Dose "
               "reminders, a box turned on at once and said", len(rows) >= 2 and all(n == 2 for _, n in rows) and kinds == ["doses"], [rows, kinds])
+        # (#1442) connected sources off: only Dose reminders, and the card's words don't name New results or a portal
+        from server import settings as set1442n
+        def cs1442n(on):
+            dbc = dbm1130.connect()
+            set1442n.put(dbc, "experimental.connectedSources", on)
+            dbc.close()
+            set1442n.forget_saved()
+        cs1442n(False)
+        try:
+            page.goto("about:blank")
+            page.goto(base + "/settings.html?profile=1#notify")
+            page.wait_for_selector("#notify:not([hidden]) [data-profile]", timeout=20000)
+            off1442 = js("""() => [[...document.querySelectorAll('#notify [data-profile]')].map(r => [...r.querySelectorAll('input[type=checkbox]')].map(i => i.dataset.kind).join()),
+              document.getElementById('notify').innerText]""")
+        finally:
+            cs1442n(True)
+        check("…with connected sources off, each profile offers Dose reminders alone and the card's words don't name New results",
+              off1442[0] and all(k == "doses" for k in off1442[0]) and "New results" not in off1442[1] and "portal" not in off1442[1], off1442)
+        page.goto("about:blank")
+        page.goto(base + "/settings.html?profile=1#notify")
+        page.wait_for_selector("#notify:not([hidden]) input[data-kind=results]", timeout=20000)
         was = js("document.getElementById('notifyTopic').textContent")
         uid = page.evaluate("async () => (await (await fetch('api/me')).json()).user.id")   # (whoever this page is signed in as)
         db = dbm1130.connect()   # (its topic as it is now: a reset earlier in the run makes it new, #1130)
