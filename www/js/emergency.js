@@ -274,13 +274,16 @@ function ecShow() {
   ecQrLeft();
   ecPdfChars();
 }
-/* (#1192) the characters the PDF's fonts show otherwise, said before it's made: "≠" prints as "!=" */
+/* (#1192) the characters the PDF's fonts show otherwise, said before it's made: "≠" prints as "!="; (#1220) and the
+   lines they're in, each with its part and as it prints ("Emergency contacts: “Алексей (брат)” prints as “??????? (????)”") */
 function ecPdfChars() {
-  const m = $("#ecPdfChars"), ch = EC.view.pdfChanged || [];
+  const m = $("#ecPdfChars"), ch = EC.view.pdfChanged || [], ls = EC.view.pdfLines || [];
   if (!m) return;
   m.hidden = !ch.length;
   m.textContent = !ch.length ? "" : "The PDF's fonts can't show every character: " +
-    ch.map(x => `“${x.char}” prints as ${x.prints ? `“${x.prints}”` : "nothing"}`).join(", ") + ". Reword those lines if that changes what they say.";
+    ch.map(x => `“${x.char}” prints as ${x.prints ? `“${x.prints}”` : "nothing"}`).join(", ") + "." +
+    (ls.length ? ` The line${ls.length === 1 ? "" : "s"} with them: ` + ls.map(x => `${x.part}: “${x.text}” prints as “${x.prints}”`).join("; ") + "." : "") +
+    " Reword those lines if that changes what they say.";
 }
 
 /* a file saved from memory, as the visit summary's (summary.js) */
