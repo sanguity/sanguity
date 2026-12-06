@@ -37963,7 +37963,18 @@ def main():
                   "never twice: that step done) at the first records (#290)",
                   fp.evaluate(steps_js) == ["Whose records", "First records", "Phone (optional)", "Backups", "Overview"] and fp.evaluate(done_js) == ["✓Whose records (done)"]
                   and fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => p.name))") == ["Robin"]
-                  and fp.is_visible("#skipGuide") and guide_is() == "", [fp.evaluate(steps_js), fp.evaluate(done_js)])
+                  and fp.is_visible("#skipGuide") and guide_is() == "shown", [fp.evaluate(steps_js), fp.evaluate(done_js)])
+            # the guide opens by itself once: left by the menu (not its Skip link), the Overview stays the Overview, never
+            # sent back to the guide again and again (a first user's feedback, 2026-12-06)
+            fp.click("#tab-overview")
+            fp.wait_for_url("**/?profile=1#overview", timeout=10000)
+            fp.wait_for_selector("main .empty .empty-next", timeout=15000)
+            fp.wait_for_timeout(500)
+            once = fp.evaluate("[location.pathname + location.hash, document.querySelector('main .empty .empty-next').getAttribute('href')]")
+            check("…and opens by itself only once: left by the menu, the Overview stays, with Get started leading back to it",
+                  once == ["/#overview", "guide.html?profile=1"], once)
+            fp.goto(fbase + "/guide.html?profile=1#records")
+            fp.wait_for_selector("#step-records:not([hidden])", timeout=10000)
             # the steps are one line, at 1400 and at 320 px (they wrapped into a 2×2 block on a phone), joined by a rule
             line290 = {}
             for w in (1400, 320):
@@ -38054,7 +38065,7 @@ def main():
             fp.wait_for_selector("#step-done:not([hidden])", timeout=10000)
             f_until("document.getElementById('doneSays').textContent.length > 0", 5000)
             check("…skipped, to the end: the Overview, with nothing left to skip, the guide not yet marked done",
-                  "The records are in. The Overview" in fp.inner_text("#doneSays") and fp.is_hidden("#guideSkip") and guide_is() == "", fp.inner_text("#step-done"))
+                  "The records are in. The Overview" in fp.inner_text("#doneSays") and fp.is_hidden("#guideSkip") and guide_is() == "shown", fp.inner_text("#step-done"))
             # every step, and Sources with the way back, at 375 px in light and dark
             fp.set_viewport_size({"width": 375, "height": 800})
             bad = []

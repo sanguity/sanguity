@@ -782,15 +782,16 @@ CHOICES["inRange"] = IN_RANGE
 
 
 # ---------------------------------------------------------------- the getting-started guide (#199): each person's own
-# Whether this person finished the guide (guide.html) or skipped it: until then, signing in to an empty profile of
-# their own opens it. Not on the Settings screen; the guide stays a menu item away whatever this says.
+# Whether this person has seen the guide (guide.html), finished it or skipped it: until it's been seen, an empty
+# profile of their own opens it by itself, once ("shown": left by the menu, it isn't forced on them again). Not on the
+# Settings screen; the guide stays a menu item away whatever this says.
 
-GUIDE_STATES = ("", "skipped", "done")
+GUIDE_STATES = ("", "shown", "skipped", "done")
 
 
 def guide_state(v):
     if v not in GUIDE_STATES:
-        raise SettingError("The guide is done, skipped, or not yet either.")
+        raise SettingError("The guide is shown, done, skipped, or not yet any of them.")
     return v
 
 

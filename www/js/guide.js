@@ -10,9 +10,10 @@
    who can only view a profile is told its owners and editors set it up, with no steps of theirs; where only an admin
    may create a profile (#1001: Settings → Install → Accounts and sign-in → Sign-in rules), someone with none is told to ask one.
 
-   Signing in to an empty profile of your own (your only one) opens this page until you finish or skip it: the
-   per-person setting "guide" ("", "skipped" or "done", server/settings.py), set here. Your menu's Getting started
-   opens it any time; so does the records page's empty profile.
+   Signing in to an empty profile of your own (your only one) opens this page by itself once: the per-person setting
+   "guide" ("", "shown", "skipped" or "done", server/settings.py), set here, "shown" as it opens, so leaving by the
+   menu isn't sent back here again and again. Your menu's Getting started opens it any time; so does the records
+   page's empty profile.
      GET   api/profiles/{pid}/imports          whether records have come in (active imports)
      GET   api/profiles/{pid}/watch/receiver   whether a phone is set up
      PATCH api/profiles/{pid}, POST api/profiles   name the profile, or make one
@@ -37,7 +38,7 @@
     if (!r.ok) throw new Error((j && typeof j.detail === "string" && j.detail) || (j && Array.isArray(j.detail) ? "Please check the name." : r.status + " " + r.statusText));
     return j;
   }
-  const setGuide = v => call("settings/user/guide", "PUT", {value: v}).catch(() => {});   // a failure only means it opens again
+  const setGuide = (v, ifUnset = false) => call("settings/user/guide", "PUT", {value: v, if_unset: ifUnset}).catch(() => {});   // a failure only means it opens again
   const records = (pid, hash) => `./?profile=${pid}#${hash}`;
   $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
 
@@ -210,6 +211,7 @@
     } else {
       $("#profName").value = P.name;
       done.name = true;   // named when it was made (setup asked): renamed here if wanted, never asked again (#290)
+      setGuide("shown", true);   // seen: not opened by itself again (kept as it is once done or skipped)
       nameGo();
       dropHere();
       await status();

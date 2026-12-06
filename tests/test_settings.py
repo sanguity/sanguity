@@ -1460,6 +1460,9 @@ class Settings(unittest.TestCase):
         for bad in ("finished", None, True, ["done"]):
             self.assertEqual(self.c["zed"].put("/api/settings/user/guide", json={"value": bad}, headers=H).status_code, 400, bad)
         self.assertEqual(self.c["zed"].get("/api/settings/user").json()["guide"], "")
+        # opened once (by itself, or from the menu): it isn't opened by itself again (a first user's feedback, 2026-12-06)
+        r = self.c["zed"].put("/api/settings/user/guide", json={"value": "shown", "if_unset": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["guide"]), (200, "shown"))
         r = self.c["zed"].put("/api/settings/user/guide", json={"value": "skipped"}, headers=H)
         self.assertEqual((r.status_code, r.json()["guide"]), (200, "skipped"))
         self.assertEqual(self.c["robin"].get("/api/settings/user").json()["guide"], "")   # someone else's is their own
