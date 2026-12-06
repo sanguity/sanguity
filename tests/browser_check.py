@@ -23487,6 +23487,8 @@ def main():
                 settle(100)
             said1228.append(js("document.getElementById('billMsg').textContent"))
             n1228.append(js(live1228))
+            problems[:] = [x for x in problems if not ("HTTP 400: " in x and "/costs/bills" in x)
+                           and "status of 400" not in x]   # refused on purpose: that was the point
             page.fill("#bill-due", "")
             page.click("#billEdit button:text-is('Save')")
             page.wait_for_function("((DATA.oop || {}).bills || []).length === 1 && !document.getElementById('billEdit')", timeout=20000)
