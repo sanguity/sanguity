@@ -136,7 +136,7 @@ const SG_PAGES = {
        ["Name of this server", "gen-instance", "instance title"],   // (#1166: its row's own, found before the profile's page's Lab name matches)
        ["Host", "gen-host", "public addresses origins reverse proxy domain url passkey names published web port forwarded request " +
         "taken from the environment env once got trusted proxies url base path address certificate key file built-in https port hsts strict transport security"],   // (#1158: what the first start took, its Got it; #1177 HSTS)
-       ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed data kept days restore replaced"],
+       ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed data kept days restore replaced trusted proxies reverse proxy bad signatures"],
        ["Notifications", "gen-notify", "notification server ntfy topic push access token test send timeout wait"],   // (#1130)
        // ("ones", so "one" is found but "one-time password" stays Accounts', #502)
        ["Uploads and Health Links", "gen-uploads", "upload limits file size files ones most unpacked zip ratio journal photo health links what one link brings each request wait server timeout"],
