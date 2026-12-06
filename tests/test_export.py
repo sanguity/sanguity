@@ -235,6 +235,44 @@ class Export(unittest.TestCase):
         got = [(e["kind"], e["title"], e["severity"]) for e in self.data(pid)["journal"]]
         self.assertEqual(got, [("symptom", "Itch (fictional)", None)])
 
+    def test_an_older_export_of_the_same_profile_adds_no_second_copy(self):   # #1214
+        """An export from last month uploaded to the same profile added the old version of every entry written here and
+        changed since beside the new one (a schedule line twice: two doses a day, two reminders), as entries were
+        matched by their whole body. They're matched by who made them and when: one here is left as it is, changed or
+        not, and none comes twice; two made by the same person at the same moment (a schedule's two lines) are two."""
+        db = dbm.connect()
+        try:
+            data = export.plan(db, self.pid)["data"]
+            line = data["reminders"][0]
+            data["reminders"] = [line, {**line, "times": ["20:00"], "amounts": [None]}]   # saved together: one moment
+            data["followups"] = [{"text": "Book the MRI (fictional)", "done": False, "due": D(30), "by": "lee", "at": 1764000000}]
+            data["requests"] = [{"to": "Riverside Clinic (fictional)", "rule": "hipaa", "sent": D(-3), "status": "waiting",
+                                 "how": "portal", "format": "any", "extended": False, "name": "", "kinds": "", "note": "",
+                                 "by": "lee", "at": 1764000100}]
+            pid = prof.create_profile(db, "Same profile again (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                n = export.restore(db, pid, data, lambda f: None, [])
+            got = {k: n[k] for k in ("journal", "doses", "reminders", "followups", "requests")}
+            self.assertEqual(got, {"journal": 1, "doses": 1, "reminders": 2, "followups": 1, "requests": 1})
+            # each changed here since: a note reworded, a dose's note, a line's time, a follow-up's words, a request's place
+            changes = {"journal": ("note", "Reworded since (fictional)"), "med_doses": ("note", "Changed since (fictional)"),
+                       "med_reminders": ("times", ["09:00"]), "followups": ("text", "Book the MRI and the X-ray (fictional)"),
+                       "records_requests": ("to", "Lakeside Hospital (fictional)")}
+            with dbm.transaction(db):
+                for table, (field, value) in changes.items():
+                    r = db.execute(f"SELECT id, body FROM {table} WHERE profile_id=? ORDER BY id LIMIT 1", (pid,)).fetchone()
+                    body = json.loads(crypto.dec(r["body"]))
+                    db.execute(f"UPDATE {table} SET body=? WHERE id=?", (crypto.enc(json.dumps({**body, field: value})), r["id"]))
+            with dbm.transaction(db):
+                n = export.restore(db, pid, data, lambda f: None, [])
+            self.assertEqual({k: n[k] for k in got}, {k: 0 for k in got}, "none added again")
+            for table, (field, value) in changes.items():
+                rows = [json.loads(crypto.dec(b))[field] for (b,) in db.execute(f"SELECT body FROM {table} WHERE profile_id=? ORDER BY id", (pid,))]
+                self.assertEqual(rows[0], value, table)
+                self.assertEqual(len(rows), 2 if table == "med_reminders" else 1, table)
+        finally:
+            db.close()
+
     def test_moved_by_upload(self):
         before = shown(self.data())
         pid = self.new_profile("Uploaded (fictional)")
