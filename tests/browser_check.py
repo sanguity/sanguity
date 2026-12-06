@@ -34570,15 +34570,24 @@ def main():
             # and the page doesn't scroll sideways
             # (#1316) since the cards' 24 px padding (#1301) the box is 50 px narrower at a width, so it stops being stacked
             # past 800 px: the 100 px swept start 48 px under the window it would fit at, measured at 800 px (700 if it fits there)
+            # Each width measured once the page has drawn itself again for it: a window resized redraws the tab 120 ms on
+            # (timeline.js), its chart a frame after that, and till then #costChart is as wide as it was drawn for the
+            # window before, 28 px wider at the first step (800 to 772 px), 3 px past the window. A fixed 120 ms wait
+            # raced that redraw (CI's nightly 47647506736: [772, 0, -25, True, 3]): so the chart there now is marked, and
+            # each step waits for a new one drawn, then two frames for the observers' fits (the claims' fold, the figures)
+            def at465(width):
+                frp.evaluate("(s => { if (s) s.sgStale = true; })(document.getElementById('costChart'))")
+                frp.set_viewport_size({"width": width, "height": 900})
+                frp.wait_for_function("(s => !!s && !s.sgStale && s.hasAttribute('viewBox'))(document.getElementById('costChart'))", timeout=10000)
+                frp.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
             frp.evaluate("switchTab('costs', 'claims')")
-            frp.set_viewport_size({"width": 800, "height": 900})
             frp.wait_for_timeout(250)
+            at465(800)
             need465 = frp.evaluate("(w => [w.firstElementChild.sgNeed || 0, innerWidth - w.getBoundingClientRect().width])(document.querySelector('#costTable .tablewrap'))")
             from465 = max(700, round((need465[0] + need465[1]) / 4) * 4 - 48) if need465[0] else 700
             fr465, fold465 = [], set()
             for w in range(from465, from465 + 101, 4):
-                frp.set_viewport_size({"width": w, "height": 900})
-                frp.wait_for_timeout(120)
+                at465(w)
                 got = frp.evaluate("""(w => (t => [Math.round(t.getBoundingClientRect().width - w.clientWidth), Math.round(t.getBoundingClientRect().right - w.closest('.card').getBoundingClientRect().right),
                     t.classList.contains('fold'), document.documentElement.scrollWidth - innerWidth])(w.querySelector('table.claims')))(document.querySelector('#costTable .tablewrap'))""")
                 fold465.add(got[2])
