@@ -143,8 +143,11 @@ class Insurance(unittest.TestCase):
             dump = "\n".join(con.iterdump())
         finally:
             con.close()
-        for word in (MEMBER, GROUP, PLAN, "0137"):
-            self.assertNotIn(word, dump, "encrypted at rest (atrest.FIELDS)")
+        # what's stored as enc:… is ciphertext (random base64): left out, so a short piece of a plain value can't match it by
+        # chance; what's left is plain text, where the whole value (the phone's too, not a 4-digit piece of it) must not be
+        plain = re.sub(r"enc:[A-Za-z0-9+/=:_-]*", "", dump)
+        for word in (MEMBER, GROUP, PLAN, "1-800-555-0137"):
+            self.assertNotIn(word, plain, "encrypted at rest (atrest.FIELDS)")
         log = self.c["robin"].get(f"/api/profiles/{self.pid}/activity?action=insurance").json()
         self.assertIn({"change": "photo", "side": "front"}, [e["detail"] for e in log])
         self.assertLessEqual({"add", "change", "photo"}, {e["detail"]["change"] for e in log})
