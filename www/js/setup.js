@@ -10,7 +10,7 @@ const pw = pwField($("#p"), {min: 12, hint: $("#pn")});
 pwField($("#p2"), {name: "repeated password"});   // its Show named apart from the first's (#498)
 api("setup").then(r => r.json()).then(s => {
   if (!s.needed) location.replace("login.html");
-  else { pw.count(s.password_min); $("#owns").hidden = !s.records; }
+  else { pw.count(s.password_min); $("#owns").hidden = !s.records; if (s.where_code) $("#cn").textContent = s.where_code; }   // (#1428) in this install's words
 }).catch(() => {});
 for (const id of ["c", "u", "p", "p2"]) $("#" + id).addEventListener("input", ev => ev.target.removeAttribute("aria-invalid"));
 $("#f").addEventListener("submit", async ev => {

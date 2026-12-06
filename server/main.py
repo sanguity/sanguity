@@ -551,7 +551,14 @@ def setup_state(db=Depends(get_db)):
     needed = db.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None
     return {"needed": needed, "password_min": config.setting("PASSWORD_MIN_LENGTH"),
             "records": needed and db.execute("SELECT 1 FROM profiles WHERE id NOT IN (SELECT profile_id FROM memberships) LIMIT 1").fetchone() is not None,
-            "session": sign_in_lengths()}
+            "session": sign_in_lengths(), "where_code": general.where_code() if needed else None}
+
+
+def setup_code_typed(code):
+    """(#1428) The setup code as typed, read as the code: letters and digits only, in capitals, in its groups of four
+    (typed without its dashes, or with spaces, it's the same code)."""
+    k = "".join(ch for ch in str(code or "") if ch.isalnum()).upper()
+    return "-".join(k[i:i + 4] for i in range(0, len(k), 4)) if len(k) == 12 else k
 
 
 class SetupRefused(Exception):
@@ -572,10 +579,10 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
     want = dbm.meta_get(db, "setup_code")
     if db.execute("SELECT 1 FROM users LIMIT 1").fetchone() or not want:
         raise HTTPException(409, "Sanguity is already set up. Sign in instead.")
-    if not sec.same(sec.token_hash(body.code.strip().upper()), want):
+    if not sec.same(sec.token_hash(setup_code_typed(body.code)), want):
         sec.throttle.fail(*keys)
         _audit("setup.fail", request)
-        raise HTTPException(403, "That setup code is wrong. The current one is in the app's log (docker compose logs app).")
+        raise HTTPException(403, "That setup code is wrong. " + general.where_code().replace("It's in", "The current one is in", 1))   # (#1428)
     with dbm.transaction(db):
         if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             raise HTTPException(409, "Sanguity is already set up. Sign in instead.")

@@ -69,6 +69,13 @@ def deployment():
     return kind if kind in KINDS else "other"
 
 
+def where_code():
+    """(#1428) Where first-run setup's code is, in the words of the way this server is deployed: its log (the command,
+    or where it's read) and the file in the data folder. Nothing secret: the code itself is never here."""
+    cmd, where = KINDS[deployment()]["logs"]
+    return f"It's in setup-code.txt in the data folder, and in the app's log: {f'{cmd}, {where}' if cmd else where}."
+
+
 def _folder(key, path, what):
     return {"key": key, "path": path, "what": what, "set_by": KINDS[deployment()]["mounts"].get(key)}
 

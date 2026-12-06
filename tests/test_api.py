@@ -166,6 +166,20 @@ class Api(unittest.TestCase):
                             ({**weak, "username": "b e n"}, "username")):
             r = anon.post("/api/setup", json=body, headers=H)
             self.assertEqual((r.status_code, r.json()["field"]), (400, field), r.text)
+        # (#1428) the code typed without its dashes, or with spaces, is the code; a wrong one says where the real one is,
+        # in the words of the way this server is deployed (TrueNAS: its app's Logs, not docker compose)
+        with mock.patch.dict(os.environ, {"SANGUITY_DEPLOYMENT": "truenas"}):
+            st = anon.get("/api/setup").json()
+            self.assertIn("TrueNAS: Apps, Sanguity, then the Logs of its app container", st["where_code"])
+            self.assertIn("setup-code.txt", st["where_code"])
+            r = anon.post("/api/setup", json=bad, headers=H)
+            self.assertIn("TrueNAS: Apps, Sanguity", r.json()["detail"])
+            self.assertNotIn("docker compose", r.json()["detail"])
+        for typed in (CODE.replace("-", "x"), CODE.replace("-", "")[:-1]):   # (not the code: still refused)
+            self.assertEqual(anon.post("/api/setup", json={**weak, "code": typed}, headers=H).status_code, 403, typed)
+        for typed in (CODE.replace("-", ""), CODE.replace("-", " ").lower(), " " + CODE + " "):
+            r = anon.post("/api/setup", json={**weak, "code": typed}, headers=H)
+            self.assertEqual(r.status_code, 400, typed)   # past the code, to the (weak) password
         ben = client()
         r = ben.post("/api/setup", json={**bad, "code": CODE.lower()}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
