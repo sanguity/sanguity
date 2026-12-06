@@ -584,7 +584,9 @@ define("security.triesAddress", "security", "…from one address, at any account
        scope="install", private=False, kind="number", help="At least 10: a household often shares one address.")
 define("security.triesAccount", "security", "…at one account, from anywhere", 30, whole(10, 30, "Wrong tries at one account"),
        scope="install", private=False, kind="number",
-       help="At least 10: fewer would let a stranger hold someone up from signing in more cheaply.")
+       help="At least 10: fewer would let a stranger hold someone up from signing in more cheaply. "
+            "Whatever this is, after 100 wrong tries at one account in an hour, new browsers wait for the hour to pass; "
+            "one that signed in to it before still gets in.")
 
 # Install → Connected sources' switch (#1096; General → Experimental before #1153): connected sources, off by default
 # (a fresh install's), on for an install that had a registered app or a connection when it was upgraded

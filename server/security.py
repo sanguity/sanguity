@@ -5,7 +5,7 @@ out of the database's reach (atrest.load_pepper: stored in it only encrypted wit
 sanguity.db can't be checked against guesses without the key file too. Hashes from before the pepper (plain
 Argon2id) still verify, and are replaced at the person's next sign-in (needs_rehash).
 """
-import array, base64, contextlib, gzip, hashlib, heapq, hmac, os, re, secrets, threading, time
+import array, base64, contextlib, gzip, hashlib, heapq, hmac, math, os, re, secrets, threading, time
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -187,15 +187,21 @@ class Throttle:
 
     After a key's free failures inside WINDOW seconds, each further try waits longer (doubling, capped at
     MAX_WAIT). A password is counted before it's checked (take, then give_back for a right one, #1213), so tries sent
-    together don't all pass before the first is counted. This slows guessing; it never locks an account (a stranger
-    could then lock its owner out), so it doesn't meet NIST SP 800-63B's 100 consecutive failures: one account guessed
-    at from ever-changing addresses still gets about 2,300 wrong passwords checked a day (its user: key's). Long
-    passwords and a second factor carry the rest; an authenticator's codes do stop after 100 (#928). At most
-    MAX_KEYS keys are kept, so a flood of made-up usernames can't exhaust memory. An admin may lower
-    sign-in's free tries, never raise them (SignInThrottle, #1001).
+    together don't all pass before the first is counted. A user: key also has a hard stop (HOURLY): no more than 100
+    failures in any hour, the first included, lifted as the oldest ages out of its hour (ASVS 4.0.3 2.2.1; the
+    owner's call, 2026-12-06). So one account guessed at from ever-changing addresses gets at most 100 wrong passwords
+    checked in any hour (2,400 a day) at sign-in, and as many again by sessions signed in to it (its own user: key,
+    #931, so a stranger at sign-in never holds up the fresh check). It still never locks an account: a browser that
+    has signed in to it before is counted on its own key (login_keys), so while the stop holds against everyone else
+    its person still gets in; with no such browser they wait an hour at most, and no admin is needed. NIST SP
+    800-63B's 100 consecutive failures isn't met for that reason (a stranger could otherwise lock its owner out);
+    long passwords and a second factor carry the rest, and an authenticator's codes do stop after 100 (#928). At
+    most MAX_KEYS keys are kept, so a flood of made-up usernames can't exhaust memory. An admin may lower sign-in's
+    free tries, never raise them or the hourly stop (SignInThrottle, #1001).
     """
     FREE = {"pair": 5, "ip": 20, "user": 30}
-    WINDOW, MAX_WAIT, MAX_KEYS, MAX_TIMES = 15 * 60, 15 * 60, 10000, 64
+    HOURLY = {"user": 100}   # a hard stop: no more failures than this in any hour, whatever the waits allow
+    WINDOW, MAX_WAIT, MAX_KEYS, MAX_TIMES, HOUR = 15 * 60, 15 * 60, 10000, 128, 60 * 60
 
     def __init__(self):
         self._fails, self._lock = {}, threading.Lock()
@@ -204,17 +210,25 @@ class Throttle:
         """The free failures of a key of this kind."""
         return self.FREE.get(kind, 5)
 
+    def _kept(self, kind):
+        """How long a key of this kind keeps its failures: its hour, where it has an hourly stop."""
+        return self.HOUR if kind in self.HOURLY else self.WINDOW
+
     def _key_wait(self, key, now):
-        times = [t for t in self._fails.get(key, ()) if now - t < self.WINDOW]
+        kind = key.split(":", 1)[0]
+        times = [t for t in self._fails.get(key, ()) if now - t < self._kept(kind)]
         if times:
             self._fails[key] = times
         else:
             self._fails.pop(key, None)
-        free = self.free(key.split(":", 1)[0])
-        if len(times) < free:
-            return 0
-        wait = min(self.MAX_WAIT, 2 ** min(len(times) - free, 10) * 30)
-        return max(0, int(times[-1] + wait - now))
+        wait, cap = 0, self.HOURLY.get(kind)
+        if cap and len(times) >= cap:   # until the oldest of the last hour's ages out of it
+            wait = math.ceil(times[-cap] + self.HOUR - now)
+        recent = [t for t in times if now - t < self.WINDOW]
+        free = self.free(kind)
+        if len(recent) >= free:
+            wait = max(wait, int(recent[-1] + min(self.MAX_WAIT, 2 ** min(len(recent) - free, 10) * 30) - now))
+        return max(0, wait)
 
     def wait(self, *keys):
         """Seconds the caller must wait before another try (0 = may try now)."""
@@ -253,7 +267,7 @@ class Throttle:
             times.append(now)
             del times[:-self.MAX_TIMES]
         if len(self._fails) > self.MAX_KEYS:
-            for k in [k for k, t in self._fails.items() if now - t[-1] >= self.WINDOW]:
+            for k in [k for k, t in self._fails.items() if now - t[-1] >= self._kept(k.split(":", 1)[0])]:
                 del self._fails[k]
             if len(self._fails) > self.MAX_KEYS:
                 # still full: forget a tenth in one go (so this runs once per that many new keys), keys that
