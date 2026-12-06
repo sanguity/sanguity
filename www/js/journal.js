@@ -569,9 +569,11 @@ function journalGroups(back, said, quiet) {   // quiet: said in a toast, so only
         el("button", {class: "btn", type: "button", text: "Delete", "aria-label": `Delete ${g.name}`, onclick: async () => {
           // at once, with an Undo that puts it back next to its old neighbours among the groups there are then (#363,
           // #367; it asked first before): the entries logged with it stay as they are either way
-          const said = `Deleted “${g.name}”. The entries logged with it stay.`, order = groups.map(x => x.name);
-          if (!await jStoreGroups(groups.filter((_, k) => k !== i), msg, groups, text => journalGroups(back, text))) return;
-          journalGroups(back, said, true);
+          const said = `Deleted “${g.name}”. The entries logged with it stay.`, order = groups.map(x => x.name), at = drawerNow();
+          // answered: the groups drawn again only if the drawer still shows them (drawer.js drawerSaved); else the
+          // refusal is said in a toast (the toast below says the Delete)
+          if (!await jStoreGroups(groups.filter((_, k) => k !== i), msg, groups, text => { if (drawerSaved(msg, at)) journalGroups(back, text); else toast(text); })) return;
+          if (drawerSaved(msg, at)) journalGroups(back, said, true);
           toast(said, {action: "Undo", onAction: () => jPutBack(g, order, back)});
         }})) : null))) : el("p", {class: "empty", text: w ? "No groups yet." : "No one has made a symptom group for this profile."}),
     el("div", {class: "btns"}, w ? el("button", {class: "btn primary", type: "button", text: "New group", onclick: () => journalGroupEdit(-1, () => journalGroups(back))}) : null,

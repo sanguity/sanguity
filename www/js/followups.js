@@ -120,8 +120,9 @@ function openFollowup(id) {
       ["Added by", f.by || ""]], "facts")),
     el("div", {class: "btns"}, e ? goBtn("Open the record", () => openEvent(e)) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: f.done ? "Mark not done" : "Mark done", onclick: async () => {
+        const at = drawerNow();
         const j = await ownSend("PUT", `followups/${f.id}`, {...f, done: !f.done});   // (#1194) no show: everyone's choice kept
-        if (j) { openFollowup(f.id); announce(f.done ? "Marked not done." : "Marked done."); }
+        if (j) { if (drawerSaved(null, at)) openFollowup(f.id); announce(f.done ? "Marked not done." : "Marked done."); }   // (drawn again only if the drawer still shows it: drawer.js drawerSaved)
       }}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Edit", onclick: () => fuForm(f)}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Remove", onclick: () => fuRemove(f)}) : null),

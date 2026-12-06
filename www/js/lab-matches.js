@@ -220,17 +220,19 @@ async function lmSameAs(s) {
   const n = SERIES.filter(x => x.name === s.name).reduce((k, x) => k + x.pts.length, 0);
   const got = await lmPick({title: `Same test as…`, name: s.name, tests, results: n, shown: nice});
   if (!got) return;
-  const show = (j, target) => {
+  const show = (j, target, draw = true) => {   // draw: the drawer drawn again (false: it shows something else now)
     const was = state.sel.has(s.name);
     storeRecords(j.records);
     if (was && target) state.sel.add(target);
     const t = target && SERIES.find(x => x.name === target);
+    if (!draw) return;
     if (t) openLab(t); else labAgain();
   };
   try {
     const from = nice(s.name), to = got.target == null ? null : nice(got.target);   // (as asked, #1335)
+    const at = drawerNow();
     const r = await lmCall(`profiles/${PROFILE.id}/labmaps?records=1`, "POST", {name: s.name, target: got.target, move: got.move});
-    show(r, got.move ? got.target : null);
+    show(r, got.move ? got.target : null, drawerSaved(null, at));   // (drawn again only if the drawer still shows the lab: drawer.js drawerSaved)
     toast(lmSaid(from, got.target, r.results, got.move, () => to), {action: "Undo", onAction: async () => {
       try { show(await lmCall(`profiles/${PROFILE.id}/labmaps/undo/${r.change}?records=1`, "POST"), null); announce("Undone: back as it was."); }
       catch (e) { toast(e.message); }
