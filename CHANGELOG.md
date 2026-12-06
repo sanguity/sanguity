@@ -114,6 +114,15 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   even one holding only typed-in records. An older Sanguity started on a database a newer one has migrated stops,
   writing nothing, and says: "This database was written by a newer Sanguity: update, or restore the backup made
   before updating."; restoring a backup holding such a database is refused in the same words (#1215).
+- Imports: a number no browser can read (NaN, Infinity, or one too large for any number, written out or in digits)
+  no longer gets into a profile's records and stops pages from loading: FHIR, Apple Health, Epic MyChart and claims
+  files leave it out (with a warning where they give one), and any other upload holding one is refused in words. A
+  C-CDA health summary, or a file in a CareSpace export, larger than 25 MB is refused (200 MB before). Dates typed
+  for a records request, a follow-up, a schedule line, a plan year or a bill must be from 1900 to 2200, refused in
+  words where a year like 9999 was kept and answered with an error; one already stored loads again, and calendar
+  feeds leave out what falls past the calendar's end. An older export of a profile loaded into it again no longer
+  adds second copies of entries changed since (#1214, #1217, #1218).
+- An Epic MyChart provider comment shows in the lab drawer as what the provider wrote, not as raw data (#1227).
 - Records page: a reload, Back to another page, closing the tab or Log out with words typed in the drawer asks first
   instead of dropping them; nothing is asked while a save is on its way or after it. (#1407)
 - Picking another profile with words typed in a records drawer asks first, in the app's own dialog; Keep editing keeps the
