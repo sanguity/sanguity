@@ -35,15 +35,20 @@ def _enc(obj):
     return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
 
 
-def _day(v, what):
+def _day(v, what, typed=True):
+    """v as a date, or None for none; FollowUpError when it isn't one, or (typed) isn't one a date may be typed as. A
+    record's own day (typed False) is only its label."""
     if v in (None, ""):
         return None
     if not isinstance(v, str) or not _DAY.match(v):
         raise FollowUpError(f"Give the {what} as YYYY-MM-DD.")
     try:
-        return date.fromisoformat(v)
+        d = date.fromisoformat(v)
     except ValueError:
         raise FollowUpError(f"The {what} doesn't exist.") from None
+    if typed and not calendar.within(d):   # (#1217) one in 9999 had no next day in the feed: every feed answered 500
+        raise FollowUpError(f"The {what} must be {calendar.WITHIN}.")
+    return d
 
 
 def check(f, today, was=None):
@@ -66,7 +71,7 @@ def check(f, today, was=None):
         a = {"title": " ".join((about.get("title") or "").split())[:TITLE_MAX]}
         if isinstance(about.get("id"), int) and not isinstance(about.get("id"), bool):
             a["id"] = about["id"]
-        if (t := _day(str(about.get("t") or "")[:10] or None, "record's date")):
+        if (t := _day(str(about.get("t") or "")[:10] or None, "record's date", typed=False)):
             a["t"] = t.isoformat()
         body["about"] = a
     n = f.get("in_n")
@@ -74,13 +79,16 @@ def check(f, today, was=None):
         if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= N_MAX or f.get("in_unit") not in calendar.UNITS:
             raise FollowUpError(f"Say how long from the visit as 1 to {N_MAX} days, weeks or months.")
         start = _day(f.get("from"), "date it counts from") or (date.fromisoformat(body["about"]["t"]) if body.get("about", {}).get("t") else today)
+        due = calendar.capped(calendar.add, start, n, f["in_unit"])
+        if not calendar.within(start) or not calendar.within(due):   # (#1217) a record's day in 9999 and 600 months on
+            raise FollowUpError(f"The date it counts from, and the date it gives, must be {calendar.WITHIN}.")
         unit = f["in_unit"] if n != 1 else f["in_unit"][:-1]
-        body.update(due=calendar.add(start, n, f["in_unit"]).isoformat(), said=f"in {n} {unit}", **{"from": start.isoformat()})
+        body.update(due=due.isoformat(), said=f"in {n} {unit}", **{"from": start.isoformat()})
     elif (due := _day(f.get("due"), "date")):
         body["due"] = due.isoformat()
         # its "in N" wording, while the date is still the one it gave: the one before (a change), or given (an Undo, an export)
         said = was if was and was.get("due") == body["due"] and was.get("said") else f
-        if isinstance(said.get("said"), str) and _SAID.fullmatch(said["said"]) and _day(said.get("from"), "date it counts from"):
+        if isinstance(said.get("said"), str) and _SAID.fullmatch(said["said"]) and _day(said.get("from"), "date it counts from", typed=False):
             body.update(said=said["said"], **{"from": said["from"]})
     if body["done"]:
         body["done_at"] = (was or {}).get("done_at") if (was or {}).get("done") else dbm.now()

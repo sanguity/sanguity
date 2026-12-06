@@ -34,7 +34,7 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 import json, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
-from . import crypto, medications
+from . import calendar, crypto, medications
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
@@ -58,9 +58,12 @@ def _date(v, what):
     if not isinstance(v, str) or not _DAY.match(v):
         raise ReminderError(f"Give the {what} date as YYYY-MM-DD.")
     try:
-        return date.fromisoformat(v)
+        d = date.fromisoformat(v)
     except ValueError:
         raise ReminderError(f"The {what} date doesn't exist.") from None
+    if not calendar.within(d):   # (#1217) one from 0001-01-01 or until 9999-12-31: every feed answered 500
+        raise ReminderError(f"The {what} date must be {calendar.WITHIN}.")
+    return d
 
 
 def current(db, pid):
@@ -340,7 +343,8 @@ def recurrence(r, at, last_day, zone, first=None):
     is before its first day). at: "HH:MM"; last_day: date or None; zone: ZoneInfo, or None for floating times; first:
     a date it starts on instead of its from, when later (a time the medication was taken again, #1161)."""
     days = r.get("days") or list(DAYS)
-    d0 = first_day(max(date.fromisoformat(r["from"]), first or date.min), days)
+    # (#1217) a line kept from a year like 0001, before such dates were refused: from the first day one may be typed
+    d0 = first_day(max(date.fromisoformat(r["from"]), first or date.min, calendar.FIRST_DAY), days)
     if last_day and last_day < d0:
         return None
     h, m = (int(x) for x in at.split(":"))
@@ -375,11 +379,13 @@ def feed_events(db, pid, full, today):
             continue
         last, _ = ends(r, m)
         last_day = date.fromisoformat(last) if last else None
+        if last_day and last_day > calendar.LAST_DAY:   # (#1217) kept until 9999-12-31 before such dates were refused:
+            last_day = None                             # no end (its UNTIL in UTC was past the calendar's last day)
         if last_day and last_day < today:
             continue   # over: nothing to remind of
         zone = _zone(r["tz"])
         if zone is not None:
-            y0 = date.fromisoformat(r["from"]).year
+            y0 = max(date.fromisoformat(r["from"]), calendar.FIRST_DAY).year   # as recurrence starts it
             y1 = max(today.year + 2, last_day.year if last_day else 0)
             a, b = zones.get(r["tz"], (y0, y1))
             zones[r["tz"]] = (min(a, y0), max(b, y1))

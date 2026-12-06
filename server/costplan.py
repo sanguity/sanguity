@@ -28,7 +28,7 @@ years; oop.annotate serves them as data["oop"]["years"] and the plan years thems
 import json, math
 from datetime import date, timedelta
 
-from . import crypto, db as dbm
+from . import calendar, crypto, db as dbm
 
 PLAN_FIELDS = ("start", "deductible", "oop", "familyDeductible", "familyOop")
 MAX_AMOUNT = 10_000_000
@@ -100,9 +100,12 @@ def day(v, what):
     try:
         if len(s) != 10:
             raise ValueError(s)
-        return date.fromisoformat(s)
+        d = date.fromisoformat(s)
     except ValueError:
         raise PlanError(f"The {what} isn't a date (YYYY-MM-DD).") from None
+    if not calendar.within(d):   # (#1217) a plan year from 9999-06-01 ended past the calendar's last day: 500
+        raise PlanError(f"The {what} must be {calendar.WITHIN}.")
+    return d
 
 
 def amount(v, what, optional=False, negative=False):
@@ -118,7 +121,10 @@ def amount(v, what, optional=False, negative=False):
 
 
 def end_of(start):
-    """The last day of the plan year starting on start: the day before the same date a year on (Feb 29 -> Feb 28)."""
+    """The last day of the plan year starting on start: the day before the same date a year on (Feb 29 -> Feb 28); the
+    calendar's last day for one starting in 9999 (kept before such starts were refused, #1214)."""
+    if start.year >= date.max.year:
+        return date.max
     try:
         nxt = start.replace(year=start.year + 1)
     except ValueError:

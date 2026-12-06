@@ -52,9 +52,12 @@ def _day(v, what):
     if not isinstance(v, str) or not _DAY.match(v):
         raise RequestError(f"Give the {what} as YYYY-MM-DD.")
     try:
-        return date.fromisoformat(v)
+        d = date.fromisoformat(v)
     except ValueError:
         raise RequestError(f"The {what} doesn't exist.") from None
+    if not calendar.within(d):   # (#1214, #1217) its response date was past the calendar's end: the records answered 500
+        raise RequestError(f"The {what} must be {calendar.WITHIN}.")
+    return d
 
 
 def _text(v, limit, what):
@@ -122,15 +125,16 @@ def check(f, today):
 
 
 def due(b):
-    """(the first response date, the date with its extension or None where the rule has none) of a body, as dates."""
-    sent = date.fromisoformat(b["sent"])
+    """(the first response date, the date with its extension or None where the rule has none) of a body, as dates; the
+    calendar's last day for one that would be past it (a request sent in late 9999, kept before such days were
+    refused, #1214: the profile's records answered 500)."""
+    sent, add = date.fromisoformat(b["sent"]), calendar.capped
     if b["rule"] == "hipaa":
-        first = sent + timedelta(days=30)
-        return first, first + timedelta(days=30)
+        return add(lambda: sent + timedelta(days=30)), add(lambda: sent + timedelta(days=60))
     if b["rule"] == "gdpr":   # one month, and two more: counted from the request, so a 31st is each month's last day
-        return calendar.add_months(sent, 1), calendar.add_months(sent, 3)
-    first = sent + timedelta(days=b["days"])
-    return first, first + timedelta(days=b["ext_days"]) if b.get("ext_days") else None
+        return add(calendar.add_months, sent, 1), add(calendar.add_months, sent, 3)
+    first = add(lambda: sent + timedelta(days=b["days"]))
+    return first, add(lambda: sent + timedelta(days=b["days"] + b["ext_days"])) if b.get("ext_days") else None
 
 
 def rule_words(b):

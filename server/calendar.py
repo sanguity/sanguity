@@ -52,6 +52,11 @@ RHYTHM_SPREAD = 0.25        # each recent gap within 25% of their median
 OVERDUE_KEEP = 0.5          # an expected draw stays listed until half a gap past due, then the rhythm is taken as over
 AHEAD_DAYS = 400            # appointments further ahead than this are left out
 APPOINTMENT_MINUTES = 60    # an appointment with a time and no end
+# (#1214, #1217) the days a date typed for a follow-up, a records request, a schedule line or a plan year may be, as
+# hand entry and the tax year have them: a year like 0001 or 9999 was kept, and what's worked out from it (a response
+# date, a plan year's end, a feed's next day) went past the calendar's last day, so the profile's records answered 500
+FIRST_DAY, LAST_DAY = date(1900, 1, 1), date(2200, 12, 31)
+WITHIN = "from 1900 to 2200"
 FETCH_NOTE_SECONDS = 60     # last_fetched is written at most this often
 
 
@@ -227,8 +232,22 @@ def add_months(d, n):
     and one month: Feb 28, or 29 in a leap year). Of the date as given, so in whichever time zone it was the day in."""
     y, m = divmod(d.month - 1 + n, 12)
     y, m = d.year + y, m + 1
-    last = (date(y + m // 12, m % 12 + 1, 1) - timedelta(days=1)).day
+    last = 31 if m == 12 else (date(y, m + 1, 1) - timedelta(days=1)).day   # (December 9999: no next month's first)
     return date(y, m, min(d.day, last))
+
+
+def within(d):
+    """Whether d (a date) is one a date may be typed as (FIRST_DAY to LAST_DAY)."""
+    return FIRST_DAY <= d <= LAST_DAY
+
+
+def capped(fn, *args):
+    """fn(*args), a date worked out from another, or the calendar's last day (date.max) where it would be past it: a
+    row kept before dates were held to FIRST_DAY..LAST_DAY still reads."""
+    try:
+        return fn(*args)
+    except (OverflowError, ValueError):   # timedelta past date.max; date() of the year 10000
+        return date.max
 
 
 UNITS = ("days", "weeks", "months")
@@ -506,10 +525,15 @@ def build(db, feed, base_url, now=None):
     # only in the feed of the person who chose them (#1194, words_for)
     from . import followups, rec_requests
     whose = feed["user_id"] if "user_id" in feed.keys() else None   # (a feed of no one's: no one's words, feed_events)
+    # (#1217) one on the calendar's last day, kept before such dates were refused, has no next day to end on: left out
     for e in followups.feed_events(db, pid, whose):
+        if e["day"] >= date.max:
+            continue
         desc = ("You noted this follow-up in Sanguity." if e["words"] else "A follow-up you noted. Details are in Sanguity.") + f"\nOpen Sanguity: {link}"
         event(e["ident"], e["summary"], desc, e["day"], e["day"] + timedelta(days=1), True)
     for e in rec_requests.feed_events(db, pid, whose):
+        if e["day"] >= date.max:
+            continue
         desc = "The response date of the rule you picked for a records request. Details are in Sanguity." + f"\nOpen Sanguity: {link}"
         event(e["ident"], e["summary"], desc, e["day"], e["day"] + timedelta(days=1), True)
 
