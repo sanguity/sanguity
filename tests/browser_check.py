@@ -6219,9 +6219,9 @@ def main():
                 p1121.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
                 got1121["asked"] = p1121.evaluate("""(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent,
                 [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent), document.activeElement.textContent])(document.querySelector('dialog.sg-ask[open]'))""")
-                p1121.keyboard.press("Shift+Tab")
-                p1121.keyboard.press("Enter")   # Later
+                p1121.keyboard.press("Enter")   # focus starts on Later (#1366)
                 p1121.wait_for_selector("dialog.sg-ask", state="detached", timeout=5000)
+                got1121["stops"] = list(stops1121)
                 p1121.wait_for_selector("#rsRestart", timeout=10000)
                 got1121["saved"] = [config1000.setting("UPLOAD_MAX_FILE_MB"), p1121.evaluate("document.activeElement.id"),
                                     p1121.evaluate("document.getElementById('gen-uploads').hasAttribute('data-dirty')"),
@@ -6266,11 +6266,11 @@ def main():
                   and got1121["refused"][0].startswith("Not saved: One file must be a whole number from 1 to 4,096") and got1121["refused"][1] == "99999"
                   and got1121["dirty"] == "1" and got1121["saved"][0] == 4096 and got1121["saved"][2] is False
                   and "In force now: 4,096 MB; 2,048 MB after a restart." in got1121["saved"][5], [got1121, errs1121])
-            check("…saving asks \"Saved. One file applies after a restart. Restart now?\" in the server's words (Restart now, Later), and "
-                  "after Later focus is back on its field", "stopped" not in got1121
+            check("…saving asks \"Saved. One file applies after a restart. Restart now?\" in the server's words (Restart now, Later), "
+                  "focus starts on Later, so Enter doesn't stop the server (#1366), and after Later focus is back on its field", "stopped" not in got1121
                   and got1121["asked"][0] == "Saved. One file applies after a restart. Restart now?"
                   and ("starts again only" in got1121["asked"][1] or "nothing is known to start it again" in got1121["asked"][1])
-                  and got1121["asked"][2:] == [["Later", "Restart now"], "Restart now"] and got1121["saved"][1] == "rs-upload-max-file-mb", got1121)
+                  and got1121["asked"][2:] == [["Later", "Restart now"], "Later"] and got1121["stops"] == [] and got1121["saved"][1] == "rs-upload-max-file-mb", got1121)
             check("…then one bar over Install says what waits (a link to it) with Restart now, on every Install group but not on You's; "
                   "Restart now asks, restarts, and once the server answers the bar's gone, the new value in force, focus on the group's title",
                   "stopped" not in got1121 and got1121["saved"][3].startswith("1 change waits for a restart: One file.")
