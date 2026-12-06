@@ -1171,6 +1171,9 @@ class Backups(unittest.TestCase):
                 tar.addfile(info, io.BytesIO(data))
         folder = os.path.join(TMP, "wrong-key-1215")
         os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.addCleanup(shutil.rmtree, out, True)
+        self.addCleanup(lambda: os.path.exists(bare) and os.remove(bare))
         shutil.copy(os.path.join(DATA, "sanguity.db"), os.path.join(folder, "sanguity.db"))
         os.makedirs(os.path.join(folder, "profiles", "1"))
         with open(os.path.join(folder, "profiles", "1", "kept"), "wb") as f:
@@ -1192,13 +1195,11 @@ class Backups(unittest.TestCase):
                 backup.restore(bare)
         self.assertIn("can't be read with this install's encryption key", str(e.exception))
         self.assertEqual(tree(), before, "a refused restore changed the data folder")
-        shutil.rmtree(folder)
-        os.remove(bare)
-        shutil.rmtree(out)
 
     def test_13e_an_older_app_stops_on_a_newer_database(self):   # #1215.6
         folder = os.path.join(TMP, "newer-1215")
         os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
         path = os.path.join(folder, "sanguity.db")
         con = sqlite3.connect(path, isolation_level=None)
         for v, sql in enumerate(dbm.SCHEMA, start=1):
@@ -1207,12 +1208,49 @@ class Backups(unittest.TestCase):
         con.close()
         before = read(path)
         with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=path):
-            with self.assertRaises(RuntimeError) as e:
+            with self.assertRaises(SystemExit) as e:
                 dbm.init()
         self.assertEqual(str(e.exception), "This database was written by a newer Sanguity: update, or restore the backup made before updating.")
         self.assertEqual(read(path), before, "the older app wrote to a newer database")
-        self.assertEqual(sorted(os.listdir(folder)), ["profiles", "sanguity.db"] if os.path.isdir(os.path.join(folder, "profiles")) else ["sanguity.db"])
-        shutil.rmtree(folder)
+        self.assertEqual(sorted(os.listdir(folder)), ["profiles", "sanguity.db"])
+
+    def test_13f_a_restore_of_a_database_newer_than_its_manifest_says_refuses(self):   # #1215.6
+        """A backup whose database a newer Sanguity migrated, its manifest saying an older schema: the restore refuses
+        with the words (a BackupError, so the app running it isn't stopped), replacing nothing."""
+        out = os.path.join(TMP, "newer-made-1215")
+        self.addCleanup(shutil.rmtree, out, True)
+        src = backup.create(out)
+        with tarfile.open(src, "r:gz") as tar:
+            items = {m.name: tar.extractfile(m).read() for m in tar.getmembers()}
+        dbp = os.path.join(TMP, "newer-1215.db")
+        with open(dbp, "wb") as f:
+            f.write(items["sanguity.db"])
+        con = sqlite3.connect(dbp, isolation_level=None)
+        con.execute(f"PRAGMA user_version={len(dbm.SCHEMA) + 1}")
+        con.close()
+        newer = read(dbp)
+        os.remove(dbp)
+        manifest = json.loads(items["manifest.json"])
+        manifest["files"] = {"sanguity.db": hashlib.sha256(newer).hexdigest()}
+        manifest["counts"] = None
+        bare = os.path.join(TMP, "newer-bare-1215.tar.gz")
+        self.addCleanup(lambda: os.path.exists(bare) and os.remove(bare))
+        with tarfile.open(bare, "w:gz") as tar:
+            for name, data in (("sanguity.db", newer), ("manifest.json", json.dumps(manifest).encode())):
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        folder = os.path.join(TMP, "newer-restore-1215")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        shutil.copy(os.path.join(DATA, "sanguity.db"), os.path.join(folder, "sanguity.db"))
+        before = {n: read(os.path.join(folder, n)) for n in os.listdir(folder)}
+        with mock.patch.object(backup, "_app_is_running", return_value=False), \
+                mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+            with self.assertRaises(backup.BackupError) as e:
+                backup.restore(bare)
+        self.assertEqual(str(e.exception), "This database was written by a newer Sanguity: update, or restore the backup made before updating.")
+        self.assertEqual({n: read(os.path.join(folder, n)) for n in os.listdir(folder)}, before)
 
     def test_13_a_restore_keeps_todays_access(self):
         """The owner's decision: a restore brings back records only. Access ended after the backup stays ended (a link
