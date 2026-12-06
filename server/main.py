@@ -289,6 +289,14 @@ async def passkey_error(request: Request, exc: passkeys.PasskeyError):
     return JSONResponse({"detail": str(exc)}, status_code=exc.status)
 
 
+def _still_signed_in(e):
+    """A passkey refused for a signed-in session (the fresh check, adding one): 403, never 401, which the pages read
+    as signed out and leave for the sign-in page, its explanation unseen and the session still good (#1224)."""
+    if e.status == 401:
+        e.status = 403
+    return e
+
+
 @app.exception_handler(sec.Busy)
 async def busy(request: Request, exc: sec.Busy):
     return JSONResponse({"detail": "The server is busy checking other sign-ins. Try again in a moment."},
@@ -1106,9 +1114,9 @@ def reauth_passkey(body: PasskeyFinish, request: Request, s=Depends(user), db=De
         if e.counted:
             sec.throttle.fail(*keys)
         _audit("reauth.fail", request, s, action="fresh check", step="passkey", reason=str(e)[:200])
-        raise
+        raise _still_signed_in(e)
     if uid != s["id"]:   # the state was issued for this account's passkeys, so this can't happen
-        raise HTTPException(401, passkeys.STALE)
+        raise HTTPException(403, passkeys.STALE)
     return _verified(db, s, stepped=True)
 
 
@@ -1296,7 +1304,10 @@ def passkey_add_options(body: PasskeyAdd, request: Request, s=Depends(settled), 
 
 @app.post("/api/me/passkeys")
 def passkey_add(body: PasskeyRegister, request: Request, s=Depends(settled), db=Depends(get_db)):
-    pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
+    try:
+        pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
+    except passkeys.PasskeyError as e:
+        raise _still_signed_in(e)
     name = db.execute("SELECT name FROM passkeys WHERE id=?", (pk,)).fetchone()[0]
     activity.log(db, "passkey.add", s, detail={"name": name}, ip=_client_ip(request))
     return {"id": pk, "name": name}

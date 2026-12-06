@@ -37438,6 +37438,30 @@ def main():
                   code532 == {False: ["Confirm it's you. This needs your password or a passkey", "Password", "Your password", True],
                               True: ["Confirm it's you. This needs your password, a code from your authenticator app or a passkey", "Password or code",
                                      "Your password, or a code from your authenticator app", True]}, code532)
+            # #1224: a passkey the server refuses at the check that it's you (its count behind the one kept: a copied key)
+            # says why in the box, and the page stays signed in (any 401 took Settings to the sign-in page, the reason unseen)
+            pdb1224, had1224 = pk_db.connect(), len(problems)
+            pdb1224.execute("UPDATE passkeys SET sign_count=1000000 WHERE user_id=? AND rp_id='localhost'", (uid502,))
+            pk.goto(local + "/settings.html#accounts")
+            pk.wait_for_selector("#userList tbody tr", timeout=10000)
+            pk.evaluate("() => { confirmIdentity().catch(() => {}); }")
+            pk.wait_for_selector("#reauth .pw input", timeout=10000)
+            pk.locator("#reauth").get_by_role("button", name="Use a passkey").click()
+            try:
+                pk.wait_for_function("document.querySelector('#reauth .msg')?.textContent", timeout=15000)
+            except Exception:   # (gone to the sign-in page: the point)
+                pk.wait_for_load_state()
+            said1224 = pk.evaluate("[location.pathname.split('/').pop(), document.querySelector('#reauth .msg')?.textContent || '',"
+                                   " document.getElementById('reauth')?.hidden]")
+            if said1224[0] == "settings.html":
+                pk.click("#reauth button:text-is('Cancel')")
+            pdb1224.execute("UPDATE passkeys SET sign_count=0 WHERE user_id=? AND rp_id='localhost'", (uid502,))
+            pdb1224.close()
+            problems[had1224:] = [x for x in problems[had1224:] if not re.search(r"HTTP (401|403): .*/api/me/reauth/passkey$|status of (401|403)", x)]   # (the point)
+            check("…(#1224) a passkey refused at the check that it's you says why there, and Settings stays open, signed in (it went to the "
+                  "sign-in page, the reason never shown)", said1224[0] == "settings.html" and "didn't check out" in said1224[1] and said1224[2] is False, said1224)
+            pk.goto(local + "/settings.html#security")   # (back to the passkeys, as the checks below read them)
+            pk.wait_for_selector("#pkList tbody tr", timeout=10000)
             pk.set_viewport_size({"width": 1400, "height": 900})
             acct_field.update(pk.evaluate(FIELD_LOOK_JS, "#pkBody input[type=password]"))
             pk.set_viewport_size({"width": 375, "height": 800})

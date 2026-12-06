@@ -923,13 +923,16 @@ class Api(unittest.TestCase):
         self.add_passkey(ada, "ada keeps a long passphrase", key)
         stale()
         o = ada.post("/api/me/reauth/passkey/options", headers=O).json()
-        self.assertEqual(ada.post("/api/me/reauth/passkey", json={"state": o["state"], "credential": SoftKey().get(o["options"])},
-                                  headers=O).status_code, 401)   # a passkey Sanguity doesn't know
+        r = ada.post("/api/me/reauth/passkey", json={"state": o["state"], "credential": SoftKey().get(o["options"])}, headers=O)
+        from server import passkeys
+        # a passkey Sanguity doesn't know: refused with why, 403 and not 401, which the pages take for signed out (#1224)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, passkeys.STALE), r.text)
+        self.assertEqual(ada.get("/api/me").status_code, 200)   # still signed in
         # it must verify the person (#930): the options ask for it, and a bare tap (user verification clear) isn't taken
         o = ada.post("/api/me/reauth/passkey/options", headers=O).json()
         self.assertEqual(o["options"]["userVerification"], "required")
         r = ada.post("/api/me/reauth/passkey", json={"state": o["state"], "credential": key.get(o["options"], verified=False)}, headers=O)
-        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(r.status_code, 403, r.text)
         self.assertIn("check it's you", r.json()["detail"])
         self.assertEqual(ada.post("/api/users", json={"username": "new-admin-930", "is_admin": True}, headers=H).json()["detail"], "reauth_required")
         # nor with a sign-in's challenge, which after the password asks for it only where the passkey can
@@ -937,7 +940,7 @@ class Api(unittest.TestCase):
         o = client().post("/api/login/passkey/options", json={"ticket": t}, headers=O).json()
         self.assertEqual(o["options"]["userVerification"], "preferred")
         r = ada.post("/api/me/reauth/passkey", json={"state": o["state"], "credential": key.get(o["options"], verified=False)}, headers=O)
-        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(r.status_code, 403, r.text)
         self.assertEqual(ada.post("/api/users", json={"username": "new-admin-930", "is_admin": True}, headers=H).json()["detail"], "reauth_required")
         o = ada.post("/api/me/reauth/passkey/options", headers=O).json()
         r = ada.post("/api/me/reauth/passkey", json={"state": o["state"], "credential": key.get(o["options"])}, headers=O)
@@ -947,7 +950,7 @@ class Api(unittest.TestCase):
         stale()
         o = ada.post("/api/me/reauth/passkey/options", headers=O).json()
         self.assertEqual(ada.post("/api/me/reauth/passkey", json={"state": o["state"], "credential": ivo_key.get(o["options"])},
-                                  headers=O).status_code, 401)
+                                  headers=O).status_code, 403)
         self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"disable_2fa": True}, headers=H).json()["detail"], "reauth_required")
         # a session from before the fresh check existed asks too; a new sign-in doesn't
         db.execute("UPDATE sessions SET verified_at=NULL WHERE user_id=?", (ada_id,))
@@ -2224,7 +2227,9 @@ class Api(unittest.TestCase):
         # a state is single-use, and only for the account it was made for
         o = pia.post("/api/me/passkeys/options", json={"password": "pia keeps a long passphrase"}, headers=O).json()
         quinn = self.login("quinn", "quinn keeps a long passphrase")
-        self.assertEqual(quinn.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"])}, headers=O).status_code, 401)
+        r = quinn.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"])}, headers=O)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "That took too long. Try again."), r.text)   # (#1224: not 401, signed out)
+        self.assertEqual(quinn.get("/api/me").status_code, 200)
 
         # after the password: the passkey is the second step; the password alone gives no session
         c = client()
