@@ -17657,6 +17657,22 @@ def main():
             r2["add follow-up discarded"] = [js("() => [location.hash, state.tab, drawer.classList.contains('open')]"), js("document.getElementById('dtitle').textContent")]
             js("closeDrawer({force: true})")   # (an empty Add form: nothing typed to ask about)
             settle(300)
+            # (Gemini review G9) Add → Log a dose over typed words: asked once, and Discard goes on to Today's doses (it stayed
+            # on the Timeline, the drawer closed)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            js("location.hash = '#log-dose'")
+            settle(600)
+            g9 = [js(ASK771) == QUESTION771]
+            if js(ASK771):
+                answer771(False)
+            settle(400)
+            g9 += [js("() => [location.hash, state.tab, drawer.classList.contains('open'), !!document.activeElement.closest('#medToday')]")]
+            check("Add → Log a dose with words typed in the drawer asks, and Discard shows Today's doses on Medications, focus in them (Gemini review G9)",
+                  g9 == [True, ["#medications", "medications", False, True]], g9)
+            open_tab("timeline")
+            settle(300)
             js("journalNew()")
             settle(300)
             page.keyboard.type(WORDS1354)
