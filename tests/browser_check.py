@@ -35223,7 +35223,9 @@ def main():
             page.fill("#userName", "alex")
             page.click("#userNew button[type=submit]")
             page.wait_for_function("document.querySelector('#userTemp code')", timeout=10000)
-            check("admin creates an account with a one-time password", len(js("document.querySelector('#userTemp code').textContent")) >= 20)
+            temp1430 = js("document.querySelector('#userTemp code').textContent")
+            check("admin creates an account with a one-time password, easy to read aloud: four groups of four lowercase letters and digits (#1430)",
+                  re.fullmatch(r"[a-hjkmnp-z2-9]{4}(-[a-hjkmnp-z2-9]{4}){3}", temp1430) is not None, temp1430)
             # #499: shown where it's seen, focus on its Copy (it was in #userMsg, under the list); here, the server's
             # second account, under the note asking for a second factor, as the rest of Accounts waits for one
             temp499 = js("""(() => { const t = document.getElementById('userTemp'), r = t.getBoundingClientRect();
@@ -38090,7 +38092,7 @@ def main():
                   and again1103[3] == "sources.html?profile=1&guide=records#waiting", again1103)
             # (#1432, the first-run app test) a medication left out (no start date) is named in the review, its note open
             # beside the counts, not in a collapsed "1 note from the import"
-            left1432 = fp.evaluate(f"(d => d && [d.open, d.textContent])({last}.querySelector('details'))")
+            left1432 = fp.evaluate(f"(d => d && [d.open, d.textContent])([...{last}.querySelectorAll('details')].find(d => / from the import$/.test(d.querySelector('summary')?.textContent || '')))")
             check("…its review names the medication left out, with what to do, its note open (#1432)",
                   bool(left1432) and left1432[0] is True and "left out Acetaminophen 500 MG Oral Tablet" in left1432[1]
                   and "Add it under Medications" in left1432[1], left1432)
