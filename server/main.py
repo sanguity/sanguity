@@ -1209,7 +1209,14 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
         sec.throttle.fail(*keys)
         raise HTTPException(400, "That code doesn't match. Scan the QR code again, and check the time on your phone.")
     with dbm.transaction(db):
-        db.execute("UPDATE users SET totp_secret=?, totp_pending=NULL, totp_last_step=?, totp_fails=0 WHERE id=?", (crypto.enc(pending_key(s)[0]), step, s["id"]))
+        # only over the pending secret this request checked: Confirm pressed twice used to copy the emptied pending
+        # secret over the new one, leaving two-factor sign-in off after the page said on (batch 2 review)
+        if not db.execute("UPDATE users SET totp_secret=?, totp_pending=NULL, totp_last_step=?, totp_fails=0 "
+                          "WHERE id=? AND totp_secret IS NULL AND totp_pending=?",
+                          (crypto.enc(pending_key(s)[0]), step, s["id"], s["totp_pending"])).rowcount:
+            if db.execute("SELECT totp_secret FROM users WHERE id=?", (s["id"],)).fetchone()[0]:
+                raise HTTPException(409, "Two-factor sign-in is already on.")
+            raise HTTPException(409, "A new QR code was made since this one, in another window. Scan the newest one and confirm its code.")
         codes = accounts.new_recovery_codes(db, s["id"])
         activity.log(db, "2fa.on", s, ip=_client_ip(request))
     return {"recovery_codes": codes}
