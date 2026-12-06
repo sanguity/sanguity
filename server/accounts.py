@@ -190,11 +190,14 @@ def code_try(db, uid):
 
 
 def code_right(db, uid, step=None):
-    """A right code (its step, so it's never taken again) or a recovery code (step None): the count starts again."""
+    """A right code (its step, so it's never taken again) or a recovery code (step None): the count starts again.
+    A code's step is saved only over an earlier one, in the one statement (#1213): the same code sent twice at once
+    was checked against the step both read before either saved it; False for the one that came second (used)."""
     if step is None:
         db.execute("UPDATE users SET totp_fails=0 WHERE id=?", (uid,))
-    else:
-        db.execute("UPDATE users SET totp_last_step=?, totp_fails=0 WHERE id=?", (step, uid))
+        return True
+    return bool(db.execute("UPDATE users SET totp_last_step=?, totp_fails=0 WHERE id=? AND totp_last_step<?",
+                           (step, uid, step)).rowcount)
 
 
 def sole_owned(db, uid):

@@ -300,7 +300,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 2.8.1 | Time-based OTPs have a short life | Met | 30-second steps, plus or minus one step for clock drift (`twofactor.DRIFT`). |
 | 2.8.2 | OTP secrets protected | Met | Encrypted at rest with AES-GCM (`users.totp_secret`, in `atrest.FIELDS`). |
 | 2.8.3 | Approved algorithms | Met | HMAC-SHA-1 TOTP (RFC 6238), the standard for authenticator apps. |
-| 2.8.4 | OTP used only once | Met | Steps at or before `totp_last_step` are refused. |
+| 2.8.4 | OTP used only once | Met; **Fixed (#1213)** for codes sent together | Steps at or before `totp_last_step` are refused, and a code's step is saved only over an earlier one in one statement, so the same code sent twice at once is taken once (`accounts.code_right`). |
 | 2.8.5 | Reuse of an OTP is logged | **Fixed** | Logged as `login.fail` with reason `code already used`. |
 | 2.8.6 | OTP devices can be revoked | Met | The person can turn it off (with their password), or an admin can (`disable_2fa`). |
 | 2.9.1 | Crypto authenticator keys protected | Met | Passkeys keep the private key on the device. Only the public key is stored. |

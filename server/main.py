@@ -751,6 +751,8 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
             raise HTTPException(401, accounts.CODES_STOPPED)
         secret = crypto.dec(u["totp_secret"])
         step = twofactor.verify(secret, body.code, u["totp_last_step"])
+        if step is not None and not accounts.code_right(db, uid, step):   # sent twice at once: the other took it (#1213)
+            step = None
         if step is None:
             sec.throttle.fail(*keys)
             _tickets.failed(body.ticket)
@@ -760,7 +762,6 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
                 _codes_stopped_now(request, db, u)
                 raise HTTPException(401, "That code isn't right either. " + accounts.CODES_STOPPED)
             raise HTTPException(401, "That code isn't right. Check your authenticator app's time, or use a recovery code.")
-        accounts.code_right(db, uid, step)
     else:
         rows = db.execute("SELECT code_hash FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchall()
         match = next((r[0] for r in rows if twofactor.recovery_matches(r[0], body.code)), None)
@@ -801,11 +802,10 @@ def _code_checked(request, db, s, code, action):
                else "Sign in once with a recovery code to use them again, or ask an admin to reset your two-factor sign-in."))
     n = accounts.code_try(db, s["id"])
     step = twofactor.verify(crypto.dec(s["totp_secret"]), code, s["totp_last_step"]) if n is not None else None
-    if step is None:
+    if step is None or not accounts.code_right(db, s["id"], step):   # (#1213: or taken meanwhile by the same code)
         if n is not None and n >= twofactor.STOP_AFTER:
             _codes_stopped_now(request, db, s)
         return None
-    accounts.code_right(db, s["id"], step)
     return step
 
 

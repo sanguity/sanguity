@@ -1210,6 +1210,55 @@ class Api(unittest.TestCase):
         self.assertEqual(hal.get("/api/me").status_code, 200)     # this one stays
         db.close()
 
+    def test_one_code_sent_twice_together_signs_in_once(self):   # #1213.2
+        """Two sign-ins (two tickets) with the same authenticator code at the same moment: one gets in, the other is
+        told the code was used; and the same for two fresh checks. Each request is held after its code is checked
+        until the other's is too, so both read the account before either saves the code's step."""
+        import threading, time
+        from server import accounts, crypto, twofactor
+        PWW = "twin1213 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='twin1213'").fetchone():
+            accounts.create(db, "twin1213", password=PWW)
+        uid = db.execute("SELECT id FROM users WHERE username='twin1213'").fetchone()[0]
+        keep = [self.login("twin1213", PWW), self.login("twin1213", PWW)]   # two devices, signed in before two-factor was on
+        secret = twofactor.new_secret()
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0, totp_fails=0 WHERE id=?", (crypto.enc(secret), uid))
+        real = twofactor.verify
+
+        def together(send):
+            """send(i) for i in 0 and 1 at once, each held after checking its code until the other has checked its own"""
+            met, held, lock = threading.Barrier(2), [0], threading.Lock()
+
+            def verify(*a, **kw):
+                step = real(*a, **kw)
+                with lock:
+                    held[0] += 1
+                    hold = held[0] <= 2
+                if hold:
+                    met.wait(timeout=5)
+                return step
+            out = [None, None]
+            with mock.patch.object(twofactor, "verify", verify):
+                threads = [threading.Thread(target=lambda i=i: out.__setitem__(i, send(i))) for i in (0, 1)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+            return out
+
+        code = twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        tickets = [client().post("/api/login", json={"username": "twin1213", "password": PWW}, headers=H).json()["ticket"] for _ in (0, 1)]
+        got = together(lambda i: client().post("/api/login/code", json={"ticket": tickets[i], "code": code}, headers=H).status_code)
+        self.assertEqual(sorted(got), [200, 401], got)
+        # the fresh check: one code confirms one session, not both
+        sec.throttle.clear(*list(sec.throttle._fails))
+        db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+        got = together(lambda i: keep[i].post("/api/me/reauth", json={"secret": code}, headers=H).status_code)
+        self.assertEqual(sorted(got), [200, 403], got)
+        db.execute("UPDATE users SET totp_secret=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+        db.close()
+
     def test_breached_and_context_passwords_are_refused(self):
         from server import accounts
         breached = ("correct horse battery staple", "Correct Horse Battery Staple 1!", "iloveyouiloveyou", "passwordpassword1")
