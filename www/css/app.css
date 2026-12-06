@@ -1540,6 +1540,8 @@ dialog.ins-desk:not([open]){display:none}
 .imp .man-kgroup{display:grid;grid-template-columns:9em minmax(0,1fr);gap:var(--sp-1) var(--sp-3);align-items:baseline;margin-bottom:var(--sp-2)}
 .imp .man-kname{font-size:var(--fs-2);font-weight:var(--fw-semibold);color:var(--ink2)}
 @media (max-width:640px){ .imp .man-kgroup{grid-template-columns:minmax(0,1fr)} }
+/* (#1330) …and where the card is narrow for its text (large text), a group's name above its chips, not beside them */
+@container (width < 30em){ .imp .man-kgroup{grid-template-columns:minmax(0,1fr)} }
 /* (#1310) each chip's icon in its kind's colour (import-records.js, by its colour attribute); the chip's words in ink */
 .imp .man-kinds .chip{color:var(--ink)}
 .imp .man-kicon{flex:none}
@@ -1548,7 +1550,7 @@ dialog.ins-desk:not([open]){display:none}
 #panel-manual{container-type:inline-size}
 .imp .man-main{min-width:0}
 @container (width >= 46em){
-  .imp .man-cols{display:grid;grid-template-columns:minmax(13em,16em) minmax(0,1fr);gap:var(--sp-5);align-items:start}
+  .imp .man-cols{display:grid;grid-template-columns:minmax(max(13em,min-content),16em) minmax(0,1fr);gap:var(--sp-5);align-items:start}
   .imp .man-cols>.man-kinds{padding-right:var(--sp-4);border-right:1px solid var(--grid)}
   .imp .man-cols .man-kgroup{grid-template-columns:minmax(0,1fr);margin-bottom:var(--sp-3)}
   .imp .man-cols .man-items{margin-top:var(--sp-4)}
