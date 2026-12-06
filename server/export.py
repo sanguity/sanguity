@@ -555,14 +555,14 @@ def _cost_bill(x):
 
 
 def check_parts(data):
-    """What an export's data.json brings besides its records, checked: _parts's. A date outside 1900 to 2200 in one of
+    """What an export's data.json brings besides its records, as _checked_parts gives it. A date outside 1900 to 2200 in
     them, typed before such dates were refused (#1217), is loaded, not refused whole: every reader of one is guarded
     (calendar.any_day)."""
     with calendar.any_day():
-        return _parts(data)
+        return _checked_parts(data)
 
 
-def _parts(data):
+def _checked_parts(data):
     """What an export's data.json brings besides its records, checked (#589): {"edits", "same", "marks", "journal",
     "doses", "reminders"}, each a list of what its table keeps, or ValueError saying which one can't be loaded and
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
