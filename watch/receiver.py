@@ -450,6 +450,9 @@ class Store:
         return n
 
     def ingest(self, p, digest):
+        if cycle.holds(p) and not cycle_on(self.slot):   # (#1239.1) checked while on, written after it went off and
+            self.meta("cycle_clean", 0)   # the deletion ran (or the same upload again): the next sweep takes it out of raw/
+            self.db.commit()
         hae = is_hae(p)
         if not hae and (p.get("test") or p.get("source") not in LD_SOURCES):
             return "skipped"

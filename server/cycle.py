@@ -189,6 +189,19 @@ def keep(body, on):
     return json.dumps(p, separators=(",", ":"), ensure_ascii=False).encode() if strip(p, on) else body
 
 
+def holds(p):
+    """Whether strip(p, False) would take anything out of an upload (a parsed payload, left as it is): a cycle record
+    or a deletion of one, basal temperature, sexual activity."""
+    if not isinstance(p, dict):
+        return False
+    d = p.get("data")
+    if isinstance(d, dict) and isinstance(d.get("metrics"), list):
+        out = set(HAE) | HAE_ALSO | HAE_NEVER
+        return any(isinstance(m, dict) and hae_name(m.get("name")) in out for m in d["metrics"])
+    out = set(HC) | HC_ALSO | HC_NEVER
+    return bool(out & set(p)) or any(isinstance(x, dict) and x.get("type") in out for x in p.get("deleted_records") or [])
+
+
 def has_any(p):
     """Whether an upload holds a cycle record (or a deletion of one)."""
     if not isinstance(p, dict):
