@@ -404,6 +404,30 @@ class PublicSamples(unittest.TestCase):
         self.assertIn("Family Practice", out["summary.xml"])
         self.assertIn("Health System", out["summary.xml"], "the health system's kind of name kept, as an organisation's")
 
+    def test_an_apple_health_export_keeps_no_name_in_its_sources_or_device_numbers(self):   # #1240.3
+        """A phone set to French or German names itself "iPhone de Zebulon", a watch may carry both names
+        ("Zebulon Quackenbush's Apple Watch"), and a device's Bluetooth address and UDI serial are in its device field:
+        none kept, and the sample still reads as Apple Health's."""
+        rec = (' <Record type="HKQuantityTypeIdentifierStepCount" sourceName="{}" unit="count" device="{}"'
+               ' startDate="2024-03-09 10:00:00 -0500" endDate="2024-03-09 10:10:00 -0500" value="1000"/>\n')
+        dev = ("&lt;&lt;HKDevice: 0x283f1c0e0&gt;, name:{}, manufacturer:Apple Inc., model:Watch, hardware:Watch6,1, "
+               "software:10.1, localIdentifier:C8:3F:26:AB:12:9F, UDIDeviceIdentifier:(01)00888234567891(21)SN99887766&gt;")
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="fr_FR">\n'
+               ' <ExportDate value="2024-03-13 09:00:00 +0100"/>\n <Me HKCharacteristicTypeIdentifierDateOfBirth="1980-04-02"/>\n' +
+               rec.format("iPhone de Zebulon", dev.format("iPhone de Zebulon")) +
+               rec.format("Wilhelmina Ostrander’s Apple Watch", dev.format("Apple Watch von Wilhelmina")) +
+               rec.format("Thaddeus Fothergill\'s Apple Watch", dev.format("Thaddeus Fothergill\'s Apple Watch")) +
+               "</HealthData>\n")
+        out, rep, said = self.copy({"apple_health_export/export.xml": xml})
+        text = out["apple_health_export/export.xml"]
+        self.assertNoneLeft(out)
+        for s in ("C8:3F:26:AB:12:9F", "00888234567891", "SN99887766"):
+            self.assertNotIn(s, text, "a device's own numbers")
+        self.assertRegex(text, r'sourceName="iPhone de [A-Z][a-z]+"')
+        self.assertRegex(text, r'sourceName="[A-Z][a-z]+ [A-Z][a-z]+’s Apple Watch"')
+        self.assertIn("manufacturer:Apple Inc., model:Watch, hardware:Watch6,1, software:10.1", text)
+        self.assertEqual(reg.run(reg.files_in(os.path.join(self.work, "copy")), name="apple-health")["warnings"], [])
+
 
 def b64(s):
     return base64.b64encode(s.encode("utf-8")).decode("ascii")
