@@ -1614,6 +1614,71 @@ class Receiver(unittest.TestCase):
         rx.cycle_sweep({})
         self.assertFalse(os.path.exists(rx.cycle_file("7")))
 
+    def _upload_as_tracking_goes_off(self, payload, before=False):
+        """(#1239.1) An upload checked while tracking is on (its cycle records kept), held just before it is written
+        to raw/ while the owner turns tracking off and the worker's sweep deletes everything; then written, folded in
+        as the worker does, and the next sweep run. Returns the store."""
+        sealed_keys({"profiles": [{"slot": "", "secret": "fictional-secret"}], "cycle": [""], "legacy": False})
+        stores = {"": rx.Store("")}
+        if before:   # the same upload came earlier while it was on, and was folded in
+            first = cycle.keep(json.dumps(payload).encode(), True)   # as the receiver kept it: the same bytes as below
+            rx.archive(first, "")
+            stores[""].ingest(json.loads(first), hashlib.sha256(first).hexdigest())
+        http = rx.Server(("127.0.0.1", 0), rx.H)
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        inside, go, real = threading.Event(), threading.Event(), rx._archive
+
+        def held(body, slot):
+            inside.set()
+            go.wait(10)
+            return real(body, slot)
+        body, answer = json.dumps(payload).encode(), []
+        req = urllib.request.Request(f"http://127.0.0.1:{http.server_address[1]}/ingest", data=body, method="POST",
+                                     headers={"X-Signature": signed(body, "fictional-secret")})
+        t = threading.Thread(target=lambda: answer.append(urllib.request.urlopen(req, timeout=30).status))
+        rx._archive = held
+        try:
+            t.start()
+            self.assertTrue(inside.wait(10), "the upload was checked")
+            sealed_keys({"profiles": [{"slot": "", "secret": "fictional-secret"}], "cycle": [], "legacy": False})   # turned off
+            rx.cycle_sweep(stores)   # the worker's sweep, idle: deleted, marked clean, before the upload is written
+            self.assertEqual(stores[""].meta("cycle_clean"), "1")
+            go.set()
+            t.join(30)
+        finally:
+            go.set()
+            rx._archive = real
+            http.shutdown()
+            http.server_close()
+        self.assertEqual(answer, [200])
+        self.assertTrue(any("basal_body" in a for a in archived("")), "written with what was kept while it was on")
+        item = rx.work.get(timeout=5)
+        if before:
+            self.assertEqual(stores[""].ingest(json.loads(item[1]), item[2]), "duplicate", "the same bytes as the first")
+        rx.fold(stores, item)
+        rx.settle(stores, {""})   # uploads stop coming: the next sweep
+        for a in archived(""):
+            self.assertFalse([w for w in CYCLE_WORDS if w in a], "nothing of it left in raw/")
+        self.assertEqual(stores[""].db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0)
+        return stores[""]
+
+    def test_an_upload_arriving_as_tracking_is_turned_off(self):   # #1239.1
+        self._upload_as_tracking_goes_off(ldc())
+        self.assertIn("daily_totals", archived("")[0], "the rest of it kept")
+
+    def test_the_same_upload_sent_again_as_tracking_is_turned_off(self):   # #1239.1
+        self._upload_as_tracking_goes_off(ldc(), before=True)
+
+    def test_an_upload_of_basal_temperature_alone_arriving_as_tracking_is_turned_off(self):   # #1239.1
+        self._upload_as_tracking_goes_off({"source": "health_connect", "timezone": TZ, "sequence": 2, "timestamp": "2026-03-21T12:00:00Z",
+                                           "basal_body_temperature": [{"uuid": "hc-bbt-2", "time": utc("2026-03-13"), "celsius": 36.5}]})
+
+    def test_an_apple_upload_arriving_as_tracking_is_turned_off(self):   # #1239.1
+        h = hae()
+        h["data"]["metrics"].append({"name": "basal_body_temperature", "units": "degC",
+                                     "data": [{"date": "2026-01-14 06:00:00 -0600", "qty": 36.4, "source": "Fictional Phone"}]})
+        self._upload_as_tracking_goes_off(h)
+
     def test_reprocess_remembers_deletions_done(self):
         sealed_keys({"profiles": [], "cycle": [""], "cycle_purge": {"": "token-a"}})
         store = rx.Store("")
