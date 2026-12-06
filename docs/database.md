@@ -131,8 +131,7 @@ erDiagram
 ```
 
 `meta` (`k`, `v`) holds install-wide values: the pepper for password hashes (encrypted), the setup code's hash, and
-one-off migration markers. **oidc_identities** (schema version 49, #1109) links an account to its identity at the
-install's sign-in provider, found by (issuer, subject); none is made automatically. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
+one-off migration markers. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
 before #885 have no `keys` (each row's own record), which the rows and results don't say and which are encrypted, so
 `sync.backfill_keys` gives them theirs at start-up from the connection's store of what it has read, then clears it;
 a pull gives those of the days it reads theirs as it goes (`sync._give_keys`, #909). Schema version 39 sets
@@ -144,6 +143,9 @@ lacking one of the six names the default named before #1332 gets `{name: name}` 
 is filled at its next start. `python -m server.manage` runs it too, before any command that checks the key, so a map
 a command stores in today's terms (`manage import` of an export made now, before the app's first start) is never
 filled after it.
+
+**oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
+found by (issuer, subject); none is made automatically.
 
 ## Records and imports
 

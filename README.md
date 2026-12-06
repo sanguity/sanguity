@@ -354,9 +354,11 @@ To move a checkout install onto the published image, keeping its data, key and s
    `mv compose.yaml compose.checkout.yaml && mv compose.release.yaml compose.yaml`, and
    `docker compose up -d`. The old file is kept as `compose.checkout.yaml`. `.env` is read as before. The project
    name is the same, so the new containers replace the old ones.
+   The folder is a release install's from here: `compose.yaml` is no longer the checkout's file, so update it as
+   [Updating](#updating) says for a release, not with `git pull`; to keep a checkout too, use a separate folder.
 
 Documents kept in an older install's `www/files*/` (sources.json `"files"`) are only served by a checkout install;
-stay on `compose.yaml` until they're imported.
+stay on the checkout's `compose.yaml` (skip step 4) until they're imported.
 
 **Upgrading from a version without accounts:**
 
@@ -904,9 +906,10 @@ A release install's web server is the one in the image, with the repo's `nginx.c
 release's tag), edit your copy, and mount it over the image's in the `web` service of `compose.yaml`:
 
 ```yaml
-    volumes:
       - ./nginx.conf:/etc/sanguity/nginx.d/default.conf:ro
 ```
+
+(a line added to the `web` service's existing `volumes:` list)
 
 then `docker compose up -d`. Keep every `location` as it is, and the lines `server_tokens off;` and
 `location = / { try_files /index.html =404; }` as they are, which the URL base setting rewrites; change only the
