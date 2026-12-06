@@ -1262,6 +1262,48 @@ class Api(unittest.TestCase):
         db.execute("UPDATE users SET totp_secret=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
         db.close()
 
+    def test_two_confirms_of_the_authenticator_sent_together_turn_it_on_once(self):   # batch 2 review, I2
+        """Confirm pressed twice (a double click): both requests read the pending secret before either saves it. One
+        turns two-factor sign-in on and gets the recovery codes that are stored; the other is told it's already on,
+        and two-factor sign-in stays on (it used to copy the emptied pending secret over the new one)."""
+        import threading, time
+        from server import accounts, twofactor
+        PWW = "conf2fa keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='conf2fa'").fetchone():
+            accounts.create(db, "conf2fa", password=PWW)
+        uid = db.execute("SELECT id FROM users WHERE username='conf2fa'").fetchone()[0]
+        me = self.login("conf2fa", PWW)
+        r = me.post("/api/me/2fa/start", json={"password": PWW}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        secret = r.json()["secret"]
+        code = twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        real, met = twofactor.verify, threading.Barrier(2)
+
+        def verify(*a, **kw):   # each held after checking its code until the other has checked its own
+            step = real(*a, **kw)
+            met.wait(timeout=5)
+            return step
+        out = [None, None]
+        with mock.patch.object(twofactor, "verify", verify):
+            threads = [threading.Thread(target=lambda i=i: out.__setitem__(i, me.post(
+                "/api/me/2fa/confirm", json={"password": PWW, "code": code}, headers=H))) for i in (0, 1)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(sorted(r.status_code for r in out), [200, 409], [r.text for r in out])
+        ok, other = sorted(out, key=lambda r: r.status_code)
+        self.assertIn("already on", other.json()["detail"])
+        self.assertTrue(me.get("/api/me/2fa", headers=H).json()["on"])
+        stored = [row[0] for row in db.execute("SELECT code_hash FROM recovery_codes WHERE user_id=?", (uid,))]
+        shown = ok.json()["recovery_codes"]
+        self.assertEqual(len(stored), len(shown))
+        self.assertTrue(stored and all(any(twofactor.recovery_matches(h, c) for h in stored) for c in shown))
+        db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL WHERE id=?", (uid,))
+        db.execute("DELETE FROM recovery_codes WHERE user_id=?", (uid,))
+        db.close()
+
     def test_wrong_passwords_sent_together_are_throttled_after_the_free_tries(self):   # #1213.3
         """Twelve wrong passwords sent at once, each check slowed so all are in flight together: only the free tries
         (5, this account at this address) are checked, the rest wait, at sign-in and wherever a signed-in session is
