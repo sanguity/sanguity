@@ -1196,6 +1196,24 @@ class Backups(unittest.TestCase):
         os.remove(bare)
         shutil.rmtree(out)
 
+    def test_13e_an_older_app_stops_on_a_newer_database(self):   # #1215.6
+        folder = os.path.join(TMP, "newer-1215")
+        os.makedirs(folder)
+        path = os.path.join(folder, "sanguity.db")
+        con = sqlite3.connect(path, isolation_level=None)
+        for v, sql in enumerate(dbm.SCHEMA, start=1):
+            con.executescript("BEGIN;" + sql + f"PRAGMA user_version={v};COMMIT;")
+        con.execute(f"PRAGMA user_version={len(dbm.SCHEMA) + 1}")
+        con.close()
+        before = read(path)
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=path):
+            with self.assertRaises(RuntimeError) as e:
+                dbm.init()
+        self.assertEqual(str(e.exception), "This database was written by a newer Sanguity: update, or restore the backup made before updating.")
+        self.assertEqual(read(path), before, "the older app wrote to a newer database")
+        self.assertEqual(sorted(os.listdir(folder)), ["profiles", "sanguity.db"] if os.path.isdir(os.path.join(folder, "profiles")) else ["sanguity.db"])
+        shutil.rmtree(folder)
+
     def test_13_a_restore_keeps_todays_access(self):
         """The owner's decision: a restore brings back records only. Access ended after the backup stays ended (a link
         revoked, a member removed and her calendar feed with it, her password changed and passkey removed, an account
