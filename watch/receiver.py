@@ -7,7 +7,9 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   "Authorization: Bearer <secret>" (Health Auto Export, which can add a header but not sign), with one profile's
   secret (below), which says whose upload it is. An upload with neither header, or a wrong bearer secret, is refused
   before its body is read; an address that sent BAD_FREE bad signatures or secrets in 15 minutes waits before the
-  receiver reads another signed body from it, the waits doubling up to 15 minutes, as for sign-ins (#222).
+  receiver reads another signed body from it, the waits doubling up to 15 minutes, as for sign-ins (#222). At most
+  PREAUTH_READS (4) signed bodies are read at once before their signature is checked (more are answered 503, saying
+  why), and a connection that sends nothing for 30 seconds is closed (#1221.2).
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
 - Folds records into an SQLite database following docs/webhook.md:
   dedupe on uuid / sequence, bucket replace-vs-combine, deletions.
@@ -129,6 +131,8 @@ DEFAULT_TZ = _zone_given() or "UTC"
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 32 * 1024 * 1024
 BAD_FREE = 10   # bad signatures or secrets an address may send in 15 minutes before it waits (#222)
+IDLE = 30   # (#1221.2) seconds a connection may send nothing before it's closed
+PREAUTH_READS = 4   # (#1221.2) signed bodies read at once before their signature is checked; more are answered 503
 
 
 def _days(name, default):
@@ -154,6 +158,8 @@ class BadSignatures(security.Throttle):
 
 
 throttle = BadSignatures()
+reading = threading.BoundedSemaphore(PREAUTH_READS)   # (#1221.2) up to 128 MB held by callers not yet known
+BUSY = b"Too many uploads are being checked at once. Try again in a minute."
 
 SAMPLE_TYPES = {  # payload key -> value field(s)
     "heart_rate": ("bpm", None),
@@ -1516,6 +1522,7 @@ class Server(ThreadingHTTPServer):
 
 class H(BaseHTTPRequestHandler):
     server_version = "watch-receiver"
+    timeout = IDLE   # (#1221.2) a socket silent this long is closed (handle_one_request's TimeoutError), its read let go
 
     def _send(self, code, msg=b""):
         self.send_response(code)
@@ -1529,16 +1536,18 @@ class H(BaseHTTPRequestHandler):
             return self._send(204)
         self._send(404)
 
-    def _refuse(self, code, wait=0):
+    def _refuse(self, code, wait=0, msg=b""):
         """Answer without reading the body, and close the connection (what's left of the body is never read)."""
         self.close_connection = True
         self.send_response(code)
         if wait:
             self.send_header("Retry-After", str(wait))
         self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", "0")
+        self.send_header("Content-Length", str(len(msg)))
         self.send_header("Connection", "close")
         self.end_headers()
+        if msg:
+            self.wfile.write(msg)
 
     def do_POST(self):
         if self.path.split("?")[0] not in ("/ingest", "/ingest/"):
@@ -1560,7 +1569,13 @@ class H(BaseHTTPRequestHandler):
         if slot is None and given:
             if (wait := throttle.wait(ip)):   # too many bad ones from this address lately: not read (#222)
                 return self._refuse(429, wait)
-            body = self.rfile.read(n)
+            if not reading.acquire(blocking=False):   # (#1221.2) as many unchecked bodies as it reads at once
+                log("refused: too many uploads being checked at once, from", self.client_address[0])
+                return self._refuse(503, 30, BUSY)
+            try:
+                body = self.rfile.read(n)
+            finally:
+                reading.release()
             for s, key in keys():   # every one compared, so the time taken doesn't say which matched
                 expected = ("sha256=" + hmac.new(key, body, hashlib.sha256).hexdigest()).encode()
                 if hmac.compare_digest(expected, given) and slot is None:
