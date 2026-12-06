@@ -12,7 +12,8 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   the peer's, or behind a reverse proxy named in RECEIVER_TRUSTED_PROXIES, the one X-Forwarded-For says it saw
   (#1221.3; none named, the default: the peer's, as before). At most
   PREAUTH_READS (4) signed bodies are read at once before their signature is checked (more are answered 503, saying
-  why), and a connection that sends nothing for 30 seconds is closed (#1221.2).
+  why), a connection that sends nothing for 30 seconds is closed, and an unchecked body that, after those 30 seconds,
+  averages under PREAUTH_RATE (16 KB a second) is answered 408 and closed, however steadily it trickles (#1221.2).
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
 - Folds records into an SQLite database following docs/webhook.md:
   dedupe on uuid / sequence, bucket replace-vs-combine, deletions.
@@ -136,6 +137,7 @@ MAX_BODY = 32 * 1024 * 1024
 BAD_FREE = 10   # bad signatures or secrets an address may send in 15 minutes before it waits (#222)
 IDLE = 30   # (#1221.2) seconds a connection may send nothing before it's closed
 PREAUTH_READS = 4   # (#1221.2) signed bodies read at once before their signature is checked; more are answered 503
+PREAUTH_RATE = 16 * 1024   # (#1221.2's review) bytes a second an unchecked body must average after IDLE's grace, else 408
 
 
 def _days(name, default):
@@ -207,6 +209,43 @@ class BadSignatures(security.Throttle):
 throttle = BadSignatures()
 reading = threading.BoundedSemaphore(PREAUTH_READS)   # (#1221.2) up to 128 MB held by callers not yet known
 BUSY = b"Too many uploads are being checked at once. Try again in a minute."
+SLOW = b"The upload came in too slowly, so it was stopped. Try again on a better connection."
+
+
+class TooSlow(Exception):
+    """An unchecked body that fell behind PREAUTH_RATE."""
+
+
+def read_paced(sock, rfile, n, silent=IDLE):
+    """(#1221.2's review) n bytes of an unchecked body, or TooSlow once fewer have come than PREAUTH_RATE a second
+    after IDLE seconds: so within IDLE + n / PREAUTH_RATE (about 35 minutes for 32 MB), however steadily it trickles.
+    The per-read timeout alone let a byte every 29 seconds hold a pre-auth read for good. silent: the handler's own
+    timeout, which still closes one that sends nothing that long (TimeoutError, as before)."""
+    start, parts, got = time.monotonic(), [], 0
+    try:
+        while got < n:
+            left = start + IDLE + got / PREAUTH_RATE - time.monotonic()
+            if left <= 0:
+                raise TooSlow
+            sock.settimeout(min(silent, left))
+            try:
+                part = rfile.read1(min(n - got, 64 * 1024))
+            except TimeoutError:
+                if time.monotonic() >= start + IDLE + got / PREAUTH_RATE:
+                    raise TooSlow from None
+                raise   # silent past the handler's timeout: closed by handle_one_request, as before
+            except OSError:   # the caller reset it: nothing to check, nobody to answer
+                return None
+            if not part:
+                return None   # the caller closed it before its body was all here
+            parts.append(part)
+            got += len(part)
+    finally:
+        try:
+            sock.settimeout(silent)
+        except OSError:
+            pass
+    return b"".join(parts)
 
 SAMPLE_TYPES = {  # payload key -> value field(s)
     "heart_rate": ("bpm", None),
@@ -1621,9 +1660,18 @@ class H(BaseHTTPRequestHandler):
                 log("refused: too many uploads being checked at once, from", who)
                 return self._refuse(503, 30, BUSY)
             try:
-                body = self.rfile.read(n)
+                body = read_paced(self.connection, self.rfile, n, self.timeout)
+            except TooSlow:
+                log("refused: an upload came in too slowly, from", who)
+                try:
+                    return self._refuse(408, 0, SLOW)
+                except OSError:   # gone meanwhile
+                    return
             finally:
                 reading.release()
+            if body is None:   # it went before its body was all here: not counted, not answered
+                self.close_connection = True
+                return
             for s, key in keys():   # every one compared, so the time taken doesn't say which matched
                 expected = ("sha256=" + hmac.new(key, body, hashlib.sha256).hexdigest()).encode()
                 if hmac.compare_digest(expected, given) and slot is None:
