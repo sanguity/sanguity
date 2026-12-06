@@ -110,6 +110,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   stays so (#1338).
 
 ### Fixed
+- Backups and upgrades: restoring a backup made with another encryption key is refused before anything is replaced,
+  even one holding only typed-in records. An older Sanguity started on a database a newer one has migrated stops,
+  writing nothing, and says: "This database was written by a newer Sanguity: update, or restore the backup made
+  before updating."; restoring a backup holding such a database is refused in the same words (#1215).
 - Records page: a reload, Back to another page, closing the tab or Log out with words typed in the drawer asks first
   instead of dropping them; nothing is asked while a save is on its way or after it. (#1407)
 - Picking another profile with words typed in a records drawer asks first, in the app's own dialog; Keep editing keeps the
