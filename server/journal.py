@@ -199,7 +199,7 @@ def check_group(db, pid, e):
     out = []
     for i in items:
         if not isinstance(i, dict):
-            raise JournalError("Each symptom of the group has a name and a severity.")
+            raise JournalError("Each symptom of the group has a name.")
         out.append(check(db, pid, {"kind": "symptom", "t": e.get("t"), "note": e.get("note"), "group": group,
                                    "title": i.get("title"), "severity": i.get("severity"), "where": i.get("where")}))
     return out
