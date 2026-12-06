@@ -20169,11 +20169,23 @@ def main():
                         ok = not got["over"] and got["named"] and got["icons"] and got["profWhole"] and not got["labels"] and got["charts"] >= 10 and got["barH"] <= got["room"] + 1
                         # every tab keeps its word at every size, none smaller than today's 12.5 px (#1386)
                         ok = ok and all(got["words"]) and got["fs"] >= 12.5 - 0.01
+                        ok = ok and got["barH"] >= got["room"] - 1 and (k > 1 or got["barH"] == 57 == got["room"])   # the page ends where the bar starts; at 100% as before (57 px)
                         ok = ok and ((got["profRow"] or w != 360) if k == 2 else (not got["profRow"] if k == 1 else True))
                         if not ok:
                             bad622[f"{w} {mode} {k * 100:g}%"] = got
                         if k == 2 and os.environ.get("SANGUITY_SHOTS"):
                             page.screenshot(path=os.path.join(os.environ["SANGUITY_SHOTS"], f"622-labs-{w}-{mode}-200.png"))
+            # and with fewer tabs shown (Edit tabs can hide them), the bar's height is still the room the page leaves it (#1386)
+            for w in (320, 412):
+                page.set_viewport_size({"width": w, "height": 800})
+                for hide in ((), ("tab-labs",), ("tab-labs", "tab-medications"), ("tab-labs", "tab-medications", "tab-health")):
+                    js("([css, hide]) => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; for (const a of document.querySelectorAll('header.topbar .tabs > a')) a.hidden = hide.includes(a.id); }", [big_text_css(2), list(hide)])
+                    settle(400)
+                    js("() => new Promise(r => { let n = 4; const f = () => --n ? requestAnimationFrame(f) : r(); requestAnimationFrame(f); })")
+                    got = js(T622)
+                    if got["barH"] != round(got["room"]) and not (-1 <= got["barH"] - got["room"] <= 1) or got["over"] or not all(got["words"]):
+                        bad622[f"{w} px 200% with {len(got['words'])} tabs"] = got
+            js("() => { document.adoptedStyleSheets = []; for (const a of document.querySelectorAll('header.topbar .tabs > a')) a.hidden = false; }")
             js("([s, t]) => { document.adoptedStyleSheets = []; if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; state.sel = new Set(s); renderLabs(); }", [sel622, theme622])
             settle(300)
             check("With text at 150% and 200% at 320, 360, 375 and 412 px, light and dark (#622, 1.4.4): the phone's tabs keep a word under each icon at every text "
