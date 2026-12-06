@@ -1162,6 +1162,28 @@ class Reminders(unittest.TestCase):
         self.assertEqual(self.c["lee"].patch(self.path(f"/{ids[1]}"), headers=H, json={}).status_code, 400)
 
 
+    def test_a_date_past_the_calendar(self):   # #1214, #1217
+        """A schedule line from 0001-01-01 or until 9999-12-31 was kept, and every calendar feed of the profile then
+        answered 500. From and until are refused outside 1900 to 2200, in words; a line kept so before still leaves
+        the profile's records and its feed readable: from its first day in 1900 on, with no end."""
+        for body in ({"start": "0001-01-01"}, {"start": "1899-12-31"}, {"until": "9999-12-31"}, {"until": "2201-01-01"}):
+            with self.subTest(body):
+                self.assertIn("from 1900 to 2200", self.set(status=400, **body)["detail"])
+        from server import med_reminders
+        db = dbm.connect()
+        try:
+            r = med_reminders.check(db, self.pid, "fictionamide", ["08:00"], DOW_L, D(0), None, "America/Chicago")
+            with dbm.transaction(db):
+                med_reminders.add(db, self.pid, {"id": Calendar.uid["lee"], "username": "lee"},
+                                  {**r, "from": "0001-01-01", "until": "9999-12-31"})
+        finally:
+            db.close()
+        r = self.c["lee"].get(f"/api/profiles/{self.pid}/data")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        (ev,) = self.reminders(self.feed()[1])
+        self.assertEqual(ev["DTSTART"][1][:4], "1900")
+        self.assertNotIn("UNTIL", ev["RRULE"][1])
+
 class MonthArithmetic(unittest.TestCase):
     """(#1138, #1133) "in N months" is calendar months: the same day, or the month's last day where it has fewer"""
     def test_calendar_months_clamped_to_the_month_end(self):
@@ -1383,6 +1405,29 @@ class FollowUps(unittest.TestCase):
             db.close()
 
 
+    def test_a_date_past_the_calendar(self):   # #1214, #1217
+        """A follow-up due 9999-12-31 was kept, and every calendar feed of the profile then answered 500; one "in 600
+        months" from a record dated in 9999 answered 500. Its date, and the date it counts from, are refused outside
+        1900 to 2200, in words; one kept so before still leaves the profile's records and its feed readable."""
+        for body in ({"due": "9999-12-31"}, {"due": "0001-01-01"}, {"due": "2201-01-01"},
+                     {"in_n": 3, "in_unit": "months", "from": "1899-12-01"},
+                     {"in_n": 600, "in_unit": "months", "about": {"id": 7, "title": "A visit", "t": "9999-12-01"}}):
+            with self.subTest(body):
+                self.assertIn("from 1900 to 2200", self.add(status=400, text="Book the MRI", **body)["detail"])
+        from server import followups
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                for text, due in (("Far off", "9999-12-31"), ("Book the MRI", D(10))):   # (no activity logged)
+                    followups.add(db, self.pid, {"id": Calendar.uid["lee"], "username": "lee"}, {"text": text, "done": False, "due": due})
+        finally:
+            db.close()
+        r = self.c["lee"].get(f"/api/profiles/{self.pid}/data")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        self.assertEqual(sorted(f["due"] for f in r.json()["followups"]), [D(10), "9999-12-31"])
+        self.assertEqual([e["DTSTART"][1] for e in self.feed()[1]], [(TODAY + timedelta(days=10)).strftime("%Y%m%d")],
+                         "the one on the calendar's last day has no next day to end on, so it is left out of the feed")
+
 class RecordsRequests(unittest.TestCase):
     """Records requests (#1133): the response date under each rule (HIPAA 30 days and 30 more; GDPR one calendar month
     and two more, clamped to the month's end; the person's own days and extension), the sent day today in the person's
@@ -1591,6 +1636,34 @@ class RecordsRequests(unittest.TestCase):
         finally:
             db.close()
 
+
+    def test_a_date_past_the_calendar(self):   # #1214, #1217
+        """A request sent 9999-12-15 was kept (the reply 500), and the profile's records then answered 500 for everyone,
+        its response date worked out past the calendar's last day each time they were put together. Its days are
+        refused outside 1900 to 2200, in words; one kept so before still leaves the records and the feed readable,
+        its response date the calendar's last day."""
+        from server import rec_requests as rq
+        for body in ({"sent": "9999-12-15"}, {"sent": "0001-01-01"}, {"sent": "1899-12-31"}, {"sent": "2201-01-01"},
+                     {"from": "0001-01-01"}, {"until": "9999-12-31"}, {"received": "9999-12-31"}):
+            with self.subTest(body):
+                self.assertIn("from 1900 to 2200", self.add(want=400, **body)["detail"])
+        db = dbm.connect()
+        try:
+            for rule, sent in (("hipaa", "9999-12-15"), ("gdpr", "9999-11-15"), ("other", "9999-12-30")):
+                b = rq.check({"to": "Far off (fictional)", "rule": rule, "sent": "2026-03-03", "days": 10, "ext_days": 5}, date.today())
+                with dbm.transaction(db):
+                    rq.add(db, self.pid, {"id": Calendar.uid["lee"], "username": "lee"}, {**b, "sent": sent})
+        finally:
+            db.close()
+        self.add(rule="other", sent=D(0), days=10)
+        for path in ("data", "requests"):
+            r = self.c["lee"].get(f"/api/profiles/{self.pid}/{path}")
+            self.assertEqual(r.status_code, 200, r.text[:300])
+        far = [x for x in r.json()["requests"] if x["to"] == "Far off (fictional)"]
+        self.assertEqual([(x["due_first"], x["due_ext"]) for x in far],
+                         [("9999-12-31", "9999-12-31"), ("9999-12-15", "9999-12-31"), ("9999-12-31", "9999-12-31")])
+        # in the feed on its day, the one sent 9999-11-15 too; those on the calendar's last day have no next day to end on
+        self.assertEqual(sorted(e["DTSTART"][1] for e in parse(self.feed())["events"]), [(TODAY + timedelta(days=10)).strftime("%Y%m%d"), "99991215"])
 
 DOW_L =["mo", "tu", "we", "th", "fr", "sa", "su"]
 

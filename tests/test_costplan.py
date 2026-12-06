@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 from server import accounts, costplan, crypto, db as dbm, export, main, records   # noqa: E402
 from tests.whole_records import whole   # noqa: E402
 import logging   # noqa: E402
+from datetime import date   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -334,6 +335,30 @@ class PlanYears(unittest.TestCase):
             self.send("DELETE", f"bills/{bid}")
         for imp in imps:
             self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{imp}/undo", headers=H).status_code, 200)
+
+    def test_9_a_date_past_the_calendar(self):   # #1214, #1217
+        """A plan year from 9999-06-01 answered 500 (its end, a year on, is past the calendar's last day), and a date
+        typed in years like 0001 or 9999 was kept. A plan year's start, a bill's date of service and its due date are
+        refused outside 1900 to 2200, in words; a plan year from late 9999 already stored still loads, ending on the
+        calendar's last day."""
+        for start in ("9999-06-01", "9999-12-31", "0001-01-01", "1899-12-31", "2201-01-01"):
+            with self.subTest(start):
+                self.assertIn("from 1900 to 2200", self.send("POST", "plans", {"start": start, "deductible": 0, "oop": 0}, 400)["detail"])
+        for field in ("service", "due"):
+            with self.subTest(field):
+                body = {"service": "2027-03-01", "provider": CLINIC, "amount": 10, field: "9999-12-31"}
+                self.assertIn("from 1900 to 2200", self.send("POST", "bills", body, 400)["detail"])
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                eid = costplan._save(db, "cost_plans", self.pid, {"id": None, "username": "robin"},
+                                     {"start": "9999-06-01", "deductible": 0.0, "oop": 0.0})
+        finally:
+            db.close()
+        d = whole(self.robin, self.pid)
+        self.assertEqual([(p["start"], p["end"]) for p in d["oop"]["plans"] if p["id"] == eid], [("9999-06-01", "9999-12-31")])
+        self.assertEqual(costplan.end_of(date(9999, 6, 1)), date(9999, 12, 31))
+        self.send("DELETE", f"plans/{eid}")
 
 
 if __name__ == "__main__":
