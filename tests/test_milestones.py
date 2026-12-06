@@ -313,6 +313,16 @@ class WorkoutRules(unittest.TestCase):
         with self.assertRaises(settings.SettingError):   # too long even as plain text
             self.check([{"match": "x" * (settings.PATTERN_MAX + 1), "name": "X", "minutes": 30}])
 
+    def test_an_optional_part_inside_a_counted_repeat_refused(self):
+        """(#1221.11) A repeat that matches more than once around anything that itself repeats, an optional ? or {0,1}
+        included, backtracks exponentially: (.?){26}.{26}\\x00 took 39 seconds on one 41-character title in Chrome,
+        freezing the Body and activity tab for everyone on the profile."""
+        for p in ["(.?){26}.{26}\\x00", "(a?){20}a{20}", "(a{0,1}){30}b", "(?:a?)+b", "(a?b?)*c", "(x?){2,}y",
+                  "((a?)b){20}", "(a??){25}", "(?:.{0,1}){50}!"]:
+            self.refused(p, "very slow")
+        for p in ["(physical )?therapy", "(\\w+)? therapy", "(a?b?)?c", "a?a?a?a?a?a?a?a?", "(ab){2,5}"]:   # still taken
+            self.assertEqual(self.check([{"match": p, "regex": True, "name": "X", "minutes": 30}])[0]["match"], p)
+
     def test_accepted_ones_run_fast(self):
         """The safe subset stays quick even on a long title made to make it backtrack."""
         hostile = "a" * 5000 + "!"
