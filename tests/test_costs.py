@@ -512,6 +512,37 @@ class Costs(unittest.TestCase):
         self.assertEqual(len(got["oop"]["bills"]), 1)
         self.assertEqual(sorted(p["hsa"] for p in got["oop"]["payments"]), ["HSA", "HSA"])
 
+    def test_94_an_hsa_tag_leaves_claim_matching_as_it_was(self):   # #1410
+        """A payment that paid a bill, tagged HSA, read as "No claim" in its editor (any mark and no claim), so saving
+        the editor said it paid no claim, and a claim imported later wasn't matched: its share was counted twice (out of
+        pocket and not yet paid). Each payment says whether a person chose No claim (noClaim), apart from its other
+        marks; tagged HSA (the tag alone, as the editor sends it), a claim typed in after is matched to it."""
+        from server import profiles as prof
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        self.pid = prof.create_profile(db, "Costs HSA (fictional)", owner_id=uid)
+        db.close()
+        prov = "Cedar Dental (fictional)"
+        self.type_in([{"kind": "payment", "date": "2026-09-10", "payee": prov, "amount": "80"}])
+        r = self.robin.post(f"/api/profiles/{self.pid}/costs/bills", json={"service": "2026-09-01", "provider": prov, "amount": 80}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        bill = self.data()["oop"]["bills"][0]
+        pay = self.data()["oop"]["payments"][0]
+        self.assertEqual((pay["bill"], pay["claim"], pay["noClaim"]), (bill["id"], None, False), "it paid the bill")
+        now = self.mark(payment=pay["key"], hsa="HSA")["oop"]["payments"][0]
+        self.assertEqual((now["hsa"], now["marked"], now["claim"], now["noClaim"]), ("HSA", True, None, False),
+                         "tagged HSA: marked, but no claim was chosen")
+        now = self.mark(payment=pay["key"], claim=0)["oop"]["payments"][0]
+        self.assertEqual((now["hsa"], now["noClaim"]), ("HSA", True), "No claim chosen")
+        now = self.mark(payment=pay["key"], claim=-1)["oop"]["payments"][0]
+        self.assertEqual((now["hsa"], now["noClaim"]), ("HSA", False), "worked out again; the tag kept")
+        self.type_in([{"kind": "claim", "date": "2026-09-01", "provider": prov, "title": "Cleaning", "billed": "200", "paid": "120", "owe": "80"}])
+        d = self.data()
+        cid = next(e["id"] for e in d["events"] if e["k"] == "claim")
+        p, c = d["oop"]["payments"][0], {x["id"]: x for x in d["oop"]["claims"]}[cid]
+        self.assertEqual((p["claim"], p["match"], p["hsa"], c["counted"], c["by"]), (cid, "auto", "HSA", 0.0, [p["i"]]),
+                         "the claim imported later is paid by it: its share counted once, as the payment")
+
     def test_9b_a_payments_spreadsheet_with_both_signs(self):
         """#1199: a budgeting app's export (money out negative) saved, then one overlapping it with a refund row: only
         the new payment and the refund are new, the rest already here; the review says how it read the signs, and

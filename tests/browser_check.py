@@ -23321,6 +23321,20 @@ def main():
             page.wait_for_function("document.querySelector('#oopEdit .oop-msg') && document.querySelector('#oopEdit .oop-msg').textContent === 'Saved.'", timeout=10000)
             check("tagged FSA on the Costs tab, it moves to the FSA total", "$50" in page.inner_text("#oopFsa") and "$0" in page.inner_text("#oopHsa"),
                   [page.inner_text("#oopFsa"), page.inner_text("#oopHsa")])
+            # #1410: a payment with a mark of another kind (its tag) and no claim matched (one that paid a bill) read "No
+            # claim" in its editor, so its Save said it paid no claim and a claim imported later was counted twice: it
+            # reads "Work it out" unless No claim was chosen (noClaim), and Save sends a claim only when it's changed
+            sel1410 = js(f"""(async () => {{ const p = DATA.oop.payments.find(x => 'p' + x.i === '{row}'), out = [];
+                for (const no of [false, true]) {{ Object.assign(p, {{claim: null, match: null, bill: null, marked: true, noClaim: no}}); renderCosts();
+                  await new Promise(r => requestAnimationFrame(r)); out.push(document.getElementById('oopClaimSel')?.value); }}
+                p.noClaim = false; renderCosts(); return out; }})()""")
+            with page.expect_request(lambda q: "/costs/mark" in q.url and q.method == "PUT", timeout=10000) as rq1410:
+                page.click("#oopEdit >> text=Save")
+            sent1410 = rq1410.value.post_data_json
+            page.wait_for_function("document.querySelector('#oopEdit .oop-msg')?.textContent === 'Saved.'", timeout=10000)
+            check("…a payment tagged, with no claim matched, reads “Work it out”, not “No claim”, unless No claim was chosen; its Save "
+                  "sends the tag alone, the claim untouched (#1410: saved as No claim, a claim imported later was counted twice)",
+                  sel1410 == ["-1", "0"] and "claim" not in sent1410 and sent1410.get("hsa") == "FSA", [sel1410, sent1410])
             # #1198: a payment counted once (as if another import had it too), "These are two payments" pressed from the
             # keyboard: saved, the button isn't drawn again, and focus goes to the editor's Save (it fell to <body>);
             # Save itself keeps it
