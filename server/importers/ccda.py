@@ -269,6 +269,20 @@ def _when(el, which="low"):
     return None
 
 
+def _own_time(el, t_org):
+    """An observation's time, or its organizer's when it has no date of its own. One whose own date isn't on the
+    calendar (20260230) gives None, never the organizer's day: it's left out with the warning (#1360)."""
+    t = _when(el)
+    if t:
+        return t
+    for et in _all(el, "h:effectiveTime"):
+        if et.get(XSI_TYPE, "").endswith(("PIVL_TS", "EIVL_TS")):
+            continue
+        if et.get("value") or any(b.get("value") for b in _all(et, "h:low") + _all(et, "h:high")):
+            return None   # dated, but not a real day
+    return t_org
+
+
 def _idkey(el):
     """Source key from an entry's first usable <id>: "ccda:<root>^<extension>" (or "ccda:<root>"); None without one."""
     for i in _all(el, "h:id"):
@@ -477,7 +491,7 @@ def _results(doc, out):
                 loinc = code.get("code") if code is not None and code.get("codeSystem") == "2.16.840.1.113883.6.1" else None
                 other = (code.get("codeSystem"), code.get("code")) if code is not None and not loinc \
                     and code.get("codeSystem") and code.get("code") else None
-                t = _when(obs) or t_org
+                t = _own_time(obs, t_org)
                 x, raw, unit = _value(obs)
                 lo, hi, rng, edge = _range(doc, obs)
                 if not unit and x is not None:      # a string value: the unit may only be written in the range
@@ -540,7 +554,7 @@ def vital_readings(doc):
         for obs, t_org in pairs:
             code = _f(obs, "h:code")
             c = code.get("code") if code is not None else None
-            t = _when(obs) or t_org
+            t = _own_time(obs, t_org)
             x, raw, unit = _value(obs)
             if not t or x is None:
                 continue

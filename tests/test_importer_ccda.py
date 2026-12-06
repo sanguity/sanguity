@@ -366,6 +366,27 @@ class Refuse(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not well-formed XML"):
             ccda.parse(files("truncated.xml"))
 
+    def test_an_observations_impossible_date_never_takes_its_organizers(self):
+        """(#1360, Gemini on batch 1a) a lab result dated 2026-02-30 inside a panel dated 2026-03-02 is left out with the
+        calendar warning, never filed under the panel's day; its panel's other results keep theirs. Same twice."""
+        d = tempfile.mkdtemp()
+        try:
+            src = open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8").read()
+            bad = '<effectiveTime value="20260302081000-0500"/>'
+            self.assertIn(bad, src)
+            p = os.path.join(d, "maple-grove-ccd.xml")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(src.replace(bad, '<effectiveTime value="20260230081000-0500"/>', 1))   # the panel's first: Hemoglobin
+            outs = [ccda.parse({"maple-grove-ccd.xml": p}) for _ in range(2)]
+            self.assertEqual(json.dumps(outs[0], sort_keys=True), json.dumps(outs[1], sort_keys=True))
+            labs = outs[0]["data"]["labs"]
+            hgb = [pt for x in labs if "hemoglobin" in x["name"].lower() and "a1c" not in x["name"].lower() for pt in x["pts"]]
+            self.assertFalse([pt for pt in hgb if pt[1] == 11.2], "the impossible-dated result is left out, not moved")
+            self.assertTrue(any("exist" in w for w in outs[0]["warnings"]), outs[0]["warnings"])
+            self.assertTrue(any(pt[0][:10] == "2026-03-02" for x in labs for pt in x["pts"]), "the panel's others kept")
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_malformed_alongside_a_good_file_is_a_warning(self):
         r = ccda.parse(files("truncated.xml", "maple-grove-ccd.xml"))
         self.assertTrue(r["data"]["events"])
