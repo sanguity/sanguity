@@ -56,7 +56,7 @@ recorded outside any logged period, with each day's flow; and marks: ovulation t
 each on its day. On a day both apps sent flow, Health Connect's is the day's, as for the other metrics; the same mark
 from both apps is shown once.
 """
-import json, re
+import hashlib, json, re
 from datetime import date, datetime, timedelta, timezone
 
 APP = {"hc": "Health Connect", "hae": "Apple Health"}
@@ -74,7 +74,17 @@ HAE = {"menstrual_flow": "flow", "menstruation": "flow", "menstruation_flow": "f
        "hkcategorytypeidentifiercervicalmucusquality": "mucus",
        "hkcategorytypeidentifierintermenstrualbleeding": "spotting"}
 HAE_NEVER = {"sexual_activity", "hkcategorytypeidentifiersexualactivity"}
-HAE_ALSO = {"basal_body_temperature", "hkquantitytypeidentifierbasalbodytemperature"}
+# (#1239.5) HealthKit's other reproductive-health records, by its identifiers and Health Auto Export's names (worked
+# out from its other metrics' names: HealthKit's words in snake case, unchecked against the app): pregnancy and its
+# tests, contraceptive, progesterone tests, lactation, and the cycle-deviation notices. Nothing reads them; off,
+# they aren't kept either.
+REPRODUCTIVE = ("pregnancy", "pregnancy_test_result", "contraceptive", "lactation", "progesterone_test_result",
+                "irregular_menstrual_cycles", "infrequent_menstrual_cycles", "prolonged_menstrual_periods",
+                "persistent_intermenstrual_bleeding", "bleeding_during_pregnancy", "bleeding_after_pregnancy")
+HAE_ALSO = {"basal_body_temperature", "hkquantitytypeidentifierbasalbodytemperature"} | set(REPRODUCTIVE) | \
+    {"hkcategorytypeidentifier" + n.replace("_", "") for n in REPRODUCTIVE}
+# which types strip takes out, as the receiver marks an archive cleaned: one cleaned with fewer is cleaned again once
+LEFT_OUT = hashlib.sha256(",".join(sorted(set(HAE) | HAE_ALSO | HAE_NEVER | set(HC) | HC_ALSO | HC_NEVER)).encode()).hexdigest()[:16]
 
 LABEL = {"flow": "Flow", "period": "Period", "ovulation": "Ovulation test", "mucus": "Cervical mucus",
          "spotting": "Spotting"}

@@ -258,10 +258,10 @@ def imported(db, pid):
 
 def strip_uploads(db, pid, upload_id=None, on=False, upto=None):
     """Write a profile's uploaded Apple Health exports again without what isn't kept (#555): sexual activity always,
-    and while tracking is off (on False) every cycle record and basal body temperature, as the receiver leaves them out
-    of a phone's upload (cycle.strip): each Apple Health export among its ready uploads (or upload_id's alone), whatever
-    its .xml file is called (#1205, as apple_health._export_file reads it: <HealthData in its head), streamed, the rest
-    of it as it was. Called when tracking is turned off or everything deleted (drop_imported), and as an upload is
+    and while tracking is off (on False) every cycle record, basal body temperature and the other reproductive
+    records (#1239.5), as the receiver leaves them out of a phone's upload (cycle.strip): each Apple Health export
+    among its ready uploads (or upload_id's alone), whatever its .xml file is called (#1205, as
+    apple_health._export_file reads it: <HealthData in its head), streamed, the rest of it as it was. Called when tracking is turned off or everything deleted (drop_imported), and as an upload is
     finished (routes_uploads.py, export.py), so an upload holds none while it's off. One that can't be read (not
     well-formed, entities) is left as it came: its import refuses it, and the upload goes with that (#547). Returns
     how many records were left out. One that fails (no room for the copy, a file that can't be read or written) is
@@ -304,8 +304,9 @@ class NotRewritten(uploads.UploadError):
         self.failed = failed
 
 
-STRIPPED = "uploads_health_stripped_2"   # meta: how far strip_old has got, "<the highest upload id then>:<done to>"
+STRIPPED = "uploads_health_stripped_3"   # meta: how far strip_old has got, "<the highest upload id then>:<done to>"
 STRIPPED_1 = "uploads_health_stripped"   # (#555's: done with an export.xml's alone; #1205 reads every upload again)
+STRIPPED_2 = "uploads_health_stripped_2"   # (#1205's: without the other reproductive records, #1239.5 reads every upload again)
 
 
 def strip_old(db):
@@ -319,8 +320,11 @@ def strip_old(db):
     many records were left out; one that fails is said, and the next start goes on from it (#1205). The mark is
     #1205's own (STRIPPED): #555's read only files named export.xml and passed over one that failed, so an Apple Health
     export called otherwise ("eksport.xml", "export (1).xml"), or a turn-off's rewrite that failed, kept its records
-    after a version with #555 had started; every upload is read once again at the first start with #1205."""
+    after a version with #555 had started; every upload is read once again at the first start with #1205, and again
+    at the first start with #1239.5 (pregnancy, contraceptive, lactation and the other reproductive records, kept
+    before it whatever tracking was)."""
     dbm.meta_set(db, STRIPPED_1, None)
+    dbm.meta_set(db, STRIPPED_2, None)
     try:
         upto, done = (int(x) for x in (dbm.meta_get(db, STRIPPED) or "").split(":"))
     except ValueError:   # (none yet: the first start)

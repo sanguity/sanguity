@@ -898,6 +898,7 @@ class Store:
                 self.db.execute("INSERT OR IGNORE INTO processed VALUES(?,?,?)", (0, hashlib.sha256(kept).hexdigest(), now))
                 n += 1
         self.meta("cycle_clean", 1)
+        self.meta("cycle_left_out", cycle.LEFT_OUT)   # (#1239.5) with what it took out
         if token:
             self.meta("cycle_purged", token)
             self.meta("cycle_purged_at", now)
@@ -1108,7 +1109,8 @@ def cycle_sweep(stores):
         if store is not None:
             if token and token != store.meta("cycle_purged"):
                 store.cycle_purge(token)
-            elif slot not in on and store.meta("cycle_clean") != "1":
+            elif slot not in on and (store.meta("cycle_clean") != "1" or   # (#1239.5) or cleaned of fewer types
+                                     store.meta("cycle_left_out") != cycle.LEFT_OUT):
                 store.cycle_purge()
             elif not token and store.meta("cycle_purged") is not None:   # (#946) seen done by the app
                 store.db.execute("DELETE FROM meta WHERE k IN ('cycle_purged', 'cycle_purged_at')")
