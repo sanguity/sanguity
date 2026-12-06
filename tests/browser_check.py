@@ -20279,7 +20279,7 @@ def main():
             p797 = c797.new_page()
             for path, sizes, then, drawn in (("sharing.html?profile=1#milestones", ((900, 800, 1.5), (900, 800, 2), (844, 390, 1.5), (1400, 900, 1)), None, "#sec-milestones .set-hd"),
                                              ("?profile=1#labs", ((360, 800, 2), (412, 860, 2)), "#periodPill", "#presets button"),
-                                             ("sources.html?profile=1#manual", ((320, 640, 1.3), (360, 800, 1.5), (412, 860, 2), (360, 800, 2), (900, 800, 1), (1400, 900, 1)), None, ".man-row input[type=date]")):
+                                             ("sources.html?profile=1#manual", ((320, 640, 1.3), (360, 800, 1.5), (412, 860, 2), (360, 800, 2), (900, 800, 1), (900, 800, 2), (1400, 900, 1)), None, ".man-row input[type=date]")):
                 for w, h, k in sizes:
                     p797.set_viewport_size({"width": w, "height": h})
                     p797.goto(f"{base}/{path}")
@@ -20300,6 +20300,68 @@ def main():
             c797.close()
             check("…and no date or time field narrower than its date or time, with text at 130% to 200%: Settings → Milestones above 700 px and on a "
                   "phone on its side, the period's custom dates on a phone, Type records in at 320 to 412 px and wider (#797)", not bad797 and seen797 >= 20, bad797 or seen797)
+            # ---- #1329: Type records in, the Lab results row at 320 to 412 px with text at 100% to 200%, light and dark: no two
+            # fields of a row over each other (more than 2 px each way), none past the card's edge, each input/select at least
+            # as wide as its own content (CUT797's copy beside it, for text and number fields and selects too)
+            ROW1329 = r"""() => { const out = [];
+              for (const row of document.querySelectorAll('.man-row')) {
+                const card = row.parentElement.getBoundingClientRect(), fs = [...row.querySelectorAll('label')].filter(f => f.checkVisibility());
+                const name = f => (f.className.match(/f-\w+/) || [f.textContent.trim().slice(0, 8)])[0];
+                for (let a = 0; a < fs.length; a++) {
+                  const A = fs[a].getBoundingClientRect();
+                  if (A.right > card.right + 1 || A.left < card.left - 1) out.push(name(fs[a]) + ' past the card');
+                  for (let b = a + 1; b < fs.length; b++) {
+                    const B = fs[b].getBoundingClientRect();
+                    if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 2 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 2)
+                      out.push(name(fs[a]) + (A.top > B.top ? ' under ' : ' over ') + name(fs[b]));
+                  }
+                }
+                for (const i of row.querySelectorAll('input, select')) { if (!i.checkVisibility()) continue;
+                  const c = i.cloneNode(true); c.removeAttribute('id'); c.style.cssText = 'position:absolute;left:0;top:0;width:max-content;min-width:0;max-width:none;visibility:hidden';
+                  if (i.tagName === 'INPUT' && !/date|time/.test(i.type)) { c.removeAttribute('placeholder'); c.size = 1; c.value = i.value || ''; }
+                  i.parentElement.append(c); const need = c.getBoundingClientRect().width; c.remove();
+                  if (need > i.getBoundingClientRect().width + 0.5) out.push((i.dataset.f || i.id || i.type) + ' ' + Math.round(i.getBoundingClientRect().width) + ' of ' + Math.round(need) + ' px');
+                } }
+              return out; }"""
+            bad1329, seen1329 = {}, 0
+            for theme in ("light", "dark"):
+                c1329 = browser.new_context(storage_state=page.context.storage_state(), bypass_csp=True, color_scheme=theme)
+                p1329 = c1329.new_page()
+                for w, h in ((320, 640), (360, 800), (412, 860)):
+                    for k in (1, 1.3, 2):
+                        p1329.set_viewport_size({"width": w, "height": h})
+                        p1329.goto(f"{base}/sources.html?profile=1#manual")
+                        p1329.wait_for_selector("#manKind-labs", state="attached", timeout=15000)
+                        p1329.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }", big_text_css(k))
+                        p1329.evaluate("() => { const f = document.querySelector('.man-fold'); if (f) f.open = true; document.getElementById('manKind-labs').click(); }")
+                        p1329.wait_for_selector(".man-row input", state="attached", timeout=10000)
+                        p1329.wait_for_timeout(300)
+                        got = p1329.evaluate(ROW1329)
+                        seen1329 += 1
+                        if got:
+                            bad1329[f"{theme} {w} {int(k * 100)}%"] = (f"Value over Unit at {w} {int(k * 100)}%: " if any(" over " in g for g in got) else "") + "; ".join(sorted(set(got)))
+                c1329.close()
+            check("…and Type records in, a Lab results row at 320, 360 and 412 px with text at 100%, 130% and 200%, light and dark: no two of its "
+                  "fields over each other, none past the card, each field as wide as its content (#1329: Value over Unit at 320 200%)", not bad1329 and seen1329 == 18, bad1329 or seen1329)
+            # ---- #1330: Type records in doesn't scroll sideways at 700 to 1400 px with text at 100%, 150% and 200% (the kind
+            # buttons' column once held the chips too narrow for them)
+            bad1330 = {}
+            c1330 = browser.new_context(storage_state=page.context.storage_state(), bypass_csp=True)
+            p1330 = c1330.new_page()
+            for w in (700, 800, 850, 900, 1000, 1100, 1200, 1300, 1400):
+                for k in (1, 1.5, 2):
+                    p1330.set_viewport_size({"width": w, "height": 900})
+                    p1330.goto(f"{base}/sources.html?profile=1#manual")
+                    p1330.wait_for_selector("#manKind-labs", state="attached", timeout=15000)
+                    p1330.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }", big_text_css(k))
+                    p1330.wait_for_timeout(300)
+                    over = p1330.evaluate("""() => { const d = document.documentElement, r = d.clientWidth, out = d.scrollWidth - r;
+                      return [out, out ? [...document.querySelectorAll('#panel-manual *')].filter(e => e.checkVisibility() && e.getBoundingClientRect().right > r + 1).slice(0, 4).map(e => e.id || e.className || e.tagName) : []]; }""")
+                    if over[0]:
+                        bad1330[f"{w} {int(k * 100)}%"] = f"{over[0]} px sideways: {over[1]}"
+            c1330.close()
+            check("…and Type records in doesn't scroll sideways from 700 to 1400 px with text at 100%, 150% and 200% (#1330: the kind buttons' column fits its chips)",
+                  not bad1330, bad1330)
             # #987: …and the drawer's forms whose date and time share a row (.jwhen): a reminder's From and Until were cut at
             # 412 px with 200% text ("11/25/202", "mm/dd/yy"), a dose's and a journal entry's date and time too, and a
             # reminder's time beside its Remove at 320 px. At 320, 360 and 412 px with text at 200%, and from 320 to 1400 px as
