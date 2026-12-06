@@ -105,6 +105,30 @@ class Parsing(unittest.TestCase):
                 self.assertIn("private or local", str(e.exception))
             conn.assert_not_called()
 
+    def test_ipv6_addresses_carrying_an_ipv4_address_are_judged_by_it(self):   # #1209.1
+        """NAT64 (64:ff9b::/96), IPv4-translated (::ffff:0:0:0/96) and IPv4-compatible (::/96) addresses reach the
+        IPv4 address they carry, so they pass only when that address is public: a link host resolving to
+        64:ff9b::a9fe:a9fe is the cloud metadata address behind a NAT64 gateway."""
+        cases = {"64:ff9b::": ("169.254.169.254", "10.1.2.3", "127.0.0.1", "192.168.1.20"),
+                 "::ffff:0:": ("169.254.169.254", "10.1.2.3", "127.0.0.1", "192.168.1.20"),
+                 "::": ("169.254.169.254", "10.1.2.3", "127.0.0.1", "192.168.1.20", "0.0.0.1")}
+        for prefix, private in cases.items():
+            for v4 in private:
+                self.assertFalse(shl._allowed(prefix + v4), prefix + v4)
+            self.assertTrue(shl._allowed(prefix + "8.8.8.8"), prefix + "8.8.8.8")
+        self.assertTrue(shl._allowed("2001:4860:4860::8888"))   # an ordinary public IPv6 address still passes
+        with mock.patch.object(shl, "ALLOW_PRIVATE", False), mock.patch("socket.create_connection") as conn:
+            with self.assertRaises(shl.Refused) as e:   # as a literal in the link
+                shl._request("GET", "https://[64:ff9b::a9fe:a9fe]/latest")
+            self.assertIn("private or local", str(e.exception))
+            for ip in ("64:ff9b::a9fe:a9fe", "::ffff:0:a00:1", "::a9fe:a9fe"):   # a name whose AAAA record is one
+                with mock.patch("socket.getaddrinfo", return_value=[(10, 1, 6, "", (ip, 443, 0, 0))]):
+                    with self.assertRaises(shl.Refused, msg=ip) as e:
+                        shl._request("GET", "https://records.example.org/m",
+                                     permit=net.Permit("test", {"records.example.org"}))
+                    self.assertIn("private or local", str(e.exception))
+            conn.assert_not_called()
+
     def test_health_card_numeric_qr(self):
         k = ec.generate_private_key(ec.SECP256R1())
         jws = shl.sign_card({"iss": "https://issuer.example.org", "vc": {"credentialSubject": {"fhirBundle": shl_server.bundle()}}}, k, "k1")
