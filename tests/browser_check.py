@@ -27159,6 +27159,33 @@ def main():
             check("Overview: the creatinine tile in µmol/L, with the reported value", "µmol/L" in tile and re.search(r"Reported [\d.]+ mg/dL", tile), tile)
             wtile = js("[...document.querySelectorAll('#view-overview .tile')].find(t => t.textContent.startsWith('Weight'))?.textContent || ''")
             check("…the weight tile in kg, with the reported lb", "kg" in wtile and re.search(r"Reported [\d.]+ lb", wtile), wtile)
+            # Body and activity follows Units for weight and lean mass (#769): tile, period line, table, left-out note
+            ov_kg = js("SERIES.find(s => s.key === 'weight').pts.at(-1)[1]")
+            js("state.tables.clear(); switchTab('health')")
+            page.wait_for_selector("#h-body", timeout=10000)
+            btile = js("[...document.querySelectorAll('#view-health .tile')].find(t => t.textContent.startsWith('Weight'))?.textContent || ''")
+            check("Body: with Units in kg, the weight tile says kg, the reported lb beside it and no other lb (#769)",
+                  "kg" in btile and re.search(r"Reported [\d.]+ lb", btile) and not re.search(r" lb", re.sub(r"Reported [\d.]+ lb", "", btile)), btile)
+            bmi_before = js("H.bmi.map(r => +r.v.toFixed(2))")
+            js("state.tables.add('#h-body'); renderHealth()")
+            settle(300)
+            bt = js("""(() => { const t = document.querySelector('#h-body table.data'); return t && {head: [...t.tHead.rows[0].cells].map(c => c.textContent),
+                first: [...t.tBodies[0].rows[0].cells].map(c => c.textContent), bmi: H.bmi.map(r => +r.v.toFixed(2)), wu: H.wu}; })()""")
+            first_w = float(re.match(r"[\d.]+", bt["first"][1]).group()) if bt else None
+            check("…the table says Weight (kg), and Lean mass (kg) with body composition, its first weight the Overview tile's to 0.1",
+                  bt and bt["head"][:2] == ["Date", "Weight (kg)"] and bt["head"][2] == "From" and (("Lean mass (kg)" in bt["head"]) or "Lean mass (lb)" not in bt["head"])
+                  and "(lb)" not in " ".join(bt["head"]) and abs(first_w - ov_kg) < 0.06, (bt, ov_kg))
+            check("…and the BMI is the same numbers as in lb", bt and bt["bmi"] == bmi_before, (bt and bt["bmi"][:5], bmi_before[:5]))
+            says = js("""(() => { const o = H.wOut.length ? [H.wOut[0][1]] : []; renderHealth();
+                return [(document.querySelector('#view-health').textContent.match(/(Weight|weights?)[^.]*? (kg|lb)\b/g) || []).slice(0, 4),
+                  H.wOut.length ? wOutWords(-Infinity, Infinity)?.textContent : null]; })()""")
+            check("…the period line and the note on readings left out end in kg, none in lb",
+                  all(x.endswith(" kg") for x in says[0]) and (says[1] is None or (" kg" in says[1] and " lb" not in says[1])), says)
+            js("CFG.units = {...CFG.units, weight: 'reported'}; renderHealth()")
+            settle(300)
+            head_lb = js("[...document.querySelector('#h-body table.data').tHead.rows[0].cells].map(c => c.textContent)")
+            check("…and with Units back to As reported the table says Weight (lb) again", head_lb[1] == "Weight (lb)", head_lb)
+            js("CFG.units = {...CFG.units, weight: 'kg'}; state.tables.clear(); switchTab('overview')")
             # over all of the records: the period earlier checks can leave saved (the last 30 days) starts hours after the
             # demo's last creatinine, so the charts had no results and the table no rows in some runs
             js("state.sel = new Set(['Creatinine', 'Total Bilirubin']); state.tables.clear(); setPeriod('all'); switchTab('labs', 'chart'); renderLabs()")   # (its charts: Labs opens on Latest, #1160)
