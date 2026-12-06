@@ -5073,6 +5073,21 @@ def med_start_check(check, browser, base, cookies):
         today = js("document.getElementById('medToday').innerText")
         check("…added when said yes, and not listed in Today's doses before it starts (#1359)",
               "Futuremed 1359" not in today and "Futuremed 1359" in js("document.getElementById('view-medications').innerText"), today[:300])
+        # (#1359) the Overview's Medications card, with it the only current one (MEDS narrowed for the call, then put back):
+        # it says so, not that the records give each an end; with a second one starting later still, it names the soonest
+        ov = js("""() => { const keep = MEDS.slice(), m = MEDS.find(m => m.name === 'Futuremed 1359'), hint = () => { renderOverview();
+            return document.querySelector('#ovMeds .hint')?.textContent || ''; };
+          MEDS.splice(0, MEDS.length, m); const one = hint(), day = fmtD(medSince(m));
+          const later = isoDay(dayTs('2032-01-01')), m2 = {...m, name: 'Futuremed 2 1359', key: m.key + '-2',
+            spans: m.spans.map(s => ({...s, from: later, ts: dayTs(later)}))};
+          MEDS.splice(0, MEDS.length, m2, m); const two = hint();
+          MEDS.splice(0, MEDS.length, ...keep); renderOverview(); return [one, two, day]; }""")
+        check("the Overview, with the only current medication starting after today, says when it starts, not that the records give each an end; "
+              "with two, the first and how many (#1359)",
+              ov[0] == f"None started yet: Futuremed 1359 starts {ov[2]}." and "2031" in ov[2] and "give each an end" not in ov[0]
+              and ov[1] == f"None started yet: 2 start after today, the first Futuremed 1359 on {ov[2]}.", ov)
+        js("switchTab('medications')")   # (the Overview's drawing above set the page's header)
+        page.wait_for_selector("#medToday", timeout=10000)
         head = js("document.getElementById('tabHead').textContent")
         check("…and the page's header says it apart (\"1 more starts after today\"), never \"the newest since\" a month to come (#1359)",
               "1 more starts after today." in head and "2031" not in head, head)
