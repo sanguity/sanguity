@@ -17746,6 +17746,32 @@ def main():
             check("…a phone's Back the browser can't cancel, with the question up, leaves the question on top and answerable; Keep editing shows the drawer again, "
                   "words kept, focus back in them (#1354, review rounds 2 and 3)",
                   r2["uncancelable"] == [QUESTION771, True, 1] and r2["uncancelable kept"] == [[True, True, WORDS1354], 0, True], r2)
+            # ---- #1407: picking another profile with words typed in the drawer (docked, the page usable) reloaded the page and
+            # dropped them unasked. Asked first in the app's dialog; Keep editing leaves the profile, its menu and the address
+            js("closeDrawer({force: true})")
+            page.set_viewport_size({"width": 1400, "height": 900})
+            open_tab("timeline")
+            settle(300)
+            js("journalNew()"); settle(300)
+            page.keyboard.type(WORDS1354)
+            was1407 = js("() => [PROFILE.id, location.search, localStorage.getItem('ht-profile'), document.getElementById('profileMenuBtn').textContent]")
+            pick_profile(page, label="Second person (owner)")
+            settle(400)
+            sw = {"ask": js(ASK771)}
+            answer771(True)
+            sw["kept"] = [js("() => [PROFILE.id, location.search, localStorage.getItem('ht-profile'), document.getElementById('profileMenuBtn').textContent]"),
+                          js("document.getElementById('profile').value"), js(AT771)]
+            pick_profile(page, label="Second person (owner)")
+            settle(400)
+            answer771(False)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'Second person'", timeout=20000)
+            sw["after"] = js("PROFILE.name")
+            check("picking another profile with words typed in the drawer asks first (#1407): Keep editing keeps the words, the profile, "
+                  "its menu and the address; Discard opens the other profile",
+                  sw["ask"] == QUESTION771 and sw["kept"] == [was1407, str(was1407[0]), ["#timeline", "timeline", True, WORDS1354]]
+                  and sw["after"] == "Second person", [was1407, sw])
+            page.goto(base + f"/?profile={was1407[0]}#timeline")   # back to the profile the rest of the part reads
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {was1407[0]}", timeout=20000)
             # ---- #1354 (round 3): a save or an Undo answered forgets only the form it was sent from, and draws the drawer
             # again only while it shows what it was sent from. (R3-1a) a record's Rename typed in, then its own Undo of an
             # earlier edit: the Undo's answer forgot every form and drew the record again over the title typed; (R3-1b) a
