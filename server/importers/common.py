@@ -419,9 +419,19 @@ def not_finite_left_out(n):
     return f"Left out {n} number{'s' if n != 1 else ''} too large to keep or not a number at all (such as Infinity or NaN)."
 
 
+def finite(x):
+    """Whether the number x (int or float) is one a float holds, finite: not NaN or Infinity, nor an int past the
+    largest float (1e999 written as 400 digits, which math.isfinite can't even convert)."""
+    try:
+        return math.isfinite(x)
+    except OverflowError:
+        return False
+
+
 def finite_json(left, parse_float=float):
     """json.load's hooks that leave out (as None) a number no browser can read, counting each in left[0]; parse_float
-    reads the others."""
+    reads the others. An integer of more digits than the largest float has (309) is never converted (Python refuses
+    a string of over 4,300 digits, with a message of its own)."""
     def number(s):
         v = parse_float(s)
         if math.isfinite(v):
@@ -429,10 +439,17 @@ def finite_json(left, parse_float=float):
         left[0] += 1
         return None
 
+    def integer(s):
+        v = int(s) if len(s) <= 310 else None
+        if v is not None and finite(v):
+            return v
+        left[0] += 1
+        return None
+
     def constant(s):
         left[0] += 1
         return None
-    return {"parse_float": number, "parse_constant": constant}
+    return {"parse_float": number, "parse_int": integer, "parse_constant": constant}
 
 
 def load_json(path, rel, spent=None, **kw):

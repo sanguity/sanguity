@@ -44,8 +44,14 @@ def year_of(d, start=1):
     return y if m >= start else y - 1
 
 
-def _money(x):   # (#1217) never NaN or Infinity: the preview answered 500
-    return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else 0.0
+def _money(x):   # (#1217) never NaN, Infinity or an int past the largest float: the preview answered 500
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return 0.0
+    try:
+        v = float(x)
+    except OverflowError:   # 1e999 written as 400 digits
+        return 0.0
+    return round(v, 2) if math.isfinite(v) else 0.0
 
 
 def payments(data, year, start=1):

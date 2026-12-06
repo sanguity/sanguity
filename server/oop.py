@@ -88,8 +88,12 @@ def payment_key(p):
     if isinstance(k, str) and k.strip():
         return k
     amount = p.get("amount")
-    return "pay:h:" + _h(p.get("d"), p.get("payee"), f"{amount:.2f}" if isinstance(amount, (int, float)) else amount,
-                         p.get("account"), p.get("memo"))
+    if isinstance(amount, (int, float)):
+        try:
+            amount = f"{amount:.2f}"
+        except OverflowError:   # (#1217) an int past the largest float (1e999 as 400 digits), kept before it was refused
+            amount = "too large"
+    return "pay:h:" + _h(p.get("d"), p.get("payee"), amount, p.get("account"), p.get("memo"))
 
 
 VIA = "via"   # (#1190) a payment's import, as an export stamps it: "<import id>", after an earlier one "<id>/<earlier>"
@@ -186,8 +190,14 @@ def _account_tag(account):
     return None
 
 
-def _money(x):   # (#1217) never NaN or Infinity, which no browser's JSON.parse reads: as costplan._money
-    return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else 0.0
+def _money(x):   # (#1217) never NaN, Infinity or an int past the largest float: as costplan._money
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return 0.0
+    try:
+        v = float(x)
+    except OverflowError:   # 1e999 written as 400 digits
+        return 0.0
+    return round(v, 2) if math.isfinite(v) else 0.0
 
 
 def _ref(p):

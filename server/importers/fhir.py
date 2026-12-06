@@ -351,7 +351,7 @@ def num(x):
     if isinstance(x, bool):
         return None
     if isinstance(x, (int, float)):
-        return x if math.isfinite(x) else None   # (#1218) never one no browser can read
+        return x if common.finite(x) else None   # (#1218) never one no browser can read, nor past the largest float
     return common.number_text(x) if isinstance(x, str) else None
 
 

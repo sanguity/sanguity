@@ -15,7 +15,7 @@ every time the same source data is parsed and unique within one parse's output.
 
 Standard library only here, so build.py can import common.py through this package.
 """
-import collections, importlib, logging, math, os, pkgutil, re
+import collections, importlib, logging, math, os, pkgutil, re, sys
 
 log = logging.getLogger("sanguity.importers")
 
@@ -31,6 +31,7 @@ MAX_NAME = 4096
 # ... and any other text a record holds (a visit's sub, a letter's body, a detail's fields), at most: the longest a
 # portal writes is a note of some kilobytes, and what the child sends back is unpickled whole in the server
 MAX_TEXT = 1024 ** 2
+_LARGEST = sys.float_info.max   # an int past it can't be a float (1e999 written as 400 digits, #1217)
 
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
@@ -219,6 +220,9 @@ def check(out, files=None):
                 if not math.isfinite(x):
                     p.append(f"data[{k!r}] holds a number too large to keep, or not a number")
                     break
+            elif isinstance(x, int) and not isinstance(x, bool) and abs(x) > _LARGEST:   # (#1217) 1e999 as 400 digits
+                p.append(f"data[{k!r}] holds a number too large to keep, or not a number")
+                break
             elif isinstance(x, dict):
                 stack += x.keys()
                 stack += x.values()

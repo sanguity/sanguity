@@ -184,8 +184,14 @@ def drop_plan(db, pid, eid):
     return _drop(db, "cost_plans", pid, eid)
 
 
-def _money(x):
-    return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else 0.0
+def _money(x):   # never NaN, Infinity or an int past the largest float (1e999 as 400 digits: OverflowError, #1217)
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return 0.0
+    try:
+        v = float(x)
+    except OverflowError:
+        return 0.0
+    return round(v, 2) if math.isfinite(v) else 0.0
 
 
 FLOWS = ("paid", "premiums", "notPaid", "unpaidShares", "unpaidBills", "hsa", "fsa")
