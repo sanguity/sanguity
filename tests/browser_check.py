@@ -7353,6 +7353,18 @@ def main():
             hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
             hp.goto(base + "/" + made289["path"])
             hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            # #1236: a share link's Lab results with only results given in words said "No lab results in this range": each
+            # is listed, test, date and words; a test with numbers keeps its row in Latest results
+            sh1236 = hp.evaluate("""() => { const text = [{name: 'Fictional culture', label: 'Fictional culture', panel: '', unit: '', results: [],
+                texts: [{t: '2026-11-16T08:00:00', value: 'No growth'}, {t: '2026-10-02T08:00:00', value: 'Light growth'}]}];
+              const a = SH_DRAW.results(text), b = SH_DRAW.results([]);
+              return {rows: [...a.querySelectorAll('table:not(.share-latest) tbody tr')].map(r => [...r.cells].map(c => c.textContent.replace(/\\s+/g, ' ').trim())),
+                      latest: a.querySelectorAll('table.share-latest').length, text: a.textContent, none: b.textContent,
+                      days: ['2026-11-16T08:00:00', '2026-10-02T08:00:00'].map(t => shDay(t).replace(/\\s+/g, ' '))}; }""")
+            check("…a share link's Lab results lists results given in words (test, date, the words), not “No lab results in this range”; "
+                  "with none of either it still says so (#1236)",
+                  sh1236["rows"] == [["Fictional culture", sh1236["days"][0], "No growth"], ["Fictional culture", sh1236["days"][1], "Light growth"]]
+                  and sh1236["latest"] == 0 and "No lab results in this range" not in sh1236["text"] and sh1236["none"] == "No lab results in this range.", sh1236)
             l289 = hp.evaluate("""() => { const t = document.querySelectorAll('#share-results table.share-latest'), rows = [...t[0].tBodies].flatMap(b => [...b.rows]);
           const tests = rows.filter(r => r.querySelector(':scope>th>.share-open'));
           return {tables: t.length, h3: document.querySelectorAll('#share-results h3').length, tests: tests.map(r => r.querySelector('.share-open').textContent),
@@ -32093,6 +32105,21 @@ def main():
             page.goto(base + "/?profile=1#labs")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             settle(300)
+            # #1236: a profile whose only lab results are text ("No growth", "Negative") had Labs' empty state ("Lab
+            # results appear here… Add lab results"): Labs shows Latest, each test's latest text result with its date, in
+            # words (the series made in the page for the moment, the records' put back after)
+            words1236 = js("""(() => { const had = SERIES, was = state.labsView, t = n => isoDay(state.to - n * DAY) + 'T08:00:00';
+                SERIES = [{name: 'Fictional culture', unit: '', panel: 'Microbiology', pts: [], n: 0, txt: [[t(40), 'Light growth'], [t(20), 'No growth']]},
+                          {name: 'Fictional qualitative marker', unit: '', panel: '', pts: [], n: 0, txt: [[t(10), 'Negative']]}];
+                state.labsView = 'chart'; renderLabs();
+                const out = {none: !!document.getElementById('labsNone'), hidden: document.getElementById('labsLatest').hidden, says: document.getElementById('ltSays').textContent,
+                  rows: [...document.querySelectorAll('#ltWords li')].map(li => li.textContent.replace(/\\s+/g, ' ').trim()),
+                  want: [['Fictional culture', 'No growth', t(20)], ['Fictional qualitative marker', 'Negative', t(10)]].map(([n, v, d]) => `${nice(n)}: ${v}, ${fmtD(zParse(d))}`)};
+                SERIES = had; state.labsView = was; renderLabs(); return out; })()""")
+            check("Labs with only results given in words (“No growth”, “Negative”): not its empty state; Latest lists each test's latest, "
+                  "its words and date, and says it's each lab's latest result (#1236)",
+                  not words1236["none"] and not words1236["hidden"] and words1236["rows"] == words1236["want"]
+                  and "latest result" in words1236["says"] and "No lab has" not in words1236["says"], words1236)
             pick997 = js("labsPicked")   # (#997: the view picked, the checks after these leave as it was)
             page.click("#labsView button[data-view=latest]")
             js("applyPreset('2y')")

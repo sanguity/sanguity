@@ -265,7 +265,8 @@ class ShareLinks(unittest.TestCase):
         "results": {"label": ["the profile's name for it"], "renamed": ["the profile's name for it"], "name": ["its reports' name"], "panel": ["panel"], "unit": ["unit"],
                     "results": ["how many there are"], "results.t": ["date"], "results.value": ["value"],
                     "results.v": ["a trend line"], "results.range": ["reference range"], "results.lo": ["reference range"],
-                    "results.hi": ["reference range"], "results.flag": ["flag"]},
+                    "results.hi": ["reference range"], "results.flag": ["flag"],
+                    "texts": ["a result given in words"], "texts.t": ["with its date"], "texts.value": ["a result given in words"]},   # #1236
         "appointments": {"t": ["the date and time"], "title": ["the title"], "who": ["with whom"], "where": ["where"]},
         "journal": {"t": ["date and time"], "kind": ["notes, symptoms, side effects and moods"], "title": ["its title"],
                     "note": ["what it says"], "severity": ["severity"], "mood": ["mood and energy"], "energy": ["mood and energy"],
@@ -447,6 +448,31 @@ class ShareLinks(unittest.TestCase):
                              "the view is still logged")
         finally:
             self.c["robin"].put(f"/api/profiles/{self.pid}/settings/labNicknames/name", json={"name": "SodiumSECRET"}, headers=H)
+
+    def test_results_given_in_words(self):   # #1236
+        """A profile whose only lab results are text ("No growth", "Negative") had none in a share link's Lab results:
+        "No lab results in this range". Each test's text results in the link's dates are listed, date and text, newest
+        first; one outside them, or a lab not picked, isn't sent; a test with numbers and text has both."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Text results (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "costs": [], "labs": [
+                {"name": "Fictional culture", "unit": "", "panel": "Microbiology", "pts": [],
+                 "txt": [[D(-400) + "T08:00:00", "OLDTEXT growth"], [D(-50) + "T08:00:00", "Light growth"], [D(-20) + "T08:00:00", "No growth"]]},
+                {"name": "Fictional qualitative marker", "unit": "", "pts": [], "txt": [[D(-10) + "T09:00:00", "Negative"]]},
+                {"name": "Fictional mixed marker", "unit": "mg/L", "pts": [[D(-30) + "T08:00:00", 4.0, None, None, ""]],
+                 "txt": [[D(-15) + "T08:00:00", "Hemolyzed"]]}]}, "dataset")
+        db.close()
+        token, _ = self.make(pid=pid, sections=["results"], **{"from": D(-100)})
+        j = self.view(token).json()
+        got = {s["name"]: ([p["value"] for p in s["results"]], s.get("texts")) for s in j["results"]}
+        self.assertEqual(got, {"Fictional culture": ([], [{"t": D(-20) + "T08:00:00", "value": "No growth"}, {"t": D(-50) + "T08:00:00", "value": "Light growth"}]),
+                               "Fictional qualitative marker": ([], [{"t": D(-10) + "T09:00:00", "value": "Negative"}]),
+                               "Fictional mixed marker": (["4"], [{"t": D(-15) + "T08:00:00", "value": "Hemolyzed"}])}, got)
+        self.assertNotIn("OLDTEXT", json.dumps(j), "outside the link's dates")
+        self.assertEqual(next(s for s in j["results"] if s["name"] == "Fictional culture")["panel"], "Microbiology")
+        token, _ = self.make(pid=pid, sections=["results"], labs=["Fictional qualitative marker"], **{"from": D(-100)})
+        self.assertEqual([s["name"] for s in self.view(token).json()["results"]], ["Fictional qualitative marker"], "only the lab picked")
 
     def test_labs_by_sanguitys_names(self):   # #1332
         """a lab the owner didn't rename goes by Sanguity's name for it (lab-aliases.json's display), worked out over
