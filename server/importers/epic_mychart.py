@@ -43,8 +43,8 @@ import zipfile
 
 from . import ccda
 from .common import text_results
-from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, inferred_stays, iso, lab_day_sub, lab_day_title, says_impossible_dates,
-                     loinc_of, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
+from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
+                     says_impossible_dates, loinc_of, not_finite_left_out, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
 
 NAME = "epic-mychart"
 LABEL = "Epic MyChart export"
@@ -124,6 +124,7 @@ class _Out:
         self.weights, self.warnings = {}, []
         self.seen_visits, self.stay_days = set(), set()
         self.json_spent = [0]   # what the export's JSON read so far takes, by common.json_cost
+        self.not_finite = [0]   # (#1218) numbers no browser can read, left out (common.finite_json)
 
     def unique(self, key, *fields):
         """`key`, or (when another record already holds it) a content hash; a numbered suffix only for identical content."""
@@ -163,7 +164,7 @@ def _load_json(files, rel, out):
     """A JSON file of the export, or None (with a warning) when it can't be read. One that would take more memory than
     a health record does, with the export's JSON read before it, refuses the upload (common.load_json, #1186)."""
     try:
-        doc = load_json(files[rel], rel, out.json_spent)
+        doc = load_json(files[rel], rel, out.json_spent, **finite_json(out.not_finite))
     except TooLarge:
         raise
     except (OSError, UnicodeDecodeError, ValueError) as e:
@@ -583,6 +584,8 @@ def parse(files, org=None, tag=None):
     for root, parts in roots.items():
         _export(out, files, root, parts, org, tag)
     _fold_external(out)
+    if out.not_finite[0]:
+        out.warnings.append(not_finite_left_out(out.not_finite[0]))
     series = _series_list(out)
     out.events.sort(key=lambda e: e["t"])
     if not (out.events or series):

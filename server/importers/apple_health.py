@@ -54,12 +54,14 @@ and the app give the same days, and a reading in both counts once (the same keys
 Standard library only.
 """
 import hashlib
+import math
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 from . import fhir
+from .common import not_finite_left_out
 from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
 NAME = "apple-health"
@@ -452,6 +454,7 @@ class _Aggregates:
         self.bad_units = {}
         self.bad_dates = 0
         self.long_spans = 0   # summed records spanning more than MAX_SPAN, skipped (#1186)
+        self.not_finite = 0   # (#1218) numbers no browser can read ("inf", "nan", 1e999), left out
         self.rhythm = {}    # key -> irregular rhythm notification (#182)
         # the phone apps' newer measures (#223)
         self.bp = {}        # (source, epoch) -> (time, systolic, diastolic, pulse): the correlations
@@ -495,6 +498,9 @@ class _Aggregates:
             self.bad_units[(typ, unit)] = self.bad_units.get((typ, unit), 0) + 1
             return
         v *= f
+        if not math.isfinite(v):
+            self.not_finite += 1
+            return
         if key in CUMULATIVE:
             if end - start > MAX_SPAN:
                 self.long_spans += 1
@@ -535,12 +541,15 @@ class _Aggregates:
             sec = float(el.get("duration")) * DURATION.get(el.get("durationUnit") or "min", 60)
         except (TypeError, ValueError):
             sec = (end - start).total_seconds()
+        if not math.isfinite(sec):
+            self.not_finite += 1
+            sec = (end - start).total_seconds()
         words = "".join(" " + c.lower() if c.isupper() and i else c.lower() for i, c in enumerate(typ)).split()
         k = (start.astimezone(timezone.utc), end.astimezone(timezone.utc), typ)
         entry = self.workouts.setdefault(k, {
             "key": workout_key(k[0], k[1], hk_type), "start": k[0].isoformat(), "end": k[1].isoformat(),
             "name": " ".join(words).capitalize(), "kind": "_".join(words), "minutes": round(sec / 60)})
-        hr = _workout_hr(el)
+        hr = _workout_hr(el, self)
         if hr and "hr" not in entry:
             entry["hr"] = hr
 
@@ -664,7 +673,7 @@ class _Aggregates:
         out = {}
 
         def put(key, d, v):
-            if v is not None:
+            if v is not None and math.isfinite(v):   # (#1218) a sum past the largest number is left out
                 out.setdefault(key, {})[d] = round(v, 2)
 
         days = {}
@@ -672,7 +681,7 @@ class _Aggregates:
             k = (key, day)
             days[k] = max(days.get(k, 0.0), v)   # the fullest source that day, not the sum of overlapping ones
         for (key, day), v in days.items():
-            put(key, day, round(v) if key == "steps" else v)
+            put(key, day, round(v) if key == "steps" and math.isfinite(v) else v)
         for (key, day), (s, n, mn, mx) in self.avg.items():
             if key == "hr":
                 put("hr_avg", day, s / n); put("hr_min", day, mn); put("hr_max", day, mx)
@@ -704,13 +713,15 @@ class _Aggregates:
         if n := self.long_spans:
             w.append(f"Skipped {n} step, distance or active energy record{'s' * (n != 1)} spanning more than "
                      f"{MAX_SPAN.days} days, too long to be one total.")
+        if n := self.not_finite:
+            w.append(not_finite_left_out(n))
         if n := self.gl_skipped:   # (#223)
             w.append(f"Skipped {n} blood glucose record{'s' * (n != 1)} not in mg/dL or mmol/L, not a reading a meter "
                      "or sensor could give, or with a date it couldn't read.")
         return w
 
 
-def _workout_hr(el):
+def _workout_hr(el, agg=None):
     """A workout's heart rate (#197): its WorkoutStatistics for heart rate (iOS 16 and later), {"avg", "max"} in bpm,
     or None. The export's heart rate readings during it are summed into days as they stream past, not kept, so
     there's no time in zones for an uploaded export (server/hrzones.py)."""
@@ -719,9 +730,13 @@ def _workout_hr(el):
             out = {}
             for k, a in (("avg", "average"), ("max", "maximum")):
                 try:
-                    out[k] = round(float(st.get(a)), 1)
+                    v = float(st.get(a))
                 except (TypeError, ValueError):
-                    pass
+                    continue
+                if math.isfinite(v):
+                    out[k] = round(v, 1)
+                elif agg is not None:
+                    agg.not_finite += 1
             return out or None
     return None
 

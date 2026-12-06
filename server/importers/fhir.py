@@ -50,13 +50,13 @@ Lab series take their canonical names from lab-aliases.json (by LOINC code, then
 from different sources lines up; names it doesn't know stay as reported, for the mapping step (#23).
 Inline (base64) attachments are skipped with a warning for now: the upload has no place to write them yet.
 """
-import hashlib, json, posixpath, re, urllib.parse
+import hashlib, json, math, posixpath, re, urllib.parse
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 from . import common
-from .common import (JSON_MEMORY, canonical_lab, comparator, json_cost, json_too_large, range_edge, range_text, report_flag,
-                     unit_split)
+from .common import (JSON_MEMORY, canonical_lab, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
+                     range_edge, range_text, report_flag, unit_split)
 
 NAME = "fhir"
 LABEL = "FHIR records (Apple Health, Blue Button, patient portals)"
@@ -208,6 +208,8 @@ def detect(files):
 def _load(files, warnings):
     """Every FHIR resource in the upload as (resource, relative path of the file it came from)."""
     out, bad, cost = [], [], 0
+    left = [0]   # (#1218) numbers no browser can read, left out as None (common.finite_json)
+    hooks = finite_json(left, Decimal)
     for rel in sorted(files):
         if not _is_json_name(rel):
             continue
@@ -222,7 +224,7 @@ def _load(files, warnings):
                     if not line.strip():
                         continue
                     try:
-                        r = json.loads(line, parse_float=Decimal)
+                        r = json.loads(line, **hooks)
                     except ValueError:
                         skipped += 1
                         continue
@@ -233,7 +235,7 @@ def _load(files, warnings):
             continue
         try:
             with open(path, encoding="utf-8-sig") as f:
-                r = json.load(f, parse_float=Decimal)
+                r = json.load(f, **hooks)
         except ValueError as e:
             bad.append((rel, e))
             continue
@@ -249,6 +251,8 @@ def _load(files, warnings):
                          "try downloading the export again.")
     for rel, _ in bad:
         warnings.append(f"{rel} isn't valid JSON and was skipped.")
+    if left[0]:
+        warnings.append(not_finite_left_out(left[0]))
     return out
 
 
@@ -347,7 +351,7 @@ def num(x):
     if isinstance(x, bool):
         return None
     if isinstance(x, (int, float)):
-        return x
+        return x if math.isfinite(x) else None   # (#1218) never one no browser can read
     return common.number_text(x) if isinstance(x, str) else None
 
 

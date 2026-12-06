@@ -221,9 +221,13 @@ def _import(db, j, options=None):
         report = _report(db, pid, mod.NAME, data, watch, labs)
         if signs:   # how a payments spreadsheet's signs were read, which the review offers to flip (#1199)
             report["signs"] = signs
+        try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
+            sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs},
+                                separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except ValueError:
+            raise Failed(NOT_FINITE) from None
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        crypto.write_file(path, json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs},
-                                           separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+        crypto.write_file(path, sealed)
         try:
             n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
                            (crypto.enc(json.dumps(warnings)), crypto.enc(json.dumps(report)), jid)).rowcount
@@ -234,6 +238,8 @@ def _import(db, j, options=None):
         _remove(path)
 
 
+NOT_FINITE = ("These files hold a number too large to keep or not a number at all (such as Infinity or NaN), so they "
+              "weren't read.")   # (#1218)
 NOTHING = "Nothing in this upload could be imported, so it was removed."   # a job cancelled holding nothing (#542)
 NOTHING_NEW = "Nothing new to add, so the upload was removed."   # a save of what's all here by now (#547)
 ALL_HERE = "Nothing new to add: it's all in the profile already."   # ...whose upload another job uses

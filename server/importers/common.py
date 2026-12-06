@@ -409,6 +409,32 @@ def json_too_large(rel):
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
 
 
+# (#1217, #1218) a number no browser's JSON.parse reads: NaN and Infinity written bare, and 1e999, which Python reads
+# as infinity. Kept, it was written back as bare NaN or Infinity, and the profile's records then couldn't be opened.
+NOT_FINITE = "a number too large to keep or not a number at all (such as Infinity or NaN)"
+
+
+def not_finite_left_out(n):
+    """The warning for n such numbers an importer left out."""
+    return f"Left out {n} number{'s' if n != 1 else ''} too large to keep or not a number at all (such as Infinity or NaN)."
+
+
+def finite_json(left, parse_float=float):
+    """json.load's hooks that leave out (as None) a number no browser can read, counting each in left[0]; parse_float
+    reads the others."""
+    def number(s):
+        v = parse_float(s)
+        if math.isfinite(v):
+            return v
+        left[0] += 1
+        return None
+
+    def constant(s):
+        left[0] += 1
+        return None
+    return {"parse_float": number, "parse_constant": constant}
+
+
 def load_json(path, rel, spent=None, **kw):
     """The JSON file at path read whole (json.load, keyword arguments passed on), refused before it's read with
     json_too_large when json_cost puts it over JSON_MEMORY: with spent (a list of one number, the estimate of what the

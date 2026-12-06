@@ -62,7 +62,7 @@ before):
             payments, premiums and what's not yet paid (costplan.years, flows())
 Never stored from an import (records.SERVED): an export's data.json has it, worked out again when loaded.
 """
-import hashlib, json, re
+import hashlib, json, math, re
 from datetime import date
 
 from . import costplan, crypto, db as dbm, edits, security as sec
@@ -186,8 +186,8 @@ def _account_tag(account):
     return None
 
 
-def _money(x):
-    return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) else 0.0
+def _money(x):   # (#1217) never NaN or Infinity, which no browser's JSON.parse reads: as costplan._money
+    return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else 0.0
 
 
 def _ref(p):

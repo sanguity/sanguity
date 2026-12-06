@@ -15,7 +15,7 @@ The zip (streamed, a receipt a piece at a time, so a large year never sits in me
   receipts/      each payment's receipt, named by its row and date (receipts/003-2026-03-21.pdf), as its CSV row says
 Names hold nothing of the person's but the dates: no names of payees or files, no account numbers or memos.
 """
-import csv, datetime, io, json, os, re, zipfile
+import csv, datetime, io, json, math, os, re, zipfile
 
 from . import crypto, oop, pdfdoc, records
 
@@ -44,8 +44,8 @@ def year_of(d, start=1):
     return y if m >= start else y - 1
 
 
-def _money(x):
-    return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) else 0.0
+def _money(x):   # (#1217) never NaN or Infinity: the preview answered 500
+    return round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else 0.0
 
 
 def payments(data, year, start=1):

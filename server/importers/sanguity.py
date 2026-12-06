@@ -9,7 +9,7 @@ saved (jobs._save, export.restore), each journal photo pointing at its file in t
 """
 import json, posixpath
 
-from .common import load_json
+from .common import NOT_FINITE, finite_json, load_json
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -58,10 +58,13 @@ def parse(files):
     rel = _data_file(files)
     if not rel:
         raise ValueError("There's no data.json in this upload.")
-    try:
-        data = load_json(files[rel], rel)   # refused if it would take too much memory (#1186)
+    left = [0]
+    try:   # refused if it would take too much memory (#1186)
+        data = load_json(files[rel], rel, **finite_json(left))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"{rel} isn't readable JSON ({e.__class__.__name__}).") from None
+    if left[0]:   # (#1217) NaN, Infinity or 1e999 (a payment's amount, say), which no browser's JSON.parse reads
+        raise ValueError(f"{rel} holds {NOT_FINITE}, so it wasn't read.")
     if not isinstance(data, dict) or not isinstance(data.get("events"), list):
         raise ValueError(f"{rel} isn't Sanguity data: it has no list of events.")
     for k, empty in (("details", {}), ("labs", []), ("costs", [])):
