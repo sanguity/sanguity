@@ -3524,6 +3524,39 @@ TEXT_IN849_JS = r"""([sel, box]) => { const out = {n: 0, past: [], said: []}, V 
 TILE_SIZES753 = [(320, 800), (360, 800), (375, 800), (412, 800), (700, 800), (768, 800), (900, 800), (1100, 900), (1400, 900), (844, 390)]
 BIG_TEXT_CSS = ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}"
 ADOPT_CSS_JS = "css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }"
+
+
+def big_text_css(k):
+    """Text at k times its size, as a stylesheet a page adopts with ADOPT_CSS_JS ("" for 1). The type tokens are rem
+    since #1364, so the root's size is the large-text method: html{font-size:200%} doubles every font, as the browser's
+    own text size does. Doubling the --fs-* tokens is wrong now (it would make text four times as large)."""
+    return "" if k == 1 else f"html{{font-size:{k * 100:g}%}}"
+
+
+def browser_text_size(page, px):
+    """The browser's own text size for that page, as its settings set it (#1364): Chromium's standard font size in px
+    (16 is the usual; 32 is 200%), the fixed (monospace) one in step. 16 puts it back. The DevTools session stays
+    open with the page: closing it puts the sizes back at once."""
+    if page not in TEXT_SIZE_CDP:
+        TEXT_SIZE_CDP[page] = page.context.new_cdp_session(page)
+    TEXT_SIZE_CDP[page].send("Page.setFontSizes", {"fontSizes": {"standard": px, "fixed": round(px * 13 / 16)}})
+
+
+TEXT_SIZE_CDP = {}   # page: its DevTools session for browser_text_size
+# (#1364) the text that doesn't grow with a large-text stylesheet: each element shown that has its own text (the body
+# always, SVG text too), its computed size before the sheet is adopted and after, listed where the after is under
+# 1.95 times the before. The journal figure's .jbside and .jbn are in their viewBox's units and scale with the drawing.
+TEXT_GROWS_JS = r"""css => {
+  const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
+  const own = e => e === document.body || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
+  const els = [...document.querySelectorAll('body, body *')].filter(e => own(e) && e.checkVisibility({visibilityProperty: true}) && !e.closest('.jbside, .jbn'));
+  const size = e => parseFloat(getComputedStyle(e).fontSize), before = els.map(size);
+  const was = document.adoptedStyleSheets, s = new CSSStyleSheet();
+  s.replaceSync(css); document.adoptedStyleSheets = [...was, s];
+  const out = [];
+  els.forEach((e, i) => { const now = size(e); if (before[i] > 0 && now < 1.95 * before[i] - 0.01) out.push(`${name(e)} ${before[i]}px → ${now}px`); });
+  document.adoptedStyleSheets = was;
+  return [els.length, [...new Set(out)]]; }"""
 # the page's own redraw for a window just resized done: its resize event (in the next frame), timeline.js's renderAll 120 ms
 # after it, and a frame (a check's own draw after a set_viewport_size, otherwise, can be drawn over while it reads it)
 RESIZED_JS = "() => new Promise(r => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => setTimeout(r)), 150)))"
@@ -34391,6 +34424,103 @@ def main():
                       "no control cut off or overlapping (#61)", len(seen) >= 25 and not bad, bad[:8] or f"{len(seen)} groups")
             js(f"localStorage.setItem('ht-theme', {json.dumps(theme_was)})" if theme_was else "localStorage.removeItem('ht-theme')")
             page.set_viewport_size({"width": 1400, "height": 900})
+
+            # ---- text grows with the browser's text size (#1364): the pages that sweep opens, light. With the root at 200%
+            # (big_text_css(2)) every element shown that has its own text, SVG text too, is at least 1.95 times its size at
+            # 100%, at 1400 and 375 px; and on a fresh page with the browser's own text size at 32 px (200%), the body and
+            # the page's h1 are twice their size at 16, and a drawer's record frame (a letter: its srcdoc sets its own
+            # font) has its body at 28 px. Only the journal figure's .jbside and .jbn are left out (its viewBox's units).
+            try:
+                grow_bad, grow_n = [], 0
+                theme_was = js("localStorage.getItem('ht-theme')")
+                js("localStorage.setItem('ht-theme', 'light')")
+
+                def grows(p, label):
+                    n, small = p.evaluate(TEXT_GROWS_JS, big_text_css(2))
+                    grow_bad.extend(f"{label} {b}" for b in small)
+                    return n
+                for w, h in ((1400, 900), (375, 800)):
+                    page.set_viewport_size({"width": w, "height": h})
+                    page.goto(base + "/")
+                    page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                    for t in ("overview", "health", "medications", "timeline", "heatmap", "labs", "costs"):
+                        open_tab(t)
+                        settle(250)
+                        grow_n += grows(page, f"{t} at {w}")
+                        if t == "timeline":
+                            page.click("#list .tl-row >> nth=0")
+                            page.wait_for_function("document.getElementById('drawer').classList.contains('open')", timeout=5000)
+                            settle(250)
+                            grow_n += grows(page, f"the drawer at {w}")
+                            page.keyboard.press("Escape")
+                            settle(250)
+                    for path in (f"sources.html?profile={conn_pid}", "sharing.html?profile=1", "settings.html?profile=1"):
+                        page.goto(base + "/" + path)
+                        page.wait_for_selector(".set-nav a[data-group]", state="attached", timeout=10000)
+                        settle(300)
+                        for g in js("[...document.querySelectorAll('.set-nav a[data-group]')].map(a => a.dataset.group)"):
+                            open_group(page, g)
+                            settle(150)
+                            grow_n += grows(page, f"{path.split('.')[0]} #{g} at {w}")
+                share1364 = js("""async () => { const h = {'X-Sanguity': '1', 'Content-Type': 'application/json'};
+                  const secs = (await (await fetch('api/profiles/1/links', {headers: h})).json()).sections.map(s => s.id);
+                  return (await fetch('api/profiles/1/links', {method: 'POST', headers: h, body: JSON.stringify({sections: secs, label: 'Text size 1364', hours: 1})})).json(); }""")
+                outside = browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme="light")   # no session
+                inside = browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme="light", bypass_csp=True)   # this session, fresh pages (its waits are scripts)
+                inside.add_cookies(page.context.cookies())
+                try:
+                    for w, h in ((1400, 900), (375, 800)):
+                        for label, url, ready in (("sign-in", "/login.html", "#u"), ("share.html", "/" + share1364["path"], "#share-visits")):
+                            op = outside.new_page()
+                            op.set_viewport_size({"width": w, "height": h})
+                            op.goto(base + url)
+                            op.wait_for_selector(ready, timeout=15000)
+                            op.wait_for_timeout(200)
+                            grow_n += grows(op, f"{label} at {w}")
+                            op.close()
+                    check("Text grows with the browser's text size (#1364): with the root at 200%, every text on the records tabs, an event's drawer, "
+                          "each group of Sources, Sharing and Settings, the sign-in page and share.html is at least 1.95 times its size at 100%, at 1400 and 375 px",
+                          grow_n > 1000 and not grow_bad, grow_bad[:10] or grow_n)
+                    BODY_H1 = "[document.body, document.querySelector('h1')].map(e => e ? getComputedStyle(e).fontSize : 'no h1')"
+                    sized = []   # [page, [body, h1] at 16, at 32]
+                    for label, ctx1364, url, ready in (("records", inside, "/", "#tab-overview"), ("sources", inside, f"/sources.html?profile={conn_pid}", ".set-nav a[data-group]"),
+                                                       ("sharing", inside, "/sharing.html?profile=1", ".set-nav a[data-group]"), ("settings", inside, "/settings.html?profile=1", ".set-nav a[data-group]"),
+                                                       ("sign-in", outside, "/login.html", "#u"), ("share.html", outside, "/" + share1364["path"], "#share-visits")):
+                        bp = ctx1364.new_page()
+                        try:
+                            bp.goto(base + url)
+                            bp.wait_for_selector(ready, state="attached", timeout=15000)
+                            bp.wait_for_timeout(300)
+                            at16 = bp.evaluate(BODY_H1)
+                            browser_text_size(bp, 32)
+                            bp.wait_for_timeout(200)
+                            at32 = bp.evaluate(BODY_H1)
+                            sized.append([label, at16, at32])
+                            if label == "records":   # a letter's frame: its srcdoc sets its own body font
+                                bp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                                bp.evaluate("""async () => { await loadDetails(DATA.events.map(e => e.id));
+                                  openEvent(DATA.events.find(e => DATA.details[e.id]?.type === 'letter')); }""")
+                                frame = bp.wait_for_selector("#drawer.open #dbody iframe.doc", timeout=10000).content_frame()   # (sandboxed: read from inside)
+                                frame.wait_for_load_state()
+                                sized.append(["a letter's frame", "-", frame.evaluate("getComputedStyle(document.body).fontSize")])
+                            browser_text_size(bp, 16)
+                        finally:
+                            TEXT_SIZE_CDP.pop(bp, None)
+                            bp.close()
+                    px = lambda v: float(v[:-2]) if isinstance(v, str) and v.endswith("px") else -1
+                    size_bad = [s1364 for s1364 in sized if (s1364[2] != "28px" if s1364[0] == "a letter's frame" else
+                                not all(px(a) > 0 and abs(px(b) - 2 * px(a)) < 0.05 for a, b in zip(s1364[1], s1364[2])))]
+                    check("…and with the browser's own text size at 32 px, each page's body and h1 are twice their size at 16, and a letter's frame has its body at 28 px",
+                          len(sized) == 7 and not size_bad, size_bad or sized)
+                finally:
+                    outside.close()
+                    inside.close()
+                    js("""() => fetch('api/profiles/1/links').then(r => r.json()).then(j => Promise.all(j.links.filter(l => l.label === 'Text size 1364' && l.state === 'active')
+                      .map(l => fetch('api/profiles/1/links/' + l.id, {method: 'DELETE', headers: {'X-Sanguity': '1'}}))))""")
+                    js(f"localStorage.setItem('ht-theme', {json.dumps(theme_was)})" if theme_was else "localStorage.removeItem('ht-theme')")
+                    page.set_viewport_size({"width": 1400, "height": 900})
+            except Exception as e:
+                check("Text grows with the browser's text size (#1364) ran", False, stopped(e))
 
             # ---- #354: an icon beside the words of every sidebar link, kind chip, Timeline row, Add item and item of your
             # menu: exactly one svg.icon first in it, hidden from assistive technology (so its name is its words), its <use>

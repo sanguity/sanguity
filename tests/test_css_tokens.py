@@ -883,6 +883,22 @@ class CssTokens(unittest.TestCase):
                 self.assertEqual(where("colours", [(1, "#f00"), (2, "#FF0000")]),
                                  "line 1: #f00 (the light theme's var(--ink)); line 2: #FF0000 (the light theme's var(--ink))")
 
+    def test_type_scale_in_rem(self):   # #1364: text follows the root and the browser's text size
+        with open(os.path.join(ROOT, TOKENS), encoding="utf-8") as f:
+            sizes = dict(re.findall(r"--fs-(\d):\s*([^;]+);", f.read()))
+        self.assertEqual(sorted(sizes), list("1234567"))
+        for n, px in zip("1234567", (11.5, 12.5, 14, 15.5, 19, 26, 34)):   # today's look at a 16 px root
+            self.assertTrue(sizes[n].endswith("rem"), f"--fs-{n} is {sizes[n]}: give it in rem")
+            self.assertAlmostEqual(float(sizes[n][:-3]) * 16, px, places=3)
+
+    def test_no_px_font_in_scripts(self):   # #1364: a frame or style a script writes follows the text size too
+        found = []
+        for path in files("js"):
+            with open(path, encoding="utf-8") as f:
+                js = blank_comments(f.read(), JS_COMMENTS)
+            found += [f"{rel(path)}: {m}" for m in re.findall(r"font(?:-size)?\s*:\s*[^;\"'`}]*?\d(?:\.\d+)?px", js)]
+        self.assertEqual(found, [])
+
     def test_one_family(self):   # #1318
         """Inter is the one family (#253): no font-family, font shorthand or --font-* token names a serif face or serif"""
         self.assertEqual(rule_breaks(www_texts())["one family"], [], "Inter is the one family: use var(--font-ui) or "
