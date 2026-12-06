@@ -192,6 +192,16 @@ class Rules(unittest.TestCase):
         v = emergency.view(card, "Robin")
         self.assertEqual(v["pdfChanged"], [{"char": "Ł", "prints": "?"}, {"char": "≠", "prints": "!="}],
                          "said in the editor: what the printed card shows otherwise (not what says the same, nor a line not printed)")
+        # #1220: and each line the PDF prints otherwise, named with its part and as it prints ('Łukasz Żółć' and
+        # 'Алексей (брат)' printed '?ukasz Zó?c' and '??????? (????)', with nothing in the editor naming them); a line
+        # that says the same (⅓ as "1/3", μg as "µg") or isn't printed isn't named
+        self.assertEqual(v["pdfLines"], [{"part": "Name", "text": "Łukasz Example", "prints": "?ukasz Example"},
+                                         {"part": "Critical alerts", "text": "INR ≠ 3: call the clinic", "prints": "INR != 3: call the clinic"}])
+        card2 = ecard.check({"name": "Łukasz Żółć", "sections": {"contacts": {"lines": ["Алексей (брат) 555-0100", "José Núñez (sister) 555-0101"]},
+                                                                "medications": {"lines": ["Levothyroxine 50 μg daily"]}}})
+        self.assertEqual(emergency.view(card2, "Robin")["pdfLines"],
+                         [{"part": "Name", "text": "Łukasz Żółć", "prints": "?ukasz Zó?c"},
+                          {"part": "Emergency contacts", "text": "Алексей (брат) 555-0100", "prints": "??????? (????) 555-0100"}])
         for form in ("page", "wallet"):
             drawn = re.sub(r"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]).decode("cp1252"),
                            " ".join(r[5] for r in self._drawn(emergency.render_pdf(v, "letter", form))))

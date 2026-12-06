@@ -5060,6 +5060,8 @@ def emergency_changed_since_check(check, browser, base, cookies):
         said = js("document.getElementById('ecPdfChars').textContent")
         check("Emergency card: a character the PDF's fonts can't show is said before Download PDF (#1192)",
               "“≠” prints as “!=”" in said and js("document.getElementById('ecPdf').getAttribute('aria-describedby')") == "ecPdfChars", said)
+        check("…and the line it's in named, with its part and as it prints (#1220: 'Łukasz' printed '?ukasz', and nothing named the line)",
+              "Critical alerts: “INR ≠ 3: typed on the laptop” prints as “INR != 3: typed on the laptop”" in said, said)
         js(elsewhere, "Added on the phone")
         page.click("#ecSave")
         page.wait_for_selector("#ecMsg #ecReload", timeout=10000)
