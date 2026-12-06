@@ -381,6 +381,25 @@ class PlanYears(unittest.TestCase):
         self.send("DELETE", f"plans/{plan['id']}")
         self.send("DELETE", f"bills/{bill['id']}")
 
+    def test_9c_an_amount_past_the_largest_number(self):   # review of batch 2 task 3
+        """1e999 written out as a 400-digit integer as a plan year's or a bill's amount: costplan.amount raised
+        OverflowError (math.isfinite can't convert it), so a backup's check of an export whose bill holds one failed
+        with an error, not a refusal. Each is refused in words; through the API the route's model refuses it first."""
+        huge = 10 ** 400
+        for path, body in (("plans", {"start": "2031-01-01", "deductible": huge, "oop": 0}),
+                           ("plans", {"start": "2031-01-01", "deductible": 0, "oop": huge}),
+                           ("bills", {"service": "2027-03-01", "provider": CLINIC, "amount": huge})):
+            with self.subTest(body):   # the route's own model refuses it (422, "a valid number") before costplan reads it
+                self.assertIn("valid number", json.dumps(self.send("POST", path, body, 422)["detail"]))
+        for x in (huge, -huge):
+            with self.subTest(x):
+                with self.assertRaises(costplan.PlanError) as e:
+                    costplan.amount(x, "amount billed")
+                self.assertIn("isn't an amount", str(e.exception))
+        with self.assertRaises(ValueError) as e:
+            export.check_parts({"costBills": [{"service": "2027-03-01", "provider": CLINIC, "amount": huge}]})
+        self.assertIn("isn't an amount", str(e.exception))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

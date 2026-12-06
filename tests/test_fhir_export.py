@@ -601,6 +601,12 @@ class FhirExport(unittest.TestCase):
         got = list(fhir_export._home(b, watch))
         self.assertEqual([o["valueQuantity"]["value"] for o in got], [4200])
 
+    def test_a_value_past_the_largest_number_goes_as_printed(self):   # review of batch 2 task 3
+        """A stored lab value of 1e999 written out as a 400-digit integer: no Quantity of it (math.isfinite raised
+        OverflowError on it), the value as printed instead."""
+        self.assertEqual(fhir_export._value("1e999", 10 ** 400, "mg/dL"), {"valueString": "1e999"})
+        self.assertEqual(fhir_export._value("", -10 ** 400, "mg/dL"), {})
+
     def test_cycle_records_only_when_ticked(self):
         plain, _, readme = self.bundle(self.export())
         self.assertNotIn("cycle_", json.dumps(plain))

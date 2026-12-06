@@ -142,6 +142,14 @@ class TargetRules(unittest.TestCase):   # #234
             self.assertIn(says, str(e.exception), (m, t_))
         with self.assertRaises(settings.SettingError):
             settings.put(None, "person.targets", {"spo2": {}})
+        # 1e999 as a 400-digit integer (review of batch 2 task 3): refused in words, never an OverflowError (a 500)
+        for m, t_ in [("spo2", {"low": 10 ** 400}), ("bp", {"sysHigh": -10 ** 400}), ("glucose", {"high": 10 ** 400, "unit": "mmol/L"}),
+                      ("weight", {"high": 10 ** 400, "unit": "lb"}), ("temp", {"high": 10 ** 400, "unit": "F"})]:
+            with self.assertRaises(targets.TargetError, msg=(m, t_)) as e:
+                targets.typed(m, t_)
+            self.assertIn("must be a number", str(e.exception), (m, t_))
+            with self.assertRaises(targets.TargetError, msg=(m, t_)):
+                targets.check({m: t_})
 
     def test_compared_as_shown(self):
         self.assertEqual([targets.side(v, 80, 130) for v in (79.4, 79.6, 130.4, 131, None)], ["low", "", "", "high", ""])
@@ -314,6 +322,10 @@ class Api(unittest.TestCase):
         r = put("robin", {"spo2": {"low": 120}})
         self.assertEqual(r.status_code, 400)
         self.assertIn("70 to 100%", r.json()["detail"])
+        for t in ({"spo2": {"low": 10 ** 400}}, {"glucose": {"high": 10 ** 400, "unit": "mmol/L"}}):   # (review of batch 2 task 3) not a 500
+            r = put("robin", t)
+            self.assertEqual(r.status_code, 400, t)
+            self.assertIn("must be a number", r.json()["detail"])
         self.assertEqual(self.c["kim"].get(f"/api/profiles/{self.pid}/settings").json()["person"]["targets"]["bp"]["sysHigh"], 135,
                          "viewers see it, with every setting the records page loads")
         db = dbm.connect()
