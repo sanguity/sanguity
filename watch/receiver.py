@@ -75,7 +75,7 @@ encryption, and files sealed with an older key, are re-sealed with the current k
 Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
-import gzip, hashlib, hmac, ipaddress, json, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
+import gzip, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -1060,7 +1060,7 @@ class Store:
         out = {}
 
         def put(key, d, v):
-            if v is not None:
+            if v is not None and math.isfinite(v):   # a day's sum past the largest number is left out, not Infinity
                 out.setdefault(key, {})[d] = round(v, 2)
 
         # measured series: weighted mean over raw samples + buckets
