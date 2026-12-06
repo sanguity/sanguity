@@ -23489,6 +23489,20 @@ def main():
             n1228.append(js(live1228))
             problems[:] = [x for x in problems if not ("HTTP 400: " in x and "/costs/bills" in x)
                            and "status of 400" not in x]   # refused on purpose: that was the point
+            # ...and when taking its file back fails (the server answers 500 here), it says so in words, the Save waiting
+            # for it: the file is kept, and where to undo it is named (#1228 review: the undo wasn't awaited, its failure
+            # unsaid). Undone after through the app's own Undo, so the checks below count as before
+            page.route("**/imports/*/undo", lambda r: r.fulfill(status=500, content_type="application/json", body='{"detail": "Stood in for a failure."}'))
+            page.click("#billEdit button:text-is('Save')")
+            page.wait_for_function("/taken back/.test(document.getElementById('billMsg')?.textContent || '')", timeout=20000)
+            said1228.append(js("document.getElementById('billMsg').textContent"))
+            n1228.append(js(live1228))
+            page.unroute("**/imports/*/undo")
+            js("""api(`profiles/${PROFILE.id}/imports`).then(r => r.json()).then(j => j.imports.find(i => i.state !== 'undone'))
+                .then(i => api(`profiles/${PROFILE.id}/imports/${i.id}/undo`, {method: 'POST'})).then(r => r.status)""")
+            problems[:] = [x for x in problems if not (("HTTP 400: " in x and "/costs/bills" in x) or ("HTTP 500: " in x and x.endswith("/undo")))
+                           and "status of 400" not in x and "status of 500" not in x]   # (both on purpose)
+            n1228.append(js(live1228))
             page.fill("#bill-due", "")
             page.click("#billEdit button:text-is('Save')")
             page.wait_for_function("((DATA.oop || {}).bills || []).length === 1 && !document.getElementById('billEdit')", timeout=20000)
@@ -23497,7 +23511,8 @@ def main():
             docs1228 = js("p => EV.filter(e => e.title === 'Bill: ' + p).length", c1128["prov"])
             check("a bill with its file but no amount is refused before the file is sent, focus on the amount; one refused by the "
                   "server takes its file back; saved, it has one document (#1228: each Save saved the file again)",
-                  n1228[1:] == [n1228[0], n1228[0], n1228[0] + 1] and docs1228 == 1 and said1228[0][1] == "bill-amount" and "2200" in said1228[1],
+                  n1228[1:] == [n1228[0], n1228[0], n1228[0] + 1, n1228[0], n1228[0] + 1] and docs1228 == 1 and said1228[0][1] == "bill-amount" and "2200" in said1228[1]
+                  and "2200" in said1228[2] and "Import history" in said1228[2],
                   [n1228, docs1228, said1228])
             b1128 = js("DATA.oop.bills[0]")
             text1128 = page.inner_text(f"#bill-{b1128['id']}")
