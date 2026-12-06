@@ -133,9 +133,11 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   const para = (...c) => el("p", {}, ...c);
 
   /* what isn't set up on the server, in words (#167): admins are pointed to the setup guide, everyone else to them */
-  const GUIDE = "the setup guide's “Connecting a phone” section says how";
+  /* (#1429) the place that says how: the README's section, linked (no guide in the app has it) */
+  const GUIDE_URL = "https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data";
+  const guide = (...after) => ["the ", el("a", {href: GUIDE_URL, target: "_blank", rel: "noopener"}, "“Connecting a phone” section of Sanguity's README"), " says how", ...after];
   const address = (warn = true) => ST.addresses.length ? [...ST.addresses.map(a => value("Upload address", a, {what: "the upload address", qr: true})), warn ? local() : null]
-    : el("p", {class: "msg bad", text: ME.user.is_admin ? `The upload address isn't known yet: ${GUIDE} to set this server's address.` : "The upload address isn't known yet: ask your admin."});
+    : el("p", {class: "msg bad"}, ...(ME.user.is_admin ? ["The upload address isn't known yet: ", ...guide(" to set this server's address.")] : ["The upload address isn't known yet: ask your admin."]));
   /* (#1103) an address naming this computer itself (localhost, 127.0.0.1, ::1): a phone that's given it reaches only
      itself, so it's said, with where the server's own address is set */
   const LOCAL = h => /^(localhost|\[?::1\]?)$/i.test(h) || h.startsWith("127.");
@@ -200,7 +202,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
     android: () => [
       step("Get Life Dashboard", para("Life Dashboard (formerly Life Dashboard Companion), on the Android phone, from ",   // (#1103) where it's found: F-Droid, not Google Play
         el("a", {href: "https://f-droid.org/packages/com.owen282000.lifedashboard/", target: "_blank", rel: "noopener", id: "watchStore"}, "F-Droid"),
-        ". It reads Health Connect: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose.")),
+        ", a free app store for Android (install F-Droid first, from f-droid.org, then find Life Dashboard in it). It reads Health Connect: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose.")),
       secretStep(),
       step("Give it the address and the secret", para("In the app, set the upload address below and the secret from step 2. It signs each upload with the secret, so only this profile takes it."),
         address()),
@@ -210,6 +212,8 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   /* the chosen phone's steps; on an iPhone, Health Auto Export after them, folded, for ECG recordings and doses */
   function steps() {
     return el("div", {id: "watchHow"},
+      el("p", {class: "hint", id: "watchNeeds", text: `You'll need the Life Dashboard app (${os === "iphone" ? "US$5.99 once from the App Store" : "free from F-Droid"}), `
+        + "this server's upload address and a secret, both below, and about 10 minutes. Each step says where to tap."}),   // (#1429) before starting
       el("ol", {class: "steps", id: "watchSteps", role: "list", "aria-label": `Setting up an ${OS[os]}`}, ...STEPS[os]()),
       os === "iphone" ? el("details", {class: "more", id: "watchHae"},
         el("summary", {text: "Also want ECG recordings or medication doses?"}),
@@ -236,9 +240,9 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         "Each profile has its own secret, so each person's phone uploads to their own profile. Readings are split into days in the phone's own time zone."),
       el("p", {class: "w-live", id: "watchLive"}),
       got ? picture() : null,
-      st.ready ? null : el("p", {class: "msg bad", text: "The watch receiver isn't ready for this profile's own secret yet: " +
-        (admin ? `it needs a folder for the receiver's secrets on the server (${GUIDE}).` : "ask your admin to finish setting it up.") +
-        " Uploads with a secret made here won't be taken until then."}),
+      st.ready ? null : el("p", {class: "msg bad"}, "The watch receiver isn't ready for this profile's own secret yet: ",
+        ...(admin ? ["it needs a folder for the receiver's secrets on the server (", ...guide(")."), ""] : ["ask your admin to finish setting it up."]),
+        " Uploads with a secret made here won't be taken until then."),
       el("details", {class: "more w-setup", id: "watchSetup", open: got ? null : ""},
         el("summary", {text: got ? "Set up again" : "Setting it up"}),
         el("div", {class: "w-pick"}, el("span", {id: "watchOsLbl", text: "Set up on"}), pick),

@@ -96,8 +96,9 @@
           send(`profiles/${PID}/cycle`, "PUT", {on: true}, go);
         }});
         parts.push(el("div", {class: "row"}, go, msg));
-        if (!st.ready) parts.push(el("p", {class: "msg bad", text: "The watch receiver can't be told about this yet: its secrets folder isn't set up on the server, so it would leave cycle records out anyway. " +
-          (ME.user.is_admin ? "The setup guide's “Connecting a phone” section says how." : "Ask your admin to finish setting it up.")}));
+        if (!st.ready) parts.push(el("p", {class: "msg bad"}, "The watch receiver can't be told about this yet: its secrets folder isn't set up on the server, so it would leave cycle records out anyway. ",
+          ...(ME.user.is_admin ? ["The ", el("a", {href: "https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data", target: "_blank", rel: "noopener"},
+            "“Connecting a phone” section of Sanguity's README"), " says how."] : ["Ask your admin to finish setting it up."])));   // (#1429: no guide in the app has it)
       } else parts.push(el("p", {class: "hint", text: "Only the profile's owners can turn it on."}));
     } else {
       parts.push(el("p", {class: "hint", id: "cycleState", text: onWords(st)}),

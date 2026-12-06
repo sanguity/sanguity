@@ -29811,6 +29811,22 @@ def main():
                   and all(w in ios1206[2][2] for w in ("Health Auto Export", "ECG", "Medications"))
                   and ios1206[3] == "Life Dashboard sends watch, sleep and scale readings here, from an iPhone or an Android phone.", ios1206)
             page.click("#watch .w-os [data-os=android]")
+            # (#1429, the first-run app test) before the steps, what setting it up takes; F-Droid said to be an app store;
+            # the receiver not ready links to the README's section, the place that says how (no guide in the app has it)
+            needs1429 = [js("document.getElementById('watchNeeds')?.textContent || ''"), js("document.getElementById('watchSteps').textContent.replace(/\\s+/g, ' ')")]
+            page.click("#watch .w-os [data-os=iphone]")
+            needs1429.append(js("document.getElementById('watchNeeds')?.textContent || ''"))
+            page.click("#watch .w-os [data-os=android]")
+            page.route("**/watch/receiver", lambda route: route.fulfill(response=route.fetch(), json={**route.fetch().json(), "ready": False}))
+            page.reload()
+            page.wait_for_selector("#watch .msg.bad a", timeout=10000)
+            needs1429.append(js("(p => [p.textContent.replace(/\\s+/g, ' '), p.querySelector('a').getAttribute('href')])(document.querySelector('#watch .msg.bad'))"))
+            page.unroute("**/watch/receiver")
+            check("…says what setting it up takes before its steps, that F-Droid is an app store, and links an unready receiver to the README's section (#1429)",
+                  needs1429[0].startswith("You'll need the Life Dashboard app (free from F-Droid)") and "a free app store for Android" in needs1429[1]
+                  and needs1429[2].startswith("You'll need the Life Dashboard app (US$5.99 once from the App Store)")
+                  and "isn't ready" in needs1429[3][0] and "setup guide" not in needs1429[3][0]
+                  and needs1429[3][1] == "https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data", needs1429)
             page.reload()
             page.wait_for_selector("#watch #watchRotate", state="attached", timeout=10000)
             js("document.getElementById('watchSetup').open = true")
