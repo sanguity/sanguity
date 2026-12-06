@@ -17828,6 +17828,31 @@ def main():
                   "record shown, the import's name as it was (final review I1)", r1b["discard"] == [True, True, True, True], r1b)
             js("closeDrawer({force: true})")
             settle(300)
+            # (Gemini review G1) Escape meant for what's open over the rename box (the ⋯ menu, the command palette) closes that
+            # one, the box and the name typed in it kept (the box took that Escape and closed, the name gone)
+            js("id => openEvent(byId.get(id))", a1b)
+            settle(800)
+            page.click("#dbody > .source [data-rename=import]")
+            page.wait_for_selector(".rename-box input", timeout=5000)
+            page.fill(".rename-box input", "Typed under the menu (browser check)")
+            BOX1B = "() => [document.querySelector('.rename-box')?.matches(':popover-open') ?? false, document.querySelector('.rename-box input')?.value ?? null]"
+            page.click("#dmoreBtn")
+            page.wait_for_selector("#dmoreList:popover-open", timeout=5000)
+            page.keyboard.press("Escape")
+            settle(200)
+            r1b["over"] = [js("!document.querySelector('#dmoreList:popover-open')"), js(BOX1B)]
+            page.click(".rename-box input")
+            page.keyboard.press("Control+k")
+            page.wait_for_selector("dialog:modal:not(#drawer)", timeout=5000)
+            page.keyboard.press("Escape")
+            settle(200)
+            r1b["over"] += [js("!document.querySelector('dialog:modal:not(#drawer)')"), js(BOX1B)]
+            check("…Escape with the ⋯ menu or the command palette open over a rename box holding a name typed closes the menu or the palette, "
+                  "the box and the name kept (Gemini review G1)",
+                  r1b["over"] == [True, [True, "Typed under the menu (browser check)"], True, [True, "Typed under the menu (browser check)"]], r1b)
+            js("closeRename(false)")
+            js("closeDrawer({force: true})")
+            settle(300)
             # (b) a spot renamed from its ⋯ menu, then the journal's New entry typed in while it's on its way
             spot1b = "Spot held back (browser check)"
             ids1b = js("""async name => { const ids = [];
