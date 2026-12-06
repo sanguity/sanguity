@@ -3263,8 +3263,9 @@ svg text.growth-pct{font-size:var(--fs-1)}
 .test-page.tq .icon{font-size:var(--fs-5)}   /* Lucide's circle-question-mark: a 15 px circle, as the bordered "?" was (#257) */
 .srow.has-tq{grid-template-columns:18px minmax(0,1fr) auto auto}
 .srow .test-page.tq{margin:-5px 0}   /* a 24 px target, the row as before */
-/* the drawer's results (#355): 24 px lines, the ✎ and ? filling theirs, in line with the text and clear of the name above */
-td:has(>.cell-btn~.test-page.tq){line-height:24px}
+/* the drawer's results (#355): 24 px lines, the ✎ and ? filling theirs, in line with the text and clear of the name above;
+   taller with large text, so its lines never overlap (#1364) */
+td:has(>.cell-btn~.test-page.tq){line-height:max(24px,1.5em)}
 td:has(>.cell-btn~.test-page.tq)>.cell-btn{padding:0;margin:0}
 td:has(>.cell-btn~.test-page.tq)>small{line-height:1.2}   /* inside its line, not a pixel taller (#373) */
 td:has(>.cell-btn~.test-page.tq)>:is(.rename-btn,.test-page.tq){vertical-align:top;margin-top:0;margin-bottom:0}
@@ -3445,9 +3446,11 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
    the page's h1, or a tab's headline sentence (the Overview's draw: app.js tabHead) with the h1 then kept for screen
    readers; a lead line under it in --ink2, its names in --ink. The settings pages' (Settings, Sources, Profile, the
    guide) is .page-hd-sm: a group's name rather than a sentence, so a step smaller where there's room, the same on a
-   phone. Laid out in flow, not a grid, so an empty status line in it (#pageMsg) adds no gap */
+   phone. Laid out in flow, not a grid, so an empty status line in it (#pageMsg) adds no gap. The title's size between
+   its two tokens is 3.1vw at the usual text size, and grows with the text as --fs-7 does (#1364: a width alone doesn't
+   follow the text, and at 200% the title grew half as much again, not twice) */
 .page-hd{margin:var(--sp-2) 0 var(--sp-5)}
-.page-title{margin:0;font-family:var(--font-headline);font-size:clamp(var(--fs-6),3.1vw,var(--fs-7));line-height:1.08;font-weight:var(--fw-semibold);letter-spacing:-.02em;text-wrap:balance;max-width:15.85em;
+.page-title{margin:0;font-family:var(--font-headline);font-size:clamp(var(--fs-6),calc(3.1vw + var(--text-grow) * 2.125),var(--fs-7));line-height:1.08;font-weight:var(--fw-semibold);letter-spacing:-.02em;text-wrap:balance;max-width:15.85em;
   min-width:0;overflow-wrap:break-word}   /* a word wider than the screen ("(experimental)" at 320 px with 200% text, #1048) broken, not past it (#1315) */
 /* its measure in em, not ch (#1316): 24ch in Inter, 15.85em, but a ch is a zero's width, and in base.css's fallback a
    semibold zero is 15% narrower than Inter's, so the headline took three lines there and two in Inter and the page

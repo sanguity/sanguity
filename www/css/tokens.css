@@ -130,11 +130,16 @@
   --accent:light-dark(#241f21,#ece8e8); --accent-fill:light-dark(#241f21,#ece8e8); --on-accent:light-dark(#ffffff,#0d0b0c);
   --field-line:light-dark(#888183,#767072);
 }
-/* type (#255): seven sizes and four weights; every font-size and font-weight in the stylesheets is one of them. 14 px
-   (--fs-3) is the body and anything people read to act on; 11.5 the smallest, for badges and chart labels; 26 and 34 for
-   headline values, set tight. Kept in their own :root, apart from the colours: the same in both themes. */
+/* type (#255): seven sizes and four weights; every font-size and font-weight in the stylesheets is one of them. The sizes
+   are rem (#1364), so the browser's own text size and a root font-size scale every one of them; at the usual 16 px root
+   they are 11.5, 12.5, 14, 15.5, 19, 26 and 34 px. 14 px (--fs-3) is the body and anything people read to act on; 11.5
+   the smallest, for badges and chart labels; 26 and 34 for headline values, set tight. Kept in their own :root, apart
+   from the colours: the same in both themes. */
 :root{
-  --fs-1:11.5px; --fs-2:12.5px; --fs-3:14px; --fs-4:15.5px; --fs-5:19px; --fs-6:26px; --fs-7:34px;
+  --fs-1:.71875rem; --fs-2:.78125rem; --fs-3:.875rem; --fs-4:.96875rem; --fs-5:1.1875rem; --fs-6:1.625rem; --fs-7:2.125rem;
+  /* how far the text has grown past the usual 16 px root (0 at 100%, 16 px at 200%), for a size given in vw between two
+     of the tokens: a width alone doesn't follow the text (#1364) */
+  --text-grow:calc(1rem - 16px);
   --fw-regular:400; --fw-medium:500; --fw-semibold:600; --fw-bold:700;
   /* the app's bar (app.css): the sidebar at 1100 px and wider, an icon rail from 701 px, the top bar and a phone's tab
      bar under it (#1271), the brand's wine, its text light on it in either theme. The current row's ground, a row's under the pointer and a rule

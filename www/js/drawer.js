@@ -420,9 +420,9 @@ function openFrom(row, open) {
   document.startViewTransition(() => { row.classList.remove("vt-from"); open(); }).finished.finally(() => drawer.classList.remove("vt"));
 }
 
-function docFrame(html, h = 420, title = "The record as it was sent") {   // title: what a screen reader says of the frame (#202)
+function docFrame(html, h = 420, title = "The record as it was sent") {   // title: what a screen reader says of the frame (#202); its text in rem, so it follows the browser's text size (#1364)
   const f = el("iframe", {class: "doc", sandbox: "allow-popups", title, style: {height: h + "px"}});
-  f.srcdoc = `<!doctype html><meta charset=utf-8><base target=_blank><style>body{font:14px/1.45 system-ui,sans-serif;color:#111;margin:14px}table{border-collapse:collapse}td,th{padding:2px 6px}</style>${html}`;
+  f.srcdoc = `<!doctype html><meta charset=utf-8><base target=_blank><style>body{font:.875rem/1.45 system-ui,sans-serif;color:#111;margin:14px}table{border-collapse:collapse}td,th{padding:2px 6px}</style>${html}`;
   f.onload = () => { try { f.style.height = Math.min(1600, f.contentDocument.body.scrollHeight + 30) + "px"; } catch (e) {} };
   return f;
 }
