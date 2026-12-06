@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, taxreport   # noqa: E402
+from server import accounts, crypto, db as dbm, main, oop, records, taxreport   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -150,6 +150,31 @@ class TaxReport(unittest.TestCase):
         r = self.kim.put(f"/api/profiles/{self.pid}/settings/costs.taxStart", json={"value": 4}, headers=H)
         self.assertEqual(r.status_code, 403, "a viewer can't change it")
         self.assertEqual(self.preview(2031)["count"], 0)
+
+    def test_5_a_stored_amount_that_is_not_a_number(self):
+        """(#1217) a payment whose amount is NaN or Infinity (a hand-edited data.json imported before such numbers were
+        refused) is counted as nothing: the tax-year preview answered 500 and the sums were NaN. The others count."""
+        r = self.robin.post("/api/profiles", json={"name": "Tax NaN (fictional)"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        other = r.json()["id"]
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, other, {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": [
+                    pay("2026-02-01", "Lakeside Clinic", float("nan")), pay("2026-02-02", "Lakeside Clinic", float("inf")),
+                    pay("2026-02-03", "Lakeside Clinic", float("-inf")), pay("2026-02-04", "Lakeside Clinic", 20.0)]}}, "dataset")
+        finally:
+            db.close()
+        self.start(1)
+        r = self.robin.get(f"/api/profiles/{other}/costs/tax-report", params={"year": 2026, "preview": 1})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["count"], r.json()["total"]), (4, 20.0))
+        r = self.robin.get(f"/api/profiles/{other}/costs/tax-report", params={"year": 2026})
+        self.assertEqual(r.status_code, 200, r.text)
+        rows = list(csv.reader(io.StringIO(zipfile.ZipFile(io.BytesIO(r.content)).read("payments.csv").decode("utf-8-sig"))))
+        self.assertEqual([r[4] for r in rows[1:]], ["0.00", "0.00", "0.00", "20.00"])
+        for x in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual((oop._money(x), taxreport._money(x)), (0.0, 0.0))
 
 
 if __name__ == "__main__":

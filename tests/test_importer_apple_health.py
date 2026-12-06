@@ -413,6 +413,33 @@ class Edges(Tmp):
                       "total.", r.value["warnings"])
 
 
+    def test_a_number_no_browser_can_read_is_left_out_with_a_warning(self):
+        """(#1218) a record's value="inf" or "nan" was summed or averaged into a day as it was, and the profile's watch
+        data then held bare Infinity or NaN, which the page can't parse (or a day's steps stopped the import with an
+        error). Each such number is left out, said once in a warning; the rest is read."""
+        import json
+        day = "2024-01-01 0{}:00:00 +0000"
+        workout = ('<Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="inf" durationUnit="min" '
+                   'sourceName="Test Watch" startDate="2024-01-01 07:00:00 +0000" endDate="2024-01-01 07:30:00 +0000">'
+                   '<WorkoutStatistics type="HKQuantityTypeIdentifierHeartRate" average="nan" maximum="150" unit="count/min"/>'
+                   '</Workout>\n')
+        files = self.write(HEAD + self.rec("HKQuantityTypeIdentifierStepCount", "count", "inf", day.format(1))
+                           + self.rec("HKQuantityTypeIdentifierStepCount", "count", 800, day.format(2))
+                           + self.rec("HKQuantityTypeIdentifierHeartRate", "count/min", "nan", day.format(3))
+                           + self.rec("HKQuantityTypeIdentifierHeartRate", "count/min", "-Infinity", day.format(4))
+                           + self.rec("HKQuantityTypeIdentifierHeartRate", "count/min", 70, day.format(5))
+                           + self.rec("HKQuantityTypeIdentifierBodyMass", "kg", "1e999", day.format(6))
+                           + workout + "</HealthData>")
+        out = ah.parse(files)
+        json.dumps(out, allow_nan=False)   # what the page can parse
+        self.assertIn("Left out 6 numbers too large to keep or not a number at all (such as Infinity or NaN).", out["warnings"])
+        w = out["data"]["watch"]
+        self.assertEqual(pts(w, "steps"), {"2024-01-01": 800})
+        self.assertEqual((pts(w, "hr_avg"), pts(w, "hr_max")), ({"2024-01-01": 70}, {"2024-01-01": 70}))
+        self.assertEqual(pts(w, "weight"), {})
+        self.assertEqual([(x["minutes"], x.get("hr")) for x in w["exercise"]], [(30, {"max": 150.0})])   # its start and end
+
+
 class HealthRecords(Tmp):
     """Health Records (#165): the export's clinical-records/ folder, FHIR JSON from hospitals and clinics, comes in with
     the same import, as the FHIR importer reads it on its own (tests/fixtures/importers/apple-health/health-records)."""

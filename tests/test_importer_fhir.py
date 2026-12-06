@@ -781,6 +781,34 @@ class Malformed(unittest.TestCase):
         del files["b.ndjson"]
         self.assertTrue(bounded.run(fhir.parse, files, seconds=60, memory_mb=400).ok)
 
+    def test_a_number_no_browser_can_read_is_left_out_with_a_warning(self):
+        """(#1218) a lab value of 1e999 (Infinity once read), or NaN or Infinity written bare, was saved as it was, and
+        the profile's records then held bare Infinity, which the page can't parse: nobody on the profile could open
+        them until the import was undone. Each such number is left out, said once in a warning; the rest is read."""
+        obs = lambda i, name, value, high="100": (   # noqa: E731
+            '{"resourceType": "Observation", "id": "%s", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}], '
+            '"code": {"text": "%s"}, "effectiveDateTime": "2025-03-04T09:45:00-06:00", "valueQuantity": {"value": %s, "unit": "%%"}, '
+            '"referenceRange": [{"low": {"value": 1}, "high": {"value": %s}}]}' % (i, name, value, high))
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            f.write('{"resourceType": "Bundle", "type": "collection", "entry": [' + ", ".join(
+                '{"resource": %s}' % o for o in (obs("a", "RDW", "1e999"), obs("b", "MCH", "NaN"), obs("c", "MCV", "-Infinity"),
+                                                 obs("d", "MPV", "9.9", high="1e999"), obs("e", "Basophils", "1.5"))) + "]}")
+        with open(os.path.join(tmp, "c.ndjson"), "w", encoding="utf-8") as f:
+            f.write(obs("f", "Eosinophils", "Infinity") + "\n" + obs("g", "Monocytes", "7") + "\n")
+        out = fhir.parse({"b.json": os.path.join(tmp, "b.json"), "c.ndjson": os.path.join(tmp, "c.ndjson")})
+        json.dumps(out, allow_nan=False)   # what the page can parse
+        self.assertIn("Left out 5 numbers too large to keep or not a number at all (such as Infinity or NaN).", out["warnings"])
+        pts = {s["name"]: s["pts"] for s in out["data"]["labs"]}
+        self.assertEqual([p[1:4] for p in pts["Basophils"]], [[1.5, 1, 100]])
+        self.assertEqual([p[1:4] for p in pts["Monocytes"]], [[7, 1, 100]])
+        self.assertEqual([p[1:4] for p in pts["MPV"]], [[9.9, 1, None]])   # its value kept, the range's high left out
+        self.assertFalse([p for n in ("RDW", "MCH", "MCV", "Eosinophils") for p in pts.get(n, [])])
+        for x in (float("inf"), float("-inf"), float("nan")):
+            self.assertIsNone(fhir.num(x))
+        self.assertEqual(fhir.num(2.5), 2.5)
+
     def test_no_fhir_raises(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)

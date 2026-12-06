@@ -334,6 +334,26 @@ class Jobs(unittest.TestCase):
                 self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
                 self.assertEqual(self.upload_state(up), "discarded")
 
+    def test_a_number_no_browser_can_read_is_refused(self):   # #1218
+        """An importer's records holding Infinity or NaN were sealed into the preview and saved as they were, and the
+        profile's records then held bare Infinity, which the page can't parse. Such an upload is refused with words:
+        by importers.check where it reads them, and by the sealing of the preview for records that came by a path
+        that doesn't check them (here, the fake importer's records handed over unchecked)."""
+        before = count(self.pid)
+        fake = next(m for m in job_fakes.FAKES if m.NAME == "nonfinite")
+
+        def unchecked(_fn, _name, files, *a, found=None, **k):
+            found(fake.NAME)
+            return {"importer": fake.NAME, "tied": [], "problems": [], "cycle": False, "signs": None,
+                    "data": fake.parse(files)["data"], "warnings": []}
+
+        with mock.patch.object(reg, "in_child", unchecked):
+            j = self.wait(self.start(self.upload({"nonfinite.txt": "x"})))
+        self.assertEqual(j["state"], "failed")
+        self.assertEqual(j["message"], "These files hold a number too large to keep or not a number at all (such as "
+                                       "Infinity or NaN), so they weren't read. Nothing was saved.")
+        self.assertEqual(count(self.pid), before)
+
     def until(self, jid, states, timeout=20):
         end = time.time() + timeout
         while time.time() < end:

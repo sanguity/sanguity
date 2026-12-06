@@ -341,6 +341,24 @@ class SanguityImporter(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, msg):
                     sanguity.parse(reg.files_in(d))
 
+    def test_a_number_no_browser_can_read_is_refused(self):
+        """(#1217, #1218) a hand-edited data.json whose payment amount is NaN, Infinity or 1e999 was saved, and the
+        profile's records then held bare NaN or Infinity, which the page can't parse: nobody could open them until the
+        import was undone, and the tax-year preview answered 500. Such a file is refused with words."""
+        from server.importers import sanguity
+        with tempfile.TemporaryDirectory() as d:
+            for amount in ("NaN", "Infinity", "-Infinity", "1e999", "-1e999"):
+                with self.subTest(amount=amount):
+                    with open(os.path.join(d, "data.json"), "w") as f:
+                        f.write('{"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": '
+                                '[{"d": "2026-02-01", "payee": "Lakeside Clinic", "amount": %s}]}}' % amount)
+                    with self.assertRaisesRegex(ValueError, r"^data\.json holds a number too large to keep or not a number "
+                                                            r"at all \(such as Infinity or NaN\), so it wasn't read\.$"):
+                        sanguity.parse(reg.files_in(d))
+            with open(os.path.join(d, "data.json"), "w") as f:
+                f.write('{"events": [], "outOfPocket": {"payments": [{"d": "2026-02-01", "payee": "Lakeside Clinic", "amount": 1e300}]}}')
+            self.assertEqual(sanguity.parse(reg.files_in(d))["data"]["outOfPocket"]["payments"][0]["amount"], 1e300)
+
 
 class Common(unittest.TestCase):
     def test_units(self):

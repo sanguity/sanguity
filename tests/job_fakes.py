@@ -68,6 +68,11 @@ FAKES = [types.SimpleNamespace(NAME="slow", LABEL="Slow test format", detect=_ma
          types.SimpleNamespace(NAME="boom", LABEL="Broken test format", detect=_marker("boom"), parse=_boom),
          types.SimpleNamespace(NAME="badshape", LABEL="Bad shape test format", detect=_marker("badshape"),
                                parse=lambda files: {"data": {"events": [{"id": 1, "t": "2025-01-01"}], "details": {}, "labs": [], "costs": []}}),
+         # (#1218) a number no browser can read, from an importer that doesn't leave it out itself
+         types.SimpleNamespace(NAME="nonfinite", LABEL="Non-finite test format", detect=_marker("nonfinite"),
+                               parse=lambda files: {"data": {**_data("Visit with a lab"), "labs": [
+                                   {"name": "Fictional test", "unit": "%", "pts": [["2025-04-01T10:00:00", float("inf"), None, None, ""]],
+                                    "txt": []}]}, "warnings": []}),
          types.SimpleNamespace(NAME="withdoc", LABEL="Document test format", detect=_marker("withdoc"),
                                parse=lambda files: {"data": _data(_note_title(files), "notes/visit.txt"), "warnings": ["one warning"]})]
 
