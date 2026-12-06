@@ -21,7 +21,7 @@ os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch-rx", "public", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
                   SANGUITY_WATCH_KEYS=os.path.join(TMP, "watch-rx", "keys", "receiver-secrets.json"), RECEIVER_PORT="8731",
                   PUBLIC_ORIGINS="https://health.example.test",
-                  PASSWORD_MIN_LENGTH="15", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
+                  PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                   SANGUITY_CORRECTIONS=os.path.join(TMP, "config", "corrections.json"))
 for d in ("records", "keys", "build", "config", "profiles", os.path.join("watch-rx", "keys"), os.path.join("watch-rx", "public")):
     os.makedirs(os.path.join(TMP, d), exist_ok=True)

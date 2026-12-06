@@ -16,7 +16,7 @@ TMP = tempfile.mkdtemp(prefix="sanguity-latest-new-test-")
 DATA = os.path.join(TMP, "data")
 os.environ.update(SANGUITY_DATA=DATA, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
-                  PASSWORD_MIN_LENGTH="15", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
+                  PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                   SANGUITY_BACKUPS=os.path.join(TMP, "backups"))
 for d in ("records", "keys"):
     os.makedirs(os.path.join(TMP, d))

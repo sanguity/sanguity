@@ -110,7 +110,7 @@ if "server.config" not in sys.modules:
     TMP = tempfile.mkdtemp(prefix="sanguity-ecg-test-")
     atexit.register(shutil.rmtree, TMP, True)
     os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
-                      SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), PASSWORD_MIN_LENGTH="15",
+                      SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), PASSWORD_MIN_LENGTH="12",
                       SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
     os.makedirs(os.path.join(TMP, "records"), exist_ok=True)
 

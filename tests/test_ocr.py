@@ -23,7 +23,7 @@ CONTROL = os.path.join(TMP, "fake.json")
 os.environ.pop("SANGUITY_SAVED_SETTINGS", None)
 os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
-                  SANGUITY_BACKUPS=os.path.join(TMP, "backups"), PASSWORD_MIN_LENGTH="15",
+                  SANGUITY_BACKUPS=os.path.join(TMP, "backups"), PASSWORD_MIN_LENGTH="12",
                   SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"), CONNECT_ALLOW_HTTP="1",
                   SANGUITY_TESSERACT=os.path.join(TMP, "bin", "tesseract"), SANGUITY_TESSDATA=FAKE_DATA)
 for d in ("records", "keys", "bin", "tessdata", "backups"):

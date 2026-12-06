@@ -18,7 +18,7 @@ RX = os.path.join(TMP, "rx")   # the receiver's DATA, laid out as compose mounts
 os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "build"),
                   SANGUITY_WATCH_FILE=os.path.join(RX, "public", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
                   SANGUITY_WATCH_KEYS=os.path.join(RX, "keys", "receiver-secrets.json"),
-                  PASSWORD_MIN_LENGTH="15", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
+                  PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                   SANGUITY_CORRECTIONS=os.path.join(TMP, "config", "corrections.json"))
 for d in ("records", "keys", "build", "config", "profiles", "rx/keys", "rx/public"):
     os.makedirs(os.path.join(TMP, d), exist_ok=True)

@@ -16,7 +16,7 @@ sys.path.insert(0, ROOT)
 TMP = tempfile.mkdtemp(prefix="sanguity-activity-")
 os.environ.update(SANGUITY_DATA=os.path.join(TMP, "app"), SANGUITY_RECORDS=os.path.join(TMP, "records"),
                   SANGUITY_BUILD=os.path.join(TMP, "build"), SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"),
-                  SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), PASSWORD_MIN_LENGTH="15",
+                  SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), PASSWORD_MIN_LENGTH="12",
                   SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"), SANGUITY_CORRECTIONS=os.path.join(TMP, "config", "corrections.json"))
 for d in ("app", "records", "keys", "build", "config"):
     os.makedirs(os.path.join(TMP, d), exist_ok=True)

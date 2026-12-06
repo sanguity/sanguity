@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-fhir-export-test-")
 os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"),
                   SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"), SANGUITY_WATCH_KEYS=os.path.join(TMP, "watch-keys", "receiver-secrets.json"),
-                  PASSWORD_MIN_LENGTH="15")
+                  PASSWORD_MIN_LENGTH="12")
 os.makedirs(os.path.join(TMP, "watch-keys"))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))

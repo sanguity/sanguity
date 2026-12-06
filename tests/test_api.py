@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-test-")
 atexit.register(shutil.rmtree, TMP, True)   # after every test class (Backups uses what Api left)
 os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"),
-                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), PASSWORD_MIN_LENGTH="15",
+                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), PASSWORD_MIN_LENGTH="12",
                   SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), PUBLIC_ORIGINS="https://health.example.com/",
                   SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))   # outside the data folder, as in Docker
 os.makedirs(os.path.join(TMP, "records"))
@@ -739,7 +739,7 @@ class Api(unittest.TestCase):
         self.assertEqual(tess.get("/api/me").status_code, 401)
         t = client().post("/api/login", json={"username": "tess", "password": "tess keeps a long passphrase"}, headers=H).json()["ticket"]
         self.assertEqual(client().post("/api/login/code", json={"ticket": t, "code": recovery[0]}, headers=H).status_code, 401)
-        # with 2FA on, an 8-character password is allowed; turning 2FA off then asks for a 15-character one
+        # with 2FA on, an 8-character password is allowed; turning 2FA off then asks for a 12-character one
         tess = c3
         r = tess.post("/api/me/password", json={"current": "tess keeps a long passphrase", "new": "kq7 zv3m"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
@@ -754,8 +754,8 @@ class Api(unittest.TestCase):
         r = tess.post("/api/me/2fa/off", json={"password": "kq7 zv3m"}, headers=H)
         self.assertEqual((r.status_code, r.json()["must_change_pw"], r.json().get("signed_out_elsewhere")), (200, True, 2), r.text)
         self.assertTrue(tess.get("/api/me").json()["user"]["must_change_pw"])
-        r = tess.post("/api/me/password", json={"current": "kq7 zv3m", "new": "kq7 zv3m again"}, headers=H)
-        self.assertEqual(r.status_code, 400)   # 15 characters again without the second factor
+        r = tess.post("/api/me/password", json={"current": "kq7 zv3m", "new": "kq7 zv3m ok"}, headers=H)
+        self.assertEqual(r.status_code, 400)   # 12 characters again without the second factor (11 here)
         tess.post("/api/me/password", json={"current": "kq7 zv3m", "new": "tess keeps a long passphrase 2"}, headers=H)
         self.assertEqual(client().post("/api/login", json={"username": "tess", "password": "tess keeps a long passphrase 2"},
                                        headers=H).json(), {"must_change_pw": False})   # no second step any more

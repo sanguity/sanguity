@@ -14,7 +14,7 @@ TMP = tempfile.mkdtemp(prefix="sanguity-first-run-")
 atexit.register(shutil.rmtree, TMP, True)
 DATA, WATCH = os.path.join(TMP, "data"), os.path.join(TMP, "watch")
 os.environ.update(SANGUITY_DATA=DATA, SANGUITY_RECORDS=os.path.join(TMP, "records"),
-                  SANGUITY_WATCH_FILE=os.path.join(WATCH, "public", "daily.json"), PASSWORD_MIN_LENGTH="15",
+                  SANGUITY_WATCH_FILE=os.path.join(WATCH, "public", "daily.json"), PASSWORD_MIN_LENGTH="12",
                   SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), SANGUITY_KEY_FILE=os.path.join(TMP, "auth", "data_key"))
 SETUP_ENV = {**os.environ, "SANGUITY_APP": ROOT, "SANGUITY_AUTH": os.path.join(TMP, "auth"), "SANGUITY_CONFIG": os.path.join(TMP, "config"),
              "SANGUITY_BACKUPS": os.path.join(TMP, "backups"), "SANGUITY_WATCH": WATCH, "PUID": str(os.getuid()), "PGID": str(os.getgid())}

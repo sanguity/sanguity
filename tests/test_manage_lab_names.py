@@ -17,7 +17,7 @@ TMP = tempfile.mkdtemp(prefix="sanguity-lab-names-test-")
 atexit.register(shutil.rmtree, TMP, True)
 os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
-                  PASSWORD_MIN_LENGTH="15", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
+                  PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
 os.makedirs(os.path.join(TMP, "records"))
 os.makedirs(os.path.join(TMP, "keys"))
 
