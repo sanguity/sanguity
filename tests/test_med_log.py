@@ -198,13 +198,15 @@ class Log(unittest.TestCase):
         self.assertEqual(len(self.c["kim"].get(self.path()).json()["doses"]), before + 2)
 
     def test_todays_list_logs_the_taps_own_day_and_is_drawn_again_at_a_new_day(self):   # #1206
-        """www/js/medlog.js: the time is the tap's, its day and time from one instant, never the day the list was drawn
-        for and the time now; a tap on a list whose day is over logs nothing and draws it again; the list is drawn
+        """www/js/medlog.js: the day is the tap's, its day and time from one instant, never the day the list was drawn
+        for (#1361: Taken on a scheduled dose keeps the dose's own time when that's earlier, the rest the tap's); a tap on a list whose day is over logs nothing and draws it again; the list is drawn
         again when the person's day changes (a timer, and when the page is shown again)"""
         src = open(os.path.join(ROOT, "www", "js", "medlog.js"), encoding="utf-8").read()
         body = src[src.index("function todayDoses("):src.index("function todayDoses(") + 4000]
         self.assertNotIn("`${today}T${doseHM", body, "the time's day never the list's")
-        self.assertIn("t = `${isoDay(at)}T${doseHM({ts: at})}`", body)
+        self.assertIn("now = doseHM({ts: at})", body)
+        self.assertIn('hm = status === "taken" && s && s.at < now ? s.at : now', body)   # (#1361) the dose's own time
+        self.assertIn("t = `${isoDay(at)}T${hm}`", body)
         self.assertIn("if (t.slice(0, 10) !== today) return doseNewDay();", body)
         self.assertIn("day: today", body)
         self.assertIn("DOSE_DAY = today;", body)
