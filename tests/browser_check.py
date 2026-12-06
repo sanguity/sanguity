@@ -20146,7 +20146,7 @@ def main():
                 bs.forEach(([t, a], i) => bs.slice(i + 1).forEach(([u, b]) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) labels.push(t + ' over ' + u); }));
               }
               return {over: tabs.filter(a => a.scrollWidth > a.clientWidth + 1).map(a => a.id || a.className),
-                fs: Math.min(...tabs.map(a => parseFloat(getComputedStyle(a).fontSize))),
+                fs: Math.min(...tabs.map(a => parseFloat(getComputedStyle(a.matches('.tab-more') ? a.querySelector('.menu-word') : a.dataset.short ? a : a.querySelector('.tab-long'), a.dataset.short ? '::after' : null).fontSize))),
                 words: tabs.map(a => a.matches('.tab-more') ? shown(a.querySelector('.menu-word')) : a.dataset.short ? getComputedStyle(a, '::after').content !== 'none' : shown(a.querySelector('.tab-long'))),
                 named: tabs.every(a => (a.getAttribute('aria-label') || a.textContent).trim().length > 3), icons: tabs.every(a => a.querySelector('.icon').checkVisibility()),
                 barH: Math.round(bar.height), room: parseFloat(getComputedStyle(document.body).paddingBottom), profWhole: name.scrollWidth <= name.clientWidth + 1 && r(name).right <= innerWidth,
