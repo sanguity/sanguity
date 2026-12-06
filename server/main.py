@@ -632,7 +632,7 @@ def _password_right(keys, pw_hash, password, *also):
     try of their own (#1430: a one-time password read aloud)."""
     try:
         ok = any(sec.verify_password(pw_hash, p) for p in (password, *also))
-    except BaseException:
+    except BaseException:   # weakened: re-raised; only gives the counted try back when the check never finished
         sec.throttle.give_back(*keys)
         raise
     if ok:
