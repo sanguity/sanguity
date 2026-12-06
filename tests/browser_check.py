@@ -3519,10 +3519,9 @@ TEXT_IN849_JS = r"""([sel, box]) => { const out = {n: 0, past: [], said: []}, V 
   out.said = [...new Set(out.said)];
   return out; }"""
 # the sizes every grid of tiles is checked at with text at 200% (#753): phones, the widths between a phone and a laptop
-# where a column's floor in px left a value no room, a laptop's, and a phone held sideways; and that text, #622's
-# (the --fs-* tokens and the root's size doubled), as a stylesheet the page adopts ("" for none)
+# where a column's floor in px left a value no room, a laptop's, and a phone held sideways; that text is BIG_TEXT_CSS,
+# below (big_text_css(2): the root's size doubled), a stylesheet the page adopts ("" for none)
 TILE_SIZES753 = [(320, 800), (360, 800), (375, 800), (412, 800), (700, 800), (768, 800), (900, 800), (1100, 900), (1400, 900), (844, 390)]
-BIG_TEXT_CSS = ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}"
 ADOPT_CSS_JS = "css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }"
 
 
@@ -3543,6 +3542,7 @@ def browser_text_size(page, px):
 
 
 TEXT_SIZE_CDP = {}   # page: its DevTools session for browser_text_size
+BIG_TEXT_CSS = big_text_css(2)
 # (#1364) the text that doesn't grow with a large-text stylesheet: each element shown that has its own text (the body
 # always, SVG text too), its computed size before the sheet is adopted and after, listed where the after is under
 # 1.95 times the before. The journal figure's .jbside and .jbn are in their viewBox's units and scale with the drawing.
@@ -3793,7 +3793,7 @@ INK975 = r"""() => { const probe = c => { const s = document.createElement('span
     if (m.checkVisibility() && !m.closest('defs, clipPath, mask')) look(m, ['fill', 'stroke']);
   for (const m of document.querySelectorAll('#view-health :is(.legend i, .g-bar i)')) if (m.checkVisibility()) look(m, ['backgroundColor', 'borderTopColor', 'borderBottomColor']);
   out.bad = [...new Set(out.bad)].slice(0, 12); return out; }"""
-BIG622 = ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}"
+BIG622 = BIG_TEXT_CSS
 L633 = r"""sel => { const r = e => e.getBoundingClientRect(), out = [];
   for (const s of document.querySelectorAll(sel)) {
     if (!s.checkVisibility()) continue;
@@ -5684,7 +5684,7 @@ def notify_check(check, browser, base, cookies):
 
 def closing_1197_check(check, browser, base, cookies):
     """(#1197, the closing check before 0.2.0) As the owner whose cookies are given, on profile 1, with the suite's
-    larger text (BIG_TEXT_CSS: the px --fs-* tokens doubled too, which html font-size alone leaves as they are):
+    larger text (BIG_TEXT_CSS: the root's size doubled, which doubles the rem --fs-* tokens, #1364):
     the emergency card's editor with lines on it, and Settings → Notifications with a long topic address, no wider
     than the screen at 320, 375 and 412 px, nothing cut off; the Dashboard's Key labs rows each giving the lab's name
     6 em or the row (its count and ⋯ under it), one line at the usual size; every placeholder at 4.5:1 on its field,
@@ -7673,11 +7673,11 @@ def main():
               td.replaceChildren(...was);
               return ok; })""")
                 # #302: …each history's chart drawn whole, as wide as its box, nothing past its edges; and so with text at 200%
-                # (the font tokens doubled, as #622's), the histories closed and opened again
+                # (BIG_TEXT_CSS, the root's size doubled), the histories closed and opened again
                 hp.wait_for_timeout(100)
                 solo302 = {"320": hp.evaluate(SOLO302_JS, "#share-results .share-hist:not([hidden])")}
-                hp.evaluate("""() => { const s = new CSSStyleSheet(); s.replaceSync(':root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}');
-              document.adoptedStyleSheets = [s]; }""")
+                hp.evaluate("""css => { const s = new CSSStyleSheet(); s.replaceSync(css);
+              document.adoptedStyleSheets = [s]; }""", BIG_TEXT_CSS)
                 for _ in range(2):
                     hp.locator("#share-results .share-tools button", has_text="Open every history").click()
                 hp.wait_for_timeout(200)
@@ -8772,7 +8772,7 @@ def main():
             for w651, h651, k651 in ((1400, 500, False), (360, 800, True), (412, 900, True), (1400, 900, True)):
                 page.set_viewport_size({"width": w651, "height": h651})
                 js("css => { if (css) { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; } renderAll(); }",
-                   ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}" if k651 else "")
+                   BIG_TEXT_CSS if k651 else "")
                 settle(600)
                 for back651 in (False, True):
                     walk651[f"{w651}×{h651}{' at 200%' if k651 else ''}{', back' if back651 else ''}"] = labs_walk(page, back651)
@@ -9124,7 +9124,7 @@ def main():
                     ctx723 = browser.new_context(viewport={"width": w723, "height": h723}, bypass_csp=True)
                     ctx723.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
                     ctx723.add_init_script("(() => { const s = new CSSStyleSheet(); s.replaceSync(%s); document.adoptedStyleSheets = [s]; })()"
-                                           % json.dumps(":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}"))
+                                           % json.dumps(BIG_TEXT_CSS))
                     p723 = ctx723.new_page()
                     p723.goto(base + f"/?profile=1#labs-{view723}")
                     p723.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
@@ -9300,7 +9300,7 @@ def main():
             for width in (360, 412):
                 page.set_viewport_size({"width": width, "height": 800})
                 js("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; state.tables.clear(); renderLabs(); }",
-                   ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}")
+                   BIG_TEXT_CSS)
                 settle(600)
                 big297 += js("""(() => { const out = [], r = e => e.getBoundingClientRect();
                   for (const s of document.querySelectorAll('#labsCompare svg[role]')) {
@@ -9422,7 +9422,7 @@ def main():
             far720, n720, ctl720 = {}, {}, {}
             js("state.tables.clear(); applyPreset('2y'); switchTab('health')")
             for how720, w0, w1, big720 in (("1400→1200 px", 1400, 1200, ""), ("412→360 px", 412, 360, ""), ("the records loaded again, 360 px, text at 200%", 360, 360,
-                                           ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}")):
+                                           BIG_TEXT_CSS)):
                 page.set_viewport_size({"width": w0, "height": 900})
                 js("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }", big720)
                 settle(500)
@@ -10451,7 +10451,7 @@ def main():
                 page.set_viewport_size({"width": w, "height": h})
                 for big in (False, True):
                     js("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }",
-                       ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}" if big else "")
+                       BIG_TEXT_CSS if big else "")
                     settle(300)
                     page.keyboard.press("Tab")   # (from the keyboard, as a person would get there)
                     js("(r => r[Math.min(40, r.length - 1)].focus())(document.querySelectorAll('#list .tl-row'))")
@@ -16056,7 +16056,7 @@ def main():
             # at the window's top, and at 1400×900 as usual
             ABOVE895 = r"""() => { const s = document.querySelector('#charts .chart svg.ck'), h = e => e ? Math.round(e.getBoundingClientRect().height) : 0;
               return [s.getBoundingClientRect().top, h(document.querySelector('.filters')), h(document.querySelector('#view-labs .labs-head')), h(document.getElementById('evTrack'))]; }"""
-            BIG895 = {1: "", 1.5: ":root{--fs-1:17.25px;--fs-2:18.75px;--fs-3:21px;--fs-4:23.25px;--fs-5:27px;--fs-6:33px;--fs-7:42px} html{font-size:150%}", 2: BIG_TEXT_CSS}
+            BIG895 = {k: big_text_css(k) for k in (1, 1.5, 2)}
             sel895, bad895, n895 = js("[...state.sel]"), [], 0
             for w895, h895, k895, at895 in ((900, 1400, 1.5, "top"), (412, 860, 2, "track"), (360, 800, 2, "track"), (1400, 900, 1, "top")):
                 page.set_viewport_size({"width": w895, "height": h895})
@@ -18760,7 +18760,7 @@ def main():
                 for big726 in (False, True):
                     ppg.set_viewport_size({"width": w726, "height": 800})
                     ppg.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }",
-                                 ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}" if big726 else "")
+                                 BIG_TEXT_CSS if big726 else "")
                     for tab726, view726 in (("labs", "chart"), ("health", None), ("timeline", "timeline")):
                         for at726 in (0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, "flag"):
                             ppg.evaluate("""([t, v]) => { switchTab(t, v); applyPreset('90d'); scrollTo(0, 0); document.querySelector('#strip svg').scrollIntoView({block: 'center', behavior: 'instant'});   // (#1316: under Body's headline, the hero, at 200% the strip starts under a phone's tab bar)
@@ -19916,8 +19916,8 @@ def main():
                     js("t => { document.documentElement.dataset.theme = t; }", mode)
                     for big in (False, True):
                         if big:
-                            js("""() => { const s = new CSSStyleSheet(); s.replaceSync(':root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}');
-                              document.adoptedStyleSheets = [s]; }""")
+                            js("""css => { const s = new CSSStyleSheet(); s.replaceSync(css);
+                              document.adoptedStyleSheets = [s]; }""", BIG_TEXT_CSS)
                         for t in ("health", "labs"):
                             open_tab(t)
                             settle(300)
@@ -19959,7 +19959,7 @@ def main():
                 page.set_viewport_size({"width": w, "height": 800})
                 for big in (False, True):
                     js("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }",
-                       ":root{--fs-1:23px;--fs-2:25px;--fs-3:28px;--fs-4:31px;--fs-5:36px;--fs-6:44px;--fs-7:56px} html{font-size:200%}" if big else "")
+                       BIG_TEXT_CSS if big else "")
                     for t in ("labs", "health", "timeline"):
                         js("t => { switchTab(t, t === 'labs' ? 'chart' : t === 'timeline' ? 'timeline' : undefined); scrollTo(0, 0); }", t)
                         settle(300)
@@ -20058,7 +20058,7 @@ def main():
             settle(300)
             check("…and on a phone Tab follows its lines as shown (#634): the name, ✎, Chart | Table and ✕, then the “?” under them, then the chart, for "
                   "every lab with a test page at 360 and 412 px; at 1400 px the same, the “?” in the hint under them (#1299)", not bad634 and n634 >= 15, bad634 or n634)
-            # ---- #622: text at 200% (the font tokens doubled, as #615's) at 360 and 412 px, light and dark (1.4.4): each tab
+            # ---- #622: text at 200% (BIG622: the root's size doubled, #1364) at 360 and 412 px, light and dark (1.4.4): each tab
             # of the phone's tab bar inside its place, its icon alone where its name doesn't fit, the bar as tall as the
             # room the page leaves it (--tabbar), every tab still named; the profile's name whole (on a row of its own at
             # 360); Labs' chart labels, the stack's axis's and the event track's, each inside its chart, none over another.
@@ -20201,7 +20201,7 @@ def main():
               const c = i.cloneNode(); c.removeAttribute('id'); c.style.cssText = 'position:absolute;left:0;top:0;width:max-content;min-width:0;max-width:none;visibility:hidden';
               i.parentElement.append(c); const need = c.getBoundingClientRect().width; c.remove();
               return [i.id || i.dataset.f || i.getAttribute('aria-label'), Math.round(i.getBoundingClientRect().width), Math.round(need)]; })"""
-            big797 = lambda k: "" if k == 1 else ":root{" + ";".join(f"--fs-{n}:{v * k:.2f}px" for n, v in enumerate((11.5, 12.5, 14, 15.5, 18, 22, 28), 1)) + f"}} html{{font-size:{int(k * 100)}%}}"
+            big797 = big_text_css
             c797, bad797, seen797 = browser.new_context(storage_state=page.context.storage_state(), bypass_csp=True), {}, 0
             p797 = c797.new_page()
             for path, sizes, then, drawn in (("sharing.html?profile=1#milestones", ((900, 800, 1.5), (900, 800, 2), (844, 390, 1.5), (1400, 900, 1)), None, "#sec-milestones .set-hd"),
@@ -20269,8 +20269,7 @@ def main():
                     out.bad.push(`${b.textContent} ${Math.round(B.left)}–${Math.round(B.right)} of ${Math.round(S.left)}–${Math.round(S.right)}`); }
                 out.lines.push(tops.size); }
               return out; }"""
-            big1024 = lambda f: "" if f == 1 else ":root{%s} html{font-size:%d%%}" % (
-                ";".join(f"--fs-{i}:{round(v * f, 2)}px" for i, v in enumerate((11.5, 12.5, 14, 15.5, 18, 22, 28), 1)), round(f * 100))
+            big1024 = big_text_css
             bad1024, n1024 = {}, 0
             for w1024 in (320, 360, 412):
                 page.set_viewport_size({"width": w1024, "height": 860})
@@ -20367,8 +20366,7 @@ def main():
               if (more.classList.contains('tab-cur') && (cur ? !(more.getAttribute('aria-label') || '').startsWith(cur.textContent) : !document.querySelector('#tabMoreList [role=group] [aria-current=page]')))   // (#1273: or for the Manage page you're on)
                 bad.push('More not named for ' + (cur ? cur.textContent : 'the page you are on'));
               return bad; }"""
-            big785 = lambda f: "" if f == 1 else BIG622 if f == 2 else ":root{%s} html{font-size:%d%%}" % (
-                ";".join(f"--fs-{i}:{round(v * f, 2)}px" for i, v in enumerate((11.5, 12.5, 14, 15.5, 18, 22, 28), 1)), round(f * 100))
+            big785 = big_text_css
             bad785, n785 = {}, 0
             for touch785, sizes785 in ((False, ((701, 800), (768, 1000), (900, 900), (1024, 768), (1100, 900))), (True, ((844, 390), (915, 412)))):
                 c785 = browser.new_context(viewport={"width": sizes785[0][0], "height": sizes785[0][1]}, bypass_csp=True, has_touch=touch785, is_mobile=touch785)
@@ -20761,12 +20759,11 @@ def main():
             settle(300)
             check("…and the workouts' calendar's (#655, #622): at 360 and 412 px, light and dark, as usual and with text at 200%, in 90 days and All, "
                   "its months' and days' names inside it, none over another, and every day inside it", not bad655, bad655)
-            # ---- #647: larger text on a phone, as Android's 130%, 150% and 200% (the font tokens and the root's size scaled, as
+            # ---- #647: larger text on a phone, as Android's 130%, 150% and 200% (big_text_css: the root's size scaled, as
             # #622's): at 360 and 412 px every tab's page no wider than the screen, and Body's three chips (the day's heart rate,
             # the WHO's categories with a height on file, lab glucose alongside: a height and two lab results put in for the
             # check and taken out again) inside their cards, their words wrapping (app.css .toggle)
-            big647 = lambda f: BIG622 if f == 2 else ":root{%s} html{font-size:%d%%}" % (
-                ";".join(f"--fs-{i}:{round(v * f, 2)}px" for i, v in enumerate((11.5, 12.5, 14, 15.5, 18, 22, 28), 1)), round(f * 100))
+            big647 = big_text_css
             W647 = r"""() => { const r = e => e.getBoundingClientRect(), vw = document.documentElement.clientWidth, doc = document.documentElement.scrollWidth;
               const free = e => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return false; return true; };
               const wide = doc <= vw ? [] : [...document.querySelectorAll('body *')].filter(e => r(e).right > vw + 0.5 && !e.closest('svg *') && free(e));
@@ -20991,12 +20988,12 @@ def main():
                 if (a.some(x => x.left < T.left - 1 || x.right > T.right + 1)) out.push(n.textContent + ' out of its tile');
               }
               return {out, n: document.querySelectorAll('#view-overview .tile-tq').length}; }"""
-            fs655, bad655 = [11.5, 12.5, 14, 15.5, 18, 22, 28], {}
+            bad655 = {}
             for w in (360, 412):
                 page.set_viewport_size({"width": w, "height": 800})
                 for k in (1.5, 2):
                     js("css => { const t = new CSSStyleSheet(); t.replaceSync(css); document.adoptedStyleSheets = [t]; renderAll(); }",
-                       ":root{" + ";".join(f"--fs-{i + 1}:{f * k:g}px" for i, f in enumerate(fs655)) + f"}} html{{font-size:{k * 100:g}%}}")
+                       big_text_css(k))
                     settle(400)
                     got = js(TQ655)
                     if got["out"] or got["n"] < 3:
@@ -31587,8 +31584,7 @@ def main():
             # Labs' was cut to one line with "…" (#862). The mouse on each of the two results' marks on Labs' chart and on
             # Compare, at 700–1400 px with text as usual and at 150%, and on a phone (360, 412 px) as usual and at 200%:
             # neither chart moves, the readout and the tooltip say both, the readout's words whole
-            BIG865 = {1: "", 1.5: ":root{--fs-1:17.25px;--fs-2:18.75px;--fs-3:21px;--fs-4:23.25px;--fs-5:27px;--fs-6:33px;--fs-7:42px} html{font-size:150%}",
-                      2: BIG_TEXT_CSS}
+            BIG865 = {k: big_text_css(k) for k in (1, 1.5, 2)}
             MARKS865 = r"""sel => { const s = document.querySelector(sel), r = s.getBoundingClientRect(), k = r.width / s._geom.w, a = s.querySelector('path.abn').getBBox();
               const x = a.x + a.width / 2, d = [...s.querySelectorAll('circle[cx]')].find(c => c.getAttribute('visibility') !== 'hidden' && Math.abs(+c.getAttribute('cx') - x) < 1);
               return [['▲', r.left + x * k, r.top + (a.y + a.height / 2) * k], ['dot', r.left + +d.getAttribute('cx') * k, r.top + +d.getAttribute('cy') * k]]; }"""
@@ -32453,7 +32449,7 @@ def main():
             SETUP900 = {True: "() => { state.tables.clear(); state.sel = new Set(SERIES.map(s => s.name)); applyPreset('all'); switchTab('labs', 'chart'); renderLabs(); }",
                         False: "() => { cmpSel = ['Potassium', 'Creatinine', 'Platelet Count'].map(n => cmpKey(SERIES.find(s => s.name === n))); state.tables.delete('#cmp'); "
                                "applyPreset('all'); switchTab('labs', 'compare'); renderCompare(); }"}
-            big900 = lambda k: "" if k == 1 else ":root{" + ";".join(f"--fs-{i + 1}:{v * k:g}px" for i, v in enumerate((11.5, 12.5, 14, 15.5, 18, 22, 28))) + "} html{font-size:" + f"{k:.0%}" + "}"
+            big900 = big_text_css
             db = dbm.connect()
             pids900 = [prof_r.create_profile(db, f"Many at one time {s} (fictional)", owner_id=owner) for s in M752.MANY_SEEDS]
             for pid900, seed900 in zip(pids900, M752.MANY_SEEDS):
@@ -35768,7 +35764,7 @@ def main():
             settle(200)
             tf499["Confirm"] = js(seen499)
             check("2FA confirmed, 10 recovery codes shown", len(js("document.querySelector('#twofa .tf-codes').textContent").split()) == 10)
-            # #1204: with 200% text (the --fs-* tokens doubled) at 320-412 px and 1400 px no code over another nor past their
+            # #1204: with 200% text (BIG_TEXT_CSS) at 320-412 px and 1400 px no code over another nor past their
             # box (two columns of codes wider than a column overlapped by 36 px at 320 px), and at the usual size still two columns
             CODES1204 = r"""() => { const pre = document.querySelector('#twofa .tf-codes'), t = pre.firstChild, r = document.createRange(), P = pre.getBoundingClientRect();
                 const cs = getComputedStyle(pre), inL = P.left + parseFloat(cs.paddingLeft) - 1, inR = P.right - parseFloat(cs.paddingRight) + 1, boxes = [];

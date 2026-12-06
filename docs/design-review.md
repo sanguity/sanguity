@@ -44,8 +44,9 @@ Order of work: a blocked or broken task first, then missing states, then drift (
 ## Cognitive load (the grouping and navigation reviewer)
 
 Walk the main task of each changed page as each of these people:
-- an older person on a phone with text at 200% (Sanguity's type tokens are px, so a root font-size changes nothing:
-  double `--fs-1` to `--fs-7` on `:root` after each navigation until they move to rem; page zoom is a separate check)
+- an older person on a phone with text at 200% (Sanguity's type tokens are rem since #1364, so text follows the root's
+  size and the browser's text size: set `html{font-size:200%}` after each navigation (browser_check's `big_text_css`),
+  never double the tokens; page zoom is a separate check)
 - a carer entering records for someone else
 - a worried person reading a lab result they don't understand
 
