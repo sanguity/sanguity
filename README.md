@@ -70,8 +70,8 @@ on the **Settings** page, appear on every chart and as "since" periods.
   then come in on a schedule. Experimental and off by default ([Connected sources](#connected-sources)).
 - **Type records in** by hand, paste a SMART Health Link (experimental), and **correct** anything an import got wrong; corrections
   survive re-imports.
-- **Phones:** watch and smart-scale data from Android (Health Connect, via Life Dashboard, formerly Life Dashboard
-  Companion) or iPhone (Apple Health, via Health Auto Export), which covers Garmin, Fitbit, Withings and most others
+- **Phones:** watch and smart-scale data through the Life Dashboard app, from Android (Health Connect) or iPhone (Apple
+  Health; Health Auto Export too for ECGs and medication doses), which covers Garmin, Fitbit, Withings and most others
   ([Connecting a phone](#connecting-a-phone-watch-and-scale-data)).
 
 **Making it yours**
@@ -389,8 +389,8 @@ start deletes too).
 | Lab results spreadsheets (CSV) and Quest or Labcorp lab report PDFs (PDFs experimental: check each value against the PDF before adding) | Lab results with units, ranges and flags |
 | Insurance claims exports (`uhc`, `bcbs` formats, or an EOB spreadsheet (CSV)) | Claims, billed / paid / your share, denials |
 | Payments spreadsheet (CSV) you download yourself from a bank, card, HSA provider or budgeting app: a date, who was paid and the amount, and what it was paid with and a memo where it has them | Payments for care and premiums, with HSA and FSA tags from what they were paid with |
-| Health Connect, via the Life Dashboard phone app | Steps, heart rate, HRV, sleep stages, workouts, weight and body composition, blood pressure (each reading, with its pulse when the cuff gives one), body temperature, blood oxygen, respiratory rate, cardio fitness (VO2 max), blood glucose (meter and CGM) |
-| Apple Health on iPhone, via the Health Auto Export app (or an uploaded `export.xml`) | The same, with HRV as Apple's SDNN; and a watch's ECG recordings and irregular rhythm notifications (#182) |
+| Health Connect on Android or Apple Health on iPhone, via the Life Dashboard phone app | Steps, heart rate, HRV, sleep stages, workouts, weight and body composition, blood pressure (each reading, with its pulse when the cuff gives one), body temperature, blood oxygen, respiratory rate, cardio fitness (VO2 max), blood glucose (meter and CGM); from an iPhone, HRV is Apple's SDNN, kept on a line of its own |
+| Apple Health on iPhone, via the Health Auto Export app (or an uploaded `export.xml`) | The same, with HRV as Apple's SDNN; and a watch's ECG recordings and irregular rhythm notifications (#182), and Medications doses (#235) |
 | Apple Health's whole export zip (Export All Health Data) | The above, read the same way (#223: home blood pressure, body temperature and glucose too; heights offered for About this person; cycle records only while cycle tracking is on), ECGs from its `electrocardiograms/` folder, and the Health app's Health Records from hospitals and clinics (FHIR files in `clinical-records/`): visits, labs, medications, problems, allergies, immunizations, procedures |
 | Typed in by hand (**Sources → Type records in**) | Lab results, visits, hospital stays, procedures, imaging and reports, medications and pharmacy fills, problems and diagnoses, immunizations, insurance claims, out-of-pocket payments, upcoming appointments, vitals, home blood pressure, glucose, temperature, blood oxygen, weight and steps, heights, workouts, letters and documents with a PDF or picture |
 
@@ -417,20 +417,23 @@ reads and no secret uploads to (left behind by a profile deleted with an older v
 receiver first finds it so (`SLOT_GRACE_DAYS` on the receiver, 7); what a restore replaced, 30 days after the restore
 (`RESTORE_KEEP_DAYS`, on the receiver and on the app for its own, see [Backup and restore](#backup-and-restore)). Backups keep what they hold until they're deleted.
 
-Two phone apps upload to that address:
+One phone app, Life Dashboard, uploads to that address from either phone; give it the upload address and the secret,
+and it signs each upload with the secret:
 
-- **Android: Life Dashboard**, [from F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/), reads
-  Health Connect. Give it the upload address and the secret; it signs
-  each upload with the secret.
-- **iPhone: Health Auto Export** reads Apple Health (its REST API automations need the app's Premium subscription or
-  trial). Add a REST API automation with the upload address as its URL, a header `Authorization` with the value
-  `Bearer <the secret>`, data type Health Metrics in JSON (steps, distance, active energy, heart rate, resting heart
-  rate, HRV, blood oxygen, respiratory rate, VO2 max, weight, body fat, lean mass, sleep, blood pressure, body temperature), time grouping by hours, and a
-  schedule (hourly or daily, since the last sync); then a second one for Workouts, with their heart rate data, and for a glucose meter or a CGM a
-  third with Blood Glucose alone and no time grouping, so each reading comes on its own; and for a watch's ECGs, one
-  with the data type ECG and one with Heart Rate Notifications (synced daily: a recording is about 1 MB as the app
-  sends it). The steps are on the
-  **Phone and watch** section too. Repeated and overlapping uploads count once, and the days are made the same way as
+- **Android:** Life Dashboard, [from F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/), reads
+  Health Connect.
+- **iPhone:** Life Dashboard for iPhone, listed on the [App Store](https://apps.apple.com/app/id6824075761) as
+  **Health Data for Home Assistant** (US$5.99 once; Home Assistant isn't needed: add a webhook destination), reads
+  Apple Health. An iPhone sends to a plain `http://` address only on the home network (an IP address or a `.local`
+  name); anywhere else the address needs `https://`.
+- **iPhone, optional: Health Auto Export**, for what Life Dashboard doesn't send: a watch's ECG recordings, irregular
+  rhythm notifications and Apple Health's Medications doses (its REST API automations need the app's Premium
+  subscription or trial). Add a REST API automation for each, with the upload address as its URL and a header
+  `Authorization` with the value `Bearer <the secret>`, synced daily since the last sync (an ECG recording is about
+  1 MB as the app sends it). Health Auto Export setups from before, with Health Metrics and Workouts, keep working;
+  where both apps send a day's reading, Life Dashboard's is used.
+
+The steps are on the **Phone and watch** section too. Repeated and overlapping uploads count once, and the days are made the same way as
   for an uploaded Apple Health export, so both phones give the same Body and activity tab.
 
 Garmin Connect, Fitbit, Withings and most other watches and scales reach Sanguity this way, with no integration of
@@ -1172,7 +1175,7 @@ lab-test-pages.json "What is this test?": a plain-language page about each lab, 
 condition-presets.json  Profile → Dashboard's presets by condition: labs by LOINC code, home readings, a guideline
                     each (docs/condition-presets.md says how to add one)
 nginx.conf          Web server: the app's pages and security headers; passes /api/ to the app
-watch/receiver.py   phone uploads (Life Dashboard / Health Connect, Health Auto Export / Apple Health): archives, folds into SQLite, writes public/daily.json
+watch/receiver.py   phone uploads (Life Dashboard / Health Connect or Apple Health, Health Auto Export / Apple Health): archives, folds into SQLite, writes public/daily.json
 www/                index.html (markup), css/tokens.css (the font and colour tokens, light and dark, loaded by every page),
                     css/base.css (the fonts, the reset and the one focus ring, loaded by every page next),
                     fonts/ (Inter, with its licence),

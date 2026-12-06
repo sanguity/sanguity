@@ -29760,8 +29760,7 @@ def main():
             android284 = [js(steps284), js("[...document.querySelectorAll('#watch .w-os button')].map(b => b.getAttribute('aria-pressed'))"),
                           js("document.activeElement.dataset.os"), js("document.getElementById('watchSteps').getAttribute('aria-label')")]
             check("…an iPhone | Android switch, each phone's steps a card each, numbered in order (#284)",
-                  iphone284 == ["Get Health Auto Export", "The secret", "Add a REST API automation", "Put the secret in a header",
-                                "Choose what it sends, and when", "Send a test upload", "Add the others you need"]
+                  iphone284 == ["Get Life Dashboard", "The secret", "Give it the address and the secret", "Send a test upload"]
                   and android284 == [["Get Life Dashboard", "The secret", "Give it the address and the secret", "Send a test upload"],
                                      ["false", "true"], "android", "Setting up an Android"]
                   and js("getComputedStyle(document.querySelector('#watchSteps h3'), '::before').content") == "counter(step)", [iphone284, android284])
@@ -29772,6 +29771,22 @@ def main():
             check("…Android's app links to its store, F-Droid; an upload address of 127.0.0.1 is said to be one a phone can't reach, with where to set it (#1103)",
                   phone1103[0] == ["F-Droid", "https://f-droid.org/packages/com.owen282000.lifedashboard/", "_blank"]
                   and "127.0.0.1" in phone1103[1] and "a phone can't reach it" in phone1103[2] and ("General → Host" in phone1103[2] or "Ask your admin" in phone1103[2]), phone1103)
+            # Life Dashboard for iPhone (2026-12-06, a first user's feedback): set up as Android's, from the App Store, the
+            # iPhone's http rule said; Health Auto Export folded away, for ECG recordings and medication doses only
+            page.click("#watch .w-os [data-os=iphone]")
+            ios1206 = js("""[(a => a && [a.textContent, a.getAttribute('href'), a.target])(document.querySelector('#watchSteps #watchStore')),
+                document.getElementById('watchSteps').textContent.replace(/\s+/g, ' '),
+                (d => d && [d.open, d.querySelector('summary').textContent, d.textContent.replace(/\s+/g, ' ')])(document.querySelector('#watch details#watchHae')),
+                document.querySelector('#watch .hint').textContent]""")
+            check("…the iPhone's app is Life Dashboard too, from the App Store (its listing's name and price), plain http only at home; "
+                  "Health Auto Export folded away for ECG recordings and medication doses",
+                  ios1206[0] == ["App Store", "https://apps.apple.com/app/id6824075761", "_blank"]
+                  and all(w in ios1206[1] for w in ("Health Data for Home Assistant", "US$5.99", "home network"))
+                  and "Health Auto Export" not in ios1206[1]
+                  and ios1206[2] and ios1206[2][0] is False and ios1206[2][1] == "Also want ECG recordings or medication doses?"
+                  and all(w in ios1206[2][2] for w in ("Health Auto Export", "ECG", "Medications"))
+                  and ios1206[3] == "Life Dashboard sends watch, sleep and scale readings here, from an iPhone or an Android phone.", ios1206)
+            page.click("#watch .w-os [data-os=android]")
             page.reload()
             page.wait_for_selector("#watch #watchRotate", state="attached", timeout=10000)
             js("document.getElementById('watchSetup').open = true")
@@ -29811,17 +29826,17 @@ def main():
                               "QR code of the upload address": [False, True, "The upload address, as a QR code"]}
                   and js("document.querySelectorAll('#watch button[aria-label=\"Copy the upload address\"]').length") == 1, read284)
             page.click("#watch .w-os [data-os=iphone]")
+            js("document.getElementById('watchHae').open = true")
             for btn284 in page.locator("#watch button[aria-controls^=qrFig]").all():
                 btn284.click()
-            hae_txt = page.inner_text("#watchSteps")
-            check("watch card: Health Auto Export's steps (address, header, data, how often, workouts), the header's value with Copy and its QR code",
+            hae_txt = page.inner_text("#watchHae")
+            check("watch card: Health Auto Export's steps, for ECG and medication doses (address, header, data, how often), the header's value with Copy and its QR code",
                   all(w in hae_txt for w in ("Health Auto Export", "REST API", ":8731/ingest", "Authorization", "Bearer " + made,
-                                             "heart rate variability", "sleep analysis", "Since last sync", "Workouts"))
+                                             "ECG", "Heart Rate Notifications", "Medications", "Since last sync"))
                   and js("!!document.querySelector('#watch button[aria-label=\"Copy the header value\"]')")
                   and read_qr(path_modules(*js("""(() => { const s = document.querySelector('#watch button[aria-label="QR code of the header value"]');
                       const v = document.getElementById(s.getAttribute('aria-controls')).querySelector('svg.qr');
                       return [v.querySelector('path').getAttribute('d'), v.viewBox.baseVal.width - 8]; })()"""))).decode() == "Bearer " + made, hae_txt[:400])
-            check("…and one for blood glucose, each reading on its own (#181)", "only blood glucose and no time grouping" in hae_txt, hae_txt[-300:])
             page.set_viewport_size({"width": 375, "height": 800})
             settle(200)
             check("…and the card, its steps and QR codes fit 375 px", js("document.documentElement.scrollWidth") <= 375
@@ -29834,9 +29849,10 @@ def main():
             page.click("#watch .w-os [data-os=iphone]")
             masked = js("document.querySelector('#watch .w-secret').textContent")
             check("…then only its last characters", masked.endswith(made[-4:]) and made not in page.content(), masked)
-            check("…and the iPhone steps name the secret without showing it, with nothing to copy but the address and the header's key",
-                  "Bearer <the secret>" in page.inner_text("#watchSteps")
-                  and sorted(js("[...document.querySelectorAll('#watchSteps button[aria-label^=Copy]')].map(b => b.getAttribute('aria-label'))"))
+            check("…and the iPhone steps name the secret without showing it, with nothing to copy but the address (and Health Auto Export's, the header's key)",
+                  "Bearer <the secret>" in js("document.getElementById('watchHae').textContent")
+                  and js("[...document.querySelectorAll('#watchSteps button[aria-label^=Copy]')].map(b => b.getAttribute('aria-label'))") == ["Copy the upload address"]
+                  and sorted(js("[...document.querySelectorAll('#watchHae button[aria-label^=Copy]')].map(b => b.getAttribute('aria-label'))"))
                   == ["Copy the header key", "Copy the upload address"])
             # #1063: Phone and watch polls every 30 s, and every request counted as use, so a sign-in left open there outlived
             # idle sign-out. Idle at 5 minutes (the setting), a sign-in of its own on the page, its last use 4 minutes

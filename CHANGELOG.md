@@ -31,6 +31,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (#1259).
 
 ### Changed
+- iPhone: Life Dashboard for iPhone (on the App Store as Health Data for Home Assistant, US$5.99 once) is now the
+  phone app on iPhone as on Android, set up the same way: the upload address and the secret, no subscription and no
+  header to type. Its HRV is Apple's SDNN, on the HRV (SDNN) line. Health Auto Export stays, folded under the iPhone's
+  steps, for ECG recordings, irregular rhythm notifications and medication doses; setups from before keep working,
+  and where both apps send a day's reading, Life Dashboard's is used.
 - The shortest password is now 12 characters (was 15) while a password is an account's only factor, the minimum
   OWASP ASVS and Login.gov ask for; still 8 with two-factor sign-in on. An admin can raise it under Settings → Install →
   Accounts and sign-in → Sign-in rules (it can no longer go below 12). An install that set its own minimum keeps it;

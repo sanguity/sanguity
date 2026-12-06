@@ -1,5 +1,6 @@
 /* Sanguity · Sources → Phone and watch (#46, #166, #284; until #166 Settings → Watch and scale): setting up the phone
-   app that uploads to the watch receiver, for the profile's owners and editors. An iPhone | Android switch, then one
+   app that uploads to the watch receiver, for the profile's owners and editors: Life Dashboard on both phones, and on
+   an iPhone, folded under its steps, Health Auto Export for ECG recordings and medication doses. An iPhone | Android switch, then one
    card per step, each value (the upload address, the secret, the header) with Copy and its QR code (qr.js: scanned
    with the phone's camera, the text reaches the phone the app is on). The secret is shown once, when it's made; after
    that only its last characters. Above the steps, a live check: "Waiting for the first upload…", asking the server
@@ -169,24 +170,31 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   const secretStep = () => step(ST.has_secret || ST.legacy ? "The secret" : "Make a secret", ...secret());
   const testStep = how => step("Send a test upload", para(how, " The check at the top of this card turns to ", b("Received"), " when it arrives."));
 
+  /* Health Auto Export (#148), on an iPhone beside Life Dashboard, for what only it sends (2026-12-06): a REST API
+     automation per data type, the secret in a header */
+  const haeSteps = () => [
+    step("Get Health Auto Export", para("On the iPhone, from the App Store. Sending to a server takes its Premium subscription or its trial.")),
+    step("Add a REST API automation", para("In Health Auto Export, open ", b("Automations"), ", add one and choose ", b("REST API"), ". Its ", b("URL"), " is this upload address:"), address()),
+    step("Put the secret in a header", para("Under ", b("Headers"), ", add one with this key and value: ", b("Bearer"), ", a space, then the secret."),
+      value("Key", "Authorization", {what: "the header key"}),
+      SECRET ? value("Value", "Bearer " + SECRET, {what: "the header value", qr: true, cls: "w-secret"}) : value("Value", "Bearer <the secret>", {cls: "w-secret"})),
+    step("Choose what it sends", para("One automation for each, synced daily with the date range ", b("Since last sync"), ", each with the same address and header:"),
+      el("ul", {class: "w-more"},
+        el("li", {}, "A watch's ECG recordings: the data type ", b("ECG"), " (a recording is about 1 MB as the app sends it)."),   // #182
+        el("li", {}, "Its irregular rhythm notifications: ", b("Heart Rate Notifications"), "."),
+        el("li", {}, "Doses logged in Apple Health's Medications (iOS 26 and later): ", b("Medications"), "."))),   // #235
+  ];
   const STEPS = {
-    // Health Auto Export (#148): a REST API automation per data type, the secret in a header
+    // Life Dashboard for iPhone (2026-12-06): the Android app's twin, set up the same way, each upload signed
     iphone: () => [
-      step("Get Health Auto Export", para("On the iPhone, from the App Store. Sending to a server takes its Premium subscription or its trial.")),
+      step("Get Life Dashboard", para("Life Dashboard for iPhone, listed on the ",
+        el("a", {href: "https://apps.apple.com/app/id6824075761", target: "_blank", rel: "noopener", id: "watchStore"}, "App Store"),
+        " as ", b("Health Data for Home Assistant"), " (US$5.99 once). It reads Apple Health: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose. It's named for Home Assistant, but you don't need that: where the app asks where your data should go, add a webhook.")),
       secretStep(),
-      step("Add a REST API automation", para("In Health Auto Export, open ", b("Automations"), ", add one and choose ", b("REST API"), ". Its ", b("URL"), " is this upload address:"), address()),
-      step("Put the secret in a header", para("Under ", b("Headers"), ", add one with this key and value: ", b("Bearer"), ", a space, then the secret."),
-        value("Key", "Authorization", {what: "the header key"}),
-        SECRET ? value("Value", "Bearer " + SECRET, {what: "the header value", qr: true, cls: "w-secret"}) : value("Value", "Bearer <the secret>", {cls: "w-secret"})),
-      step("Choose what it sends, and when", para(b("Data type"), ": Health Metrics. ", b("Export format"), ": JSON. Choose step count, walking + running distance, active energy, heart rate, resting heart rate, heart rate variability, blood oxygen saturation, respiratory rate, VO2 max, weight, body fat percentage, lean body mass, sleep analysis, blood pressure and body temperature."),
-        para(b("Time grouping"), ": hours, and keep it: changing it later sends the same steps again in other intervals. ",
-          b("Sync"), ": hourly or daily, with the date range ", b("Since last sync"), " or ", b("Today"), ". Repeated or overlapping uploads count once.")),
-      testStep("Start the automation by hand in the app, or wait for its first sync."),
-      step("Add the others you need", para("Each the same way, with the same address and header:"),
-        el("ul", {class: "w-more"},
-          el("li", {}, b("Workouts"), ", with the workouts' heart rate data included (for heart rate zones)."),
-          el("li", {}, "For a glucose meter or a continuous glucose monitor, one with only ", b("blood glucose"), " and no time grouping, so each reading comes on its own."),   // blood glucose (#181)
-          el("li", {}, "For a watch's ECG recordings and irregular rhythm notifications, one with the data type ", b("ECG"), " and one with ", b("Heart Rate Notifications"), ", synced daily since the last sync (a recording is about 1 MB as the app sends it)."))),   // #182
+      step("Give it the address and the secret", para("In the app, add a webhook destination with the upload address below and the secret from step 2 as its signing secret. It signs each upload with the secret, so only this profile takes it."),
+        address(),
+        para("An iPhone sends to a plain http:// address only on your home network (an IP address, or a name ending in .local); anywhere else the address needs https://.")),
+      testStep("Tap Send test in the app, then Sync Now."),
     ],
     // Life Dashboard: Health Connect's data, each upload signed with the secret
     android: () => [
@@ -199,8 +207,14 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
       testStep("Start a sync in the app, or wait for its next one."),
     ],
   };
+  /* the chosen phone's steps; on an iPhone, Health Auto Export after them, folded, for ECG recordings and doses */
   function steps() {
-    return el("ol", {class: "steps", id: "watchSteps", role: "list", "aria-label": `Setting up an ${OS[os]}`}, ...STEPS[os]());
+    return el("div", {id: "watchHow"},
+      el("ol", {class: "steps", id: "watchSteps", role: "list", "aria-label": `Setting up an ${OS[os]}`}, ...STEPS[os]()),
+      os === "iphone" ? el("details", {class: "more", id: "watchHae"},
+        el("summary", {text: "Also want ECG recordings or medication doses?"}),
+        para("Life Dashboard doesn't send them. Health Auto Export, a second app on the same iPhone, can, to the same profile with the same secret:"),
+        el("ol", {class: "steps", role: "list", "aria-label": "Setting up Health Auto Export"}, ...haeSteps())) : null);
   }
 
   function drawWatch(st) {
@@ -211,14 +225,14 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         os = k;
         try { localStorage.setItem(OS_KEY, k); } catch (e) { /* remembered for this visit only */ }
         for (const x of pick.children) x.setAttribute("aria-pressed", x === ev.currentTarget);
-        $("#watchSteps").replaceWith(steps());
+        $("#watchHow").replaceWith(steps());
       }})));
     // (#1309) once the phone has sent something, the setup is put away behind "Set up again"; before, it's open
     const got = (st.has_secret || st.legacy) && !waiting() && !!st.last;
     box.replaceChildren(...present(
       el("h2", {text: "Upload from the phone"}),   // (the group, Phone and watch, holds Cycle tracking too: its title is the h1, #409)
-      el("p", {class: "hint", text: "Health Auto Export (iPhone) or Life Dashboard (Android) sends watch, sleep and scale readings here."}),
-      aboutWords("Health Auto Export reads Apple Health, and Life Dashboard reads Health Connect. Garmin, Fitbit, Withings and other apps come through them, by writing to Apple Health or Health Connect.",
+      el("p", {class: "hint", text: "Life Dashboard sends watch, sleep and scale readings here, from an iPhone or an Android phone."}),
+      aboutWords("Life Dashboard reads Apple Health on an iPhone and Health Connect on Android. Garmin, Fitbit, Withings and other apps come through them, by writing to Apple Health or Health Connect.",
         "Each profile has its own secret, so each person's phone uploads to their own profile. Readings are split into days in the phone's own time zone."),
       el("p", {class: "w-live", id: "watchLive"}),
       got ? picture() : null,
