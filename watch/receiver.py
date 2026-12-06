@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Receiver for the phone apps' uploads, on one address: Life Dashboard (Health Connect, Android) webhooks,
-and Health Auto Export (Apple Health, iPhone) REST API automations (#148).
+"""Receiver for the phone apps' uploads, on one address: Life Dashboard webhooks (Health Connect on Android; Apple
+Health on iPhone, the same payload with "source": "healthkit_ios", its HRV Apple's SDNN, kept apart from Health
+Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automations (#148), now for what only it sends.
 
 - Verifies X-Signature (HMAC-SHA256 of the raw body; Life Dashboard), or the secret itself sent as
   "Authorization: Bearer <secret>" (Health Auto Export, which can add a header but not sign), with one profile's
@@ -204,6 +205,10 @@ HAE_VITALS = {"blood_pressure", "body_temperature"}   # Health Auto Export metri
 VITALS_META = ah.VITALS_META   # the daily summary of them, after the other metrics (shared with export.xml, #223)
 HAE_TEMP = {"degc": "C", "°c": "C", "c": "C", "cel": "C", "degf": "F", "°f": "F", "f": "F", "[degf]": "F"}   # a unit's spellings
 APP = {"health_connect": "Health Connect", "health_auto_export": "Apple Health"}   # which phone app sent a reading
+# Life Dashboard for iPhone (2026-12-06): the Android app's payload, with this source; an upload with none is Android's
+IOS = "healthkit_ios"
+LD_SOURCES = ("health_connect", IOS, None)
+SDNN = "heart_rate_variability_sdnn"   # an iPhone's HRV buckets: Apple Health's SDNN, kept apart from Health Connect's RMSSD
 
 
 def number(v):
@@ -446,7 +451,7 @@ class Store:
 
     def ingest(self, p, digest):
         hae = is_hae(p)
-        if not hae and (p.get("test") or p.get("source") not in ("health_connect", None)):
+        if not hae and (p.get("test") or p.get("source") not in LD_SOURCES):
             return "skipped"
         if self.db.execute("SELECT 1 FROM processed WHERE digest=?", (digest,)).fetchone():
             return "duplicate"
@@ -457,19 +462,20 @@ class Store:
             self.meta("tz", p["timezone"])
         day = lambda dt: dt.astimezone(tz).date().isoformat()
         seq = p.get("sequence") or 0
+        app = IOS if p.get("source") == IOS else None   # which phone: an iPhone's readings are Apple Health's
         c = self.db.cursor()
         n = 0
         for key, (f1, f2) in SAMPLE_TYPES.items():
             for r in p.get(key) or []:
                 if "bucket_start" in r:
-                    n += self._bucket(c, key, r, day)
+                    n += self._bucket(c, SDNN if app and key == "heart_rate_variability" else key, r, day)
                     continue
                 if f1 not in r or "time" not in r:
                     continue
                 t = parse_t(r["time"])
-                c.execute("INSERT OR REPLACE INTO samples(type, uuid, t, day, v, v2, src, v3) VALUES(?,?,?,?,?,?,?,?)",
+                c.execute("INSERT OR REPLACE INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES(?,?,?,?,?,?,?,?,?)",
                           (key, r.get("uuid") or f"{key}@{r['time']}", int(t.timestamp()), day(t),
-                           r[f1], r.get(f2) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None))
+                           r[f1], r.get(f2) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None, app))
                 n += 1
         for key in ("steps", "distance", "active_calories", "total_calories"):
             for r in p.get(key) or []:
@@ -679,7 +685,7 @@ class Store:
                 if is_hae(p):
                     got = sum(self._glucose_hae(c, m) for m in p["data"].get("metrics") or []
                               if isinstance(m, dict) and str(m.get("name") or "").lower() == "blood_glucose")
-                elif isinstance(p, dict) and not p.get("test") and p.get("source") in ("health_connect", None):
+                elif isinstance(p, dict) and not p.get("test") and p.get("source") in LD_SOURCES:
                     got = self._glucose_hc(c, p, zone(p["timezone"]) if p.get("timezone") else tz)
                 else:
                     got = 0
@@ -809,9 +815,13 @@ class Store:
     # ------------------------------------------------------------ home readings kept one by one (#180, #184)
     def _vitals_tables(self):
         """Health Auto Export's readings kept one by one, and the store's own migration: a database from before #180
-        has samples without v3, a blood pressure reading's pulse (its readings there show, without one)."""
-        if "v3" not in {r[1] for r in self.db.execute("PRAGMA table_info(samples)")}:
+        has samples without v3, a blood pressure reading's pulse (its readings there show, without one); one from before
+        Life Dashboard for iPhone, without app (which phone sent a sample: NULL for Android, IOS for an iPhone)."""
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(samples)")}
+        if "v3" not in cols:
             self.db.execute("ALTER TABLE samples ADD COLUMN v3 REAL")
+        if "app" not in cols:
+            self.db.execute("ALTER TABLE samples ADD COLUMN app TEXT")
         self.db.execute("""CREATE TABLE IF NOT EXISTS hae_vitals(kind TEXT, src TEXT, t INTEGER, day TEXT, v REAL, v2 REAL,
             v3 REAL, PRIMARY KEY(kind, src, t))""")
 
@@ -843,8 +853,9 @@ class Store:
         and values as one already listed (sent again under another id, or by both apps) is that one: Health Connect's
         comes first."""
         typ = {"bp": "blood_pressure", "temp": "body_temperature"}[kind]
-        rows = [(t, d, number(v), number(v2), number(v3), src or "", "health_connect") for t, d, v, v2, v3, src in
-                self.db.execute("SELECT t, day, v, v2, v3, src FROM samples WHERE type=? ORDER BY t, uuid", (typ,))]
+        rows = [(t, d, number(v), number(v2), number(v3), src or "", "health_auto_export" if app == IOS else "health_connect")
+                for t, d, v, v2, v3, src, app in
+                self.db.execute("SELECT t, day, v, v2, v3, src, app FROM samples WHERE type=? ORDER BY t, uuid", (typ,))]
         rows += [(t, d, v, v2, v3, src, "health_auto_export") for t, d, v, v2, v3, src in
                  self.db.execute("SELECT t, day, v, v2, v3, src FROM hae_vitals WHERE kind=? ORDER BY t, src", (kind,))]
         return ah.once(rows)   # the same rule as an uploaded export.xml's (#223)
@@ -951,16 +962,19 @@ class Store:
                 out.setdefault(key, {})[d] = round(v, 2)
 
         # measured series: weighted mean over raw samples + buckets
-        for typ, kavg, kmin, kmax in (("heart_rate", "hr_avg", "hr_min", "hr_max"),
-                                      ("heart_rate_variability", "hrv", None, None),
-                                      ("oxygen_saturation", "spo2_avg", "spo2_min", None),
-                                      ("respiratory_rate", "resp", None, None),
-                                      ("vo2_max", "vo2max", None, None),   # cardio fitness (#226)
-                                      ("skin_temperature", "skin_temp", None, None)):
+        # (an HRV from Health Connect is RMSSD, on hrv; an iPhone's is Apple Health's SDNN, on hrv_sdnn: its samples by
+        # their app, its buckets by a type of their own)
+        for typ, kavg, kmin, kmax, which, btyp in (("heart_rate", "hr_avg", "hr_min", "hr_max", "1", None),
+                                      ("heart_rate_variability", "hrv", None, None, "app IS NULL", None),
+                                      ("heart_rate_variability", "hrv_sdnn", None, None, f"app = '{IOS}'", SDNN),
+                                      ("oxygen_saturation", "spo2_avg", "spo2_min", None, "1", None),
+                                      ("respiratory_rate", "resp", None, None, "1", None),
+                                      ("vo2_max", "vo2max", None, None, "1", None),   # cardio fitness (#226)
+                                      ("skin_temperature", "skin_temp", None, None, "1", None)):
             acc = {}
-            for d, s, n, mn, mx in q("SELECT day, SUM(v), COUNT(*), MIN(v), MAX(v) FROM samples WHERE type=? GROUP BY day", (typ,)):
+            for d, s, n, mn, mx in q(f"SELECT day, SUM(v), COUNT(*), MIN(v), MAX(v) FROM samples WHERE type=? AND {which} GROUP BY day", (typ,)):
                 acc[d] = [s, n, mn, mx]
-            for d, s, n, mn, mx in q("SELECT day, SUM(avg*n), SUM(n), MIN(min), MAX(max) FROM buckets WHERE type=? GROUP BY day", (typ,)):
+            for d, s, n, mn, mx in q("SELECT day, SUM(avg*n), SUM(n), MIN(min), MAX(max) FROM buckets WHERE type=? GROUP BY day", (btyp or typ,)):
                 a = acc.setdefault(d, [0, 0, None, None])
                 a[0] += s or 0; a[1] += n or 0
                 a[2] = mn if a[2] is None else (a[2] if mn is None else min(a[2], mn))
@@ -1005,7 +1019,7 @@ class Store:
                     put(f"sleep_{k}_min", d, a[k] / 60)
         rmssd = "hrv" in out   # Health Connect's HRV; Apple's (SDNN) measures something else, so not on its line
         for k, days in self._hae_summary().items():
-            k = "hrv_sdnn" if k == "hrv" and rmssd else k
+            k = "hrv_sdnn" if k == "hrv" and (rmssd or "hrv_sdnn" in out) else k   # (an iPhone's SDNN beside it: one line)
             for d, v in days.items():
                 out.setdefault(k, {}).setdefault(d, v)   # a day Health Connect gave this metric for keeps its value
         exercises =[{"start": datetime.fromtimestamp(s, timezone.utc).isoformat(), "end": datetime.fromtimestamp(e, timezone.utc).isoformat(),
