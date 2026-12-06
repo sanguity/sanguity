@@ -4485,11 +4485,11 @@ def connected_sources_switch_check(check, browser, base, cookies):
             # (what's listed: no part of the group; the install's own history, activity and outside connections' lists, may still
             # hold a past connected source's rows, which Find reads like any text, so those two cards are left out)
             finds.append(ap.evaluate("""() => [...document.querySelectorAll('main > section')].filter(e => e.checkVisibility() && !['installLog', 'outside'].includes(e.id)).map(e => e.id)"""))
-        gone[frag] = [r[0], here, finds]
-    check("…loaded again while off, Settings has no Connected sources group: not in the sidebar, the address opens another group, "
+        gone[frag] = [r[0], here, finds, ap.evaluate("document.querySelector('main').dataset.group")]   # (the address itself stays, until the group it names is listed)
+    check("…loaded again while off, Settings has no Connected sources group: not in the sidebar, the address opens another group (the first), "
           "no #cs-switch or other part of theirs shown, Find in Settings finds nothing for “connected” or “epic”; the same for the "
           "#admin, #directory and #cs-switch addresses",
-          all("connected" not in v[0] and v[1][0] != "#connected" and v[1][1] == [] and v[2] == [[], []] for v in gone.values()), gone)
+          all("connected" not in v[0] and v[3] != "connected" and v[1][1] == [] and v[2] == [[], []] for v in gone.values()), gone)
     cli = subprocess.run([sys.executable, "-m", "server.manage", "config", "set", "CONNECTED_SOURCES", "1"],
                          cwd=ROOT, env=os.environ, capture_output=True, text=True)
     deadline = time.time() + 10
@@ -4519,7 +4519,7 @@ def connected_sources_switch_check(check, browser, base, cookies):
     actx.close()
     check("…turned on from the command line (CONNECTED_SOURCES: on, saved in the app), the rest of its group is back, the why gone, and each place says experimental, not recommended yet: "
           "Sources' portals and its upload's line, Add's Connect, Install's Set up a source and Provider directory, the guide's way",
-          on[2:4] == [True, True] and on[4] == ["cs-switch", "admin", "sec-sync", "directory"] and not on[5]
+          on[2:4] == [True, True] and [c for c in on[4] if c != "syncNotice"] == ["cs-switch", "admin", "sec-sync", "directory"] and not on[5]
           and shown["portals"].startswith("Experimental, not recommended yet") and shown["add"] == "Connect a source (experimental)"
           and "experimental, not recommended yet" in shown["upload"] and shown["apps"].startswith("Experimental, not recommended yet")
           and shown["directory"].startswith("Experimental") and shown["guide"] and "Experimental, not recommended yet" in shown["guide"]
