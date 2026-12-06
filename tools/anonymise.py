@@ -798,17 +798,29 @@ class Anonymiser:
         return self.org(s) if self.looks_like_org(s) else self.person(s)
 
     def device(self, s):
-        """An Apple Health source or device name: "Robin's Apple Watch" loses the owner's name."""
+        """An Apple Health source or device: "Robin's Apple Watch", "Robin Ellis's Apple Watch", "iPhone de Robin" lose
+        the owner's name (#1240.3); a device's own numbers (its Bluetooth address, its UDI serial) are replaced as
+        identifiers, and the rest is cleaned as free text."""
         if not s:
             return s
         key = ("device", s)
         if key in self.cache:
             return self.cache[key]
-        out = re.sub(r"(?<![A-Za-z])([A-Z][A-Za-z-]*)(['’]s)(?=\s)", lambda m: self.person(m.group(1)) + m.group(2), s)
-        out = re.sub(r"(name:)([^,>]*)", lambda m: m.group(1) + self.text(m.group(2), flag=False), out)
+        if "HKDevice" in s or re.search(r"(?:^|, )name:", s):   # "<<HKDevice: 0x...>, name:..., localIdentifier:...>"
+            out = DEVICE_FIELD.sub(lambda m: m.group(1) + (
+                self._device_name(m.group(3)) if m.group(2) == "name" else
+                self.ident(m.group(3)) if m.group(2) in DEVICE_IDS and m.group(3).strip() else
+                self.text(m.group(3), flag=False)), s)
+        else:
+            out = self._device_name(s)
         if len(self.cache) < 100000:
             self.cache[key] = out
         return out
+
+    def _device_name(self, s):
+        out = DEVICE_OWNER.sub(lambda m: self.person(m.group(1)) + m.group(2), s)
+        out = DEVICE_OF.sub(lambda m: m.group(1) + self.person(m.group(2), role=None if " " in m.group(2) else "given"), out)
+        return self.text(out, flag=False)   # a name known from elsewhere, a number
 
     # -------------------------------------------------------------- identifiers, phones, emails, addresses
     def ident(self, s, kind="id"):
@@ -1899,6 +1911,13 @@ XML_KEEP_ATTRS = {"code", "codeSystem", "codeSystemName", "codeSystemVersion", "
                   "determinerCode", "key", "workoutActivityType", "durationUnit", "totalDistanceUnit",
                   "totalEnergyBurnedUnit", "sourceVersion", "locale", "displayable",
                   "contextControlCode", "styleCode", "href", "schemaLocation", "noNamespaceSchemaLocation"}
+# (#1240.3) an Apple Health source or device's name: its owner's, before 's ("Robin Ellis's Apple Watch") or after the
+# device in the phone's language ("iPhone de Robin", "Apple Watch von Robin"); a device's fields, and its own numbers
+DEVICE_OWNER = re.compile(r"(?<![A-Za-z])((?:[A-Z][A-Za-z-]*\s+){0,2}[A-Z][A-Za-z-]*)(['’]s)(?=\s|$)")
+DEVICE_OF = re.compile(r"((?:iPhone|iPad|iPod|Apple\s+Watch|Watch|MacBook(?:\s+(?:Air|Pro))?|Mac|AirPods(?:\s+Pro)?)"
+                       r"\s+(?:de|di|da|do|du|von|van|av|för|fra|från|dla|od)\s+)([A-Z][A-Za-z'’-]*(?:\s+[A-Z][A-Za-z'’-]*){0,2})")
+DEVICE_FIELD = re.compile(r"((?:^|(?<=, )|(?<=<<))(\w+):)([^,>]*)")
+DEVICE_IDS = {"localIdentifier", "UDIDeviceIdentifier"}
 MATERIAL = {"MMAT", "MAT", "CHEM", "FOOD"}   # a playingEntity that is a substance (an allergy's): its name is kept
 APPLE_DATES = {"startDate", "endDate", "creationDate", "dateComponents", "date"}
 APPLE_RECORD = {"Record", "Workout", "Correlation", "ActivitySummary", "WorkoutEvent", "WorkoutStatistics", "MetadataEntry",

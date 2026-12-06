@@ -55,7 +55,7 @@ The report names what the tool knew it couldn't clean; it can't name what it mis
 
 | In the export | In the copy |
 |---|---|
-| **Names of people**: you, relatives, clinicians, staff | Made-up names, the same everywhere: "Dr. Rowan Ellis" in one file and "ELLIS, ROWAN" in another become the same made-up doctor. Titles and credentials (Dr., MD, RN) stay. |
+| **Names of people**: you, relatives, clinicians, staff | Made-up names, the same everywhere: "Dr. Rowan Ellis" in one file and "ELLIS, ROWAN" in another become the same made-up doctor. Titles and credentials (Dr., MD, RN) stay. In Apple Health, a phone's or watch's name ("Robin Ellis's Apple Watch", "iPhone de Robin") loses its owner's name, and a device's Bluetooth address and serial number are replaced. |
 | **Names of clinics, hospitals, labs, insurers** | Their own words are made up and the kind of place kept: "Valley Reference Laboratory" becomes something like "Larchcliff Reference Laboratory". |
 | **Identifiers**: record, member, claim, order and account numbers, SSNs, NPIs, resource ids | Made-up ones of the same shape (digits for digits, letters for letters, a short prefix such as `MRN` or `PX-` kept), the same wherever the original appears, so links between records still work. NPIs keep a valid check digit. Codes of fewer than four letters and digits (`e1`, `a2`) are kept: they number things within the export. |
 | **Addresses, phone numbers, email addresses** | Made-up ones. State and country stay. |
