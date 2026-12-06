@@ -1259,6 +1259,50 @@ class Api(unittest.TestCase):
         db.execute("UPDATE users SET totp_secret=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
         db.close()
 
+    def test_wrong_passwords_sent_together_are_throttled_after_the_free_tries(self):   # #1213.3
+        """Twelve wrong passwords sent at once, each check slowed so all are in flight together: only the free tries
+        (5, this account at this address) are checked, the rest wait, at sign-in and wherever a signed-in session is
+        asked for its password. A right password isn't counted against the next tries."""
+        import threading, time
+        from server import accounts
+        PWW = "tru1213 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='tru1213'").fetchone():
+            accounts.create(db, "tru1213", password=PWW)
+        db.close()
+        me = self.login("tru1213", PWW)
+        real = sec.verify_password
+
+        def slow(*a):
+            time.sleep(0.4)
+            return real(*a)
+
+        def together(send, n=12):
+            sec.throttle.clear(*list(sec.throttle._fails))
+            out = [None] * n
+            with mock.patch.object(sec, "verify_password", slow):
+                threads = [threading.Thread(target=lambda i=i: out.__setitem__(i, send(i).status_code)) for i in range(n)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+            return sorted(out)
+
+        bad = "not the right passphrase"
+        checked = [401] * 5 + [429] * 7
+        self.assertEqual(together(lambda i: client().post("/api/login", json={"username": "tru1213", "password": bad}, headers=H)), checked)
+        checked = [403] * 5 + [429] * 7
+        self.assertEqual(together(lambda i: me.post("/api/me/reauth", json={"secret": bad}, headers=H)), checked)
+        self.assertEqual(together(lambda i: me.post("/api/me/password", json={"current": bad, "new": "a brand new long passphrase"}, headers=H)), checked)
+        self.assertEqual(together(lambda i: me.post("/api/me/2fa/start", json={"password": bad}, headers=H)), checked)
+        # a right password one after another is never held up, nor are the wrong ones after it
+        sec.throttle.clear(*list(sec.throttle._fails))
+        self.assertEqual([me.post("/api/me/reauth", json={"secret": PWW}, headers=H).status_code for _ in range(7)], [200] * 7)
+        self.assertEqual([me.post("/api/me/reauth", json={"secret": bad}, headers=H).status_code for _ in range(6)], [403] * 5 + [429])
+        sec.throttle.clear(*list(sec.throttle._fails))
+        self.assertEqual([client().post("/api/login", json={"username": "tru1213", "password": PWW}, headers=H).status_code
+                          for _ in range(7)], [200] * 7)
+
     def test_breached_and_context_passwords_are_refused(self):
         from server import accounts
         breached = ("correct horse battery staple", "Correct Horse Battery Staple 1!", "iloveyouiloveyou", "passwordpassword1")

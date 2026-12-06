@@ -186,8 +186,12 @@ class Throttle:
     (each built by key(), below: its step's own name first, its parts escaped)
 
     After a key's free failures inside WINDOW seconds, each further try waits longer (doubling, capped at
-    MAX_WAIT). NIST SP 800-63B asks for at most 100 consecutive failures before an account is locked; this stays
-    below. At most MAX_KEYS keys are kept, so a flood of made-up usernames can't exhaust memory. An admin may lower
+    MAX_WAIT). A password is counted before it's checked (take, then give_back for a right one, #1213), so tries sent
+    together don't all pass before the first is counted. This slows guessing; it never locks an account (a stranger
+    could then lock its owner out), so it doesn't meet NIST SP 800-63B's 100 consecutive failures: one account guessed
+    at from ever-changing addresses still gets about 2,300 wrong passwords checked a day (its user: key's). Long
+    passwords and a second factor carry the rest; an authenticator's codes do stop after 100 (#928). At most
+    MAX_KEYS keys are kept, so a flood of made-up usernames can't exhaust memory. An admin may lower
     sign-in's free tries, never raise them (SignInThrottle, #1001).
     """
     FREE = {"pair": 5, "ip": 20, "user": 30}
@@ -218,23 +222,46 @@ class Throttle:
         with self._lock:
             return max(self._key_wait(k, now) for k in keys)
 
+    def take(self, *keys):
+        """A try about to be checked, counted first, under the lock (#1213: tries sent together each passed wait()
+        before any was counted, so many more than the free ones were checked): the seconds to wait, with nothing
+        counted; or 0, with the try counted as a failure until give_back() takes it back for a right answer."""
+        now = time.time()
+        with self._lock:
+            w = max(self._key_wait(k, now) for k in keys)
+            if not w:
+                self._add(keys, now)
+            return w
+
+    def give_back(self, *keys):
+        """A try counted by take() that was right (or never checked): its count taken back."""
+        with self._lock:
+            for k in keys:
+                if (times := self._fails.get(k)):
+                    times.pop()
+                    if not times:
+                        del self._fails[k]
+
     def fail(self, *keys):
         now = time.time()
         with self._lock:
-            for k in keys:
-                times = self._fails.setdefault(k, [])
-                times.append(now)
-                del times[:-self.MAX_TIMES]
+            self._add(keys, now)
+
+    def _add(self, keys, now):   # (the lock held)
+        for k in keys:
+            times = self._fails.setdefault(k, [])
+            times.append(now)
+            del times[:-self.MAX_TIMES]
+        if len(self._fails) > self.MAX_KEYS:
+            for k in [k for k, t in self._fails.items() if now - t[-1] >= self.WINDOW]:
+                del self._fails[k]
             if len(self._fails) > self.MAX_KEYS:
-                for k in [k for k, t in self._fails.items() if now - t[-1] >= self.WINDOW]:
+                # still full: forget a tenth in one go (so this runs once per that many new keys), keys that
+                # aren't holding anyone back first, idlest first; a flood can't wipe a guesser's count early
+                drop = len(self._fails) - self.MAX_KEYS * 9 // 10
+                blocking = lambda k: len(self._fails[k]) >= self.free(k.split(":", 1)[0])
+                for k in heapq.nsmallest(drop, self._fails, key=lambda k: (blocking(k), self._fails[k][-1])):
                     del self._fails[k]
-                if len(self._fails) > self.MAX_KEYS:
-                    # still full: forget a tenth in one go (so this runs once per that many new keys), keys that
-                    # aren't holding anyone back first, idlest first; a flood can't wipe a guesser's count early
-                    drop = len(self._fails) - self.MAX_KEYS * 9 // 10
-                    blocking = lambda k: len(self._fails[k]) >= self.free(k.split(":", 1)[0])
-                    for k in heapq.nsmallest(drop, self._fails, key=lambda k: (blocking(k), self._fails[k][-1])):
-                        del self._fails[k]
 
     def clear(self, *keys):
         with self._lock:

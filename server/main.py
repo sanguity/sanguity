@@ -618,6 +618,20 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
     return {"ok": True}
 
 
+def _password_right(keys, pw_hash, password, *also):
+    """A password checked after sec.throttle.take(*keys) counted its try (#1213): a right one is taken back, as is
+    one never checked (the server busy). also: other forms of the same password, checked within that one try, not a
+    try of their own (#1430: a one-time password read aloud)."""
+    try:
+        ok = any(sec.verify_password(pw_hash, p) for p in (password, *also))
+    except BaseException:
+        sec.throttle.give_back(*keys)
+        raise
+    if ok:
+        sec.throttle.give_back(*keys)
+    return ok
+
+
 class Login(BaseModel):
     username: str
     password: str
@@ -637,15 +651,16 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()
     device = _known_device(request, db, u)
     keys = sec.login_keys(name, _client_ip(request), device)
-    if (w := sec.throttle.wait(*keys)):
+    if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
         _audit("login.throttled", request, u, step="password")
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
     pw = body.password[:config.PASSWORD_MAX]   # no stored password is longer; the same string is checked and rehashed
-    ok = sec.verify_password(u["pw_hash"] if u else None, pw)
-    if not ok and u and u["temp_pw_expires"] and (said := accounts.temp_password_said(pw)) != pw:
-        ok = sec.verify_password(u["pw_hash"], said)   # (#1430) a one-time password read aloud: in capitals, or spaced
+    said = accounts.temp_password_said(pw) if u and u["temp_pw_expires"] else pw
+    ok = _password_right(keys, u["pw_hash"] if u else None, pw, *([said] if said != pw else []))   # (#1430) a one-time
+    # password read aloud, in capitals or spaced, is checked within the same try
     if not ok or u["disabled"]:
-        sec.throttle.fail(*keys)
+        if ok:
+            sec.throttle.fail(*keys)   # (a disabled account's right password still counts)
         _audit("login.fail", request, u, step="password", reason="disabled" if ok else "password" if u else "no such account")
         raise HTTPException(401, "Wrong username or password.")
     if u["must_change_pw"] and accounts.temp_password_expired(u):
@@ -996,18 +1011,18 @@ class PasswordChange(BaseModel):
 @app.post("/api/me/password")
 def change_password(body: PasswordChange, request: Request, s=Depends(any_user), db=Depends(get_db)):
     keys = sec.password_keys(s["username"], _client_ip(request))   # per account too (#931)
-    if (w := sec.throttle.wait(*keys)):
+    if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
         raise HTTPException(429, f"Too many wrong passwords. Try again in {w} seconds.")
     # (#1430) replacing a one-time password just signed in with: not asked for again while that sign-in is fresh (the
     # fresh check's minutes); later, or for any other change, the current password is
     first = must_change(db, s) and not body.current and (s["verified_at"] or 0) > dbm.now() - config.setting("REAUTH_MINUTES") * 60
     if first:
-        pass
+        sec.throttle.give_back(*keys)   # (no password checked: not a guess)
     elif s["must_change_pw"] and not body.current:
+        sec.throttle.give_back(*keys)
         raise HTTPException(403, "Type the one-time password you signed in with, as Current password." if s["temp_pw_expires"]
                             else "Type your current password, as Current password.")   # (held for a short password)
-    elif not sec.verify_password(s["pw_hash"], body.current[:config.PASSWORD_MAX]):
-        sec.throttle.fail(*keys)
+    elif not _password_right(keys, s["pw_hash"], body.current[:config.PASSWORD_MAX]):
         _audit("reauth.fail", request, s, action="change password")
         raise HTTPException(403, "Your current password is wrong.")
     if (p := sec.password_problem(body.new, s["username"], _password_min(db, s))):
@@ -1062,10 +1077,9 @@ def reauth(body: FreshCheck, request: Request, s=Depends(user), db=Depends(get_d
                                  "with a code from your authenticator app, a passkey or the provider instead.")
     else:
         keys = sec.password_keys(s["username"], _client_ip(request))   # per account too (#931)
-        if (w := sec.throttle.wait(*keys)):
+        if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
             raise HTTPException(429, f"Too many wrong passwords. Try again in {w} seconds.", headers={"Retry-After": str(w)})
-        if not sec.verify_password(s["pw_hash"], body.secret[:config.PASSWORD_MAX]):
-            sec.throttle.fail(*keys)
+        if not _password_right(keys, s["pw_hash"], body.secret[:config.PASSWORD_MAX]):
             _audit("reauth.fail", request, s, action="fresh check", step="password")
             raise HTTPException(403, "Your password is wrong." + (" Or enter a code from your authenticator app."
                                                                  if s["totp_secret"] else ""))
@@ -1128,10 +1142,9 @@ def _password(request, db, s, password, action):
             raise HTTPException(403, "reauth_required")
         return
     keys = sec.password_keys(s["username"], _client_ip(request))   # per account too (#931)
-    if (w := sec.throttle.wait(*keys)):
+    if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
         raise HTTPException(429, f"Too many wrong passwords. Try again in {w} seconds.")
-    if not sec.verify_password(s["pw_hash"], password[:config.PASSWORD_MAX]):
-        sec.throttle.fail(*keys)
+    if not _password_right(keys, s["pw_hash"], password[:config.PASSWORD_MAX]):
         _audit("reauth.fail", request, s, action=action)
         raise HTTPException(403, "Your password is wrong.")
 
