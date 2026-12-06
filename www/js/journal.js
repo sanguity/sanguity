@@ -335,7 +335,9 @@ function jScale(id, what, v, aria, optional = false) {   // optional: unset (no 
   if (!set) input.dataset.unset = "";   // (read as holding nothing by the drawer's change check, drawer.js fieldNow: rated at 5, it's a change)
   const out = el("output", {for: id, class: "jsev-out"});
   const say = () => { const n = +input.value; out.textContent = set ? `${n}/10 · ${words(n)}` : "Not rated"; input.setAttribute("aria-valuetext", out.textContent); };
-  const touch = () => { set = true; delete input.dataset.unset; say(); };
+  // rated from unrated: a change of its form, said so to the drawer (drawer.js), as its value may be the one it showed
+  // (5) and the form was read again, untouched, as the words were said (Gemini review G2)
+  const touch = () => { if (!set) drawerChangedNow(input.closest("form")); set = true; delete input.dataset.unset; say(); };
   // rated once it's moved, a key sets it, or it's tapped or clicked (at 5 too, where it starts: neither input nor change
   // fires, review round 3); a press that isn't a tap (a phone's scroll swipe that starts on it, pointerdown then
   // pointercancel: no click, no pointerup) leaves it "Not rated"
