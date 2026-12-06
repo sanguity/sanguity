@@ -62,7 +62,7 @@ function drawSignin(d, note) {
     test.disabled = true; sayIn(testMsg, "Asking the provider…");
     try {
       const r = await call("settings/install/oidc/test", "POST");
-      sayIn(testMsg, `Reached it: its discovery document names ${r.issuer}, with ${plural(r.keys, "signing key")} Sanguity can check its ID tokens with.`);
+      sayIn(testMsg, ["Reached it: its discovery document names ", el("code", {text: r.issuer}), `, with ${plural(r.keys, "signing key")} Sanguity can check its ID tokens with.`]);   // (the address in code: it wraps anywhere, at 320 px with 200% text too, #1364)
     } catch (e) { sayIn(testMsg, e.message, true); }
     test.disabled = false;
     SgOutside.load();   // (each contact is listed there)
