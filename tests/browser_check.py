@@ -5744,6 +5744,13 @@ def main():
         print(f"{'ok' if ok else 'FAIL':6}{now - since[0]:6.1f}s  {text}", flush=True)
         since[0] = now
 
+    def leave_profile(pg):
+        """(#1207, #1199) Away from the profile a check is about to delete, every request the page made for it answered: a
+        page still polling a profile that's gone gets 404s, counted as failures (pages-4 on CI's runner)."""
+        pg.goto(base + "/?profile=1")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+        pg.wait_for_load_state("networkidle")
+
     with sync_playwright() as p:
         browser = p.chromium.launch()
         pw_devices = p.devices   # (#1113's phone and tablet)
@@ -29988,13 +29995,17 @@ def main():
             page.wait_for_selector(f"#about[data-profile='{rpid}'] #aboutBirth", timeout=10000)
             page.fill("#aboutBirth", "1990-03-01")
             page.check("#about input[name=aboutSex][value=female]")
-            page.click("#setBar button.primary")   # the group's bar (#272)
+            # (the save's round trip, then Settings' reload of what it shows -- about:changed draws "born …" in the ranges' note
+            # again from the settings it asks for: read before that, the note still says "no birth date")
+            with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith(f"api/profiles/{rpid}/person")):
+                page.click("#setBar button.primary")   # the group's bar (#272)
             page.wait_for_function("document.getElementById('aboutMsg').textContent.startsWith('Saved “')", timeout=10000)
             page.goto(base + f"/sharing.html?profile={rpid}#sec-ranges")
             page.wait_for_selector("#sec-ranges [data-key='ranges.overrides'] .set-sugg .chip", timeout=10000)
             chips = js("[...document.querySelectorAll('#sec-ranges .set-sugg .chip')].map(b => (b.querySelector('svg.i-plus') ? '+ ' : '') + b.textContent)")   # the + an icon (#257)
             check("ranges: Settings suggests the labs whose results have no range, by unit",
                   len(chips) == 2 and chips[0] == f"+ Ferritin (ng/mL) · {len(fe) - 2}", chips)
+            page.wait_for_function("document.getElementById('rangesUses')?.textContent.includes('born')", timeout=10000)   # (drawn again once the save is read back)
             uses = js("document.getElementById('rangesUses').textContent")
             check("…and says the ages and sexes are matched against About this person's, with a link there (#194)",
                   "born" in uses and "1990" in uses and "female" in uses
@@ -31682,6 +31693,7 @@ def main():
             other994 = js("[document.getElementById('ltQ').value, document.getElementById('ltFlag').checked, localStorage.getItem('ht-latest:' + PROFILE.id)]")
             page.goto(base + "/?profile=1#labs-latest")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_load_state("networkidle")
             db = dbm994.connect()
             prof994.delete_profile(db, opid994)
             db.close()
@@ -31757,6 +31769,7 @@ def main():
             js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme995)
             page.goto(base + "/?profile=1#labs-latest")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            leave_profile(page)
             db = dbm994.connect()
             prof994.delete_profile(db, apid995)
             db.close()
@@ -32280,6 +32293,7 @@ def main():
                   "“<5” ▲ High, against “<=5” in range; 60 against “>60” ▼ Low), and the matrix's “<5”, “<=5”, “>60” and “>=60” cases through "
                   "the CSV importer are flagged and said the same on Labs, in its lab panel and in the drawer, beside the range as printed",
                   not bad780, bad780[:12])
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, epid)
             # ---- #835: a report's printed flag through Type them in's paste, by the one rule (common.report_flag): the
@@ -32367,6 +32381,7 @@ def main():
             check("#875: a value typed in as a bound (“=<5”, “≤ 5”, “≥60”, “> 10”…) is said as one on its check line, by the comparator "
                   "the server read (“≤ 5 U/L”, as Labs words a limit, not “5 U/L”), with its flag, and saved, Labs has each with its "
                   "number, comparator and flag", not bad875, bad875)
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, ppid)
             # ---- #870: one reader of a number, the FHIR export's too. A spreadsheet with semicolons ("4,5", "0,500", "=<5",
@@ -32412,6 +32427,7 @@ def main():
             want870 = [c for _, _, _, c, _ in M752.BOUND_VALUES] + ["<=", "<="]
             if cmp870 != want870 or [rng.comparator(v) for v, *_ in M752.BOUND_VALUES] != want870[:len(M752.BOUND_VALUES)]:
                 bad870.append(f"the page's comparators {cmp870}, the server's {[rng.comparator(v) for v, *_ in M752.BOUND_VALUES]}, not {want870}")
+            leave_profile(page)
             db = dbm.connect()
             for pid870 in pids870:
                 prof_r.delete_profile(db, pid870)
@@ -32569,6 +32585,7 @@ def main():
                   "page's reading is the server's (“N” and “Normal” none, so the range says it; “>” and “HH” High; “AA” placed by the range), "
                   "a drawer row with no result's too, and a result's copies are one result with each copy's flag so read",
                   not bad839, bad839[:12])
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, spid)
             db.close()
@@ -32785,6 +32802,7 @@ def main():
             check("…at 1400 and 375 px, light and dark, for an owner and a viewer: no control cut off or overlapping (#61)", not a_bad, a_bad[:6] or "")
             check("…and axe-core finds nothing serious (#202)", not a_axe, a_axe[:6] or "; ".join(a_other[:4]))
             put_units(units_was)
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, apid)
             prof_r.delete_profile(db, vpid)
@@ -32992,6 +33010,7 @@ def main():
             check("presets on a child's profile (#186): the adult-only eGFR is left out, and said",
                   "a child's profile" in page.inner_text("#preKid") and page.inner_text("#preChild").startswith("Left out for a child's profile")
                   and "eGFR (CKD-EPI)" in page.inner_text("#preChild") and "eGFR (CKD-EPI)" not in page.inner_text("#preMissing"), page.inner_text("#preOut")[:300])
+            leave_profile(page)
             db = dbm.connect()
             prof_r.delete_profile(db, cpid)
             db.close()
