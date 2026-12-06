@@ -558,7 +558,7 @@ class Jobs(unittest.TestCase):
         files = [   # (what, upload, the job's state, its message or None)
             ("MyChart's test results of 16 MB of lists", {**export, results: export[results].rstrip()[:-1] + b', "pad": [' + b"[]," * 5_600_000 + b"[]]}"},
              "failed", "would take more of the server's memory to read than a health record does"),
-            ("a C-CDA of 32 MB of lines", {"summary.xml": ccda_head + b"xy\n" * 11_000_000 + ccda_foot}, "failed",
+            ("a C-CDA of 24 MB of lines", {"summary.xml": ccda_head + b"xy\n" * 8_000_000 + ccda_foot}, "failed",
              "would take more of the server's memory to read than a health summary does"),
             ("a MyChart visit record of 16 MB of bare tags, padded inside its zip",
              {**export, "visit-records/records.zip": one_member_zip("visit0.xml", ccda_head + b"<a/>xy" * 2_780_000 + ccda_foot)},

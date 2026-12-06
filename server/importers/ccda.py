@@ -30,7 +30,9 @@ LABEL = "C-CDA health summary (XML)"
 H = "{urn:hl7-org:v3}"
 XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
 HEAD_BYTES = 8192            # detect() reads at most this much of each file
-MAX_BYTES = 200 * 1024 ** 2  # one C-CDA larger than this is not a health summary
+# one C-CDA larger than this is not read: a C-CDA is parsed whole at about 22 times its size, and import jobs have no
+# memory ceiling (#1218: a 60 MB one, from a 371 KB zip, took 1.3 GB); about 25 MB until imports run in a limited child
+MAX_BYTES = 25 * 1024 ** 2
 # (#1186) nor one with more tags than this: about 100 MB of C-CDA as portals write it (35 to 50 bytes a tag), and a
 # tree of a few hundred MB at most, where 40 MB of "<a/>" (from a 40 KB zip) was a tree of 1 GB
 MAX_TAGS = 3_000_000

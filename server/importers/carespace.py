@@ -36,7 +36,7 @@ DEFAULT_ORG = "CareSpace clinic"
 
 RESULTS, PANELS = "api/lab_results.json", "api/lab_panels.json"
 CCDS = ("carespace_ccd_full.xml", "carespace_ccd.xml")   # first found wins
-MAX_BYTES = 200 * 1024 * 1024
+MAX_BYTES = ccda.MAX_BYTES   # each file, as a C-CDA (#1218: parsed at about 22 times its size)
 H = "{urn:hl7-org:v3}"
 NS = {"h": "urn:hl7-org:v3"}
 
@@ -108,7 +108,7 @@ def _json(files, rel):
 
 
 def _ccd(files, rel):
-    """The CCD's root, read by ccda's loader with its refusals: a declaration, a document over 200 MB, more tags or a
+    """The CCD's root, read by ccda's loader with its refusals: a declaration, a document over 25 MB, more tags or a
     larger tree than a health summary has (#1186: read with ET.fromstring, 16 MB of "<a/>" was a tree of 400 MB)."""
     with open(files[rel], "rb") as f:
         raw = f.read(ccda.MAX_BYTES + 1)

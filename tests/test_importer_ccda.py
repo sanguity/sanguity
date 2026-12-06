@@ -456,11 +456,12 @@ class Refuse(unittest.TestCase):
     def test_text_is_counted_in_the_tree(self):
         """(#1186) and the text, which the parser hands over a line at a time, each line its own string: 32 MB of lines
         with no tags (from a 164 KB zip) took 768 MB, and as many bare tags with text between them 739 MB, half of it
-        reading their organisation from the header. The header is read only up to HEADER_ELEMENTS elements."""
+        reading their organisation from the header. The header is read only up to HEADER_ELEMENTS elements. (The lines
+        are 24 MB now, within MAX_BYTES since #1218, so it is the tree's count that refuses them.)"""
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import bounded
         head = b'<ClinicalDocument xmlns="urn:hl7-org:v3">'
-        for raw in (head + b"xy\n" * 11_000_000 + b"</ClinicalDocument>", head + b"<a/>xy" * 2_780_000 + b"</ClinicalDocument>"):
+        for raw in (head + b"xy\n" * 8_000_000 + b"</ClinicalDocument>", head + b"<a/>xy" * 2_780_000 + b"</ClinicalDocument>"):
             r = bounded.run(ccda.load_bytes, "x.xml", raw, seconds=60, memory_mb=300)
             self.assertFalse(r.ok, r)
             self.assertIn("ValueError: x.xml would take more of the server's memory to read than a health summary does "
