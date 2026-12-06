@@ -1468,8 +1468,8 @@ async function logOut() {
   location.replace("login.html");
 }
 
-/* (#1436) the names of the results in words only ("Color of Urine: Yellow": a series with no points, its txt
+/* (#1436) the names of the results in words only ("Color of Urine: Yellow": a series's txt
    [[time, words]]) taken at one of a lab day's times (at: its results' times, as zParse gives them). labDraws matches
    series to a draw by their points, so these were in no lab day's search words. The Timeline's search (store.js
    labDayWords) and the command palette's (palette.js fromData) both find them */
-const wordsOnly = (labs, at) => { const when = new Set(at); return (labs || []).filter(s => s && !(s.pts || []).length && (s.txt || []).some(x => Array.isArray(x) && when.has(zParse(x[0])))).map(s => s.name); };
+const wordsOnly = (labs, at) => { const when = new Set(at); return (labs || []).filter(s => s && (s.txt || []).some(x => Array.isArray(x) && when.has(zParse(x[0])))).map(s => s.name); };   // (a series with points too: its words' times)

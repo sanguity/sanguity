@@ -223,6 +223,9 @@ class Api(unittest.TestCase):
         # (#1430) a one-time password is easy to read aloud: four groups of four, lowercase letters and digits, none of
         # the look-alikes (l 1 o 0 i); and the first sign-in's own password isn't asked again while that sign-in is fresh
         self.assertRegex(alex_temp, r"^[a-hjkmnp-z2-9]{4}(-[a-hjkmnp-z2-9]{4}){3}$")
+        # read aloud and typed in capitals, or with spaces for its dashes, it's the one-time password (the review of #1430)
+        for typed in (alex_temp.upper(), alex_temp.replace("-", " ")):
+            self.assertEqual(client().post("/api/login", json={"username": "alex", "password": typed}, headers=H).status_code, 200, typed)
         alex = self.login("alex", alex_temp)
         stale = self.login("alex", alex_temp)
         x = dbm.connect()
@@ -735,6 +738,13 @@ class Api(unittest.TestCase):
         # (#1435) started again before it's confirmed (the page reloaded): the same key, so the one scanned still works
         again = tess.post("/api/me/2fa/start", json={"password": "tess keeps a long passphrase"}, headers=H).json()
         self.assertEqual((again["secret"], again["uri"]), (secret, started["uri"]))
+        # …but only while it's new (PENDING_KEEP): one waiting longer, which someone else may have seen, isn't given again
+        from server import crypto as crypto1435
+        x = dbm.connect()
+        x.execute("UPDATE users SET totp_pending=? WHERE id=?", (crypto1435.enc(f"{secret}@{dbm.now() - main.PENDING_KEEP - 1}"), tess_id))
+        x.close()
+        secret = tess.post("/api/me/2fa/start", json={"password": "tess keeps a long passphrase"}, headers=H).json()["secret"]
+        self.assertNotEqual(secret, again["secret"])
         self.assertEqual(tess.post("/api/me/2fa/confirm", json={"code": "000000", "password": "tess keeps a long passphrase"}, headers=H).status_code, 400)
         first_code = code(secret)   # kept: the same code must not work again
         r = tess.post("/api/me/2fa/confirm", json={"code": first_code, "password": "tess keeps a long passphrase"}, headers=H)
@@ -782,6 +792,15 @@ class Api(unittest.TestCase):
         r = tess.post("/api/me/2fa/off", json={"password": "kq7 zv3m"}, headers=H)
         self.assertEqual((r.status_code, r.json()["must_change_pw"], r.json().get("signed_out_elsewhere")), (200, True, 2), r.text)
         self.assertTrue(tess.get("/api/me").json()["user"]["must_change_pw"])
+        # held for a short password (not a one-time one): asked for, it's "your current password" (the review of #1430)
+        x = dbm.connect()
+        x.execute("UPDATE sessions SET verified_at=0 WHERE user_id=?", (tess_id,))
+        x.close()
+        r = tess.post("/api/me/password", json={"new": "kq7 zv3m and more words"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Type your current password, as Current password."))
+        x = dbm.connect()
+        x.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now(), tess_id))   # (fresh again, as the checks after expect)
+        x.close()
         r = tess.post("/api/me/password", json={"current": "kq7 zv3m", "new": "kq7 zv3m ok"}, headers=H)
         self.assertEqual(r.status_code, 400)   # 12 characters again without the second factor (11 here)
         tess.post("/api/me/password", json={"current": "kq7 zv3m", "new": "tess keeps a long passphrase 2"}, headers=H)
@@ -802,6 +821,19 @@ class Api(unittest.TestCase):
             self.assertEqual(uma.get("/api/profiles/1/data").json()["detail"], "two_factor_required")
             self.assertTrue(uma.get("/api/me").json()["user"]["needs_two_factor"])
             self.assertEqual(uma.post("/api/me/2fa/start", json={"password": "uma keeps a long passphrase"}, headers=H).status_code, 200)   # setting it up is still allowed
+            # (#1435) a key waiting to be confirmed goes with a password change, and with an admin's reset
+            pending = lambda: dbm.connect().execute("SELECT totp_pending FROM users WHERE username='uma'").fetchone()[0]   # noqa: E731
+            self.assertIsNotNone(pending())
+            r = uma.post("/api/me/password", json={"current": "uma keeps a long passphrase", "new": "uma keeps another passphrase"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertIsNone(pending())
+            from server import crypto as crypto1435
+            x = dbm.connect()   # an admin's reset of another account, vic, with one waiting
+            vid = accounts.create(x, "vic1435")[0]
+            x.execute("UPDATE users SET totp_pending=? WHERE id=?", (crypto1435.enc(f"ABCDEFGHIJKLMNOP@{dbm.now()}"), vid))
+            accounts.set_temp_password(x, vid)
+            self.assertIsNone(x.execute("SELECT totp_pending FROM users WHERE id=?", (vid,)).fetchone()[0])
+            x.close()
             self.assertEqual(ben.get("/api/profiles/1/data").status_code, 200)   # Ben's passkey counts
             self.assertEqual(tess.post("/api/me/2fa/off", json={"password": "tess keeps a long passphrase 2"}, headers=H).status_code, 409)
         finally:

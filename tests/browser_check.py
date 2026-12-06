@@ -38139,12 +38139,12 @@ def main():
             # (#1434) Back from a step goes to the step before, Forward to this one again (Back left the guide)
             fp.go_back()
             fp.wait_for_selector("#step-signin:not([hidden])", timeout=10000)
-            back1434 = [fp.evaluate("location.pathname + location.hash")]
+            back1434 = [fp.evaluate("location.pathname + location.hash"), fp.evaluate("document.activeElement.closest('.guide-step')?.id || document.activeElement.tagName")]
             fp.go_forward()
             fp.wait_for_selector("#step-backups:not([hidden])", timeout=10000)
             back1434.append(fp.evaluate("location.pathname + location.hash"))
             check("…Back from a step goes to the step before it, Forward to it again, in the guide (#1434)",
-                  back1434 == ["/guide.html#signin", "/guide.html#backups"], back1434)
+                  back1434 == ["/guide.html#signin", "step-signin", "/guide.html#backups"], back1434)   # (focus on the step Back went to, the review's)
             fp.click("#step-backups [data-skip]")
             fp.wait_for_selector("#step-done:not([hidden])", timeout=10000)
             f_until("document.getElementById('doneSays').textContent.length > 0", 5000)

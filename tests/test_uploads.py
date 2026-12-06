@@ -221,6 +221,9 @@ class Uploads(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["detail"]), (400, "notes.txt is empty: there's nothing in it to read."))
         u, r = self.upload({"summary.xml": CCDA, "empty.txt": b""})
         self.assertEqual(r.status_code, 200, r.text)
+        # an empty zip beside files with something in them adds nothing, and refuses nothing (the review of #1437)
+        u, r = self.upload({"summary.xml": CCDA, "attachments.zip": zip_bytes({})})
+        self.assertEqual((r.status_code, sorted(uploads.manifest(self.db, self.pid, u))), (200, ["summary.xml"]), r.text)
 
     def test_hostile_zips_are_refused(self):
         link = zipfile.ZipInfo("export/link")

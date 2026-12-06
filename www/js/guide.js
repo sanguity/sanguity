@@ -74,7 +74,8 @@
       window.scrollTo({top: 0, behavior: smoothly()});
     }
   }
-  const toHash = () => { if (steps.length && location.hash.slice(1) !== current) show(location.hash.slice(1)); };
+  // (focus to the step's heading, as a step chosen: a screen reader hears where Back went; the address is already its own)
+  const toHash = () => { if (steps.length && location.hash.slice(1) !== current) show(location.hash.slice(1), true); };
   addEventListener("hashchange", toHash);   // a link to a step
   addEventListener("popstate", toHash);   // (#1434) Back and Forward between the steps
   const next = () => { const i = steps.findIndex(s => s.id === current); show(steps[Math.min(i + 1, steps.length - 1)].id, true); };

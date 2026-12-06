@@ -642,6 +642,8 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
     pw = body.password[:config.PASSWORD_MAX]   # no stored password is longer; the same string is checked and rehashed
     ok = sec.verify_password(u["pw_hash"] if u else None, pw)
+    if not ok and u and u["temp_pw_expires"] and (said := accounts.temp_password_said(pw)) != pw:
+        ok = sec.verify_password(u["pw_hash"], said)   # (#1430) a one-time password read aloud: in capitals, or spaced
     if not ok or u["disabled"]:
         sec.throttle.fail(*keys)
         _audit("login.fail", request, u, step="password", reason="disabled" if ok else "password" if u else "no such account")
@@ -1002,7 +1004,8 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
     if first:
         pass
     elif s["must_change_pw"] and not body.current:
-        raise HTTPException(403, "Type the one-time password you signed in with, as Current password.")
+        raise HTTPException(403, "Type the one-time password you signed in with, as Current password." if s["temp_pw_expires"]
+                            else "Type your current password, as Current password.")   # (held for a short password)
     elif not sec.verify_password(s["pw_hash"], body.current[:config.PASSWORD_MAX]):
         sec.throttle.fail(*keys)
         _audit("reauth.fail", request, s, action="change password")
@@ -1013,7 +1016,7 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
         raise HTTPException(400, "Choose a password different from the current one.")
     pw = sec.hash_password(body.new)
     with dbm.transaction(db):
-        db.execute("UPDATE users SET pw_hash=?, must_change_pw=0, temp_pw_expires=NULL, pw_short=? WHERE id=?",
+        db.execute("UPDATE users SET pw_hash=?, must_change_pw=0, temp_pw_expires=NULL, pw_short=?, totp_pending=NULL WHERE id=?",   # (#1435)
                    (pw, int(len(body.new) < config.setting("PASSWORD_MIN_LENGTH")), s["id"]))
         # its calendar feeds end too (#597, the owner's decision), as signing out everywhere ends them (#590): a password
         # is changed when someone else may have had it, and so may a feed's address; the page said how many beforehand;
@@ -1141,6 +1144,18 @@ def two_factor_state(s=Depends(settled), db=Depends(get_db)):
             "codes_stopped": accounts.codes_stopped(s)}   # (#928)
 
 
+PENDING_KEEP = 30 * 60   # (#1435) how long a key waiting to be confirmed is given again
+
+
+def pending_key(u):
+    """(#1435) The key waiting to be confirmed and when it was made: ("SECRET@time"; one from before, without a time,
+    counts as old), or (None, 0)."""
+    if not u["totp_pending"]:
+        return None, 0
+    secret, _, made = crypto.dec(u["totp_pending"]).partition("@")
+    return secret, int(made) if made.isdigit() else 0
+
+
 @app.post("/api/me/2fa/start")
 def two_factor_start(body: TwoFactorStart, request: Request, s=Depends(settled), db=Depends(get_db)):
     """A new secret to scan; it takes effect only once a code from it is confirmed. The page draws its QR code from the
@@ -1149,10 +1164,13 @@ def two_factor_start(body: TwoFactorStart, request: Request, s=Depends(settled),
     if s["totp_secret"]:
         raise HTTPException(409, "Two-factor sign-in is already on.")
     _password(request, db, s, body.password, "turn on two-factor sign-in")
-    # (#1435) one already waiting to be confirmed is the one given again (the page reloaded, or Cancel then Turn on): the
-    # key scanned still works. It's cleared once confirmed, and when two-factor sign-in is turned off (accounts.py)
-    secret = crypto.dec(s["totp_pending"]) if s["totp_pending"] else twofactor.new_secret()
-    db.execute("UPDATE users SET totp_pending=? WHERE id=?", (crypto.enc(secret), s["id"]))
+    # (#1435) one waiting to be confirmed, made in the last PENDING_KEEP seconds, is given again (the page reloaded, or
+    # Cancel then Turn on): the key scanned still works. An older one isn't, since someone else may have seen it; it's
+    # cleared once confirmed, when two-factor sign-in is turned off, and when the password changes (accounts.py)
+    secret, made = pending_key(s)
+    if not secret or made < dbm.now() - PENDING_KEEP:
+        secret, made = twofactor.new_secret(), dbm.now()
+    db.execute("UPDATE users SET totp_pending=? WHERE id=?", (crypto.enc(f"{secret}@{made}"), s["id"]))
     link = twofactor.uri(secret, s["username"])
     return {"secret": secret, "uri": link}
 
@@ -1165,12 +1183,12 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
     keys = sec.code_keys(s["id"], _client_ip(request), per_account=False)
     if (w := sec.throttle.wait(*keys)):
         raise HTTPException(429, f"Too many wrong codes. Try again in {w} seconds.")
-    step = twofactor.verify(crypto.dec(s["totp_pending"]), body.code)
+    step = twofactor.verify(pending_key(s)[0], body.code)
     if step is None:
         sec.throttle.fail(*keys)
         raise HTTPException(400, "That code doesn't match. Scan the QR code again, and check the time on your phone.")
     with dbm.transaction(db):
-        db.execute("UPDATE users SET totp_secret=totp_pending, totp_pending=NULL, totp_last_step=?, totp_fails=0 WHERE id=?", (step, s["id"]))
+        db.execute("UPDATE users SET totp_secret=?, totp_pending=NULL, totp_last_step=?, totp_fails=0 WHERE id=?", (crypto.enc(pending_key(s)[0]), step, s["id"]))
         codes = accounts.new_recovery_codes(db, s["id"])
         activity.log(db, "2fa.on", s, ip=_client_ip(request))
     return {"recovery_codes": codes}

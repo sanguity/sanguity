@@ -14,6 +14,12 @@ class AccountError(ValueError):
 TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"   # (#1430) lowercase, no look-alikes (l 1, o 0, i): read aloud once
 
 
+def temp_password_said(typed):
+    """(#1430) A one-time password as typed after being read aloud: lowercase, its groups joined by dashes."""
+    k = "".join(ch for ch in str(typed) if ch.isalnum()).lower()
+    return "-".join(k[i:i + 4] for i in range(0, len(k), 4)) if len(k) == 16 else typed
+
+
 def temp_password():
     """A one-time password, changed at first sign-in: 4 groups of 4 from 31 characters (79 bits), easy to read aloud."""
     return "-".join("".join(secrets.choice(TEMP_ALPHABET) for _ in range(4)) for _ in range(4))
@@ -48,7 +54,7 @@ def set_temp_password(db, uid):
     """Give an account a new one-time password (an admin's reset): it must be replaced at the next sign-in, stops
     working after TEMP_PASSWORD_DAYS, and every session and known browser of the account ends. Returns it."""
     pw = temp_password()
-    db.execute("UPDATE users SET pw_hash=?, must_change_pw=1, temp_pw_expires=? WHERE id=?", (sec.hash_password(pw), temp_expiry(), uid))
+    db.execute("UPDATE users SET pw_hash=?, must_change_pw=1, temp_pw_expires=?, totp_pending=NULL WHERE id=?", (sec.hash_password(pw), temp_expiry(), uid))   # (#1435)
     sign_out_everywhere(db, uid)
     return pw
 
