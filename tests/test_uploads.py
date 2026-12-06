@@ -445,6 +445,29 @@ class Uploads(unittest.TestCase):
         # a day-old finished upload no job ever read, nor any record holds, goes too (#933: see the test below)
         self.assertFalse(os.path.exists(uploads.folder(self.pid, ready)))
 
+    def test_an_unfinished_upload_goes_a_day_on_without_a_restart(self):   # #1239.6
+        """An upload never finished (the tab closed, the connection dropped) kept its files as sent, an Apple Health
+        export's sexual activity and cycle records included, until an app start more than a day later. Now the app's
+        hourly sweep removes it once it's a day old, while it runs; an upload still being received, and a file being
+        written into one right now, are left alone."""
+        from server import backup_jobs
+        stale, fresh = self.new(), self.new()
+        self.put(stale, "apple_health_export/export.xml", b"<HealthData/>")
+        self.put(fresh, "new.csv", LAB_CSV)
+        self.db.execute("UPDATE uploads SET created=created-2*86400 WHERE id=?", (stale,))
+        w = crypto.StreamWriter(os.path.join(uploads.folder(self.pid, fresh), "being-received"))   # a file arriving now
+        w.write(LAB_CSV)
+        before = sorted(os.listdir(uploads.folder(self.pid, fresh)))
+        try:
+            with mock.patch.object(backup_jobs, "_swept", [time.time() - backup_jobs.SWEEP_EVERY - 1]):   # an hour on
+                backup_jobs.sweep_replaced()
+            self.assertFalse(os.path.exists(uploads.folder(self.pid, stale)), "its files gone")
+            self.assertIsNone(self.db.execute("SELECT 1 FROM uploads WHERE id=?", (stale,)).fetchone())
+            self.assertEqual(sorted(os.listdir(uploads.folder(self.pid, fresh))), before, "one being received: untouched")
+            self.assertEqual(self.db.execute("SELECT state FROM uploads WHERE id=?", (fresh,)).fetchone()[0], "receiving")
+        finally:
+            w.abort()
+
     def test_a_copy_a_stop_left_half_written_goes_at_start(self):   # #940
         """A file of a ready upload written again (uploads.rewrite, #555: an Apple Health export without its cycle
         records) is written beside it as <name>.tmp, sealed, then put in its place; a stop in between left the .tmp in
