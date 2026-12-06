@@ -239,7 +239,7 @@ function ecFiles() {
   $("#ecOut").replaceChildren(
     el("h3", {class: "sub", text: "Printed card (PDF)"}),
     el("div", {class: "ec-pick"}, el("label", {}, "Format ", form), el("label", {}, "Paper ", paper)),
-    el("div", {id: "ecPrint", class: "ec-paper", role: "img"}),
+    el("div", {id: "ecPrint", class: "ec-paper", role: "group"}),   // its words read, the QR code by its own name (#1220: one image, its words hidden)
     el("p", {class: "hint", id: "ecPdfChars"}),
     el("div", {class: "row"}, el("button", {class: "btn primary", type: "button", id: "ecPdf", text: "Download PDF", "aria-describedby": "ecPdfChars", onclick: ev => ecPdf(ev.currentTarget)})),
     el("h3", {class: "sub", text: "Lock-screen image (PNG)"}),
