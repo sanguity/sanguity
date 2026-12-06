@@ -237,6 +237,10 @@ def _remove(path):
 
 # ---------------------------------------------------------------- finishing: zips are unpacked here
 
+def empty(name):
+    return f"{name} is empty: there's nothing in it to read."
+
+
 def _is_zip(path):
     for piece in crypto.iter_file(path, 4):
         return piece[:4] in (b"PK\x03\x04", b"PK\x05\x06")   # a zip, or an empty one
@@ -257,6 +261,8 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
         zsize = os.path.getsize(plain)
         with zipfile.ZipFile(plain) as zf:
             infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
+            if not infos:
+                raise UploadError(empty(zname))   # (#1437) not the long "didn't recognise these files"
             if len(infos) > files_left:
                 raise UploadError(f"{zname} holds {len(infos)} files: more than an upload can hold "
                                   f"({config.setting('UPLOAD_MAX_FILES')} files).", 413)
@@ -317,6 +323,8 @@ def finish(db, pid, upload_id, unzip=True):
             if len(final) > config.setting("UPLOAD_MAX_FILES"):
                 raise UploadError(f"An upload can hold at most {config.setting('UPLOAD_MAX_FILES')} files.", 413)
             total = sum(e["n"] for e in final)
+            if not total:   # (#1437) nothing but empty files: said so, before any importer looks
+                raise UploadError(empty(final[0]["p"]) if len(final) == 1 else "These files are empty: there's nothing in them to read.")
             if total > max_total():
                 raise too_big(False)
             if (clash := _conflict([e["p"] for e in final])):

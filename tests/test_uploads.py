@@ -211,6 +211,17 @@ class Uploads(unittest.TestCase):
             uploads.clean_path("a/../b")
         self.assertEqual(uploads.clean_path("./a/b/"), "a/b")
 
+    def test_an_empty_zip_says_so(self):
+        """(#1437) A zip with nothing in it, or an empty file sent as one, is said to be empty, not met by the long
+        \"didn't recognise these files\"; a file of nothing beside others is no reason to refuse them."""
+        for what, body in (("0 bytes", b""), ("no files", zip_bytes({})), ("only folders", zip_bytes({"export/": b""}))):
+            u, r = self.upload({"portal-export.zip": body})
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, "portal-export.zip is empty: there's nothing in it to read."), what)
+        u, r = self.upload({"notes.txt": b""})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "notes.txt is empty: there's nothing in it to read."))
+        u, r = self.upload({"summary.xml": CCDA, "empty.txt": b""})
+        self.assertEqual(r.status_code, 200, r.text)
+
     def test_hostile_zips_are_refused(self):
         link = zipfile.ZipInfo("export/link")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
