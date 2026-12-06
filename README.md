@@ -54,7 +54,7 @@ stretch or step with the keyboard, and **Reset** goes back to the period chosen 
 themselves be dragged, scrolled or pinched. Every chart can be shown as a table instead (Chart | Table
 beside it; the Timeline's list is its table), the Labs and Body and activity charts can be stepped through with the
 arrow keys, and an out-of-range result is marked ▲ or ▼ as well as coloured. **Milestones** (diagnosis, surgery, treatment start…), added
-on the **Settings** page, appear on every chart and as "since" periods.
+on the profile's page, appear on every chart and as "since" periods.
 
 | Body and activity | Timeline | Costs |
 |---|---|---|
@@ -74,7 +74,7 @@ on the **Settings** page, appear on every chart and as "since" periods.
 
 **Making it yours**
 
-- **Settings** per profile: the Overview's key labs and home readings, the tabs shown and their order, saved Labs views, lab
+- **The profile's page** and **Settings**: the Overview's key labs and home readings, the tabs shown and their order, saved Labs views, lab
   and source nicknames (rename anything with the pencil where it's shown; a lab you haven't renamed shows by Sanguity's
   plainer name for it where it has one, like "Neutrophils (absolute)" or "Glucose", and its pencil offers that name or
   the one in the records; one its list doesn't know is tidied, "Hepatitis C antibody" for "HEPATITIS C ANTIBODY"),
@@ -104,7 +104,7 @@ copied link opens the same one. **Settings** is one page with a sidebar in two p
 - **You:** sign-in and security (password, two-factor sign-in, passkeys, where you're signed in), this device
   (install as an app, offline records) and display. Your menu's Settings opens here;
 - **Install**, for admins only: General (the server's own settings), accounts, the install's activity, backups,
-  outside connections and lab name matches,
+  outside connections,
   with the admins' notices over them.
 
 The old Account and Admin pages' addresses (`account.html`, `admin.html` and their `#sections`) open their part of
@@ -202,7 +202,7 @@ other people under **Settings → Install → Accounts and sign-in** (for admins
 **Your records:** put each export in its own folder under `RECORDS_DIR` (default `./records`), copy
 `sources.example.json` to `sources.json` and describe them, then `docker compose run --rm setup` (setup rebuilds the data each time it runs); the first profile picks up the rebuild automatically.
 Dashboard preferences (key labs, lab nicknames, visits counted as workouts, milestones...) are changed on the
-**Settings** page, per profile; a `settings.json` (on a checkout install next to `compose.yaml`, on a release
+profile's page, per profile; a `settings.json` (on a checkout install next to `compose.yaml`, on a release
 install in `./config`; see
 `settings.example.json`) only gives a new profile linked to the build its first settings, and a rebuild never
 changes settings made in the app (the log says when the file differs from them). Corrections to events are made in
@@ -495,7 +495,8 @@ is saved until you confirm.
 Limits, under **Settings → Install → General → Uploads and Health Links** (each applies after a restart):
 `UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload
 altogether, after unpacking; 16384) and `UPLOAD_MAX_FILES` (20000). nginx lets a file through up to 4 GB; to go
-higher, raise `client_max_body_size` in `nginx.conf` too. Refused: paths that are absolute or go up a folder
+higher, raise `client_max_body_size` in `nginx.conf` too (a checkout install edits the file; a release install
+mounts its own copy over the image's, see [Changing nginx's settings on a release install](#changing-nginxs-settings-on-a-release-install)). Refused: paths that are absolute or go up a folder
 (`..`), and zips holding links, such paths, more files or bytes than the limits, or a file that unpacks to more
 than `UPLOAD_MAX_ZIP_RATIO` (200) times its compressed size (a zip bomb). A photo attached to a journal entry
 may be at most `JOURNAL_PHOTO_MAX_MB` (20; nginx lets one through up to 25 MB). An upload left unfinished for a day is
@@ -529,6 +530,19 @@ Owners and editors only. An attached file is sent as an upload, so the upload li
 encrypted like any other. One whose record is never saved (the page closed, or **Leave** chosen) is removed when the
 app next starts a day on, as is an upload whose import was never started.
 
+### Follow-ups, records requests, family history, key documents and plan years
+
+- **Follow-ups:** your own list of things you were told to do after a visit, each with an optional date, the record it
+  is about, and done or not; added from a record's drawer or Add, and listed on the Overview and in the visit's drawer.
+- **Records requests:** a log of each request for your own records (who it went to, when and how), counted down to the
+  response date of the rule you pick, with the letter drafted on the page.
+- **Family history:** relatives and their conditions, read from FHIR and C-CDA exports or typed in, listed by relative
+  on the Overview's Health record; owners and editors add, change and hide entries.
+- **Key documents:** a document's drawer marks it as an advance directive, a power of attorney, a POLST, a DNR order or
+  organ donation, with where it's kept; the Overview lists them and the emergency card says each is on file.
+- **Plan years:** typed in on Costs (start, deductible, out-of-pocket maximum), each claim's share is summed against
+  them, with the claims counted.
+
 ### Correcting records
 
 Portals get things wrong: an outpatient scan coded as a hospital stay, a visit filed on the wrong day, the same
@@ -544,7 +558,7 @@ undone, or the source changed it). Each edit and undo is in the profile's activi
 Edits belong to the profile, not to an import: undoing an import, importing the same records again, or rebuilding
 the setup build keeps them, and they apply again to the same events. They find an event by its source key (see
 [docs/importers.md](docs/importers.md#source-keys)) or, for the setup build's events, which have none, by its kind,
-start time and title. Like the records, they are encrypted at rest. Milestones are on the **Settings** page
+start time and title. Like the records, they are encrypted at rest. Milestones are on the profile's page
 (#39), so `corrections.json` isn't needed any more.
 
 ### Calendar reminders
@@ -672,7 +686,7 @@ too. With none set, every name works, as before.
   beside it; Sanguity's own import reads it back into the same records
   ([docs/fhir-export.md](docs/fhir-export.md) says what each record becomes, and what a bundle has no place for).
 - **Settings:** each profile's dashboard preferences (key labs, the labs Labs starts with, saved Labs views, lab and source
-  nicknames, visits counted as workouts, milestones) are changed on the **Settings** page by its owners and
+  nicknames, visits counted as workouts, milestones) are changed on the profile's page by its owners and
   editors. A simple preference (the theme, units, the date format, a tick) is saved as it's changed, with an Undo;
   lists and values wait for the group's bar ("3 changes · Discard · Save"); "Reset to defaults" shows on a section
   that isn't at them (#272), asking first, with what it removes, where it would remove entries of your own (milestones,
@@ -795,7 +809,7 @@ too. With none set, every name works, as before.
     name: the proxy sends it, since Sanguity never sees that HTTPS connection (its own HSTS setting is for built-in
     HTTPS only, off by default);
   - if sign-in says "Request refused (cross-site check)", add the address you open it at to the public addresses
-    (**Settings → Install → General → Host**); to see visitors' real addresses on the device list, trust your proxy in `nginx.conf` (see the comment there).
+    (**Settings → Install → General → Host**); to see visitors' real addresses on the device list, trust your proxy in `nginx.conf` (see the comment there; on a release install, [override it](#changing-nginxs-settings-on-a-release-install)).
 
 ### Passkeys
 
@@ -881,6 +895,23 @@ Examples (`health.example.com` is your Sanguity's address):
   Outside connections. Google's ID tokens don't say whether two factors were used, so the account's own code or
   passkey follows, where it has one; and where they don't say when it signed you in (`auth_time`), its sign-in
   never counts as having just confirmed it's you.
+
+### Changing nginx's settings on a release install
+
+A release install's web server is the one in the image, with the repo's `nginx.conf` at
+`/etc/sanguity/nginx.d/default.conf`, so editing the `nginx.conf` in a checkout changes nothing there. To raise
+`client_max_body_size` or to trust your proxy's addresses, take that release's `nginx.conf` (from the repo at the
+release's tag), edit your copy, and mount it over the image's in the `web` service of `compose.yaml`:
+
+```yaml
+    volumes:
+      - ./nginx.conf:/etc/sanguity/nginx.d/default.conf:ro
+```
+
+then `docker compose up -d`. Keep every `location` as it is, and the lines `server_tokens off;` and
+`location = / { try_files /index.html =404; }` as they are, which the URL base setting rewrites; change only the
+values you mean to. Your copy is not updated when Sanguity is: compare it with the new release's `nginx.conf` after each
+update. The all-in-one container's (TrueNAS, Unraid, CasaOS) web server is the same file, at the same path.
 
 ### Install as a phone app
 
