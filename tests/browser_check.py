@@ -10563,6 +10563,27 @@ def main():
                   "steps stay), the line under the chart naming the kinds chosen with nothing (#300)",
                   "Labs" in q300["lanes"] and len(q300["lanes"]) < len(tl300["lanes"]) and not set(q300["lanes"]) & set(want_q) and q300["n"] == q300["want"] > 0
                   and want_q and q300["none"] == f"Nothing in these dates: {', '.join(want_q)}.", [q300, want_q])
+            # #690: an event of more than a day that began before the window is drawn from the window's left edge to its end
+            # (it had no line: its group's mark is off the chart, and the group loop returned before the span line); one that
+            # spans the whole window is drawn from the left edge to the right, with no dot
+            sp690 = js("""(() => {
+              const vc = CAT_OF.visit, from = state.from, to = state.to, was = EV.length;
+              state.cats.add(vc.k); renderTimeline();
+              const key = l => [l.getAttribute('x1'), l.getAttribute('x2'), l.getAttribute('y1')].join(), old = new Set([...tlSvg.querySelectorAll('line')].map(key));
+              EV.push({id: 't690', k: 'visit', ts: from - 30 * DAY, te: from + 3 * DAY, end: true, title: 'Stay 690'},
+                      {id: 't690w', k: 'visit', ts: from - 30 * DAY, te: to + 30 * DAY, end: true, title: 'Stay 690 whole'});
+              renderTimeline();
+              const gm = tlSvg._geom, x = ckScale(from, to, gm.L, gm.R), lines = [...tlSvg.querySelectorAll('line')].filter(l => !old.has(key(l)))
+                .map(l => [+l.getAttribute('x1'), +l.getAttribute('x2')]);
+              const out = {L: gm.L, R: gm.R, want: x(from + 3 * DAY), lines: lines.filter(l => Math.abs(l[0] - gm.L) < .5),
+                dots: tlSvg.querySelectorAll('circle[data-id="t690"], circle[data-id="t690w"]').length};
+              EV.length = was; renderTimeline();
+              out.after = tlSvg.querySelectorAll('circle[data-id^="t690"]').length;
+              return out; })()""")
+            check("…an event of more than a day that began before the dates shown is drawn from the left edge to its end, and one that spans them all "
+                  "from edge to edge, neither with a dot (#690)",
+                  any(abs(l[1] - sp690["want"]) < .5 for l in sp690["lines"]) and any(abs(l[1] - sp690["R"]) < .5 for l in sp690["lines"])
+                  and sp690["dots"] == 0, sp690)
             # ---- the Timeline's drag through panZoom (#631): while it's dragged the lanes and the overview strip's window
             # move each frame, the list waiting until it's let go; a wheel zooms around the pointer; a double-click is All
             js("applyPreset('1y'); scrollTo(0, 0)")
