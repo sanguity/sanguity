@@ -94,6 +94,32 @@ HK_CYCLE = (b"hkcategorytypeidentifiermenstrualflow", b"hkcategorytypeidentifier
             b"hkcategorytypeidentifiercervicalmucusquality", b"hkcategorytypeidentifierintermenstrualbleeding",
             b"hkquantitytypeidentifierbasalbodytemperature")
 HK_NEVER = (b"hkcategorytypeidentifiersexualactivity",)
+# (#1239.5) HealthKit's other reproductive-health records, with Health Auto Export's names as it writes its metrics
+REPRO = [("HKCategoryTypeIdentifierPregnancy", "Pregnancy"), ("HKCategoryTypeIdentifierPregnancyTestResult", "Pregnancy Test Result"),
+         ("HKCategoryTypeIdentifierContraceptive", "Contraceptive"), ("HKCategoryTypeIdentifierLactation", "Lactation"),
+         ("HKCategoryTypeIdentifierProgesteroneTestResult", "Progesterone Test Result"),
+         ("HKCategoryTypeIdentifierIrregularMenstrualCycles", "Irregular Menstrual Cycles"),
+         ("HKCategoryTypeIdentifierInfrequentMenstrualCycles", "Infrequent Menstrual Cycles"),
+         ("HKCategoryTypeIdentifierProlongedMenstrualPeriods", "Prolonged Menstrual Periods"),
+         ("HKCategoryTypeIdentifierPersistentIntermenstrualBleeding", "Persistent Intermenstrual Bleeding"),
+         ("HKCategoryTypeIdentifierBleedingDuringPregnancy", "Bleeding During Pregnancy"),
+         ("HKCategoryTypeIdentifierBleedingAfterPregnancy", "Bleeding After Pregnancy")]
+
+
+def repro_hae():
+    """Health Auto Export's upload holding each of REPRO under both its names, and steps."""
+    rows = [{"date": "2026-01-14 06:00:00 -0600", "qty": 1, "source": "Fictional Phone"}]
+    return {"data": {"metrics": [{"name": n, "units": "", "data": rows} for pair in REPRO for n in pair] +
+                     [{"name": "step_count", "units": "count", "data": [{"date": "2026-01-10 09:00:00 -0600", "qty": 4000, "source": "Fictional Phone"}]}]}}
+
+
+def repro_xml():
+    """An Apple Health export.xml holding a record of each of REPRO, and steps (fictional)."""
+    rec = ('  <Record type="{}" sourceName="Fictional Phone" value="HKCategoryValueNotApplicable" '
+           'startDate="2026-01-14 06:00:00 -0600" endDate="2026-01-14 06:00:00 -0600"/>\n')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n' + "".join(rec.format(hk) for hk, _ in REPRO) +
+            '  <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Fictional Phone" unit="count" value="4000" '
+            'startDate="2026-01-10 09:00:00 -0600" endDate="2026-01-10 10:00:00 -0600"/>\n</HealthData>\n').encode()
 
 
 class Records(unittest.TestCase):
@@ -176,6 +202,24 @@ class Records(unittest.TestCase):
         self.assertNotIn("Sexual Activity", [m["name"] for m in h["data"]["metrics"]])
         body = json.dumps({"source": "health_connect", "steps": []}).encode()
         self.assertIs(cycle.keep(body, False), body, "nothing to take out: the upload as it came, byte for byte")
+
+
+    def test_other_reproductive_records_go_with_the_cycle_records(self):   # #1239.5
+        """Pregnancy and its tests, contraceptive, progesterone tests, lactation, the cycle-deviation notices: off,
+        taken out of a phone's upload and an uploaded export.xml as the cycle records are; on, kept as they are."""
+        from server.importers import apple_health
+        h = repro_hae()
+        self.assertEqual(cycle.strip(h, False), 2 * len(REPRO), "each, under either name")
+        self.assertEqual([m["name"] for m in h["data"]["metrics"]], ["step_count"])
+        self.assertTrue(cycle.holds(repro_hae()))
+        h = repro_hae()
+        self.assertEqual(cycle.strip(h, True), 0, "on: kept")
+        for on, left in ((False, 0), (True, len(REPRO))):
+            out = []
+            apple_health.without([repro_xml()], out.append, cycle_tracking._left_out(on))
+            xml = b"".join(out).lower()
+            self.assertEqual(sum(hk.lower().encode() in xml for hk, _ in REPRO), left, f"tracking on: {on}")
+            self.assertIn(b"hkquantitytypeidentifierstepcount", xml)
 
 
 def signed(body, secret):
@@ -1047,6 +1091,34 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
             db.close()
 
 
+    def test_9e2_an_older_versions_exports_read_again_for_the_other_reproductive_records(self):   # #1239.5
+        """An uploaded Apple Health export a version before #1239.5 wrote again with tracking off (or kept after its
+        first start read every upload) kept pregnancy, contraceptive, lactation and the rest: the first start with
+        #1239.5 reads every upload once again, and an export uploaded while it's off holds none of them."""
+        from server import uploads
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Ines (fictional)", owner_id=self.uid["robin"])
+            up = uploads.create(db, pid, self.uid["robin"])
+            uploads.add_file(db, pid, up, "apple_health_export/export.xml", io.BytesIO(repro_xml()))
+            uploads.finish(db, pid, up)
+
+            def held(u):
+                xml = next(crypto.read_file(p) for x, rel, p in uploads.stored_files(db, pid) if x == u).lower()
+                return sum(hk.lower().encode() in xml for hk, _ in REPRO)
+            self.assertEqual(held(up), len(REPRO))
+            for k in ("uploads_health_stripped", "uploads_health_stripped_2", cycle_tracking.STRIPPED):
+                dbm.meta_set(db, k, None)
+            dbm.meta_set(db, "uploads_health_stripped_2", f"{up}:{up}")   # as #1205's first start left it: every upload read
+            self.assertGreater(cycle_tracking.strip_old(db), 0)
+            self.assertEqual(held(up), 0, "read again, by its profile's tracking: off")
+            self.assertEqual(cycle_tracking.strip_old(db), 0, "once")
+        finally:
+            db.close()
+        fresh = self._upload(pid, {"apple_health_export/export.xml": repro_xml()})
+        self.assertFalse([hk for hk, _ in REPRO if hk.lower() in self._kept(pid, fresh)[(fresh, "apple_health_export/export.xml")].decode().lower()],
+                         "uploaded while it's off: none kept")
+
     def _drop_uploads(self, *pids):
         """Remove the profiles' uploads: the crafted exports of 9d3-9d5, each left as it came, would otherwise be read
         again by a later test's strip_old (9e: every ready upload, #1205) at the child's full time limit, 10 minutes."""
@@ -1613,6 +1685,23 @@ class Receiver(unittest.TestCase):
         sealed_keys({"profiles": [], "cycle": [], "cycle_purge": {}})   # (#946) the app has seen it done: it goes
         rx.cycle_sweep({})
         self.assertFalse(os.path.exists(rx.cycle_file("7")))
+
+    def test_an_archive_an_older_version_cleaned_is_cleaned_again_once(self):   # #1239.5
+        """A receiver from before #1239.5 cleaned a profile's archive with tracking off, leaving the other reproductive
+        records in it, and marked it clean: the first sweep after the update takes them out too, then not again."""
+        sealed_keys({"profiles": [], "cycle": []})
+        body = json.dumps(repro_hae()).encode()
+        rx.archive(body, "")
+        store = rx.Store("")
+        store.meta("cycle_clean", 1)   # as the older version left it
+        store.db.commit()
+        rx.cycle_sweep({"": store})
+        a = archived("")[0].lower()
+        self.assertFalse([n for pair in REPRO for n in pair if n.lower() in a], "taken out")
+        self.assertIn("step_count", a)
+        before = os.stat(rx.raw_files("")[0][1]).st_mtime_ns
+        rx.cycle_sweep({"": rx.Store("")})
+        self.assertEqual(os.stat(rx.raw_files("")[0][1]).st_mtime_ns, before, "once")
 
     def _upload_as_tracking_goes_off(self, payload, before=False):
         """(#1239.1) An upload checked while tracking is on (its cycle records kept), held just before it is written
