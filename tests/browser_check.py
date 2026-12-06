@@ -3551,7 +3551,7 @@ TEXT_GROWS_JS = r"""css => {
   const own = e => e === document.body || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
   const els = [...document.querySelectorAll('body, body *')].filter(e => own(e) && e.checkVisibility({visibilityProperty: true}) && !e.closest('.jbside, .jbn'));
   const size = e => parseFloat(getComputedStyle(e).fontSize), before = els.map(size);
-  const was = document.adoptedStyleSheets, s = new CSSStyleSheet();
+  const was = [...document.adoptedStyleSheets], s = new CSSStyleSheet();   // (a copy: the page's own list is live)
   s.replaceSync(css); document.adoptedStyleSheets = [...was, s];
   const out = [];
   els.forEach((e, i) => { const now = size(e); if (before[i] > 0 && now < 1.95 * before[i] - 0.01) out.push(`${name(e)} ${before[i]}px → ${now}px`); });
@@ -34435,9 +34435,13 @@ def main():
                 theme_was = js("localStorage.getItem('ht-theme')")
                 js("localStorage.setItem('ht-theme', 'light')")
 
+                # (a text whose layout changes with large text, by design, to a smaller token: the sessions table's compact
+                # rows (#802, a container query in em) show "last active" as a muted line at --fs-2, 14 px → 25 px at 1400)
+                grow_known = ("settings #security at 1400 td.sess-last 14px → 25px", "settings #security at 1400 span.nw 14px → 25px")
+
                 def grows(p, label):
                     n, small = p.evaluate(TEXT_GROWS_JS, big_text_css(2))
-                    grow_bad.extend(f"{label} {b}" for b in small)
+                    grow_bad.extend(b for b in (f"{label} {b}" for b in small) if b not in grow_known)
                     return n
                 for w, h in ((1400, 900), (375, 800)):
                     page.set_viewport_size({"width": w, "height": h})
