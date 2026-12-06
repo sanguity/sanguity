@@ -1090,16 +1090,16 @@ def general_about_check(browser, base, cookies, check):
           [...document.querySelectorAll('#genAbout li code')].map(c => c.textContent), document.getElementById('genAbout').innerText]""")
         check("About (#1004): the version (a link to the releases page, opened apart), the database, how it's deployed, its "
               "settings and who it runs as; then the folders, each with what mounts it; nothing in it contacts any host but the app",
-              got[0][:6] == ["Version", "Database", "Deployed as", "Settings", "Set by the container", "Runs as"]
+              got[0][:6] == ["Version", "Database", "Deployed as", "Settings", "Set where it's deployed", "Runs as"]
               and got[0][6:12] == ["Data", "Backups", "Encryption key", "Record exports", "Phone and watch data", "Configuration"]
               and got[1] == ["https://github.com/sanguity/sanguity/releases", "_blank", "noopener noreferrer"]
               and "Schema version " in got[3] and hosts == {urllib.parse.urlsplit(base).netloc}, [got, hosts])
         rows = pg.evaluate("""[...document.querySelectorAll('#genAbout dt')].map(d => [d.textContent, d.nextElementSibling && d.nextElementSibling.textContent])""")
         row = dict(rows[:12])
-        want = pg.evaluate("fetch('api/settings/install/about').then(r => r.json()).then(a => a.settings_at)")
-        check("…Settings names Settings → Install as where settings are changed, and 'Set by the container' holds this kind's place (#1367)",
+        want = pg.evaluate("fetch('api/settings/install/about').then(r => r.json()).then(a => a.settings_deployed)")
+        check("…Settings names Settings → Install as where settings are changed, and 'Set where it\'s deployed' holds this kind's place (#1367)",
               row.get("Settings", "").startswith("Changed here, on Settings → Install") and ".env" not in row.get("Settings", "")
-              and row.get("Set by the container", "").startswith(want), rows)
+              and row.get("Set where it's deployed", "") == want, rows)
         check("…and the limits read-only, uploads, connected sources and Health Links, each with its variable",
               got[2] == ["UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO", "JOURNAL_PHOTO_MAX_MB",
                          "SYNC_HOURS", "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT"]

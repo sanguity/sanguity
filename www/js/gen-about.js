@@ -19,7 +19,7 @@ async function loadGenAbout() {
       ["Database", `Schema version ${a.schema}`],
       ["Deployed as", a.deployment_name, null],
       ["Settings", a.settings_where],
-      ["Set by the container", `${a.settings_at}: ports, folders and the user it runs as`],
+      ["Set where it's deployed", a.settings_deployed],
       ["Runs as", `User ${a.runs_as.uid}, group ${a.runs_as.gid}`, a.runs_as.set_by]]),
     el("h3", {class: "sub", text: "Folders"}),
     gbLines([...a.folders.map(f => [f.what, el("code", {text: f.path}), f.set_by]),
