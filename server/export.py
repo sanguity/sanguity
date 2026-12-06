@@ -33,7 +33,7 @@ What doesn't come back from an export (the Sharing page says so): the activity l
 who is shared on it, share links, calendar feeds, connected sources and their sign-ins, the watch receiver's key,
 visit summary drafts, and which import each record came from (they load as one import, "Sanguity data or export").
 """
-import contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
+import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
 from . import (costplan, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, family, followups, insurance, journal, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
                profiles as prof, records, settings, uploads, watch_store)
@@ -688,25 +688,16 @@ def restore(db, pid, data, photo, written):
                    (pid, th, crypto.enc(key), _enc(value), _stamp(x.get("at")) or dbm.now()))
         n["corrections"] += 1
 
-    # what people wrote: the same entry (by the same person, at the same moment) isn't added twice, nor a second mood
-    # for a day
-    def seen(table):
-        out = set()
-        for r in db.execute(f"SELECT body, created, created_name FROM {table} WHERE profile_id=?", (pid,)):
-            body = _dec(r["body"]) or {}
-            body.pop("photos", None)
-            out.add(_same(body, r["created"], r["created_name"]))
-        return out
-
-    entries, spots = seen("journal"), None   # spots: the profile's (#1139), read once a photo names one
-    moods = {b["t"] for b in (json.loads(k[0]) for k in entries) if b.get("kind") == "mood"}
+    # what people wrote: an entry made by the same person at the same moment is here already, as the profile has it
+    # (#1214: matched by its body, one changed here since came back beside it), nor is a second mood for a day added
+    entries, spots = _made(db, "journal", pid), None   # spots: the profile's (#1139), read once a photo names one
+    moods = {b.get("t") for b in (_dec(r[0]) or {} for r in db.execute("SELECT body FROM journal WHERE profile_id=?", (pid,)))
+             if b.get("kind") == "mood"}
     for x, body in got["journal"]:
         by, at, changed, changed_by = _who(x)
-        k = _same(body, at, by)
-        if k in entries or (body["kind"] == "mood" and body["t"] in moods):
+        if _here(entries, at, by) or (body["kind"] == "mood" and body["t"] in moods):
             n["here"] += 1
             continue
-        entries.add(k)
         if body["kind"] == "mood":
             moods.add(body["t"])
         jid = db.execute("""INSERT INTO journal(profile_id, body, created_by, created_name, created, changed_by, changed_name, changed)
@@ -748,14 +739,12 @@ def restore(db, pid, data, photo, written):
             if not body.get("own") and body.get(field) in old:
                 body[field] = old[body[field]]
     for table, name in (("med_doses", "doses"), ("med_reminders", "reminders")):
-        kept = seen(table)
+        kept = _made(db, table, pid)
         for x, body in got[name]:
             by, at, changed, changed_by = _who(x)
-            k = _same(body, at, by)
-            if k in kept:
+            if _here(kept, at, by):
                 n["here"] += 1
                 continue
-            kept.add(k)
             if table == "med_reminders":   # one turned off in an export from before #1094 (no "paused") is paused
                 old = "paused" not in x and x.get("on") is False
                 db.execute("""INSERT INTO med_reminders(profile_id, body, remind, paused, created_by, created_name, created,
@@ -797,25 +786,23 @@ def restore(db, pid, data, photo, written):
     # (#1137) the insurance plans (one of the same name and member ID is here already), each card's photos by their files
     for k, v in insurance.restore(db, pid, got["insurance"], photo, written, _who).items():
         n[k] += v
-    # (#1138) follow-ups: one with the same words, added by the same person at the same moment, is here already
-    have = {(b.get("text"), r["created"], r["created_name"]) for r, b in followups._rows(db, pid)}
+    # (#1138) follow-ups: one added by the same person at the same moment is here already, its words changed or not
+    have = _made(db, "followups", pid)
     for x, body in got["followups"]:
         by, at, changed, changed_by = _who(x)
-        if (body["text"], at, by) in have:
+        if _here(have, at, by):
             n["here"] += 1
             continue
-        have.add((body["text"], at, by))
         db.execute("""INSERT INTO followups(profile_id, body, created_by, created_name, created, changed_by, changed_name,
                       changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed))
         n["followups"] += 1
-    # (#1133) records requests: one to the same place, sent the same day, added by the same person at the same moment
-    have = {(b.get("to"), b.get("sent"), r["created"], r["created_name"]) for r, b in rec_requests._rows(db, pid)}
+    # (#1133) records requests: one added by the same person at the same moment is here already, as the profile has it
+    have = _made(db, "records_requests", pid)
     for x, body in got["requests"]:
         by, at, changed, changed_by = _who(x)
-        if (body["to"], body["sent"], at, by) in have:
+        if _here(have, at, by):
             n["here"] += 1
             continue
-        have.add((body["to"], body["sent"], at, by))
         db.execute("""INSERT INTO records_requests(profile_id, body, created_by, created_name, created, changed_by, changed_name,
                       changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed))
         n["requests"] += 1
@@ -829,8 +816,18 @@ def _enc(obj):
     return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
 
 
-def _same(body, at, by):
-    return json.dumps(body, sort_keys=True, ensure_ascii=False), at, by or ""
+def _made(db, table, pid):
+    """How many of the profile's entries in table each person made at each moment: {(created, created_name): n}."""
+    return collections.Counter((r[0], r[1] or "") for r in db.execute(f"SELECT created, created_name FROM {table} WHERE profile_id=?", (pid,)))
+
+
+def _here(made, at, by):
+    """Whether an export's entry, made by `by` at `at`, is one of the profile's (#1214): one it made then, not yet
+    matched (_made's, counted down), whatever was changed in either since. One with no moment is never here."""
+    if at is None or not made[(at, by or "")]:
+        return False
+    made[(at, by or "")] -= 1
+    return True
 
 
 @contextlib.contextmanager
