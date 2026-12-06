@@ -98,13 +98,13 @@ class DocPlaces(unittest.TestCase):
         self.assertEqual(bad, [], "places the docs name that don't exist (www/js/groups.js)")
 
     def test_connected_sources_documented_for_developers_only(self):   # #1442
-        """Connected sources are hidden while off (#1442): the README and .env.example name none of them, and
+        """Connected sources are hidden while off (#1442): the README and .env.example name none of them (whatever the line breaks), and
         docs/connected-sources.md is the one place that says how to turn them on. When connected sources come back,
         this test goes with the sections' return to the README."""
         words = ["Connected sources", "connected source", "connected-source", "Find your provider", "Finding your provider",
                  "Portals and health plans", "SMART on FHIR", "CONNECTED_SOURCES", "SYNC_HOURS", "#connected-sources",
                  "#finding-your-provider"]
-        found = [f"{path} says {w!r}" for path in ("README.md", ".env.example") for w in words if w in read(path)]
+        found = [f"{path} says {w!r}" for path in ("README.md", ".env.example") for w in words if w in " ".join(read(path).split())]
         self.assertEqual(found, [], "no connected sources outside docs/connected-sources.md")
         note = read("docs/connected-sources.md")
         for needed in ("python -m server.manage config set CONNECTED_SOURCES 1", "Settings → Install → Connected sources (experimental)"):
