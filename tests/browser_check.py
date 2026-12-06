@@ -20973,7 +20973,8 @@ def main():
             # every load while the profile has nothing imported, and the palette finds it (it said "no records yet", and
             # the records' data was "none" with it); deleted, the profile has no records again
             state472 = js("localStorage.getItem('ht-state:2')")
-            js("void jSend('', {method: 'POST', body: JSON.stringify({kind: 'symptom', t: '2026-03-02', title: 'Fictional earache', severity: 3})}, el('p'), {created: true})")
+            with page.expect_navigation(timeout=20000):   # (the page loaded again once it's saved: until then the page before it, booted, answers)
+                js("void jSend('', {method: 'POST', body: JSON.stringify({kind: 'symptom', t: '2026-03-02', title: 'Fictional earache', severity: 3})}, el('p'), {created: true})")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 2", timeout=20000)
             settle(300)
             only472 = js("""[location.hash, state.tab, state.tlView, !!document.querySelector('main > .empty'), !document.querySelector('.tabs').hidden,
