@@ -56,7 +56,7 @@ LINK, LINK_FILE, CARD_KEYS = "SMART Health Link", "SMART Health Link file", "Hea
 DIRECTORY = "Provider directory"
 NOTHING_ELSE = ("Sanguity contacts only the hosts listed here, and only for the reason given. Nothing else leaves "
                 "this server: no telemetry, analytics, fonts or maps, no update check unless an admin turns it on, "
-                "and no host that nobody connected. Every request to another server goes through one gateway that refuses any host not "
+                "and no other host. Every request to another server goes through one gateway that refuses any host not "
                 "listed, and records each contact here.")
 
 
@@ -309,6 +309,9 @@ KINDS = {
 }
 
 
+CS_KINDS = ("sources", "directory")   # (#1442) the kinds only connected sources use: not listed while they're off
+
+
 def kind_of(purpose):
     """The kind a permit's purpose is (None: an admin's reachability test, which only the master switch and the blocks
     govern)."""
@@ -399,12 +402,16 @@ for _k in ("outside.signIn", "outside.none"):
     settings.SETTINGS[_k].confirm = (lambda k: lambda *a, **kw: _locks_out(*a, **kw, key=k))(_k)
 
 
+def _hidden_kinds():
+    return () if settings.connected_sources() else CS_KINDS
+
+
 def switches():
     """The kinds as Outside connections shows them: each one's name, setting, what it's for and what stops, and whether
     it's on; and the master switch."""
     return {"none": bool(settings.install_value("outside.none")), "blocked": sorted(blocked()),
             "kinds": [{"kind": k, "name": n, "key": key, "for": what, "off": stops, "on": kind_on(k)}
-                      for k, (n, key, what, stops) in KINDS.items()]}
+                      for k, (n, key, what, stops) in KINDS.items() if k not in _hidden_kinds()]}
 
 
 def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
@@ -417,6 +424,7 @@ def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
     if until:
         where.append("at <= ?"), args.append(int(until))
     host = (host or "").strip().lower()
+    hidden = _hidden_kinds()
     out = []
     for r in db.execute(f"SELECT at, profile_id, actor, detail FROM activity WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT 5000", args):
         pid = r["profile_id"]
@@ -424,6 +432,8 @@ def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
             continue
         d = json.loads(crypto.dec(r["detail"])) if r["detail"] else {}
         k = kind_of(d.get("purpose", ""))
+        if k in hidden:
+            continue
         if (kind and (k or "test") != kind) or (host and host not in str(d.get("host", ""))):
             continue
         out.append({"at": r["at"], "host": d.get("host"), "purpose": d.get("purpose"), "kind": k or "test",

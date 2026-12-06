@@ -384,7 +384,7 @@ define("LOG_LEVEL", "Logging", "Log level", one_of(LOG_LEVELS, "The log level"),
             "each outside contact's host and the names of a request's query fields. Never a record's contents, a "
             "name, a value typed in, a password or a token, at any level.")
 define("OUTBOUND_PROXY", "Outbound proxy", "Proxy", proxy_address, kind="text", default="", read=proxy_address,
-       help="Every outside connection (connected sources, Health Links, the sign-in provider, notifications, downloads) "
+       help="Every outside connection (Health Links, the sign-in provider, notifications, downloads) "
             "through this HTTP or SOCKS5 proxy, such as http://proxy.lan:3128 or socks5://10.0.0.2:1080. The hosts "
             "allowed and their checks stay as they are; a blocked name still is, but an address block can't apply "
             "to a name the proxy looks up. Empty: none.")

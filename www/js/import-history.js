@@ -153,7 +153,7 @@
     const list = r.imports || [];
     tell(list);
     $("#historyList").replaceChildren(...(list.length ? list.map(e => item(e, r.can_undo))
-      : [emptyState("Nothing has been imported into this profile yet: each upload, record typed in and portal pull is listed here, with a way to undo it.",
+      : [emptyState("Nothing has been imported into this profile yet: " + (sgConnected(ME) ? "each upload, record typed in and portal pull" : "each upload and record typed in") + " is listed here, with a way to undo it.",
           r.can_undo ? {href: "#upload", text: "Upload files"} : null, {tag: "li", cls: ""})]));   // #199
     highlight(true);
     await rules(pid, mine, r.can_undo);

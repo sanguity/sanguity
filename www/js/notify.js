@@ -131,8 +131,9 @@ async function loadNotify() {
     try { await call("me/notify/topic", "POST"); await loadNotify(); sayIn($("#notifyTopicMsg"), "A new topic: subscribe to it on each device."); $("#notifyAgain").focus(); }
     catch (e) { sayIn(tmsg, e.message, true); }
   }});
+  const kinds = NOTIFY_KINDS.filter(([k]) => k !== "results" || sgConnected(ME));   // (#1442) New results only while connected sources are on
   const rows = d.profiles.map(p => setRow([el("p", {class: "set-row-name", id: "notifyP" + p.id, text: p.name})],
-    [el("div", {class: "notify-kinds", role: "group", "aria-labelledby": "notifyP" + p.id}, ...NOTIFY_KINDS.map(([k, label]) => {
+    [el("div", {class: "notify-kinds", role: "group", "aria-labelledby": "notifyP" + p.id}, ...kinds.map(([k, label]) => {
       const box = el("input", {type: "checkbox", checked: p[k], "data-kind": k, onchange: async () => {
         box.disabled = true;
         try {
@@ -146,9 +147,9 @@ async function loadNotify() {
   card.replaceChildren(...present(
     el("h2", {id: "notifyHd", tabindex: -1, text: "Notifications"}),
     helpNodes(`To your own topic on ${d.host}, this server's own notification server, for the profiles you turn them on for.\n` +
-      "Each says only which profile and what kind, like “Sanguity: new results for Ben”: never a result, a medication " +
-      "or anything else of the records. Tapping one opens Sanguity, where you sign in to see what it is. New results: " +
-      NOTIFY_KINDS[0][2] + ". Dose reminders: " + NOTIFY_KINDS[1][2] + ". The topic is yours alone and can't be guessed: " +
+      "Each says only which profile and what kind, like “Sanguity: " + (sgConnected(ME) ? "new results for Ben" : "a dose is due for Ben") +
+      "”: never a result, a medication or anything else of the records. Tapping one opens Sanguity, where you sign in to see what it is. " +
+      kinds.map(([, label, what]) => label + ": " + what).join(". ") + ". The topic is yours alone and can't be guessed: " +
       "keep its address to yourself, since whoever subscribes to it sees what's sent there."),
     setRow([el("p", {class: "set-row-name", text: "Your topic"}),
       el("p", {class: "hint", text: "Subscribe to this address in the ntfy app on your phone (Subscribe to topic, Use another server)."})],

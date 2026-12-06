@@ -516,7 +516,7 @@ RISKY_SAYS = {
                "nobody reaches the app.",
     "Built-in HTTPS": "After the restart Sanguity also serves HTTPS on its own port with this certificate.",
     "Outbound proxy": "After the restart every outside connection goes through this proxy: a sign-in with the sign-in "
-                      "provider, connected sources and notifications stop working while it can't be reached.",
+                      "provider, Health Links and notifications stop working while it can't be reached.",
 }
 
 HSTS_SAYS = ("After the restart its HTTPS port sends HSTS: a browser that visits it then uses only HTTPS for this host "
