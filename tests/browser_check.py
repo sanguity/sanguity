@@ -2208,6 +2208,17 @@ def insurance_check(browser, base, cookies, check):
             pg.set_viewport_size({"width": w, "height": 900})
             pg.wait_for_timeout(150)
             fits[w] = pg.evaluate("document.querySelector('dialog.ins-desk').scrollWidth - document.querySelector('dialog.ins-desk').clientWidth") or None
+        # (#1364) its numbers grow with the text size at every width: 1.95 times or more at 200% from a phone to 1400 px
+        # (the member ID was 8vw at 350 to 550 px, which large text doesn't change)
+        grow_desk = {}
+        for w in (320, 375, 450, 550, 700, 1400):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.wait_for_timeout(150)
+            n_desk, small_desk = pg.evaluate(TEXT_GROWS_JS, [big_text_css(2), ""])
+            if small_desk or n_desk < 5:
+                grow_desk[w] = [n_desk, small_desk[:4]]
+        check("…Show at the desk: every text of it, the member ID and group number too, at least 1.95 times its size at 200% text, at 320 to 1400 px (#1364)",
+              not grow_desk, grow_desk)
         big = pg.add_style_tag(content=BIG_TEXT_CSS)
         pg.set_viewport_size({"width": 412, "height": 900})
         pg.wait_for_timeout(200)
@@ -3559,12 +3570,15 @@ BIG_TEXT_CSS = big_text_css(2)
 # (#1364) the text that doesn't grow with a large-text stylesheet: each element shown that has its own text (the body
 # always, SVG text too), its computed size before the sheet is adopted and after, listed where the after is under
 # 1.95 times the before. The journal figure's .jbside and .jbn are in their viewBox's units and scale with the drawing.
-TEXT_GROWS_JS = r"""css => {
+# Its argument: [the stylesheet, a selector for the text a page's layout makes smaller at large text on purpose ("" for none)];
+# it gives [how many texts it measured, those that didn't grow]
+TEXT_GROWS_JS = r"""([css, known]) => {
   const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
   // (a phone's bottom tab names are sized to their tab, never under 12.5 px (#1386): they grow only as far as the tab allows)
   const phoneTab = e => e.matches('.tab-long, .menu-word') && e.closest('.tabs') && getComputedStyle(e.closest('.tabs')).position === 'fixed';
   const own = e => e === document.body || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
-  const els = [...document.querySelectorAll('body, body *')].filter(e => own(e) && e.checkVisibility({visibilityProperty: true}) && !e.closest('.jbside, .jbn') && !phoneTab(e));
+  const els = [...document.querySelectorAll('body, body *')].filter(e => own(e) && e.checkVisibility({visibilityProperty: true}) && !e.closest('.jbside, .jbn') && !phoneTab(e)
+    && !(known && e.closest(known)));
   const size = e => parseFloat(getComputedStyle(e).fontSize), before = els.map(size);
   const was = [...document.adoptedStyleSheets], s = new CSSStyleSheet();   // (a copy: the page's own list is live)
   s.replaceSync(css); document.adoptedStyleSheets = [...was, s];
@@ -34606,12 +34620,15 @@ def main():
                 js("localStorage.setItem('ht-theme', 'light')")
 
                 # (a text whose layout changes with large text, by design, to a smaller token: the sessions table's compact
-                # rows (#802, a container query in em) show "last active" as a muted line at --fs-2, 14 px → 25 px at 1400)
-                grow_known = ("settings #security at 1400 td.sess-last 14px → 25px", "settings #security at 1400 span.nw 14px → 25px")
+                # rows (#802, a container query in em) show "last active" as a muted line at --fs-2, 14 px → 25 px at 1400:
+                # that cell and the date in it, there only)
+                grow_known = {"settings #security at 1400": "#sessList td.sess-last"}
 
-                def grows(p, label):
-                    n, small = p.evaluate(TEXT_GROWS_JS, big_text_css(2))
-                    grow_bad.extend(b for b in (f"{label} {b}" for b in small) if b not in grow_known)
+                def grows(p, label):   # (a page that drew under 5 texts didn't draw: it fails, not passes empty)
+                    n, small = p.evaluate(TEXT_GROWS_JS, [big_text_css(2), grow_known.get(label, "")])
+                    grow_bad.extend(f"{label} {b}" for b in small)
+                    if n < 5:
+                        grow_bad.append(f"{label}: only {n} texts shown")
                     return n
                 for w, h in ((1400, 900), (375, 800)):
                     page.set_viewport_size({"width": w, "height": h})
