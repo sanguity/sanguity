@@ -1153,6 +1153,49 @@ class Backups(unittest.TestCase):
         self.addCleanup(con.close)
         return out.getvalue(), con
 
+    def test_13d_a_restore_with_the_wrong_key_refuses_before_replacing_anything(self):   # #1215.1
+        """A backup with only typed-in records (no sealed member to try the key on) made with another key: the restore
+        refuses, in words, and the data folder is as it was, byte for byte."""
+        out = os.path.join(TMP, "made-1215")   # apart from the backups folder: the schedule's state stays as it was
+        src = backup.create(out)
+        with tarfile.open(src, "r:gz") as tar:
+            items = {m.name: tar.extractfile(m).read() for m in tar.getmembers()}
+        manifest = json.loads(items["manifest.json"])
+        manifest["files"] = {"sanguity.db": hashlib.sha256(items["sanguity.db"]).hexdigest()}
+        manifest["counts"] = None
+        bare = os.path.join(TMP, "bare-1215.tar.gz")
+        with tarfile.open(bare, "w:gz") as tar:
+            for name, data in (("sanguity.db", items["sanguity.db"]), ("manifest.json", json.dumps(manifest).encode())):
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        folder = os.path.join(TMP, "wrong-key-1215")
+        os.makedirs(folder)
+        shutil.copy(os.path.join(DATA, "sanguity.db"), os.path.join(folder, "sanguity.db"))
+        os.makedirs(os.path.join(folder, "profiles", "1"))
+        with open(os.path.join(folder, "profiles", "1", "kept"), "wb") as f:
+            f.write(b"fictional")
+
+        def tree():
+            out = {}
+            for root, dirs, names in os.walk(folder):
+                for n in names:
+                    p = os.path.join(root, n)
+                    out[os.path.relpath(p, folder)] = read(p)
+                for d in dirs:
+                    out[os.path.relpath(os.path.join(root, d), folder) + "/"] = None
+            return out
+        before = tree()
+        with mock.patch.object(backup, "_app_is_running", return_value=False), \
+                mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), other_key():
+            with self.assertRaises(backup.BackupError) as e:
+                backup.restore(bare)
+        self.assertIn("can't be read with this install's encryption key", str(e.exception))
+        self.assertEqual(tree(), before, "a refused restore changed the data folder")
+        shutil.rmtree(folder)
+        os.remove(bare)
+        shutil.rmtree(out)
+
     def test_13_a_restore_keeps_todays_access(self):
         """The owner's decision: a restore brings back records only. Access ended after the backup stays ended (a link
         revoked, a member removed and her calendar feed with it, her password changed and passkey removed, an account
