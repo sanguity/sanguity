@@ -20309,6 +20309,8 @@ def main():
                 const name = f => (f.className.match(/f-\w+/) || [f.textContent.trim().slice(0, 8)])[0];
                 for (let a = 0; a < fs.length; a++) {
                   const A = fs[a].getBoundingClientRect();
+                  const cap = fs[a].querySelector('.cap'), cr = document.createRange();
+                  if (cap && cap.getBoundingClientRect().width > 2) { cr.selectNodeContents(cap); if (cr.getBoundingClientRect().width > A.width + 0.5) out.push(name(fs[a]) + ' caption ' + Math.round(cr.getBoundingClientRect().width) + ' px in ' + Math.round(A.width) + ' px (runs into the next)'); }
                   if (A.right > card.right + 1 || A.left < card.left - 1) out.push(name(fs[a]) + ' past the card');
                   for (let b = a + 1; b < fs.length; b++) {
                     const B = fs[b].getBoundingClientRect();
@@ -20327,8 +20329,9 @@ def main():
             for theme in ("light", "dark"):
                 c1329 = browser.new_context(storage_state=page.context.storage_state(), bypass_csp=True, color_scheme=theme)
                 p1329 = c1329.new_page()
-                for w, h in ((320, 640), (360, 800), (412, 860)):
+                for w, h in ((320, 640), (360, 800), (375, 800), (390, 840), (412, 860)):
                     for k in (1, 1.3, 2):
+                        p1329.goto("about:blank")   # a fresh page, so the rows don't pile up from size to size
                         p1329.set_viewport_size({"width": w, "height": h})
                         p1329.goto(f"{base}/sources.html?profile=1#manual")
                         p1329.wait_for_selector("#manKind-labs", state="attached", timeout=15000)
@@ -20338,11 +20341,15 @@ def main():
                         p1329.wait_for_timeout(300)
                         got = p1329.evaluate(ROW1329)
                         seen1329 += 1
+                        if k == 1 and w >= 360:   # as before at the usual size: Value and Unit side by side on a line, not stacked
+                            tops = p1329.evaluate("() => [...document.querySelectorAll('.man-row')][0] && ['.f-value', '.f-unit'].map(c => Math.round(document.querySelector('.man-row ' + c).getBoundingClientRect().top))")
+                            if tops[0] != tops[1]:
+                                got = got + ["Unit under Value at the usual size"]
                         if got:
                             bad1329[f"{theme} {w} {int(k * 100)}%"] = (f"Value over Unit at {w} {int(k * 100)}%: " if any(" over " in g for g in got) else "") + "; ".join(sorted(set(got)))
                 c1329.close()
-            check("…and Type records in, a Lab results row at 320, 360 and 412 px with text at 100%, 130% and 200%, light and dark: no two of its "
-                  "fields over each other, none past the card, each field as wide as its content (#1329: Value over Unit at 320 200%)", not bad1329 and seen1329 == 18, bad1329 or seen1329)
+            check("…and Type records in, a Lab results row at 320 to 412 px with text at 100%, 130% and 200%, light and dark: no two of its "
+                  "fields over each other, none past the card, each field and its caption as wide as its content, Value beside Unit at the usual size from 360 px (#1329: Value over Unit at 320 200%)", not bad1329 and seen1329 == 30, bad1329 or seen1329)
             # ---- #1330: Type records in doesn't scroll sideways at 700 to 1400 px with text at 100%, 150% and 200% (the kind
             # buttons' column once held the chips too narrow for them)
             bad1330 = {}
