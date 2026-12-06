@@ -163,6 +163,17 @@ function renderLatest() {
   for (const i of $("#ltShow").querySelectorAll("input")) i.checked = i.value === show;
   let none = 0, out = 0, day = "";
   if (show === "day") for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (p.ts >= state.from && p.ts <= state.to && isoDay(p.ts) > day) day = isoDay(p.ts);
+  // (#1236) a result given in words ("Negative", "No growth": a series' txt), listed under the rows for a test with no
+  // result in numbers in the period: its latest, its words and day. None for New (which import brought it isn't kept);
+  // for the latest draw day, that day's (the day of words where no result in numbers is in the period)
+  const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim()})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
+  if (show === "day" && !day) for (const s of SERIES) if (!s.watch) for (const w of said(s)) if (isoDay(w.ts) > day) day = isoDay(w.ts);
+  const words = [];
+  for (const s of SERIES) {
+    if (s.watch || show === "new" || s.pts.some(p => p.ts >= state.from && p.ts <= state.to)) continue;
+    const ws = said(s).filter(w => show !== "day" || isoDay(w.ts) === day);
+    if (ws.length) words.push({s, last: ws.reduce((a, w) => w.ts > a.ts ? w : a)});
+  }
   for (const s of SERIES) {
     if (s.watch || !s.pts.length) continue;
     const base = "lt_" + s.name.replace(/\W/g, "_");   // its row's id, the same whatever's filtered: a lab in two units lt_Hemoglobin_2 (#438)
@@ -173,9 +184,10 @@ function renderLatest() {
     const of = show === "new" ? pts.filter(ltIsNew) : show === "day" ? pts.filter(p => isoDay(p.ts) === day) : pts;
     if (of.length) rows.push({s, pts, last: ckLast(of)});
     else if (show === "new") { if (s.pts.some(ltIsNew)) out++; }
-    else if (show === "all" || !pts.length) none++;
+    else if ((show === "all" || !pts.length) && !words.some(w => w.s === s)) none++;
   }
-  const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length, k = shown.length;
+  const wordsShown = f.flagged ? [] : words.filter(w => ltMatch(w.s, f.q));
+  const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length + words.length, k = shown.length + wordsShown.length;
   const fresh = show === "new" ? 0 : shown.filter(r => (show === "day" ? r.last : r.pts).some(ltIsNew)).length;   // as New alone counts them
   $("#ltQn").textContent = (k < n ? `${k || "None"} of ${n} lab${n === 1 ? "" : "s"}` : `${n} lab${n === 1 ? "" : "s"}`) + (f.flagged ? ", flagged only" : "");
   $("#ltNew").textContent = fresh ? ` · ${fresh} new` : "";   // in the heading (#1027)
@@ -207,6 +219,9 @@ function renderLatest() {
       // each panel's columns named over its rows, as Key labs' (#1297)
       el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "6 months", "Change"].map(t => el("span", {text: t}))),
       el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltRow(by.get(s), ids.get(s), show === "new" ? null : show === "day" ? by.get(s).last : by.get(s).pts))))].filter(Boolean)));
+  $("#ltWordsBox").replaceChildren(...wordsShown.length ? [el("h3", {class: "ov-panel lab-panel", text: "Results given in words"}),
+    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last}) =>
+      el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), ", ", el("span", {class: "s", text: fmtD(last.ts)}))))] : []);
 }
 /* the latest draw day's line (#1259): its date, and a link to its drawer, each lab day of it (a day of two imports has
    two, each named by where it came from, numbered where that's the same), where its results are and its PDF (#1258) */

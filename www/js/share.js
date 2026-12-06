@@ -109,7 +109,7 @@ const SH_DRAW = {
   procedures: shList("procedures", ["Date", "Kind", "Title"], v => [shDay(v.t), SH_KIND[v.kind] || "", v.title], "None in this range.", "records"),
   medications: list => shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.strength ? ` ${m.strength}` : "") + (m.status ? ` (${m.status})` : ""),
     m.instructions, shDay(m.since), m.until ? shDay(m.until) : "—"]), "No medications in this range."),
-  results: list => list.length ? shLatest(list) : el("p", {class: "muted", text: "No lab results in this range."}),
+  results: list => shResults(list),
   appointments: list => shTable(["When", "What", "With", "Where"], list.map(a => [shDated(a.t), a.title, a.who, a.where]), "No upcoming appointments.", "share-dated"),
   journal: list => list.length ? el("div", {}, ...list.map(j => el("div", {class: "share-entry"},
     el("div", {}, el("b", {text: (SH_KIND[j.kind] || "Note") + (j.title ? `: ${j.title}` : "")}),
@@ -168,6 +168,16 @@ function shChart(s) {
     say: q => `${shWhen(q.p.t)}: ${q.p.value}${s.unit ? " " + s.unit : ""}${q[4] ? " " + flagWord(q[4]) : ""}`}));
 }
 let SH_HIST = 0;
+/* Lab results (#289): Latest results' table of the tests with numbers, then the results given in words (#1236:
+   "Negative", "No growth"; a profile of those alone said "No lab results in this range"), a row each: test, date, words */
+function shResults(list) {
+  const nums = list.filter(s => s.results.length), words = list.filter(s => (s.texts || []).length);
+  if (!nums.length && !words.length) return el("p", {class: "muted", text: "No lab results in this range."});
+  const n = words.reduce((a, s) => a + s.texts.length, 0);
+  return el("div", {}, nums.length ? shLatest(nums) : null, words.length ? el("p", {class: "share-count",
+      text: `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"} given in words, in ${words.length.toLocaleString("en-US")} test${words.length === 1 ? "" : "s"}.`}) : null,
+    words.length ? shTable(["Test", "Date", "Result"], words.flatMap(s => s.texts.map(w => [s.label, shDay(w.t), w.value])), "", "", "Results given in words") : null);
+}
 function shLatest(list) {
   const groups = labGroups(list, list), heads = ["Test", "Latest", "Within its range", "Trend", "Results"], hists = [];
   const n = list.reduce((a, s) => a + s.results.length, 0);

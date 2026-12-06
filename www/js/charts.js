@@ -359,9 +359,12 @@ function median(a) { const s = [...a].sort((x, y) => x - y); return s[Math.floor
 /* the Labs tab (#172): the chosen labs as charts (each with its table), every lab with ranges as a heatmap, up to
    three labs compared within their own ranges (#297, compare.js), or each lab's latest result (#993, latest.js) */
 function renderLabs() {
-  const hm = state.labsView === "heatmap", cmp = state.labsView === "compare", lt = state.labsView === "latest";
-  // no lab results at all (#199): what would be here, and where they come from, in place of the charts and heatmap
-  const none = !SERIES.some(s => !s.watch && s.pts.length);
+  // no lab results at all (#199): what would be here, and where they come from, in place of the charts and heatmap.
+  // Results given only in words ("Negative", "No growth"; #1236: read as none) are Latest's, the views that draw
+  // numbers having none to draw: Labs shows Latest, its other views' buttons hidden till there are numbers
+  const nums = SERIES.some(s => !s.watch && s.pts.length), none = !nums && !SERIES.some(s => !s.watch && s.txt?.length);
+  const view = nums ? state.labsView : "latest";
+  const hm = view === "heatmap", cmp = view === "compare", lt = view === "latest";
   $("#labsNone")?.remove();
   $(".labs-head").hidden = none;
   $("#labsChart").hidden = hm || cmp || lt || none; $("#labsHeatmap").hidden = !hm || none; $("#labsCompare").hidden = !cmp || none; $("#labsLatest").hidden = !lt || none;
@@ -373,7 +376,7 @@ function renderLabs() {
     $("#view-labs").append(e);
     return save();
   }
-  for (const b of $("#labsView").children) b.setAttribute("aria-pressed", b.dataset.view === state.labsView);
+  for (const b of $("#labsView").children) { b.setAttribute("aria-pressed", b.dataset.view === view); b.hidden = !nums && b.dataset.view !== "latest"; }
   labsHead();
   if (hm) renderHeatmap(); else if (cmp) renderCompare(); else if (lt) renderLatest(); else { renderSeriesList(); renderCharts(); }
   save();

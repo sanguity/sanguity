@@ -57,7 +57,8 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
     ("results", "Lab results", "each test by the profile's name for it and its reports' name, under its panel: each result's "
                 "date, value and unit, with the reference range printed on its own report and its flag (the report's, or worked out "
                 "against that range where it prints none), how many there are and "
-                "a trend line of them, and a chart of them over each test's history"),   # (#302; no issue number in the words, #650)
+                "a trend line of them, and a chart of them over each test's history; and a result given in words (such as "
+                "Negative or No growth) with its date"),   # (#1236)   # (#302; no issue number in the words, #650)
     ("medications", "Medications", "the name and its status in the records, its strength, the instructions, and the dates it was started "
                     "and stopped; each one taken in the dates chosen, so one started before them is listed too"),
     ("procedures", "Procedures, imaging and reports", "the date, the kind (procedure, imaging or report) and the title only: "
@@ -375,6 +376,24 @@ def _build(db, link, today, section):
                 labs.append({"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""),
                              "unit": s["unit"], **({"renamed": True} if common.renamed(name, nick, shown) else {}),   # (#1332: the owner's rename, #1335: not Sanguity's name)
                              "results": pts[::-1]})
+        # (#1236) each test's results given in words ("Negative", "No growth": a series' txt, [time, words]) in the
+        # link's dates, newest first: with its results above, or a test of its own where it has none (a profile of
+        # such results alone said "No lab results in this range")
+        words = {}
+        for s in data.get("labs") or []:
+            if not isinstance(s, dict) or not s.get("name") or s.get("watch") or (pick and s["name"] not in pick):
+                continue
+            for x in s.get("txt") or []:
+                if isinstance(x, list) and len(x) >= 2 and _in(summary._day(x[0]), scope) and _text(x[1]):
+                    words.setdefault(s["name"], []).append({"t": _text(x[0], 25), "value": _text(x[1])})
+        for name, said in words.items():
+            said = sorted({(w["t"], w["value"]): w for w in said}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
+            lab = next((x for x in labs if x["name"] == name), None)
+            if lab is None:
+                lab = {"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""), "unit": "",
+                       **({"renamed": True} if common.renamed(name, nick, shown) else {}), "results": []}
+                labs.append(lab)
+            lab["texts"] = said
         out["results"] = sorted(labs, key=lambda x: x["label"].lower())
     if "appointments" in want:
         ups = [u for u in data.get("upcoming") or [] if isinstance(u, dict)]
