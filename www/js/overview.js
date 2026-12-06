@@ -94,8 +94,13 @@ function ovToday() {
   const meds = shownTabs().includes("medications") && MEDS.length, doses = todayDoses({few: meds ? 3 : 0, head: el("h2", {text: "Today's medication doses"})});
   const more = doses ? +doses.dataset.more || 0 : 0, go = meds ? ovGo("medications", more ? `${more} more on Medications` : "Open Medications") : null;
   if (doses && go) doses.querySelector(".dose-week").after(go);
+  // (#1359) none running today: those listed as current but starting later say so (the soonest named); only past ones give each an end
+  const ahead = MEDS.filter(m => mrCurrent(m) && !mrStarted(m)).sort((a, b) => medSince(a) - medSince(b)), first = ahead[0];
+  const none = !first ? "None listed as current: the records give each an end."
+    : ahead.length === 1 ? `None started yet: ${first.name} starts ${fmtD(medSince(first))}.`
+    : `None started yet: ${ahead.length} start after today, the first ${first.name} on ${fmtD(medSince(first))}.`;
   return doses || (go && el("div", {class: "card", id: "ovMeds"}, el("h2", {text: "Medications"}),
-    el("p", {class: "hint", text: "None listed as current: the records give each an end."}), go)) || null;   // only past ones
+    el("p", {class: "hint", text: none}), go)) || null;
 }
 /* the appointments from today on, the next first, each saying when ("In 9 days") and opening its details; and the
    visit summary to prepare for the next. A row as the design draws it: a badge with the month over the day, what it
