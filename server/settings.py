@@ -151,9 +151,13 @@ def name_map(most=500):
 # backtrack catastrophically: short; few quantifiers, and at most two that repeat more than once (*, +, {2,}...),
 # since even side by side, as in a*a*a*b, each one more multiplies the work on a title that doesn't match; no
 # quantifier that repeats more than once around something that is itself repeated, optional or has alternatives (the
-# "(a+)+" shape, and #1221.11's "(a?){26}"); no backreferences, lookarounds or inline flags. And only a title's first TITLE_MAX characters are matched, which bounds what's left.
+# "(a+)+" shape, and #1221.11's "(a?){26}"); no more than REGEX_WAYS ways through its alternatives and optional
+# parts together, since each choice side by side multiplies the work on a title that doesn't match ("(.|)" * 24
+# took seconds); no backreferences, lookarounds or inline flags. And only a title's first TITLE_MAX characters are
+# matched, which bounds what's left.
 
 PATTERN_MAX, REGEX_MAX, REGEX_REPEATS, REGEX_WIDE, REGEX_BOUND, TITLE_MAX = 200, 100, 8, 2, 100, 200
+REGEX_WAYS = 2 ** REGEX_REPEATS   # as many as eight optional parts side by side make, as before
 _REGEX_SIGNS = re.compile(r"[\\^$.|?*+()\[\]{}]")
 
 
@@ -212,7 +216,23 @@ def safe_regex(pattern):
             elif op == C.BRANCH:
                 for b in av[1]:
                     walk(b)
+    def ways(items):   # the ways through alternatives and optional parts: side by side they multiply
+        n = 1
+        for op, av in items:
+            if op == C.BRANCH:
+                n *= sum(ways(b) for b in av[1])
+            elif op in REPEAT and av[1] <= 1:   # optional (? or {0,1}): skipped, or once
+                n *= (av[0] == 0) + ways(av[2])
+            elif op == C.SUBPATTERN:
+                n *= ways(av[3])
+            # (a repeat that matches more than once has nothing optional or alternative inside: refused above)
+            if n > REGEX_WAYS:
+                raise SettingError(f"A regular expression can have at most {REGEX_WAYS} ways through its alternatives "
+                                   "(a|b) and optional parts (?) together: more can make matching very slow.")
+        return n
+
     walk(tree)
+    ways(tree)
     return pattern
 
 
