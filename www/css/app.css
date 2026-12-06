@@ -2588,7 +2588,9 @@ svg.ck-meter{display:block;width:100%;height:20px;overflow:visible}
 .cost-year{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
 .cost-year select{min-width:0;max-width:100%}
 .cost-from{display:inline-flex;align-items:center;gap:var(--sp-1);max-width:100%}   /* where the claims came from, its ⓘ beside it (#1301) */
-@container (width < 560px){
+/* a table's rows stacked where its box is narrow for its words: 35rem, 560 px at the usual text size, growing with it
+   (#1404: at 200% text the payments table needed 841 px of a 692 px box at 900 px and scrolled the page sideways) */
+@container (width < 35rem){
   table.stack,.stack tbody{display:block}
   .stack thead{display:none}
   .stack tr{display:flex;flex-wrap:wrap;gap:0 var(--sp-3);padding:var(--sp-2) 0;border-top:1px solid var(--grid)}
