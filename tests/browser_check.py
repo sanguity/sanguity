@@ -4367,6 +4367,7 @@ def connected_sources_switch_check(check, browser, base, cookies):
 
     def reopen(pg, frag):
         """settings.html's #frag loaded afresh: [groups, focus, switch checked, /api/me's flag, visible cards, why shown]"""
+        pg.goto("about:blank")   # (a new load, not only another #address of the page open)
         pg.goto(base + "/settings.html?profile=1" + frag)
         pg.wait_for_function("document.querySelectorAll('#setNav a[data-group]').length >= 3", timeout=20000)
         pg.wait_for_load_state("networkidle")
@@ -4481,12 +4482,14 @@ def connected_sources_switch_check(check, browser, base, cookies):
         for w in ("connected", "epic"):
             ap.fill("#setFind", w)
             ap.wait_for_timeout(250)
-            finds.append(ap.evaluate("""() => [[...document.querySelectorAll('#setNav a[data-group]')].filter(a => a.checkVisibility()).length, document.getElementById('setNone').checkVisibility() && document.getElementById('setNone').innerText.includes('Nothing in Settings matches')]"""))
+            # (what's listed: no part of the group; the install's own history, activity and outside connections' lists, may still
+            # hold a past connected source's rows, which Find reads like any text, so those two cards are left out)
+            finds.append(ap.evaluate("""() => [...document.querySelectorAll('main > section')].filter(e => e.checkVisibility() && !['installLog', 'outside'].includes(e.id)).map(e => e.id)"""))
         gone[frag] = [r[0], here, finds]
     check("…loaded again while off, Settings has no Connected sources group: not in the sidebar, the address opens another group, "
           "no #cs-switch or other part of theirs shown, Find in Settings finds nothing for “connected” or “epic”; the same for the "
           "#admin, #directory and #cs-switch addresses",
-          all("connected" not in v[0] and v[1][0] != "#connected" and v[1][1] == [] and all(f[1] for f in v[2]) for v in gone.values()), gone)
+          all("connected" not in v[0] and v[1][0] != "#connected" and v[1][1] == [] and v[2] == [[], []] for v in gone.values()), gone)
     cli = subprocess.run([sys.executable, "-m", "server.manage", "config", "set", "CONNECTED_SOURCES", "1"],
                          cwd=ROOT, env=os.environ, capture_output=True, text=True)
     deadline = time.time() + 10
@@ -35373,6 +35376,7 @@ def main():
                 dbc.close()
                 set1442.forget_saved()
             cs1442(False)
+            page.goto("about:blank")
             page.goto(base + "/settings.html?profile=1#accounts")
             page.wait_for_function("!document.getElementById('adminTf').hidden", timeout=10000)
             page.wait_for_load_state("networkidle")
@@ -35381,6 +35385,7 @@ def main():
             check("…with connected sources off, no part of theirs is gated or shown and Install has no Connected sources group",
                   off1442[0] == [] and "connected" not in off1442[1] and "accounts" in off1442[1], off1442)
             cs1442(True)
+            page.goto("about:blank")
             page.goto(base + "/settings.html?profile=1#accounts")
             page.wait_for_function("!document.getElementById('adminTf').hidden", timeout=10000)
             page.wait_for_load_state("networkidle")
