@@ -5771,7 +5771,12 @@ def main():
         browser.new_context, browser.new_page = new_context_pdf, new_page_pdf
         # the app asks in its own dialog (#210): a browser pop-up (confirm, alert, prompt) on any page is a problem,
         # dismissed, never quietly accepted. Every page made from here on watches for one.
+        LEAVE = {"expect": False, "seen": []}   # #1407: the records page's leave question (beforeunload) is expected while a check sets it
         def native_dialog(d):
+            LEAVE["seen"].append(d.type)
+            if d.type == "beforeunload" and LEAVE["expect"]:
+                d.dismiss()   # Stay
+                return
             problems.append(f"a browser {d.type}() pop-up (#210: use ask() or sayIn): {d.message[:120]}")
             d.dismiss()
         new_page, new_context = browser.new_page, browser.new_context
@@ -17742,8 +17747,8 @@ def main():
             # (review round 3) leaving the page with them raises no browser pop-up (#210): that question (round 2's) came after
             # a save that reloads the page too, and its Stay left the form saving, a second press a second entry
             check("words typed in the drawer at 1400 px: Add → Add a medication drawn over them asks first, Keep editing keeps them on the tab and address they were on; "
-                  "Discard draws the Add form; leaving the page raises no browser pop-up, with them or after (#1354, review rounds 2 and 3)",
-                  r2["unload"] is False and r2["add med"] == [QUESTION771, ["#timeline", "timeline", True, WORDS1354]]
+                  "Discard draws the Add form; leaving the page with them asks (#1407); after Discard, nothing (#1354, review rounds 2 and 3)",
+                  r2["unload"] is True and r2["add med"] == [QUESTION771, ["#timeline", "timeline", True, WORDS1354]]
                   and r2["add med kept"] == [["#timeline", "timeline", True, WORDS1354], "New journal entry"]
                   and r2["add follow-up"] == QUESTION771 and r2["add follow-up discarded"] == [["#timeline", "timeline", True], "Add a follow-up"]
                   and r2["unload after"] is False, r2)
@@ -17779,6 +17784,92 @@ def main():
                   and sw["after"] == "Second person", [was1407, sw])
             page.goto(base + f"/?profile={was1407[0]}#timeline")   # back to the profile the rest of the part reads
             page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {was1407[0]}", timeout=20000)
+            # ---- #1407: leaving the records page (reload, Back to another page, closing the tab, Log out) with words typed in
+            # the drawer asks first: the browser's Leave site? for the first three (Stay keeps them), the app's own dialog for
+            # Log out; nothing while a save is on its way, or once it's saved
+            LEAVE["expect"], LEAVE["seen"] = True, []
+            # (a page from browser.new_page() has a context that can't open another page: a context made from its sign-in)
+            ctx7 = browser.new_context(storage_state=page.context.storage_state(), viewport={"width": 1400, "height": 900}, bypass_csp=True)
+            p7 = ctx7.new_page()
+            p7.goto(base + "/settings.html?profile=1")
+            p7.goto(base + "/?profile=1#timeline")
+            p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            LEAVE_AT = "() => [location.pathname, " + AT771[len("() => ["):]
+            LEAVE_DOWN = "() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; }"
+            p7.evaluate("journalNew()")
+            p7.wait_for_timeout(300)
+            p7.keyboard.type(WORDS1354)
+            lv = {}
+            def at7(what=LEAVE_AT):   # (a page that went away answers with why, so the check fails on its values, not by stopping)
+                try:
+                    return p7.evaluate(what)
+                except Exception as e:
+                    return "gone: " + str(e).splitlines()[0][:80]
+            p7.evaluate("setTimeout(() => location.reload())")
+            p7.wait_for_timeout(1000)
+            lv["reload"] = [list(LEAVE["seen"]), at7()]
+            p7.evaluate("history.back()")   # the drawer's own entry: the question is the app's
+            p7.wait_for_timeout(600)
+            lv["back drawer"] = at7(ASK771)
+            p7.evaluate("history.back()")   # again, to settings.html: the browser's
+            p7.wait_for_timeout(1000)
+            lv["back page"] = [list(LEAVE["seen"]), at7(), at7("document.querySelectorAll('dialog.sg-ask[open]').length")]
+            if p7.locator("dialog.sg-ask[open]").count():
+                p7.click("dialog.sg-ask[open] button:text-is('Keep editing')")
+            p7.wait_for_timeout(300)
+            lv["back kept"] = at7()
+            p7.close(run_before_unload=True)
+            page.wait_for_timeout(500)
+            lv["close"] = [list(LEAVE["seen"]), p7.is_closed()]
+            if p7.is_closed():
+                p7 = ctx7.new_page()
+                p7.goto(base + "/?profile=1#timeline")
+                p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            else:
+                lv["close kept"] = at7()
+            if not p7.url.split("?")[0].endswith("/"):   # (not on the records page: the checks above have failed; the rest still reads it)
+                p7.goto(base + "/?profile=1#timeline")
+                p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            seen1407 = len(LEAVE["seen"])
+            # a save on its way: no question; nor once it's saved
+            p7.evaluate("closeDrawer({force: true})"); p7.wait_for_timeout(300)
+            p7.evaluate("""() => { window.fetchWas7 = window.fetch; window.hold7 = new Promise(r => setTimeout(r, 2000));
+              window.fetch = (u, o) => o?.method === 'POST' && String(u).endsWith('/journal') ? hold7.then(() => fetchWas7(u, o)) : fetchWas7(u, o); }""")
+            p7.evaluate("journalNew()")
+            p7.wait_for_timeout(300)
+            p7.keyboard.type(WORDS1354)
+            p7.click("#dbody .jform button[type=submit]")
+            p7.wait_for_timeout(300)
+            lv["saving"] = p7.evaluate(LEAVE_DOWN)
+            p7.wait_for_function("(w) => (DATA.journal || []).some(j => j.note === w || j.title === w)", arg=WORDS1354, timeout=15000)
+            p7.wait_for_timeout(300)
+            lv["saved"] = p7.evaluate(LEAVE_DOWN)
+            lv["saved seen"] = len(LEAVE["seen"]) == seen1407
+            p7.evaluate("() => { window.fetch = fetchWas7; }")
+            p7.evaluate("""async (w) => { for (const j of DATA.journal.filter(j => j.note === w || j.title === w))
+              await api('profiles/1/journal/' + j.id, {method: 'DELETE'}); }""", WORDS1354)
+            # Log out, last: it signs the shared context out
+            p7.reload()
+            p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            p7.evaluate("journalNew()")
+            p7.wait_for_timeout(300)
+            p7.keyboard.type(WORDS1354)
+            menu_click(p7, "#logout")
+            lv["log out"] = answer_ask(p7, yes=False)
+            lv["still in"] = p7.evaluate("fetch('api/me').then(r => r.status)")
+            lv["log out kept"] = at7()
+            LEAVE["expect"] = False
+            p7.close()
+            ctx7.close()
+            check("leaving the records page with words typed in the drawer asks first (#1407): reload, Back to another page and closing the tab raise the "
+                  "browser's Leave site? (Stay keeps them), Log out asks in the app's dialog; no question while a save is on its way or after it",
+                  LEAVE["seen"] == ["beforeunload"] * 3 and lv["reload"] == [["beforeunload"], ["/", "#timeline", "timeline", True, WORDS1354]]
+                  and lv["back drawer"] == QUESTION771 and lv["back page"] == [["beforeunload"] * 2, ["/", "#timeline", "timeline", True, WORDS1354], 1]
+                  and lv["back kept"] == ["/", "#timeline", "timeline", True, WORDS1354]
+                  and lv["close"] == [["beforeunload"] * 3, False] and lv.get("close kept") == ["/", "#timeline", "timeline", True, WORDS1354]
+                  and lv["saving"] is False and lv["saved"] is False and lv["saved seen"]
+                  and lv["log out"][0] == "Log out with changes not saved?" and lv["still in"] == 200
+                  and lv["log out kept"] == ["/", "#timeline", "timeline", True, WORDS1354], [lv, LEAVE])
             # ---- #1354 (round 3): a save or an Undo answered forgets only the form it was sent from, and draws the drawer
             # again only while it shows what it was sent from. (R3-1a) a record's Rename typed in, then its own Undo of an
             # earlier edit: the Undo's answer forgot every form and drew the record again over the title typed; (R3-1b) a
