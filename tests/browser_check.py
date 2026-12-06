@@ -17667,6 +17667,90 @@ def main():
                   "and a note typed leaves the note and the form (#1354, review round 3)",
                   r3["undo"] == [None, [True, "A second title typed (browser check)"], True, r3title]
                   and r3["remove"] == [True, None, "Log a dose", "Typed while the Remove was on its way (browser check)"], r3)
+            # ---- (batch 1b) a rename's answer (rename.js afterRename) and a spot's change (journal-spots.js jSpotSend) draw
+            # the drawer again only while it still shows what the save was sent from: answered after another record was
+            # opened and words typed there, they drew over that drawer (or asked about its words). The answer is held
+            # back by a fetch stand-in the check releases.
+            HOLD1B = """re => { window.fetchWas1b = window.fetch; window.hold1b = new Promise(r => { window.release1b = r; });
+              window.fetch = (u, o) => o?.method === 'PUT' && new RegExp(re).test(String(u)) ? hold1b.then(() => fetchWas1b(u, o)) : fetchWas1b(u, o); }"""
+            r1b = {}
+            # (a) an import's name, from a record's Source line, then another record's Rename typed in while it's on its way
+            a1b = js("EV.find(e => e.imp != null && !e.hidden && DATA.imports[e.imp] && !['journal', 'mood', 'cycle'].includes(e.k)).id")
+            b1b = js("a => EV.find(e => e.k === 'visit' && !e.hidden && e.id !== a).id", a1b)
+            imp1b = js("id => byId.get(id).imp", a1b)
+            was1b = js("i => DATA.imports[i].name || null", imp1b)
+            js("id => openEvent(byId.get(id))", a1b)
+            settle(800)
+            js(HOLD1B, r"/imports/\d+/name$")
+            page.click("#dbody > .source [data-rename=import]")
+            page.wait_for_selector(".rename-box input", timeout=5000)
+            page.fill(".rename-box input", "Renamed while held (browser check)")
+            page.keyboard.press("Enter")
+            settle(300)
+            js("id => openEvent(byId.get(id))", b1b)   # (the rename box holds the name typed: asked, Discard)
+            settle(400)
+            if js(ASK771):
+                answer771(False)
+            js(MENU3, "Rename")
+            settle(300)
+            page.fill("#dbody .edit-form input[type=text]", "")
+            page.click("#dbody .edit-form input[type=text]")
+            page.keyboard.type("Typed while the rename was on its way (browser check)")
+            js("() => release1b()")
+            page.wait_for_function("i => DATA.imports[i].name === 'Renamed while held (browser check)'", arg=imp1b, timeout=10000)
+            settle(800)
+            r1b["rename"] = [js(ASK771), js("document.getElementById('dtitle').textContent") == js("id => byId.get(id).title", b1b),
+                             js("document.querySelector('#dbody .edit-form input[type=text]')?.value ?? null"), js("drawerChanged()")]
+            check("a rename's answer, come after another record was opened and its Rename typed in, draws nothing over it: the title typed stays, "
+                  "nothing asked, the drawer still holds it (batch 1b)",
+                  r1b["rename"] == [None, True, "Typed while the rename was on its way (browser check)", True], r1b)
+            if js(ASK771):   # (a question left up: put away, so what follows runs)
+                answer771(False)
+            js("() => { window.fetch = fetchWas1b; }")
+            js("closeDrawer({force: true})")
+            settle(300)
+            js("""([i, n]) => api(`profiles/${PROFILE.id}/imports/${i}/name`, {method: 'PUT', body: JSON.stringify({name: n})})
+              .then(r => r.json()).then(j => RENAME.import.done(j, i))""", [imp1b, was1b])   # (its name as it was)
+            # (b) a spot renamed from its ⋯ menu, then the journal's New entry typed in while it's on its way
+            spot1b = "Spot held back (browser check)"
+            ids1b = js("""async name => { const ids = [];
+                for (const [i, col] of ['#d9b49a', '#cfa184'].entries()) {
+                  const c = document.createElement('canvas'); c.width = 160; c.height = 120; const x = c.getContext('2d');
+                  x.fillStyle = col; x.fillRect(0, 0, 160, 120);
+                  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .8));
+                  const ph = await (await api(`profiles/${PROFILE.id}/journal/photos`, {method: 'PUT', body: blob, headers: {'Content-Type': 'image/jpeg'}})).json();
+                  const r = await api(`profiles/${PROFILE.id}/journal`, {method: 'POST', body: JSON.stringify({kind: 'note', t: isoDay(Date.now() - (40 - i * 20) * DAY),
+                    note: `Spot look ${i + 1} (browser check)`, photos: [{id: ph.id, alt: '', spot: name}]})});
+                  const j = await r.json(); storePut('journal', j); ids.push(j.id);
+                }
+                return ids; }""", spot1b)
+            settle(300)
+            js("name => openSpot(jSpots().find(s => s.name === name).id)", spot1b)
+            settle(500)
+            js(HOLD1B, "/journal/spots/")
+            page.click("#dmoreBtn")
+            page.click("#dmoreList button:text-is('Rename')")
+            page.fill("dialog.sg-ask input", "Spot renamed while held (browser check)")
+            page.click("dialog.sg-ask button[value=yes]")
+            settle(300)
+            js("journalNew()")
+            settle(300)
+            page.click("#dbody form.jform textarea")
+            page.keyboard.type("Typed while the spot's rename was on its way (browser check)")
+            js("() => release1b()")
+            page.wait_for_function("() => jSpots().some(s => s.name === 'Spot renamed while held (browser check)')", timeout=10000)
+            settle(800)
+            r1b["spot"] = [js(ASK771), js("document.getElementById('dtitle').textContent"),
+                           js("document.querySelector('#dbody form.jform textarea')?.value ?? null"), js("drawerChanged()")]
+            check("…a spot's rename answered after the journal's New entry was opened and typed in leaves the entry's words, nothing asked (batch 1b)",
+                  r1b["spot"] == [None, "New journal entry", "Typed while the spot's rename was on its way (browser check)", True], r1b)
+            if js(ASK771):   # (a question left up: put away, so what follows runs)
+                answer771(False)
+            js("() => { window.fetch = fetchWas1b; }")
+            js("closeDrawer({force: true})")
+            settle(300)
+            js("""async ids => { for (const id of ids) storePut('journal', await (await api(`profiles/${PROFILE.id}/journal/${id}`, {method: 'DELETE'})).json()); }""", ids1b)
+            settle(300)
             page.reload()
             page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
             settle(300)
