@@ -15,9 +15,10 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   why), a connection that sends nothing for 30 seconds is closed, and an unchecked body that, after those 30 seconds,
   averages under PREAUTH_RATE (16 KB a second) is answered 408 and closed, however steadily it trickles (#1221.2).
   A signed body that never arrives whole (too slow, silent, or ended by its caller) is a bad signature for its
-  address too. What remains: callers at several addresses, each sending at least 16 KB a second, can still keep the
-  four reads busy and signed uploads answered 503 for as long as they keep sending (a 32 MB body takes up to about
-  35 minutes), each address waiting after BAD_FREE of them; uploads with a bearer secret are never held up.
+  address too. So the memory unchecked uploads take is bounded (four 32 MB bodies at most), but they can still be
+  made to wait: one address sending 16 KB a second on each of four connections (bodies over about 7 MB, so fewer
+  than BAD_FREE end in any 15 minutes), or about eight addresses sending nothing, can keep the four reads busy and
+  signed uploads answered 503 for as long as they keep at it; uploads with a bearer secret are never held up.
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
 - Folds records into an SQLite database following docs/webhook.md:
   dedupe on uuid / sequence, bucket replace-vs-combine, deletions.
