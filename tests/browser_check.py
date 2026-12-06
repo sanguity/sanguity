@@ -13620,6 +13620,19 @@ def main():
                   unset1362 == "Not rated" and swiped1362 == "Not rated" and tapped1362 == ["5", "5/10 · moderate", "5/10 · moderate"]
                   and [x["severity"] for x in sent1362] == [None, 5, 10],
                   [unset1362, swiped1362, tapped1362, sent1362])
+            # (Gemini review G2) an unrated slider clicked where it starts, 5, is a change: closing asks (its value, 5, was the
+            # same before and after, so the drawer saw nothing changed and the rating went unasked). A group's form: unrated rows
+            js("journalGroupForm({name: 'Tapped at 5 (browser check)', symptoms: ['Itch']}, () => closeDrawer({force: true}))")
+            settle(300)
+            g2 = [js("drawerChanged()")]
+            box_g2 = page.locator("#dbody .jgf-row input[type=range]").bounding_box()
+            page.mouse.click(box_g2["x"] + box_g2["width"] / 2, box_g2["y"] + box_g2["height"] / 2)
+            settle(200)
+            g2 += [page.inner_text("#dbody .jgf-row output"), js("drawerChanged()")]
+            js("closeDrawer({force: true})")   # (the slider rated: closed past the question)
+            settle(300)
+            check("…an unrated slider clicked where it starts, rated 5, is a change the drawer asks about before closing (Gemini review G2)",
+                  g2 == [False, "5/10 · moderate", True], g2)
             tab_click(page, "#tab-timeline")
             settle()
             # #277: the journal is a view of the Timeline tab, Timeline | Journal as Labs has Chart | Heatmap, in the
