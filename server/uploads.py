@@ -675,17 +675,30 @@ def orphaned(db, now=None):
     return out
 
 
+def sweep_stale(db, now=None):
+    """Remove the uploads still receiving after a day (abandoned: the tab closed, the connection dropped), their files
+    as they were sent with them. At start-up (cleanup) and hourly while the app runs (backup_jobs.sweep_replaced,
+    #1239.6: an Apple Health export's sexual activity and cycle records were kept as sent until the next start).
+    Each row goes under the write lock first, so a file arriving for it then is refused, not kept. Returns how many."""
+    now = now or dbm.now()
+    n = 0
+    for r in db.execute("SELECT id, profile_id FROM uploads WHERE state='receiving' AND created < ?", (now - STALE,)).fetchall():
+        with dbm.transaction(db):
+            gone = db.execute("DELETE FROM uploads WHERE id=? AND state='receiving'", (r["id"],)).rowcount
+        if gone:
+            _rmtree(folder(r["profile_id"], r["id"]))
+            n += 1
+    return n
+
+
 def cleanup(db, now=None):
     """At start-up: remove uploads still receiving after a day (abandoned), uploads nothing holds (orphaned: an
     import's no job holds, one no job read a day on), any upload folder that no live upload owns (a discarded one,
     or one left by a crash), and in a live one's folder the sealed .tmp a stop left half written (#940: a file being
     received, or written again by rewrite, before it took its name). Returns how many uploads still receiving were
-    removed."""
+    removed. Only the first is safe while the app runs (sweep_stale, hourly too): the rest assumes nothing writes."""
     now = now or dbm.now()
-    stale = db.execute("SELECT id, profile_id FROM uploads WHERE state='receiving' AND created < ?", (now - STALE,)).fetchall()
-    for r in stale:
-        db.execute("DELETE FROM uploads WHERE id=?", (r["id"],))
-        _rmtree(folder(r["profile_id"], r["id"]))
+    stale = sweep_stale(db, now)
     for r in orphaned(db, now):
         db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (r,))
         db.execute("DELETE FROM upload_files WHERE upload_id=?", (r,))
@@ -704,4 +717,4 @@ def cleanup(db, now=None):
                 for n in os.listdir(d):   # (nothing writes at start-up: jobs and syncs start after)
                     if n.endswith(".tmp"):
                         _remove(os.path.join(d, n))
-    return len(stale)
+    return stale

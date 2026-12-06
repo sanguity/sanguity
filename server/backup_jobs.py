@@ -360,13 +360,30 @@ def recover(db):
     return failed
 
 
+def _sweep_uploads(db=None):
+    from . import uploads
+    own = db is None
+    try:
+        db = db or dbm.connect()
+        if (gone := uploads.sweep_stale(db)):
+            log.info("removed %d upload(s) left unfinished for over a day", gone)
+    except Exception:
+        log.exception("removing uploads left unfinished")
+    finally:
+        if own and db is not None:
+            db.close()
+
+
 def sweep_replaced(db=None, now=None, force=False):
     """What a restore replaced, past RESTORE_KEEP_DAYS: deleted and logged (#595). At most once in SWEEP_EVERY
-    unless force (at start-up). Returns the names deleted."""
+    unless force (at start-up). Returns the names deleted. Hourly, uploads never finished, a day on, go too
+    (uploads.sweep_stale, #1239.6; at start-up uploads.cleanup does it)."""
     now = time.time() if now is None else now
     if not force and now - _swept[0] < SWEEP_EVERY:
         return []
     _swept[0] = now
+    if not force:
+        _sweep_uploads(db)
     try:
         gone = backup.sweep_replaced(now)
     except OSError:
