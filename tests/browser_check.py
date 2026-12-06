@@ -21655,6 +21655,10 @@ def main():
                                        "(document.querySelectorAll('dialog.up-dlg[open] .import-job'))", timeout=30000)
                 settle(600)
                 n489, under489 = under_bar(page, "dialog.up-dlg .job:last-child")
+                # (#1432: a review with a note open can be taller than the dialog at 375 px: measured scrolled to its end,
+                # where the bar's place at the card's foot is what counts)
+                js("[document.querySelector('dialog.up-dlg'), ...document.querySelectorAll('dialog.up-dlg *')].filter(e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).forEach(e => { e.scrollTop = e.scrollHeight; })")
+                settle(200)
                 foot489 = js("""(c => { const s = getComputedStyle(c), b = c.getBoundingClientRect().bottom;
                     return [Math.round(b - parseFloat(s.paddingBottom) - parseFloat(s.borderBottomWidth) - c.querySelector('.imp-actions').getBoundingClientRect().bottom),
                       Math.round(document.querySelector('dialog.up-dlg').getBoundingClientRect().bottom - b)]; })(document.querySelector('dialog.up-dlg .job:last-child'))""")
