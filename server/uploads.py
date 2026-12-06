@@ -679,7 +679,9 @@ def sweep_stale(db, now=None):
     """Remove the uploads still receiving after a day (abandoned: the tab closed, the connection dropped), their files
     as they were sent with them. At start-up (cleanup) and hourly while the app runs (backup_jobs.sweep_replaced,
     #1239.6: an Apple Health export's sexual activity and cycle records were kept as sent until the next start).
-    Each row goes under the write lock first, so a file arriving for it then is refused, not kept. Returns how many."""
+    Each row goes under the write lock first, so a file arriving for it then is refused, not kept. A day is counted
+    from when the upload was started (created), not from its last file: one still being sent a day after it started is
+    cut off by the hourly sweep, and the person starts it again. Returns how many."""
     now = now or dbm.now()
     n = 0
     for r in db.execute("SELECT id, profile_id FROM uploads WHERE state='receiving' AND created < ?", (now - STALE,)).fetchall():
