@@ -5800,7 +5800,12 @@ def main():
             check("under the CSP: theme.js runs", strict.evaluate("document.documentElement.dataset.theme") == "dark")
             # login.js rewrites the note from /api/setup (the page's own text breaks the line, so only its version matches;
             # wait for that version, since the page's text already holds "a passkey, otherwise")
-            strict.wait_for_function("document.getElementById('stay').textContent.includes('30 days with two-factor')", timeout=5000)
+            # (polled with evaluate: wait_for_function's own polling evals a string, which this page's CSP refuses, so it
+            # failed whenever /api/setup answered after its first look)
+            for _ in range(50):
+                if strict.evaluate("document.getElementById('stay').textContent.includes('30 days with two-factor')"):
+                    break
+                time.sleep(0.1)
             stay = strict.evaluate("document.getElementById('stay').textContent")
             check("sign-in page says how long a sign-in lasts", "log out: up to 30 days with two-factor sign-in or a passkey, otherwise 12 hours." in stay, stay)
             strict.fill("#u", USER)
