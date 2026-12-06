@@ -16031,6 +16031,41 @@ def main():
             problems.append(f"check stopped: {stopped(e)}")
         try:
             start_part("records-3")   # #1029: records-3 again
+            # ---- #1365: at large text a medication's name on Today's doses wraps at spaces, never inside a word: on the
+            # Overview's card and Medications → Today, at 360 and 412 px, text 100%, 130%, 150% and 200%, light and dark,
+            # each name's widest word fits its box, and the row's buttons stay in the card, off the name
+            NAME1365 = r"""sel => { const c = document.querySelector(sel); if (!c) return ['no card'];
+                const rows = [...c.querySelectorAll('.dose-today')].filter(r => r.checkVisibility());
+                return rows.length ? rows.map(r => {
+                  const n = r.querySelector('.dose-med'), t = n.firstChild, b = n.getBoundingClientRect(), cb = c.getBoundingClientRect();
+                  // a word's width is its pieces' together (one piece a line: a word broken inside has several)
+                  const word = Math.max(...[...t.data.matchAll(/\S+/g)].map(m => { const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length); return [...g.getClientRects()].reduce((a, x) => a + x.width, 0); }));
+                  const others = [...r.children].filter(x => x !== n && x.checkVisibility()).map(x => x.getBoundingClientRect());
+                  const hit = others.some(x => x.left < b.right - 0.5 && x.right > b.left + 0.5 && x.top < b.bottom - 0.5 && x.bottom > b.top + 0.5);
+                  const out = others.some(x => x.left < cb.left - 0.5 || x.right > cb.right + 0.5);
+                  return word > b.width + 0.5 || hit || out ? `"${t.data.trim()}" ${Math.round(b.width)} px, word ${Math.round(word)} px${hit ? ', over its buttons' : ''}${out ? ', a control outside the card' : ''}` : ''; }).filter(Boolean) : [`${sel}: no dose rows shown`]; }"""
+            # (with nothing logged today on the page, put back after: a logged row already wraps under its name)
+            held1365 = js("() => { const d = DOSES.filter(x => doseDay(x) === zToday()); storePut('doses', {removed: d.map(x => x.id)}); return d; }")
+            bad1365, n1365 = [], 0
+            for card1365, tab1365 in (("#ovDoses", "overview"), ("#medToday", "medications")):
+                js("t => switchTab(t)", tab1365)
+                for w1365 in (360, 412):
+                    page.set_viewport_size({"width": w1365, "height": 860})
+                    for theme1365 in ("light", "dark"):
+                        js("t => { document.documentElement.dataset.theme = t; }", theme1365)
+                        for k1365 in (1, 1.3, 1.5, 2):
+                            js(ADOPT_CSS_JS, big_text_css(k1365))
+                            settle(250)
+                            n1365 += 1
+                            bad1365.extend(f"{card1365} at {w1365} px, {k1365:.0%} text, {theme1365}: {m}" for m in js(NAME1365, card1365))
+                            bad1365.extend(phone_fits(page, f"{card1365} at {w1365} px, {k1365:.0%} text, {theme1365}"))
+            js("() => { document.adoptedStyleSheets = []; delete document.documentElement.dataset.theme; }")
+            js("d => storePut('doses', {doses: d})", held1365)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            js("switchTab('overview')")
+            settle(200)
+            check("Today's doses at large text (#1365): on the Overview and Medications → Today, at 360 and 412 px, text 100%, 130%, 150% and 200%, "
+                  "light and dark, no name breaks inside a word and the buttons stay in the card, off the name", n1365 == 32 and not bad1365, bad1365[:6] or n1365)
             # ---- where each record came from (#100): a Source line in the drawer, linking to the import in the history
             visit = js("EV.find(e => e.k === 'visit' && !e.hidden).id")
             js("id => openEvent(byId.get(id))", visit)
