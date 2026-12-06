@@ -169,6 +169,16 @@ class Insurers(Written):
         self.assertEqual(len([w for w in out["warnings"] if "exist on the calendar" in w]), 1, out["warnings"])
         self.assertFalse([w for w in out["warnings"] if "no service date" in w], out["warnings"])
 
+    def test_an_amount_past_the_largest_number(self):   # final review of batch 2
+        """An amount written as a 400-digit whole number failed the whole import with a message of no help; it reads
+        as no amount, as Infinity written out does, and the claim's other amounts are kept."""
+        out = claims_bcbs.parse(self.write("claims.json", {"details": {
+            "a": {"claimId": "X1", "serviceFromDate": "2026-01-02", "billedChargeAmount": 10 ** 400, "memberPayableAmount": 12.5,
+                  "bcbsnePaidAmount": -10 ** 400}}}))
+        (row,) = out["data"]["costs"]
+        self.assertEqual((row["billed"], row["paid"], row["owe"]), (0.0, 0.0, 12.5))
+        self.assertEqual(_claims.money({"value": 10 ** 400}), 0.0)
+
     def test_unreadable(self):
         files = self.write("claims.json", '{"list": [{"claimKey": "k", "patientResponsibility": 1}')
         with self.assertRaisesRegex(ValueError, "isn't readable JSON"):
