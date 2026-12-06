@@ -58,10 +58,15 @@ KINDS = {
                             "records": "-v …:/srv/records", "watch": "-v …:/watch", "config": "-v …:/config",
                             "user": "-e PUID=… -e PGID=… (1000 by default)"}},
     "other": {"name": "Not named (started some other way)",
-              "settings": "the server's environment: .env with Docker Compose, the app's environment variables elsewhere",
+              "settings": "the server's environment (.env with Docker Compose, the app's environment variables elsewhere)",
               "logs": (None, "the server's own output (with Docker: docker compose logs app, or docker logs)"),
               "mounts": {}},
 }
+
+
+# (#1367) About's "Settings" row: where the install settings are changed; the container's own are KINDS' "settings"
+SETTINGS_WHERE = ("Changed here, on Settings → Install, each in its section, and kept with the data. The environment set them "
+                  "once, on the first start of 0.2.0; a later change there is ignored, with a warning in the log.")
 
 
 def deployment():
@@ -151,7 +156,7 @@ def about():
                           **({"at": server_settings.SECTIONS[server_settings.DEFS[name].section]} if name in server_settings.DEFS else {})})
         limits.append({"group": group, "limits": items})
     return {**version(), "schema": len(dbm.SCHEMA), "deployment": kind, "deployment_name": KINDS[kind]["name"],
-            "settings_at": KINDS[kind]["settings"], "releases": RELEASES,
+            "settings_at": KINDS[kind]["settings"], "settings_where": SETTINGS_WHERE, "releases": RELEASES,
             "folders": [_folder("data", config.DATA_DIR, "Data"), _folder("backups", config.BACKUP_DIR, "Backups"),
                         _folder("key", os.path.dirname(config.KEY_FILE), "Encryption key"),
                         _folder("records", config.RECORDS_DIR, "Record exports"), _folder("watch", watch, "Phone and watch data")],
