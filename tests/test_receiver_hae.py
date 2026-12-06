@@ -539,6 +539,70 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.post(b, **good), 200, "their reads are free again")
         self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
 
+    def test_an_unchecked_body_that_never_arrives_whole_counts_as_a_bad_try(self):
+        """(#1221.2's re-review) A signed upload cut off unread (too slow: 408; silent: closed) or ended by its caller
+        before its body is all here (closed, or reset) counts as a bad try for its address, as one read whole and
+        failing does (#222): a caller reconnecting at once is answered 429 unread after BAD_FREE of them, while a
+        phone at another address behind the same named proxy still gets in."""
+        from unittest import mock
+        stranger = {"X-Forwarded-For": "203.0.113.9"}
+
+        def head(c, n=1000000):
+            c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\n"
+                       f"Content-Length: {n}\r\nX-Signature: sha256={'0' * 64}\r\nX-Forwarded-For: 203.0.113.9\r\n\r\n").encode())
+
+        def answer(c):
+            try:
+                got = c.recv(64)
+            except (socket.timeout, TimeoutError):
+                raise
+            except OSError:
+                return "closed"
+            return int(got.split()[1]) if got else "closed"
+
+        def trickle():   # a byte every 0.3 s: cut off as too slow
+            with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10) as c:
+                head(c)
+                c.settimeout(0.3)
+                for _ in range(30):
+                    try:
+                        c.sendall(b"{")
+                        return answer(c)
+                    except (socket.timeout, TimeoutError):
+                        continue
+                    except OSError:
+                        return "closed"
+                return "still reading"
+
+        def silent():   # nothing after the head: cut off at the handler's timeout (408 here, as IDLE is that too)
+            with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10) as c:
+                head(c)
+                return answer(c)
+
+        def almost(reset=False):   # all but the last byte, then gone
+            with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10) as c:
+                head(c, 4096)
+                c.sendall(b"{" * 4095)
+                if reset:
+                    c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\x00\x00\x00\x00\x00\x00\x00")
+                return "sent"
+        with mock.patch.object(rx, "PROXIES", rx.trusted_proxies("127.0.0.1")), \
+                mock.patch.object(rx, "IDLE", 1), mock.patch.object(rx.H, "timeout", 1):
+            tries = [trickle, silent, almost, lambda: almost(True)]
+            said = [tries[i % 4]() for i in range(rx.BAD_FREE)]
+            self.assertEqual([said[i] for i in range(0, rx.BAD_FREE, 4)], [408] * len(range(0, rx.BAD_FREE, 4)), said)
+            self.assertTrue(all(said[i] in (408, "closed") for i in range(1, rx.BAD_FREE, 4)), said)
+            for _ in range(50):   # (the server notes the last ones as their connections end)
+                if rx.throttle.wait("ip:203.0.113.9"):
+                    break
+                threading.Event().wait(0.1)
+            b, good = self.signed()
+            self.assertEqual(self.post(b, **good, **stranger), 429, "the caller's next signed upload waits, unread")
+            self.assertEqual(self.head_only(**{"X-Signature": "sha256=" + "0" * 64, **stranger})[0], 429)
+            self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "198.51.100.7"}), 200,
+                             "a phone at another address isn't held up")
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
+
     def test_a_slow_sender_is_cut_off(self):
         self.assertEqual(getattr(rx.H, "timeout", None), 30, "a connection that sends nothing for 30 seconds is closed")
         from unittest import mock
