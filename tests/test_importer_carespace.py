@@ -328,6 +328,22 @@ class Edges(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "isn't a CareSpace export"):
             carespace.parse({})
 
+    def test_files_over_25_mb_are_refused_with_their_size(self):
+        """(#1218) the CCD is parsed whole in memory at about 22 times its size (a 60 MB one took 1.3 GB) and import
+        jobs have no memory ceiling: a CCD, or a results file, over 25 MB is refused, and the refusal says the size."""
+        for name, what in [("carespace_ccd_full.xml", "a health summary"), ("api/lab_results.json", "a portal export")]:
+            with self.subTest(file=name), tempfile.TemporaryDirectory() as d:
+                dst = copy("full", d)
+                p = os.path.join(dst, *name.split("/"))
+                with open(p, encoding="utf-8") as f:
+                    body = f.read()
+                body = (body.replace("</ClinicalDocument>", "<!--" + " " * (25 * 1024 ** 2) + "--></ClinicalDocument>")
+                        if name.endswith(".xml") else body + " " * (25 * 1024 ** 2))
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(body)
+                with self.assertRaisesRegex(ValueError, f"^{re.escape(name)} is larger than 25 MB, too large for {what}\\.$"):
+                    carespace.parse(reg.files_in(dst))
+
 
 def normalise(data, url=lambda u: u):
     """What build.py and the importer must agree on: events (without ids and keys) with their details, the lab

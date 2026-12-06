@@ -414,6 +414,26 @@ class Refuse(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DOCTYPE or ENTITY"):
             ccda.parse({"u16.xml": p})
 
+    def test_a_document_over_25_mb_is_refused_with_its_size(self):
+        """(#1218) a C-CDA is parsed whole in memory at about 22 times its size, and import jobs have no memory ceiling:
+        a 60 MB one (from a 371 KB zip) took 1.3 GB. One over 25 MB is refused, and the refusal says the size; one just
+        under it is read. Alongside a good document it is a warning."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            doc = f.read()
+        pad = 25 * 1024 ** 2 - len(doc.encode("utf-8")) - 10
+        for name, n in (("big.xml", pad + 1000), ("fits.xml", pad)):
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
+                f.write(doc.replace("</ClinicalDocument>", "<!--" + " " * n + "--></ClinicalDocument>"))
+        self.assertLess(os.path.getsize(os.path.join(tmp, "fits.xml")), 25 * 1024 ** 2)
+        self.assertGreater(os.path.getsize(os.path.join(tmp, "big.xml")), 25 * 1024 ** 2)
+        with self.assertRaisesRegex(ValueError, r"^big\.xml is larger than 25 MB, too large for a health summary\.$"):
+            ccda.parse({"big.xml": os.path.join(tmp, "big.xml")})
+        self.assertTrue(ccda.parse({"fits.xml": os.path.join(tmp, "fits.xml")})["data"]["events"])
+        r = ccda.parse({"big.xml": os.path.join(tmp, "big.xml"), "m.xml": os.path.join(FIX, "maple-grove-ccd.xml")})
+        self.assertIn("big.xml is larger than 25 MB, too large for a health summary.", r["warnings"])
+
     def test_more_tags_than_a_health_summary(self):
         """(#1186) a tree takes about 25 times its XML when the XML is all tags: 40 MB of "<a/>" was 1 GB."""
         head = b'<ClinicalDocument xmlns="urn:hl7-org:v3">'
