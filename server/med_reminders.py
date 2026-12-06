@@ -343,8 +343,12 @@ def recurrence(r, at, last_day, zone, first=None):
     is before its first day). at: "HH:MM"; last_day: date or None; zone: ZoneInfo, or None for floating times; first:
     a date it starts on instead of its from, when later (a time the medication was taken again, #1161)."""
     days = r.get("days") or list(DAYS)
-    # (#1217) a line kept from a year like 0001, before such dates were refused: from the first day one may be typed
-    d0 = first_day(max(date.fromisoformat(r["from"]), first or date.min, calendar.FIRST_DAY), days)
+    # (#1217) a line kept from a year like 0001, before such dates were refused: from the first day one may be typed;
+    # one starting after the calendar's last day (restored from 9999-12-31) never happens in it
+    begin = max(date.fromisoformat(r["from"]), first or date.min, calendar.FIRST_DAY)
+    if begin > calendar.LAST_DAY:
+        return None
+    d0 = first_day(begin, days)
     if last_day and last_day < d0:
         return None
     h, m = (int(x) for x in at.split(":"))
@@ -376,6 +380,8 @@ def feed_events(db, pid, full, today):
     for r in listing(db, pid):
         m = meds.get(r["med"])
         if not r["on"] or r["paused"] or not m or not r.get("from") or r["asneeded"] or not r["times"]:
+            continue
+        if date.fromisoformat(r["from"]) > calendar.LAST_DAY:   # restored from late 9999: never in the calendar
             continue
         last, _ = ends(r, m)
         last_day = date.fromisoformat(last) if last else None
