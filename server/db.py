@@ -1467,15 +1467,23 @@ def init():
     """Create the data folder and database, and run any schema steps not yet applied."""
     os.makedirs(os.path.join(config.DATA_DIR, "profiles"), exist_ok=True)
     db = connect()
+    _refuse_newer(db)   # before journal_mode: that writes the file's header
     db.execute("PRAGMA journal_mode=WAL")
     upgrade(db)
     db.close()
+
+
+def _refuse_newer(db):
+    """(#1215) Stop, writing nothing, on a database a newer Sanguity has migrated: this one doesn't know its tables."""
+    if db.execute("PRAGMA user_version").fetchone()[0] > len(SCHEMA):
+        raise RuntimeError("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
 
 
 def upgrade(db):
     """Run the schema steps db hasn't had. With foreign keys off, as SQLite says to make a table again that others
     point at (version 37): dropping the old one would otherwise take their rows with it. Each step is checked before
     it commits: it may leave no row pointing at nothing that wasn't so before."""
+    _refuse_newer(db)
     have = db.execute("PRAGMA user_version").fetchone()[0]
     if have >= len(SCHEMA):
         return
