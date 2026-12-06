@@ -204,6 +204,27 @@ class AboutSettingsWhere(unittest.TestCase):
             self.assertEqual(a["settings_at"], general.KINDS[kind]["settings"], kind)
         self.assertFalse(general.KINDS["other"]["settings"].startswith("the server's environment:"))
 
+    def test_h_about_row_for_what_the_deployment_sets_is_true_per_kind(self):
+        """#1367 review: the row for what only the deployment sets names, per kind, where ports, folders and the user are
+        set (not "the container" for a bare server), with one colon at most and no doubled one."""
+        from server import general
+        must = {"compose": [".env", "compose.yaml"], "release": [".env", "compose.release.yaml"],
+                "truenas": ["Storage", "User ID", "Additional Environment Variables"], "unraid": ["Edit page", "Unraid"],
+                "casaos": ["Volumes", "Environment variables"], "allinone": ["docker run", "-v"], "other": ["environment"]}
+        self.assertEqual(set(must), set(general.KINDS))
+        for kind, words in must.items():
+            with mock.patch.dict(os.environ, {"SANGUITY_DEPLOYMENT": kind}):
+                a = general.about()
+            t = a["settings_deployed"]
+            self.assertLessEqual(t.count(":"), 1, t)
+            for w in words:
+                self.assertIn(w, t, kind)
+            for w in ("ports", "folders", "user"):
+                self.assertIn(w, t.lower(), kind)
+        self.assertNotIn("container", general.KINDS["other"]["deployed"].lower())
+        for sec in ("General", "Accounts and sign-in", "Backups", "Connected sources"):
+            self.assertIn(sec, general.SETTINGS_WHERE)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
