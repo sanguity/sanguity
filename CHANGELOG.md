@@ -273,13 +273,13 @@ From an install with your own compose file or template (before #227):
 From an install whose profiles with a phone were deleted (before #588):
 - The receiver deletes the phone data they left a week after it first starts with the updated app (#593), and its
   `before-restore-<time>/` folders 30 days after each restore. To keep one longer, copy it out of `WATCH_DIR` first,
-  or raise Phone receiver's Unclaimed data, kept, or Backups' What a restore replaced, kept (Settings → Install →
-  General → Needs a restart).
+  or raise Unclaimed data, kept (Settings → Install → General → Phone receiver) or What a restore replaced, kept
+  (Settings → Install → Backups).
 
 From an install that was ever restored from a backup (before #595):
 - On its first start after updating, the app deletes each `DATA_DIR/before-restore-<time>/` folder made more than 30
   days ago. To keep one, copy it out of `DATA_DIR` before updating, or raise What a restore replaced, kept (Settings →
-  Install → General → Needs a restart) after.
+  Install → Backups) after.
 
 From an install whose `.env` sets the server's settings (copied from `.env.example` before #999):
 - Nothing to do: on the first start, each of the server's settings `.env` still sets is taken into the app once
@@ -4740,13 +4740,13 @@ From an install with your own compose file or template (before #227):
 From an install whose profiles with a phone were deleted (before #588):
 - The receiver deletes the phone data they left a week after it first starts with the updated app (#593), and its
   `before-restore-<time>/` folders 30 days after each restore. To keep one longer, copy it out of `WATCH_DIR` first,
-  or raise Phone receiver's Unclaimed data, kept, or Backups' What a restore replaced, kept (Settings → Install →
-  General → Needs a restart).
+  or raise Unclaimed data, kept (Settings → Install → General → Phone receiver) or What a restore replaced, kept
+  (Settings → Install → Backups).
 
 From an install that was ever restored from a backup (before #595):
 - On its first start after updating, the app deletes each `DATA_DIR/before-restore-<time>/` folder made more than 30
   days ago. To keep one, copy it out of `DATA_DIR` before updating, or raise What a restore replaced, kept (Settings →
-  Install → General → Needs a restart) after.
+  Install → Backups) after.
 
 From an install whose `.env` sets the server's settings (copied from `.env.example` before #999):
 - Nothing to do: on the first start, each of the server's settings `.env` still sets is taken into the app once
