@@ -360,6 +360,27 @@ class PlanYears(unittest.TestCase):
         self.assertEqual(costplan.end_of(date(9999, 6, 1)), date(9999, 12, 31))
         self.send("DELETE", f"plans/{eid}")
 
+    def test_9b_an_export_with_such_a_date_still_restores(self):   # review of batch 2 task 3
+        """A plan year or bill typed before dates were held to 1900 to 2200 (a plan year from 9999-06-01, a bill's
+        service mistyped 0202-03-01, due 9999-12-31) is in the person's own export: loading it is not refused whole, as
+        every reader of such a date is guarded; the records load, and typing one in is still refused."""
+        db = dbm.connect()
+        try:
+            data = {"events": [], "costPlans": [{"start": "9999-06-01", "deductible": 0, "oop": 0, "by": "robin", "at": 1764000000}],
+                    "costBills": [{"service": "0202-03-01", "provider": CLINIC, "amount": 10, "due": "9999-12-31", "by": "robin", "at": 1764000001}]}
+            with dbm.transaction(db):
+                n = export.restore(db, self.pid, data, lambda f: None, [])
+            self.assertEqual((n["costPlans"], n["costBills"]), (1, 1))
+        finally:
+            db.close()
+        d = whole(self.robin, self.pid)
+        plan = next(p for p in d["oop"]["plans"] if p["start"] == "9999-06-01")
+        self.assertEqual(plan["end"], "9999-12-31")
+        bill = next(b for b in d["oop"]["bills"] if b["service"] == "0202-03-01")
+        self.assertIn("from 1900 to 2200", self.send("POST", "plans", {"start": "9999-06-01", "deductible": 0, "oop": 0}, 400)["detail"])
+        self.send("DELETE", f"plans/{plan['id']}")
+        self.send("DELETE", f"bills/{bill['id']}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

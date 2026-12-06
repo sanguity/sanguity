@@ -783,6 +783,11 @@ MEDS = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional meds",
         "labs": [], "costs": []}
 
 
+def med_reminders_check(db, pid):
+    """A schedule line of the fictional medication, as kept (med_reminders.check)."""
+    from server import med_reminders
+    return med_reminders.check(db, pid, "fictionamide", ["08:00"], DOW_L, D(0), None, "America/Chicago")
+
 class Reminders(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1184,6 +1189,33 @@ class Reminders(unittest.TestCase):
         self.assertEqual(ev["DTSTART"][1][:4], "1900")
         self.assertNotIn("UNTIL", ev["RRULE"][1])
 
+    def test_an_export_with_such_a_date_still_restores(self):   # review of batch 2 task 3
+        """A schedule line, follow-up or records request typed before dates were held to 1900 to 2200 ("until
+        9999-12-31" meant as no end, a year mistyped 0202) is in the person's own export: loading it is not refused
+        whole, as every reader of such a date is guarded; the records and the feed still load."""
+        from server import export
+        db = dbm.connect()
+        try:
+            line = med_reminders_check(db, self.pid)
+            data = {"events": [],
+                    "reminders": [{**line, "from": "0202-01-01", "until": "9999-12-31", "on": True, "by": "lee", "at": 1764000000}],
+                    "followups": [{"text": "Far off (fictional)", "done": False, "due": "9999-12-31", "by": "lee", "at": 1764000001}],
+                    "requests": [{"to": "Far off (fictional)", "rule": "hipaa", "sent": "9999-12-15", "status": "waiting", "how": "",
+                                  "format": "any", "extended": False, "name": "", "kinds": "", "note": "", "by": "lee", "at": 1764000002}]}
+            with dbm.transaction(db):
+                n = export.restore(db, self.pid, data, lambda f: None, [])
+            self.assertEqual((n["reminders"], n["followups"], n["requests"]), (1, 1, 1))
+        finally:
+            db.close()
+        r = self.c["lee"].get(f"/api/profiles/{self.pid}/data")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        self.assertEqual(len(self.reminders(self.feed()[1])), 1)
+        self.assertIn("from 1900 to 2200", self.set(status=400, until="9999-12-31")["detail"], "typed in: still refused")
+        db = dbm.connect()
+        db.execute("DELETE FROM followups WHERE profile_id=?", (self.pid,))
+        db.execute("DELETE FROM records_requests WHERE profile_id=?", (self.pid,))
+        db.close()
+
 class MonthArithmetic(unittest.TestCase):
     """(#1138, #1133) "in N months" is calendar months: the same day, or the month's last day where it has fewer"""
     def test_calendar_months_clamped_to_the_month_end(self):
@@ -1427,6 +1459,22 @@ class FollowUps(unittest.TestCase):
         self.assertEqual(sorted(f["due"] for f in r.json()["followups"]), [D(10), "9999-12-31"])
         self.assertEqual([e["DTSTART"][1] for e in self.feed()[1]], [(TODAY + timedelta(days=10)).strftime("%Y%m%d")],
                          "the one on the calendar's last day has no next day to end on, so it is left out of the feed")
+
+    def test_one_kept_with_such_a_date_can_still_be_marked_done(self):   # review of batch 2 task 3
+        """A follow-up due 9999-12-31, kept before such dates were refused, can be marked done (its date unchanged);
+        a new date outside 1900 to 2200 is still refused."""
+        from server import followups
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                fid = followups.add(db, self.pid, {"id": Calendar.uid["lee"], "username": "lee"},
+                                    {"text": "Far off", "done": False, "due": "9999-12-31"})
+        finally:
+            db.close()
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{fid}", json={"text": "Far off", "due": "9999-12-31", "done": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{fid}", json={"text": "Far off", "due": "9999-12-30"}, headers=H)
+        self.assertEqual(r.status_code, 400, r.text)
 
 class RecordsRequests(unittest.TestCase):
     """Records requests (#1133): the response date under each rule (HIPAA 30 days and 30 more; GDPR one calendar month
