@@ -150,8 +150,8 @@ def name_map(most=500):
 # regular expression is held to a small, safe subset that means the same in Python and JavaScript, and that can't
 # backtrack catastrophically: short; few quantifiers, and at most two that repeat more than once (*, +, {2,}...),
 # since even side by side, as in a*a*a*b, each one more multiplies the work on a title that doesn't match; no
-# quantifier around something that is itself repeated or has alternatives (the "(a+)+" shape); no backreferences,
-# lookarounds or inline flags. And only a title's first TITLE_MAX characters are matched, which bounds what's left.
+# quantifier that repeats more than once around something that is itself repeated, optional or has alternatives (the
+# "(a+)+" shape, and #1221.11's "(a?){26}"); no backreferences, lookarounds or inline flags. And only a title's first TITLE_MAX characters are matched, which bounds what's left.
 
 PATTERN_MAX, REGEX_MAX, REGEX_REPEATS, REGEX_WIDE, REGEX_BOUND, TITLE_MAX = 200, 100, 8, 2, 100, 200
 _REGEX_SIGNS = re.compile(r"[\\^$.|?*+()\[\]{}]")
@@ -174,9 +174,9 @@ def safe_regex(pattern):
     REPEAT = {C.MAX_REPEAT, C.MIN_REPEAT}
     BANNED = {C.GROUPREF, C.GROUPREF_EXISTS, C.ASSERT, C.ASSERT_NOT, C.ATOMIC_GROUP, C.POSSESSIVE_REPEAT}
 
-    def complex_(items):   # does this part repeat, or have alternatives, inside?
+    def complex_(items):   # does this part repeat at all (#1221.11: an optional ? or {0,1} too), or have alternatives, inside?
         for op, av in items:
-            if op in REPEAT and av[1] > 1 or op == C.BRANCH:
+            if op in REPEAT or op == C.BRANCH:
                 return True
             if op == C.SUBPATTERN and complex_(av[3]):
                 return True
@@ -202,8 +202,8 @@ def safe_regex(pattern):
                     raise SettingError(f"A regular expression can have at most {REGEX_WIDE} repeats that match more "
                                        "than once (*, + or {…}): more can make matching very slow.")
                 if hi > 1 and complex_(body):
-                    raise SettingError("A repeat around something that itself repeats or has alternatives, like (a+)+ "
-                                       "or (a|b)*, can make matching very slow, so it isn't allowed.")
+                    raise SettingError("A repeat around something that itself repeats, is optional or has alternatives, "
+                                       "like (a+)+, (a?){20} or (a|b)*, can make matching very slow, so it isn't allowed.")
                 walk(body)
             elif op == C.SUBPATTERN:
                 if av[1] or av[2]:
