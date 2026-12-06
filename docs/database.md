@@ -484,7 +484,7 @@ imports, so the choice still applies (#1337). At the upgrade to version 41 a rev
 import's profile's (keyed with it at the next start), an admin's stayed for every profile, and one whose import was
 gone was left for every profile but to check, unless #546's rule would make it.
 
-A profile's re-filing of results under another test (Settings → This person → Labs and ranges, and Labs' Same test
+A profile's re-filing of results under another test (Profile → Labs and ranges → Lab name matches, and Labs' Same test
 as…, #1097) is a row of **labmap_changes** (schema version 48): the matches as they were and as it left them, and which
 of the profile's series it moved. It is applied as the records are put together and never written into them, so its
 Undo (deleting the row) is exact; it goes with its profile.

@@ -348,9 +348,12 @@ To move a checkout install onto the published image, keeping its data, key and s
    `mkdir -p config && for f in sources.json settings.json corrections.json; do [ -f "$f" ] && mv "$f" config/; done`.
    `auth/`, `data/`, `backups/`, `watch-data/` and `records/` stay where they are (or wherever `.env` points).
 4. Download the release's compose file into the same folder and start it:
-   `curl -fsSL -O https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml`, then
-   `docker compose -f compose.release.yaml up -d`. `.env` is read as before. The project name is the same, so the
-   new containers replace the old ones.
+   `curl -fsSL -O https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml`, then make it
+   the folder's compose file, so every plain `docker compose` command after this (restore, updating, the steps
+   below) uses the release and not the checkout's build:
+   `mv compose.yaml compose.checkout.yaml && mv compose.release.yaml compose.yaml`, and
+   `docker compose up -d`. The old file is kept as `compose.checkout.yaml`. `.env` is read as before. The project
+   name is the same, so the new containers replace the old ones.
 
 Documents kept in an older install's `www/files*/` (sources.json `"files"`) are only served by a checkout install;
 stay on `compose.yaml` until they're imported.
