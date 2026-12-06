@@ -3,12 +3,19 @@ changelog check (and the templates job for the docs deploy/check.py reads, #1195
 the templates job, tests alone only the tests, and anything else, or any change to CI itself, everything that can be
 affected. And a release's notes (.github/scripts/changelog.py, #1179): the overview and Upgrade notes, within GitHub's
 125,000 characters, ready before the version's heading is cut."""
-import contextlib, io, os, sys, tempfile, unittest
+import contextlib, io, os, re, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
 import changes
 import changelog
+
+try:
+    import yaml
+except ImportError:   # CI installs it with the dev requirements (requirements-dev.in): there, a missing PyYAML fails
+    if os.environ.get("CI"):
+        raise
+    yaml = None
 
 ALL = {"app": True, "image": True, "templates": True}
 
@@ -172,36 +179,44 @@ class Stage(unittest.TestCase):
                 self.assertNotIn('"beta"', f.read(), js)
 
 
+def workflow():
+    """.github/workflows/check.yml as YAML (PyYAML, as tests/test_deploy_check.py reads the templates): the jobs and
+    their steps, not its text, so an edit that keeps the words and changes the structure doesn't pass. (YAML 1.1 reads a
+    bare `on` as True.)"""
+    with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+        wf = yaml.safe_load(f)
+    wf["on"] = wf.pop(True, wf.get("on"))
+    return wf
+
+
+@unittest.skipUnless(yaml, "needs PyYAML")
 class TestShards(unittest.TestCase):
     """The tests job in shards run at once (check.yml's matrix.shard): every shard a step names is in the matrix and runs
     at least one test file, and every test step names one, so a step can't be left in a shard that never runs."""
 
+    # a shard, or a shard on a full run only (the performance budgets), and nothing else
+    SHARD_IF = re.compile(r"matrix\.shard == (\d+)(?: && needs\.changes\.outputs\.full == 'true')?")
+
     def test_every_step_in_a_shard_that_runs(self):
-        import re
-        with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
-            text = f.read()
-        job = text[text.index("\n  tests:\n"):text.index("\n  # tests/browser_check.py")]
-        matrix = re.search(r"\n        shard: \[([\d, ]+)\]", job)
-        self.assertTrue(matrix, "the tests job has a shard matrix")
-        shards = {int(x) for x in matrix.group(1).split(",")}
-        steps = re.split(r"\n      - ", job)[1:]
-        # a shard, or a shard on a full run only (the performance budgets), and nothing else
-        shard_if = r"        if: matrix\.shard == (\d+)(?: && needs\.changes\.outputs\.full == 'true')?(?:   # [^\n]*)?"
-        find = lambda st: next((m for ln in st.split("\n") for m in [re.fullmatch(shard_if, ln)] if m), None)
-        named = [int(m.group(1)) for st in steps for m in [find(st)] if m]
+        job = workflow()["jobs"]["tests"]
+        shards = set(job["strategy"]["matrix"]["shard"])
+        self.assertTrue(shards and all(isinstance(n, int) for n in shards), "the tests job has a shard matrix")
+        steps = job["steps"]
+        marks = [(st, self.SHARD_IF.fullmatch(str(st["if"]))) if "if" in st else (st, None) for st in steps]
+        named = [int(m.group(1)) for st, m in marks if m]
         self.assertGreater(len(named), 60, "the steps were read")
         self.assertLessEqual(set(named), shards, "a step names a shard the matrix hasn't: it would never run")
-        odd = [ln.strip() for ln in job.split("\n") if "matrix.shard" in ln and not re.fullmatch(shard_if, ln)
-               and not ln.strip().startswith("#")]
+        odd = [str(st["if"]) for st, m in marks if "matrix.shard" in str(st.get("if", "")) and not m]
         self.assertEqual(odd, [], "a shard written any other way than `if: matrix.shard == N` (&& a full run) isn't read here")
+        elsewhere = [st.get("name", st.get("run", ""))[:60] for st in steps
+                     if any("matrix.shard" in str(v) for k, v in st.items() if k != "if")]
+        self.assertEqual(elsewhere, [], "matrix.shard read in a step other than its `if:` isn't read here")
         tests_in = {n: 0 for n in shards}
-        for st in steps:
-            m = find(st)
-            if re.search(r"\bpython3?\b[^\n]*(tests/\w+\.py|-m unittest)", st):   # any way of running a test file
-                self.assertTrue(m, "a test step marked with its shard (else it runs in every one): " + st.split("\n")[0])
+        for st, m in marks:
+            if re.search(r"\bpython3?\b[^\n]*(tests/\w+\.py|-m unittest)", str(st.get("run", ""))):   # any way of running a test file
+                self.assertTrue(m, "a test step marked with its shard (else it runs in every one): " + str(st.get("name", st["run"]))[:80])
                 tests_in[int(m.group(1))] += 1
         self.assertTrue(all(tests_in.values()), tests_in)
-
 
 
 class BrowserParts(unittest.TestCase):
@@ -231,16 +246,16 @@ class BrowserParts(unittest.TestCase):
             self.assertIn("pages-6", out["parts"])
             self.assertIn("smoke", out["parts"], "a change that breaks smoke shows on its own pull request")
 
+    @unittest.skipUnless(yaml, "needs PyYAML")
     def test_check_yml_reads_the_parts_and_marks_full_runs(self):
-        with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
-            text = f.read()
-        code = "\n".join(ln.split(" #")[0] for ln in text.split("\n") if not ln.strip().startswith("#"))   # (comments aside)
-        self.assertIn("part: ${{ fromJSON(needs.changes.outputs.parts) }}", code)
-        self.assertIn("types: [opened, synchronize, reopened, labeled]", code)
+        wf = workflow()
+        jobs = wf["jobs"]
+        self.assertEqual(jobs["browser"]["strategy"]["matrix"]["part"], "${{ fromJSON(needs.changes.outputs.parts) }}")
+        self.assertEqual(wf["on"]["pull_request"]["types"], ["opened", "synchronize", "reopened", "labeled"])
         # the changes step makes a run full on each of these, and passes --full to changes.py
-        import re
-        step = code[code.index("      - id: c"):code.index("\n  changelog:")]
-        when = re.sub(r"\s*\\\n\s*", " ", step[step.index("          if [ "):step.index("; then")]).strip()
+        step = next(st for st in jobs["changes"]["steps"] if st.get("id") == "c")["run"]
+        flat = re.sub(r"\s*\\\n\s*", " ", step)   # (the shell's line continuations joined)
+        when = flat[flat.index("if [ "):flat.index("; then")].strip()
         tests = sorted(t.strip() for t in when[len("if "):].split("||"))   # any one of them: joined by || alone
         self.assertEqual(tests, sorted([
             '[ "${{ github.event_name }}" = "schedule" ]', '[ "${{ github.event_name }}" = "workflow_dispatch" ]',
@@ -250,21 +265,31 @@ class BrowserParts(unittest.TestCase):
         self.assertEqual(step.count("changes.py --all $full"), 1)
         # ...and those four, nothing else, make it full; the job passes it on; only the performance budgets read it, on
         # exactly this line (one reader by design: a second one is a change to look at, so it fails here)
-        self.assertEqual(step[step.index("; then") + len("; then"):step.index("\n          fi")].strip(), "full=--full")
+        self.assertEqual(step[step.index("; then") + len("; then"):step.index("\nfi")].strip(), "full=--full")
         self.assertEqual(step.count("full="), 2, "full is set empty, then to --full on a full run, nowhere else")
-        self.assertIn('\n          full=""\n', step, "a run is the usual one unless a trigger makes it full")
-        on = code[:code.index("\npermissions:")]
-        for trigger in ("\n  schedule:\n", "\n  workflow_dispatch:", "\n  workflow_call:"):   # (the nightly, on demand, a release)
-            self.assertIn(trigger, on)
+        self.assertIn('\nfull=""\n', "\n" + step, "a run is the usual one unless a trigger makes it full")
+        for trigger in ("schedule", "workflow_dispatch", "workflow_call"):   # (the nightly, on demand, a release)
+            self.assertIn(trigger, wf["on"])
         for job in ("tests", "browser"):   # (they read what changes says)
-            self.assertIn(f"\n  {job}:\n    needs: changes\n", code)
-        self.assertIn("\n      full: ${{ steps.c.outputs.full }}\n", code)
-        readers = [ln.strip() for ln in code.split("\n") if "outputs.full" in ln or "outputs['full']" in ln]
-        self.assertEqual(readers, ["full: ${{ steps.c.outputs.full }}", "if: matrix.shard == 1 && needs.changes.outputs.full == 'true'"])
-        perf = code[code.index("Performance budgets"):].split("\n")[1].strip()
-        self.assertEqual(perf, "if: matrix.shard == 1 && needs.changes.outputs.full == 'true'")
-        browser_job = code[code.index("\n  browser:\n"):code.index("\n  check:\n")]
-        self.assertIn("\n    if: needs.changes.outputs.app == 'true'\n", browser_job)
+            self.assertEqual(jobs[job]["needs"], "changes", job)
+        self.assertEqual(jobs["changes"]["outputs"]["full"], "${{ steps.c.outputs.full }}")
+        readers = []   # every `outputs.full` / `outputs['full']` in the workflow, wherever it's read
+        def walk(x, where):
+            if isinstance(x, dict):
+                for k, v in x.items():
+                    walk(v, where + [str(k)])
+            elif isinstance(x, list):
+                for i, v in enumerate(x):
+                    walk(v, where + [str(i)])
+            elif isinstance(x, str) and ("outputs.full" in x or "outputs['full']" in x):
+                readers.append((where[:2] + where[-1:], x))
+        walk(jobs, [])
+        self.assertEqual(sorted(readers), sorted([
+            (["changes", "outputs", "full"], "${{ steps.c.outputs.full }}"),
+            (["tests", "steps", "if"], "matrix.shard == 1 && needs.changes.outputs.full == 'true'")]), readers)
+        perf = next(st for st in jobs["tests"]["steps"] if "Performance budgets" in st.get("name", ""))
+        self.assertEqual(perf["if"], "matrix.shard == 1 && needs.changes.outputs.full == 'true'")
+        self.assertEqual(jobs["browser"]["if"], "needs.changes.outputs.app == 'true'")
 
 
 if __name__ == "__main__":

@@ -6,3 +6,6 @@ playwright
 # axe-core (Deque, MPL-2.0) bundled as axe.min.js, for the accessibility checks in tests/browser_check.py (#202). Only
 # its script is used, injected into pages under test; the app itself never loads it.
 axe-playwright-python==0.1.9
+
+# PyYAML reads .github/workflows/check.yml in tests/test_ci_changes.py (#12 of batch 7: parsed, not matched with regexes)
+pyyaml
