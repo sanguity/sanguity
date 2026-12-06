@@ -16059,13 +16059,14 @@ def main():
             # pointer, and once it's let go and drawn again for custom dates it's where it was on the screen (the period
             # bar turning custom takes a line more at 900 px with 150% text, and on a phone at 200% the pill two lines
             # and Reset one: the window scrolls by it, as the browser's scroll anchoring does, at the page's top too).
-            # At 900×1400 with 150% text from the page's top, at 412×860 and 360×800 with 200% text with the event track
-            # at the window's top, and at 1400×900 as usual
+            # At 900×1500 with 150% text from the page's top, at 412×860 and 360×800 with 200% text with the event track
+            # at the window's top, and at 1400×900 as usual (1500 tall since #1364: Labs' headline grows with the text now, and
+            # at 1400 the first plot was 6 px under the pinned time axis, 7 px over it before)
             ABOVE895 = r"""() => { const s = document.querySelector('#charts .chart svg.ck'), h = e => e ? Math.round(e.getBoundingClientRect().height) : 0;
               return [s.getBoundingClientRect().top, h(document.querySelector('.filters')), h(document.querySelector('#view-labs .labs-head')), h(document.getElementById('evTrack'))]; }"""
             BIG895 = {k: big_text_css(k) for k in (1, 1.5, 2)}
             sel895, bad895, n895 = js("[...state.sel]"), [], 0
-            for w895, h895, k895, at895 in ((900, 1400, 1.5, "top"), (412, 860, 2, "track"), (360, 800, 2, "track"), (1400, 900, 1, "top")):
+            for w895, h895, k895, at895 in ((900, 1500, 1.5, "top"), (412, 860, 2, "track"), (360, 800, 2, "track"), (1400, 900, 1, "top")):
                 page.set_viewport_size({"width": w895, "height": h895})
                 js(ADOPT_CSS_JS, BIG895[k895])
                 js("() => { state.tables.clear(); state.marks = true; state.sel = new Set(['Hemoglobin', 'WBC']); applyPreset('2y'); switchTab('labs', 'chart'); renderLabs(); scrollTo(0, 0); }")
@@ -16110,7 +16111,7 @@ def main():
             js("s => { document.adoptedStyleSheets = []; state.sel = new Set(s); applyPreset('all'); switchTab('labs', 'chart'); scrollTo(0, 0); }", sel895)
             page.set_viewport_size({"width": 1400, "height": 900})
             settle(300)
-            check("#895: a drag moves nothing above the plot: Labs' first chart dragged, at 900×1400 with 150% text, at 412 and 360 px with 200% text and at "
+            check("#895: a drag moves nothing above the plot: Labs' first chart dragged, at 900×1500 with 150% text, at 412 and 360 px with 200% text and at "
                   "1400 px, the period bar, Labs' head and the event track keep their heights through it and the plot stays under the pointer, and once "
                   "it's let go and drawn for custom dates the plot is where it was on the screen", not bad895 and n895 == 40, bad895)
             # ---- #985: and a scroll the person makes around a gesture is theirs: #895 made up for how far the plot moved on
