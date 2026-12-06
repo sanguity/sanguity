@@ -623,15 +623,18 @@ const amountIn = v => {
   const t = String(v).replace(/[$,\s]/g, ""), n = t === "" ? null : numberRead(t);
   return t === "" ? null : n && !/[-+e]/i.test(t) ? n.x : NaN;
 };
-async function costSend(path, method, body, msg, then) {   // a plan year's or a bill's change; its reply's oop put in place
+/* a plan year's or a bill's change; its reply's oop put in place. -> true saved, false refused (the server's answer, so
+   nothing was kept), null unknown (the server not reached) */
+async function costSend(path, method, body, msg, then) {
   sayIn(msg, "Saving…");
   try {
     const r = await api(`profiles/${PROFILE.id}/costs/${path}`, {method, body: body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save (${r.status}).`, true); return; }
+    if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save (${r.status}).`, true); return false; }
     then();
     if (j.records) storeRecords(j.records); else storePut("oop", j);   // a bill's file is a document new to the page (#1128)
-  } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); }
+    return true;
+  } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); return null; }
 }
 /* a limit's row (#1305): its name, what's met of it, a strip (chartkit.js ckMeter, in Key labs' place for a lab's), and
    what's left in words; a limit reached said so, in words, not in red. A note (whose claims, or the claims that don't
@@ -805,15 +808,22 @@ function billForm(b) {   // a bill typed: new (b null) or changed
     const body = {service: $("#bill-service").value, provider: $("#bill-provider").value.trim(), amount: amountIn($("#bill-amount").value),
       due: $("#bill-due").value || null, claim: +claim.value, drop_file: !!$("#bill-drop")?.checked};
     if (Number.isNaN(body.amount)) { sayIn(msg, "Type the amount billed as an amount, such as 1240.", true); $("#bill-amount").focus(); return; }
+    // (#1228) what the server needs, before the file is sent: it was saved as a document first, then again on each Save
+    const missing = [["service", "Type the date of service."], ["provider", "Type who the bill is from."], ["amount", "Type the amount billed."]]
+      .find(([k]) => body[k] == null || body[k] === "");
+    if (missing) { sayIn(msg, missing[1], true); $("#bill-" + missing[0]).focus(); return; }
     const file = $("#bill-file").files[0];
     if (file) {
-      if (!body.service || !body.provider) { sayIn(msg, "Type the date of service and the provider first.", true); return; }
       sayIn(msg, "Saving the bill's file…");
       try { body.file_import = await billFile(file, body.service, body.provider); }
       catch (e) { sayIn(msg, "The bill's file wasn't saved: " + e.message, true); return; }
     }
-    costSend(b ? `bills/${b.id}` : "bills", b ? "PUT" : "POST", body, msg, () => { billState.edit = null;
+    const saved = await costSend(b ? `bills/${b.id}` : "bills", b ? "PUT" : "POST", body, msg, () => { billState.edit = null;
       requestAnimationFrame(() => { ($(b ? `#bill-${b.id} .bill-change` : "#billAdd") || $("#billCard h3")).focus(); announce("Bill saved."); }); });
+    // the bill refused: its file's import taken back, so the next Save doesn't add a second copy (#1228); its
+    // refusal stays said. Not when the server wasn't reached: the bill may have been saved with it
+    if (saved === false && body.file_import != null)
+      api(`profiles/${PROFILE.id}/imports/${body.file_import}/undo`, {method: "POST"}).catch(() => {});
   }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
   return el("div", {class: "oop-edit", id: "billEdit"}, el("h4", {class: "sub", text: b ? "Change the bill" : "Add a bill"}), form, msg);
 }
