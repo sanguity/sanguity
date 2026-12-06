@@ -195,7 +195,7 @@ PX_SPACE = re.compile(r"(?<![\w.#-])-?(?:\d*\.)?\d+px\b")
 NUMBER = re.compile(r"(?<![\w.#/$-])-?(?:\d*\.)?\d+(?![\w.%/(-])")
 TIME = re.compile(r"(?<![\w.#-])(?:\d*\.)?\d+m?s\b")
 # (#1364) a px font size a script writes: in a declaration (font-size:12px, the font shorthand) or a style object's key
-SCRIPT_PX_FONT = re.compile(r"font(?:-size)?\s*:\s*[^;\"'`}]*?\d(?:\.\d+)?px")
+SCRIPT_PX_FONT = re.compile(r"(?:font(?:-size)?|fontSize)[\"'`]?\s*:\s*[\"'`]?[^;\"'`}]*?\d(?:\.\d+)?px")
 DISTINCT = ("px font sizes", "radii", "shadows", "px spacing")   # counted by their different values, not their uses
 
 FIX = {
