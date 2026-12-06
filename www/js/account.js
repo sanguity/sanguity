@@ -212,6 +212,7 @@ async function loadTwoFactor(focus = false) {
 async function startTwoFactor(password) {
   let s;
   try { s = await proved(() => call("me/2fa/start", "POST", {password}), $("#twofa")); } catch (e) { return say("#tfMsg", e.message, true); }
+  sayIn($("#tfMsg"), "");   // (#1433) a wrong password's refusal, no longer so
   const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123 456", "aria-label": "Code from your authenticator app", required: true});
   tfHint(`Scan this with ${APPS}, then enter the code it shows. If you can't scan, type the key instead.`, true);
   // its QR code drawn here from the otpauth address (qr.js, #495: the server drew a second one), shown, as it's the way

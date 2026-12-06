@@ -35247,6 +35247,8 @@ def main():
             page.locator("#tfBody input[type=password]").fill(PW)
             page.locator("#twofa").get_by_role("button", name="Turn on").click()
             page.wait_for_selector("#twofa .tf-key")
+            check("…and the right one then shows the key, the wrong one's refusal gone (#1433: it stayed beside the QR code)",
+                  js("document.getElementById('tfMsg').textContent") == "", js("document.getElementById('tfMsg').textContent"))
             page.locator("#twofa").get_by_role("button", name="Cancel").click()
             page.wait_for_function("document.querySelector('#tfBody form [type=submit]')?.textContent === 'Turn on'", timeout=10000)
             settle(200)
