@@ -100,7 +100,11 @@ it can't read, holds nothing of yours: the report lists those, and what it left 
 - **Free text is the weak spot.** A name mentioned only in passing ("my sister Ana drove me home", "saw Kim at the
   front desk") isn't recognised, nor is a place, an employer, a school or a rare event. That is why notes are
   replaced by default. Text it keeps (table cells in a C-CDA, short descriptions, and everything with
-  `--keep-notes`) is listed in the report: read each one. With `--keep-notes`, a note in HTML or XML loses its
+  `--keep-notes`) is listed in the report: read each one. In a spreadsheet (CSV), a column whose heading doesn't say
+  what it holds (a Description, a Category, a Memo) and every line above the heading row are kept as written, cleaned
+  only of the names, numbers and dates found elsewhere, and the report names each one: a payee named only in a
+  description is still there. Columns headed as a person's (Patient, Provider, Card Member, Payee, Paid to, For,
+  Family Member, Seen By, and the like) are replaced. With `--keep-notes`, a note in HTML or XML loses its
   comments and pictures, but its tags and attributes (a `title`, a `<meta>`, a link's address) are only cleaned like
   free text; the report names those notes.
 - **Numbers without a label.** Numbers of seven digits or more, and anything shaped like an SSN, a phone number or

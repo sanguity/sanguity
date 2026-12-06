@@ -196,6 +196,7 @@ HL7_TS = re.compile(r"^(?P<y>(?:19|20|21)\d\d)(?:(?P<m>0[1-9]|1[0-2])(?P<d>0[1-9
 UNIT_NUMBER = re.compile(r"^\d+(?:\.\d+)?[A-Za-z%/]{1,6}$")
 NUMBER = re.compile(r"^(\s*[<>]=?\s*)?(-?)(\d+)(?:([.,])(\d+))?(\s*)$")
 WORD = re.compile(r"[A-Za-z][A-Za-z'’]*")
+LETTERS = re.compile(r"[^\W\d_]{2,}")   # a word of two letters or more, in any script
 MARKUP = re.compile(r"<[A-Za-z/!?]")                      # a tag, a comment or a declaration: HTML or XML
 COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
 XHTML = "http://www.w3.org/1999/xhtml"
@@ -296,7 +297,11 @@ CSV_NOT_PERSON = re.compile(r"(?i)test|lab|analyte|component|drug|medication|pan
                             r"code|description|order(?!ed)")
 CSV_PERSON = re.compile(r"(?i)patient|provider|doctor|physician|prescriber|ordered by|ordering|clinician|author|"
                         r"attending|referring|nurse|member name|subscriber|guarantor|first name|last name|full name|"
-                        r"^name$|staff|signed|performed by|rendering")
+                        r"^name$|staff|signed|performed by|rendering|"
+                        # (#1240.1) a card's, a bank's and an insurer's downloads: who paid, who was paid, who for
+                        r"card\s*member|card\s*holder|account\s*holder|primary\s*member|family\s*member|paid\s+to|"
+                        r"pay\s+to|payee|recipient|sender|seen\s+by|treated\s+by|^\s*for\s*$|dependent|beneficiary|"
+                        r"insured|spouse")
 CSV_ORG = re.compile(r"(?i)facility|location|clinic|hospital|pharmacy|laboratory|^lab$|performing lab|department|"
                      r"practice|\bsite\b|insurer|payer|payor|plan name|organi[sz]ation")
 CSV_VALUE = re.compile(r"(?i)^\s*(?:value|result|results|wert|ergebnis|resultat|valeur|reading|measurement|"
@@ -509,6 +514,7 @@ class Report:
         self.left_out = []         # (rel, reason)
         self.unknown = []          # rel: read as a format the tool doesn't know, cleaned by the general rules
         self.kept_text = []        # (rel, where): free text kept after cleaning
+        self.kept_cells = []       # (rel, where): a spreadsheet's column or line it couldn't classify, kept (#1240.1)
         self.unread_dates = collections.Counter()   # rel -> dates it couldn't read
         self.uncleaned = collections.Counter()      # rel -> values it couldn't clean, written as null
         self.unchecked = []        # (rel, what): kept, but the tool couldn't look at all of it
@@ -521,7 +527,7 @@ class Report:
 
     def as_dict(self):
         return {"changed": dict(self.changed), "left_out": list(self.left_out), "unknown_format": list(self.unknown),
-                "kept_text": list(self.kept_text), "unreadable_dates": dict(self.unread_dates),
+                "kept_text": list(self.kept_text), "kept_cells": list(self.kept_cells), "unreadable_dates": dict(self.unread_dates),
                 "uncleaned": dict(self.uncleaned),
                 "unchecked": list(self.unchecked),
                 "notes": list(self.notes), "files": self.files, "offset_days": self.offset_days}
@@ -555,6 +561,15 @@ class Report:
                 check.append(f"    {rel}: {where}")
             if len(files) > 1 or len(self.kept_text) > 12:
                 check.append("    (" + ", ".join(f"{r}: {n}" for r, n in files.most_common(8)) + ")")
+        if self.kept_cells:
+            check.append(f"{len(self.kept_cells)} spreadsheet column(s) and line(s) the tool couldn't tell the kind of "
+                         "were kept as written, cleaned only of the names, numbers and dates it recognised elsewhere: "
+                         "a name it didn't (a payee, a family member, a note about a payment) is still there. Read "
+                         "each one:")
+            for rel, where in self.kept_cells[:30]:
+                check.append(f"    {rel}: {where}")
+            if len(self.kept_cells) > 30:
+                check.append(f"    ... and {len(self.kept_cells) - 30} more")
         if self.unchecked:
             what = collections.defaultdict(collections.Counter)
             for rel, w in self.unchecked:
@@ -2254,9 +2269,14 @@ def csv_file(an, dst, text, enc, bom, newline, delim):
     for c, k in enumerate(kinds):
         if k in ("date", "birth"):
             dfirst[c] = dayfirst_of(r[c] for r in rows[hi + 1:] if len(r) > c)
+    kept = set()   # (#1240.1) the columns it couldn't classify that kept words: named in the report
     for i, row in enumerate(rows):
-        if hi is None or i < hi:
-            out.append([an.text(c, f"line {i + 1}") for c in row])
+        if hi is None or i < hi:   # above the header ("Claims for <name>"): named in the report, whatever its length
+            out.append([an.text(c, flag=False) for c in row])
+            if not an.collecting and any(LETTERS.search(c) for c in out[-1]):
+                where = f"line {i + 1}" if hi is not None else "every line (it found no header)"
+                if (an.rel, where) not in an.report.kept_cells[-1:]:
+                    an.report.kept_cells.append((an.rel, where))
             continue
         if i == hi:
             out.append([an.text(c, flag=False) for c in row])
@@ -2297,10 +2317,15 @@ def csv_file(an, dst, text, enc, bom, newline, delim):
             elif k == "note":
                 new.append(an.note(cell, where))
             else:
-                new.append(an.text(cell, where))
+                new.append(an.text(cell, flag=False))
+                if not an.collecting and LETTERS.search(new[-1]):
+                    kept.add(c)
         out.append(new)
     if an.collecting:
         return
+    for c in sorted(kept):   # by the header's name as the copy has it
+        name = out[hi][c].strip() if hi is not None and c < len(out[hi]) and out[hi][c].strip() else str(c + 1)
+        an.report.kept_cells.append((an.rel, f'column "{name}"'))
     buf = io.StringIO(newline="")
     w = csv.writer(buf, delimiter=delim, lineterminator=newline, quoting=csv.QUOTE_MINIMAL)
     for r in out:
