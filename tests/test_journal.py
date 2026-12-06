@@ -274,6 +274,8 @@ class Journal(unittest.TestCase):
             {"kind": "note", "t": "2026-04-03", "note": "   "},                                       # empty note
             {"kind": "note", "t": "2026-04-03", "note": "x", "severity": 4},                         # notes aren't rated
             {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": 5.5},                # not a whole number
+            {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": True},               # not a number: not saved as 1
+            {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": "7"},                # a string: not saved as 7
             {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": 11},
             {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": -1},
             {"kind": "symptom", "t": "2026-04-03", "severity": 2},                                   # what was it?
