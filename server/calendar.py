@@ -40,7 +40,7 @@ that instant, written in UTC even when the feed's zone isn't known here. The fee
 are listed, expected labs kept and medication reminders begun) and the day a time with Z or an offset falls on are the
 person's own time zone setting's, as the pages' Up next has it, else the feed's zone (#1280, day_zone).
 """
-import hashlib, hmac, re
+import contextlib, contextvars, hashlib, hmac, re
 from datetime import date, datetime, timedelta, timezone
 
 from . import db as dbm, security as sec
@@ -236,9 +236,24 @@ def add_months(d, n):
     return date(y, m, min(d.day, last))
 
 
+_ANY_DAY = contextvars.ContextVar("calendar_any_day", default=False)
+
+
+@contextlib.contextmanager
+def any_day():
+    """Inside it, within() takes any real date: for an export being loaded, whose rows may have been typed before
+    dates were held to FIRST_DAY..LAST_DAY (every reader of one is guarded: capped, end_of, the feeds), so the
+    person's own backup isn't refused whole for one of them."""
+    token = _ANY_DAY.set(True)
+    try:
+        yield
+    finally:
+        _ANY_DAY.reset(token)
+
+
 def within(d):
-    """Whether d (a date) is one a date may be typed as (FIRST_DAY to LAST_DAY)."""
-    return FIRST_DAY <= d <= LAST_DAY
+    """Whether d (a date) is one a date may be typed as (FIRST_DAY to LAST_DAY); any date inside any_day()."""
+    return _ANY_DAY.get() or FIRST_DAY <= d <= LAST_DAY
 
 
 def capped(fn, *args):

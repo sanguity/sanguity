@@ -84,7 +84,8 @@ def check(f, today, was=None):
             raise FollowUpError(f"The date it counts from, and the date it gives, must be {calendar.WITHIN}.")
         unit = f["in_unit"] if n != 1 else f["in_unit"][:-1]
         body.update(due=due.isoformat(), said=f"in {n} {unit}", **{"from": start.isoformat()})
-    elif (due := _day(f.get("due"), "date")):
+    # one kept before such dates were refused stays while unchanged (so it can be marked done); a new one is checked
+    elif (due := _day(f.get("due"), "date", typed=not (was and was.get("due") == f.get("due")))):
         body["due"] = due.isoformat()
         # its "in N" wording, while the date is still the one it gave: the one before (a change), or given (an Undo, an export)
         said = was if was and was.get("due") == body["due"] and was.get("said") else f
