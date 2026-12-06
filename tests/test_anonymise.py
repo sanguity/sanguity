@@ -450,6 +450,41 @@ class PublicSamples(unittest.TestCase):
         for rel, text in out.items():
             self.assertNotIn("918273", text, rel)
 
+    def test_a_device_named_with_accents_or_a_scandinavian_genitive(self):   # #1240.3, review round 1
+        """A phone set to French, Spanish, German or a Scandinavian language: accented names ("iPhone de Émilie",
+        "Zoë's Apple Watch", "Apple Watch von Jürgen") lose every letter of the name, and the genitive without an
+        apostrophe ("Zebulons iPhone") loses the name too, in a source and in a device's name: field."""
+        an = A.Anonymiser(seed=SEED)
+        cases = {"iPhone de Émilie": r"iPhone de [A-Z][a-z]+", "Zoë's Apple Watch": r"[A-Z][a-z]+'s Apple Watch",
+                 "Søren's iPhone": r"[A-Z][a-z]+'s iPhone", "iPhone de José": r"iPhone de [A-Z][a-z]+",
+                 "Apple Watch von Jürgen": r"Apple Watch von [A-Z][a-z]+", "Zebulons iPhone": r"[A-Z][a-z]+s iPhone",
+                 "Wilhelminas Apple Watch": r"[A-Z][a-z]+s Apple Watch", "Ångströms iPad": r"[A-Z][a-z]+s iPad",
+                 "iPhone de José Ramírez": r"iPhone de [A-Z][a-z]+ [A-Z][a-z]+"}
+        dev = "<<HKDevice: 0x283f1c0e0>, name:{}, manufacturer:Apple Inc., model:iPhone, hardware:iPhone12,1, software:17.1>"
+        for pass_ in (1, 2):
+            for name, want in cases.items():
+                got, inside = an.device(name), an.device(dev.format(name))
+                if pass_ == 2:
+                    self.assertRegex(got, rf"^{want}$", name)
+                    self.assertIn(f"name:{got},", inside, name)
+                    self.assertTrue(got.isascii(), f"{name!r}: no letter of it left ({got!r})")
+            if pass_ == 1:
+                an.finish_collecting()
+                an.cache = {}
+        self.assertEqual(an.device("Health"), "Health", "an app's name is no person's")
+        self.assertEqual(an.device("My iPhone"), "My iPhone")
+
+    def test_a_known_accented_name_joined_to_something(self):   # #1240.4, review round 1
+        doc = ('<?xml version="1.0" encoding="UTF-8"?>\n<ClinicalDocument xmlns="urn:hl7-org:v3">\n'
+               '  <recordTarget><patientRole><id extension="00918273" root="2.16.840.1.113883.19.5.2"/>\n'
+               '    <patient><name><given>José</given><family>Ramírez</family></name></patient></patientRole></recordTarget>\n'
+               '  <component><structuredBody><component><section><title>Results</title>\n'
+               '    <text><table><tbody><tr><td>José\'s results</td><td>Ramírez</td></tr></tbody></table></text>\n'
+               '  </section></component></structuredBody></component>\n</ClinicalDocument>\n')
+        out, rep, said = self.copy({"IHE_XDM/José1/DOC0001.XML": doc, "JoséRamírez_CCD.xml": doc})
+        self.assertNoneLeft(out, ["José", "Ramírez", "Jos", "mírez"])
+        self.assertTrue(out["(file names)"].isascii(), out["(file names)"])
+
 
 def b64(s):
     return base64.b64encode(s.encode("utf-8")).decode("ascii")
