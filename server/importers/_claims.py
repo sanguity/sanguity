@@ -18,7 +18,6 @@ that re-filing against the stays from every source it reads.
 import collections
 import hashlib
 import json
-import math
 import re
 
 from . import common
@@ -30,7 +29,7 @@ def money(x):
     when there's none."""
     v = (x or {}).get("value") if isinstance(x, dict) else x
     n = v if isinstance(v, (int, float)) and not isinstance(v, bool) else number_text(v)
-    return round(float(n), 2) if n is not None and math.isfinite(n) else 0.0
+    return round(float(n), 2) if n is not None and common.finite(n) else 0.0   # a 400-digit int: none
 
 
 def code_category(code, desc):
