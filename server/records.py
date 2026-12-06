@@ -64,7 +64,7 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import crossmatch, crypto, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
+from . import costplan, crossmatch, crypto, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
 from .importers import common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
@@ -751,9 +751,9 @@ def _assemble(db, pid, raw=False):
     imps = db.execute("SELECT id, at, origin, format, synced, meta, name FROM imports WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not imps and (raw or not (any(r["own"] for r in medications.listing(db, pid))
                                  or any(r["own"] for r in family.listing(db, pid)) or followups.any_(db, pid)
-                                 or rec_requests.any_(db, pid))):
-        return None   # (#1091, #1134, #1138, #1133) nothing imported, but medications, family history, follow-ups or
-                      # records requests of its own: records of those alone (as imported: none)
+                                 or rec_requests.any_(db, pid) or costplan.any_(db, pid))):
+        return None   # (#1091, #1134, #1138, #1133, #1236) nothing imported, but medications, family history, follow-ups,
+                      # records requests or Costs' bills and plan years of its own: records of those alone (as imported: none)
     out, costs, pay_imps = {}, [], []   # costs: (import, place in its list, row)
     for r in imps:
         meta = _dec(r["meta"]) or {}
@@ -809,7 +809,6 @@ def _assemble(db, pid, raw=False):
     if raw:   # (#1091) the profile's own medications and changes to the records', as kept
         if (mine := medications.listing(db, pid)):
             out["medEntries"] = mine
-        from . import costplan
         if (typed := costplan.plans(db, pid)):   # (#1127) the plan years typed in on Costs
             out["costPlans"] = typed
         if (kept := costplan.bills(db, pid)):   # (#1128) and the bills

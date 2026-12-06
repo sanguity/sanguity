@@ -163,6 +163,11 @@ def _overlap(body, others):
 
 # ---------------------------------------------------------------- plan years
 
+def any_(db, pid):
+    """Whether the profile has a plan year or a bill typed in: records of their own, with nothing imported (#1236)."""
+    return any(db.execute(f"SELECT 1 FROM {t} WHERE profile_id=? LIMIT 1", (pid,)).fetchone() for t in ("cost_bills", "cost_plans"))
+
+
 def plans(db, pid):
     """The profile's plan years, oldest first: {id, start, end, deductible, oop, familyDeductible?, familyOop?, by, at,
     changed, changed_by} (an export's "costPlans", without end)."""
