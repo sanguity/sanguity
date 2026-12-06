@@ -38575,9 +38575,11 @@ def main():
                   once[0] == "/" and once[1][:1] == ["guide.html?profile=1"], once)
             fp.goto(fbase + "/guide.html?profile=1#records")
             fp.wait_for_selector("#step-records:not([hidden])", timeout=10000)
-            # the steps are one line, at 1400 and at 320 px (they wrapped into a 2×2 block on a phone), joined by a rule
+            # the steps are one line where their names fit side by side (1400; 412 at the usual size), joined by a rule that's
+            # green past each step done (#290); where they don't (320 px: six names can't share it, #803) they're a list,
+            # no rules (#290 had wanted one line at 320 too, which is what ran the names together)
             line290 = {}
-            for w in (1400, 320):
+            for w in (1400, 412, 320):
                 fp.set_viewport_size({"width": w, "height": 800})
                 fp.wait_for_timeout(100)
                 line290[w] = fp.evaluate("""[new Set([...document.querySelectorAll('#guideSteps .guide-n')].map(n => Math.round(n.getBoundingClientRect().top))).size,
@@ -38585,8 +38587,54 @@ def main():
                     getComputedStyle(document.querySelector('#guideSteps li.done + li'), '::before').borderTopColor !== getComputedStyle(document.querySelector('#guideSteps li:last-child'), '::before').borderTopColor,
                     document.documentElement.scrollWidth <= innerWidth]""")
             fp.set_viewport_size({"width": 1400, "height": 900})
-            check("…its steps one line at 1400 and 320 px, joined by a rule that's coloured past a step done (#290)",
-                  all(v == [1, "solid,solid,solid,solid,solid", True, True] for v in line290.values()), line290)   # (#1103: the admin's Backups too)
+            row290 = [1, "solid,solid,solid,solid,solid", True, True]
+            check("…its steps one line at 1400 and 412 px, joined by a rule that's coloured past a step done; a list at 320, where six names can't share a line (#290, #803)",
+                  line290[1400] == row290 and line290[412] == row290 and line290[320][0] == 6 and line290[320][1] == "none,none,none,none,none" and line290[320][3],
+                  line290)   # (#1103: the admin's Backups too)
+            # #803: at every width and text size no two step names touch, none breaks mid-word, each number stays in its
+            # circle, and the steps are one row or one per line
+            STEPS803_JS = """() => {
+                const out = [], names = [];
+                const tops = new Set(), rows = [];
+                for (const li of document.querySelectorAll('#guideSteps li')) {
+                    const n = li.querySelector('.guide-n');
+                    if (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1) out.push('number outside its circle');
+                    tops.add(Math.round(n.getBoundingClientRect().top));
+                    const w = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+                    const rects = []; let t, text = '';
+                    while ((t = w.nextNode())) {
+                        if (n.contains(t) || !t.data.trim()) continue;
+                        text += t.data.trim() + ' ';
+                        const re = /\S+/g; let m;
+                        while ((m = re.exec(t.data))) {
+                            const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);
+                            const cr = [...r.getClientRects()].filter(q => q.width > 0);
+                            if (new Set(cr.map(q => Math.round(q.top))).size > 1) out.push('"' + m[0] + '" breaks mid-word');
+                            rects.push(...cr);
+                        }
+                    }
+                    names.push([text.trim(), rects]);
+                }
+                for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++)
+                    for (const a of names[i][1]) for (const b of names[j][1])
+                        if (Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < Math.min(a.height, b.height) / 2 && a.left < b.right + 4 && b.left < a.right + 4)
+                            out.push('"' + names[i][0] + '" touches "' + names[j][0] + '"');
+                const lines = new Set([...document.querySelectorAll('#guideSteps .guide-n')].map(x => Math.round(x.getBoundingClientRect().top))).size;
+                if (lines !== 1 && lines !== names.length) out.push('neither one row nor a list (' + lines + ' lines)');
+                return [...new Set(out)];
+            }"""
+            bad803 = []
+            for w in (320, 375, 412, 700, 900, 1400):
+                fp.set_viewport_size({"width": w, "height": 800})
+                for k in (1, 1.3, 1.5, 2):
+                    fp.evaluate(ADOPT_CSS_JS, big_text_css(k))
+                    fp.wait_for_timeout(60)
+                    for msg in fp.evaluate(STEPS803_JS):
+                        bad803.append(f"{msg} at {w} {k * 100:g}%")
+            fp.evaluate(ADOPT_CSS_JS, "")
+            fp.set_viewport_size({"width": 1400, "height": 900})
+            check("The guide's steps at every text size: no two names touch, none breaks mid-word, each number stays in its circle, one row or one per line (#803)",
+                  not bad803, bad803[:6])
             # #479: Add → Journal entry (and Log a dose) on that new, empty profile isn't sent back to the guide: the form opens
             fp.goto(fbase + "/?profile=1#new-journal-entry")
             try:
