@@ -27176,11 +27176,11 @@ def main():
                   bt and bt["head"][:2] == ["Date", "Weight (kg)"] and bt["head"][2] == "From" and (("Lean mass (kg)" in bt["head"]) or "Lean mass (lb)" not in bt["head"])
                   and "(lb)" not in " ".join(bt["head"]) and abs(first_w - ov_kg) < 0.06, (bt, ov_kg))
             check("…and the BMI is the same numbers as in lb", bt and bt["bmi"] == bmi_before, (bt and bt["bmi"][:5], bmi_before[:5]))
-            says = js("""(() => { const o = H.wOut.length ? [H.wOut[0][1]] : []; renderHealth();
-                return [(document.querySelector('#view-health').textContent.match(/(Weight|weights?)[^.]*? (kg|lb)\b/g) || []).slice(0, 4),
-                  H.wOut.length ? wOutWords(-Infinity, Infinity)?.textContent : null]; })()""")
-            check("…the period line and the note on readings left out end in kg, none in lb",
-                  all(x.endswith(" kg") for x in says[0]) and (says[1] is None or (" kg" in says[1] and " lb" not in says[1])), says)
+            says = js("""(() => { renderHealth(); const t = document.querySelector('#view-health').textContent;
+                return [t.replace(/Reported [\\d.]+ lb/g, ''), H.wOut.length ? wOutWords(-Infinity, Infinity)?.textContent : null,
+                  (document.querySelector('#h-body [aria-label], #h-body .hint')?.textContent || '')]; })()""")
+            check("…the period line and the note on readings left out say kg, and no lb is left on the page but the reported one",
+                  not re.search(r"\blb\b", says[0]) and re.search(r"[\d.]+ kg", says[0]) and (says[1] is None or (" kg" in says[1] and " lb" not in says[1])), (says[0][:300], says[1]))
             js("CFG.units = {...CFG.units, weight: 'reported'}; renderHealth()")
             settle(300)
             head_lb = js("[...document.querySelector('#h-body table.data').tHead.rows[0].cells].map(c => c.textContent)")
