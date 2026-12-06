@@ -4339,9 +4339,9 @@ def connected_sources_switch_check(check, browser, base, cookies):
     from server import db as dbm1096, security as sec1096
     errs, asked = [], []
     gated = re1096.compile(r"/api/(directory|provider-directory|connect/)|/connections")
-    # (their words: a Health Link's and a PDF's "Experimental" are on either way, #1122; #1153: the admin's sidebar names
-    # their switch's group, Install's Connected sources, either way: its link's own words aside, nothing else of them)
-    TRACE = """() => { const own = document.querySelector('#setNav a[data-group=connected]')?.innerText, text = own ? document.body.innerText.replace(own, '') : document.body.innerText;
+    # (their words: a Health Link's and a PDF's "Experimental" are on either way, #1122; the admin's Settings too has
+    # nothing of them once loaded with them off: no Connected sources group, #1442)
+    TRACE = """() => { const text = document.body.innerText;
       return ["Connect a portal", "Portals and health plans", "Connected-source", "Provider directory", "Find your hospital",
       "health plan once", "Connected sources", "xperimental, not recommended yet"].filter(w => text.includes(w)); }"""
 
@@ -4365,6 +4365,16 @@ def connected_sources_switch_check(check, browser, base, cookies):
           document.getElementById('gx-connectedSources').checked, await fetch('api/me').then(r => r.json()).then(m => m.connected_sources),
           [...document.querySelectorAll('main > .card')].filter(c => c.checkVisibility()).map(c => c.id), document.getElementById('csOffWhy').checkVisibility()]""")
 
+    def reopen(pg, frag):
+        """settings.html's #frag loaded afresh: [groups, focus, switch checked, /api/me's flag, visible cards, why shown]"""
+        pg.goto(base + "/settings.html?profile=1" + frag)
+        pg.wait_for_function("document.querySelectorAll('#setNav a[data-group]').length >= 3", timeout=20000)
+        pg.wait_for_load_state("networkidle")
+        pg.wait_for_timeout(300)
+        return pg.evaluate("""async () => [[...document.querySelectorAll('#setNav a[data-group]')].map(a => a.dataset.group), document.activeElement.id,
+          document.getElementById('gx-connectedSources')?.checked, await fetch('api/me').then(r => r.json()).then(m => m.connected_sources),
+          [...document.querySelectorAll('main > .card')].filter(c => c.checkVisibility()).map(c => c.id), document.getElementById('csOffWhy').checkVisibility()]""")
+
     def traces(pg):
         """[page, what of connected sources it shows] for each page that has some; Add's and the palette's too"""
         out = []
@@ -4384,13 +4394,12 @@ def connected_sources_switch_check(check, browser, base, cookies):
             pg.keyboard.press("Escape")
             pg.keyboard.press("Control+k")
             pg.wait_for_selector("dialog.palette[open]", timeout=5000)
-            for q in ("portal", "connected", "provider"):
+            for q in ("portal", "connected", "provider", "experimental"):
                 pg.fill("#palQ", q)
                 pg.wait_for_timeout(250)
                 seen += [f"palette {q}: {t}" for t in pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim())")
                          if re1096.search(r"ortal|onnected|rovider|Find your", t)
-                         and not t.startswith("Sign-in provider")   # (#1109: the install's sign-in provider, not connected sources)
-                         and not (admin_of(pg) and re1096.match(r"Connected sources \(experimental\)|On or off\b", t))]   # (#1153: an admin's switch)
+                         and not t.startswith("Sign-in provider")]   # (#1109: the install's sign-in provider, not connected sources)
             pg.keyboard.press("Escape")
             if seen:
                 out.append([path, seen])
@@ -4423,13 +4432,15 @@ def connected_sources_switch_check(check, browser, base, cookies):
 
     admin = [c for c in cookies if c["name"] == "sg_session"]
     actx, ap = context(admin)
-    admin_of = lambda pg: pg is ap
     before, off = switch(ap, False)
     check("Connected sources' switch (#1096; its group's first part, #1153): on here as an admin set it, named experimental and not "
           "recommended yet; switched off, at once, the group holds the switch alone, saying why (Set up a source, the sync defaults and "
           "the Provider directory gone), focus stays on it", before[0] and before[1].startswith("Connected sources (experimental, not recommended yet)")
           and "general" in off[0] and "connected" in off[0] and "apps" not in off[0] and "directory" not in off[0]
           and off[1:4] == ["gx-connectedSources", False, False] and off[4] == ["cs-switch"] and off[5], [before, off])
+    why = ap.inner_text("#csOffWhy")
+    check("…its why starts “Off: Set up a source, the sync defaults and the Provider directory are hidden”",
+          why.startswith("Off: Set up a source, the sync defaults and the Provider directory are hidden"), why)
     serious, _ = axe_check(ap, "Connected sources, off")
     check("…no serious axe finding there", not serious, serious)
     host_off = host_and_log(ap)
@@ -4461,7 +4472,27 @@ def connected_sources_switch_check(check, browser, base, cookies):
     check("…off, no page or menu shows connected sources, for the admin or a member: the Overview, Sources (its portals' address "
           "lands on its Overview), Settings, the guide, Add and the palette; and none asks for a connection or the directory",
           seen_admin == [] and seen_member == [] and asked == [], [seen_admin, seen_member, asked[:5]])
-    _, on = switch(ap, True)
+    reloaded = reopen(ap, "#connected")
+    gone = {}
+    for frag in ("#connected", "#admin", "#directory", "#cs-switch"):
+        r = reopen(ap, frag) if frag != "#connected" else reloaded
+        here = ap.evaluate("""() => [location.hash, [...document.querySelectorAll('#cs-switch, #admin, #sec-sync, #directory')].filter(e => e.checkVisibility()).map(e => e.id)]""")
+        finds = []
+        for w in ("connected", "epic"):
+            ap.fill("#setFind", w)
+            ap.wait_for_timeout(250)
+            finds.append(ap.evaluate("""() => [[...document.querySelectorAll('#setNav a[data-group]')].filter(a => a.checkVisibility()).length, document.getElementById('setNone').checkVisibility() && document.getElementById('setNone').innerText.includes('Nothing in Settings matches')]"""))
+        gone[frag] = [r[0], here, finds]
+    check("…loaded again while off, Settings has no Connected sources group: not in the sidebar, the address opens another group, "
+          "no #cs-switch or other part of theirs shown, Find in Settings finds nothing for “connected” or “epic”; the same for the "
+          "#admin, #directory and #cs-switch addresses",
+          all("connected" not in v[0] and v[1][0] != "#connected" and v[1][1] == [] and all(f[1] for f in v[2]) for v in gone.values()), gone)
+    cli = subprocess.run([sys.executable, "-m", "server.manage", "config", "set", "CONNECTED_SOURCES", "1"],
+                         cwd=ROOT, env=os.environ, capture_output=True, text=True)
+    deadline = time.time() + 10
+    while time.time() < deadline and not ap.evaluate("fetch('api/me').then(r => r.json()).then(m => m.connected_sources)"):
+        time.sleep(0.5)
+    on = reopen(ap, "#connected")
     shown = {"host": host_and_log(ap)}
     ap.goto(base + "/sources.html?profile=1#portals")
     ap.wait_for_function("!document.getElementById('mine').hidden && location.hash === '#portals'", timeout=20000)
@@ -4483,13 +4514,14 @@ def connected_sources_switch_check(check, browser, base, cookies):
     ap.wait_for_load_state("networkidle")
     shown["guide"] = ap.evaluate("(a => a.closest('li').hidden ? null : a.textContent.replace(/\\s+/g, ' ').trim())(document.querySelector('[data-to=portals]'))")
     actx.close()
-    check("…switched on again, the rest of its group is back, the why gone, and each place says experimental, not recommended yet: "
+    check("…turned on from the command line (CONNECTED_SOURCES: on, saved in the app), the rest of its group is back, the why gone, and each place says experimental, not recommended yet: "
           "Sources' portals and its upload's line, Add's Connect, Install's Set up a source and Provider directory, the guide's way",
           on[2:4] == [True, True] and on[4] == ["cs-switch", "admin", "sec-sync", "directory"] and not on[5]
           and shown["portals"].startswith("Experimental, not recommended yet") and shown["add"] == "Connect a source (experimental)"
           and "experimental, not recommended yet" in shown["upload"] and shown["apps"].startswith("Experimental, not recommended yet")
           and shown["directory"].startswith("Experimental") and shown["guide"] and "Experimental, not recommended yet" in shown["guide"]
-          and "connected sources' return" in shown["host"][0] and "Connected sources" in shown["host"][2], [on, shown])
+          and "connected sources' return" in shown["host"][0] and "Connected sources" in shown["host"][2]
+          and "CONNECTED_SOURCES: on, saved in the app" in cli.stdout, [on, shown, cli.stdout, cli.stderr])
     return errs
 
 
@@ -35333,6 +35365,25 @@ def main():
                   js("!document.getElementById('adminTf').hidden && document.getElementById('adminTools').hidden"))
             check("…and every other part of Install the server now refuses says so", js("['gen-host', 'signin-rules', 'signin-provider', 'gen-phone', 'gen-notify', 'gen-uploads', 'gen-ocr', 'gen-demo', 'backups', 'bk-files', 'logging', 'installLog', "
                                                                                     "'cs-switch', 'admin', 'sec-sync', 'directory', 'install-about'].every(id => document.querySelector('#' + id + ' .adm-gate'))"))   # (#1153)
+            # (#1442) connected sources off: none of their parts gated or shown, and no Connected sources group in Install
+            from server import db as db1442, settings as set1442
+            def cs1442(on):
+                dbc = db1442.connect()
+                set1442.put(dbc, "experimental.connectedSources", on)
+                dbc.close()
+                set1442.forget_saved()
+            cs1442(False)
+            page.goto(base + "/settings.html?profile=1#accounts")
+            page.wait_for_function("!document.getElementById('adminTf').hidden", timeout=10000)
+            page.wait_for_load_state("networkidle")
+            off1442 = js("""() => [['cs-switch', 'admin', 'sec-sync', 'directory'].filter(id => { const e = document.getElementById(id); return e.checkVisibility() || e.querySelector('.adm-gate'); }),
+              [...document.querySelectorAll('#setNav a[data-group]')].map(a => a.dataset.group)]""")
+            check("…with connected sources off, no part of theirs is gated or shown and Install has no Connected sources group",
+                  off1442[0] == [] and "connected" not in off1442[1] and "accounts" in off1442[1], off1442)
+            cs1442(True)
+            page.goto(base + "/settings.html?profile=1#accounts")
+            page.wait_for_function("!document.getElementById('adminTf').hidden", timeout=10000)
+            page.wait_for_load_state("networkidle")
             # two-factor sign-in: turn it on from the key shown, confirm with a code, get recovery codes
             from server import twofactor
             import time as _time
