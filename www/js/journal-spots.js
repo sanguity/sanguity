@@ -108,12 +108,15 @@ function openSpot(id) {
 /* a change to the spots: the reply's entries put in (store.js), then the spot again (back: its id; null: the journal) */
 async function jSpotSend(path, opts, msg, back, said) {
   sayIn(msg, "Saving…");
+  const at = drawerNow();
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/journal/spots${path}`, opts); j = await r.json().catch(() => ({})); }
   catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
   if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the change (${r.status}).`, true); return false; }
   storePut("journal", j);
-  if (back != null && jSpots().some(x => x.id === back)) openSpot(back); else journalHome();
+  if (drawerSaved(msg, at)) {   // saved: drawn again only if the drawer still shows the spot (drawer.js drawerSaved)
+    if (back != null && jSpots().some(x => x.id === back)) openSpot(back); else journalHome();
+  }
   announce(said);
   return true;
 }

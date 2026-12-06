@@ -70,12 +70,13 @@ function openRename(anchor, kind, key) {
   });
   const save = async to => {
     sayIn(msg, "Saving…");
+    const at = drawerNow();   // (drawn again once answered only if the drawer still shows it: drawer.js drawerSaved)
     try {
       const res = await r.save(key, to);
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the name (${res.status}).`, true); return; }
       r.done(j, key);
-      afterRename(kind, key);
+      afterRename(kind, key, at, box);
     } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); }
   };
   const box = el("form", {class: "rename-box", role: "dialog", "aria-label": `Rename ${shown}`, popover: "manual"},
@@ -123,13 +124,14 @@ function placeRename() {
 }
 addEventListener("resize", placeRename);
 addEventListener("scroll", placeRename, {passive: true, capture: true});   // the page or the drawer scrolled
-/* the new name, everywhere: the open tab again, the drawer's event again, then focus back where the rename began */
-function afterRename(kind, key) {
-  const saved = renameBox?.box;
-  closeRename(false);
-  saved?.remove();   // (its form, saved, isn't a change in the drawer drawn again below: drawer.js drawerChanged)
+/* the new name, everywhere: the open tab again, the drawer's event again (only while the drawer still shows what the
+   rename was sent from, at: drawerNow() then; another record opened meanwhile, words typed there and all, is left as it
+   is, drawer.js drawerSaved), then focus back where the rename began. box: its form (none: the one open, if any) */
+function afterRename(kind, key, at, box = renameBox?.box) {
+  if (box && renameBox?.box === box) closeRename(false);   // (another rename box opened meanwhile keeps its name typed)
+  box?.remove();   // (its form, saved, isn't a change in the drawer drawn again below: drawer.js drawerChanged)
   renderAll();
-  if (drawer.classList.contains("open") && state.selEv != null && byId.has(state.selEv)) {
+  if (drawerSaved(box, at) && drawer.classList.contains("open") && state.selEv != null && byId.has(state.selEv)) {
     const keep = $("#dbody").scrollTop; openEvent(byId.get(state.selEv)); $("#dbody").scrollTop = keep;
   }
   const again = [...document.querySelectorAll(`[data-rename="${kind}"][data-key="${CSS.escape(String(key))}"]`)]
