@@ -17671,6 +17671,22 @@ def main():
             g9 += [js("() => [location.hash, state.tab, drawer.classList.contains('open'), !!document.activeElement.closest('#medToday')]")]
             check("Add → Log a dose with words typed in the drawer asks, and Discard shows Today's doses on Medications, focus in them (Gemini review G9)",
                   g9 == [True, ["#medications", "medications", False, True]], g9)
+            # (re-review I-A) …and from the tab it goes to (Medications), Discard closes the drawer with the words in it (it
+            # stayed open holding them, its Save still there, closing it later asking nothing)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            js("location.hash = '#log-dose'")
+            settle(600)
+            g9b = [js(ASK771) == QUESTION771]
+            if js(ASK771):
+                answer771(False)
+            settle(400)
+            g9b += [js("() => [location.hash, state.tab, drawer.classList.contains('open'), !!document.activeElement.closest('#medToday')]")]
+            check("…from the Medications tab itself too: Discard closes the drawer, the words gone, focus in Today's doses (re-review I-A)",
+                  g9b == [True, ["#medications", "medications", False, True]], g9b)
+            js("closeDrawer({force: true})")   # (if left open with the words: closed past the question, so what follows runs)
+            settle(300)
             open_tab("timeline")
             settle(300)
             js("journalNew()")
