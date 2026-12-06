@@ -28,7 +28,8 @@ FILES = sorted(glob.glob(os.path.join(ROOT, "server", "importers", "**", "*.py")
                                                "journal.py", "keydocs.py", "labmap.py", "medications.py", "oop.py",
                                                "rec_requests.py", "records.py")]
 N = 200_000         # the length of each crafted text: a pattern linear in it takes milliseconds, a quadratic one minutes
-SECONDS = 5.0       # for every crafted text against one pattern, generously
+SECONDS = 5.0       # of the child's own processor time (not the clock, which a busy machine stretches) for every crafted text
+BACKSTOP = 120.0    # the clock's limit, for a child that never gets the processor at all
 # patterns that do backtrack on some text, with the length their text is held to before they see it
 BOUNDED = {
     ("csv_labs.py", "_NOTES"): csv_labs.MAX_HEADER,   # a header's notes; a longer header cell names no field
@@ -116,7 +117,7 @@ class Patterns(unittest.TestCase):
         slow = []
         for f, name, rx, methods in found:
             n = BOUNDED.get((f, name), N)
-            r = bounded.run(sweep, rx, sorted(methods), n, seconds=SECONDS)
+            r = bounded.run(sweep, rx, sorted(methods), n, cpu_seconds=SECONDS, seconds=BACKSTOP)
             if not r.ok:
                 slow.append(f"{f} {name} {rx.pattern[:80]!r} ({'/'.join(sorted(methods))}): {r.why}")
         self.assertEqual(slow, [], "patterns that backtrack on long crafted text:\n" + "\n".join(slow))
@@ -187,7 +188,7 @@ class CraftedFiles(unittest.TestCase):
     def read(self, parse, files, seconds=SECONDS, **kw):
         with tempfile.TemporaryDirectory() as d:
             t = time.monotonic()
-            r = bounded.run(_parse, parse, _write(d, files), kw, seconds=seconds)
+            r = bounded.run(_parse, parse, _write(d, files), kw, cpu_seconds=seconds, seconds=BACKSTOP)
             self.assertTrue(r.ok, f"{r.why} (after {time.monotonic() - t:.1f} s)")
 
     def test_spreadsheet_cells(self):
@@ -241,19 +242,19 @@ class CraftedFiles(unittest.TestCase):
                 "appointment reminder" + " " * 1_000_000 + "for 3/27/26x", "Chart review" + " " * 1_000_000 + "!"]
         events = [{"id": i * 2 + j, "k": k, "t": "2026-03-27", "title": t} for i, t in enumerate(long)
                   for j, k in enumerate(("visit", "appt_msg"))]
-        r = bounded.run(_tidy, events, seconds=SECONDS)
+        r = bounded.run(_tidy, events, cpu_seconds=SECONDS, seconds=BACKSTOP)
         self.assertTrue(r.ok, r)
         self.assertEqual(r.value[0], [(e["k"], e["title"]) for e in events], "a title that long is left as it is")
         r = bounded.run(_tidy, [{"id": 1, "k": "visit", "t": "2026-03-27", "title": " PR OFFICE/OUTPATIENT ESTABLISHED HIGH MDM 40 MIN"},
                                 {"id": 2, "k": "visit", "t": "2026-03-27", "title": "Chart review"},
                                 {"id": 3, "k": "auto_msg", "t": "2026-03-27", "title": "Appointment reminder  for 3/27/26  "}],
-                        seconds=SECONDS)
+                        cpu_seconds=SECONDS, seconds=BACKSTOP)
         self.assertEqual(r.value[0], [("visit", "Office visit"), ("contact", "Chart review"), ("appt_msg", "Appointment reminder")])
         self.assertEqual(r.value[1]["1"], {"billed": " PR OFFICE/OUTPATIENT ESTABLISHED HIGH MDM 40 MIN"})
 
     def test_strip_html(self):
         for s in ("<" * 2_000_000, "<a" * 1_000_000, "<a " * 700_000 + ">"):
-            r = bounded.run(common.strip_html, s, seconds=SECONDS)
+            r = bounded.run(common.strip_html, s, cpu_seconds=SECONDS, seconds=BACKSTOP)
             self.assertTrue(r.ok, r)
         self.assertEqual(common.strip_html("<p>a &amp; b</p><br/>c"), " a & b  c")
         self.assertEqual(common.strip_html("1 < 2 <b>x</b>"), "1 < 2  x ")   # a stray "<" stays; the tag after it goes
