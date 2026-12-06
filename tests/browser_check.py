@@ -21210,6 +21210,19 @@ def main():
             lead199 = js("[state.tab, !document.querySelector('.tabs').hidden, document.querySelector('#view-overview h2')?.textContent, document.querySelector('#view-overview .empty-acts a')?.getAttribute('href'), location.pathname]")
             check("an empty profile keeps its tabs and opens on the Overview, its Get started leading to the guide, with no redirect there for an account with records elsewhere (#199)",
                   lead199 == ["overview", True, "Get started", "guide.html?profile=2", "/"], lead199)
+            # #1390 on a phone: the empty profile at 375 px keeps the bottom bar (fixed at the foot, Overview and More in it) and the
+            # page's title shows (fixed by bd5c5b1f, which dropped the card that hid the tabs)
+            size1390 = page.viewport_size
+            page.set_viewport_size({"width": 375, "height": 800})
+            settle(300)
+            bar1390 = js("""(() => { const t = document.querySelector('.tabs'), r = t.getBoundingClientRect(), tt = document.getElementById('tabTitle');
+              return {shown: t.checkVisibility(), fixed: getComputedStyle(t).position, foot: Math.abs(r.bottom - innerHeight) < 2,
+                links: [...t.querySelectorAll('a, button')].map(a => a.textContent.trim()), title: !tt.classList.contains('vh')}; })()""")
+            page.set_viewport_size(size1390)
+            settle(300)
+            check("…at 375 px its bottom bar shows, fixed at the foot with Overview and More in it, and the page's title isn't hidden (#1390)",
+                  bar1390["shown"] and bar1390["fixed"] == "fixed" and bar1390["foot"] and any("Overview" in l for l in bar1390["links"])
+                  and any("More" in l for l in bar1390["links"]) and bar1390["title"], bar1390)
             tabs199 = js(EMPTY_TABS)
             check("…and each of its tabs says what would appear there, with a next step (not one card in place of them all)",
                   len(tabs199) > 3 and all(ok for _, ok in tabs199), tabs199)
