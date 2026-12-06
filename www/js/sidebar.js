@@ -305,7 +305,8 @@ function sideNav(o) {
     main.addEventListener("focusin", ev => { if (ev.target.matches("h2.vh") && $("#groupTitle")) { const h = $("#groupTitle"); h.tabIndex = -1; h.focus({preventScroll: true}); } });
     search.addEventListener("input", apply);
     aboutWire.after = refresh;   // a card's ⓘ made once it's drawn (util.js): moved beside the h1 if the card's alone
-    addEventListener("hashchange", () => { const r = fromHash(); if (r.g) show(r.g, {scrollTo: r.el, push: !r.el, by: true}); });
+    // Back to the address with no # (#1384: the page kept the group it showed, Sources' Type records in): the first group
+    addEventListener("hashchange", () => { const r = fromHash(); if (r.g) show(r.g, {scrollTo: r.el, push: !r.el, by: true}); else if (!location.hash.slice(1)) show(null, {by: true}); });
     for (const p of pools) new MutationObserver(refresh).observe(p, {childList: true});
     // a part shown, hidden or changed: only a real change (a hidden set again to what it was is a record too)
     new MutationObserver(rs => { if (rs.some(r => r.oldValue !== r.target.getAttribute(r.attributeName))) refresh(); })
