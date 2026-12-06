@@ -140,6 +140,8 @@
   /* how far the text has grown past the usual 16 px root (0 at 100%, 16 px at 200%), for a size given in vw between two
      of the tokens: a width alone doesn't follow the text (#1364) */
   --text-grow:calc(1rem - 16px);
+  /* the least a phone's bottom tab name is (#1386): in px on purpose, it is sized to its tab and doesn't grow with the text */
+  --fs-floor:12.5px;
   --fw-regular:400; --fw-medium:500; --fw-semibold:600; --fw-bold:700;
   /* the app's bar (app.css): the sidebar at 1100 px and wider, an icon rail from 701 px, the top bar and a phone's tab
      bar under it (#1271), the brand's wine, its text light on it in either theme. The current row's ground, a row's under the pointer and a rule

@@ -630,7 +630,7 @@ header.topbar.prof-row .profile-pick{order:4;flex-basis:100%;max-width:none}
   /* the name sized to its place (#1386): a tab is a container, its name the lesser of the usual size and a fifth of the tab's
      width, so "Overview" and "Timeline" stay on one line at 320 px, and never under 12.5 px (a tab is 64 px or wider) */
   header.topbar .tabs>:is(a,.menu){container-type:inline-size}
-  header.topbar .tabs :is(.tab-long,.menu-word),.tabs>a[data-short]::after{font-size:max(12.5px,min(var(--fs-2),20cqi))}
+  header.topbar .tabs :is(.tab-long,.menu-word),.tabs>a[data-short]::after{font-size:max(var(--fs-floor),min(var(--fs-2),20cqi))}
   .tabs>a[data-short]::after{white-space:nowrap} }
 /* ---- sheets (#269, nav.js phoneSheet): a heading and ✕ (a handle to swipe it down by too), then what scrolls; a menu
    in one is its list of items, 44 px each, as the top bar's menus and the period's are on a phone; the period's date

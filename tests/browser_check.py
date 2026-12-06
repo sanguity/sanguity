@@ -3561,8 +3561,10 @@ BIG_TEXT_CSS = big_text_css(2)
 # 1.95 times the before. The journal figure's .jbside and .jbn are in their viewBox's units and scale with the drawing.
 TEXT_GROWS_JS = r"""css => {
   const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
+  // (a phone's bottom tab names are sized to their tab, never under 12.5 px (#1386): they grow only as far as the tab allows)
+  const phoneTab = e => e.matches('.tab-long, .menu-word') && e.closest('.tabs') && getComputedStyle(e.closest('.tabs')).position === 'fixed';
   const own = e => e === document.body || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
-  const els = [...document.querySelectorAll('body, body *')].filter(e => own(e) && e.checkVisibility({visibilityProperty: true}) && !e.closest('.jbside, .jbn'));
+  const els = [...document.querySelectorAll('body, body *')].filter(e => own(e) && e.checkVisibility({visibilityProperty: true}) && !e.closest('.jbside, .jbn') && !phoneTab(e));
   const size = e => parseFloat(getComputedStyle(e).fontSize), before = els.map(size);
   const was = [...document.adoptedStyleSheets], s = new CSSStyleSheet();   // (a copy: the page's own list is live)
   s.replaceSync(css); document.adoptedStyleSheets = [...was, s];
