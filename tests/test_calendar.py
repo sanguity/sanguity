@@ -772,6 +772,16 @@ class Calendar(unittest.TestCase):
         late = calendar.expected_labs([series("Late", [-400, -310, -220, -130])], TODAY)
         self.assertEqual([(e["day"] - TODAY).days for e in late], [-40], "40 days past due, within half the gap")
 
+    def test_rhythm_guess_past_the_calendar(self):   # final review of batch 2
+        """A panel whose draws are dated late in 9999 (an export loads any date) had its next draw worked out past
+        the last date there is, and the feed answered 500: such a rhythm is past the calendar's last day, left out."""
+        days = lambda *ds: {"name": "CBC", "panel": "CBC", "pts": [[d] for d in ds]}
+        self.assertEqual(calendar.expected_labs([days("9999-10-09", "9999-10-30", "9999-11-20", "9999-12-11"),
+                                                 days("2200-10-09", "2200-10-30", "2200-11-20", "2200-12-11")], TODAY), [],
+                         "the next draw of either would be after 2200")
+        steady = calendar.expected_labs([days(*((TODAY + timedelta(days=d)).isoformat() for d in (-280, -190, -100, -10)))], TODAY)
+        self.assertEqual([(e["day"] - TODAY).days for e in steady], [80], "an ordinary rhythm still guessed")
+
 
 
 # ---------------------------------------------------------------- medication reminders (#162)
