@@ -271,10 +271,13 @@ class Throttle:
                 del self._fails[k]
             if len(self._fails) > self.MAX_KEYS:
                 # still full: forget a tenth in one go (so this runs once per that many new keys), keys that
-                # aren't holding anyone back first, idlest first; a flood can't wipe a guesser's count early
+                # aren't holding anyone back first, then those with the fewest failures, idlest first; a flood
+                # can't wipe a guesser's count early, nor one kept just under its free tries (its hourly stop
+                # with it): a flood's one-off keys have one failure each, so they go first
                 drop = len(self._fails) - self.MAX_KEYS * 9 // 10
                 blocking = lambda k: len(self._fails[k]) >= self.free(k.split(":", 1)[0])
-                for k in heapq.nsmallest(drop, self._fails, key=lambda k: (blocking(k), self._fails[k][-1])):
+                for k in heapq.nsmallest(drop, self._fails,
+                                         key=lambda k: (blocking(k), len(self._fails[k]), self._fails[k][-1])):
                     del self._fails[k]
 
     def clear(self, *keys):
