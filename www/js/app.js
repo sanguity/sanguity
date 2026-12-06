@@ -226,6 +226,9 @@ function recordsAgain(data) {
    shape, no entries), so its tabs stay, each with its own empty state and the Overview's Get started (ovStart), as
    the guide shows them, rather than one card in place of them all */
 const noRecords = () => ({imports: {}, events: [], details: {}, labs: [], costs: [], journal: [], labNames: {}});
+/* the profile shown has nothing at all yet (noRecords, or none of it left): its first record is shown where it is */
+const recordless = () => !DATA || !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length
+  && !(DATA.journal || []).length && !MEDS.length && !WATCH;
 /* an import of the profile shown undone (a toast's Undo, import-jobs.js told, #508): its records read again and drawn
    in place (recordsAgain: its watch data and cycle records too, #522), none left drawn as a profile with no records
    (noRecords), as a reload would show it; focus, where the import's card isn't shown (the upload dialog closed), on

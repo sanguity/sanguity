@@ -675,10 +675,9 @@ async function jSend(path, opts, msg, reopen) {
     return;
   }
   const same = drawerSaved(msg, at);   // saved (drawer.js), before anything else: the page again below
-  // a profile with no records yet (#401): the page again, with the entry on the Timeline's Journal view (#472: the
-  // empty card has no tabs to draw it in), the entry opened there and its saving said (#477: journalSaved); its form
-  // left busy until it goes
-  if (!DATA) {
+  // a profile with no records yet (#401): the page again, with the entry on the Timeline's Journal view (#472: where
+  // the first record is), the entry opened there and its saving said (#477: journalSaved); its form left busy until it goes
+  if (recordless()) {
     history.replaceState({journalSaved: reopen.created ? j.id : 0}, "", location.pathname + location.search + "#timeline-journal");
     location.reload(); return;
   }

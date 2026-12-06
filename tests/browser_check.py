@@ -15585,7 +15585,7 @@ def main():
                 # it opens there
                 pid1091 = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Own medication only (fictional)'})}).then(r => r.json()).then(j => j.id)")
                 page.goto(base + f"/?profile={pid1091}")
-                page.wait_for_selector("main .empty-state", timeout=20000)
+                page.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {pid1091}", timeout=20000)
                 menu_click(page, "#medAddLink")
                 page.wait_for_function("document.getElementById('dtitle')?.textContent === 'Add a medication' && document.activeElement.id.startsWith('mm-name')", timeout=10000)
                 page.keyboard.type("Solely own (fictional)")
@@ -15593,7 +15593,7 @@ def main():
                 page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length === 1", timeout=20000)
                 settle(400)
                 seen1091 = """[state.tab, EV.length, [...document.querySelectorAll('#view-medications div.card li.med-row .cell-btn')].map(b => b.textContent),
-                    [...document.querySelectorAll('#medToday .dose-med')].map(b => b.textContent), !!document.querySelector('main .empty-state')]"""
+                    [...document.querySelectorAll('#medToday .dose-med')].map(b => b.textContent), !!document.querySelector('main > .empty')]"""
                 empty1091 = [js(seen1091), js("document.getElementById('dtitle').textContent")]
                 page.goto(base + f"/?profile={pid1091}")
                 page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1091}", timeout=20000)
@@ -38089,7 +38089,7 @@ def main():
                 body: JSON.stringify({name: n})}).then(r => r.json()).then(j => j.id)""", name)
             pid2 = new_profile("Sam Example")
             fp.goto(fbase + f"/?profile={pid2}")
-            fp.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {pid2}", timeout=10000)
+            f_until(f"{EMPTY_DRAWN} && PROFILE.id === {pid2}", 10000)
             nexts = "sel => [...document.querySelectorAll(sel + ' .empty-next')].map(a => [a.textContent, a.getAttribute('href')])"
             tabs_e = fp.evaluate(EMPTY_TABS)
             fp.evaluate("switchTab('overview')")
