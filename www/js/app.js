@@ -222,40 +222,28 @@ function recordsAgain(data) {
     storeRecords(data);
   });
 }
-const canImport = p => p.role === "owner" || p.role === "editor";
-/* the profile shown has no records: its empty card (#199), for someone who can bring them in, or not */
-function emptyProfile() {
-  emptyCard(`${PROFILE.name}: no records yet`, canImport(PROFILE)
-    ? emptyState(`${PROFILE.name} has no records yet: lab results, visits, medications and the rest appear here once they're brought in.`,
-        {href: `guide.html?profile=${PROFILE.id}`, text: "Get started"})
-    : emptyState(`${PROFILE.name} has no records yet: its owners and editors bring them in, and they appear here for you too.`,
-        {href: `sharing.html?profile=${PROFILE.id}#people`, text: "See who has access"}));
-}
+/* a profile with no records at all (GET .../data's 204): drawn as one with nothing imported (records.journal_page's
+   shape, no entries), so its tabs stay, each with its own empty state and the Overview's Get started (ovStart), as
+   the guide shows them, rather than one card in place of them all */
+const noRecords = () => ({imports: {}, events: [], details: {}, labs: [], costs: [], journal: [], labNames: {}});
 /* an import of the profile shown undone (a toast's Undo, import-jobs.js told, #508): its records read again and drawn
-   in place (recordsAgain: its watch data and cycle records too, #522), or, with none left, its empty card back, as a reload would show it; focus, where the import's
-   card isn't shown (the upload dialog closed), on the empty card's next step, or the tab's own link (it's always in
-   the bar, nav.js), else its first heading shown */
+   in place (recordsAgain: its watch data and cycle records too, #522), none left drawn as a profile with no records
+   (noRecords), as a reload would show it; focus, where the import's card isn't shown (the upload dialog closed), on
+   the tab's own link (it's always in the bar, nav.js), else its first heading shown */
 document.addEventListener("sg:imports", ev => {
   const d = ev.detail;
   if (!d.undone || !PROFILE || d.pid !== PROFILE.id || !(DATA || firstDrawn)) return;
   d.wait((async () => {
     await firstDrawn;   // (an empty profile's first records still being drawn)
     const r = await api(`profiles/${PROFILE.id}/data`);
-    if (r.status === 200) {
-      await recordsAgain(await r.json());
+    if (r.status === 200 || r.status === 204) {
+      await recordsAgain(r.status === 200 ? await r.json() : noRecords());
       // the drawer showing one of the import's records, or a medication only it brought, closes (#513: it stayed, with
       // its pencil, ⋯ and Source link), and whatever else it shows that's gone with it (drawerStill, #517: an upcoming
       // appointment); focus where it closes to (drawer.js)
       if (drawer.classList.contains("open") && (state.selEv != null && !byId.has(state.selEv) || drawer.dataset.med != null && !medShown()
           || drawerStill && !drawerStill())) closeDrawer();
       d.focus =[$("#tab-" + state.tab), ...document.querySelectorAll(`#view-${state.tab} h2:not(.vh)`)].find(h => h.checkVisibility());
-    } else if (r.status === 204) {
-      if (drawer.classList.contains("open")) closeDrawer();
-      DATA = null; WATCH = null; firstDrawn = null; booted = false; SgNav.synced(null);   // (#526: its watch data drawn again with the next records)
-      $("#meta").textContent = "";
-      emptyProfile();
-      doseOffer();
-      d.focus = document.querySelector("main > .empty .empty-next");
     }
   })());
 });
@@ -319,19 +307,13 @@ async function settingsLoad() {
     if (r.status === 204) {   // no records yet (#199): the getting-started guide, opened by itself the first time
       if (PROFILE.role === "owner" && !PROFILE.demo && ME.profiles.filter(p => !p.demo).length === 1) {   // your own profile, and your only one (the demo beside it doesn't count, #1101)
         const u = await api("settings/user").then(x => x.ok ? x.json() : {}).catch(() => ({}));
-        if (u.guide === "" && !/^#(new-journal-entry|log-dose|add-medication|add-relative|add-followup|records-request)$/.test(location.hash)) { location.replace(`guide.html?profile=${PROFILE.id}`); return; }   // not finished or skipped yet; not when Add sent them to do something here (#479)
+        if (u.guide === "" && !location.hash) { location.replace(`guide.html?profile=${PROFILE.id}`); return; }   // not finished or skipped yet; not when Add sent them to do something here (#479), or a tab was chosen (the sidebar's, from the guide itself: it sent them back there)
       }
-      await settingsLoad();
-      applyTabs(CFG.tabs);   // its tabs as it has them, as the other pages show them (#425)
-      applyTheme(CFG.theme, CFG.inRange, CFG.tone);   // and the account's theme, as with records (#430)
-      emptyProfile();
-      // arriving from Add on another page (#401): a journal entry can be the first record; a dose can't, and says why
-      await dates;
-      if (location.hash === "#log-dose") logDose(); else if (canImport(PROFILE)) { journalResume(); medAddResume(); famResume(); fuAddResume(); rqAddResume(); }
-      return;
+      data = noRecords();   // its tabs, each empty (noRecords)
+    } else {
+      if (!r.ok) throw new Error(r.status + " " + r.statusText);
+      data = await r.json();
     }
-    if (!r.ok) throw new Error(r.status + " " + r.statusText);
-    data = await r.json();
     await settingsLoad();
   } catch (e) { emptyCard("Records", "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
@@ -381,7 +363,8 @@ async function recordsDraw(data) {
     // medications of your own and no journal (#1091): Medications, where they are
     else if (MEDS.length && !(DATA.journal || []).length && shownTabs().includes("medications")) state.tab = "medications";
     // follow-ups or records requests alone (#1138, #1133): the Overview, whose card lists them
-    else if (!(DATA.journal || []).length && (DATA.followups || DATA.requests)) state.tab = "overview";
+    // nothing at all (noRecords): the Overview too, its Get started first (ovStart)
+    else if (!(DATA.journal || []).length) state.tab = "overview";
     else [state.tab, state.tlView] = ["timeline", "journal"];
   }
   const drug = arrived?.[0] === "costs" && medCostsArrive();   // (#costs?drug=…, #452)
