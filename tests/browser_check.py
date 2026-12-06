@@ -5115,6 +5115,20 @@ def med_start_check(check, browser, base, cookies):
               "taken again since a day before today, since that day (#1359, review round 3)",
               ("Starts " + rows3[0][1]) in rows3[0][0] and rows3[0][2] not in rows3[0][0] and "Since " not in rows3[0][0]
               and ("Since " + rows3[1][1]) in rows3[1][0] and rows3[1][2] not in rows3[1][0], rows3)
+        # (#1359) Back asks, Discard closes the form, and the Start question put by Add goes with it: nothing is added from it
+        page.click("button:text-is('Add a medication')")
+        page.fill("[id^=mm-name-]", "Lostmed 1359")
+        page.fill("[id^=mm-start-]", "2031-01-01")
+        page.click("form.jform button[type=submit]")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        page.go_back()   # the phone's Back: closing the drawer asks, over the Start question
+        page.wait_for_selector("dialog.sg-ask[open] button:text-is('Discard')", timeout=5000)
+        page.click("dialog.sg-ask[open] button:text-is('Discard')")
+        page.wait_for_timeout(500)
+        left = js("() => [document.querySelectorAll('dialog.sg-ask[open]').length, drawer.classList.contains('open')]")
+        page.wait_for_timeout(300)
+        check("a Start after today question left open when the form is discarded closes with it, and adds nothing (#1359)",
+              left == [0, False] and js(named, "Lostmed 1359") == 0, [left, js(named, "Lostmed 1359")])
         page.click("button:text-is('Add a medication')")
         page.fill("[id^=mm-name-]", "Oldmed 1359")
         page.fill("[id^=mm-start-]", "1899-12-31")
@@ -5228,14 +5242,14 @@ def key_documents_check(check, browser, base, cookies):
         check("…marked from its drawer: the drawer says its kind and where it's kept (#1135)",
               js("document.getElementById('dKeyDoc').innerText").replace("\n", " ").startswith("Key document Advance directive or living will · kept at Original in the hall desk (fictional)")
               and js("id => byId.get(id).keyDoc?.kind", doc["id"]) == "advance_directive", js("document.getElementById('dKeyDoc')?.innerText"))
-        js("closeDrawer()")
+        js("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
         tab_click(page, "#tab-overview")
         page.wait_for_selector("#ovKeyDocs .ov-row", timeout=15000)
         row = js("document.querySelector('#ovKeyDocs .ov-row').innerText")
         page.click("#ovKeyDocs .ov-row")
         page.wait_for_function("id => document.getElementById('drawer').classList.contains('open') && state.selEv === id", arg=doc["id"], timeout=10000)
         check("…the Overview's Key documents lists it, one tap opening it (#1135)", doc["title"] in row and "Advance directive" in row, row)
-        js("closeDrawer()")
+        js("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
         page.keyboard.press("Control+k")
         page.wait_for_selector("dialog.palette[open]", timeout=5000)
         page.fill("#palQ", "advance directive")
@@ -5350,6 +5364,20 @@ def lab_day_pdf_check(check, browser, base, cookies):
               and asked.get("charts") and asked.get("span") == "1y" and asked.get("more") and len(asked["more"]) == 1
               and after == ["PDF of this day's results", "false", True, f"Downloaded {d.suggested_filename}."],
               [d.suggested_filename, head, asked, after])
+        # (review round 3) closed, made or by Cancel, its choices (the span changed) are no change held in the drawer: ✕
+        # closes it, nothing asked
+        made = js("drawerHolds()")
+        pg.click("#dbody button:text-is(\"PDF of this day's results\")")
+        settle()
+        pg.select_option("#dbody form.labpdf select", "5y")
+        pg.click("#dbody form.labpdf button:text-is('Cancel')")
+        settle()
+        cancelled = js("drawerHolds()")
+        pg.click("#dclose")
+        settle(400)
+        closed = [js("!!document.querySelector('dialog.sg-ask[open]')"), js("drawer.classList.contains('open')")]
+        check("…closed by Make the PDF or its Cancel, its choices aren't held as a change: ✕ closes the drawer, nothing asked (review round 3)",
+              made is False and cancelled is False and closed == [False, False], [made, cancelled, closed])
     finally:
         ctx.close()
     return errs
@@ -5612,7 +5640,7 @@ def closing_1197_check(check, browser, base, cookies):
         page.wait_for_selector("#dbody .mr-time input[type=text]", timeout=10000)
         named = js(r"""[...document.querySelectorAll('#dbody .mr-time input[type=text]')].map(i => [i.getAttribute('aria-label'),
           (i.labels[0]?.textContent || '').trim(), !!i.labels[0]?.checkVisibility()])""")
-        js("closeDrawer()")
+        js("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
         check("…a medication schedule's Amount and Unit each named on the screen by a label of its own, not by its placeholder alone, "
               "the label's words in its name (#1197 item 6, 2.5.3)", named == [["Amount at time 1", "Amount", True], ["Unit at time 1", "Unit", True]], named)
 
@@ -12952,10 +12980,24 @@ def main():
             pop = js("document.querySelector('.rename-box').matches(':popover-open')")
             page.click("#dtitle")   # outside it, on words
             settle(100)
-            own = js("fetch('js/rename.js').then(r => r.text()).then(t => /keydown|pointerdown|mousedown|Escape/.test(t.replace(/\\/\\*[\\s\\S]*?\\*\\/|\\/\\/.*/g, '')))")
-            check("…a popover (#363): a click outside closes it, the drawer staying, focus back on its ✎; rename.js has no Escape or outside-click handler of its own",
+            check("…a popover (#363): a click outside closes it while no name is typed in it, the drawer staying, focus back on its ✎",
                   pop and js("!document.querySelector('.rename-box') && document.getElementById('drawer').classList.contains('open')")
-                  and js("document.activeElement.matches('#dbody > .source [data-rename=import]')") and own is False, [pop, own, js("document.activeElement.outerHTML.slice(0, 80)")])
+                  and js("document.activeElement.matches('#dbody > .source [data-rename=import]')"), [pop, js("document.activeElement.outerHTML.slice(0, 80)")])
+            # #772: …with a name typed in it, a click elsewhere (on the drawer's words, its body) leaves it open, the name kept (it
+            # was gone: a popover="auto"); Escape closes it, the drawer staying, focus back on its ✎
+            page.click("#dbody > .source [data-rename=import]")
+            page.wait_for_selector(".rename-box input", timeout=5000)
+            page.fill(".rename-box input", "Typed, not saved (fictional)")
+            kept772 = []
+            for at772 in ("#dtitle", "#dbody > .source"):
+                page.click(at772, position={"x": 2, "y": 2})
+                settle(100)
+                kept772.append(js("[document.querySelector('.rename-box')?.matches(':popover-open') ?? false, document.querySelector('.rename-box input')?.value ?? null]"))
+            page.keyboard.press("Escape")
+            settle(100)
+            kept772.append(js("[!document.querySelector('.rename-box'), document.getElementById('drawer').classList.contains('open'), document.activeElement.matches('#dbody > .source [data-rename=import]')]"))
+            check("…a name typed in it survives a click elsewhere, in the drawer too, and Escape then closes it, not the drawer (#772)",
+                  kept772 == [[True, "Typed, not saved (fictional)"]] * 2 + [[True, True, True]], kept772)
             page.set_viewport_size({"width": 1400, "height": 900})
             settle(200)
             page.click("#dbody > .source [data-rename=import]")
@@ -13481,16 +13523,61 @@ def main():
             js("switchTab('overview')")
             menu_click(page, "#journalBtn")
             settle(200)
-            check("Add → Journal entry opens the new-entry form, over the tab you were on (#173)",
+            check("Add → Journal entry opens the new-entry form, over the tab you were on (#173), as a Note, its words focused, no severity "
+                  "(#1362: a Symptom rated 5/10, saved so unrated)",
                   js("document.getElementById('dtitle').textContent === 'New journal entry' && state.tab === 'overview'")
-                  and page.input_value("#dbody input[type=date]") == js("isoDay(Date.now())") and page.is_visible("#dbody .jform input[type=text]"),
-                  js("[document.getElementById('dtitle').textContent, state.tab]"))
+                  and page.input_value("#dbody input[type=date]") == js("isoDay(Date.now())")
+                  and js("[document.querySelector('#dbody .jkinds [aria-checked=true]').dataset.kind, document.activeElement.tagName]") == ["note", "TEXTAREA"]
+                  and page.is_visible("#dbody .jform textarea") and not page.is_visible("#dbody .jform input[type=range]"),
+                  js("[document.getElementById('dtitle').textContent, state.tab, document.querySelector('#dbody .jkinds [aria-checked=true]').dataset.kind]"))
             check("…saying whose journal, with more than one profile", js("document.getElementById('dsub').textContent").endswith(" · My records"),
                   js("document.getElementById('dsub').textContent"))
             page.click("#dbody .jform button:text-is('Cancel')")
             settle(300)
             check("…and Cancel closes it, giving focus back to Add", js("!drawer.classList.contains('open') && document.activeElement.id === 'addMenuBtn'"),
                   js("document.activeElement.id"))
+            # #1362: a Symptom's severity is unset until the slider is moved, and saved so (the request goes nowhere: fetch is put out of the way for it)
+            js("""() => { window.fetchWas = window.fetch; window.sent1362 = [];
+              window.fetch = (u, o) => String(u).endsWith("/journal") && o?.method === "POST" ? (sent1362.push(JSON.parse(o.body)),
+                Promise.resolve(new Response(JSON.stringify({detail: "not sent"}), {status: 400}))) : fetchWas(u, o); }""")
+            js("journalNew()")
+            settle(300)
+            page.click("#dbody .jkinds [data-kind=symptom]")
+            page.fill("#dbody .jform input[type=text]", "Unrated (browser check)")
+            unset1362 = page.inner_text("#dbody output")
+            # (review round 2) a phone's scroll swipe that starts on the slider: pressed, then cancelled, nothing set
+            swiped1362 = js("""() => { const r = document.querySelector('#dbody input[type=range]');
+              for (const t of ['pointerdown', 'pointercancel']) r.dispatchEvent(new PointerEvent(t, {bubbles: true, pointerType: 'touch'}));
+              return document.querySelector('#dbody output').textContent; }""")
+            page.click("#dbody .jform button[type=submit]")
+            settle(300)
+            # (review round 3) a click on the thumb where it starts, 5: rated 5, though its value didn't change
+            box1362 = page.locator("#dbody input[type=range][id^=j-sev]").bounding_box()
+            page.mouse.click(box1362["x"] + box1362["width"] / 2, box1362["y"] + box1362["height"] / 2)
+            settle(200)
+            tapped1362 = [js("document.querySelector('#dbody input[type=range][id^=j-sev]').value"), page.inner_text("#dbody output[for^=j-sev]")]
+            page.click("#dbody .jform button[type=submit]")
+            settle(300)
+            page.focus("#dbody input[type=range]")
+            page.keyboard.press("End")
+            page.click("#dbody .jform button[type=submit]")
+            settle(300)
+            sent1362 = js("() => { window.fetch = fetchWas; return sent1362; }")
+            js("closeDrawer({force: true})")   # (the form holds what was typed: closed without the question, #771)
+            settle(300)
+            # (review round 3) a phone's tap on it, pressed and let go where it starts (no click comes on a phone): rated 5 too
+            js("journalNew()")
+            settle(300)
+            page.click("#dbody .jkinds [data-kind=symptom]")
+            tapped1362.append(js("""() => { const r = document.querySelector('#dbody input[type=range][id^=j-sev]');
+              for (const t of ['pointerdown', 'pointerup']) r.dispatchEvent(new PointerEvent(t, {bubbles: true, pointerType: 'touch'}));
+              return document.querySelector('#dbody output[for^=j-sev]').textContent; }"""))
+            js("closeDrawer({force: true})")   # (a kind chosen and the slider rated: closed past the question)
+            check("a Symptom's severity is “Not rated” until the slider is moved, tapped or clicked (a swipe that starts on it isn't) and is sent as none; "
+                  "clicked or tapped where it starts, it's rated 5 and sent so; moved, it is sent (#1362)",
+                  unset1362 == "Not rated" and swiped1362 == "Not rated" and tapped1362 == ["5", "5/10 · moderate", "5/10 · moderate"]
+                  and [x["severity"] for x in sent1362] == [None, 5, 10],
+                  [unset1362, swiped1362, tapped1362, sent1362])
             tab_click(page, "#tab-timeline")
             settle()
             # #277: the journal is a view of the Timeline tab, Timeline | Journal as Labs has Chart | Heatmap, in the
@@ -13814,8 +13901,8 @@ def main():
             js("journalNew()")
             settle(200)
             page.focus("#dbody .jkinds button[aria-checked=true]")
-            page.keyboard.press("ArrowRight")
-            page.keyboard.press("ArrowRight")
+            for _ in range(3):   # (a new entry is a Note, #1362)
+                page.keyboard.press("ArrowRight")
             check("a mood is the form's fourth kind: no time, no photos, a mood and an energy each on 0-10",
                   js("document.activeElement.dataset.kind") == "mood" and page.locator("#dbody .jscale input[type=range]").count() == 2
                   and not page.is_visible("#dbody input[type=time]") and not page.is_visible("#dbody .jphoto-in") and not page.is_visible("#dbody .jform input[type=text]"))
@@ -13828,7 +13915,7 @@ def main():
             page.click("#dbody .jform button[type=submit]")
             page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 3 && booted && document.getElementById('dtitle').textContent === 'Mood 9/10'", timeout=20000)
             mood_day = js("isoDay(JOURNAL.find(e => e.k === 'mood').ts)")
-            js("closeDrawer(); switchTab('timeline', 'timeline'); setRange(Date.now() - 20 * DAY, Date.now() + 5 * DAY)")
+            js("closeDrawer({force: true}); switchTab('timeline', 'timeline'); setRange(Date.now() - 20 * DAY, Date.now() + 5 * DAY)")   # (a reset: past the question, whatever a form in it holds)
             settle()
             lane = js("""({lane: [...document.querySelectorAll('#tl .lane-label')].some(t => t.textContent === 'Mood & energy'), n: document.querySelectorAll('#tl .jmood').length,
                 bars: document.querySelectorAll('#tl .jmood rect').length})""")
@@ -13859,6 +13946,7 @@ def main():
             jpeg = jpeg[:2] + b"\xff\xe1" + (len(app1) + 2).to_bytes(2, "big") + app1 + jpeg[2:]
             js("journalNew()")
             settle(200)
+            page.click("#dbody .jkinds [data-kind=symptom]")   # (a new entry is a Note, #1362)
             page.fill("#dbody .jform input[type=text]", "Rash (browser check)")
             page.set_input_files("#dbody .jphoto-in", files=[{"name": "rash.jpg", "mimeType": "image/jpeg", "buffer": jpeg}])
             page.wait_for_selector("#dbody .jpics-edit .jpic img", timeout=10000)
@@ -14225,6 +14313,7 @@ def main():
             js("journalNew()")
             settle(200)
             n479 = js("JOURNAL.length")
+            page.click("#dbody .jkinds [data-kind=symptom]")   # (a new entry is a Note, #1362)
             page.fill("#dbody .jform input[type=date]", "2207-11-20")
             page.fill("#dbody .jform input[type=text]", "Fictional typo (browser check)")
             page.click("#dbody .jform button[type=submit]")
@@ -14232,7 +14321,7 @@ def main():
             form479 = js("[JOURNAL.length, document.querySelector('#dbody .jform .edit-msg')?.textContent || '', document.activeElement.type]")
             check("…(#479) the entry form refuses a date more than a year ahead, typed: it says to check the year, focus on the date, nothing saved",
                   form479[0] == n479 and "more than a year ahead" in form479[1] and form479[2] == "date", [n479, form479])
-            page.keyboard.press("Escape")
+            js("closeDrawer({force: true})")   # (Escape, or closeDrawer(), would ask first, the form holding what was typed: #771)
             settle(300)
             check("…(#475) and one dated a year ahead is listed under All, which runs to it, and not under 2 years",
                   span472["all"][0] == ["Fictional, dated ahead", "Fictional, written after the records"] and span472["all"][3]
@@ -15624,7 +15713,7 @@ def main():
                 # palette finds both, done ones too, and opens them, from another page too
                 js("""async () => { await ownSend('POST', 'followups', {text: 'Zebra done follow-up (fictional)', done: true});
                     const r = DATA.requests[0]; await ownSend('PUT', `requests/${r.id}`, {...r, status: 'closed'}); }""")
-                js("closeDrawer(); switchTab('overview')")
+                js("closeDrawer({force: true}); switchTab('overview')")   # (a reset: past the question, whatever a form in it holds)
                 settle(400)
                 done1201 = [js("[document.querySelector('#ovFollowups details.fu-done > summary')?.textContent, document.querySelectorAll('#ovFollowups > .ov-row').length]")]
                 page.click("#ovFollowups details.fu-done > summary")
@@ -17061,10 +17150,18 @@ def main():
             # in it holds words typed and not saved: a plain click beside it then does nothing, focus staying in the
             # note. At 768 and 1100 px, and the wider panel at 1270
             typed755 = "Felt dizzy after the morning dose"
+            ASKED794 = "() => document.querySelector('dialog.sg-ask[open] h2')?.textContent ?? null"
+
+            def keep794():   # #794: the click beside it asks; Keep editing
+                asked = js(ASKED794)
+                if asked:
+                    page.click("dialog.sg-ask[open] button:text-is('Keep editing')")
+                    settle(200)
+                return asked
             NOTE755 = "() => [drawer.classList.contains('open'), document.querySelector('#drawer textarea')?.value ?? null, document.activeElement.matches('#drawer textarea')]"
 
             def open755(note):   # a row whose record takes a journal note (not a journal entry's own), and a note typed
-                js("closeDrawer()")
+                js("closeDrawer({force: true})")   # (the last one's note typed: closed past the question)
                 js("""() => [...document.querySelectorAll('#list .tl-row')].find(r => (e => e && !['journal', 'mood', 'cycle'].includes(e.k))(byId.get(+r.dataset.id))).focus()""")
                 page.keyboard.press("Enter")
                 page.wait_for_selector("#drawer.open", timeout=5000)
@@ -17096,13 +17193,15 @@ def main():
                 open755(True)
                 page.mouse.click(20, 400)
                 settle(300)
-                drag755[f"{w755}{' wider' if wide755 else ''}"] = got755 + [js(NOTE755)]
-                js("closeDrawer()")
+                asked794 = keep794()
+                drag755[f"{w755}{' wider' if wide755 else ''}"] = got755 + [js(NOTE755), asked794]
+                js("closeDrawer({force: true})")   # (a note typed: closed past the question)
                 settle(300)
             js("setWide(false)")
-            check("…a drag from its title or from a note being typed, let go beside it, keeps it, and so does a click beside it with a note typed, "
-                  "the note kept and focus in it, at 768 and 1100 px and the wider panel at 1270 (#755: the note was gone, nothing asked)",
-                  len(drag755) == 3 and all(v == [True, [True, typed755, True], [True, typed755, True]] for v in drag755.values()), drag755)
+            check("…a drag from its title or from a note being typed, let go beside it, keeps it; a click beside it with a note typed asks first, and "
+                  "Keep editing keeps it, the note kept and focus in it, at 768 and 1100 px and the wider panel at 1270 (#755: the note was gone, nothing "
+                  "asked; #794: kept, and nothing said why)",
+                  len(drag755) == 3 and all(v == [True, [True, typed755, True], [True, typed755, True], "Discard your changes?"] for v in drag755.values()), drag755)
             # #784: …nor while any field of a form in it has changed, not only words typed: each kind of field in the
             # drawer's forms set (a dose's radio, date and time; a reminder's time, day and end; a journal entry's kind and
             # mood, severity slider, date, medication, a place on the body and a photo; Fix date's date and time; Change
@@ -17127,7 +17226,7 @@ def main():
                 (EV.find(e => e.k === 'imaging' || e.k === 'procedure') || {}).id]""")
 
             def fix784(eid, item):   # a record's correction from its ⋯ menu
-                js("id => { closeDrawer(); openEvent(byId.get(id)); }", eid)
+                js("id => { closeDrawer({force: true}); openEvent(byId.get(id)); }", eid)
                 page.wait_for_function("t => [...document.querySelectorAll('#dmoreList .menu-item')].some(b => b.textContent === t)", arg=item, timeout=5000)
                 js("t => [...document.querySelectorAll('#dmoreList .menu-item')].find(b => b.textContent === t).click()", item)
                 if item == "Change category":
@@ -17142,12 +17241,12 @@ def main():
                 n = js("document.querySelectorAll('#dbody .jpics-edit .jpic').length")
                 page.set_input_files("#dbody .jphoto-in", files=[{"name": "rash.png", "mimeType": "image/png", "buffer": png784}])
                 page.wait_for_function("n => document.querySelectorAll('#dbody .jpics-edit .jpic').length > n", arg=n, timeout=5000)
-            forms784 = {"dose": lambda: js("closeDrawer(); doseForm(MEDS[0], null, {})"), "reminder": lambda: js("closeDrawer(); medReminderForm(MEDS[0], null)"),
-                        "journal": lambda: js("closeDrawer(); journalNew()"), "Fix date": lambda: fix784(ev784[1], "Fix date"),
+            forms784 = {"dose": lambda: js("closeDrawer({force: true}); doseForm(MEDS[0], null, {})"), "reminder": lambda: js("closeDrawer({force: true}); medReminderForm(MEDS[0], null)"),
+                        "journal": lambda: js("closeDrawer({force: true}); journalForm(null, {kind: 'symptom'}, closeDrawer)"), "Fix date": lambda: fix784(ev784[1], "Fix date"),
                         "Change category": lambda: fix784(ev784[0], "Change category"),
-                        "reminder of two times": lambda: js("closeDrawer(); medReminderForm(MEDS[0], {id: -811, times: ['08:00', '20:00'], days: MR_DAYS.map(d => d[0]), "
+                        "reminder of two times": lambda: js("closeDrawer({force: true}); medReminderForm(MEDS[0], {id: -811, times: ['08:00', '20:00'], days: MR_DAYS.map(d => d[0]), "
                                                             "from: zToday(), until: null, tz: 'UTC', on: true})"),
-                        "journal entry with two photos": lambda: js("closeDrawer(); journalForm({id: -811, kind: 'symptom', t: isoDay(Date.now()), title: 'Rash', severity: 3, "
+                        "journal entry with two photos": lambda: js("closeDrawer({force: true}); journalForm({id: -811, kind: 'symptom', t: isoDay(Date.now()), title: 'Rash', severity: 3, "
                                                                     "note: '', med: null, where: [], photos: [{id: 'browser-check-811a', alt: ''}, {id: 'browser-check-811b', alt: ''}]}, {}, closeDrawer)")}
             set784 = [
                 ("dose", "Skipped", lambda: page.click("#dbody .dose-st [data-st=skipped]")),
@@ -17189,7 +17288,8 @@ def main():
                     before784 = js(SIG784)
                     page.mouse.click(20, 400)
                     settle(300)
-                    kept784[f"{w784} {form784}: {what784}"] = [before784[2:4] != drawn784[2:4], js(SIG784) == before784]
+                    asked784 = keep794() == "Discard your changes?"
+                    kept784[f"{w784} {form784}: {what784}"] = [before784[2:4] != drawn784[2:4], js(SIG784) == before784, asked784]
                 for form784, open784 in forms784.items():
                     open784()
                     settle(200)
@@ -17204,16 +17304,401 @@ def main():
                     page.mouse.click(20, 400)
                     settle(300)
                     shut784[f"{w784} {form784}: {what784}"] = js("document.getElementById('drawer').classList.contains('open')")
-                js("closeDrawer()")
+                js("closeDrawer({force: true})")   # (words typed: closed past the question)
                 settle(300)
             page.unroute(photos784)
             page.unroute(pics811)
             check("…nor while a field of a form in it has changed, words typed or not: a dose's Skipped, date or time, a reminder's time, day or end, a "
                   "journal entry's mood, severity, date, medication, place or photo, Fix date's new date, Change category's choice or ticks, a reminder's "
-                  "time or a journal photo removed; a click beside it keeps the drawer, the form and focus as they were, at 768 and 1100 px; with nothing "
-                  "changed, or a change undone (a photo added and removed, a time added and removed), it still closes each (#784, #811)",
-                  len(kept784) == 2 * len(set784) and all(v == [True, True] for v in kept784.values()) and len(shut784) == 2 * (len(forms784) + len(undone784))
-                  and not any(shut784.values()), [{k: v for k, v in kept784.items() if v != [True, True]}, {k: v for k, v in shut784.items() if v}])
+                  "time or a journal photo removed; a click beside it asks first (#794), and Keep editing keeps the drawer, the form and focus as they "
+                  "were, at 768 and 1100 px; with nothing changed, or a change undone (a photo added and removed, a time added and removed), it still "
+                  "closes each (#784, #811)",
+                  len(kept784) == 2 * len(set784) and all(v == [True, True, True] for v in kept784.values()) and len(shut784) == 2 * (len(forms784) + len(undone784))
+                  and not any(shut784.values()), [{k: v for k, v in kept784.items() if v != [True, True, True]}, {k: v for k, v in shut784.items() if v}])
+            # ---- #771, #794, #1354: closing the drawer by hand with a change not saved asks first, Keep editing (focused) or
+            # Discard, whichever way: ✕, Escape, a phone's sheet swiped down, a click beside it (#794: it stayed open, nothing
+            # said) and Back, which closes only the drawer and stays on the tab (#1354: Back left the tab, or did nothing, or
+            # closed the form unasked, a different way for each sheet). At 412 px: a journal entry, a Timeline row, Follow-up,
+            # Records request and Add a medication from Add; ✕, Escape and the swipe; the click beside it at 1100 px
+            ASK771 = """() => { const q = document.querySelector('dialog.sg-ask[open]'); return q && [q.querySelector('h2').textContent,
+              q.getAttribute('role'), document.activeElement.textContent, q.querySelector('.sg-ask-msg').textContent]; }"""
+            AT771 = "() => [location.hash, state.tab, drawer.classList.contains('open'), [...document.querySelectorAll('#dbody form :is(textarea, input[type=text])')].find(f => f.checkVisibility())?.value ?? null]"
+            QUESTION771 = ["Discard your changes?", "alertdialog", "Keep editing", "What you typed or changed here isn't saved."]
+            got771 = {}
+
+
+            def answer771(keep):
+                page.click("dialog.sg-ask[open] button:text-is('%s')" % ("Keep editing" if keep else "Discard"))
+                settle(300)
+
+
+            js("closeDrawer({force: true})")   # (words typed: closed past the question)
+            page.set_viewport_size({"width": 412, "height": 860})
+            settle(300)
+            open_tab("overview")
+            open_tab("timeline")
+            settle(300)
+            # a journal entry, a note typed: Back asks, Keep editing keeps it and its entry (Back asks again), Discard closes it
+            menu_click(page, "#journalBtn")
+            page.wait_for_selector("#drawer.open textarea", timeout=5000)
+            settle(300)
+            got771["journal opens"] = [js("document.querySelector('#dbody .jkinds [aria-checked=true]').dataset.kind"), js("document.activeElement.tagName")]
+            page.keyboard.type("Dizzy after the new dose (fictional)")
+            page.go_back()
+            settle(400)
+            got771["journal back"] = [js(ASK771), js(AT771)]
+            answer771(True)
+            got771["journal kept"] = [js(AT771), js("document.activeElement.matches('#dbody textarea')")]
+            page.go_back()
+            settle(400)
+            got771["journal back again"] = js(ASK771)
+            answer771(False)
+            got771["journal discarded"] = js(AT771)
+            # a Timeline row: Back closes it, on the Timeline still
+            page.click("#list .tl-row >> nth=0")
+            page.wait_for_selector("#drawer.open", timeout=5000)
+            settle(300)
+            page.go_back()
+            settle(400)
+            got771["row back"] = [js(ASK771), js(AT771)]
+            # Follow-up, nothing typed: Back closes it, and the next Back is the tab before (its link's entry was the drawer's)
+            menu_click(page, "#fuAddLink")
+            page.wait_for_selector("#drawer.open", timeout=5000)
+            settle(300)
+            page.go_back()
+            settle(400)
+            got771["follow-up back"] = [js(ASK771), js(AT771)]
+            page.go_back()
+            settle(400)
+            got771["then the tab before"] = js(AT771)[:3]
+            open_tab("timeline")
+            settle(300)
+            # a row's drawer closed by a link to another tab in it (charts.js's, closeDrawer() then pickTab()): Back is the Timeline
+            page.click("#list .tl-row >> nth=0")
+            page.wait_for_selector("#drawer.open", timeout=5000)
+            settle(300)
+            js("closeDrawer(); pickTab('labs')")
+            settle(400)
+            page.go_back()
+            settle(400)
+            got771["linked away, back"] = js(AT771)[:3]
+            # a row's drawer closed by ✕: Back is the tab before, not the same Timeline again (its entry left behind)
+            open_tab("overview")
+            open_tab("timeline")
+            settle(300)
+            page.click("#list .tl-row >> nth=0")
+            page.wait_for_selector("#drawer.open", timeout=5000)
+            settle(300)
+            page.click("#dclose")
+            settle(300)
+            page.go_back()
+            settle(500)
+            got771["✕ then back"] = js(AT771)[:3]
+            open_tab("timeline")
+            settle(300)
+            # Records request, its recipient typed: Back asks; Discard closes it, on the Timeline
+            menu_click(page, "#rqAddLink")
+            page.wait_for_selector("#drawer.open form input", timeout=5000)
+            settle(300)
+            page.keyboard.type("Fictional Clinic")
+            page.go_back()
+            settle(400)
+            got771["request back"] = [js(ASK771), js(AT771)[:3]]
+            answer771(False)
+            got771["request discarded"] = js(AT771)[:3]
+            # Add a medication: its own tab, Medications, and Back stays there
+            menu_click(page, "#medAddLink")
+            page.wait_for_selector("#drawer.open form input", timeout=5000)
+            settle(300)
+            page.keyboard.type("Fictionalol")
+            page.go_back()
+            settle(400)
+            got771["medication back"] = [js(ASK771), js(AT771)[:3]]
+            answer771(False)
+            got771["medication discarded"] = js(AT771)[:3]
+            # ✕ and Escape (#771), and the sheet swiped down by its handle (#792)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type("Half a note")
+            page.click("#dclose")
+            settle(300)
+            got771["✕"] = js(ASK771)
+            page.keyboard.press("Escape")   # the question's Escape: Keep editing
+            settle(300)
+            got771["✕ kept"] = [js(ASK771), js(AT771)[2:], js("document.activeElement.id")]   # (focus back on ✕)
+            page.focus("#dbody textarea")   # (Escape on ✕ puts its tooltip away first, #261)
+            page.keyboard.press("Escape")
+            settle(300)
+            got771["Escape"] = js(ASK771)
+            page.keyboard.press("Enter")   # on Keep editing
+            settle(300)
+            grab771 = page.locator("#drawer .sg-grab").bounding_box()
+            page.mouse.move(grab771["x"] + grab771["width"] / 2, grab771["y"] + 4)
+            page.mouse.down()
+            page.mouse.move(grab771["x"] + grab771["width"] / 2, grab771["y"] + 300, steps=8)
+            page.mouse.up()
+            settle(400)
+            got771["swiped"] = [js(ASK771), js("getComputedStyle(drawer).getPropertyValue('--drag')")]
+            got771["swiped wide"] = js("document.documentElement.scrollWidth <= 412 && (q => q.getBoundingClientRect().right <= 412)(document.querySelector('dialog.sg-ask[open]'))")
+            answer771(False)
+            got771["swiped discarded"] = js(AT771)[2:]
+            # a click beside it, 1100 px (#794): asked; nothing changed, it closes as before
+            page.set_viewport_size({"width": 1100, "height": 800})
+            settle(300)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type("Beside")
+            page.mouse.click(20, 400)
+            settle(300)
+            got771["beside"] = js(ASK771)
+            answer771(True)
+            got771["beside kept"] = [js(AT771)[2:], js("document.activeElement.matches('#dbody textarea')")]
+            js("closeDrawer({force: true})")   # (words typed: closed past the question)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            open_tab("timeline")   # (where the checks below are)
+            settle(300)
+            check("closing the drawer with a change not saved asks first, Keep editing (focused) or Discard: Back at 412 px from a journal entry, Records "
+                  "request and Add a medication, ✕, Escape, the sheet swiped down, and a click beside it at 1100 px (#771, #792, #794, #1354)",
+                  got771["journal opens"] == ["note", "TEXTAREA"]
+                  and all(got771[k] == QUESTION771 for k in ("journal back again", "✕", "Escape"))
+                  and got771["journal back"] == [QUESTION771, ["#timeline", "timeline", True, "Dizzy after the new dose (fictional)"]]
+                  and got771["journal kept"] == [["#timeline", "timeline", True, "Dizzy after the new dose (fictional)"], True]
+                  and got771["journal discarded"] == ["#timeline", "timeline", False, None]
+                  and got771["request back"] == [QUESTION771, ["#timeline", "timeline", True]] and got771["request discarded"] == ["#timeline", "timeline", False]
+                  and got771["medication back"] == [QUESTION771, ["#medications", "medications", True]] and got771["medication discarded"] == ["#medications", "medications", False]
+                  and got771["✕ kept"] == [None, [True, "Half a note"], "dclose"] and got771["swiped"][0] == QUESTION771 and got771["swiped"][1].strip() == "0px"
+                  and got771["swiped wide"] and got771["swiped discarded"] == [False, None]
+                  and got771["beside"] == QUESTION771 and got771["beside kept"] == [[True, "Beside"], True], got771)
+            check("…Back with nothing changed closes only the drawer, on the tab still: a Timeline row, Follow-up; Follow-up's link left no entry of its "
+                  "own, so the next Back is the tab before; a row's drawer left by a link to another tab, Back returns to the Timeline; closed by ✕, Back is the tab before (#1354)",
+                  got771["row back"] == [None, ["#timeline", "timeline", False, None]] and got771["follow-up back"] == [None, ["#timeline", "timeline", False, None]]
+                  and got771["then the tab before"] == ["#overview", "overview", False] and got771["linked away, back"] == ["#timeline", "timeline", False]
+                  and got771["✕ then back"] == ["#overview", "overview", False], got771)
+            # ---- #1354 (round 1): words typed are never dropped unasked. (B1) a second Back while the question is up left the
+            # tab and closed the drawer; (B2) another tab picked at 1400 px closed it; (B3) a phone's Back reaching the
+            # dialog's close watcher (Escape with the page's own Escape handling out of the way) closed it on the second request
+            WORDS1354 = "Words not to lose (fictional)"
+            page.set_viewport_size({"width": 412, "height": 860})
+            settle(300)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            page.go_back()
+            settle(400)
+            page.go_back()
+            settle(600)
+            two_backs = [js(ASK771), js(AT771), js("document.querySelectorAll('dialog.sg-ask[open]').length")]
+            answer771(True)
+            two_backs_kept = js(AT771)
+            js("closeDrawer({force: true})")   # (words typed: closed past the question)
+            settle(200)
+            check("a second Back while 'Discard your changes?' is up leaves the tab and the drawer as they were, the one question open; Keep editing keeps the words (#1354)",
+                  two_backs == [QUESTION771, ["#timeline", "timeline", True, WORDS1354], 1] and two_backs_kept == ["#timeline", "timeline", True, WORDS1354], [two_backs, two_backs_kept])
+            page.set_viewport_size({"width": 1400, "height": 900})
+            settle(300)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            page.click("#tab-labs")
+            settle(500)
+            tab_ask = [js(ASK771), js(AT771)]
+            answer771(True)
+            tab_kept = js(AT771)
+            page.click("#tab-labs")
+            settle(300)
+            answer771(False)
+            tab_gone = js(AT771)
+            check("at 1400 px another tab picked with words typed asks first: Keep editing leaves the tab, address and drawer; Discard shows the tab (#1354)",
+                  tab_ask == [QUESTION771, ["#timeline", "timeline", True, WORDS1354]] and tab_kept == ["#timeline", "timeline", True, WORDS1354]
+                  and tab_gone[0].startswith("#labs") and tab_gone[1:3] == ["labs", False], [tab_ask, tab_kept, tab_gone])
+            open_tab("timeline")
+            page.set_viewport_size({"width": 412, "height": 860})
+            settle(300)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            js("""() => { addEventListener('keydown', e => { if (e.key === 'Escape') e.stopImmediatePropagation(); }, true); }""")   # (only the browser's close request)
+            watcher = []
+            for _ in range(3):
+                page.keyboard.press("Escape")
+                settle(300)
+                watcher.append(js("() => [drawer.open, drawer.classList.contains('open'), document.querySelector('#dbody textarea')?.value]"))
+            watcher_ask = js(ASK771)
+            check("a phone's Back reaching the dialog's close watcher again and again never closes the drawer with words typed, and the question is asked (#1354)",
+                  all(w == [True, True, WORDS1354] for w in watcher) and watcher_ask is not None, [watcher, watcher_ask])
+            if watcher_ask:
+                answer771(False)
+            js("closeDrawer({force: true})")   # (words typed: closed past the question)
+            # ---- #1354 (round 2): one way out of the drawer (drawer.js drawerGuard). (R2-4) at 1400 px, docked, an Add form
+            # drawn over typed words (Add → Add a medication, Follow-up) and another Timeline row clicked asked, or not,
+            # and drew over them at once; (R2-3) a Back the browser can't cancel (a phone's Back again, no tap between)
+            # closed the drawer under the question and showed it again on top, the question covered; (R2-5) leaving the
+            # page (reload, the tab closed, Back to another page) dropped them unasked
+            page.set_viewport_size({"width": 1400, "height": 900})
+            open_tab("timeline")
+            settle(300)
+            r2 = {}
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            r2["unload"] = js("() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; }")
+            js("location.hash = '#add-medication'")
+            settle(600)
+            r2["add med"] = [js(ASK771), js(AT771)]
+            answer771(True)
+            r2["add med kept"] = [js(AT771), js("document.getElementById('dtitle').textContent")]
+            js("location.hash = '#add-followup'")
+            settle(600)
+            r2["add follow-up"] = js(ASK771)
+            answer771(False)
+            r2["add follow-up discarded"] = [js("() => [location.hash, state.tab, drawer.classList.contains('open')]"), js("document.getElementById('dtitle').textContent")]
+            js("closeDrawer({force: true})")   # (an empty Add form: nothing typed to ask about)
+            settle(300)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            page.click("#list .tl-row >> nth=0")
+            settle(500)
+            r2["row"] = [js(ASK771), js(AT771), js("document.getElementById('dtitle').textContent")]
+            answer771(True)
+            r2["row kept"] = [js(AT771), js("document.getElementById('dtitle').textContent")]
+            page.click("#list .tl-row >> nth=0")
+            settle(500)
+            answer771(False)
+            settle(300)
+            r2["row discarded"] = js("() => [drawer.classList.contains('open'), state.selEv === +document.querySelector('#list .tl-row').dataset.id, !!document.querySelector('#dbody form.jform')]")
+            r2["unload after"] = js("() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; }")
+            js("closeDrawer({force: true})")   # (nothing typed in the record's drawer)
+            page.set_viewport_size({"width": 412, "height": 860})
+            settle(300)
+            js("journalNew()")
+            settle(300)
+            page.keyboard.type(WORDS1354)
+            js("drawer.dispatchEvent(new Event('cancel', {cancelable: true}))")   # the first Back: asked
+            settle(300)
+            js("() => { if (!drawer.dispatchEvent(new Event('cancel', {cancelable: false}))) return; drawer.close(); }")   # Back again: the browser closes it
+            settle(400)
+            r2["uncancelable"] = [js(ASK771), js("""() => { const b = [...document.querySelectorAll('dialog.sg-ask[open] button')].find(b => b.textContent === 'Keep editing');
+              if (!b) return null; const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; }"""),
+              js("document.querySelectorAll('dialog.sg-ask[open]').length")]
+            js("() => [...document.querySelectorAll('dialog.sg-ask[open] button')].find(b => b.textContent === 'Keep editing')?.click()")
+            settle(400)
+            r2["uncancelable kept"] = [js("() => [drawer.open, drawer.classList.contains('open'), document.querySelector('#dbody textarea')?.value]"),
+                                       js("document.querySelectorAll('dialog.sg-ask[open]').length"),
+                                       js("document.activeElement.matches('#dbody textarea')")]   # (review round 3: focus was left on ✕)
+            js("closeDrawer({force: true})")   # (words typed: closed past the question)
+            # (review round 3) leaving the page with them raises no browser pop-up (#210): that question (round 2's) came after
+            # a save that reloads the page too, and its Stay left the form saving, a second press a second entry
+            check("words typed in the drawer at 1400 px: Add → Add a medication drawn over them asks first, Keep editing keeps them on the tab and address they were on; "
+                  "Discard draws the Add form; leaving the page raises no browser pop-up, with them or after (#1354, review rounds 2 and 3)",
+                  r2["unload"] is False and r2["add med"] == [QUESTION771, ["#timeline", "timeline", True, WORDS1354]]
+                  and r2["add med kept"] == [["#timeline", "timeline", True, WORDS1354], "New journal entry"]
+                  and r2["add follow-up"] == QUESTION771 and r2["add follow-up discarded"] == [["#timeline", "timeline", True], "Add a follow-up"]
+                  and r2["unload after"] is False, r2)
+            check("…another Timeline row clicked over them asks first: Keep editing keeps the words, Discard opens the row (#1354, review round 2)",
+                  r2["row"] == [QUESTION771, ["#timeline", "timeline", True, WORDS1354], "New journal entry"]
+                  and r2["row kept"] == [["#timeline", "timeline", True, WORDS1354], "New journal entry"] and r2["row discarded"] == [True, True, False], r2)
+            check("…a phone's Back the browser can't cancel, with the question up, leaves the question on top and answerable; Keep editing shows the drawer again, "
+                  "words kept, focus back in them (#1354, review rounds 2 and 3)",
+                  r2["uncancelable"] == [QUESTION771, True, 1] and r2["uncancelable kept"] == [[True, True, WORDS1354], 0, True], r2)
+            # ---- #1354 (round 3): a save or an Undo answered forgets only the form it was sent from, and draws the drawer
+            # again only while it shows what it was sent from. (R3-1a) a record's Rename typed in, then its own Undo of an
+            # earlier edit: the Undo's answer forgot every form and drew the record again over the title typed; (R3-1b) a
+            # dose's Remove slow to be answered, Log a dose opened meanwhile and a note typed: drawn over by the medication
+            page.set_viewport_size({"width": 1400, "height": 900})
+            open_tab("timeline")
+            settle(300)
+            r3 = {}
+            MENU3 = "t => [...document.querySelectorAll('#dmoreList .menu-item')].find(b => b.textContent === t).click()"
+            r3eid = js("EV.find(e => e.k === 'visit' && !e.hidden).id")
+            r3title = js("id => byId.get(id).title", r3eid)
+            js("id => openEvent(byId.get(id))", r3eid)
+            settle(800)
+            js(MENU3, "Rename")
+            settle(300)
+            page.fill("#dbody .edit-form input[type=text]", "Renamed once (browser check)")
+            page.click("#dbody .edit-form button:text-is('Save')")
+            page.wait_for_function("document.getElementById('dtitle').textContent === 'Renamed once (browser check)'", timeout=10000)
+            settle(300)
+            js(MENU3, "Rename")
+            settle(300)
+            page.fill("#dbody .edit-form input[type=text]", "")
+            page.click("#dbody .edit-form input[type=text]")
+            page.keyboard.type("A second title typed (browser check)")
+            r3edit = js("() => (DATA.edits || []).filter(x => x.action === 'rename' && x.value?.title === 'Renamed once (browser check)').map(x => x.id)")
+            page.click(f"#dbody .edited button[data-edit='{r3edit[0] if r3edit else 0}']")
+            page.wait_for_function("ids => !(DATA.edits || []).some(x => ids.includes(x.id))", arg=r3edit, timeout=10000)   # (Undo all: a rename goes to the similar visits too)
+            settle(500)
+            r3["undo"] = [js(ASK771), js("() => [drawer.classList.contains('open'), document.querySelector('#dbody .edit-form input[type=text]')?.value ?? null]"),
+                          len(r3edit) > 0, js("id => byId.get(id).title", r3eid)]
+            js("closeDrawer({force: true})")   # (a title typed in its Rename: closed past the question)
+            settle(300)
+            # (b) a medication's dose, logged for the check, removed while the server's answer is held back 2 s
+            r3key = js("MEDS.find(m => mrStarted(m)).key")
+            js("""k => api(`profiles/${PROFILE.id}/medications/doses`, {method: 'POST', body: JSON.stringify({med: k, t: isoDay(Date.now()) + 'T00:01',
+              status: 'taken', note: 'Dose to remove (browser check)'})}).then(r => r.json()).then(j => storePut('doses', j))""", r3key)
+            settle(500)
+            js("k => openMedication(MEDS.find(m => m.key === k))", r3key)
+            settle(800)
+            js("""() => { window.fetchWas3 = window.fetch; window.fetch = (u, o) => o?.method === 'DELETE' && String(u).includes("/medications/doses/")
+              ? new Promise(r => setTimeout(r, 2000)).then(() => fetchWas3(u, o)) : fetchWas3(u, o); }""")
+            DOSE3 = "() => [...document.querySelectorAll('#dbody .doselist li')].findIndex(li => li.textContent.includes('Dose to remove (browser check)'))"
+            if js(DOSE3) < 0:
+                js("document.querySelector('#dbody [data-whole]')?.click()")   # (Show all)
+                settle(200)
+            r3dose = js(DOSE3)
+            page.locator("#dbody .doselist li").nth(max(r3dose, 0)).locator("button:text-is('Remove')").click()
+            settle(200)
+            page.click("dialog.sg-ask[open] button:text-is('Remove')")
+            settle(150)
+            js("k => doseForm(MEDS.find(m => m.key === k), null, {})", r3key)
+            settle(200)
+            page.click("#dbody form.jform textarea")
+            page.keyboard.type("Typed while the Remove was on its way (browser check)")
+            page.wait_for_function("() => !(DOSES || []).some(d => d.note === 'Dose to remove (browser check)')", timeout=10000)
+            settle(800)
+            r3["remove"] = [r3dose >= 0, js(ASK771), js("document.getElementById('dtitle').textContent"),
+                            js("document.querySelector('#dbody form.jform textarea')?.value ?? null")]
+            js("() => { window.fetch = fetchWas3; }")
+            js("closeDrawer({force: true})")   # (a note typed in Log a dose: closed past the question)
+            settle(300)
+            check("a save's answer forgets only the form it came from and draws the drawer again only while it still shows it: a record's Undo, with a new "
+                  "title typed in its Rename, undoes the edit and keeps the title typed, nothing asked; a dose's Remove answered after Log a dose was opened "
+                  "and a note typed leaves the note and the form (#1354, review round 3)",
+                  r3["undo"] == [None, [True, "A second title typed (browser check)"], True, r3title]
+                  and r3["remove"] == [True, None, "Log a dose", "Typed while the Remove was on its way (browser check)"], r3)
+            page.reload()
+            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            settle(300)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            open_tab("timeline")
+            settle(300)
+            # (#1354) a tab of its own, the app its first entry: the drawer closed by ✕ then Back has no entry to hop back to (history.back()
+            # lands nowhere); that must not leave the next drawer unmarked, whose Back then took the tab with it, the words lost
+            ctx1354 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+            ctx1354.add_cookies([c for c in page.context.cookies() if c["name"] == "sg_session"])
+            p1354 = ctx1354.new_page()
+            p1354.goto(base + "/#timeline")
+            p1354.wait_for_function("typeof booted !== 'undefined' && booted && EV.length > 0", timeout=20000)
+            p1354.wait_for_timeout(500)
+            first1354 = p1354.evaluate("[history.length, navigation.canGoBack]")
+            p1354.click("#list .tl-row >> nth=0")
+            p1354.wait_for_selector("#drawer.open", timeout=5000)
+            p1354.click("#dclose")
+            p1354.wait_for_timeout(300)
+            p1354.go_back()
+            p1354.wait_for_timeout(500)
+            p1354.click("#tab-labs")
+            p1354.wait_for_timeout(500)
+            p1354.evaluate("journalNew()")
+            p1354.wait_for_timeout(300)
+            p1354.keyboard.type(WORDS1354)
+            p1354.go_back()
+            p1354.wait_for_timeout(600)
+            first_back = [p1354.evaluate(ASK771), p1354.evaluate(AT771)]
+            ctx1354.close()
+            check("in a tab whose first entry is the app, closing a drawer and going Back leaves no hop waiting: the next drawer's Back asks, the words kept (#1354)",
+                  first1354[1] is False and first_back[0] == QUESTION771 and first_back[1][2:] == [True, WORDS1354], [first1354, first_back])
             page.set_viewport_size({"width": 1400, "height": 900})
             page.focus("#list .tl-row")
             page.keyboard.press("Enter")
@@ -18152,7 +18637,7 @@ def main():
             settle(200)
             c = js(controls)
             check("pick one: the journal form's kinds have exactly one checked", [g[1:] for g in c["groups"] if g[0] == "Kind of entry"] == [[1, True]], c["groups"])
-            js("closeDrawer()")
+            js("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
             open_tab("timeline")
             look = r"""(() => {
               const cs = (n, p) => getComputedStyle(n, p || null), lab = [...document.querySelectorAll('#chips .toggle')].find(b => b.textContent.startsWith('Labs'));
@@ -19253,7 +19738,7 @@ def main():
                     cut987 = [f"{n} {b} px of {c}" for n, b, c in got987 if c > b + 0.5] + [f"its two on {len(set(r))} lines" for r in rows987 if not big987 and w987 >= 360 and len(set(r)) > 1]
                     if cut987 or len(got987) < 2 or not rows987:
                         bad987[f"{form987} at {w987} px{', text at 200%' if big987 else ''}"] = cut987 or got987
-            js("() => { closeDrawer(); document.adoptedStyleSheets = []; }")
+            js("() => { closeDrawer({force: true}); document.adoptedStyleSheets = []; }")   # (a reset: past the question, whatever a form in it holds)
             page.set_viewport_size({"width": 1400, "height": 900})
             settle(300)
             check("…and none in a reminder's, a dose's or a journal entry's form, its From and Until or its date and time, nor a reminder's times: at 320, 360 "
@@ -23032,6 +23517,16 @@ def main():
             check("…a card opening its section, with the way back above it, and the Overview fitting 375 px", not hub_bad, hub_bad)
             back1076 = js("document.querySelector('.src-back').textContent.trim()")
             check("…the way back says \"All sources\", its group's name, not a second \"Overview\" beside the bottom bar's (#1076, #1273)", back1076 == "All sources", back1076)
+            # #1384: …and Back from a card's section to the address with no # shows the first group, All sources, as the address
+            # says (it kept showing Type records in)
+            page.goto(base + "/sources.html?profile=2")
+            page.wait_for_function("document.querySelector('main').dataset.group === 'overview'", timeout=10000)
+            page.click("#srcList .src-in[data-way=manual] .src-in-n a")
+            page.wait_for_function("document.querySelector('main').dataset.group === 'manual'", timeout=10000)
+            page.go_back()
+            settle(500)
+            back1384 = js("[location.hash, document.querySelector('main').dataset.group, document.getElementById('groupTitle').textContent]")
+            check("…Back to the address with no # shows the first group, All sources (#1384: Type records in stayed)", back1384 == ["", "overview", "All sources"], back1384)
             page.set_viewport_size({"width": 1400, "height": 900})
 
             # ---- a SMART Health Link pasted (#94): its host, label and passcode flag are shown and nothing is fetched;
@@ -28912,21 +29407,32 @@ def main():
             form = zb.inner_text("#dtitle")
             zb.click("#drawer [role=radio]:text-is('Note')")
             zb.fill("#drawer textarea", "A first note")
-            zb.click("#drawer button[type=submit]")
+            # (review round 3) the save reloads the page: no browser pop-up comes ("Leave site?", #210: its Stay left the
+            # form saving), and a second press while the first is on its way saves nothing more (it saved a second entry)
+            popups472 = []
+            def popup472(d):
+                popups472.append(d.type)
+                d.accept()
+            zb.on("dialog", popup472)
+            zb.evaluate("() => { const b = document.querySelector('#drawer button[type=submit]'); b.click(); b.click(); }")
             # (#472: and shows it at once, on the Timeline's Journal view: the page again, as it has records now)
             zb.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid3} && state.tlView === 'journal'", timeout=20000)
+            zb.remove_listener("dialog", popup472)
             saved = zb.evaluate("[location.hash, document.getElementById('journalHome').checkVisibility() && document.getElementById('journalHome').innerText.includes('A first note')]")
-            check("…on an empty profile, Add → Log a dose from another page says there's no medication to log, and Journal entry opens its form, saves, and shows the entry on the Timeline's Journal view (#472)",
+            entries472 = zb.evaluate(f"fetch('api/profiles/{pid3}/journal').then(r => r.json()).then(j => j.entries.map(e => e.note))")
+            check("…on an empty profile, Add → Log a dose from another page says there's no medication to log, and Journal entry opens its form, saves, and shows the entry on the Timeline's Journal view (#472); "
+                  "no browser pop-up as the page comes again, and Add to journal pressed twice saves it once (review round 3)",
                   dose_said == "Shared empty profile has no current medication to log a dose for." and form == "New journal entry"
-                  and saved == ["#timeline-journal", True] and len(zb.evaluate(f"fetch('api/profiles/{pid3}/journal').then(r => r.json()).then(j => j.entries)")) == 1,
-                  [dose_said, form, saved])
+                  and saved == ["#timeline-journal", True] and entries472 == ["A first note"] and popups472 == [],
+                  [dose_said, form, saved, entries472, popups472])
             # #477: the entry opened in the drawer, focus there, and its saving said, as a save with records does (the page
             # came back with focus on <body> and nothing said)
             zb.wait_for_selector("#sgToasts .sg-toast-text", timeout=10000)
             first477 = zb.evaluate("""[!!document.activeElement.closest('#drawer.open'), document.getElementById('dtitle').textContent,
                 [...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent), history.state]""")
-            check("…the first entry's save there opens it in the drawer with focus in it, and a toast says it was saved, once (#477)",
-                  first477 == [True, "A first note", ["Entry saved."], None], first477)
+            check("…the first entry's save there opens it in the drawer with focus in it, and a toast says it was saved, once (#477); "
+                  "the drawer has its own history entry, so Back closes it (#1354)",
+                  first477[:3] == [True, "A first note", ["Entry saved."]] and bool((first477[3] or {}).get("sgDrawer")), first477)
             sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=1", (uid2,))
             zb.goto(base + "/?profile=1#medications")
             zb.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
@@ -33538,15 +34044,15 @@ def main():
                         bad831.append(f"{what}: box {i + 1} ({on}) {s and s['name']} shows no focus")
             for theme in ("light", "dark"):
                 js("t => { document.documentElement.dataset.theme = t; }", theme)
-                js("closeDrawer(); doseForm(MEDS[0], null, {})")
+                js("closeDrawer({force: true}); doseForm(MEDS[0], null, {})")   # (a reset: past the question, whatever a form in it holds)
                 settle(300)
                 back831(f"{theme} dose")
-                js("id => { closeDrawer(); openEvent(byId.get(id)); }", js("EV.find(e => e.k === 'visit').id"))
+                js("id => { closeDrawer({force: true}); openEvent(byId.get(id)); }", js("EV.find(e => e.k === 'visit').id"))   # (a reset: past the question, whatever a form in it holds)
                 page.wait_for_function("[...document.querySelectorAll('#dmoreList .menu-item')].some(b => b.textContent === 'Fix date')", timeout=5000)
                 js("[...document.querySelectorAll('#dmoreList .menu-item')].find(b => b.textContent === 'Fix date').click()")
                 settle(300)
                 back831(f"{theme} Fix date")
-            js("closeDrawer(); delete document.documentElement.dataset.theme")
+            js("closeDrawer({force: true}); delete document.documentElement.dataset.theme")   # (a reset: past the question, whatever a form in it holds)
             settle(300)
             check("…and each date, time and date-and-time box in the drawer's forms (a dose's, Fix date's datetime-local), Shift+Tab onto its picker's "
                   "button, shows focus, in light and dark (#831, #202)", len(box831) == 6 and not bad831, bad831 or box831)
@@ -36525,7 +37031,7 @@ def main():
                 ph.wait_for_timeout(300)
                 off449[form + " says"] = ph.evaluate("document.querySelector('#dbody form .edit-msg').textContent")
             off449["sent"] = ph.evaluate("[(DATA.reminders || []).length, (DATA.doses || []).length]") != sent449
-            ph.evaluate("closeDrawer()")
+            ph.evaluate("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
             ph.evaluate("switchTab('costs', 'paid')")
             ph.wait_for_selector("#paidTable tbody tr .cell-btn", timeout=5000)
             ph.evaluate("document.querySelector('#paidTable tbody tr .cell-btn').click()")
@@ -36726,7 +37232,7 @@ def main():
             form430 = ph.evaluate("[document.getElementById('offlineBanner')?.textContent, OFFLINE.on, !!document.querySelector('#drawer[open] form')]")
             check("…online again with a journal entry open (#430): the banner says it's back online, and that the latest records come once it's closed",
                   form430 == ["Back online. What you save now goes to the server; the page loads the latest records once you've closed what's open.", False, True], form430)
-            ph.evaluate("closeDrawer()")
+            ph.evaluate("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
             # online again: the records page goes back to live data by itself (#424: it stayed "Offline · read-only" until
             # a reload; here Chromium doesn't always say it's online, so it's the server answering again that's noticed),
             # and the links are followed, with their own tips and names
