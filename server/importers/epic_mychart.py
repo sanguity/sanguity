@@ -247,7 +247,9 @@ def _results(out, tr, rel, org, tag, infer_stays):
                         report.append([part, p.get("contentAsString") or html.unescape(h), 0])
             for a in study.get("addenda") or []:
                 report.append(["addendum", json.dumps(a, indent=1), 0])
-            comments = [strip_html(json.dumps(pc)) for pc in r.get("providerComments") or []]
+            # a comment is its words (#1227: shown as the export's JSON object, braces and "text" key and all)
+            texts = (pc.get("text") if isinstance(pc, dict) else pc for pc in r.get("providerComments") or [])
+            comments = [c for c in (strip_html(x).strip() for x in texts if isinstance(x, str)) if c]
             sub = " · ".join(x for x in [m.get("orderProviderName"), m.get("resultStatus"), g.get("contactType"), org] if x)
             det = {"type": "result", "order": d.get("orderName"), "name": r.get("name"),
                    "collected": m.get("collectionTimestampsDisplay"), "resulted": m.get("resultTimestampDisplay"),
