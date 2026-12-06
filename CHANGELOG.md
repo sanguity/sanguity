@@ -185,8 +185,28 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   unit ("Reported 1,250 mg/dL"), and "<1,250" keeps its "<" when converted (#892).
 
 ### Security
+- Cycle tracking: with it off, Apple Health's other reproductive records (pregnancy and pregnancy tests,
+  contraceptive, progesterone tests, lactation, and the irregular, infrequent or prolonged cycle notices) are no
+  longer kept from phone uploads or an uploaded export.xml, and turning tracking off or deleting the data removes
+  them too. The names Health Auto Export uses for these are the best known, not yet confirmed with the app, so one it
+  names otherwise may still be kept. An upload archived just after tracking was turned off no longer keeps its cycle
+  records, and an upload never finished is removed a day on while the app runs, not at the next start (#1239).
+- The anonymiser (`tools/anonymise.py`) replaces more names and numbers: names in card, bank and insurer downloads'
+  columns (Card Member, Payee, Seen By and the like), a C-CDA's policy holder, agent, health system and member IDs,
+  a phone or watch named for its owner in other languages or accented letters ("iPhone de Émilie", "Zebulons
+  iPhone"), device serials and Bluetooth addresses, and a name inside a longer word or file name; a column it can't
+  classify is named in its report under "Look these over" (#1240).
 - A document whose file began like a crafted PNM picture header (P1 and " #" repeated) no longer stalls the whole
   server while its text is read: the header's pattern now runs in linear time (CodeQL py/redos).
+
+### Upgrade notes
+- The first start of this version reads every uploaded Apple Health export again, to take out the reproductive
+  records above where cycle tracking is off. It can take minutes with large exports; if the app is stopped meanwhile,
+  it carries on from where it got to at the next start. If you changed a restart setting just before upgrading, a
+  first start that takes longer than 180 seconds is taken for a failed one and that setting goes back to its previous
+  value, once: set it again after the start finishes.
+- The phone receiver deletes cycle-tracking data once more for each profile with tracking off, at its next sweep, so
+  the newly covered records go too.
 
 ## [0.2.1] - 2026-11-30
 
