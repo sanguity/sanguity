@@ -25,8 +25,11 @@ def run(*args):
     return p.returncode, [l for l in p.stdout.splitlines() if l.startswith("FAIL")]
 
 
-@unittest.skipUnless(HAVE_YAML or os.environ.get("CI"), "needs PyYAML")   # in CI, a missing PyYAML fails
 class Versions(unittest.TestCase):
+    def setUp(self):   # not a skip: a missing PyYAML fails, saying how to fix it
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+
     def test_the_release(self):
         self.assertEqual(run(), (0, []), "no --version: CHANGELOG.md's newest, as the templates job runs it")
         self.assertEqual(run("--version", newest()), (0, []))

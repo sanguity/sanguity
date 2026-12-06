@@ -12,9 +12,7 @@ import changelog
 
 try:
     import yaml
-except ImportError:   # CI installs it with the dev requirements (requirements-dev.in): there, a missing PyYAML fails
-    if os.environ.get("CI"):
-        raise
+except ImportError:   # not a skip: without it the workflow's tests would check nothing; workflow() fails, saying how to fix it
     yaml = None
 
 ALL = {"app": True, "image": True, "templates": True}
@@ -183,13 +181,14 @@ def workflow():
     """.github/workflows/check.yml as YAML (PyYAML, as tests/test_deploy_check.py reads the templates): the jobs and
     their steps, not its text, so an edit that keeps the words and changes the structure doesn't pass. (YAML 1.1 reads a
     bare `on` as True.)"""
+    if yaml is None:
+        raise AssertionError("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
     with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
         wf = yaml.safe_load(f)
     wf["on"] = wf.pop(True, wf.get("on"))
     return wf
 
 
-@unittest.skipUnless(yaml, "needs PyYAML")
 class TestShards(unittest.TestCase):
     """The tests job in shards run at once (check.yml's matrix.shard): every shard a step names is in the matrix and runs
     at least one test file, and every test step names one, so a step can't be left in a shard that never runs."""
@@ -246,7 +245,6 @@ class BrowserParts(unittest.TestCase):
             self.assertIn("pages-6", out["parts"])
             self.assertIn("smoke", out["parts"], "a change that breaks smoke shows on its own pull request")
 
-    @unittest.skipUnless(yaml, "needs PyYAML")
     def test_check_yml_reads_the_parts_and_marks_full_runs(self):
         wf = workflow()
         jobs = wf["jobs"]
