@@ -29,6 +29,7 @@ import json, math
 from datetime import date, timedelta
 
 from . import calendar, crypto, db as dbm
+from .importers import common
 
 PLAN_FIELDS = ("start", "deductible", "oop", "familyDeductible", "familyOop")
 MAX_AMOUNT = 10_000_000
@@ -113,7 +114,7 @@ def amount(v, what, optional=False, negative=False):
         if optional:
             return None
         raise PlanError(f"Type the {what}.")
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not common.finite(v):   # (1e999 as 400 digits too)
         raise PlanError(f"The {what} isn't an amount.")
     if (v < 0 and not negative) or abs(v) > MAX_AMOUNT:
         raise PlanError(f"The {what} is from $0 to ${MAX_AMOUNT:,}.")

@@ -30,6 +30,8 @@ share links only when their "Your targets for home readings" section is ticked (
 """
 import datetime, math
 
+from .importers import common
+
 MEASURES = {   # id: (name, the unit it's kept in, typed units -> factor to it, (lowest, highest) in it, places shown)
     "bp": ("Blood pressure", "mmHg", {}, None, 0),
     "glucose": ("Blood glucose, meter readings", "mg/dL", {"mg/dL": 1.0, "mmol/L": None}, (20, 600), 0),
@@ -84,7 +86,7 @@ def from_canonical(measure, v, unit):
 def _bound(v, what):
     if v is None:
         return None
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not common.finite(v):   # (1e999 as 400 digits too)
         raise TargetError(f"{what} must be a number.")
     v = round(float(v), 2)
     return int(v) if v.is_integer() else v
@@ -157,7 +159,7 @@ def typed(measure, t):
     out = dict(t)
     for k in ("low", "high"):
         v = t.get(k)
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and common.finite(v):   # else refused as it is, below
             out[k] = to_canonical(measure, v, unit)
     return check_one(measure, out)
 

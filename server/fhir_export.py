@@ -54,7 +54,7 @@ Not in it, as FHIR has no place for them: the journal, settings (other than Abou
 out-of-pocket payments, the activity log and the original uploads; and whatever was left unticked.
 Written as it's sent, a resource at a time, like Export everything (export.py).
 """
-import collections, datetime, html, json, math, os, re, urllib.parse, uuid, zipfile
+import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
 
 from . import crypto, ecg, edits, export, medications, profiles as prof, settings
 from .importers import common
@@ -349,7 +349,7 @@ def _value(rep, num=None, unit=None):
     thousands), "=<5" and "≥60" went out as text beside a range and a flag, and read back had no number, range or flag
     (#870)."""
     rep = str(rep if rep is not None else "").strip()
-    if not isinstance(num, (int, float)) or isinstance(num, bool) or not math.isfinite(num):
+    if not isinstance(num, (int, float)) or isinstance(num, bool) or not common.finite(num):
         return {"valueString": rep} if rep else {}
     cmp = common.comparator(rep)
     return {"valueQuantity": {**({"comparator": cmp} if cmp else {}), **qty(num, unit)}}
