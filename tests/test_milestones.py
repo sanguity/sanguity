@@ -323,6 +323,21 @@ class WorkoutRules(unittest.TestCase):
         for p in ["(physical )?therapy", "(\\w+)? therapy", "(a?b?)?c", "a?a?a?a?a?a?a?a?", "(ab){2,5}"]:   # still taken
             self.assertEqual(self.check([{"match": p, "regex": True, "name": "X", "minutes": 30}])[0]["match"], p)
 
+    def test_many_alternatives_side_by_side_refused(self):
+        """Alternatives that can match the same text (an empty one included) multiply the work of a title that doesn't
+        match, as optional parts do: "(.|.|)" * 16 + "!" took 4 seconds on a 22-character title, freezing the Body and
+        activity tab for everyone on the profile. Choices are bounded together, as many as eight optional parts make."""
+        for p in ["(.|.|)" * 16 + "!", "(.|)" * 24 + "!", "(.|..)" * 16 + "!", "(a|ab|abc)" * 9 + "!",
+                  "(?:x|)" * 12 + "!", "(.|)?" * 6 + "!", "((.|)(.|))" * 9 + "!", "(.|)" * 9 + "!"]:
+            self.refused(p, "very slow")
+        for p in ["^(morning|evening) (run|walk|swim|ride)", "(physical|occupational|speech) therap(y|ies)",
+                  "(pt|ot)( session| visit)?", "(physical )?therapy", "(?:ab|a)c", "a?a?a?a?a?a?a?a?", "(.|)" * 8 + "!"]:
+            rule = self.check([{"match": p, "regex": True, "name": "X", "minutes": 30}])[0]
+            self.assertEqual(rule["match"], p)
+            t = time.monotonic()
+            settings.rule_matches(rule, "a" * 5000)
+            self.assertLess(time.monotonic() - t, 0.25, p)
+
     def test_accepted_ones_run_fast(self):
         """The safe subset stays quick even on a long title made to make it backtrack."""
         hostile = "a" * 5000 + "!"
