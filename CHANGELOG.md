@@ -105,6 +105,17 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   stays so (#1338).
 
 ### Fixed
+- First run, from a first-run app test: the setup code is accepted without its dashes, and setup says where it is
+  for the way the server is installed (TrueNAS: its app's Logs) (#1428); a new account's one-time password is four
+  groups of four lowercase letters and digits, easy to read aloud, and isn't asked for again when choosing one's own
+  password straight after signing in with it (#1430); the getting-started guide's key step says who copies the key, on
+  the server (#1431); Phone and watch says what setting it up takes before its steps, explains F-Droid and links the
+  README where it pointed to a guide the app hasn't (#1429); an import's review names a medication left out for having
+  no start date, with what to do, where the note was collapsed and unnamed (#1432).
+- Back from a getting-started step goes to the step before instead of leaving the guide (#1434); two-factor setup
+  keeps the key you scanned when the page is reloaded before Confirm (#1435), and a wrong password's message goes once
+  the right one is typed (#1433); search finds a result in words only, such as "Color of Urine: Yellow" (#1436); an
+  empty zip is said to be empty (#1437).
 - The getting-started guide opens by itself once: leaving it by the menu (the Overview, Labs or any tab) no longer
   sends you back to it each time while your profile is empty. It stays under Getting started in your menu.
 - Costs: a bill with no claim paid in instalments now shows as paid: payments to its provider in the six months after it
