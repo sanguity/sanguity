@@ -1415,6 +1415,54 @@ class Api(unittest.TestCase):
         db.close()
         self.assertEqual(kim.post("/api/login", json={"username": "kim", "password": PW["sam"]}, headers=H).status_code, 429)
 
+    def test_one_account_guessed_at_from_ever_changing_addresses_gets_no_more_than_100_wrong_passwords_an_hour(self):
+        """(batch 2 review, I1; ASVS 4.0.3 2.2.1) A guesser sends one wrong password for one account each time it may,
+        each from a new address, for three hours on a made-up clock: no more than 100 are checked in any hour,
+        the first included, and the stop is lifted by time (the third hour's are checked too). While it holds, a
+        right password from a new browser waits, and the browser the person signed in from before still gets in."""
+        import types
+        from fastapi.testclient import TestClient
+        from server import accounts
+        PWW = "cap100 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='cap100'").fetchone():
+            accounts.create(db, "cap100", password=PWW)
+        db.close()
+        mine = client()   # the person's own browser, signed in before
+        self.assertEqual(mine.post("/api/login", json={"username": "cap100", "password": PWW}, headers=H).status_code, 200)
+        sec.throttle.clear(*list(sec.throttle._fails))
+        start = now = __import__("time").time()
+        clock = types.SimpleNamespace(time=lambda: now)
+        checked = []
+
+        def verify(stored, pw):   # a wrong one reaching the hash, when (the hash itself is slow, and not what's tested)
+            if pw != PWW:
+                checked.append(now)
+            return pw == PWW
+        last_hour = lambda: sum(1 for t in checked if now - 3600 < t <= now)  # noqa: E731
+        held, n = False, 0
+        with mock.patch.object(sec, "time", clock), mock.patch.object(sec, "verify_password", verify):
+            while now < start + 3 * 3600:
+                n += 1
+                stranger = TestClient(main.app, base_url="http://testserver", client=(f"10.{n >> 16 & 255}.{n >> 8 & 255}.{n & 255}", 50000))
+                r = stranger.post("/api/login", json={"username": "cap100", "password": "not the right passphrase"}, headers=H)
+                self.assertIn(r.status_code, (401, 429), r.text)
+                if r.status_code == 429:
+                    self.assertIn("Too many", r.json()["detail"])
+                if not held and last_hour() >= 100:   # the stop holds: a new browser waits; the person's own gets in
+                    held = True
+                    n += 1
+                    other = TestClient(main.app, base_url="http://testserver", client=(f"10.{n >> 16 & 255}.{n >> 8 & 255}.{n & 255}", 50000))
+                    self.assertEqual(other.post("/api/login", json={"username": "cap100", "password": PWW}, headers=H).status_code, 429)
+                    self.assertEqual(mine.post("/api/login", json={"username": "cap100", "password": PWW}, headers=H).status_code, 200)
+                now += int(r.headers.get("Retry-After") or 1) if r.status_code == 429 else 1
+        sec.throttle.clear(*list(sec.throttle._fails))
+        self.assertTrue(held)
+        worst = max(sum(1 for u in checked if t <= u < t + 3600) for t in checked)
+        first = sum(1 for t in checked if t < start + 3600)
+        self.assertLessEqual(max(first, worst), 100, f"wrong passwords checked: {first} in the first hour, {worst} in the worst")
+        self.assertTrue(any(t >= start + 2 * 3600 for t in checked))   # lifted by time: no admin needed
+
     def test_a_shared_browser_counts_each_account_apart(self):   # #1187: the known-browser key names its account
         db = dbm.connect()
         for n in ("tab1187a", "tab1187b"):
