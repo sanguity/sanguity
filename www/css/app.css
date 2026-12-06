@@ -2465,9 +2465,8 @@ svg.ck-span,svg.ck-span svg{display:block;width:100%;height:28px;overflow:visibl
 @media not (max-width:700px){ #medToday .dose-narrow{display:none} }
 @media (max-width:700px){
   #medToday .dose-wide{display:none}
-  #medToday .dose-today:not(.logged){flex-wrap:nowrap}
   #medToday .dose-slot{flex-basis:64px}
-  #medToday :not(.logged)>.dose-med{flex-basis:0}   /* with doses logged, they wrap under it, as on the Overview */
+  #medToday :not(.logged)>.dose-med{flex-basis:min-content}   /* its longest word is its least room: where that and the time and buttons don't fit one line, the name goes on a line of its own, breaking at spaces (#1365); with doses logged, they wrap under it, as on the Overview */
 }
 #medToday>.dose-week{font-weight:var(--fw-regular);color:var(--muted);font-size:var(--fs-3)}   /* this week's count in the card's hint style */
 /* ---- a medication's schedule and its reminders (#1094, #162, meds.js) */
@@ -2510,9 +2509,8 @@ table.data.doseweeks td:first-child,table.data.doseweeks th:first-child{text-ali
 .dose-got,.dose-quick{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 .dose-got .btn,.dose-quick .btn{margin:0}   /* the row's gap spaces them (#256) */
 .dose-done{display:inline-flex;gap:var(--sp-1);align-items:center}
-.few .dose-today:not(.logged){flex-wrap:nowrap}   /* the Overview's, one line each (#440): Taken and its ⋯ beside the name, which wraps */
 .few .dose-slot{flex-basis:64px}
-.few :not(.logged)>.dose-med{flex-basis:0}   /* with doses logged, they wrap under it, as on the Medications tab (#468) */
+.few :not(.logged)>.dose-med{flex-basis:min-content}   /* the Overview's, one line each (#440): Taken and its ⋯ beside the name, which wraps; at large text, where the name's longest word doesn't fit beside them, it goes on a line of its own (#1365); with doses logged, they wrap under it, as on the Medications tab (#468) */
 .dose-st{align-self:flex-start}
 /* out of pocket (#55): a payment counted once, the editor under its row */
 table.data.oop tr.oop-dup td{color:var(--muted)}
