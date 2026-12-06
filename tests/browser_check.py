@@ -23444,11 +23444,37 @@ def main():
             focus1128 = js("document.activeElement.id")
             page.fill("#bill-service", c1128["d"])
             page.fill("#bill-provider", c1128["prov"])
-            page.fill("#bill-amount", js("v => v.toLocaleString('en-US')", c1128["billed"]))
+            # #1228: a bill with its file and no amount: refused before its file is sent (it was saved as a document
+            # first, and again on each Save); one the server refuses after (a due date past 2200) takes its file's
+            # import back, so the bill saved then has one document, not three
+            live1228 = "api(`profiles/${PROFILE.id}/imports`).then(r => r.json()).then(j => j.imports.filter(i => i.state !== 'undone').length)"
+            n1228 = [js(live1228)]
             page.set_input_files("#bill-file", files=[{"name": "bill.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 fictional bill"}])
+            page.click("#billEdit button:text-is('Save')")
+            page.wait_for_function("/amount/.test(document.getElementById('billMsg')?.textContent || '')", timeout=10000)
+            settle(500)
+            said1228 = [js("[document.getElementById('billMsg').textContent, document.activeElement.id]")]
+            n1228.append(js(live1228))
+            page.fill("#bill-amount", js("v => v.toLocaleString('en-US')", c1128["billed"]))
+            page.fill("#bill-due", "2201-01-01")
+            page.click("#billEdit button:text-is('Save')")
+            page.wait_for_function("/2200/.test(document.getElementById('billMsg')?.textContent || '')", timeout=20000)
+            for _ in range(50):
+                if js(live1228) == n1228[0]:
+                    break
+                settle(100)
+            said1228.append(js("document.getElementById('billMsg').textContent"))
+            n1228.append(js(live1228))
+            page.fill("#bill-due", "")
             page.click("#billEdit button:text-is('Save')")
             page.wait_for_function("((DATA.oop || {}).bills || []).length === 1 && !document.getElementById('billEdit')", timeout=20000)
             settle(300)
+            n1228.append(js(live1228))
+            docs1228 = js("p => EV.filter(e => e.title === 'Bill: ' + p).length", c1128["prov"])
+            check("a bill with its file but no amount is refused before the file is sent, focus on the amount; one refused by the "
+                  "server takes its file back; saved, it has one document (#1228: each Save saved the file again)",
+                  n1228[1:] == [n1228[0], n1228[0], n1228[0] + 1] and docs1228 == 1 and said1228[0][1] == "bill-amount" and "2200" in said1228[1],
+                  [n1228, docs1228, said1228])
             b1128 = js("DATA.oop.bills[0]")
             text1128 = page.inner_text(f"#bill-{b1128['id']}")
             check("a bill typed in on Costs is lined up against its claim: billed, what the plan says you owe and the difference, paid so far (#1128)",
