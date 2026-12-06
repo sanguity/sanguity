@@ -14,6 +14,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def read(p):
     with open(os.path.join(ROOT, p), encoding="utf-8") as f:
         return f.read()
+def changelog_upgrade_notes():
+    """CHANGELOG.md's "### Upgrade notes" sections (they go out on the release page, #1222): what each release's entries
+    said about places in their day isn't checked, these are."""
+    return "\n".join(re.findall(r"^### Upgrade notes\n(.*?)(?=^## |\Z)", read("CHANGELOG.md"), re.M | re.S))
 DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", ".env.example", "compose.yaml", "compose.release.yaml",
         "docker/allinone.py", *glob.glob("docs/**/*.md", root_dir=ROOT, recursive=True),
         *(p for p in glob.glob("deploy/**/*", root_dir=ROOT, recursive=True) if re.search(r"\.(md|ya?ml|xml|py)$", p))]
@@ -63,8 +67,8 @@ class DocPlaces(unittest.TestCase):
         P = places()
         self.assertTrue(P.get("Settings", {}).get("groups") and P.get("Profile", {}).get("groups"), "groups.js read")
         bad = []
-        for path in DOCS:
-            text = read(path)
+        for path in [*DOCS, "CHANGELOG.md (Upgrade notes)"]:
+            text = changelog_upgrade_notes() if path.startswith("CHANGELOG") else read(path)
             flat = re.sub(r"\s*\n[ \t]*(?:#|\{#|//)?[ \t]*", " ", text)   # a chain wrapped onto the next line, a comment's too
             chains = [(m.group(1), [s.strip().strip("[*`") for s in m.group(2).split(" → ")[1:]]) for m in ARROW.finditer(flat)]
             if path.startswith("deploy/"):
