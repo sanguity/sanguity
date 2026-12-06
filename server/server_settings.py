@@ -19,7 +19,7 @@ A bad value must never leave the server unable to start, so a change is never pu
 
 Restart now (routes_settings.py) stops the app after answering; Docker's restart policy (unless-stopped, in every
 template: deploy/check.py checks) starts it again. The phone receiver runs in a container of its own without the app's
-data folder, so its three (TZ, SLOT_GRACE_DAYS, RESTORE_KEEP_DAYS) are copied into receiver-settings.json beside the
+data folder, so its four (TZ, SLOT_GRACE_DAYS, RECEIVER_TRUSTED_PROXIES, RESTORE_KEEP_DAYS) are copied into receiver-settings.json beside the
 receiver's secrets (config.WATCH_KEYS' folder) as the app is restarted, and on a fall back; the receiver reads it
 as it starts and restarts itself when it changes (watch/receiver.py). python -m server.manage config show and
 config reset (manage.py) show these and put them back to their defaults from the command line.
@@ -248,6 +248,33 @@ define("TZ", "Phone receiver", "Time zone", time_zone, kind="zone", default="UTC
 define("SLOT_GRACE_DAYS", "Phone receiver", "Unclaimed data, kept", whole(1, 365, "Unclaimed data's days"), "days",
        "Phone data no profile or upload secret names is deleted this long after it's first found.",
        default=7, read=_days, receiver=True, app=False)
+
+
+def receiver_proxies(v):
+    """(#1221.3) The reverse proxies in front of the phone receiver, whose X-Forwarded-For it believes: "" (none: every
+    upload counted by the address it comes from, as before), or addresses and networks, comma-separated, as proxies()
+    takes them, never every address: the receiver's port is published, so anyone could then claim any address."""
+    if v is None or isinstance(v, str) and not v.strip() or isinstance(v, list) and not v:
+        return ""
+    every = Refused("The receiver's trusted proxies can't be every address: its port is reachable by anyone, who could "
+                    "then claim any address as theirs. Give the reverse proxy's own address or network.")
+    nets = []
+    for item in v if isinstance(v, list) else str(v).split(","):
+        try:
+            nets.append(ipaddress.ip_network(str(item).strip(), strict=False))
+        except ValueError:
+            pass   # (said by proxies(), below)
+    if any(str(i).strip() == "*" for i in (v if isinstance(v, list) else str(v).split(","))) or any(
+            c.prefixlen == 0 for version in (4, 6) for c in ipaddress.collapse_addresses(n for n in nets if n.version == version)):
+        raise every
+    return proxies(v)
+
+
+define("RECEIVER_TRUSTED_PROXIES", "Phone receiver", "Receiver's trusted proxies", receiver_proxies, kind="text", default="",
+       read=receiver_proxies, receiver=True, app=False,
+       help="Only if the phones upload through your own reverse proxy: its address or network as the receiver sees it, "
+            "comma-separated. The receiver then counts bad uploads by the address the proxy names, so a stranger's hold "
+            "up only the stranger. None: by the address each upload comes from.")
 define("RESTORE_KEEP_DAYS", "Backups", "What a restore replaced, kept", whole(1, 3650, "What a restore replaced"), "days",
        "Deleted this long after the restore, here and by the receiver.", receiver=True)
 
@@ -910,7 +937,7 @@ def reset(names=None):
 
 
 def write_receiver(values, say=_say):
-    """The receiver's settings (TZ, SLOT_GRACE_DAYS, RESTORE_KEEP_DAYS, as set on the page) into its folder, for it to
+    """The receiver's settings (TZ, SLOT_GRACE_DAYS, RECEIVER_TRUSTED_PROXIES, RESTORE_KEEP_DAYS, as set on the page) into its folder, for it to
     read as it starts; only when they differ from what's there (it restarts itself on a change). False when its folder
     isn't there (no receiver) or can't be written."""
     want = {n: v for n, v in values.items() if n in DEFS and DEFS[n].receiver}

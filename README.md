@@ -290,7 +290,8 @@ taken out again. Sign in, put the setting right in the app, then take the line o
 `UPLOAD_MAX_TOTAL_MB`, `UPLOAD_MAX_FILES`, `UPLOAD_MAX_ZIP_RATIO`, `JOURNAL_PHOTO_MAX_MB`) and Health Links' (`SHL_MAX_MB`, `SHL_MAX_FILES`,
 `SHL_TIMEOUT`) limits, the password checks at once (`HASH_PARALLEL`), the trusted proxies (`FORWARDED_ALLOW_IPS`:
 addresses or networks, or `*`; `*` by default under Sanguity's templates, where only nginx can reach the app, else
-`127.0.0.1`), the phone receiver's time zone (`TZ`) and unclaimed data's days (`SLOT_GRACE_DAYS`),
+`127.0.0.1`), the phone receiver's time zone (`TZ`), unclaimed data's days (`SLOT_GRACE_DAYS`) and its own trusted
+proxies (`RECEIVER_TRUSTED_PROXIES`: none by default),
 and how long what a restore replaced is kept (`RESTORE_KEEP_DAYS`), with the URL base, built-in HTTPS, the log level
 (`LOG_LEVEL`) and the outbound proxy. Ports and the bind address stay Docker's. An admin changes each where it belongs
 on Settings → Install (#1173): the upload and Health Link limits under General → Uploads and Health Links, the trusted
@@ -401,7 +402,8 @@ Each profile has its own receiver secret, so each person's phone uploads to thei
 Phone and watch**, a profile's owners and editors see the upload address to give the phone app (each
 `PUBLIC_ORIGINS` host on `RECEIVER_PORT`, else the host the page was opened at, behind a reverse proxy the one it says
 it served; or the upload address under Settings → Install → General → Phone receiver, `WATCH_UPLOAD_URL`, if the
-receiver is behind your own HTTPS proxy) and
+receiver is behind your own HTTPS proxy: name that proxy there too, under Receiver's trusted proxies, so the receiver
+counts bad uploads by the address the proxy names and a stranger's hold up only the stranger) and
 **Make a secret**, and when the phone last sent something. The secret is shown once, to copy into the app; **Make a new secret** replaces it (the old one
 stops working). A secret goes when the person who made it can no longer change the profile (removed, made a viewer, or
 their account disabled), so their phone stops uploading; Sharing's Remove says so first, and someone who can change the

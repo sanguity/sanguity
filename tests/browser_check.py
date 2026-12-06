@@ -6226,7 +6226,7 @@ def main():
                 .map(l => [l.querySelector('h3').firstChild.textContent, (l.nextElementSibling.querySelector('.hint')?.textContent.match(/^Set by: .*?\\b([A-Z]+(?:_[A-Z]+)+|TZ)\\b/) || ['', ''])[1],
                   l.nextElementSibling.firstChild.textContent, !!l.nextElementSibling.querySelector('.hint a[href="#rs-restore-keep-days"]')])""")
                 p1003.wait_for_selector("#gen-phone .rs-box #rs-slot-grace-days", timeout=20000)
-                got1003["own"] = p1003.evaluate("['rs-tz', 'rs-slot-grace-days'].map(id => document.querySelector('#gen-phone .rs-box #' + id)?.value)")   # (#1173)
+                got1003["own"] = p1003.evaluate("['rs-tz', 'rs-slot-grace-days', 'rs-receiver-trusted-proxies'].map(id => document.querySelector('#gen-phone .rs-box #' + id)?.value)")   # (#1173)
                 p1003.fill("#phoneUrl", "https://phones.example.test/ingest")
                 p1003.click("#setBar button:has-text('Save')")
                 asked = p1003.locator("dialog.sg-ask button.danger, dialog.sg-ask button.primary")
@@ -6246,7 +6246,7 @@ def main():
                   "(#998: the app is given them too)", "stopped" not in got1003 and not errs1003
                   and [r[:2] for r in got1003["rows"]] == [["Receiver's published port", "RECEIVER_PORT"], ["What a restore replaced", "RESTORE_KEEP_DAYS"]]
                   # (#1173) its time zone and unclaimed data's days rows of its own, as the receiver has them; what a restore replaced, Backups'
-                  and got1003["own"] == [os.environ.get("TZ") or "UTC", str(os.environ.get('SLOT_GRACE_DAYS') or 7)]
+                  and got1003["own"] == [os.environ.get("TZ") or "UTC", str(os.environ.get('SLOT_GRACE_DAYS') or 7), ""]   # (#1221.3) none named
                   and [r[3] for r in got1003["rows"]] == [False, True]
                   and ("asked" not in got1003 or "phones.example.test" in got1003["asked"])
                   and got1003["after"] == ["https://phones.example.test/ingest", False] and got1003["back"] == 200, got1003)

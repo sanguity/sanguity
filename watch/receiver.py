@@ -6,8 +6,11 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
 - Verifies X-Signature (HMAC-SHA256 of the raw body; Life Dashboard), or the secret itself sent as
   "Authorization: Bearer <secret>" (Health Auto Export, which can add a header but not sign), with one profile's
   secret (below), which says whose upload it is. An upload with neither header, or a wrong bearer secret, is refused
-  before its body is read; an address that sent BAD_FREE bad signatures or secrets in 15 minutes waits before the
-  receiver reads another signed body from it, the waits doubling up to 15 minutes, as for sign-ins (#222). At most
+  before its body is read; an address that sent BAD_FREE bad signatures in 15 minutes waits before the receiver reads
+  another signed body from it, the waits doubling up to 15 minutes, as for sign-ins (#222). Wrong bearer secrets are
+  counted apart (#1221.3): past BAD_FREE they are answered 429, and they never hold up a signed upload. An address is
+  the peer's, or behind a reverse proxy named in RECEIVER_TRUSTED_PROXIES, the one X-Forwarded-For says it saw
+  (#1221.3; none named, the default: the peer's, as before). At most
   PREAUTH_READS (4) signed bodies are read at once before their signature is checked (more are answered 503, saying
   why), and a connection that sends nothing for 30 seconds is closed (#1221.2).
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
@@ -66,7 +69,7 @@ encryption, and files sealed with an older key, are re-sealed with the current k
 Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
-import gzip, hashlib, hmac, json, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
+import gzip, hashlib, hmac, ipaddress, json, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -149,12 +152,56 @@ SLOT_GRACE = _days("SLOT_GRACE_DAYS", 7)   # a slot nothing names is deleted thi
 RESTORE_KEEP = _days("RESTORE_KEEP_DAYS", 30)   # a before-restore-<time>/ folder is deleted this long after (#593)
 
 
+def trusted_proxies(text):
+    """(#1221.3) The reverse proxies named in the app's copy (RECEIVER_TRUSTED_PROXIES: addresses and networks,
+    comma-separated, as the app checked them): [network]. One it can't read is left out, as is one that is every
+    address; none (the default): [], X-Forwarded-For believed from nobody, as before."""
+    out = []
+    for item in text.split(",") if isinstance(text, str) else ():
+        try:
+            n = ipaddress.ip_network(item.strip())
+        except ValueError:
+            continue
+        if n.prefixlen and n not in out:
+            out.append(n)
+    return out
+
+
+PROXIES = trusted_proxies(GIVEN.get("RECEIVER_TRUSTED_PROXIES"))
+
+
+def _address(text):
+    try:
+        a = ipaddress.ip_address(text.strip().split("%")[0])
+    except ValueError:
+        return None
+    return a.ipv4_mapped or a if a.version == 6 else a
+
+
+def caller(peer, forwarded):
+    """(#1221.3) The address an upload is counted by: its peer's, unless the peer is one of PROXIES; then the last
+    address in X-Forwarded-For (forwarded: each such header's text) that isn't one of them, the one the nearest proxy
+    saw (what a caller wrote in front of it isn't believed), else the peer's."""
+    def trusted(a):
+        return a is not None and any(a in n for n in PROXIES)
+    if not trusted(_address(peer)):
+        return peer
+    for hop in reversed([h for f in forwarded for h in f.split(",")]):
+        a = _address(hop)
+        if a is None:
+            break   # not an address: nothing further left of it is believed either
+        if not trusted(a):
+            return str(a)
+    return peer
+
+
 class BadSignatures(security.Throttle):
-    """Bad signatures and secrets per address (#222), in memory: after BAD_FREE inside the window, the address waits
-    (30 seconds, doubling, at most 15 minutes) before another signed body is read. A restart forgets them. A phone
-    still signing with the secret from before one was made again in the app is refused either way; given the new one,
-    it waits at most 15 minutes. A right bearer secret is known before the body is read, so it's never held up."""
-    FREE = {"ip": BAD_FREE}
+    """Bad signatures per address (#222), in memory: after BAD_FREE inside the window, the address waits (30 seconds,
+    doubling, at most 15 minutes) before another signed body is read; wrong bearer secrets on keys of their own
+    ("bearer:", #1221.3), which answer the next wrong one 429 and never hold up a signed upload. A restart forgets
+    them. A phone still signing with the secret from before one was made again in the app is refused either way; given
+    the new one, it waits at most 15 minutes. A right bearer secret is known before the body is read, so it's never held up."""
+    FREE = {"ip": BAD_FREE, "bearer": BAD_FREE}
 
 
 throttle = BadSignatures()
@@ -1555,13 +1602,14 @@ class H(BaseHTTPRequestHandler):
         given = (self.headers.get("X-Signature") or "").strip().encode()
         auth = (self.headers.get("Authorization") or "").strip()   # Health Auto Export's header: "Bearer <secret>"
         token = (auth[7:].strip() if auth[:7].lower() == "bearer " else "").encode()
+        who = caller(self.client_address[0], self.headers.get_all("X-Forwarded-For") or [])   # (#1221.3)
         if not given and not token:   # (#222) neither signed nor carrying a secret: refused before reading anything
-            log("rejected: neither signed nor a secret, from", self.client_address[0])
+            log("rejected: neither signed nor a secret, from", who)
             return self._refuse(401)
         n = int(self.headers.get("Content-Length") or 0) if (self.headers.get("Content-Length") or "").isdigit() else 0
         if n <= 0 or n > MAX_BODY:
             return self._refuse(413 if n > MAX_BODY else 400)
-        ip, slot, body = "ip:" + self.client_address[0], None, None
+        ip, slot, body = "ip:" + who, None, None
         if token:   # the secret itself: checked before the body is read, every one compared (#222)
             for s, key in keys():
                 if hmac.compare_digest(key, token) and slot is None:
@@ -1570,7 +1618,7 @@ class H(BaseHTTPRequestHandler):
             if (wait := throttle.wait(ip)):   # too many bad ones from this address lately: not read (#222)
                 return self._refuse(429, wait)
             if not reading.acquire(blocking=False):   # (#1221.2) as many unchecked bodies as it reads at once
-                log("refused: too many uploads being checked at once, from", self.client_address[0])
+                log("refused: too many uploads being checked at once, from", who)
                 return self._refuse(503, 30, BUSY)
             try:
                 body = self.rfile.read(n)
@@ -1580,9 +1628,13 @@ class H(BaseHTTPRequestHandler):
                 expected = ("sha256=" + hmac.new(key, body, hashlib.sha256).hexdigest()).encode()
                 if hmac.compare_digest(expected, given) and slot is None:
                     slot = s
+        if slot is None and not given:   # (#1221.3) a wrong bearer secret: counted apart, never toward a signed upload's wait
+            throttle.fail("bearer:" + who)
+            log("rejected: wrong secret from", who)
+            return self._refuse(429, wait) if (wait := throttle.wait("bearer:" + who)) else self._refuse(401)
         if slot is None:
             throttle.fail(ip)
-            log("rejected: bad signature from", self.client_address[0])
+            log("rejected: bad signature from", who)
             return self._refuse(401)
         if body is None:
             body = self.rfile.read(n)
@@ -1593,7 +1645,7 @@ class H(BaseHTTPRequestHandler):
         digest, path = _archive(body, slot)
         if slot not in live_slots():   # its secret went while this was checked and written (#593): not kept
             unarchive(path, slot)
-            log("rejected: the secret went before the upload was kept, from", self.client_address[0])
+            log("rejected: the secret went before the upload was kept, from", who)
             return self._refuse(401)
         work.put((slot, body, digest))
         self._send(200, b"ok")
