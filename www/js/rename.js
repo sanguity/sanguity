@@ -149,6 +149,9 @@ function afterRename(kind, key, at, box = renameBox?.box) {
    outside it (not on its own button, whose click opens and closes it) closes it only while no name is typed in it */
 addEventListener("keydown", ev => {
   if (ev.key !== "Escape" || !renameBox || ev.defaultPrevented || ev.target.closest?.("dialog.sg-ask")) return;
+  // (Gemini review G1) not while something is open over it (a question, the command palette: a modal dialog other than
+  // the drawer; a menu: an "auto" popover): that Escape is theirs, the name typed here kept
+  if (document.querySelector("dialog:modal:not(#drawer), :popover-open:not([popover=manual])")) return;
   ev.preventDefault(); ev.stopPropagation();
   closeRename();
 }, true);
