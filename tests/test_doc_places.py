@@ -62,6 +62,40 @@ def named(text, names):
     return None
 
 
+def wrong(P, path, flat):
+    """Each chain of places in flat (a file's text on one line) that doesn't exist, as "path: Settings → …"."""
+    bad = []
+    chains = [(m.group(1), [s.strip().strip("[*`") for s in m.group(2).split(" → ")[1:]]) for m in ARROW.finditer(flat)]
+    if path.startswith("deploy/"):
+        chains += [("Settings", [s.strip() for s in m.group(1).split(", ")[1:]]) for m in COMMA.finditer(flat)]
+    for page, steps in chains:
+        where, said = P[page], page
+        steps = [re.split(r"[\]\[(]", st)[0].strip() for st in steps]
+        if not steps or not steps[0]:
+            continue
+        # a part (You, Install), then one of its groups; or one of the page's groups at once (the longer name wins:
+        # "About this person" is a group, not the part About with words after it)
+        part, g = named(steps[0], where["parts"]), named(steps[0], where["groups"])
+        i, choices = 0, where["groups"]
+        if part and len(part) >= len(g or ""):
+            said += " → " + part
+            if steps[0] != part:
+                continue   # words after it: "Install's sections"
+            i, choices = 1, where["parts"][part]
+        if i >= len(steps) or not steps[i]:
+            continue
+        g = named(steps[i], choices)
+        if not g:
+            bad.append(f"{path}: {said} → {steps[i]}")
+            continue
+        said += " → " + g
+        if steps[i] not in (g, re.sub(r" \(.*\)$", "", g)) or i + 1 >= len(steps) or not steps[i + 1]:
+            continue   # words after it, or the last
+        if not named(steps[i + 1], where["groups"][g]):   # (a part's own sub-headings, past it, aren't checked)
+            bad.append(f"{path}: {said} → {steps[i + 1]}")
+    return bad
+
+
 class DocPlaces(unittest.TestCase):
     def test_every_place_named_exists(self):
         P = places()
@@ -70,34 +104,7 @@ class DocPlaces(unittest.TestCase):
         for path in [*DOCS, "CHANGELOG.md (Upgrade notes)"]:
             text = changelog_upgrade_notes() if path.startswith("CHANGELOG") else read(path)
             flat = re.sub(r"\s*\n[ \t]*(?:#|\{#|//)?[ \t]*", " ", text)   # a chain wrapped onto the next line, a comment's too
-            chains = [(m.group(1), [s.strip().strip("[*`") for s in m.group(2).split(" → ")[1:]]) for m in ARROW.finditer(flat)]
-            if path.startswith("deploy/"):
-                chains += [("Settings", [s.strip() for s in m.group(1).split(", ")[1:]]) for m in COMMA.finditer(flat)]
-            for page, steps in chains:
-                where, said = P[page], page
-                steps = [re.split(r"[\]\[(]", st)[0].strip() for st in steps]
-                if not steps or not steps[0]:
-                    continue
-                # a part (You, Install), then one of its groups; or one of the page's groups at once (the longer name wins:
-                # "About this person" is a group, not the part About with words after it)
-                part, g = named(steps[0], where["parts"]), named(steps[0], where["groups"])
-                i, choices = 0, where["groups"]
-                if part and len(part) >= len(g or ""):
-                    said += " → " + part
-                    if steps[0] != part:
-                        continue   # words after it: "Install's sections"
-                    i, choices = 1, where["parts"][part]
-                if i >= len(steps) or not steps[i]:
-                    continue
-                g = named(steps[i], choices)
-                if not g:
-                    bad.append(f"{path}: {said} → {steps[i]}")
-                    continue
-                said += " → " + g
-                if steps[i] not in (g, re.sub(r" \(.*\)$", "", g)) or i + 1 >= len(steps) or not steps[i + 1]:
-                    continue   # words after it, or the last
-                if not named(steps[i + 1], where["groups"][g]):   # (a part's own sub-headings, past it, aren't checked)
-                    bad.append(f"{path}: {said} → {steps[i + 1]}")
+            bad += wrong(P, path, flat)
         self.maxDiff = None
         self.assertEqual(bad, [], "places the docs name that don't exist (www/js/groups.js)")
 
@@ -113,6 +120,34 @@ class DocPlaces(unittest.TestCase):
         note = read("docs/connected-sources.md")
         for needed in ("python -m server.manage config set CONNECTED_SOURCES 1", "Settings → Install → Connected sources (experimental)"):
             self.assertIn(needed, note)
+
+    def test_the_apps_help_names_todays_places(self):   # #1234
+        """The app's own help texts, messages and the start-up log name places as they are now: the Sharing page and the
+        Settings page's This person are the profile's page ("Profile → Sharing → Calendar feed", "the profile page →
+        Milestones"), Units and Dates and times are under Settings → Display, Notifications under Settings → You, and
+        Install's Accounts is "Accounts and sign-in". Its words, not its comments or docstrings, which may say where a
+        thing was."""
+        P, bad = places(), []
+        for path in sorted({*glob.glob("www/*.html", root_dir=ROOT), *glob.glob("www/js/*.js", root_dir=ROOT),
+                            *glob.glob("server/*.py", root_dir=ROOT), "README.md"}):
+            text = read(path)
+            if path.endswith(".py"):
+                text = re.sub(r'"""[\s\S]*?"""', "", text)
+                text = re.sub(r"(?m)(^|\s)#(?![\w{]).*$", "", text)
+            else:
+                text = re.sub(r"/\*[\s\S]*?\*/|<!--[\s\S]*?-->", "", text)
+                text = re.sub(r"(?m)(^|[\s;,(){}])//.*$", r"\1", text) if path.endswith(".js") else text
+            flat = re.sub(r'\s*"\s*\n\s*f?"\s*|\s*\n\s*', " ", text)   # a Python string wrapped onto the next line
+            # and each place named exists, as the docs' do (not an iPhone's own "Settings → Apps → Calendar", nor a place
+            # put together in code, server_settings.py's "Settings → Install → " + its section)
+            bad += [b for b in wrong(P, path, flat) if not re.search(r"Settings → Apps\b|\" \+", b)]
+            for m in re.finditer(r"\b(?:its |the |on )?Sharing page\b(?!'s old)|\bthe Settings page\b|(?<!Profile → )(?<!Profile, )\bSharing → [A-Z]|"
+                                 r"(?<!Settings → )\bInstall → Accounts\b(?! and sign-in)|\bSettings → Install → Accounts\b(?! and sign-in)|"
+                                 r"\bSettings → (?:Units|Dates and times|Notifications|Milestones|This person)\b", flat):
+                bad.append(f"{path}: …{flat[max(0, m.start() - 40):m.end() + 20]}…")
+        self.maxDiff = None
+        self.assertEqual(bad, [], "places the app's own words name that have moved (www/js/groups.js has them now)")
+        self.assertTrue(P["Settings"]["parts"].get("You") and "Display" in P["Settings"]["groups"], "groups.js read")
 
 
 if __name__ == "__main__":
