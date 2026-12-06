@@ -1768,6 +1768,28 @@ class Settings(unittest.TestCase):
             settings.forget_saved()
             db.close()
 
+    def test_connected_sources_turned_on_and_off_from_the_command_line(self):   # #1442
+        """docs/connected-sources.md says to turn connected sources on with python -m server.manage config set
+        CONNECTED_SOURCES 1 (and off with 0): it prints that it's saved, the app reads it at once, /api/me tells a member,
+        and the install log names the command line."""
+        from server import manage
+        def run(value):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["config", "set", "CONNECTED_SOURCES", value])
+            return out.getvalue()
+        try:
+            with mock.patch.object(settings, "SAVED_SECONDS", 0):
+                for value, on in (("1", True), ("0", False)):
+                    self.assertIn(f"CONNECTED_SOURCES: {'on' if on else 'off'}, saved in the app", run(value))
+                    self.assertIs(settings.connected_sources(), on)
+                    self.assertIs(self.c["kim"].get("/api/me").json()["connected_sources"], on)
+                    self.assertEqual(self.install_log()[0]["actor"], "command line")
+        finally:
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute("DELETE FROM settings WHERE key=?", ("experimental.connectedSources",))
+            settings.forget_saved()
+
     def test_watch_import_stays_beside_the_receiver(self):
         pid = self.fresh_profile("Imported watch (fictional)")
         db = dbm.connect()
