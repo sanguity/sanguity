@@ -6,7 +6,7 @@
    describing it (fieldSaid, util.js, #505). The note says it owns the records here only where there are some. A fresh install has none: it starts empty, and
    "Also add a demo profile" adds the fictional demo as a profile of its own (#1101). */
 const btn = $("#b"), err = $("#e");
-const pw = pwField($("#p"), {min: 15, hint: $("#pn")});
+const pw = pwField($("#p"), {min: 12, hint: $("#pn")});
 pwField($("#p2"), {name: "repeated password"});   // its Show named apart from the first's (#498)
 api("setup").then(r => r.json()).then(s => {
   if (!s.needed) location.replace("login.html");

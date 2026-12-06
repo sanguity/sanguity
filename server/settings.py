@@ -528,9 +528,9 @@ define("security.profiles", "security", "Who may create profiles", "everyone", o
        help="A new profile is its maker's, to share from its Sharing page. Admins only: others ask an admin, who makes "
             "it and shares it with them.")
 CHOICES["security.profiles"] = PROFILE_MAKERS
-define("security.passwordMin", "security", "Shortest password (characters)", 15, whole(15, 64, "The shortest password"),
+define("security.passwordMin", "security", "Shortest password (characters)", 12, whole(12, 64, "The shortest password"),
        scope="install", private=False, kind="number", env="PASSWORD_MIN_LENGTH",
-       help="While a password is an account's only factor; never below 15 (NIST SP 800-63B). Asked the next time a "
+       help="While a password is an account's only factor; never below 12 (OWASP ASVS; NIST SP 800-63B-4 asks 15). Asked the next time a "
             "password is set: those set already keep working.")
 define("security.passwordMin2fa", "security", "…with two-factor sign-in on (characters)", 8,
        whole(8, 64, "The shortest password with two-factor sign-in"), scope="install", private=False, kind="number",

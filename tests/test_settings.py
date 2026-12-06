@@ -723,7 +723,7 @@ class Settings(unittest.TestCase):
         ada = self.c["ada"]
         ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
         bounds = {"security.sessionDays": (1, 30), "security.sessionHours": (0, 12), "security.idleMinutes": (5, 1440),
-                  "security.passwordMin": (15, 64), "security.passwordMin2fa": (8, 64), "security.tempPasswordDays": (1, 7),
+                  "security.passwordMin": (12, 64), "security.passwordMin2fa": (8, 64), "security.tempPasswordDays": (1, 7),
                   "security.reauthMinutes": (1, 5), "security.triesHere": (3, 5), "security.triesAddress": (10, 20),
                   "security.triesAccount": (10, 30)}
         try:
@@ -733,7 +733,7 @@ class Settings(unittest.TestCase):
                        for st in sec["settings"]}
                 self.assertEqual({k: (got[k]["min"], got[k]["max"], got[k]["default"]) for k in bounds},
                                  {**{k: (lo, hi, hi) for k, (lo, hi) in bounds.items()}, "security.idleMinutes": (0, 1440, 0),
-                                  "security.passwordMin": (15, 64, 15), "security.passwordMin2fa": (8, 64, 8)})
+                                  "security.passwordMin": (12, 64, 12), "security.passwordMin2fa": (8, 64, 8)})
                 for key, (lo, hi) in bounds.items():
                     for v in (lo - 1, hi + 1, "10", 2.5, True):
                         if key == "security.idleMinutes" and v == lo - 1:

@@ -242,8 +242,8 @@ var("REAUTH_MINUTES", 5, about="the fresh check before the most powerful admin a
 var("PUBLIC_ORIGINS", (), lambda t: _origins(t.split(",")), _origins,
     about="the addresses people open Sanguity at, comma-separated, e.g. https://health.example.com: for a reverse proxy "
           "that changes the Host header and sends no X-Forwarded-Host, and the address the app gives out (public_address)")
-var("PASSWORD_MIN_LENGTH", 15, about="NIST SP 800-63B-4: at least 15 characters while a password is the only factor; "
-                                     "no composition rules")
+var("PASSWORD_MIN_LENGTH", 12, about="at least 12 characters while a password is the only factor (OWASP ASVS 2.1.1, as "
+                                     "Login.gov asks; NIST SP 800-63B-4 asks 15); no composition rules")
 var("PASSWORD_MIN_LENGTH_2FA", 8, about="with two-factor sign-in on (NIST SP 800-63B)")
 var("HASH_PARALLEL", 2, about="password hashes run at once (64 MiB each); more wait their turn. Read once, at start "
                               "(security.py's semaphore): changed on the page, Sign-in rules (#1121, #1173)")

@@ -155,7 +155,7 @@ Decided by the owner in #78, and for 3.3.2 in #76:
 
 | # | Decision | Why |
 |---|---|---|
-| 2.1.1 | Accepted as is: 15 characters, or 8 with a second factor | NIST SP 800-63B's rule. A short password must be replaced if the second factor is removed. |
+| 2.1.1 | Changed (2026-12-06): 12 characters, or 8 with a second factor | ASVS's 12, as Login.gov asks; NIST SP 800-63B-4's 15 for a password alone was too much for a first user setting up. An admin can raise it (Settings → Install → Accounts and sign-in), and the getting-started guide offers two-factor sign-in. A short password must be replaced if the second factor is removed. |
 | 6.4.2 | Accepted; the README documents keeping the key in a secret store | A vault or HSM is unusual on a home server. `SANGUITY_KEY_FILE` can name a Docker/Podman secret or a systemd credential, since those are files too. |
 | 3.3.2 | Changed (#76): 12 hours without a second factor; 30 days with one, and no idle limit, accepted | On a shared household tablet, signing in again every 12 hours or after 30 idle minutes would be constant friction. A second factor stops a stolen password, so long sessions are kept for accounts that have one; password-only accounts get the 12 hours ASVS asks for. All three limits can be changed in Settings → Install → Accounts and sign-in → Sign-in rules. |
 | 8.1.4 | Changed: admins see bursts of failed sign-ins | `alerts.py`, `/api/security/notice`, shown over Settings → Install. Per-endpoint rate limits for signed-in requests stay out of scope. |
@@ -264,7 +264,7 @@ Not opened as issues; written up here for the owner to file or drop:
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 2.1.1 | Passwords at least 12 characters | Accepted | 15 characters (`PASSWORD_MIN_LENGTH`), or 8 with two-factor sign-in on, per NIST SP 800-63B (`config.PASSWORD_MIN_2FA`). If the second factor goes, a short password must be replaced (`accounts.short_password_check`). |
+| 2.1.1 | Passwords at least 12 characters | Met | 12 characters (`PASSWORD_MIN_LENGTH`, an admin may raise it), or 8 with two-factor sign-in on, per NIST SP 800-63B (`config.PASSWORD_MIN_2FA`). If the second factor goes, a short password must be replaced (`accounts.short_password_check`). |
 | 2.1.2 | Passwords of 64+ characters allowed, at most 128 | Met | Up to 256 (`config.PASSWORD_MAX`). |
 | 2.1.3 | No truncation | Met | New passwords over 256 are refused, not cut. Sign-in cuts at 256, which no stored password exceeds. |
 | 2.1.4 | Any printable Unicode allowed | Met | No character rules (`security.password_problem`). |

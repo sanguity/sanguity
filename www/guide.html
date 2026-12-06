@@ -92,7 +92,23 @@
     </div>
   </section>
 
-  <!-- 4. admins only (#1103): a copy of the encryption key kept somewhere else, and backups on -->
+  <!-- 4. two-factor sign-in, for this person's own account: offered, never required here -->
+  <section class="card guide-step" id="step-signin" aria-labelledby="signinTitle" hidden>
+    <h2 id="signinTitle">Turn on two-factor sign-in <span class="guide-opt">(recommended)</span></h2>
+    <p class="hint">A code from an authenticator app, or a passkey, as well as your password: someone who learns your
+      password still can't sign in.</p>
+    <ul class="guide-ways">
+      <li><a class="guide-way" href="settings.html#twofa"><b>Set up two-factor sign-in <svg class="icon i-arrow-right" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#i-arrow-right"/></svg></b>
+        <span>Settings → Sign-in and security. With it on, a password needs only 8 characters.</span></a></li>
+    </ul>
+    <p class="guide-have" id="signinHave" hidden></p>
+    <div class="row">
+      <button class="btn primary" type="button" data-next hidden>Continue</button>
+      <button class="btn" type="button" data-skip>Skip this step</button>
+    </div>
+  </section>
+
+  <!-- 5. admins only (#1103): a copy of the encryption key kept somewhere else, and backups on -->
   <section class="card guide-step" id="step-backups" aria-labelledby="backupsTitle" hidden>
     <h2 id="backupsTitle">Keep a copy of the key, and turn backups on</h2>
     <p class="hint">Without the encryption key, neither the records nor their backups can be read.</p>
@@ -110,7 +126,7 @@
     </div>
   </section>
 
-  <!-- 5. the end: the Overview -->
+  <!-- 6. the end: the Overview -->
   <section class="card guide-step" id="step-done" aria-labelledby="doneTitle" hidden>
     <h2 id="doneTitle">All set</h2>
     <p id="doneSays"></p>

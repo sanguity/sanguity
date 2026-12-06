@@ -711,7 +711,7 @@ too. With none set, every name works, as before.
   more); sets an outbound proxy; and reads and clears the history of contacts (#1167). Every outbound request goes through one gateway
   (`server/net.py`) that refuses any host not listed there, and disconnecting a source stops all contact with it.
   Each host contacted is also in the profile's activity log.
-- **Accounts with Argon2id-hashed passwords** (at least 15 characters, per NIST SP 800-63B; passwords found in
+- **Accounts with Argon2id-hashed passwords** (at least 12 characters, or 8 with two-factor sign-in on; passwords found in
   public breaches are refused, checked against a bundled list on your server, see `server/passwords/`). Password and
   recovery-code hashes are peppered with a server secret that only the encryption key unlocks, so a copied database
   alone can't be used to guess them. Sign-in throttling,

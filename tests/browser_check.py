@@ -29645,7 +29645,7 @@ def main():
             zb.click(f"#view-overview .empty-acts a[href='guide.html?profile={pid3}']")
             zb.wait_for_selector("#step-records:not([hidden])", timeout=10000)
             check("…which opens the guide at the first records, with no step naming the profile (its owners' to do)",
-                  zb.evaluate("[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent.replace(/^\\d/, ''))") == ["First records", "Phone (optional)", "Overview"]
+                  zb.evaluate("[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent.replace(/^\\d/, '').replace(' (done)', ''))") == ["First records", "Phone (optional)", "Sign-in", "Overview"]
                   and zb.evaluate("location.hash") == "#records", zb.evaluate("[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent)"))
             # #401: someone who can add to one profile (this empty one) and only view another (My records, for this):
             # Add on the records page follows the profile shown; on the empty one Log a dose isn't offered there (no
@@ -37857,9 +37857,9 @@ def main():
             fp.click("#pShow")
             shown290.append(fp.evaluate("document.getElementById('p').type"))
             check("first run: setup is on the app's stylesheet and components, no <style> of its own; the password has Show, and its hint counts "
-                  "toward 15 characters as it's typed, said once when it's long enough (#290)",
+                  "toward 12 characters as it's typed, said once when it's long enough (#290)",
                   look290 == [True, True, True, "pn", "Show password", "password"]
-                  and count290 == [["0 of 15", False], ["11 of 15", False], ["Long enough", True], "Long enough: 15 characters."]
+                  and count290 == [["0 of 12", False], ["11 of 12", False], ["Long enough", True], "Long enough: 12 characters."]
                   and shown290 == ["text", "Hide password", "Hide", "password"], [look290, count290, shown290])
             # #498: on this empty install the note doesn't say the account owns records already here (there are none), and
             # the two Shows are named apart; a wrong setup code puts focus back on the code, marked invalid and selected,
@@ -37961,7 +37961,7 @@ def main():
             done_js = "[...document.querySelectorAll('#guideSteps li.done')].map(li => (li.querySelector('.guide-n svg.i-check') ? '✓' : '') + li.textContent)"
             check("first run: setup signs in and the guide opens by itself on the new, empty profile, past whose records it holds (asked in setup, "
                   "never twice: that step done) at the first records (#290)",
-                  fp.evaluate(steps_js) == ["Whose records", "First records", "Phone (optional)", "Backups", "Overview"] and fp.evaluate(done_js) == ["✓Whose records (done)"]
+                  fp.evaluate(steps_js) == ["Whose records", "First records", "Phone (optional)", "Sign-in", "Backups", "Overview"] and fp.evaluate(done_js) == ["✓Whose records (done)"]
                   and fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => p.name))") == ["Robin"]
                   and fp.is_visible("#skipGuide") and guide_is() == "shown", [fp.evaluate(steps_js), fp.evaluate(done_js)])
             # the guide opens by itself once: left by the menu (not its Skip link), the Overview stays the Overview, never
@@ -37986,7 +37986,7 @@ def main():
                     document.documentElement.scrollWidth <= innerWidth]""")
             fp.set_viewport_size({"width": 1400, "height": 900})
             check("…its steps one line at 1400 and 320 px, joined by a rule that's coloured past a step done (#290)",
-                  all(v == [1, "solid,solid,solid,solid", True, True] for v in line290.values()), line290)   # (#1103: the admin's Backups too)
+                  all(v == [1, "solid,solid,solid,solid,solid", True, True] for v in line290.values()), line290)   # (#1103: the admin's Backups too)
             # #479: Add → Journal entry (and Log a dose) on that new, empty profile isn't sent back to the guide: the form opens
             fp.goto(fbase + "/?profile=1#new-journal-entry")
             try:
@@ -38054,6 +38054,14 @@ def main():
             check("…with a secret made, the phone's step waits for its first upload: said so, not marked done, still skippable (#1103)",
                   "waiting for its first upload" in wait1103[0] and wait1103[1:] == [False, False, False, True], wait1103)
             fp.click("#step-phone [data-skip]")
+            # the two-factor offer (a first user's feedback, 2026-12-06: the password's 12 characters, 8 with a second
+            # factor): its link to Settings, not done while the account has none, skippable
+            fp.wait_for_selector("#step-signin:not([hidden])", timeout=10000)
+            tf = fp.evaluate("""[[...document.querySelectorAll('#step-signin .guide-way')].map(a => a.getAttribute('href')), document.getElementById('step-signin').textContent,
+                [...document.querySelectorAll('#guideSteps li.done')].some(li => li.textContent.includes('Sign-in')), !document.querySelector('#step-signin [data-skip]').hidden]""")
+            check("…then two-factor sign-in offered, linking to its place in Settings, not done while the account has no second factor, skippable",
+                  tf[0] == ["settings.html#twofa"] and "two-factor sign-in" in tf[1] and tf[2] is False and tf[3] is True, tf)
+            fp.click("#step-signin [data-skip]")
             # #1103: an admin's step: a copy of the encryption key kept elsewhere, and backups on (off on a new install)
             fp.wait_for_selector("#step-backups:not([hidden])", timeout=10000)
             bk1103 = fp.evaluate("""[[...document.querySelectorAll('#step-backups .guide-way')].map(a => a.getAttribute('href')), document.getElementById('step-backups').textContent,
@@ -38071,7 +38079,7 @@ def main():
             bad = []
             for theme in ("light", "dark"):
                 fp.emulate_media(color_scheme=theme)
-                for step in ("name", "records", "phone", "backups", "done"):
+                for step in ("name", "records", "phone", "signin", "backups", "done"):
                     fp.goto(fbase + f"/guide.html?profile=1#{step}")
                     fp.wait_for_selector(f"#step-{step}:not([hidden])", timeout=10000)
                     fp.wait_for_timeout(150)

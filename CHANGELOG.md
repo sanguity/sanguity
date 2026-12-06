@@ -10,6 +10,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 ## [Unreleased]
 
 ### Added
+- The getting-started guide offers two-factor sign-in (an authenticator app or a passkey) for your own account, as a
+  step you can skip; with it on, a password needs only 8 characters.
 - `python -m server.manage lab-names [--profile ID] [--names] [--json]`: each lab name the records hold, with its units,
   LOINC codes, how many results and the test Labs charts it as (and whether Sanguity's list, a lab name match or the name
   itself put it there), then the names that are likely one test, to match in the app or send for Sanguity's list of
@@ -29,6 +31,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (#1259).
 
 ### Changed
+- The shortest password is now 12 characters (was 15) while a password is an account's only factor, the minimum
+  OWASP ASVS and Login.gov ask for; still 8 with two-factor sign-in on. An admin can raise it under Settings → Install →
+  Accounts and sign-in → Sign-in rules (it can no longer go below 12). An install that set its own minimum keeps it;
+  passwords already set keep working.
 - The shell: on a screen 1100 px or wider the bar is a sidebar down the left, in wine: the profile menu, Search, the
   records' tabs, then Sources, the profile's page and Settings, with Add and your menu at its foot. From 701 to 1099 px
   it is a rail of the same icons, every tab in it and none under More; on a phone it is a row across the top in the

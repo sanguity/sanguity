@@ -1,5 +1,6 @@
 /* Sanguity · the getting-started guide (#199): guide.html. From a profile with nothing in it to its first records, one
-   step at a time: whose records it holds (its name: owners only), the first records, a phone (optional), an admin's
+   step at a time: whose records it holds (its name: owners only), the first records, a phone (optional), two-factor
+   sign-in for one's own account (offered), an admin's
    backups (#1103: a copy of the key kept elsewhere, backups on), then the Overview. The steps are one line at the top, each marked done as its aim is met (#290), and any of them can be
    reached from it again; the guide opens at the first that isn't done, and every step but the first can be skipped.
    Every way a profile is made asks its name (setup, or this guide's first step, where New profile leads), so a
@@ -24,6 +25,7 @@
     {id: "name", title: "Whose records", owner: true},
     {id: "records", title: "First records"},
     {id: "phone", title: "Phone (optional)"},
+    {id: "signin", title: "Sign-in"},   // two-factor sign-in offered: this person's own account (a first user's feedback, 2026-12-06)
     {id: "backups", title: "Backups", admin: true},   // (#1103) an admin's: the key kept elsewhere, and backups on
     {id: "done", title: "Overview"},
   ];
@@ -118,6 +120,7 @@
     const set = !!(phone && (phone.has_secret || phone.legacy)), wait = set && !(phone.last && (!phone.created || phone.last >= phone.created));
     done.phone = set && !wait;
     done.backups = !!(bk && bk.schedule && bk.schedule !== "off");
+    done.signin = !!ME.user.two_factor;
     const have = (id, yes, text, waiting = false) => {
       const p = $("#" + id);
       p.hidden = !yes && !waiting;
@@ -131,6 +134,7 @@
     have("recordsHave", done.records, `The records are in, from ${n} import${n === 1 ? "" : "s"}. Add more any time under Sources.`);
     have("phoneHave", done.phone, wait ? "A phone is set up for this profile, waiting for its first upload. Its readings appear on Body and activity once it sends some."
       : "This profile's phone is sending its readings. They're on Body and activity.", wait);
+    have("signinHave", done.signin, "Two-factor sign-in is on for your account.");
     if (bk) have("backupsHave", done.backups, "Backups are on. Keep the copy of the key up to date if it's ever changed.");
     $("#doneSays").textContent = done.records
       ? "The records are in. The Overview says what the latest draw found, shows each key lab's latest value and its place in its reference range, and lists today's doses, what's coming up and what happened most recently."
@@ -203,7 +207,8 @@
       show("view");
       return;
     }
-    steps = (!P || P.role === "owner" ? STEPS : STEPS.filter(s => !s.owner)).filter(s => !s.admin || ME.user.is_admin);
+    steps = (!P || P.role === "owner" ? STEPS : STEPS.filter(s => !s.owner)).filter(s => !s.admin || ME.user.is_admin)
+      .filter(s => s.id !== "signin" || !ME.sign_in_provider?.only);   // signed in only by a provider: its second factor is the provider's
     if (!P) {   // no profile yet (or making another): its name first, and nothing to skip to
       $("#nameTitle").textContent = "Whose records will your profile hold?";
       $("#nameGo").textContent = "Create a profile";
