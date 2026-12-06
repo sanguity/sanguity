@@ -1,0 +1,176 @@
+# Sanguity's settings for the proofmark workflow (https://github.com/breisen/proofmark). Regexes are '...' literal
+# strings. Machine-specific values (the dev deploy command and URL) are PROOFMARK_* environment variables.
+
+shared_files = ["tests/browser_check.py", "www/css/app.css", "server/db.py", "server/atrest.py",
+                ".github/workflows/check.yml"]
+
+[project]
+name = "sanguity"
+description = "A self-hosted app holding a household's medical records."
+
+[docs]
+map = ["README.md", "docs/database.md", "docs/importers.md", "CONTRIBUTING.md"]
+
+[rules]
+file = "CONTRIBUTING.md"
+extra = [
+  "Anything health-related is stored encrypted (atrest.FIELDS, or listed as plain on purpose).",
+  "Every route has its session dependency and a least-role need(), and is listed in tests/test_security_refresh.py and docs/security-review.md.",
+  "Pages build with el() and textContent, never innerHTML, and have no inline script.",
+  "Outside requests go only through server/net.py, and only when the user opted in.",
+  "Dependencies change only through requirements*.in and uv pip compile.",
+  "A new test file goes in .github/workflows/check.yml, except test_importer_* files.",
+  "No medical advice in the app or its docs.",
+  "Prefer removing surface to adding guards.",
+  "A browser_check part runs alone: what it needs from earlier parts comes from an `if PART == ...` prelude through the app, and a module goes in the file's top imports (tests/test_browser_parts.py).",
+  "Run a browser_check that takes minutes in a detached worktree at the commit under test: its server reloads files as they change.",
+]
+
+[code]
+paths = ["server/", "www/"]
+
+[tests]
+files = '^tests/test_.*\.py$'
+run_one = 'rc=0; for f in {files}; do python3 "$f" || rc=1; done; exit $rc'
+run_all = 'rc=0; for f in tests/test_*.py; do python3 "$f" || rc=1; done; exit $rc'
+property_paths = '(?i)server/.*(import|normali[sz])'
+rules = [
+  {paths = '^www/css/', tests = ["tests/test_css_tokens.py", "tests/test_palette.py"], why = "www/css changed"},
+  {paths = '^docs/|\.md$', tests = ["tests/test_doc_places.py"], why = "docs changed"},
+  {paths = '^\.github/workflows/check\.yml$', tests = ["tests/test_ci_changes.py"], why = "check.yml changed"},
+]
+line_rules = [
+  {paths = '^server/', lines = '@(app|router|api)\.(get|post|put|patch|delete|route|api_route)\(|APIRouter|add_api_route|\bneed\(|\bSCHEMA\b|FIELDS\b|CREATE TABLE|ALTER TABLE|ADD COLUMN', tests = ["tests/test_security_refresh.py"], why = "adds a route, need() or column"},
+]
+
+[[tests.map]]
+source = '^server/(?P<name>\w+)\.py$'
+tests = "tests/test_{name}.py"
+
+[[tests.map]]
+source = '^server/(?P<name>\w+)\.py$'
+tests = "tests/test_{name}_*.py"
+
+[long_check]
+command = "python3 tests/browser_check.py --part {part}"
+list_parts = "python3 tests/browser_check.py --parts"
+parallel = 4
+paths = '^www/'
+run_pattern = '\bpython3?(?:\s+-[A-Za-z]+)*\s+(?:\S*/)?tests/browser_check\.py\b'
+
+[ui]
+paths = '^www/.*\.(html|js|css)$'
+viewports = [375, 412]
+screenshot_widths = [412, 1400]
+
+[selfcheck.paths]
+ACC = '(?i)server/.*(auth|session|login|share|phone|calendar|need)|server/app|server/routes'
+ENC = '(?i)atrest|server/db\.py|server/.*log'
+IN = '(?i)import|upload|phone|watch|fhir|settings|normali[sz]'
+OUT = '(?i)csv|pdf|export|www/.*\.js$|render|template'
+NET = '(?i)server/net\.py'
+CFG = '(?i)settings|config'
+FAIL = '^server/'
+DATA = '(?i)delete|undo|backup|export|job|server/db\.py'
+DOC = '(?i)^docs/|\.md$|^www/.*\.html$|help'
+TEST = '^(?!docs/|tests/)(?!.*\.md$)'
+
+[selfcheck.lines]
+ACC = '(?i)@(app|router|api)\.\w+\(|\bneed\(|share|token|secret'
+ENC = '(?i)atrest|encrypt|decrypt|log(ger|ging)?\.(info|warning|error|debug)|SCHEMA|CREATE TABLE'
+IN = '(?i)request\.(files|form|json)|UploadFile|json\.loads|zipfile|csv\.reader|xml|parse'
+OUT = '(?i)Content-Disposition|HTMLResponse|csv\.writer|innerHTML|textContent|\bel\(|filename'
+NET = '(?i)httpx|requests\.|urllib|socket\.|aiohttp|net\.\w+\('
+CFG = '(?i)getenv|environ|settings\.|config\.|\.env\b'
+FAIL = '(?i)\bexcept\b|\bor \w+\(\)|\bor \[\]|\bor \{\}|\bor None\b|^\s*pass$'
+DATA = '(?i)delete|unlink|rmtree|DROP |remove\(|undo|thread|background'
+
+[selfcheck.notes]
+ACC = "Each route has its session dependency and a least-role need(); a profile not shared with you reads as not found, admins included; share links, calendar feeds and phone secrets are scoped to one profile and revocable."
+ENC = "Health text is encrypted at rest (atrest.FIELDS, or listed as plain on purpose); nothing health-related in logs, errors or URLs."
+IN = "Includes phone and watch payloads, FHIR and settings files as well as uploads and imports."
+NET = "Outside requests only through server/net.py, and only when the user opted in."
+DATA = "Delete and undo reach every copy, phone data copies and backups included."
+A11Y = "Works at 375 and 412 px, and axe passes in tests/browser_check.py."
+DOC = "No medical advice wording anywhere."
+
+[review]
+actors = ["anonymous visitor", "share-link holder", "phone-secret holder", "viewer", "member", "admin",
+          "author of an imported file"]
+guard_pattern = '^\s*(if not |if .* is None|raise |need\(|return (None|False|\[\]|\{\})\b|abort\(|HTTPException|assert )'
+
+[[review.risks]]
+name = "auth"
+paths = '(?i)server/(auth|session|login|security|need)'
+
+[[review.risks]]
+name = "share links"
+paths = '(?i)share'
+
+[[review.risks]]
+name = "phone receiver"
+paths = '(?i)phone|watch'
+
+[[review.risks]]
+name = "importers"
+paths = '(?i)import|normali[sz]'
+
+[[review.risks]]
+name = "data mutation"
+paths = '(?i)server/db\.py|delete|undo|migrat|backup|export'
+
+[[review.risks]]
+name = "CI"
+paths = '^\.github/'
+
+[[review.risks]]
+name = "test helpers"
+paths = '^tests/(conftest|helpers?|netguard|_|browser_check)'
+
+[github]
+milestones = true
+backlog_milestone = "Redesign backlog"
+backlog_labels = ["polish", "pre-existing", "palette", "privacy"]
+
+[ci]
+command_pattern = '(run:|python )'
+
+[schema]
+numbered_steps = true
+doc = "docs/database.md"
+
+[metrics]
+adopted = "2026-12-05"
+
+[delegate]
+enabled = true
+
+[design]
+guide = "docs/design-review.md"
+audience = "people keeping their own or a family member's health records, often worried, often older, often on a phone with large text"
+personas = ["an older person on a phone with text at 200%", "a carer entering records for someone else",
+            "a worried person reading a lab result they don't understand"]
+token_test = "python3 tests/test_css_tokens.py"
+notes = ["Direction A is settled: check a change against it, not propose a new look.",
+         "Type tokens are px, so a root font-size changes nothing: double --fs-1 to --fs-7 on :root to test large text."]
+
+[app_test]
+# Run seed before start: it makes a throwaway install under the git-ignored dev-data/ and dev-keys/, never the
+# shared dev install, which holds real records. Open the URL and use the setup code start prints.
+seed = 'rm -rf dev-data/app-test dev-keys/app-test && python3 -I demo/generate.py dev-data/app-test/build --watch dev-data/app-test/watch --end 2026-11-14'
+start = 'SANGUITY_DATA=dev-data/app-test SANGUITY_KEY_FILE=dev-keys/app-test/data_key SANGUITY_RECORDS=dev-data/app-test/records SANGUITY_WATCH_FILE=dev-data/app-test/watch/daily.json SANGUITY_SERVE_STATIC=1 HOST=127.0.0.1 PORT={port} python3 -m server'
+accounts = ["admin", "member", "viewer", "a share link", "a phone secret"]
+personas = [
+  "a patient with a long-term condition: has my kidney function changed over three years, and what was it at my last visit?",
+  "a caregiver for a parent: add Mum's new medication, and share her latest labs with her new doctor for a week",
+  "a first-time user: get my records in from my portal export (a zip) and see what came in",
+  "someone on a phone, text at 200%, reading by the accessibility tree: find my latest cholesterol and whether it's in range",
+  "a clinician with a share link: what's changed since the last visit, and which results are out of range?",
+]
+user_docs = ["README.md"]
+
+[deploy]
+dev_after_merge = true
+
+[handoff]
+dir = "~/sanguity-handoff"
