@@ -38101,6 +38101,15 @@ def main():
             check("…then the admin's: keep a copy of the encryption key elsewhere, and turn backups on, linking to each, not done while they're off (#1103)",
                   bk1103[0] == ["settings.html#bk-files", "settings.html#backups"] and "a copy of the key" in bk1103[1] and "encryption key" in bk1103[1]   # (#gen-backups before #1153)
                   and "somewhere other than this server" in " ".join(bk1103[1].split()) and bk1103[2] is False, bk1103)
+            # (#1434) Back from a step goes to the step before, Forward to this one again (Back left the guide)
+            fp.go_back()
+            fp.wait_for_selector("#step-signin:not([hidden])", timeout=10000)
+            back1434 = [fp.evaluate("location.pathname + location.hash")]
+            fp.go_forward()
+            fp.wait_for_selector("#step-backups:not([hidden])", timeout=10000)
+            back1434.append(fp.evaluate("location.pathname + location.hash"))
+            check("…Back from a step goes to the step before it, Forward to it again, in the guide (#1434)",
+                  back1434 == ["/guide.html#signin", "/guide.html#backups"], back1434)
             fp.click("#step-backups [data-skip]")
             fp.wait_for_selector("#step-done:not([hidden])", timeout=10000)
             f_until("document.getElementById('doneSays').textContent.length > 0", 5000)

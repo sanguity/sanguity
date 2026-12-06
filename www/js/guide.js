@@ -64,7 +64,9 @@
     drawList();
     const h1 = $("#guideTitle").textContent, t = h1 === "Getting started" ? `${h1}: ${s.title}` : h1;   // "A new profile" as its h1 (#531)
     viewTitle(t, moved && t);
-    if (location.hash.slice(1) !== s.id) try { history.replaceState(history.state, "", "#" + s.id); } catch (e) {}
+    // (#1434) a step chosen is an entry of its own, so Back goes to the step before (it left the guide); the one it
+    // opens at replaces the address's
+    if (location.hash.slice(1) !== s.id) try { history[moved ? "pushState" : "replaceState"](history.state, "", "#" + s.id); } catch (e) {}
     if (moved) {
       const h = $("#step-" + s.id + " h2");
       h.tabIndex = -1;
@@ -72,7 +74,9 @@
       window.scrollTo({top: 0, behavior: smoothly()});
     }
   }
-  addEventListener("hashchange", () => { if (steps.length && location.hash.slice(1) !== current) show(location.hash.slice(1)); });   // a link to a step
+  const toHash = () => { if (steps.length && location.hash.slice(1) !== current) show(location.hash.slice(1)); };
+  addEventListener("hashchange", toHash);   // a link to a step
+  addEventListener("popstate", toHash);   // (#1434) Back and Forward between the steps
   const next = () => { const i = steps.findIndex(s => s.id === current); show(steps[Math.min(i + 1, steps.length - 1)].id, true); };
   for (const b of document.querySelectorAll("[data-skip], [data-next]")) b.onclick = next;
 
