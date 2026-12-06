@@ -317,7 +317,7 @@ def number(v):
         return None
     try:
         v = float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):   # OverflowError: a whole number past the largest float
         return None
     return v if v == v and abs(v) != float("inf") else None
 
@@ -1105,7 +1105,7 @@ class Store:
             a = sl.setdefault(d, {"asleep": 0, "deep": 0, "rem": 0, "light": 0, "awake": 0})
             if st:
                 for s in st:
-                    sec = s.get("duration_seconds") or 0
+                    sec = number(s.get("duration_seconds")) or 0   # one past the largest number counts as none
                     if s.get("stage") in ASLEEP:
                         a["asleep"] += sec
                     if s.get("stage") in ("deep", "rem", "light"):
