@@ -292,6 +292,24 @@ class Parse(Tmp):
         again = epic.parse(reg.files_in(d))
         self.assertEqual([s["key"] for s in out["data"]["labs"]], [s["key"] for s in again["data"]["labs"]])
 
+    def test_provider_comments_are_their_text(self):
+        """(#1227) a provider comment is shown as its words, not as the JSON object the export holds it in: the lab
+        drawer showed {"text": " White count a little high; recheck in a month. "}. A plain string comment is kept as
+        it is, and an empty one left out."""
+        data = epic.parse(reg.files_in(FIXTURE))["data"]
+        got = [c for d in data["details"].values() if isinstance(d, dict) for c in d.get("comments") or []]
+        self.assertEqual(got, ["White count a little high; recheck in a month."])
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        p = os.path.join(d, "test-results", "willowbrook_test_results_raw.json")
+        doc = load(p)
+        r = next(r for x in doc["details"].values() for r in x.get("results") or [] if r.get("providerComments"))
+        r["providerComments"] = [{"text": "<p>Fasting &amp; rested</p>"}, "Seen by Dr. Ellis", {"text": ""}, {}]
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+        data = epic.parse(reg.files_in(d))["data"]
+        got = [c for x in data["details"].values() if isinstance(x, dict) for c in x.get("comments") or []]
+        self.assertEqual(got, ["Fasting & rested", "Seen by Dr. Ellis"])
+
     def test_long_conversations_are_read_whole(self):
         data = epic.parse(reg.files_in(FIXTURE))["data"]
         conv = next(e for e in data["events"] if e["title"] == "Question about my white count")
