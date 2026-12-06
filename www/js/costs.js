@@ -351,7 +351,7 @@ function oopRows() {
     const x = info.get(i) || {i, key: p.key, src: /^manual:/.test(p.key || "") ? "typed" : /^payments-csv:/.test(p.key || "") ? "file" : "records", hsa: p.hsa || null, premium: /premium/i.test(p.group || "")};
     rows.push({type: "pay", d: p.d, who: p.payee || "", group: p.group || "Other", amount: p.amount || 0, counted: x.dup != null ? 0 : (p.amount || 0),
       src: x.src, hsa: x.hsa || null, hsaFrom: x.hsaFrom, premium: !!x.premium, key: x.key, i, dup: x.dup, twin: x.twin, bill: x.bill, claim: x.claim != null ? claimOf.get(x.claim) || null : null,
-      match: x.match, receipt: x.receipt, marked: x.marked, account: p.account || "", memo: p.memo || "", est: p.est});
+      match: x.match, receipt: x.receipt, marked: x.marked, noClaim: !!x.noClaim, account: p.account || "", memo: p.memo || "", est: p.est});
   });
   const shares = o.claims || (DATA.costs || []).filter(c => c.id != null && c.owe >= 0.01).map(c => ({id: c.id, owe: c.owe, counted: c.owe, hsa: null}));
   for (const s of shares) {
@@ -443,16 +443,18 @@ function oopEditor(r) {
     if (r.type === "pay") {
       const near = ((DATA.oop || {}).claims || []).map(s => (DATA.costs || []).find(c => c.id === s.id)).filter(Boolean)
         .sort((a, b) => Math.abs(dayTs(a.d) - dayTs(r.d)) - Math.abs(dayTs(b.d) - dayTs(r.d))).slice(0, 40);
-      const linked = r.claim && r.match !== "auto" ? String(r.claim.id) : r.marked && !r.claim && r.counted ? "" : "-1";
+      // "No claim" only when a person chose it (#1410: any mark, a tag too, read as No claim, and its Save said so)
+      const linked = r.claim && r.match !== "auto" ? String(r.claim.id) : r.noClaim ? "" : "-1";
       claim = el("select", {id: "oopClaimSel"}, el("option", {value: "-1", text: r.match === "auto" ? "Work it out (matched now)" : "Work it out"}),
         el("option", {value: "0", text: "No claim", selected: linked === "" || null}),
         ...near.map(c => el("option", {value: String(c.id), selected: linked === String(c.id) || null,
           text: `${fmtD(dayTs(c.d))} · ${c.prov || c.title} · your share ${usd2(c.owe)}`})));
+      claim.dataset.was = claim.value;   // what it read when drawn: Save says a claim only once it's changed (#1410)
       form.append(el("label", {for: "oopClaimSel"}, el("span", {text: "Paid the claim"}), claim));
     }
     form.append(el("button", {class: "btn primary", type: "button", text: "Save", onclick: () => {
       const body = {...target, hsa: hsa.value};
-      if (claim) body.claim = +claim.value;
+      if (claim && claim.value !== claim.dataset.was) body.claim = +claim.value;   // a tag alone leaves the claim's matching as it was (#1410)
       sendMark(body, msg, oopKey(r));
     }}));
     if (r.dup != null) form.append(el("button", {class: "btn", type: "button", text: "These are two payments", onclick: () => sendMark({...target, same: false}, msg, oopKey(r))}));

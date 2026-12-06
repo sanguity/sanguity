@@ -52,7 +52,8 @@ data["oop"] (only when the profile has payments, marks, claims or plan years, so
 before):
   payments  [{i (place in outOfPocket.payments), key, src, imp, hsa, hsaFrom, premium, claim (event id), match, dup
              (i of the payment counted instead), twin (i of one it may be, for a mark {"same": true}), receipt
-             (event id), marked}]
+             (event id), marked (any mark), noClaim (a person said it paid no claim, a mark {"claim": ""}; #1410: apart
+             from its other marks, so a payment only tagged HSA isn't read as paying no claim)}]
   claims    [{id (event id), key, owe, by ([i] matched), paid, counted, hsa, marked}]   claim shares over zero
   plans     the plan years typed in (costplan.plans, #1127)
   bills     the bills typed in, each lined up against a claim (costplan.lined_up, #1128); one with no claim is paid
@@ -300,7 +301,7 @@ def annotate(db, pid, data, imps=()):
         out_p.append({"i": i, "key": key, "src": source(fmt, key), "imp": imp,
                       "hsa": hsa, "hsaFrom": src_tag, "premium": bool(PREMIUM.search(str(p.get("group") or ""))),
                       "claim": None, "match": None, "dup": None, "twin": None, "bill": None,
-                      "receipt": receipt["id"] if receipt else None, "marked": bool(m),
+                      "receipt": receipt["id"] if receipt else None, "marked": bool(m), "noClaim": m.get("claim") == "",
                       "_p": p, "_m": m, "_day": _day(p.get("d")), "_amt": _money(p.get("amount"))})
 
     _same_payments(out_p)
