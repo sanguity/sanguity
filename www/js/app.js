@@ -118,8 +118,14 @@ function hashGo() {
    yet, or a profile you can only view: an address typed in), a toast says why. Add offers it only for a profile with
    a current medication (doseOffer, #401) */
 function logDose() {
+  // the address the tab's again (a reload doesn't do it twice), then the tab, asked once with words typed in the drawer
+  // (Gemini review G9: Discard closed the drawer and stayed on the tab, as medAddResume's medAddGo does)
+  try { history.replaceState(history.state, "", location.pathname + location.search + (DATA ? tabHash() : "")); } catch (e) {}
+  logDoseGo();
+}
+function logDoseGo() {
+  if (drawerHeld(logDoseGo, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const t = shownTabs().includes("medications") ? "medications" : "overview";
-  try { history.replaceState(history.state, "", location.pathname + location.search + (DATA ? "#" + t : "")); } catch (e) {}
   if (DATA) switchTab(t);
   const card = canEdit() && $(t === "medications" ? "#medToday" : "#ovDoses");
   const first = card && (card.querySelector(".dose-quick button") || card.querySelector("button"));

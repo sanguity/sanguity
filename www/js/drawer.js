@@ -288,7 +288,7 @@ function drawerHeld(f, args) {
    #records-request: app.js's hashchange gives drawerAddFrom, the address before it) with the tab's address the same as
    before it, that link's entry is the drawer's, for the same reason. A tab picked while it's open (switchTab) takes its
    entry over (drawerKeepEntry). Its ids are this page's own (from the time it loaded): a reload keeps the history's. */
-const DRAWER_ADD = /^#(add-medication|add-followup|add-relative|records-request|link-import-\d+)$/;   // (app.js hashGo)
+const DRAWER_ADD = /^#(log-dose|add-medication|add-followup|add-relative|records-request|link-import-\d+)$/;   // (app.js hashGo)
 let drawerEntry = 0, drawerEntries = Date.now(), drawerAddFrom = null, drawerKeepEntry = false, drawerLeft = null, drawerHop = false;
 const drawerOnEntry = () => !!drawerEntry && history.state?.sgDrawer === drawerEntry;
 const drawerStale = () => !!history.state?.sgDrawer && history.state.sgDrawer !== drawerEntry;
