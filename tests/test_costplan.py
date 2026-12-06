@@ -400,6 +400,27 @@ class PlanYears(unittest.TestCase):
             export.check_parts({"costBills": [{"service": "2027-03-01", "provider": CLINIC, "amount": huge}]})
         self.assertIn("isn't an amount", str(e.exception))
 
+    def test_9d_a_bill_or_plan_year_alone_is_records(self):   # #1236
+        """A profile with nothing imported and only a bill, or only a plan year, typed in (the claims' import undone,
+        say) answered 204, so the page said "no records yet" and Costs, where the bill is, wasn't drawn. Each is records
+        of its own, as follow-ups and records requests are."""
+        from server import profiles as prof
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        a, b = (prof.create_profile(db, f"Costs alone {n} (fictional)", owner_id=uid) for n in ("bill", "plan"))
+        db.close()
+        for pid, path, body in ((a, "bills", {"service": "2026-10-01", "provider": CLINIC, "amount": 120}),
+                                (b, "plans", {"start": "2026-01-01", "deductible": 500, "oop": 2000})):
+            with self.subTest(path):
+                url = f"/api/profiles/{pid}/data"
+                self.assertEqual(self.robin.get(url).status_code, 204, "nothing yet")
+                r = self.robin.post(f"/api/profiles/{pid}/costs/{path}", json=body, headers=H)
+                self.assertEqual(r.status_code, 201, r.text)
+                got = self.robin.get(url)
+                self.assertEqual(got.status_code, 200, f"a {path[:-1]} alone is records")
+                self.assertEqual(len(got.json()["oop"][path]), 1)
+                self.assertEqual(got.json()["events"], [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
