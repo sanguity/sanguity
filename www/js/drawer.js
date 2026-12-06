@@ -194,7 +194,8 @@ const drawerBeside = e => e.target === drawer && drawer.matches(":modal") && !dr
    entries Change category asks the server for), and a form drawn anew (its content all put in again: the ⋯ menu's
    next correction, or Cancel emptying it) is read again from there. A new record's forms are new (drawerHead) */
 const DRAWER_FORMS = ":is(form, .edit-form)", FORM_FIELDS = ":is(input, select, textarea, [aria-checked], [aria-pressed])";
-const fieldNow = f => f.matches("[type=checkbox], [type=radio]") ? f.checked : f.matches("input, select, textarea") ? f.value
+// (an unrated slider, data-unset: journal.js jScale, holds nothing; rated, even at the value it shows unrated, it's a change)
+const fieldNow = f => f.matches("[type=checkbox], [type=radio]") ? f.checked : f.matches("[data-unset]") ? "" : f.matches("input, select, textarea") ? f.value
   : f.getAttribute("aria-checked") ?? f.getAttribute("aria-pressed");
 const formNow = x => JSON.stringify([...x.querySelectorAll(FORM_FIELDS)].map(f => [f.id || f.name || "", fieldNow(f)]).filter(([, v]) => v !== ""));
 const drawerWas = new WeakMap(), drawerTouched = new WeakSet();

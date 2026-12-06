@@ -332,9 +332,10 @@ function jScale(id, what, v, aria, optional = false) {   // optional: unset (no 
   const input = el("input", {type: "range", id, min: 0, max: 10, step: 1, "aria-label": aria || null});
   input.value = Number.isInteger(v) ? v : 5;
   let set = !optional || Number.isInteger(v);
+  if (!set) input.dataset.unset = "";   // (read as holding nothing by the drawer's change check, drawer.js fieldNow: rated at 5, it's a change)
   const out = el("output", {for: id, class: "jsev-out"});
   const say = () => { const n = +input.value; out.textContent = set ? `${n}/10 · ${words(n)}` : "Not rated"; input.setAttribute("aria-valuetext", out.textContent); };
-  const touch = () => { set = true; say(); };
+  const touch = () => { set = true; delete input.dataset.unset; say(); };
   // rated once it's moved, a key sets it, or it's tapped or clicked (at 5 too, where it starts: neither input nor change
   // fires, review round 3); a press that isn't a tap (a phone's scroll swipe that starts on it, pointerdown then
   // pointercancel: no click, no pointerup) leaves it "Not rated"
