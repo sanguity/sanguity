@@ -27166,21 +27166,40 @@ def main():
             btile = js("[...document.querySelectorAll('#view-health .tile')].find(t => t.textContent.startsWith('Weight'))?.textContent || ''")
             check("Body: with Units in kg, the weight tile says kg, the reported lb beside it and no other lb (#769)",
                   "kg" in btile and re.search(r"Reported [\d.]+ lb", btile) and not re.search(r" lb", re.sub(r"Reported [\d.]+ lb", "", btile)), btile)
-            bmi_before = js("H.bmi.map(r => +r.v.toFixed(2))")
             js("state.tables.add('#h-body'); renderHealth()")
             settle(300)
             bt = js("""(() => { const t = document.querySelector('#h-body table.data'); return t && {head: [...t.tHead.rows[0].cells].map(c => c.textContent),
-                first: [...t.tBodies[0].rows[0].cells].map(c => c.textContent), bmi: H.bmi.map(r => +r.v.toFixed(2)), wu: H.wu}; })()""")
+                first: [...t.tBodies[0].rows[0].cells].map(c => c.textContent)}; })()""")
             first_w = float(re.match(r"[\d.]+", bt["first"][1]).group()) if bt else None
             check("…the table says Weight (kg), and Lean mass (kg) with body composition, its first weight the Overview tile's to 0.1",
-                  bt and bt["head"][:2] == ["Date", "Weight (kg)"] and bt["head"][2] == "From" and (("Lean mass (kg)" in bt["head"]) or "Lean mass (lb)" not in bt["head"])
-                  and "(lb)" not in " ".join(bt["head"]) and abs(first_w - ov_kg) < 0.06, (bt, ov_kg))
-            check("…and the BMI is the same numbers as in lb", bt and bt["bmi"] == bmi_before, (bt and bt["bmi"][:5], bmi_before[:5]))
+                  bt and bt["head"][:3] == ["Date", "Weight (kg)", "From"] and "Lean mass (kg)" in bt["head"] and "(lb)" not in " ".join(bt["head"]) and abs(first_w - ov_kg) < 0.06, (bt, ov_kg))
+            # BMI and a weight target read the same in every unit (#769): a height and a target of 70–80 kg set on the page
+            # (the demo has neither), the table read under As reported, kg and lb
+            js("""() => { window.__p769 = CFG.person; CFG.person = {...CFG.person, heights: [{date: '2019-01-10', unit: 'cm', cm: 178}],
+                targets: {...((CFG.person || {}).targets || {}), weight: {low: 70, high: 80, unit: 'kg'}}}; state.tables.add('#h-body'); }""")
+            snap = {}
+            for u_ in ("reported", "kg", "lb"):
+                js("u => { CFG.units = {...CFG.units, weight: u}; renderHealth(); }", u_)
+                settle(300)
+                snap[u_] = js("""(() => { const t = document.querySelector('#h-body table.data'), rows = t ? [...t.tBodies[0].rows] : [], hd = t ? [...t.tHead.rows[0].cells].map(c => c.textContent) : [];
+                    const bi = hd.findIndex(h => h.startsWith('BMI'));
+                    return {bmi: H.bmi.map(r => +r.v.toFixed(2)), cells: rows.map(r => r.cells[bi]?.textContent), marks: rows.map(r => r.cells[1].textContent.replace(/[\\d.]+/g, '')),
+                            tgt: document.querySelector('#h-body .tgt-line')?.textContent || '', head: hd.slice(0, 2), wu: H.wu}; })()""")
+            check("Body: with a height, the BMI and its table cells are the same under As reported, kg and lb, and not empty (#769)",
+                  snap["kg"]["bmi"] and snap["kg"]["bmi"] == snap["reported"]["bmi"] == snap["lb"]["bmi"] and snap["kg"]["cells"] == snap["reported"]["cells"] == snap["lb"]["cells"]
+                  and all(snap["kg"]["cells"]), {k: (v["bmi"][:3], v["cells"][:3]) for k, v in snap.items()})
+            check("…a target of 70–80 kg reads 70–80 kg under kg, 154.3–176.4 lb under As reported and lb, and the ▲/▼ marks agree",
+                  "70–80 kg" in snap["kg"]["tgt"] and "154.3–176.4 lb" in snap["reported"]["tgt"] and "154.3–176.4 lb" in snap["lb"]["tgt"]
+                  and snap["kg"]["marks"] == snap["reported"]["marks"] == snap["lb"]["marks"] and snap["kg"]["head"][1] == "Weight (kg)" and snap["lb"]["head"][1] == "Weight (lb)",
+                  {k: (v["tgt"][:90], v["head"]) for k, v in snap.items()})
+            js("CFG.units = {...CFG.units, weight: 'kg'}; CFG.person = window.__p769; delete window.__p769; renderHealth()")
+            settle(300)
             says = js("""(() => { renderHealth(); const t = document.querySelector('#view-health').textContent;
                 return [t.replace(/Reported [\\d.]+ lb/g, ''), H.wOut.length ? wOutWords(-Infinity, Infinity)?.textContent : null,
                   (document.querySelector('#h-body [aria-label], #h-body .hint')?.textContent || '')]; })()""")
             check("…the period line and the note on readings left out say kg, and no lb is left on the page but the reported one",
                   not re.search(r"\blb\b", says[0]) and re.search(r"[\d.]+ kg", says[0]) and (says[1] is None or (" kg" in says[1] and " lb" not in says[1])), (says[0][:300], says[1]))
+            # (the demo's scale has no readings left out, so says[1] is None here: the note's unit is covered by the page-text check above only)
             js("CFG.units = {...CFG.units, weight: 'reported'}; renderHealth()")
             settle(300)
             head_lb = js("[...document.querySelector('#h-body table.data').tHead.rows[0].cells].map(c => c.textContent)")
