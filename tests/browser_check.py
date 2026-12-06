@@ -38583,7 +38583,7 @@ def main():
                 fp.set_viewport_size({"width": w, "height": 800})
                 fp.wait_for_timeout(100)
                 line290[w] = fp.evaluate("""[new Set([...document.querySelectorAll('#guideSteps .guide-n')].map(n => Math.round(n.getBoundingClientRect().top))).size,
-                    [...document.querySelectorAll('#guideSteps li + li')].map(li => getComputedStyle(li, '::before').borderTopStyle).join(),
+                    [...document.querySelectorAll('#guideSteps li + li')].map(li => getComputedStyle(li, '::before').content === 'none' ? 'none' : getComputedStyle(li, '::before').borderTopStyle).join(),
                     getComputedStyle(document.querySelector('#guideSteps li.done + li'), '::before').borderTopColor !== getComputedStyle(document.querySelector('#guideSteps li:last-child'), '::before').borderTopColor,
                     document.documentElement.scrollWidth <= innerWidth]""")
             fp.set_viewport_size({"width": 1400, "height": 900})
@@ -38634,7 +38634,7 @@ def main():
             fp.evaluate(ADOPT_CSS_JS, "")
             fp.set_viewport_size({"width": 1400, "height": 900})
             check("The guide's steps at every text size: no two names touch, none breaks mid-word, each number stays in its circle, one row or one per line (#803)",
-                  not bad803, bad803[:6])
+                  not bad803, bad803[:12])
             # #479: Add → Journal entry (and Log a dose) on that new, empty profile isn't sent back to the guide: the form opens
             fp.goto(fbase + "/?profile=1#new-journal-entry")
             try:

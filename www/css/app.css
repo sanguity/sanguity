@@ -3025,7 +3025,7 @@ span.pw{display:block}   /* in a label, the field a block of its own (#492) */
    Sources, and an empty state anywhere (emptyState, util.js): what would appear there, and one next step */
 main.acct.guide{max-width:640px}
 /* the steps as one line (#290): a numbered dot each, its name under it, joined by a rule that's green past each step
-   done; four across at 320 px too, a list where they don't fit (#1012) */
+   done; a list where six names would run together: 320 px, 412 at 130% text (#803, #1012) */
 .guide-hd{container-type:inline-size;font-size:var(--fs-3)}
 .guide-steps{--gn:max(24px,calc(var(--fs-2) * 1.9));list-style:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:0 0 var(--sp-4);padding:0;color:var(--ink2);text-align:center}
 .guide-steps li{position:relative}
@@ -3038,7 +3038,7 @@ main.acct.guide{max-width:640px}
 .guide-steps .done .guide-n{border-color:var(--good-text);color:var(--good-text)}
 .guide-steps .cur .guide-n{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}
 @media (max-width:600px){ .guide-hd{font-size:var(--fs-2)} }
-@container (width < calc(19em + 32px)){ .guide-steps{grid-auto-flow:row;gap:var(--sp-1);text-align:start} .guide-steps li>*{flex-direction:row;gap:var(--sp-2)} .guide-steps li+li::before{content:none} }
+@container (width < calc(26em + 32px)){ .guide-steps{grid-auto-flow:row;gap:var(--sp-1);text-align:start} .guide-steps li>*{flex-direction:row;gap:var(--sp-2)} .guide-steps li+li::before{content:none} }
 .guide-step h2{font-size:var(--fs-5);margin:0 0 var(--sp-1)}
 .guide-step h2:focus{outline:none}
 .guide-step .form{max-width:none;margin-top:var(--sp-3)}
