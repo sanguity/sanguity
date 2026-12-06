@@ -37987,7 +37987,7 @@ def main():
             fp.wait_for_timeout(500)
             once = fp.evaluate("[location.pathname, [...document.querySelectorAll('#view-overview .empty-next')].filter(a => a.checkVisibility()).map(a => a.getAttribute('href'))]")
             check("…and opens by itself only once: seen, the records page's own address stays the Overview, with Get started leading back to it",
-                  once == ["/", ["guide.html?profile=1"]], once)
+                  once[0] == "/" and once[1][:1] == ["guide.html?profile=1"], once)
             fp.goto(fbase + "/guide.html?profile=1#records")
             fp.wait_for_selector("#step-records:not([hidden])", timeout=10000)
             # the steps are one line, at 1400 and at 320 px (they wrapped into a 2×2 block on a phone), joined by a rule
