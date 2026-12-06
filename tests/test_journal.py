@@ -262,12 +262,18 @@ class Journal(unittest.TestCase):
         os.remove(wf)
         self.assertEqual(data().status_code, 204)
 
+    def test_a_symptom_can_be_left_unrated(self):
+        """(#1362) The slider left alone sends no severity: saved with none, read back as none (not 5)."""
+        j = self.add(kind="symptom", t="2026-04-03", title="Cough")
+        got = {e["id"]: e for e in self.data()["journal"]}
+        self.assertEqual((got[j["id"]]["kind"], got[j["id"]]["severity"]), ("symptom", None))
+
     def test_what_cant_be_saved(self):
         bad = [
             {"kind": "mood", "t": "2026-04-03", "note": "x"},
             {"kind": "note", "t": "2026-04-03", "note": "   "},                                       # empty note
             {"kind": "note", "t": "2026-04-03", "note": "x", "severity": 4},                         # notes aren't rated
-            {"kind": "symptom", "t": "2026-04-03", "title": "Cough"},                                # no severity
+            {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": 5.5},                # not a whole number
             {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": 11},
             {"kind": "symptom", "t": "2026-04-03", "title": "Cough", "severity": -1},
             {"kind": "symptom", "t": "2026-04-03", "severity": 2},                                   # what was it?

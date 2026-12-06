@@ -115,6 +115,20 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Today's doses: **Taken** on a scheduled dose logged the moment of the tap (4:52 PM for an 8:00 AM dose caught up
   later), in the log and the summary. It's now logged at the dose's own time (or the tap's, where that's earlier);
   **Taken late** and **Skipped** keep the tap's time (#1361).
+- Closing a panel or a phone's sheet that holds something typed or changed and not saved now asks first (**Keep
+  editing** or **Discard**), however it's closed: ✕, Escape, swiping the sheet down, a click beside the panel (which
+  kept it open without saying why) and the phone's or the browser's Back; so does opening something else in its place:
+  another tab, another record, or an Add form. Leaving the page (a reload, the tab closed) doesn't ask. Back now
+  closes only the panel or sheet and stays on the tab, the same for every one (a journal entry's took you to another
+  tab, a Follow-up's or a records request's seemed to do nothing) (#771, #792, #794, #1354). A second press of Save
+  while the first is on its way no longer saves a journal entry, dose or follow-up twice.
+- A name typed in the rename box (✎) is no longer lost to a click elsewhere: Save, Cancel or Escape closes it (#772).
+- A new journal entry starts as a Note: it opened as a Symptom rated 5/10, so a symptom saved without touching the
+  slider was stored with a rating nobody gave (#1362). Choosing Symptom or Side effect starts the severity as "Not
+  rated" until the slider is moved, tapped or clicked (a scroll swipe that starts on it doesn't count), and saving it
+  so stores no rating.
+- On Sources, and the other pages with a sidebar, Back to the page's address with no section shows the first section
+  (All sources), not the section you came back from (#1384).
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can
   say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day
   said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust

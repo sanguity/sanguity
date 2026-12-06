@@ -29,12 +29,18 @@ const famSend = (method, path, body, msg) => mmSend(method, path, body, msg, "fa
 function famResume() {
   const h = location.hash;
   if (h !== "#family-history" && h !== "#add-relative") return;
-  if (DATA && state.tab !== "overview") switchTab("overview");
   history.replaceState(history.state, "", location.pathname + location.search + (DATA ? tabHash() : ""));
-  if (h === "#add-relative" && canEdit()) { famEditForm(null); return; }
+  if (h === "#add-relative" && canEdit()) return famAddGo();
+  if (DATA && state.tab !== "overview") switchTab("overview");
   const card = document.getElementById("ovFamily");
   card?.scrollIntoView({block: "start"});
   card?.querySelector(".ov-row, button")?.focus({preventScroll: true});
+}
+// (asked once, words typed in the drawer: the tab and the form together, on Discard)
+function famAddGo() {
+  if (drawerHeld(famAddGo, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  if (DATA && state.tab !== "overview") switchTab("overview");
+  famEditForm(null);
 }
 
 /* the Health record's card: a row per relative, its conditions under it; Add a relative and the hidden for editors */
@@ -60,6 +66,7 @@ function ovFamily() {
 
 /* a relative's entries, in the drawer */
 function openFamily(k) {
+  if (drawerHeld(openFamily, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const xs = (DATA.familyHistory || []).filter(x => famOf(x) === k);
   if (!xs.length) { closeDrawer(); return; }
   state.selEv = null;
@@ -94,6 +101,7 @@ async function famHide(x) {
 
 /* the add / edit form, in the drawer. x: your own entry (null: a new one) */
 function famEditForm(x) {
+  if (drawerHeld(famEditForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("", x ? `Edit ${famWho(x)}` : "Add a relative", "Family history · your own entry");
   $("#dkey").replaceChildren(icon("users"));
   if (x) drawerStill = () => (DATA.familyHistory || []).some(y => y.key === x.key);
@@ -123,7 +131,7 @@ function famEditForm(x) {
     el("div", {class: "jwhen"}, field("status", "Living or deceased", status, st), field("deathAge", "Age at death (optional)", text(40, {inputmode: "numeric"}), x?.deathAge)),
     field("note", "Note (optional)", el("textarea", {rows: 3, maxlength: 2000}), x?.note),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: x ? "Save" : "Add relative"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => x ? openFamily(famOf(x)) : closeDrawer()})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); x ? openFamily(famOf(x)) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const out = {relation: inp.relation.value.trim(), name: inp.name.value.trim(), status: inp.status.value, deathAge: inp.deathAge.value.trim(),
@@ -133,9 +141,9 @@ function famEditForm(x) {
     const noName = rows.find(([n, o]) => !n.value.trim() && o.value.trim());
     if (noName) return bad("Give the condition's name, or leave its onset age empty.", noName[0]);
     if (out.deathAge && out.status !== "deceased") return bad("An age at death needs Deceased.", inp.status);
-    const j = await famSend(x ? "PUT" : "POST", x ? `own/${x.own.id}` : "own", out, msg);
+    const at = drawerNow(), j = await famSend(x ? "PUT" : "POST", x ? `own/${x.own.id}` : "own", out, msg);
     if (!j) return;
-    openFamily(famOf(out));
+    if (drawerSaved(form, at)) openFamily(famOf(out));   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(x ? "Saved." : `${famWho(out)} added.`);
   };
   body.append(form);

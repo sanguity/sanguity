@@ -117,6 +117,7 @@ function ovUpcoming() {
 }
 /* an upcoming appointment's details, in the drawer (drawer.js) */
 function openUpcoming(u) {
+  if (drawerHeld(openUpcoming, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   state.selEv = null;
   const procs = (Array.isArray(u.procs) ? u.procs : []).map(p => typeof p === "string" ? p : p && (p.name || p.title)).filter(Boolean);
   const body = drawerHead("visit", u.title || "Appointment", `Upcoming · ${upWhen(u)} · ${inDays(upDay(u))}`), same = JSON.stringify(u);

@@ -210,6 +210,7 @@ function medDayRows(cls, label, rows) {
     el("span", {class: "r", text: o.r}), o.s ? el("span", {class: "s", text: o.s}) : null)));
 }
 function openMedication(m) {
+  if (drawerHeld(openMedication, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   if (!m) return;
   state.selEv = null;
   const last = m.spans[m.spans.length - 1];
@@ -398,6 +399,7 @@ function medReminderSection(m) {
 const mrNum = v => (v = v.trim()) ? ((n => n && n.x > 0 ? n.x : NaN)(numberRead(v))) : null;   // (read as every number is, ranges.js, #874: "1,5" one and a half)
 /* the add / edit form of a schedule line, in the drawer. r: the line (null: a new one) */
 function medReminderForm(m, r) {
+  if (drawerHeld(medReminderForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", r ? "Edit schedule" : "New schedule", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
   const uid = uidNext(), id = n => `mr-${n}-${uid}`;
@@ -469,7 +471,7 @@ function medReminderForm(m, r) {
     el("p", {class: "hint", text: `Times are in ${zone}` + (r && r.tz ? ", the time zone it was set in." : ", your time zone (Settings → Dates and times).") +
       " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed."}),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => openMedication(m)})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   if (r && r.times.length) r.times.forEach((t, i) => addTime(t, (r.amounts || [])[i])); else addTime("08:00");
   shown();
   const bad = (input, words) => { sayIn(msg, words, true); input.setAttribute("aria-invalid", "true"); input.addEventListener("input", () => input.removeAttribute("aria-invalid"), {once: true}); input.focus(); };
@@ -491,13 +493,17 @@ function medReminderForm(m, r) {
   (need.checked ? need : times.querySelector("input")).focus({preventScroll: true});
 }
 async function mrSend(path, opts, msg, m) {
+  const free = drawerBusy(msg), at = drawerNow();
+  if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/medications/reminders${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  free();
   if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`, true); return; }
+  const same = drawerSaved(msg, at);   // saved (drawer.js): drawn again if the drawer still shows it
   storePut("reminders", j);
-  medAgain(MEDS.find(x => x.key === m.key));
+  if (same) medAgain(MEDS.find(x => x.key === m.key));
   const sw = opts.method === "PATCH" && JSON.parse(opts.body), now = j.reminders?.[0] || {};
   announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved."
     : "paused" in sw ? (now.paused ? "Paused: its doses leave Today and the counts." : "Resumed: its doses are on Today again.")

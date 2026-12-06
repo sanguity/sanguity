@@ -29,13 +29,16 @@ const mmSays = (k, v) => !v ? "None" : k === "start" || k === "stop" ? fmtD(dayT
    part (family history's too, family.js) */
 async function mmSend(method, path, body, msg, base = "medications") {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
+  const free = drawerBusy(msg);
+  if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
   if (msg) sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${base}/${path}`, {method, body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
-  catch (err) { say("Couldn't reach the server: " + err.message, true); return null; }
-  if (!r.ok) { say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
-  if (!j.records) location.reload();
-  else if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records, its tabs drawn (#1091)
+  catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
+  if (!r.ok) { free(); say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
+  if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
+  free();
+  if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records, its tabs drawn (#1091)
   else storeRecords(j.records);
   return j;
 }
@@ -44,9 +47,14 @@ async function mmSend(method, path, body, msg, base = "medications") {
 function medAddResume() {
   if (location.hash !== "#add-medication") return;
   // on the Medications tab, where it's listed once saved (#1092's check: from another page it was the Overview)
-  if (DATA && canEdit() && state.tab !== "medications" && shownTabs().includes("medications")) switchTab("medications");
   history.replaceState(history.state, "", location.pathname + location.search + (DATA ? tabHash() : ""));
-  if (canEdit()) medEditForm(null);
+  if (canEdit()) medAddGo();
+}
+// (asked once, words typed in the drawer: the tab and the form together, on Discard)
+function medAddGo() {
+  if (drawerHeld(medAddGo, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  if (DATA && state.tab !== "medications" && shownTabs().includes("medications")) switchTab("medications");
+  medEditForm(null);
 }
 const mmOpen = key => { const m = MEDS.find(x => x.key === key); if (m) openMedication(m); return m; };
 
@@ -134,6 +142,7 @@ async function mmPutBack(m) {
 /* (#1161) Stopped taking (stop) or Started again, in the drawer: the day (today unless changed) and, stopping, why
    in the person's own words (optional); sent, the drawer shows the medication again and a toast offers Undo */
 function mmTakingForm(m, stop) {
+  if (drawerHeld(mmTakingForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", stop ? `Stopped taking ${m.name}` : `Started ${m.name} again`, stop ? "Its history is kept, and its schedule ends that day" : "The time before is kept");
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"});
@@ -145,15 +154,15 @@ function mmTakingForm(m, stop) {
     el("div", {class: "jfield"}, el("label", {for: day.id, text: stop ? "The day it stopped" : "The day it started again"}), day),
     stop ? el("div", {class: "jfield"}, el("label", {for: why.id, text: "Why it stopped (optional)"}), why) : null,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: stop ? "Mark as stopped" : "Mark as started again"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: back})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = async ev => {
     ev.preventDefault();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value)) { sayIn(msg, "Give the day.", true); return day.focus(); }
     if (day.value < min) { sayIn(msg, `${stop ? "It was taken from" : "It stopped on"} ${fmtD(dayTs(min))}: give that day or a later one.`, true); return day.focus(); }
-    const j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim()} : {})}, msg);
+    const at = drawerNow(), j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim()} : {})}, msg);
     if (!j) return;
     const name = m.name, said = stop ? `Marked ${name} as stopped on ${fmtD(dayTs(day.value))}.` : `Marked ${name} as started again on ${fmtD(dayTs(day.value))}.`;
-    mmOpen(m.key);
+    if (drawerSaved(form, at)) mmOpen(m.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     toast(said, {action: "Undo", onAction: async () => {
       if (await mmSend("PUT", "taking", {key: m.key, was: j.was})) { mmOpen(m.key); announce(stop ? `${name} is current again.` : `${name} is stopped again.`); }
     }});
@@ -165,6 +174,7 @@ function mmTakingForm(m, stop) {
 
 /* the add / edit form, in the drawer. m: the medication (null: a new one of your own) */
 function medEditForm(m) {
+  if (drawerHeld(medEditForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const own = !m || !!m.own, f = m ? mmFields(m) : {start: zToday(), status: "Active"};
   const body = drawerHead("med", m ? `Edit ${m.name}` : "Add a medication", m ? (own ? "Your own entry" : "From the records: your changes are kept over them") : "Your own entry");
   if (m) drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
@@ -188,7 +198,7 @@ function medEditForm(m) {
     field("status", "Status", status), field("prescriber", "Prescribed by (optional)", text("prescriber")),
     field("note", "Note (optional)", el("textarea", {rows: 3, maxlength: MM_MAX.note})),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: m ? "Save" : "Add medication"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => m ? openMedication(MEDS.find(x => x.key === m.key) || m) : closeDrawer()})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); m ? openMedication(MEDS.find(x => x.key === m.key) || m) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const out = Object.fromEntries(MM_FIELDS.map(([k]) => [k, inp[k].value.trim()]));
@@ -202,13 +212,14 @@ function medEditForm(m) {
     const early = ["start", "stop"].filter(k => out[k] && out[k] < "1900-01-01" && out[k] !== (f[k] || ""));
     if (early.length && !await ask({title: "A date before 1900?",
         message: `${early.map(k => `The ${k} date is ${fmtD(dayTs(out[k]))}`).join(" and ")}: before 1900. Is the year right?`,
-        action: m ? "Save" : "Add medication", cancel: "Change the date"})) { inp[early[0]].focus(); return; }
+        action: m ? "Save" : "Add medication", cancel: "Change the date", cls: "sg-ask-start"})) { if (form.isConnected) inp[early[0]].focus(); return; }
     if (out.start > zToday() && out.start !== (f.start || "") && !await ask({title: "Start after today?",
         message: `It starts on ${fmtD(dayTs(out.start))}, after today. It isn't listed in today's doses until then.`,
-        action: m ? "Save" : "Add medication", cancel: "Change the date"})) { inp.start.focus(); return; }
-    const j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg);
+        action: m ? "Save" : "Add medication", cancel: "Change the date", cls: "sg-ask-start"})) { if (form.isConnected) inp.start.focus(); return; }
+    if (!form.isConnected || !drawer.classList.contains("open")) return;   // the drawer was closed meanwhile (Back, Discard): nothing is saved from it
+    const at = drawerNow(), j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg);
     if (!j) return;
-    mmOpen(j.key);
+    if (drawerSaved(form, at)) mmOpen(j.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(m ? "Saved." : `${out.name} added.`);
   };
   body.append(form);

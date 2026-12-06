@@ -29,7 +29,10 @@ function hTable(key, heads, rows) {
     onclick: () => { hShown[key] = n + H_PAGE; renderHealth();
       const r = $(`${key} tbody`)?.rows[n]; if (r) { r.tabIndex = -1; r.focus(); keepSight(r, r.getBoundingClientRect().top); } }}) : null].filter(Boolean);   // the first one added, in sight once the charts are drawn (#720)
 }
-function openHealth(a, b) { closeDrawer(); state.from = a; state.to = b; state.preset = "custom"; pickTab("health"); }
+function openHealth(a, b) {
+  if (drawerHeld(openHealth, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  closeDrawer(); state.from = a; state.to = b; state.preset = "custom"; pickTab("health");
+}
 function hData() {
   const M = Object.fromEntries(((WATCH || {}).metrics || []).map(m => [m.key, m]));
   const ser = k => (M[k] ? M[k].pts : []).map(([d, v]) => [dayTs(d), v]);
@@ -765,6 +768,7 @@ function vitalLink(s) {
     el("a", {href: "#health", text: `Body and activity → ${name}`, onclick: ev => { ev.preventDefault(); openVital(id); }}), ".");
 }
 function openVital(id) {
+  if (drawerHeld(openVital, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   closeDrawer(); pickTab("health");
   // the card gets focus once drawn; if Body and activity draws again while its data finish loading, the card is
   // replaced and focus would fall to the page, so it's given again until it stays (about a second at most)

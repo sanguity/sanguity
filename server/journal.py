@@ -173,8 +173,8 @@ def check(db, pid, e, keep_med=None, jid=None):
         return {"kind": kind, "t": t, "title": title, "note": note, **extra}
     if not title:
         raise JournalError(f"Say what the {LABEL[kind].lower()} was.")
-    severity = e.get("severity")
-    if isinstance(severity, bool) or not isinstance(severity, int) or not 0 <= severity <= 10:
+    severity = e.get("severity")   # none: not rated (the slider left alone, #1362)
+    if severity is not None and (isinstance(severity, bool) or not isinstance(severity, int) or not 0 <= severity <= 10):
         raise JournalError("Severity is a whole number from 0 (none) to 10 (worst).")
     if med and med != keep_med and med not in medications(db, pid):
         raise JournalError("Pick the medication from this profile's medication list.")

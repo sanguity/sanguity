@@ -393,6 +393,7 @@ $("#labsView").onclick = ev => { const b = ev.target.closest("button[data-view]"
    its chart once it's drawn, or to its name over its table, and that's said (#652: it fell to the page, and nothing
    said the lab was charted). s: the series, where the lab is kept in two units (#438): its own chart */
 function showSeries(name, s) {
+  if (drawerHeld(showSeries, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   state.sel.add(name); state.labsView = "chart"; closeDrawer(); pickTab("labs");
   requestAnimationFrame(() => {
     const cs = [...$("#charts").querySelectorAll(".chart")].filter(c => c.dataset.lab === name);

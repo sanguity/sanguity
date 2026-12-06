@@ -111,6 +111,7 @@ function cycleControls() {
 const cycleDay = d => fmtD(dayTs(d));
 const cycleWhen = e => e.cy.kind === "span" ? (e.cy.from === e.cy.to ? cycleDay(e.cy.from) : `${cycleDay(e.cy.from)} – ${cycleDay(e.cy.to)}`) : cycleDay(e.cy.day);
 function openCycle(e) {
+  if (drawerHeld(openCycle, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const s = e.cy;
   state.selEv = e.id;
   const body = drawerHead("cycle", e.title, `Cycle tracking · ${cycleWhen(e)}`), kv = rows => drawerFacts(rows) || "";   // drawer.js: the days are in its head (#270)

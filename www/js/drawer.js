@@ -16,7 +16,14 @@ let drawerReturn = null, drawerFrom = null;   // what opened it, and where that 
    a medication's dose or reminder form): set as it's drawn, null again with the next head (drawerHead); after an
    Undo, app.js closes the drawer when it says no (#517) */
 let drawerStill = null;
-function closeDrawer() {
+/* o.force: the one way past the question (drawerGuard), only for a caller that has just saved what the drawer held, or
+   that asked already; o.after(closed): called once answered. True if it closed now. */
+function closeDrawer(o = {}) {
+  if (!o.force) return drawerGuard(() => closeDrawer({force: true}), o.after);
+  drawerShown++;   // (a save on its way draws nothing in it once answered: drawerSaved)
+  drawerHistClose();
+  document.querySelector("dialog.sg-ask-start")?.close("");   // a question put from a form in it (medmine.js: Start after today?) goes with it
+  if (typeof renameBox !== "undefined" && drawer.contains(renameBox?.box)) closeRename(false);   // the rename box in it (rename.js, #772)
   const a = document.activeElement, want = drawer.classList.contains("open") && (drawer.contains(a) || a === document.body), sel = state.selEv;
   const r = drawerBack(), mine = want && r && drawerTo(sel) === r ? r : null;   // what opened it, as it is now
   drawer.classList.remove("open");
@@ -43,9 +50,19 @@ function closeDrawer() {
     requestAnimationFrame(back);
   }
   drawerReturn = drawerFrom = null;
+  return true;
 }
-$("#dclose").onclick = closeDrawer;
-drawer.addEventListener("close", () => { if (drawer.classList.contains("open") && !drawer.open) closeDrawer(); });   // swiped away
+$("#dclose").onclick = () => closeDrawer();
+drawer.sgDismiss = () => closeDrawer();   // swiped down (util.js) or Escape while docked: asked first too
+// closed by the browser (a phone's Back reaching the dialog's close watcher a second time can't be cancelled, only
+// answered): with words typed the drawer is shown again and asked about, never closed unasked; with the question up
+// already, shown again once it's answered (drawerGuard), never put over it (a modal drawer on top would leave the
+// question under it, unanswerable)
+drawer.addEventListener("close", () => {
+  if (!drawer.classList.contains("open") || drawer.open || drawerAsking) return;
+  if (drawerHolds()) drawerFit();
+  closeDrawer();
+});
 const drawerPhone = matchMedia("(max-width: 700px)");
 // docked beside the page, which stays usable; else over it, modal (app.css's widths)
 const drawerDocks = () => !drawerPhone.matches && !drawer.classList.contains("wide") && innerWidth >= 1200;
@@ -143,20 +160,29 @@ addEventListener("resize", drawerFit);
 function setWide(on) { drawer.classList.toggle("wide", on); drawerFit(); $("#dwide").setAttribute("aria-pressed", on); $("#dwide").dataset.tip = on ? "Narrower panel" : "Wider panel"; try { localStorage.setItem("ht-wide", on ? "1" : ""); } catch (e) {} }
 $("#dwide").onclick = () => setWide(!drawer.classList.contains("wide"));
 try { if (localStorage.getItem("ht-wide")) setWide(true); } catch (e) {}
-// not an ask() over it, nor a key something else took: a toast's, or a menu's or the rename box's (an open popover
-// that isn't the toasts or the tooltip; the browser closes it after this, #364)
+// not an ask() over it, nor a key something else took: a toast's, the rename box's (rename.js takes it first, #772), or
+// a menu's (an open popover that isn't the toasts or the tooltip; the browser closes it after this, #364)
 addEventListener("keydown", e => {
-  if (e.key === "Escape" && !e.defaultPrevented && !e.target.closest?.("dialog:not(#drawer)") && !document.querySelector(":popover-open:not([popover=manual])")) closeDrawer();
+  if (e.key === "Escape" && !e.defaultPrevented && !e.target.closest?.("dialog:not(#drawer)") && !document.querySelector(":popover-open:not([popover=manual])")) {
+    if (!drawer.classList.contains("open")) return closeDrawer();
+    // (focus out of it, on the page behind a question: that question's Escape, the browser's)
+    if (document.querySelector("dialog:modal:not(#drawer)")) return;
+    e.preventDefault();   // (the browser's own Escape would close the question closeDrawer has just put on top)
+    closeDrawer();
+  }
 });
 // modal, the browser would close it on any Escape: only that listener does, so a form in it (renaming) keeps its own
-drawer.addEventListener("cancel", e => e.preventDefault());
+// (a phone's Back through the close watcher: asked, not dropped). One that can't be cancelled (a Back again with no tap
+// between) is the browser closing it: the close listener above answers that
+drawer.addEventListener("cancel", e => { if (!e.cancelable) return; e.preventDefault(); closeDrawer(); });
 // over the page (not docked, not a phone's sheet), a click on the dimmed page beside it closes it, focus back where it
 // was opened (#725: modal there, the page under it took no clicks, where it had opened the record clicked). Only a
 // press that started there too, focus left where it was (#755: words in it selected with the mouse let go past its
 // edge closed it), and never while a form in it holds a change not saved, which would be gone, nothing asked: words
 // typed (a journal note, a new title), and any other field changed (#784: a dose set to Skipped at 07:15, a reminder's
 // time, a journal entry's mood or date, Fix date's new date, a new category or the similar entries ticked, a photo
-// chosen), or removed (#811: a reminder's time, a journal photo): that click does nothing. ✕ and Escape still close it.
+// chosen), or removed (#811: a reminder's time, a journal photo): that click asks first (closeDrawer, #794: it did
+// nothing, and said nothing of why).
 const drawerBeside = e => e.target === drawer && drawer.matches(":modal") && !drawerPhone.matches
   && (r => e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)(drawer.getBoundingClientRect());
 /* a change (#784, #811): each of its forms (the ⋯ menu's corrections, .edit-form, too) read whole as it's drawn, every
@@ -182,8 +208,123 @@ const drawerChanged = () => [...drawer.querySelectorAll(DRAWER_FORMS)].some(x =>
 let drawerPress = false;
 drawer.addEventListener("mousedown", e => { if ((drawerPress = drawerBeside(e))) e.preventDefault(); });
 drawer.addEventListener("click", e => {
-  if (drawerPress && drawerBeside(e) && !drawerChanged()) closeDrawer();
+  if (drawerPress && drawerBeside(e)) closeDrawer();
   drawerPress = false;
+});
+/* the one way the drawer closes or shows something else (#771, #794, #1354): ✕, Escape, a sheet swiped down, a click
+   beside it, the phone's (or the browser's) Back, another tab, a record or an Add form opened over it, and the app's own
+   closes. With nothing changed in its forms (drawerChanged: words typed, any field set) it goes ahead; with a change not
+   saved it asks first, Keep editing (focused, so Enter or Escape keeps it) or Discard, and the drawer, the form, the tab,
+   the address and focus stay as they were until Discard. One question at a time: what comes while it's up is dropped.
+   Opting out is never the default: what has just saved what the drawer held, or a Cancel pressed in its form, says so
+   (drawerForget, closeDrawer({force: true})). drawerGuard(run, after): run() now, or once Discard is chosen; after(ran)
+   once answered; true if it ran now. drawerHeld(f, args): the first line of everything that draws the drawer anew
+   (drawerHead), true when f(...args) waits for that answer. */
+let drawerAsking = false;
+const drawerHolds = () => drawer.classList.contains("open") && drawerChanged();
+/* x: a form, or what's in one (its status line), or a part of the drawer holding forms: those forms only, as they are
+   now, no longer a change (saved, or its Cancel pressed). Never every form in the drawer (review round 3: a save or an
+   Undo elsewhere in it dropped a title typed in its Rename, unasked): Discard alone does that (drawerGuard) */
+function drawerForget(x) {
+  const f = x?.closest?.(DRAWER_FORMS);
+  for (const y of [...(f ? [f] : []), ...(x?.querySelectorAll?.(DRAWER_FORMS) || [])]) { drawerTouched.delete(y); drawerWas.set(y, formNow(y)); }
+}
+/* what the drawer shows: drawerShown changes as something is drawn anew in it (drawerHead) or it closes, not as the same
+   is drawn again in place (drawerKeep). A save sent from it notes drawerNow() before it's sent; once answered,
+   drawerSaved(x, at) forgets the form it was sent from (x, as drawerForget) and says whether the drawer still shows
+   what it was sent from, so it may be drawn again; drawn anew meanwhile (Log a dose opened while a Remove was on its
+   way, review round 3) or closed, it's left as it is, words typed there and all */
+let drawerShown = 0, drawerAgain = false;
+const drawerNow = () => drawerShown;
+function drawerSaved(x, at) { drawerForget(x); return at === drawerShown; }
+/* one save at a time from a form (review round 3: a second press of Add to journal while the first was on its way
+   saved the entry twice): msg, its status line; the form (or .edit-form) marked as saving (data-saving: not aria-busy,
+   which would keep its status line's "Saving…" from being said) until its answer. -> a function that frees it (left
+   marked where the answer reloads the page), or null with a save from it on its way already */
+function drawerBusy(msg) {
+  const f = msg?.closest?.(DRAWER_FORMS);
+  if (!f) return () => {};
+  if (f.dataset.saving) return null;
+  f.dataset.saving = "1";
+  return () => { delete f.dataset.saving; };
+}
+// a form drawn with what was typed in it kept (journal.js jStale): a change not saved from the start
+function drawerChangedNow(x) { if (x) { drawerTouched.add(x); drawerWas.set(x, ""); } }
+function drawerGuard(run, after) {
+  if (!drawerHolds()) { run(); after?.(true); return true; }
+  if (drawerAsking) return false;
+  drawerAsking = true;
+  const from = drawerAddFrom, was = document.activeElement;   // (Keep editing: focus back there, the text typed in)   // (an Add link followed: its entry is the drawer's again if it's kept)
+  ask({title: "Discard your changes?", message: "What you typed or changed here isn't saved.", action: "Discard", cancel: "Keep editing", danger: true})
+    .then(yes => {
+      drawerAsking = false;
+      if (yes || !drawerHolds()) {
+        for (const x of drawer.querySelectorAll(DRAWER_FORMS)) drawerTouched.delete(x);   // (every form: discarded)
+        run();
+        // what's drawn in it now (an Add link's form) with no entry of its own, Back past it on the way (popstate below):
+        // that link's entry is the drawer's, so Back closes it
+        if (drawer.classList.contains("open") && !drawerOnEntry()) { drawerAddFrom = from; drawerHistOpen(); }
+        after?.(true); return;
+      }
+      if (!drawer.open) drawerFit();   // closed by the browser behind the question (a phone's Back): shown again, as it was
+      if (drawer.contains(was) && was.isConnected && document.activeElement !== was) was.focus({preventScroll: true});   // (shown again: focus was on ✕)
+      if (!drawerOnEntry()) { drawerAddFrom = from; drawerHistOpen(); }   // kept after Back: its history entry again, so the next Back asks again
+      after?.(false);
+    });
+  return false;
+}
+function drawerHeld(f, args) {
+  if (!drawerHolds()) return false;
+  drawerGuard(() => f(...args));
+  return true;
+}
+/* the drawer's own entry in the history (#1354): opening it adds one (the address unchanged), so the phone's Back closes
+   the drawer, not the tab or the page, by closeDrawer, as ✕ does. Closed another way, its entry stays (stale: its
+   drawer closed), as taking it off (history.back()) would land later than what the page does next (a tab picked, its
+   address written over the entry it was leaving). The next entry takes a stale one over, replaced, not pushed on top
+   (a drawer opened again; a tab picked, app.js tabAddress); and Back from it, still shown, to the same address (which
+   would do nothing to be seen) goes on one more (drawerLeft, drawerHop). Opened from Add's link (#add-followup,
+   #records-request: app.js's hashchange gives drawerAddFrom, the address before it) with the tab's address the same as
+   before it, that link's entry is the drawer's, for the same reason. A tab picked while it's open (switchTab) takes its
+   entry over (drawerKeepEntry). Its ids are this page's own (from the time it loaded): a reload keeps the history's. */
+const DRAWER_ADD = /^#(add-medication|add-followup|add-relative|records-request|link-import-\d+)$/;   // (app.js hashGo)
+let drawerEntry = 0, drawerEntries = Date.now(), drawerAddFrom = null, drawerKeepEntry = false, drawerLeft = null, drawerHop = false;
+const drawerOnEntry = () => !!drawerEntry && history.state?.sgDrawer === drawerEntry;
+const drawerStale = () => !!history.state?.sgDrawer && history.state.sgDrawer !== drawerEntry;
+const drawerUnmarked = () => { drawerLeft = null; const {sgDrawer, ...s} = history.state || {}; return s; };   // the entry's state without it
+function drawerHistMark(replace) {
+  try { const s = {...drawerUnmarked(), sgDrawer: drawerEntry}; if (replace) history.replaceState(s, ""); else history.pushState(s, ""); } catch (e) {}
+}
+function drawerHistOpen() {
+  const add = drawerAddFrom != null && drawerAddFrom === location.hash;
+  drawerEntry = ++drawerEntries; drawerAddFrom = null;
+  if (!drawerHop) drawerHistMark(add || drawerStale());   // (else once the Back under way lands)
+}
+function drawerHistClose() {
+  const mine = drawerOnEntry();
+  drawerEntry = 0;
+  if (!mine) return;
+  if (drawerKeepEntry) try { history.replaceState(drawerUnmarked(), ""); } catch (e) {}
+  else drawerLeft = location.href;
+}
+addEventListener("hashchange", () => { drawerLeft = null; });   // (a link followed: its entry's on top; popstate comes first)
+addEventListener("popstate", () => {
+  const left = drawerLeft;
+  drawerLeft = null;
+  if (drawerHop) { drawerHop = false; if (drawerEntry) drawerHistMark(false); return; }   // (opened again meanwhile)
+  if (left && left === location.href && !drawerEntry) {
+    // (a first entry has nothing before it: history.back() lands nowhere, so the hop isn't left waiting for a popstate that
+    // never comes, which would keep the next drawer from marking its entry)
+    if (window.navigation?.canGoBack === false) return;
+    drawerHop = true; history.back(); setTimeout(() => { drawerHop = false; }, 1000);
+    return;
+  }
+  if (!drawerEntry || drawerOnEntry() || !drawer.classList.contains("open")) return;
+  drawerEntry = 0;   // Back went past its entry
+  // an Add link followed (its hashchange, next, draws its form over this: app.js hashGo) with words typed here: asked
+  // there, once, so Discard draws the form and Keep editing keeps these (#1354, review round 2)
+  if (DRAWER_ADD.test(location.hash) && drawerHolds()) return;
+  closeDrawer();
 });
 
 /* ---------------------------------------------------------------- one layout for every record (#270)
@@ -196,6 +337,7 @@ let drawerSaid = new Set(), drawerKeys = [];   // drawerKeys: the key facts, [la
 const saidKey = v => String(v).trim().toLowerCase();
 /* days: the timestamps of the days the head names (a fact gives a day without its time) */
 function drawerHead(k, title, line, tone, days = []) {
+  if (!drawerAgain) drawerShown++;   // (drawn anew: drawerSaved)
   const key = $("#dkey");
   key.replaceChildren(icon(KIND_ICON[k] || (k ? "file-text" : "history")));   // none: the list of edits
   key.style.setProperty("--tone", tone || CAT_OF[k]?.color || OTHER);
@@ -238,7 +380,7 @@ function drawerMenu(items, label = "Correct this record") {
   for (const x of [$("#dmoreBtn"), $("#dmoreList")]) x.setAttribute("aria-label", label);
   $("#dmoreBtn").dataset.tip = label;
   $("#dmoreList").replaceChildren(...items.map(x => el("button", {class: "menu-item", role: "menuitem", type: "button", tabindex: "-1", text: x.text,
-    "data-tip": x.tip, onclick: () => { dMenu.close(); x.run(); }})));
+    "data-tip": x.tip, onclick: () => { dMenu.close(); drawerGuard(x.run); }})));   // (another correction's form over one typed in: asked first)
   $("#dmore").hidden = !items.length;
 }
 /* while its details load (#217): the words (details.js) and the shape of what's coming */
@@ -454,7 +596,8 @@ function labDayPdf(e) {
   input.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); add(); } });
   const span = el("select", {id: id("span")}, ...LABDAY_SPANS.map(([v, t]) => el("option", {value: v, text: t, selected: v === "2y" || null})));
   const make = el("button", {class: "btn primary needs-server", type: "submit", text: "Make the PDF"});
-  const close = (said = "") => { form.hidden = true; button.setAttribute("aria-expanded", "false"); button.focus(); sayIn(msg, said); };
+  // (closed by Cancel or once made: its choices, kept for next time, are no change held in the drawer: drawerForget, review round 3)
+  const close = (said = "") => { form.hidden = true; drawerForget(form); button.setAttribute("aria-expanded", "false"); button.focus(); sayIn(msg, said); };
   const form = el("form", {class: "jform labpdf", id: id("form"), hidden: true, "aria-label": "PDF of this day's results"},
     el("fieldset", {}, el("legend", {text: "History charts of this day's labs"}), ...boxes),
     el("div", {class: "jfield"}, el("label", {for: input.id, text: "Chart other labs too"}),
@@ -465,6 +608,7 @@ function labDayPdf(e) {
   button.onclick = () => {
     const open = form.hidden;
     form.hidden = !open; button.setAttribute("aria-expanded", String(open)); sayIn(msg, "");
+    if (!open) drawerForget(form);   // (closed by its button, as by Cancel)
     if (open) { (form.querySelector("input") || span).focus(); form.scrollIntoView({block: "nearest"}); }
   };
   form.onsubmit = async ev => {
@@ -487,6 +631,7 @@ function labDayPdf(e) {
   return {button, part: [form, msg]};
 }
 function openEvent(e) {
+  if (drawerHeld(openEvent, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   if (!e) return;
   if (e.k === "journal" || e.k === "mood") return openJournal(e);   // journal.js (a mood: #161)
   if (e.k === "cycle") return openCycle(e);       // cycle.js (#183)
@@ -551,8 +696,8 @@ function openEvent(e) {
       main.push(note("Estimated: no admission record was available, so the end date is the last inpatient lab result."));
     }
     if (d.note) main.push(note(d.note));
-    go.push(goBtn("Zoom timeline to this stay", () => { setRange(e.ts - 3*DAY, e.te + 3*DAY); closeDrawer(); }),
-      goBtn("Labs during this stay", () => { setRange(e.ts - 3*DAY, e.te + 3*DAY); pickTab("labs"); closeDrawer(); }));
+    go.push(goBtn("Zoom timeline to this stay", () => drawerGuard(() => { setRange(e.ts - 3*DAY, e.te + 3*DAY); closeDrawer(); })),
+      goBtn("Labs during this stay", () => drawerGuard(() => { setRange(e.ts - 3*DAY, e.te + 3*DAY); pickTab("labs"); closeDrawer(); })));   // (asked first, words typed: drawer.js)
   } else if (d.type === "exercise") {
     facts([["Activity", d.kind], ["Duration", d.minutes + " min"], ["From", "Watch via Health Connect"]]);
     kv([["Started", fmtDT(e.ts)], ["Ended", fmtDT(e.te)]]);
@@ -607,15 +752,17 @@ function openEvent(e) {
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));
 }
 function showDrawer() {
-  if (!drawer.classList.contains("open")) { drawerReturn = document.activeElement; drawerFrom = drawerSpot(drawerReturn); }
+  if (!drawer.classList.contains("open")) { drawerReturn = document.activeElement; drawerFrom = drawerSpot(drawerReturn); drawerHistOpen(); }
   drawer.classList.add("open"); drawerFit();
   $("#dclose").focus({preventScroll: true});
 }
 /* the drawer drawn again with the same thing in it (a change saved there, a dose logged beside it: #404): its scroll,
    the parts opened or closed and the lists shown whole (data-whole="1") stay as they were, and focus stays on what had
    it, or on the same control drawn again. draw() may give back a promise (its details loading again, details.js):
-   kept once that's drawn. */
+   kept once that's drawn. Not while a form in it holds a change not saved (drawerHolds): that stays as it is, words
+   and all, rather than be drawn over (a dose logged elsewhere, the period changed). */
 function drawerKeep(draw) {
+  if (drawerHolds()) return;
   const body = $("#dbody"), top = body.scrollTop, sum = d => d.querySelector(":scope > summary")?.textContent;
   const open = new Map([...body.querySelectorAll("details")].map(d => [sum(d), d.open]));
   const whole = [...body.querySelectorAll("[data-whole]")].map(b => b.dataset.whole === "1");
@@ -627,7 +774,9 @@ function drawerKeep(draw) {
     const x = was?.isConnected ? was : drawerFind(at);
     if (x && x !== document.activeElement && was !== document.body) x.focus({preventScroll: true});
   };
-  const r = draw();
+  drawerAgain = true;   // (the same drawn again: a save on its way still finds it, drawerSaved)
+  let r;
+  try { r = draw(); } finally { drawerAgain = false; }
   return r?.then ? r.then(keep) : keep();
 }
 
@@ -656,35 +805,44 @@ function describeEdit(x) {
   return "Edited";
 }
 /* reply: the change's, with the records (none left: the page again, which says so); reopen: what the panel shows
-   now, {event} (or {alt}, a result linked away: the other side's day) if it's still there, else every edit */
-function afterEdit(reopen, reply) {
+   now, {event} (or {alt}, a result linked away: the other side's day) if it's still there, else every edit; x and at:
+   what it was sent from and drawerNow() then (drawerSaved: drawn again only if the drawer still shows it) */
+function afterEdit(reopen, reply, x, at) {
+  const same = drawerSaved(x, at);   // saved: the correction's form (msg's) is in the records now; the drawer's other forms keep theirs
   if (!reply?.records) { location.reload(); return; }
   const was = drawer.classList.contains("open") ? state.selEv : undefined;
   storeRecords(reply.records);
+  if (!same) { announce("Saved."); return; }   // drawn anew meanwhile (another record, a form opened): left as it is
   const e = byId.get(reopen.event) || byId.get(reopen.alt);
   if (e && e.id === was) drawerKeep(() => openEvent(e));   // the same record: as it was, scrolled to where it was (#404)
   else if (e) openEvent(e); else openEdits();
   announce("Saved.");
 }
 async function sendEdit(path, opts, msg, reopen) {
+  const free = drawerBusy(reopen.from || msg), at = drawerNow();
+  if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/edits${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
-  afterEdit(reopen, j);
+  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
+  if (j?.records) free();   // (else the page again: left busy)
+  afterEdit(reopen, j, reopen.from || msg, at);
 }
 /* key documents (#1135): which records can be one (server/keydocs.py DOC_KINDS: a document, a letter or a report,
    whatever it's filed under), and a mark sent, its reply's records put in place as an edit's are */
 const KEYDOC_KINDS = new Set(["document", "letter", "imaging", "study", "procedure", "visit", "contact", "message"]);
 const keyDocPath = e => KEYDOC_KINDS.has(e.k) && (e.k === "document" || e.k === "letter" || e.keyDoc || DATA.details[e.id]?.file);
-async function keyDocSend(path, opts, msg, e) {
+async function keyDocSend(path, opts, msg, e, from = msg) {   // from: the form it's sent from (as sendEdit's reopen.from)
+  const free = drawerBusy(from), at = drawerNow();
+  if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/keydocs${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
-  afterEdit({event: e.id}, j);
+  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
+  if (j?.records) free();   // (else the page again: left marked)
+  afterEdit({event: e.id}, j, from, at);
 }
 function undoButton(x, msg, reopen) {
   const n = batchOf(x);   // made at once to similar entries (#237): undone together
@@ -739,7 +897,8 @@ function editPanel(e) {
         onclick: () => keyDocSend(`/${e.id}`, {method: "DELETE"}, msg, e)}) : null)));
   if (!canEdit()) return mine.length || e.keyDoc ? box : null;
   const forms = el("div", {class: "edit-form"});
-  const post = (body, reopen = {event: e.id}) => sendEdit("", {method: "POST", body: JSON.stringify({event: e.id, ...body})}, msg, reopen);
+  // (from: the form it's sent from, busy until answered and forgotten once saved: drawer.js drawerBusy, drawerSaved)
+  const post = (body, reopen = {event: e.id}) => sendEdit("", {method: "POST", body: JSON.stringify({event: e.id, ...body})}, msg, {...reopen, from: forms});
   const form = (label, input, onsave, ...extra) => {
     forms.replaceChildren(el("label", {}, el("span", {text: label}), input), ...extra,
       el("div", {}, el("button", {class: "btn primary", type: "button", text: "Save", onclick: onsave}),
@@ -753,7 +912,7 @@ function editPanel(e) {
       const sel = el("select", {id: "keyDocKind", "aria-label": "Kind of key document"}, ...Object.entries(KEYDOC).map(([v, t]) => el("option", {value: v, text: t})));
       if (e.keyDoc) sel.value = e.keyDoc.kind;
       const kept = el("input", {type: "text", id: "keyDocKept", maxlength: 200, value: e.keyDoc?.kept || "", placeholder: "Original in the hall desk; copy with Dr Lee"});
-      form("Kind of key document", sel, () => keyDocSend("", {method: "PUT", body: JSON.stringify({event: e.id, kind: sel.value, kept: kept.value})}, msg, e),
+      form("Kind of key document", sel, () => keyDocSend("", {method: "PUT", body: JSON.stringify({event: e.id, kind: sel.value, kept: kept.value})}, msg, e, forms),
         el("label", {}, el("span", {text: "Kept at (optional)"}), kept));
     }} : null,
     {text: draw ? "Hide (results stay in Labs)" : "Hide", run: () => post({action: "hide"}, {edits: true}),
@@ -792,6 +951,7 @@ function editPanel(e) {
 }
 /* every edit to these records, including those whose event is gone (its import undone, or changed at the source) */
 function openEdits() {
+  if (drawerHeld(openEdits, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const list = DATA.edits || [], msg = el("p", {class: "hint edit-msg", role: "status"}), links = sameLines(msg);
   state.selEv = null;
   const n = list.length + links.length;

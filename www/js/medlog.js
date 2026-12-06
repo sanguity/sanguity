@@ -176,6 +176,7 @@ function doseCal(ds, week) {
 
 /* the log / correct form, in the drawer. d: the dose (null: a new one); preset: {status, slot, amount, unit, asneeded} */
 function doseForm(m, d, preset = {}) {
+  if (drawerHeld(doseForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", d ? "Correct a dose" : "Log a dose", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // the medication's import undone: closed (app.js, #517)
   const uid = uidNext(), id = n => `dose-${n}-${uid}`;
@@ -201,7 +202,7 @@ function doseForm(m, d, preset = {}) {
     el("div", {class: "jwhen"}, row("Date", date), row("Time", time)), el("div", {class: "jwhen"}, row("Amount (optional)", amt), row("Unit", unit)),
     row("Note (optional)", note),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: d ? "Save" : "Log dose"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => openMedication(m)})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = ev => {
     ev.preventDefault();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value) || !/^\d{2}:\d{2}/.test(time.value)) { sayIn(msg, "Give the date and time.", true); (date.value ? time : date).focus(); return; }
@@ -220,15 +221,21 @@ function doseForm(m, d, preset = {}) {
    goes to the row's medication once its buttons are gone, and what was logged is said in a toast with Undo (doseUndo,
    #1226) */
 async function doseSend(path, opts, msg, after) {
+  const free = drawerBusy(msg), at = drawerNow();
+  if (!free) return;   // (its save on its way already: not logged twice)
   sayIn(msg, "Saving…");
   let r, j;
   const pid = PROFILE.id;
   try { r = await api(`profiles/${pid}/medications/doses${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  free();
   if (r.status === 409 && after.row) return doseNewDay();   // (#1206) logged on a day's list after it ended
   if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true); return; }
+  // saved from the drawer (its form, msg's, forgotten: drawer.js); drawn again only if it still shows what it was sent
+  // from, not over a form opened meanwhile (review round 3: Log a dose, opened while a Remove was on its way)
+  const same = after.med && drawerSaved(msg, at);
   storePut("doses", j);
-  if (after.med) medAgain(MEDS.find(x => x.key === after.med));
+  if (same) medAgain(MEDS.find(x => x.key === after.med));
   else if (!document.activeElement || document.activeElement === document.body) document.querySelector(`#view-${state.tab} [data-dose-row="${CSS.escape(after.row)}"] .dose-med`)?.focus({preventScroll: true});
   // the toast says what was logged: "Saving…" taken out of the line and the status line, not left there once saved
   if (after.row && opts.method === "POST" && j.id != null) { sayIn(msg, ""); return doseUndo(pid, j.id, after); }

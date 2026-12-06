@@ -25,13 +25,16 @@ function fuEvent(f) {
    announced). For follow-ups and records requests (requests.js) */
 async function ownSend(method, path, body, msg) {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
+  const free = drawerBusy(msg);
+  if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
   if (msg) sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${path}`, {method, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); }
-  catch (err) { say("Couldn't reach the server: " + err.message, true); return null; }
-  if (!r.ok) { say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
-  if (!j.records) location.reload();
-  else if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records
+  catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
+  if (!r.ok) { free(); say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
+  if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
+  free();
+  if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records
   else storeRecords(j.records);
   return j;
 }
@@ -102,6 +105,7 @@ function wordsBox(x, id, label, generic) {   // -> [what a save sends of it, its
 
 /* a follow-up's own drawer */
 function openFollowup(id) {
+  if (drawerHeld(openFollowup, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const f = fuById(id);
   if (!f) return closeDrawer();
   state.selEv = null;
@@ -137,6 +141,7 @@ async function fuRemove(f) {
 
 /* the add / change form, in the drawer. f: the follow-up (null: a new one); e: the record it's about (a new one's) */
 function fuForm(f, e = null) {
+  if (drawerHeld(fuForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const about = f ? f.about : e ? {id: e.id, title: e.title, t: isoDay(e.ts)} : null, from = about?.t || zToday();
   const body = drawerHead("visit", f ? "Change the follow-up" : "Add a follow-up", about ? `About ${about.title} · ${fmtD(dayTs(about.t || from))}` : "Your own note");
   if (f) drawerStill = () => !!fuById(f.id);
@@ -157,7 +162,7 @@ function fuForm(f, e = null) {
   const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my calendar", "Sanguity follow-up");
   const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), row("When", when), onBox, inBox, ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: f ? "Save" : "Add follow-up"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => f ? openFollowup(f.id) : e ? openEvent(e) : closeDrawer()})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const bad = (t, x) => { sayIn(msg, t, true); x.focus(); };
@@ -170,9 +175,9 @@ function fuForm(f, e = null) {
       if (m && k === +m[1] && unit.value === m[2] + "s") Object.assign(out, {due: f.due, said: f.said, from: f.from});   // as it was
       else Object.assign(out, {in_n: k, in_unit: unit.value, from});
     }
-    const j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg);
+    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg);
     if (!j) return;
-    openFollowup(j.id);
+    if (drawerSaved(form, at)) openFollowup(j.id);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(f ? "Saved." : "Follow-up added.");
   };
   body.append(form);

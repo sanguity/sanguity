@@ -38,21 +38,38 @@ function setView(v) {
 function tabAddress(push) {
   const h = tabHash();
   if (location.hash === h || (!booted && location.hash.length > 1 && !tabOfHash())) return;
-  try { if (push) history.pushState(null, "", h); else history.replaceState(history.state, "", h); } catch (e) {}
+  // (#1354) a drawer's entry left behind as it closed (drawer.js drawerStale) is this one's: Back never lands on its address
+  const stale = drawerStale();
+  try { if (push && !stale) history.pushState(null, "", h); else history.replaceState(stale ? drawerUnmarked() : history.state, "", h); } catch (e) {}
 }
 const pickTab = (t, view) => switchTab(t, view, true);   // someone chose it: a tab, a tile, a button that opens a tab
 /* t: a tab, or an old id ("trends", "heatmap": the Labs tab in that view); view: Labs' "chart" or "heatmap", the
    Timeline's "timeline" or "journal" (#277), or Costs' "claims" or "paid" (#442), if given; push: someone picked it
    (pickTab), so Back returns to the tab, or the view, before. The Timeline picked from elsewhere (an event, a medication's dates) is the timeline itself; its own tab
    link opens it as it was last shown, as Labs' does */
+let tabLeaving = false;
 function switchTab(t, view, push) {
+  // (#1354) words typed in the drawer: another tab is shown only once Discard is chosen. Back or a link has moved the address
+  // already: put back where it was, and a question already up (the first Back's) is the one answered
+  if (!tabLeaving) {
+    let to = TAB_ALIAS[t]?.[0] ?? t;
+    if (!shownTabs().includes(to)) to = shownTabs()[0];
+    if (to !== state.tab && drawerHolds()) {
+      if (!push && location.hash !== tabHash()) try { history.replaceState(drawerUnmarked(), "", tabHash()); } catch (e) {}
+      drawerGuard(() => { tabLeaving = true; try { switchTab(t, view, push); } finally { tabLeaving = false; } });
+      return;
+    }
+  }
   if (catsKept && t !== "timeline") { state.cats = catsKept; catsKept = null; }   // a link's kinds were for the Timeline's visit (#475): the person's own elsewhere (#479)
   if (TAB_ALIAS[t]) [t, state.labsView] = TAB_ALIAS[t];
   if (t === "timeline" && push && !view) view = "timeline";
   setView(view);
   if (!shownTabs().includes(t)) t = shownTabs()[0];
   const changed = t !== state.tab;
-  if (changed && drawer.classList.contains("open")) closeDrawer();   // details belong to the tab they were opened from
+  // details belong to the tab they were opened from; the drawer's own history entry (drawer.js, #1354) becomes the tab's
+  const over = changed && drawer.classList.contains("open") && drawerOnEntry();
+  if (changed && drawer.classList.contains("open")) { drawerKeepEntry = over; closeDrawer({force: true}); drawerKeepEntry = false; }   // force: asked above (drawerGuard)
+  if (changed) closeRename(false);   // (rename.js: kept over a click elsewhere, #772, not over another tab)
   hideTip(); state.tab = t;
   for (const k of TABS) { $("#tab-" + k).setAttribute("aria-current", t === k ? "page" : "false"); $("#view-" + k).hidden = t !== k; }   // the top bar's link (nav.js, #264)
   SgNav.fit();   // kept in sight: out from under More if it was there (#265)
@@ -64,7 +81,7 @@ function switchTab(t, view, push) {
   $(".filters").style.display = t === "overview" ? "none" : "";
   renderAll();
   if (changed) window.scrollTo({top: 0, left: 0, behavior: "instant"});   // each tab starts at the top
-  tabAddress(push);   // #208: a new entry when the tab or its view changed (#442)
+  tabAddress(push && !over);   // #208: a new entry when the tab or its view changed (#442)
 }
 /* the tabs are links (#264): Tab reaches each, Enter or a click opens it here, Labs as it was last shown; one opened in
    a new window (Ctrl, ⌘ or Shift) is the browser's. One picked under More (#265) comes into the bar, with focus. Where
@@ -79,7 +96,12 @@ for (const k of TABS) $("#tab-" + k).addEventListener("click", ev => {
 });
 let booted = false;
 // Back, Forward, a link or a typed address: the tab it names (an old alias's # becomes its tab's own)
-addEventListener("hashchange", () => {
+addEventListener("hashchange", ev => {
+  // Add's forms open in the drawer, Add's link's entry its own when the tab's address is the one before it (drawer.js)
+  try { drawerAddFrom = new URL(ev.oldURL).hash; } catch (e) {}
+  try { return hashGo(); } finally { drawerAddFrom = null; }
+});
+function hashGo() {
   // Add → Add a medication (medmine.js, #1092): on a profile with nothing imported too, its first medication of its own
   if (location.hash === "#add-medication" && (booted || PROFILE && !DATA)) return medAddResume();
   if (/^#(family-history|add-relative)$/.test(location.hash) && (booted || PROFILE && !DATA)) return famResume();   // (#1134)
@@ -90,7 +112,7 @@ addEventListener("hashchange", () => {
   const t = tabOfHash(), drug = t?.[0] === "costs" && medCostsArrive();   // #costs?drug=… (#452)
   if (t) switchTab(t[0], drug ? "claims" : t[1]);   // (a drug's claims: on Claims, #1163)
   if (drug) medCostsShow();   // as a click on the link shows them (#456)
-});
+}
 /* Add → Log a dose (#264): today's doses (medlog.js) on the Medications tab, where the log lives (#275), or on the
    Overview while that tab is hidden, the first button focused; with none to log (no current medication, no records
    yet, or a profile you can only view: an address typed in), a toast says why. Add offers it only for a profile with

@@ -472,7 +472,7 @@ def _entry(e):
     if not title:
         raise ValueError("it doesn't say what the symptom or side effect was")
     severity = e.get("severity")
-    if isinstance(severity, bool) or not isinstance(severity, int) or not 0 <= severity <= 10:
+    if severity is not None and (isinstance(severity, bool) or not isinstance(severity, int) or not 0 <= severity <= 10):
         raise ValueError("its severity isn't a whole number from 0 to 10")
     body = {"kind": kind, "t": t, "title": title, "severity": severity, "note": note,
             "med": journal._text(e.get("med"), journal.MED_MAX, "medication") or None}

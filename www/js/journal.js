@@ -147,6 +147,7 @@ function jSeverityMeter(n, what = "Severity") {
 const jWhereFigure = ids => el("div", {class: "jbfigs jbmini", "aria-hidden": "true"},
   ...["f", "b"].map(v => jbOutline(v, (p, id) => { if (ids.includes(id)) p.classList.add("on"); })));
 function openJournal(e) {
+  if (drawerHeld(openJournal, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const j = e.j;
   state.selEv = e.id;
   const body = jDrawer(jTitle(j), `${j.kind === "mood" ? "Mood and energy" : J_LABEL[j.kind]} · ${jWhen(j)}`, e.k);   // its kind and when, said there only
@@ -296,6 +297,7 @@ storeOn("journal", () => keepFocus(journalHomeCard));
 /* to the journal's home: the Timeline tab's Journal view, or the list in the panel when that tab is hidden. push:
    someone asked for it, so Back returns to the tab before (#208) */
 function journalHome(push) {
+  if (drawerHeld(journalHome, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const card = $("#journalHome");
   if (!card || !shownTabs().includes("timeline")) return openJournalList();
   if (drawer.classList.contains("open")) closeDrawer();
@@ -303,6 +305,7 @@ function journalHome(push) {
   window.scrollTo({top: 0, left: 0, behavior: "instant"}); card.focus({preventScroll: true});
 }
 function openJournalList() {
+  if (drawerHeld(openJournalList, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   state.selEv = null;
   const body = jDrawer("Journal", JOURNAL.length ? `${JOURNAL.length} entr${JOURNAL.length === 1 ? "y" : "ies"} written by the people who use this profile` : "Nothing written yet");
   body.append(...[el("div", {class: "btns"}, jCanWrite() ? el("button", {class: "btn primary", type: "button", text: "Add an entry", onclick: () => journalForm(null, {}, openJournalList)}) : null,
@@ -323,15 +326,21 @@ const jUid = () => uidNext();
 const jRow2 = (lbl, input, cls) => el("div", {class: "jfield" + (cls ? " " + cls : "")}, el("label", {for: input.id, text: lbl}), input);
 /* a 0-10 slider with its words: what: "Severity" | "Mood" | "Energy"; v: the value; aria: its accessible name if no
    <label for> names it */
-function jScale(id, what, v, aria) {
+function jScale(id, what, v, aria, optional = false) {   // optional: unset (no rating) until it's touched (get() is null)
   const words = what === "Severity" ? n => n === 0 ? "none" : n <= 3 ? "mild" : n <= 6 ? "moderate" : n <= 9 ? "severe" : "worst"
     : n => n <= 2 ? "very low" : n <= 4 ? "low" : n <= 6 ? "middling" : n <= 8 ? "high" : "very high";
   const input = el("input", {type: "range", id, min: 0, max: 10, step: 1, "aria-label": aria || null});
   input.value = Number.isInteger(v) ? v : 5;
+  let set = !optional || Number.isInteger(v);
   const out = el("output", {for: id, class: "jsev-out"});
-  const say = () => { const n = +input.value; out.textContent = `${n}/10 · ${words(n)}`; input.setAttribute("aria-valuetext", out.textContent); };
-  input.addEventListener("input", say); say();
-  return {input, out, box: el("div", {class: "jsev-in"}, input, out)};
+  const say = () => { const n = +input.value; out.textContent = set ? `${n}/10 · ${words(n)}` : "Not rated"; input.setAttribute("aria-valuetext", out.textContent); };
+  const touch = () => { set = true; say(); };
+  // rated once it's moved, a key sets it, or it's tapped or clicked (at 5 too, where it starts: neither input nor change
+  // fires, review round 3); a press that isn't a tap (a phone's scroll swipe that starts on it, pointerdown then
+  // pointercancel: no click, no pointerup) leaves it "Not rated"
+  for (const t of ["input", "change", "click", "pointerup"]) input.addEventListener(t, touch);
+  say();
+  return {input, out, get: () => set ? +input.value : null, box: el("div", {class: "jsev-in"}, input, out)};
 }
 /* where on the body, behind a toggle that says what's chosen (journal-body.js draws the outline and the list) */
 function jWherePart(chosen, label = "Where on the body (optional)") {
@@ -392,10 +401,12 @@ function jPhotosPart(have, uid) {
   return {node, get: () => photos.map(p => ({id: p.id, alt: p.alt.trim(), spot: p.spot.trim()})), all: () => photos.map(p => ({...p}))};
 }
 
-/* the add / edit form. j: the entry (null: a new one); preset: {kind, t} for a new one; back(): what Cancel shows */
+/* the add / edit form. j: the entry (null: a new one); preset: {kind, t} for a new one, a Note unless it says (#1362: it
+   opened as a Symptom rated 5/10, saved so when nobody rated it); back(): what Cancel shows */
 function journalForm(j, preset, back) {
+  if (drawerHeld(journalForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const keep = preset.keep;   // (#1206) what was typed in a form refused as stale, put back over the entry as it's saved now
-  const isNew = !j, cur0 = j || {kind: preset.kind || "symptom", t: preset.t || isoDay(Date.now()), title: "", severity: 5, note: "", med: null};
+  const isNew = !j, cur0 = j || {kind: preset.kind || "note", t: preset.t || isoDay(Date.now()), title: "", severity: null, note: "", med: null};
   const cur = keep ? {...cur0, ...keep.typed, photos: [...keep.typed.photos, ...(cur0.photos || []).filter(p => !keep.typed.photos.some(q => q.id === p.id))]} : cur0;
   const whose = ME && ME.profiles.length > 1 ? ` · ${PROFILE.name}` : "";   // which profile's journal, when there's a choice
   const body = jDrawer(isNew ? "New journal entry" : "Edit journal entry", isNew ? "A note, a symptom, a side effect or a mood" + whose : `${J_LABEL[cur0.kind]} · ${jWhen(cur0)}`);
@@ -406,7 +417,7 @@ function journalForm(j, preset, back) {
   const date = el("input", {type: "date", id: id("date"), required: true, max: isoDay(Date.now() + 366 * DAY)}), time = el("input", {type: "time", id: id("time")});   // the date a year ahead at most (#479)
   date.value = cur.t.slice(0, 10); time.value = cur.t.length > 10 ? cur.t.slice(11, 16) : "";
   const title = el("input", {type: "text", id: id("title"), maxlength: 200, autocomplete: "off"}); title.value = cur.title || "";
-  const sev = jScale(id("sev"), "Severity", cur.severity);
+  const sev = jScale(id("sev"), "Severity", cur.severity, null, true);
   const hid = new Set((DATA?.hiddenMeds || []).flatMap(h => [h.key, medKeyOf(h.name)]));   // those hidden by hand left out (#1093)
   const medNames = [...new Set([...EV.filter(e => (e.k === "med" || e.k === "rx") && !hid.has(medKeyOf(e.title))).map(e => e.title), ...MEDS.filter(m => m.own).map(m => m.name)].filter(Boolean))].sort((a, b) => a.localeCompare(b));   // your own too (#1091)
   if (cur.med && !medNames.includes(cur.med)) medNames.unshift(cur.med);   // linked before its import was undone: kept
@@ -454,9 +465,9 @@ function journalForm(j, preset, back) {
     el("div", {class: "jwhen"}, jRow2("Date", date), timeRow),
     ...rated, ...moods, moodPics, noteRow, photos.node,
     el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: isNew ? "Add to journal" : "Save"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => back()})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   const reopen = isNew ? {created: true} : {entry: j.id, stale: said => jStale(j, msg, back, said, () => ({kind, t: date.value + (time.value ? "T" + time.value.slice(0, 5) : ""),
-    title: title.value, severity: +sev.input.value, med: med.value || null, where: where.get(), note: note.value, photos: photos.all(), mood: mood.get(), energy: energy.get()}))};
+    title: title.value, severity: sev.get(), med: med.value || null, where: where.get(), note: note.value, photos: photos.all(), mood: mood.get(), energy: energy.get()}))};
   form.onsubmit = ev => {
     ev.preventDefault();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { sayIn(msg, "Pick a date.", true); date.focus(); return; }
@@ -467,7 +478,7 @@ function journalForm(j, preset, back) {
       return jSend(isNew ? "" : `/${j.id}`, {method: isNew ? "POST" : "PUT", body: JSON.stringify(out)}, msg, reopen);
     }
     const out = {kind, t: date.value + (time.value ? "T" + time.value.slice(0, 5) : ""), note: note.value, photos: photos.get()};
-    if (kind !== "note") Object.assign(out, {title: title.value, severity: +sev.input.value, med: med.value || null, where: where.get(), group: j?.group || null});
+    if (kind !== "note") Object.assign(out, {title: title.value, severity: sev.get(), med: med.value || null, where: where.get(), group: j?.group || null});
     else if (j && j.title) out.title = j.title;
     if (!isNew) out.was = j.rev;   // (#1206) refused when the entry was changed since
     jSend(isNew ? "" : `/${j.id}`, {method: isNew ? "POST" : "PUT", body: JSON.stringify(out)}, msg, reopen);
@@ -488,7 +499,10 @@ function jStale(j, msg, back, said, typed) {
     catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
     if (!now) { storePut("journal", {removed: [j.id]}); sayIn(msg, "This entry was deleted since: it can't be saved.", true); return; }
     storePut("journal", {journal: [now]});
-    journalForm(now, {keep: {typed: typed(), said: "Loaded again as it's saved now, with what you typed kept and any photos added since: check it, then save."}}, back);
+    const kept = typed();
+    drawerForget(msg);   // (the form drawn again, what's typed in it kept: drawn over by its own button, not asked)
+    journalForm(now, {keep: {typed: kept, said: "Loaded again as it's saved now, with what you typed kept and any photos added since: check it, then save."}}, back);
+    drawerChangedNow($("#dbody form.jform"));   // what's typed is still not saved: closing it asks
   }})], true);
 }
 
@@ -498,6 +512,8 @@ function jStale(j, msg, back, said, typed) {
    Saved with the groups they were made from (was, #923): changed since, in another tab or by someone else, the server
    says so (409), the groups are read again, and stale(its words) draws them as they are now, to make the change on. */
 async function jStoreGroups(groups, msg, was = CFG.journal?.groups, stale = null) {
+  const free = drawerBusy(msg);
+  if (!free) return false;   // (its save on its way already: drawer.js)
   sayIn(msg, "Saving…");
   try {
     const r = await saveWhole(`profiles/${PROFILE.id}/settings/journal.groups`, groups, was);   // (util.js, #956)
@@ -514,6 +530,7 @@ async function jStoreGroups(groups, msg, was = CFG.journal?.groups, stale = null
     journalHomeCard();
     return true;
   } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
+  finally { free(); }
 }
 /* a deleted group's Undo (#367, as a Labs view's, #359): put back into the groups as they are now on the server, next
    to its old neighbours (before the group that followed it, or after the one before it, of those still there); one
@@ -538,6 +555,7 @@ async function jPutBack(g, order, back) {
   if (shown()) journalGroups(back, `Undone: “${g.name}” is back.`);
 }
 function journalGroups(back, said, quiet) {   // quiet: said in a toast, so only shown here (sayIn's say: false)
+  if (drawerHeld(journalGroups, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   state.selEv = null;
   const groups = jGroups(), w = jCanWrite();
   const body = jDrawer("Symptom groups", groups.length ? `${groups.length} group${groups.length > 1 ? "s" : ""} for this profile` : "None yet");
@@ -563,6 +581,7 @@ function journalGroups(back, said, quiet) {   // quiet: said in a toast, so only
 }
 /* make (i -1) or change group i: a name and its symptoms, one a line */
 function journalGroupEdit(i, back) {
+  if (drawerHeld(journalGroupEdit, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const groups = jGroups(), g = groups[i] || {name: "", symptoms: []}, uid = jUid();
   const body = jDrawer(i < 0 ? "New symptom group" : "Edit symptom group", i < 0 ? "A name and its symptoms" : g.name);
   const msg = el("p", {class: "hint edit-msg", role: "status"});
@@ -570,7 +589,7 @@ function journalGroupEdit(i, back) {
   const syms = el("textarea", {id: `jg-syms-${uid}`, rows: 5, placeholder: "Headache\nNausea\nLight sensitivity"}); syms.value = g.symptoms.join("\n");
   const form = el("form", {class: "jform", novalidate: true}, jRow2("Name", name),
     el("div", {class: "jfield"}, el("label", {for: syms.id}, "Symptoms ", el("span", {class: "hint", text: "one a line, up to 12"})), syms),
-    el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: "Save group"}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => back()})), msg);
+    el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: "Save group"}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: given up, drawer.js)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const next = {name: name.value.trim(), symptoms: syms.value.split("\n").map(s => s.trim()).filter(Boolean)};
@@ -579,7 +598,8 @@ function journalGroupEdit(i, back) {
     // the groups as this page has them now (read again after a refusal, #923), this one found by its name
     const now = jGroups(), at = i < 0 ? -1 : now.findIndex(x => x.name.toLowerCase() === g.name.toLowerCase());
     const all = now.slice(); if (at < 0) all.push(next); else all[at] = next;
-    if (await jStoreGroups(all, msg, CFG.journal?.groups)) back();
+    const sent = drawerNow();
+    if (await jStoreGroups(all, msg, CFG.journal?.groups) && drawerSaved(form, sent)) back();   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
   };
   body.append(form);
   showDrawer();
@@ -587,6 +607,7 @@ function journalGroupEdit(i, back) {
 }
 /* which group to log: straight to its form when there's one */
 function journalPickGroup(back) {
+  if (drawerHeld(journalPickGroup, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const groups = jGroups();
   if (groups.length === 1) return journalGroupForm(groups[0], back);
   const body = jDrawer("Log a symptom group", "Which group?");
@@ -599,6 +620,7 @@ function journalPickGroup(back) {
 }
 /* a group's form: one row a symptom, each ticked in (had it) with its own severity and, if you like, where */
 function journalGroupForm(g, back) {
+  if (drawerHeld(journalGroupForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const uid = jUid(), body = jDrawer("Log a symptom group", g.name);
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   const date = el("input", {type: "date", id: `jgf-date-${uid}`, required: true, max: isoDay(Date.now() + 366 * DAY)}), time = el("input", {type: "time", id: `jgf-time-${uid}`});
@@ -617,7 +639,7 @@ function journalGroupForm(g, back) {
     el("p", {class: "hint", text: "Untick any you didn't have. Each is saved as a symptom of its own, with its own severity."}),
     el("div", {class: "jwhen"}, jRow2("Date", date), jRow2("Time (optional)", time)),
     ...rows.map(r => r.node), jRow2("Note for all of them (optional)", note),
-    el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: "Add to journal"}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => back()})), msg);
+    el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: "Add to journal"}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: given up, drawer.js)
   form.onsubmit = ev => {
     ev.preventDefault();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { sayIn(msg, "Pick a date.", true); date.focus(); return; }
@@ -635,24 +657,30 @@ function journalGroupForm(g, back) {
    journal, and what was being looked at opened again: the entry (reopen: {entry}, or {created} for a new one), else
    the journal's home ({list}) */
 async function jSend(path, opts, msg, reopen) {
+  const free = drawerBusy(msg), at = drawerNow();
+  if (!free) return;   // its save on its way already: not sent twice (review round 3: a second press saved a second entry)
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/journal${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
   if (!r.ok) {
+    free();
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save the entry (${r.status}).`;
     if (r.status === 409 && reopen.stale) reopen.stale(said); else sayIn(msg, said, true);
     return;
   }
+  const same = drawerSaved(msg, at);   // saved (drawer.js), before anything else: the page again below
   // a profile with no records yet (#401): the page again, with the entry on the Timeline's Journal view (#472: the
-  // empty card has no tabs to draw it in), the entry opened there and its saving said (#477: journalSaved)
+  // empty card has no tabs to draw it in), the entry opened there and its saving said (#477: journalSaved); its form
+  // left busy until it goes
   if (!DATA) {
     history.replaceState({journalSaved: reopen.created ? j.id : 0}, "", location.pathname + location.search + "#timeline-journal");
     location.reload(); return;
   }
+  free();
   storePut("journal", j);
   const id = reopen.created ? j.id : reopen.entry;
-  if (id && byId.has(-id)) openEvent(byId.get(-id)); else journalHome();
+  if (same) { if (id && byId.has(-id)) openEvent(byId.get(-id)); else journalHome(); }   // (drawn anew meanwhile, or closed: left as it is)
   announce(opts.method === "DELETE" ? "Entry deleted." : "Saved.");
 }
 /* the page again after the first entry on a profile with no records (jSend, #477): as a save with records does, the

@@ -74,6 +74,7 @@ function labPeriod() {
 }
 /* the lab's panel in the drawer (drawer.js), for the period shown */
 function openLab(s) {
+  if (drawerHeld(openLab, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   if (!s) return;
   state.selEv = null;
   const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to), st = labStats(pts), u = s.unit;

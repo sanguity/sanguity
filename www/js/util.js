@@ -996,10 +996,12 @@ function wireDialog(d) {
   // not while a menu or the rename box is open (a popover that isn't the toasts or the tooltip): the browser closes
   // that after this, and only that (#366, as drawer.js's own Escape does)
   d.addEventListener("keydown", ev => {
-    if (ev.key === "Escape" && !ev.defaultPrevented && d.open && !d.matches(":modal") && !document.querySelector(":popover-open:not([popover=manual])")) d.close();
+    if (ev.key !== "Escape" || ev.defaultPrevented || !d.open || d.matches(":modal") || document.querySelector(":popover-open:not([popover=manual])")) return;
+    if (d.sgDismiss) { ev.preventDefault(); d.sgDismiss(); } else d.close();
   });
   // a sheet swiped down: by its grab handle, or what's marked data-grab, not a control in it; far enough (a quarter
-  // of its height, at most 120 px) or quick, it closes, else it springs back
+  // of its height, at most 120 px) or quick, it closes, else it springs back. d.sgDismiss(), where it has one, closes
+  // it instead (as its Escape does, above): false when it didn't (the drawer asking first, #771), and it springs back
   d.addEventListener("pointerdown", ev => {
     const g = ev.target.closest(".sg-grab, [data-grab]");
     if (!d.classList.contains("sg-dlg-sheet") || !ev.isPrimary || ev.button !== 0 || !g || !d.contains(g) ||
@@ -1012,8 +1014,8 @@ function wireDialog(d) {
     const up = e => {
       for (const [k, f] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) g.removeEventListener(k, f);
       d.classList.remove("sg-dragging");
-      if (e.type === "pointerup" && (dy > Math.min(120, d.offsetHeight / 4) || dy > 24 && dy / Math.max(1, e.timeStamp - t0) > 0.6)) d.close();
-      else placeAt(d, {"--drag": 0});
+      const far = e.type === "pointerup" && (dy > Math.min(120, d.offsetHeight / 4) || dy > 24 && dy / Math.max(1, e.timeStamp - t0) > 0.6);
+      if (!far || (d.sgDismiss ? !d.sgDismiss() : (d.close(), false))) placeAt(d, {"--drag": 0});
     };
     g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
   });

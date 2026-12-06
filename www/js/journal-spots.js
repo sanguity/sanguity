@@ -85,6 +85,7 @@ function jSpotCompare(s, uid) {
 
 /* a spot's drawer: the two photos to look at, then every photo of it, oldest first */
 function openSpot(id) {
+  if (drawerHeld(openSpot, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const s = jSpots().find(x => x.id === id);
   if (!s) return journalHome();
   state.selEv = null;

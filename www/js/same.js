@@ -58,12 +58,13 @@ function pointSources(s, p) {
 const sameValue = x => `${x.value} ${x.unit || ""}`.trim();
 const sameWhen = t => /^\d{4}-\d{2}-\d{2}$/.test(t) || /T(00:00|12:00):00$/.test(t) ? fmtD(t) : fmtDT(t);
 async function sendSame(path, opts, msg, reopen) {
+  const at = drawerNow();
   sayIn(msg, "Saving…");
   try {
     const r = await api(`profiles/${PROFILE.id}/same${path}`, opts);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
-    afterEdit(reopen, j);
+    afterEdit(reopen, j, msg, at);
   } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
 }
 /* the lab day an event's result is listed in, to reopen once the records are back (the result itself may be gone by then) */

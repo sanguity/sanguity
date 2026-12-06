@@ -41,6 +41,7 @@ const rqSourceName = r => { const s = rqSource(r); return s ? s.name || s.label 
 
 /* a request's own drawer */
 function openRequest(id) {
+  if (drawerHeld(openRequest, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const r = rqById(id);
   if (!r) return closeDrawer();
   state.selEv = null;
@@ -85,6 +86,7 @@ function rqLetter(r) {
     "Please let me know if you need anything more from me to send them.", "", "Thank you,", name, ""].join("\n");
 }
 function rqLetterView(r) {
+  if (drawerHeld(rqLetterView, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("letter", "The letter", `To ${r.to}`), text = rqLetter(r), msg = el("p", {class: "hint edit-msg", role: "status"});
   drawerStill = () => !!rqById(r.id);
   const file = `records-request-${r.sent}.txt`;
@@ -106,11 +108,12 @@ function rqLetterView(r) {
 
 /* which import brought the records: the profile's imports, the newest first, each with Link */
 function rqLinkView(r, only = null) {
+  if (drawerHeld(rqLinkView, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("letter", r.import ? "Change the import" : "Link an import", `Records request to ${r.to}`);
   drawerStill = () => !!rqById(r.id);
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   const imps = Object.entries(DATA.imports || {}).map(([id, s]) => ({id: +id, ...s})).filter(s => only == null || s.id === only).sort((a, b) => b.at - a.at);
-  const link = async id => { if (await ownSend("PUT", `requests/${r.id}/import`, {import_id: id}, msg)) { openRequest(r.id); announce(id == null ? "Unlinked." : "Linked."); } };
+  const link = async id => { const at = drawerNow(); if (await ownSend("PUT", `requests/${r.id}/import`, {import_id: id}, msg)) { if (drawerSaved(msg, at)) openRequest(r.id); announce(id == null ? "Unlinked." : "Linked."); } };   // (saved: drawn again only if the drawer still shows it (drawer.js drawerSaved))
   body.append(el("p", {class: "hint", text: "The import the records came in. Linked, a request still waiting is marked received, on the day of the import."}),
     imps.length ? el("div", {}, ...imps.map(s => el("div", {class: "ov-row still"}, el("span", {class: "n", text: s.name || s.label}),
       el("span", {class: "r", text: fmtDT(s.at * 1000)}),
@@ -126,8 +129,11 @@ function rqLinkResume() {
   const m = /^#link-import-(\d+)$/.exec(location.hash);
   if (!m) return;
   history.replaceState(history.state, "", location.pathname + location.search + (DATA ? tabHash() : ""));
-  const id = +m[1], open = rqAll().filter(rqIsOpen);
-  if (!canEdit() || !DATA) return;
+  if (canEdit() && DATA) rqLinkPick(+m[1]);
+}
+function rqLinkPick(id) {
+  if (drawerHeld(rqLinkPick, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  const open = rqAll().filter(rqIsOpen);
   if (open.length === 1) return rqLinkView(open[0], id);
   const body = drawerHead("letter", "Link the import to a request", "Which request brought these records?");
   body.append(...open.map(r => el("div", {class: "ov-row", ...pressable(() => rqLinkView(r, id))},
@@ -138,6 +144,7 @@ function rqLinkResume() {
 
 /* the add / change form, in the drawer. r: the request (null: a new one) */
 function rqForm(r) {
+  if (drawerHeld(rqForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("letter", r ? "Change the records request" : "Records request", r ? `To ${r.to}` : "Your own log of a request for your records");
   if (r) drawerStill = () => !!rqById(r.id);
   const uid = uidNext(), id = k => `rq-${k}-${uid}`, msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
@@ -161,7 +168,7 @@ function rqForm(r) {
     row("name", "Your name, for the letter", text(f.name, 200)), row("note", "Note (optional)", el("textarea", {rows: 3, maxlength: 2000, text: f.note || ""})),
     ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add request"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => r ? openRequest(r.id) : closeDrawer()})), msg);
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); r ? openRequest(r.id) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   const shown = () => { own.hidden = inp.rule.value !== "other"; };
   inp.rule.onchange = shown; shown();
   form.onsubmit = async ev => {
@@ -173,9 +180,9 @@ function rqForm(r) {
     const out = {to: v("to"), sent: v("sent") || null, how: v("how"), rule: v("rule"), status: v("status"), received: v("received") || null,
       extended: ext.checked, from: v("from") || null, until: v("until") || null, kinds: v("kinds"), format: v("format"), name: v("name"),
       note: inp.note.value.trim(), ...shows(), ...(v("rule") === "other" ? {days: +v("days"), ext_days: +v("ext_days") || 0} : {})};
-    const j = await ownSend(r ? "PUT" : "POST", r ? `requests/${r.id}` : "requests", out, msg);
+    const at = drawerNow(), j = await ownSend(r ? "PUT" : "POST", r ? `requests/${r.id}` : "requests", out, msg);
     if (!j) return;
-    openRequest(j.id);
+    if (drawerSaved(form, at)) openRequest(j.id);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(r ? "Saved." : "Records request added.");
   };
   body.append(form);
