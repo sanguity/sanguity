@@ -215,6 +215,26 @@ class Export(unittest.TestCase):
             db.close()
         self.check_copy(pid, before)
 
+    def test_an_unrated_symptom_comes_back_unrated(self):   # #1362: a symptom's severity is optional
+        """A symptom saved with no severity (the new entry form's default) is exported and loaded back with none: not
+        refused (the whole export with it), not given one."""
+        src = self.new_profile("Unrated (fictional)")
+        r = self.robin.post(f"/api/profiles/{src}/journal", json={"kind": "symptom", "t": D(-3), "title": "Itch (fictional)", "severity": None}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        r = self.robin.get(f"/api/profiles/{src}/export")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        archive = os.path.join(TMP, "unrated.zip")
+        with open(archive, "wb") as f:
+            f.write(r.content)
+        pid = self.new_profile("Unrated, moved (fictional)")
+        db = dbm.connect()
+        try:
+            export.import_archive(db, pid, archive)
+        finally:
+            db.close()
+        got = [(e["kind"], e["title"], e["severity"]) for e in self.data(pid)["journal"]]
+        self.assertEqual(got, [("symptom", "Itch (fictional)", None)])
+
     def test_moved_by_upload(self):
         before = shown(self.data())
         pid = self.new_profile("Uploaded (fictional)")

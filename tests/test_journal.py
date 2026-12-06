@@ -525,6 +525,13 @@ class Journal(unittest.TestCase):
         self.assertEqual({e["group"] for e in self.robin.get(self.url()).json()["entries"]}, {"Migraine day"})
         for b in ({**body, "items": []}, {**body, "group": " "}, {**body, "items": ["Headache"]}):
             self.assertEqual(self.robin.post(g, json=b, headers=H).status_code, 400, b)
+        # (#1362) a symptom of the group unrated (its slider not moved) is saved with no severity; a symptom that isn't
+        # one is refused saying what it lacks, not a severity, which is optional now
+        r = self.lee.post(g, json={**body, "t": "2026-04-04", "items": [{"title": "Nausea", "severity": None}]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual([e["severity"] for e in self.robin.get(self.url()).json()["entries"] if e["t"] == "2026-04-04"], [None])
+        said = self.robin.post(g, json={**body, "items": ["Headache"]}, headers=H).json()["detail"]
+        self.assertNotIn("severity", said)
 
     def photo(self, data, c=None, status=201):
         r = (c or self.robin).put(f"/api/profiles/{self.pid}/journal/photos", content=data, headers={**H, "Content-Type": "application/octet-stream"})

@@ -2003,6 +2003,33 @@ def lab_matches_check(browser, base, cookies, check):
         pg.wait_for_function(f"SERIES.some(s => s.name === {json.dumps(name)})", timeout=10000)
         check("…Labs: a lab's panel has Same test as…, the same picker: its results charted with the test there and then (its panel "
               "opened), and the toast's Undo puts them back", panel == to["name"], panel)
+        # (batch 1b, final review I2) Same test as… answered after the journal's New entry was opened and typed in: the
+        # entry's words stay, nothing asked (its answer opened the test's panel over them, or asked); held back by a fetch stand-in
+        pg.evaluate(f"openLab(SERIES.find(s => s.name === {json.dumps(name)}))")
+        pg.wait_for_timeout(300)
+        pg.evaluate("""() => { window.fetchWasL = window.fetch; window.holdL = new Promise(r => { window.releaseL = r; });
+          window.fetch = (u, o) => o?.method === 'POST' && String(u).endsWith('/labmaps?records=1') ? holdL.then(() => fetchWasL(u, o)) : fetchWasL(u, o); }""")
+        pg.get_by_role("button", name="Same test as…").click()
+        pick(None, to["name"])
+        pg.evaluate("journalNew()")
+        pg.wait_for_timeout(300)
+        pg.click("#dbody form.jform textarea")
+        pg.keyboard.type("Typed while Same test as… was on its way (browser check)")
+        pg.evaluate("() => releaseL()")
+        pg.wait_for_function(f"!SERIES.some(s => s.name === {json.dumps(name)})", timeout=10000)
+        pg.wait_for_timeout(600)
+        late = [pg.evaluate("!!document.querySelector('dialog.sg-ask[open]')"), pg.evaluate("document.getElementById('dtitle').textContent"),
+                pg.evaluate("document.querySelector('#dbody form.jform textarea')?.value ?? null")]
+        pg.evaluate("() => { window.fetch = fetchWasL; }")
+        check("…Same test as… answered after the journal's New entry was opened and typed in leaves the entry's words, nothing asked (batch 1b)",
+              late == [False, "New journal entry", "Typed while Same test as… was on its way (browser check)"], late)
+        if pg.evaluate("!!document.querySelector('dialog.sg-ask[open]')"):   # (a question left up: put away)
+            pg.click("dialog.sg-ask[open] button:text-is('Discard')")
+            pg.wait_for_timeout(300)
+        pg.evaluate("closeDrawer({force: true})")   # (the entry's words: closed past the question)
+        pg.wait_for_timeout(300)
+        undo()
+        pg.wait_for_function(f"SERIES.some(s => s.name === {json.dumps(name)})", timeout=10000)
     finally:
         try:
             for x in api("profiles/1/labmaps")[1]["matches"]:
@@ -13840,6 +13867,34 @@ def main():
             check("…a group made since under its name is left as it is, said so, and the toast goes",
                   js(names_on_server) == ["Alpha", "Gamma", "beta"] and js("document.querySelector('#dbody .edit-msg').textContent") == "A group called “Beta” was made since: it's left as it is."
                   and not js("document.querySelector('#sgToasts .sg-toast')"), [js(names_on_server), js("document.querySelector('#dbody .edit-msg').textContent")])
+            # (batch 1b, final review I2) a group's Delete answered after the journal's New entry was opened and typed in:
+            # the entry's words stay, nothing asked (its answer drew the groups over them, or asked); held back by a fetch stand-in
+            was_g = js("JSON.stringify(CFG.journal.groups)")
+            js("""() => { window.fetchWasG = window.fetch; window.holdG = new Promise(r => { window.releaseG = r; });
+              window.fetch = (u, o) => o?.method === 'PUT' && String(u).includes('/settings/journal.groups') ? holdG.then(() => fetchWasG(u, o)) : fetchWasG(u, o); }""")
+            page.click("#dbody .jgroups button[aria-label='Delete Gamma']")
+            settle(200)
+            js("journalNew()")
+            settle(300)
+            page.click("#dbody form.jform textarea")
+            page.keyboard.type("Typed while a group's Delete was on its way (browser check)")
+            js("() => releaseG()")
+            page.wait_for_function("!CFG.journal.groups.some(g => g.name === 'Gamma')", timeout=10000)
+            settle(600)
+            late_g = [js("!!document.querySelector('dialog.sg-ask[open]')"), js("document.getElementById('dtitle').textContent"),
+                      js("document.querySelector('#dbody form.jform textarea')?.value ?? null")]
+            js("() => { window.fetch = fetchWasG; }")
+            check("…a group's Delete answered after the journal's New entry was opened and typed in leaves the entry's words, nothing asked (batch 1b)",
+                  late_g == [False, "New journal entry", "Typed while a group's Delete was on its way (browser check)"], late_g)
+            if js("!!document.querySelector('dialog.sg-ask[open]')"):   # (a question left up: put away, so what follows runs)
+                page.click("dialog.sg-ask[open] button:text-is('Discard')")
+                settle(300)
+            js("closeDrawer({force: true})")   # (the entry's words: closed past the question)
+            settle(300)
+            js("v => api('profiles/1/settings/journal.groups', {method: 'PUT', body: JSON.stringify({value: v})}).then(r => r.json()).then(applySettings)", json.loads(was_g))
+            js("document.querySelectorAll('#sgToasts .sg-toast').forEach(t => t.remove())")   # (the Delete's toast)
+            page.click("#journalHome .jgroup-btns button:text-matches('^Symptom groups')")
+            page.wait_for_selector("#dbody .jgroups button[aria-label='Delete Gamma']", timeout=10000)
             # #923: two pages (two tabs) with the groups as each read them: this one adds "Delta", the other, loaded
             # before, deletes "Alpha" from its list. Saved whole, its list wiped out "Delta"; now it's refused (409), its
             # groups read again and drawn as they are now, said so, and its delete then made on those keeps both
@@ -13909,8 +13964,9 @@ def main():
             page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 2 && booted", timeout=20000)
             settle()
             got = js("JOURNAL.map(e => [e.j.title, e.j.severity, e.j.group, e.j.where || []]).sort()")
-            check("…saved as two symptoms (the one unticked left out), each its own severity and place, naming the group",
-                  got == [["Headache", 6, "Migraine day (browser check)", ["head", "back-neck"]], ["Light sensitivity", 5, "Migraine day (browser check)", []]], got)
+            check("…saved as two symptoms (the one unticked left out), each its own severity and place, naming the group; one whose slider "
+                  "wasn't moved saved unrated, not as 5/10 (#1362, final review M4)",
+                  got == [["Headache", 6, "Migraine day (browser check)", ["head", "back-neck"]], ["Light sensitivity", None, "Migraine day (browser check)", []]], got)
 
             # a day's mood, its kind picked by keyboard; its own lane, and its own row on Trends
             js("journalNew()")
@@ -15620,6 +15676,25 @@ def main():
                                                               ["Keep showing it in eddie (fictional)'s feed, as they chose", True, False]], [sent1194, form1194])
                 page.click("#dbody button:text-is('Cancel')")
                 settle(200)
+                page.click("#dbody button:text-is('Mark not done')")
+                page.wait_for_function("!DATA.followups[0].done", timeout=20000)
+                settle(300)
+                # (batch 1b, final review I2) Mark done answered after the follow-up's record was opened: the record stays
+                # shown, nothing asked (it drew the follow-up back over it); the answer held back by a fetch stand-in
+                js("""() => { window.fetchWasFu = window.fetch; window.holdFu = new Promise(r => { window.releaseFu = r; });
+                  window.fetch = (u, o) => o?.method === 'PUT' && String(u).includes('/followups/') ? holdFu.then(() => fetchWasFu(u, o)) : fetchWasFu(u, o); }""")
+                page.click("#dbody button:text-is('Mark done')")
+                settle(200)
+                page.click("#dbody button:text-is('Open the record')")
+                settle(300)
+                js("() => releaseFu()")
+                page.wait_for_function("DATA.followups[0].done", timeout=20000)
+                settle(500)
+                late1138 = [js("!!document.querySelector('dialog.sg-ask[open]')"), js("id => document.getElementById('dtitle').textContent === byId.get(id).title", vis1138[0])]
+                js("() => { window.fetch = fetchWasFu; }")
+                check("…Mark done answered after its record was opened leaves the record shown, nothing asked (batch 1b)", late1138 == [False, True], late1138)
+                js("openFollowup(DATA.followups[0].id)")
+                settle(300)
                 page.click("#dbody button:text-is('Mark not done')")
                 page.wait_for_function("!DATA.followups[0].done", timeout=20000)
                 settle(300)
@@ -17686,12 +17761,13 @@ def main():
             # the drawer again only while it still shows what the save was sent from: answered after another record was
             # opened and words typed there, they drew over that drawer (or asked about its words). The answer is held
             # back by a fetch stand-in the check releases.
-            HOLD1B = """re => { window.fetchWas1b = window.fetch; window.hold1b = new Promise(r => { window.release1b = r; });
-              window.fetch = (u, o) => o?.method === 'PUT' && new RegExp(re).test(String(u)) ? hold1b.then(() => fetchWas1b(u, o)) : fetchWas1b(u, o); }"""
+            HOLD1B = """re => { window.fetchWas1b = window.fetch; window.hold1b = new Promise(r => { window.release1b = r; }); window.n1b = 0;
+              window.fetch = (u, o) => o?.method === 'PUT' && new RegExp(re).test(String(u)) ? (n1b++, hold1b.then(() => fetchWas1b(u, o))) : fetchWas1b(u, o); }"""
             r1b = {}
             # (a) an import's name, from a record's Source line, then another record's Rename typed in while it's on its way
             a1b = js("EV.find(e => e.imp != null && !e.hidden && DATA.imports[e.imp] && !['journal', 'mood', 'cycle'].includes(e.k)).id")
-            b1b = js("a => EV.find(e => e.k === 'visit' && !e.hidden && e.id !== a).id", a1b)
+            # (a visit from the same import where there is one: its Source line has the same ✎, where focus jumped to as the rename was answered)
+            b1b = js("a => (EV.find(e => e.k === 'visit' && !e.hidden && e.id !== a && e.imp === byId.get(a).imp) || EV.find(e => e.k === 'visit' && !e.hidden && e.id !== a)).id", a1b)
             imp1b = js("id => byId.get(id).imp", a1b)
             was1b = js("i => DATA.imports[i].name || null", imp1b)
             js("id => openEvent(byId.get(id))", a1b)
@@ -17702,9 +17778,12 @@ def main():
             page.fill(".rename-box input", "Renamed while held (browser check)")
             page.keyboard.press("Enter")
             settle(300)
-            js("id => openEvent(byId.get(id))", b1b)   # (the rename box holds the name typed: asked, Discard)
+            page.keyboard.press("Enter")   # (a second Enter while it's on its way: sends nothing more)
+            settle(300)
+            js("id => openEvent(byId.get(id))", b1b)   # (the name typed is sent, no longer a change: nothing asked)
             settle(400)
-            if js(ASK771):
+            sent1b = js(ASK771)
+            if sent1b:
                 answer771(False)
             js(MENU3, "Rename")
             settle(300)
@@ -17715,10 +17794,14 @@ def main():
             page.wait_for_function("i => DATA.imports[i].name === 'Renamed while held (browser check)'", arg=imp1b, timeout=10000)
             settle(800)
             r1b["rename"] = [js(ASK771), js("document.getElementById('dtitle').textContent") == js("id => byId.get(id).title", b1b),
-                             js("document.querySelector('#dbody .edit-form input[type=text]')?.value ?? null"), js("drawerChanged()")]
+                             js("document.querySelector('#dbody .edit-form input[type=text]')?.value ?? null"), js("drawerChanged()"),
+                             js("document.activeElement.matches('#dbody .edit-form input[type=text]')"), js("i => byId.get(i).imp", b1b) == imp1b]
+            r1b["sent"] = [sent1b, js("n1b")]
             check("a rename's answer, come after another record was opened and its Rename typed in, draws nothing over it: the title typed stays, "
-                  "nothing asked, the drawer still holds it (batch 1b)",
-                  r1b["rename"] == [None, True, "Typed while the rename was on its way (browser check)", True], r1b)
+                  "nothing asked, the drawer still holds it, focus left in the title (not moved to the same import's ✎) (batch 1b, final review)",
+                  r1b["rename"] == [None, True, "Typed while the rename was on its way (browser check)", True, True, True], r1b)
+            check("…a rename once sent is no longer a change: another record opened while it's on its way asks nothing, and a second Enter "
+                  "sends nothing more (final review M1)", r1b["sent"] == [None, 1], r1b)
             if js(ASK771):   # (a question left up: put away, so what follows runs)
                 answer771(False)
             js("() => { window.fetch = fetchWas1b; }")
@@ -17726,6 +17809,25 @@ def main():
             settle(300)
             js("""([i, n]) => api(`profiles/${PROFILE.id}/imports/${i}/name`, {method: 'PUT', body: JSON.stringify({name: n})})
               .then(r => r.json()).then(j => RENAME.import.done(j, i))""", [imp1b, was1b])   # (its name as it was)
+            # (final review I1) a name typed in the rename box, not sent, then another record opened and Discard chosen:
+            # the box goes with what was discarded (it stayed open over the other record, its Save still there)
+            js("id => openEvent(byId.get(id))", a1b)
+            settle(800)
+            page.click("#dbody > .source [data-rename=import]")
+            page.wait_for_selector(".rename-box input", timeout=5000)
+            page.fill(".rename-box input", "Typed, then discarded (browser check)")
+            js("id => openEvent(byId.get(id))", b1b)
+            settle(400)
+            r1b["discard"] = [js(ASK771) == QUESTION771]
+            if js(ASK771):
+                answer771(False)
+            settle(300)
+            r1b["discard"] += [js("document.querySelector('.rename-box') === null"), js("document.getElementById('dtitle').textContent") == js("id => byId.get(id).title", b1b),
+                               js("i => DATA.imports[i].name || null", imp1b) == was1b]
+            check("…a name typed in a record's rename box, then another record opened and Discard chosen: the box is gone with it, the other "
+                  "record shown, the import's name as it was (final review I1)", r1b["discard"] == [True, True, True, True], r1b)
+            js("closeDrawer({force: true})")
+            settle(300)
             # (b) a spot renamed from its ⋯ menu, then the journal's New entry typed in while it's on its way
             spot1b = "Spot held back (browser check)"
             ids1b = js("""async name => { const ids = [];
