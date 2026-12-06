@@ -1318,9 +1318,11 @@ dialog.ins-desk:not([open]){display:none}
 .dk-main{display:flex;flex-direction:column;gap:var(--sp-2)}
 .dk-card{display:block;align-self:center;max-width:100%;padding:0;border:0;background:none;cursor:pointer;touch-action:pan-y}
 .dk-card img{display:block;max-width:100%;max-height:60dvh;height:auto;border:1px solid var(--ring);border-radius:var(--r-lg)}
+/* the numbers read out at the desk: 8vw between their two sizes at the usual text size, at least twice that at 200% text
+   (#1364: 8vw alone doesn't follow the text; 2.75 times --text-grow covers 8vw up to its 2.75rem top) */
 .dk-ids{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-5);margin:0}
 .dk-ids dt{color:var(--ink2)}
-.dk-ids dd{margin:0;font-size:clamp(1.75rem,8vw,2.75rem);font-weight:var(--fw-semibold);letter-spacing:.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dk-ids dd{margin:0;font-size:clamp(1.75rem,calc(8vw + var(--text-grow) * 2.75),2.75rem);font-weight:var(--fw-semibold);letter-spacing:.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .dk-rx{margin:0;font-size:var(--fs-4)}
 @media (forced-colors:active){ .cc-stage polygon,.cc-ring{stroke:Highlight} .cc-h:focus-visible .cc-ring{stroke:CanvasText} .ins-sug{border:1px solid CanvasText;border-left-width:3px} }
 .acct .ocr-langs>:first-child{margin-top:0}   /* General → Text recognition's first language level with its name (gen-ocr.js, #494) */
