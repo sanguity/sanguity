@@ -31,6 +31,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (#1259).
 
 ### Changed
+- Connected sources (patient portals and health plans over SMART on FHIR, and Find your provider) are hidden while
+  they're off, as they are on a new install: Settings → Install has no Connected sources group, Outside connections and
+  Notifications don't list them, and the README no longer describes them. An install that has them on keeps the group,
+  to turn them off. They're turned on from the command line, `python -m server.manage config set CONNECTED_SOURCES 1`
+  (docs/connected-sources.md) (#1442).
 - iPhone: Life Dashboard for iPhone (on the App Store as Health Data for Home Assistant, US$5.99 once) is now the
   phone app on iPhone as on Android, set up the same way: the upload address and the secret, no subscription and no
   header to type. Its HRV is Apple's SDNN, on the HRV (SDNN) line. Health Auto Export stays, folded under the iPhone's

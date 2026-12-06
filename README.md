@@ -66,8 +66,6 @@ on the **Settings** page, appear on every chart and as "since" periods.
   C-CDA, FHIR (Apple Health, Blue Button, portals), lab spreadsheets and Quest or Labcorp PDFs (experimental), insurers' claims, and
   more ([sources below](#supported-sources-today)). Each import is previewed before it's saved, can be undone from
   the import history, and records the same result from two sources once.
-- **Connect** a patient portal (SMART on FHIR, Epic first) or a health plan's patient-access API once; new records
-  then come in on a schedule. Experimental and off by default ([Connected sources](#connected-sources)).
 - **Type records in** by hand, paste a SMART Health Link (experimental), and **correct** anything an import got wrong; corrections
   survive re-imports.
 - **Phones:** watch and smart-scale data through the Life Dashboard app, from Android (Health Connect) or iPhone (Apple
@@ -98,7 +96,7 @@ on the **Settings** page, appear on every chart and as "since" periods.
 its icons from 701 to 1099 px, and on a phone a row across the top with the tabs at the screen's foot. It holds the **profile menu** (the profile shown, by name and
 your role; its own page, "<name>'s profile"; its Sources; switch profile; New profile), your records' tabs (on a phone, those that don't fit
 under **More**, which ends with Edit tabs…), **Add** (today: log a dose, a journal entry, a home reading; records: upload
-files, connect a portal or plan while connected sources are on, type records in, paste a Health Link) and your menu (**Settings**, getting started,
+files, type records in, paste a Health Link) and your menu (**Settings**, getting started,
 light or dark, log out). The sidebar and rail also have **Search**, and under **Manage** the profile's Sources, its page
 and Settings, which a phone's **More** lists after its tabs. The tab shown and its view are in the address (`#timeline`, `#labs`, `#labs-heatmap`, `#costs-paid`...), so Back moves between tabs and views and a
 copied link opens the same one. **Settings** is one page with a sidebar in two parts, one group shown at a time, with
@@ -106,7 +104,7 @@ copied link opens the same one. **Settings** is one page with a sidebar in two p
 - **You:** sign-in and security (password, two-factor sign-in, passkeys, where you're signed in), this device
   (install as an app, offline records) and display. Your menu's Settings opens here;
 - **Install**, for admins only: General (the server's own settings), accounts, the install's activity, backups,
-  connected-source apps and their sync defaults, the provider directory, outside connections and lab name matches,
+  outside connections and lab name matches,
   with the admins' notices over them.
 
 The old Account and Admin pages' addresses (`account.html`, `admin.html` and their `#sections`) open their part of
@@ -118,8 +116,7 @@ and labs and ranges) and **Sharing** (below). Over the profile's settings it say
 everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
 Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
-way records reach the profile and when each last brought something; what stays connected (portals and health plans,
-the phone and watch); one-off ways in (upload, type in, paste a Health Link); and the import history.
+way records reach the profile and when each last brought something; what stays connected (the phone and watch); one-off ways in (upload, type in, paste a Health Link); and the import history.
 Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
 roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
 profile menu's.
@@ -199,9 +196,7 @@ it brings them in (an upload, or typed in) and, if you like, connects a phone; e
 one can be skipped, and the guide stays in your menu. To look around first, tick **Also add a demo profile** as you
 create the account (or, any time, **Settings → Install → General → Demo profile**): a separate profile, **Demo
 (fictional)**, with two years of made-up records, beside yours and never in it, named so in the profile menu and
-under its records; **Remove demo** there deletes it and everything in it, and no other profile. Connected sources (signing in to a portal or health plan) are
-experimental and off by default: an admin turns them on under **Settings → Install → Connected sources (experimental)**
-([Connected sources](#connected-sources)). Add accounts for
+under its records; **Remove demo** there deletes it and everything in it, and no other profile. Add accounts for
 other people under **Settings → Install → Accounts and sign-in** (for admins), then share profiles with them under **Profile → Sharing → People**.
 
 **Your records:** put each export in its own folder under `RECORDS_DIR` (default `./records`), copy
@@ -230,11 +225,10 @@ and aren't read from the file after that (see `corrections.example.json`).
 Sanguity is configured the way Sonarr and Radarr are (#1158): **every server setting is changed in the app**, under
 **Settings → Install**, and kept in the data folder (the database, and `server-settings.json` for those that need a
 restart). That's the public addresses, the phone upload address, sign-in lengths and idle sign-out, the shortest
-passwords and the other sign-in limits, the Secure sign-in cookie, how long the activity log keeps entries, connected
-sources, the upload, connected-source and Health Link limits, the password checks at once, the trusted proxies, the
+passwords and the other sign-in limits, the Secure sign-in cookie, how long the activity log keeps entries, the upload and Health Link limits, the password checks at once, the trusted proxies, the
 URL base, built-in HTTPS, the log level, the outbound proxy, the phone receiver's time zone and days, and how long it
-waits for other servers (each with its feature: a connected source's vendor, a Health Link's server, the sign-in
-provider, the notification server, the provider directory's lists and text-recognition downloads). Each one's value
+waits for other servers (each with its feature: a Health Link's server, the sign-in
+provider, the notification server and text-recognition downloads). Each one's value
 is the one saved in the app, else its default.
 
 `.env` (and the templates' variables) holds only what the container itself needs: the user and group IDs (`PUID`,
@@ -293,8 +287,7 @@ the variable): every value saved in the app is left out, each setting its defaul
 taken out again. Sign in, put the setting right in the app, then take the line out and `docker compose up -d`.
 
 **Settings that need a restart.** Some are read only as the server starts: the upload limits (`UPLOAD_MAX_FILE_MB`,
-`UPLOAD_MAX_TOTAL_MB`, `UPLOAD_MAX_FILES`, `UPLOAD_MAX_ZIP_RATIO`, `JOURNAL_PHOTO_MAX_MB`), connected sources' (`SYNC_HOURS`,
-`SYNC_MAX_RESOURCES`, `SYNC_MAX_ATTACHMENT_MB`, `CONNECT_TIMEOUT`) and Health Links' (`SHL_MAX_MB`, `SHL_MAX_FILES`,
+`UPLOAD_MAX_TOTAL_MB`, `UPLOAD_MAX_FILES`, `UPLOAD_MAX_ZIP_RATIO`, `JOURNAL_PHOTO_MAX_MB`) and Health Links' (`SHL_MAX_MB`, `SHL_MAX_FILES`,
 `SHL_TIMEOUT`) limits, the password checks at once (`HASH_PARALLEL`), the trusted proxies (`FORWARDED_ALLOW_IPS`:
 addresses or networks, or `*`; `*` by default under Sanguity's templates, where only nginx can reach the app, else
 `127.0.0.1`), the phone receiver's time zone (`TZ`) and unclaimed data's days (`SLOT_GRACE_DAYS`),
@@ -303,7 +296,7 @@ and how long what a restore replaced is kept (`RESTORE_KEEP_DAYS`), with the URL
 on Settings → Install (#1173): the upload and Health Link limits under General → Uploads and Health Links, the trusted
 proxies, URL base and built-in HTTPS under General → Host, the receiver's under General → Phone receiver, the password
 checks at once under Accounts and sign-in → Sign-in rules, the log level under Logs and activity → Logging, what a
-restore replaced under Backups, connected sources' under Connected sources → Sync defaults, and each wait for another
+restore replaced under Backups, and each wait for another
 server with its feature. Each row says **Applies after a restart**. Each is checked against its bounds and saved to
 `server-settings.json` in the data folder (readable only by the app's user); saving asks whether to **Restart now** or
 **Later**, and while changes wait a bar over Install says which, with **Restart now** (the same confirmation as any
@@ -384,7 +377,6 @@ start deletes too).
 | CareSpace / OncoEMR patient portal | Lab results, visits, medications, problems, vitals, documents |
 | C-CDA health summaries (XML), from most portals' "download my record" | Labs, visits, problems, medications, allergies (with their reactions and severity), immunizations, vitals, documents |
 | FHIR R4 (bundles and Blue Button / patient-access NDJSON), from portals, Apple Health's clinical records or insurers | Labs and vitals, visits and stays, upcoming appointments, conditions, allergies, immunizations, procedures, medications and pharmacy fills, reports and imaging studies, documents; claims as CARIN Blue Button ExplanationOfBenefit |
-| Connected sources: a portal's SMART on FHIR API (Epic first) or a health plan's patient-access API | The same FHIR records, pulled on a schedule after you sign in once |
 | SMART Health Links and Cards (pasted under Sources → Paste a Health Link). Experimental: few providers issue them yet, and fetching one contacts its host | The FHIR records the link holds, read as above: a vaccination card's immunizations, for one |
 | Lab results spreadsheets (CSV) and Quest or Labcorp lab report PDFs (PDFs experimental: check each value against the PDF before adding) | Lab results with units, ranges and flags |
 | Insurance claims exports (`uhc`, `bcbs` formats, or an EOB spreadsheet (CSV)) | Claims, billed / paid / your share, denials |
@@ -511,58 +503,6 @@ machine's memory; in the TrueNAS app it's half the app's memory limit (1 GiB of 
 **Memory** under Resources for a larger one. An upload that won't fit is refused, saying how much it needs, before
 anything is decrypted.
 
-### Connected sources
-
-**Experimental, not recommended yet, and off by default** (#1096): registering an app with each vendor and copying its
-IDs back is a lot to ask for now, so uploads and the phone are the ways in. An admin turns connected sources on under
-**Settings → Install → Connected sources (experimental)**; off, none of this
-section is shown (Sources' portals, Find your provider, the rest of that Settings group: Set up a source and the Provider directory), nothing
-syncs and nobody is contacted for it, and connections made before and what they brought are kept, syncing again once
-it's on. An install upgraded with a source set up or a connection keeps it on.
-
-Instead of downloading exports, a profile can be connected to a patient portal's FHIR API (SMART on FHIR, Epic's
-first) under **Sources → Portals and health plans**. Each install registers its own app
-with each vendor ([why](docs/connected-sources-oauth.md)), so an admin sets each source up once, under **Settings → Install →
-Connected sources → Set up a source**:
-
-1. Set the public address (**Settings → Install → General → Host**) to the address you
-   open Sanguity at; the return address is that plus
-   `/connect/return`. The setup screen shows it, and warns when it's plain HTTP or only on your own network, which
-   vendors are unlikely to accept in production.
-2. Register an app on the vendor's developer site with that return address, and paste its client ID (and secret,
-   for a confidential client) into Sanguity. The screen walks you through it step by step for each kind of vendor
-   (Epic, Oracle Health, health plans, other SMART on FHIR servers), with the values to paste and Copy buttons. For
-   Epic, "dynamic registration" makes this install generate its own key for long-lived access.
-3. **Test this connection**, the walk-through's last step, reads the vendor's discovery and lists the hosts Sanguity
-   will contact for it.
-
-While a vendor reviews the app (Epic's production review, a health plan's approval), tick **Waiting for the vendor's
-review**: the client ID can wait, nobody can connect the source yet, and Portals and health plans says it's coming and
-to upload the portal's export meanwhile.
-
-Then owners and editors connect a profile by signing in at the vendor. The first pull is previewed like an upload
-(duplicates, lab names, Save or Cancel); after that Sanguity pulls what's new every `SYNC_HOURS` (12), updating
-records in place by their source key, and each pull is an import you can undo from the history. When the vendor ends
-access, the page asks you to sign in again; "vendor unavailable" is retried with backoff instead. Disconnecting
-revokes the token where the vendor supports it, deletes the stored tokens and key, and keeps or removes the records,
-as you choose. The count of connections per source is shown to admins and never sent anywhere. Other settings, under
-**Settings → Install → Connected sources → Sync defaults** (each applies after a restart): `SYNC_MAX_RESOURCES` (20000 per pull), `SYNC_MAX_ATTACHMENT_MB` (50, the most any attachment can be),
-`CONNECT_TIMEOUT` (30 seconds).
-
-When connecting, you choose what to pull: lab results, vital signs, visits and stays, appointments, problems,
-allergies, medications, pharmacy fills, immunizations, documents (with imaging studies), and claims where the source
-offers them, and how far back. Sanguity asks the vendor only for the scopes that choice needs, and the records come in
-with the same source keys as the portal's export file would give them, so a file and a sync of the same records count
-once. A source set up before appointments, allergies, fills and immunizations were pulled needs their scopes added
-(the setup screen says which it leaves out); its connections ask to sign in again only when someone turns one on. **What it pulls…** on a connection changes the choice for future pulls; a kind turned off keeps
-what it brought unless you remove it, which is an entry in the import history that undoing puts back. Attachments
-(visit notes, scans, reports) follow rules set for the whole server under Settings → Install → Connected sources → Sync defaults (fetched automatically or
-only when asked, which kinds of file, the largest, and a total per connection), which each connection can change;
-the ones left out are listed with **Fetch anyway**. When a connection stops syncing (several failures in a row,
-access ended, or no successful sync for `Warn when a connection hasn't synced` days, 3 by default), the profile's
-main page says so with a link, the profile's activity log notes it once, and admins see it in Settings' Install.
-Nothing is sent unless you set up notifications to your own server ([Notifications](#notifications)).
-
 ### Typing records in
 
 For records on paper, or from a portal that has no export, **Sources → Type records in** takes every kind of
@@ -604,20 +544,6 @@ the setup build keeps them, and they apply again to the same events. They find a
 start time and title. Like the records, they are encrypted at rest. Milestones are on the **Settings** page
 (#39), so `corrections.json` isn't needed any more.
 
-### Finding your provider
-
-**Find your hospital, clinic or insurer**, in the connect step of **Sources → Portals and health plans**, searches a
-directory of FHIR endpoints by name, location, city or state, and says whether it can be connected here: one set up on
-this server connects from there; otherwise an admin is taken to **Settings → Install → Connected sources** with its FHIR base
-filled in (each vendor's setup steps are there, in one place), and everyone else is told what to ask their admin
-for. Epic's and Oracle Health's lists can't be shipped with Sanguity, so each server reads its own copy: an admin
-presses **Add the lists** in **Settings → Install → Connected sources → Provider directory**, which names the two hosts it contacts first,
-and the server downloads them in the background (about 100 MB; the copy it keeps is about 1 MB). The next search uses
-them. **Keep them up to date** reads them again weekly; it's off until an admin turns it on, and a failed update keeps
-the lists the server has. A server that can't reach those hosts can build the same copy on the host with
-`python3 tools/build_directory.py` (see [docs/provider-directory.md](docs/provider-directory.md)). Searching never
-looks anything up.
-
 ### Calendar reminders
 
 **Profile → Sharing → Calendar feed** gives you a private address for your own calendar app (iPhone or Mac Calendar, Google
@@ -646,15 +572,14 @@ Off by default: nothing is sent unless you set up notifications to your own serv
 `https://ntfy.example.com` (https only, unless the server is on your local network), its access token if it needs
 one (saved encrypted and never shown again, or `NOTIFY_TOKEN` in the server's environment; either is sent only to the
 scheme and host it's for, the environment's to the first one it's used with), and **Send a test**. Then each person
-turns them on under **Settings → Notifications**, for each profile they can see: **New results** (a connected
-portal's sync brought new records) and **Dose reminders** (at the times of the medication schedules with Remind me
+turns them on under **Settings → Notifications**, for each profile they can see: **Dose reminders** (at the times of the medication schedules with Remind me
 on, in the time zone they were set in; paused ones don't remind). Each person has a topic of their own on that
 server, made for them, that can't be guessed: subscribe to the address shown there in the ntfy app, and **Make a new
 topic** if it's been seen by someone else. It's made new for you, as your calendar feeds end, when you change your
 password, remove a passkey or sign out all other devices (a lost phone's ntfy app holds the old one): the page says
 so, and you subscribe to the new one. A profile's notifications go only to the topics of the people who turned
-them on and can still see it. A notification says only which profile and what kind, "Sanguity: new results for Ben"
-or "Sanguity: a dose is due for Ben", never a result, a medication or anything else of the records; tapping it opens
+them on and can still see it. A notification says only which profile and what kind, "Sanguity: a dose is due for Ben",
+never a result, a medication or anything else of the records; tapping it opens
 Sanguity, where you sign in to see what it is. Each is sent once, in the background, tried again a few times if the
 server doesn't answer; one that never goes through is in Install activity, without its words.
 
@@ -695,11 +620,7 @@ too. With none set, every name works, as before.
   Outside contact happens only when you ask for it: importing a pasted SMART Health Link (experimental) fetches it from its host
   (and, for a Health Card, the issuer's public keys) after you confirm, HTTPS only, and any other server the link
   names (its files elsewhere, a card's issuer) only once the page has named it and you've confirmed that too (#919);
-  and once you connect a source
-  ([Connected sources](#connected-sources)), the server talks to that vendor only, through an app your install
-  registers with it (see [docs/connected-sources-oauth.md](docs/connected-sources-oauth.md)); and the provider
-  directory's two lists, from open.epic.com and raw.githubusercontent.com, only when an admin presses Add the lists
-  or Update now, or weekly once an admin turns that on ([Finding your provider](#finding-your-provider)); and, once an
+  and, once an
   admin sets up a sign-in provider ([Sign in with OIDC](#sign-in-with-oidc)), that provider, as someone signs in with it
   or an admin tests it; once an admin sets a notification server ([Notifications](#notifications)), that server,
   for the notifications people turn on; and, once an admin turns on downloading text recognition languages,
@@ -1034,10 +955,9 @@ docker compose up -d
 ```
 
 **A restore brings back records only.** Who may get in stays as it is now, taken from the database being replaced:
-accounts and their passwords, passkeys and two-factor sign-in, who may see each profile, share links, calendar feeds,
-phone upload secrets and connected sources' sign-ins, so a link revoked, a member removed, a password changed or a
-source disconnected after the backup was made stays so. A source still connected pulls again what it brought since,
-and one connected since pulls from the start, with its review. Each profile's cycle tracking stays as it is now too,
+accounts and their passwords, passkeys and two-factor sign-in, who may see each profile, share links, calendar feeds
+and phone upload secrets, so a link revoked, a member removed or a password changed after the backup was made stays so.
+Each profile's cycle tracking stays as it is now too,
 on or off: where it's off now, or its cycle records were deleted after the backup was made, the cycle records the
 backup holds aren't brought back (the watch receiver deletes its copy when it starts). So do the server's own
 settings saved in the app: those on **Settings → Install → General**, the sync defaults, any other install-wide setting, the
@@ -1183,7 +1103,7 @@ www/                index.html (markup), css/tokens.css (the font and colour tok
                     login.html, setup.html (first account), guide.html (getting started: a new profile's first records),
                     settings.html (Settings: yours, and the install's for admins; account.html and
                     admin.html open their part of it), sharing.html (the profile's page: about it, its settings, its people and how it's shared),
-                    sources.html (records coming in: uploads, typing in, portals, the phone, the import history;
+                    sources.html (records coming in: uploads, typing in, the phone, the import history;
                     import.html, connect.html and providers.html open its sections); manifest.webmanifest, icons/ and sw.js (install as a
                     phone app; tools/make_icons.py draws the icons), icons/sprite.svg (the interface's icons, from Lucide:
                     tools/build_sprite.py)

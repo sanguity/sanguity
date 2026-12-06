@@ -122,6 +122,7 @@ first:
   encrypted, and what a deletion removes. A change to the schema (`SCHEMA` in `server/db.py`) is a new numbered
   step, and updates this page.
 - **[docs/importers.md](docs/importers.md)**: how to add support for a new export.
+- **[docs/connected-sources.md](docs/connected-sources.md)**: connected sources are hidden and off; this says how to turn them on for development.
 
 ### Writing an importer
 
