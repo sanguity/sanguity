@@ -67,7 +67,7 @@ function adminGate() {
   $("#adminTf").hidden = false; $("#adminTools").hidden = $("#userDanger").hidden = true; $("#users").hidden = false;
   $("#secNotice").hidden = $("#codeNotice").hidden = $("#syncNotice").hidden = $("#backupNotice").hidden = true;
   // (#1153) connected sources' parts only while they're on (a group's csHas): off, their group holds the switch alone
-  const off = sgConnected(ME) ? [] : SG_PAGES.settings.groups.flatMap(g => g.csHas || []);
+  const off = sgConnected(ME) ? [] : SG_PAGES.settings.groups.flatMap(g => g.cs ? g.has : g.csHas || []);   // (#1442) a cs group's all
   for (const id of ["gen-instance", "gen-host", "signin-rules", "signin-provider", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo", "backups", "bk-files",
                     "logging", "installLog", "cs-switch", "admin", "sec-sync", "directory", "install-about"]) if (!off.includes(id)) gateCard($("#" + id));
 }
@@ -465,7 +465,7 @@ async function adminStart(first) {
   if (!ME.user.is_admin) return;
   await first;
   const cs = sgConnected(ME);   // (#1096) connected sources' parts only while they're on (csShown)
-  for (const g of SG_PAGES.settings.groups) if (g.admin) for (const id of g.has) $("#" + id).hidden = !cs && !!g.csHas?.includes(id);
+  for (const g of SG_PAGES.settings.groups) if (g.admin) for (const id of g.has) $("#" + id).hidden = !cs && (!!g.cs || !!g.csHas?.includes(id));   // (#1442) a cs group's all
   $("#csOffWhy").hidden = cs;
   SgOutside.load();     // outside.js
   if (ME.user.admin_needs_two_factor) { adminGate(); SET_NAV.again(); return; }

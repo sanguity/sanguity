@@ -17,7 +17,8 @@
      to the part.
    A group with rest: true (Settings' More: the sections no other group names) isn't searched; one with cs: true is
    connected sources' (#1096), listed and searched only while they're on (sgConnected), as are the parts in a group's
-   csHas (#1153: Install's Connected sources, whose switch is there either way).
+   csHas (#1153); Install's Connected sources is one too (#1442), whose switch then stays for the visit it's turned
+   off in.
 
    The icons (#399): one per place, the same wherever it's shown (the top bar and its menus, a phone's tab bar, the
    sidebars, the palette), and none for two places. A page's and a group's are theirs below; the records tabs' and the
@@ -158,7 +159,7 @@ const SG_PAGES = {
     // (#1153, the owner's decision) Backups: the backups themselves, then where they're kept and the key (General →
     // Backups and logging's before); Logs and activity: how long activity is kept and where the logs are read (the
     // same's), then Install activity; one Connected sources group, its switch first (General → Experimental's), the
-    // rest of it (csHas) only while they're on; About last. Each found by its words as before
+    // rest of it (csHas) only while they're on, the group itself only if they're on at load (cs, #1442); About last. Each found by its words as before
     {id: "backups", title: "Backups", icon: "archive", part: "Install", admin: true, has: ["backups", "bk-files"], place: "admin", words: "backup restore back up now make check show all fewer " +
       "schedule how often daily weekly off keep newest many oldest replaced delete now before-restore what a restore replaced kept days",   // #200 (#595: Restore's; #532: its schedule's; and each field's and segmented control's label finds its place)
      finds: [["Folder and key", "bk-files", "backups and logging folder encryption key file keys where kept mounted"]]},
@@ -166,7 +167,7 @@ const SG_PAGES = {
      words: "install activity log sign-ins failed audit",   // (Install activity's, the group's own title before; its card's now)
      finds: [["Logging", "logging", "backups and logs log output docker security activity kept days how long delete older log level debug trace"]]},
     {id: "connected", title: "Connected sources (experimental)", icon: "app-window", part: "Install", admin: true, has: ["cs-switch", "admin", "sec-sync", "directory"],
-     csHas: ["admin", "sec-sync", "directory"], place: "admin",
+     csHas: ["admin", "sec-sync", "directory"], cs: true, place: "admin",
      finds: [["On or off", "cs-switch", "experimental connected sources portals health plans fhir epic mychart sync find your provider turn on off"],   // (#1096)
        ["Connected-source apps", "admin", "set up a source client portal app test connection change remove delete waiting for review done id secret issuer vendor epic mychart oracle cerner " +
         "new return address redirect uri sandbox use add another notes name people see fhir base how signs scopes ask"],   // (#506: a source's buttons; #510: its form's; #515: delete; #519: its return address)
@@ -175,7 +176,7 @@ const SG_PAGES = {
     {id: "outside", title: "Outside connections", icon: "globe", part: "Install", admin: true, has: ["outside"], place: "admin", words: "network internet block host proxy socks test reachability switch no outside connections log history clear " +
        "save username password reached without kind filter"},   // (#1167: the proxy's fields, and what bypasses it)
     {id: "install-about", title: "About", icon: "info", part: "Install", admin: true, has: ["install-about"], place: "admin",
-     words: "version release releases what's new schema database deployed deployment truenas unraid casaos docker folders runs as user uid gid configuration limits upload size zip journal photo sync attachment timeout health links " +
+     words: "version release releases what's new schema database deployed deployment truenas unraid casaos docker folders runs as user uid gid configuration limits upload size zip journal photo sync timeout health links " +
         "server internal port bind secure session cookie"},   // (#1004; Host's and Security's before, #1119)
     {id: "more", title: "More", icon: "folder", has: [], rest: true},   // a section no group names yet
   ]},

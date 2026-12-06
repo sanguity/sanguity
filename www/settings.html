@@ -291,14 +291,15 @@
     <h2>Install activity</h2>
     <p class="hint">What admins and people did to accounts and to the server. It never shows anyone's records.</p>
     <div class="about-words" hidden>
-      <p>Accounts created, disabled, reset or removed, two-factor sign-in, connected-source apps, lab name matches and the
+      <p>Accounts created, disabled, reset or removed, two-factor sign-in, lab name matches and the
         server's settings. Each profile's own activity is on its Sharing page, under Activity.</p>
     </div>
     <div id="acctLog"></div>
   </section>
 
   <!-- Connected sources (experimental, #1153): the switch first (#1096, gen-security.js; General → Experimental before),
-       and while it's off, only it and why (admin.js csShown); then Set up a source with the sync defaults and the
+       and while it's off, only it and why for the visit it's turned off in (admin.js csShown; the group is gone
+       at the next load, #1442); then Set up a source with the sync defaults and the
        Provider directory -->
   <section class="card conn adm" id="cs-switch" hidden>
     <h2 id="genExpHd" tabindex="-1">On or off</h2>
@@ -306,8 +307,8 @@
     <div id="genExpReauth" class="reauth" hidden></div>
     <div id="genExpBody"></div>
     <span class="msg" id="genExpMsg" role="status"></span>
-    <p class="hint" id="csOffWhy" hidden>While they're off, this is all there is here: setting up a source, the sync
-      defaults and the Provider directory are shown once they're on.</p>
+    <p class="hint" id="csOffWhy" hidden>Off: Set up a source, the sync defaults and the Provider directory are hidden, and this
+      group is gone the next time Settings opens. Turn it back on now if that was a mistake.</p>
   </section>
   <!-- Connected-source apps: each vendor's app for this server, and the defaults of every connection (admin-sources.js) -->
   <section class="card conn adm" id="admin" hidden>
