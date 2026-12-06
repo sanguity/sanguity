@@ -335,7 +335,8 @@ class PublicSamples(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.work, True)
 
     def copy(self, files, **kw):
-        """Anonymise {rel: text} as a folder; ({rel: text} of the copy, its paths included, the report, its text)."""
+        """Anonymise {rel: text} as a folder; ({rel: text} of the copy, with its paths under "(file names)", the
+        report, its text)."""
         src = os.path.join(self.work, "export")
         for rel, body in files.items():
             os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
@@ -343,7 +344,10 @@ class PublicSamples(unittest.TestCase):
                 f.write(body)
         dst = os.path.join(self.work, "copy")
         rep = run(src, dst, **kw)
-        return dict(texts(dst)), rep, rep["_report"].text(dst)
+        got = list(texts(dst))
+        out = dict(got)   # each file's text (yielded after its path)
+        out["(file names)"] = "\n".join(sorted({rel for rel, _ in got}))
+        return out, rep, rep["_report"].text(dst)
 
     def assertNoneLeft(self, out, words=ZQ):
         for rel, text in out.items():
@@ -427,6 +431,24 @@ class PublicSamples(unittest.TestCase):
         self.assertRegex(text, r'sourceName="[A-Z][a-z]+ [A-Z][a-z]+’s Apple Watch"')
         self.assertIn("manufacturer:Apple Inc., model:Watch, hardware:Watch6,1, software:10.1", text)
         self.assertEqual(reg.run(reg.files_in(os.path.join(self.work, "copy")), name="apple-health")["warnings"], [])
+
+    def test_a_known_name_or_number_joined_to_something(self):   # #1240.4
+        """Epic names a download's folder for the first name (IHE_XDM/Zebulon1/), a portal names a file for the whole
+        name (ZebulonQuackenbush_CCD.xml) or the record number (00918273.xml), and a table says "Zebulon's" or ends a
+        sentence with the number: each replaced as the name or number is elsewhere."""
+        doc = ('<?xml version="1.0" encoding="UTF-8"?>\n<ClinicalDocument xmlns="urn:hl7-org:v3">\n'
+               '  <recordTarget><patientRole><id extension="00918273" root="2.16.840.1.113883.19.5.2"/>\n'
+               '    <patient><name><given>Zebulon</given><family>Quackenbush</family></name></patient></patientRole></recordTarget>\n'
+               '  <component><structuredBody><component><section><title>Results</title>\n'
+               '    <text><table><tbody><tr><td>Zebulon\'s results, record 00918273.</td><td>Zebulon’s, 00918273, Quackenbush\'s</td></tr>'
+               '</tbody></table></text>\n'
+               '  </section></component></structuredBody></component>\n</ClinicalDocument>\n')
+        out, rep, said = self.copy({"IHE_XDM/Zebulon1/DOC0001.XML": doc, "ZebulonQuackenbush_CCD.xml": doc,
+                                    "00918273.xml": doc, "zebulon_quackenbush-labs.xml": doc})
+        self.assertEqual(len(out) - 1, 4, "four files")
+        self.assertNoneLeft(out)
+        for rel, text in out.items():
+            self.assertNotIn("918273", text, rel)
 
 
 def b64(s):
