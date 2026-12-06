@@ -11,8 +11,12 @@ class AccountError(ValueError):
         self.status, self.field = status, field
 
 
+TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"   # (#1430) lowercase, no look-alikes (l 1, o 0, i): read aloud once
+
+
 def temp_password():
-    return "-".join(secrets.token_urlsafe(6) for _ in range(3))   # 3 x 8 characters; must be changed at first sign-in
+    """A one-time password, changed at first sign-in: 4 groups of 4 from 31 characters (79 bits), easy to read aloud."""
+    return "-".join("".join(secrets.choice(TEMP_ALPHABET) for _ in range(4)) for _ in range(4))
 
 
 def create(db, username, is_admin=False, password=None):

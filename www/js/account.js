@@ -55,6 +55,12 @@ async function feedsNow() {
   return ME?.calendar_feeds || 0;
 }
 $("#pwForm").addEventListener("focusin", ev => { if (!ev.currentTarget.contains(ev.relatedTarget)) feedsNow(); });
+/* (#1430) whether Current password is asked: not at a one-time password's replacing, until the server asks for it */
+function curAsked(on) {
+  const cur = $("#pwCur");
+  cur.required = on;
+  cur.closest("label").hidden = !on;
+}
 $("#pwForm").onsubmit = async ev => {
   ev.preventDefault();
   if ($("#pwNew").value !== $("#pwNew2").value) return pwSay("The new passwords don't match.", true);
@@ -67,7 +73,10 @@ $("#pwForm").onsubmit = async ev => {
       feedsGone(r.calendar_feeds) + topicGone(r.notify_topic));   // (#597)
     ME.calendar_feeds = 0; pwFeeds();
     loadSessions();
-  } catch (e) { pwSay(e.message, true); }
+  } catch (e) {
+    pwSay(e.message, true);
+    if ($("#pwCur").closest("label").hidden && e.status === 403) { curAsked(true); $("#pwCur").focus(); }   // (#1430) the sign-in isn't fresh now
+  }
 };
 
 /* ---------------------------------------------------------------- the group's state (#1311) */
@@ -447,7 +456,8 @@ function acctLock() {
   pwFeeds();   // (#597)
   if (ME.user.must_change_pw) {   // nothing else is available until the one-time password is replaced
     $("#mustChange").hidden = $("#password").hidden = false; SgNav.lock();
-    $("#pwCur").focus();
+    curAsked(false);   // (#1430) the one just signed in with isn't asked again (the server asks for it if that sign-in isn't fresh)
+    $("#pwNew").focus();
     return true;
   }
   if (ME.user.needs_two_factor) {   // the server requires it: set it up before anything else

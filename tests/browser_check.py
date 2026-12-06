@@ -29588,10 +29588,18 @@ def main():
                 op.fill("#p", PW2)
                 op.click("#b")
                 op.wait_for_url(re.compile(r"/settings\.html(\?[^#]*)?#password$"), timeout=20000)
-                op.wait_for_function("document.activeElement.id === 'pwCur'", timeout=10000)
+                op.wait_for_function("document.activeElement.id === 'pwNew'", timeout=10000)
                 once991 = op.evaluate("""() => [document.getElementById('groupTitle').textContent, document.getElementById('setNav').hidden,
                     [...document.querySelectorAll('main > *, #sections > *')].filter(c => c.id && c.checkVisibility() && c.matches('.card')).map(c => c.id),
                     [...document.querySelectorAll('header [role^=menuitem], #userMenuList [role^=menuitem]')].filter(x => !x.hidden && !x.closest('[hidden]')).map(x => x.id)]""")
+                # (#1430) the one-time password just signed in with isn't asked again: no Current password, focus on the
+                # new one; chosen, the records
+                once991.append(op.evaluate("document.getElementById('pwCur').checkVisibility()"))
+                op.fill("#pwNew", "a fictional chosen passphrase")
+                op.fill("#pwNew2", "a fictional chosen passphrase")
+                op.click("#pwForm [type=submit]")
+                op.wait_for_url(re.compile(r"/(\?[^#]*)?(#.*)?$"), timeout=20000)
+                once991.append(op.evaluate("location.pathname"))
             finally:
                 sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=1", (uid2,))   # (as the checks after expect)
                 for c991 in ctx991:
@@ -29620,8 +29628,9 @@ def main():
                   "delete for owners alone), Dashboard and labs, and Sharing (as the role allows)",
                   menus991 == want991 and all(menus991[r]["you"][2] in ("Dark mode", "Light mode") for r in menus991), menus991)
             check("…and with a one-time password to replace, sign-in lands on Settings → Password, focus in it, that card alone with no "
-                  "sidebar, the menus only the theme and Log out (#991: Account's before)",
-                  once991 == ["Sign-in and security", True, ["mustChange", "password"], ["theme", "logout"]], once991)
+                  "sidebar, the menus only the theme and Log out (#991: Account's before); the one-time password isn't asked again, "
+                  "and once a new one is chosen, the records (#1430)",
+                  once991 == ["Sign-in and security", True, ["mustChange", "password"], ["theme", "logout"], False, "/"], once991)
             said = {}
             for path, ready in (("settings.html?profile=1#watch", "#watch #watchRotate"), ("connect.html", "#noSources:not([hidden])"),
                                 ("providers.html", "#srcNote:not([hidden])")):

@@ -987,7 +987,7 @@ def _password_min(db, s):
 
 
 class PasswordChange(BaseModel):
-    current: str
+    current: str = ""   # (#1430) left out at a first sign-in's own change, while that sign-in is fresh
     new: str
 
 
@@ -996,7 +996,14 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
     keys = sec.password_keys(s["username"], _client_ip(request))   # per account too (#931)
     if (w := sec.throttle.wait(*keys)):
         raise HTTPException(429, f"Too many wrong passwords. Try again in {w} seconds.")
-    if not sec.verify_password(s["pw_hash"], body.current[:config.PASSWORD_MAX]):
+    # (#1430) replacing a one-time password just signed in with: not asked for again while that sign-in is fresh (the
+    # fresh check's minutes); later, or for any other change, the current password is
+    first = must_change(db, s) and not body.current and (s["verified_at"] or 0) > dbm.now() - config.setting("REAUTH_MINUTES") * 60
+    if first:
+        pass
+    elif s["must_change_pw"] and not body.current:
+        raise HTTPException(403, "Type the one-time password you signed in with, as Current password.")
+    elif not sec.verify_password(s["pw_hash"], body.current[:config.PASSWORD_MAX]):
         sec.throttle.fail(*keys)
         _audit("reauth.fail", request, s, action="change password")
         raise HTTPException(403, "Your current password is wrong.")

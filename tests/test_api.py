@@ -220,8 +220,19 @@ class Api(unittest.TestCase):
         self.assertFalse(ben.get("/api/me").json()["user"]["admin_needs_two_factor"])
 
         # ---- two more accounts; a second profile; sharing
+        # (#1430) a one-time password is easy to read aloud: four groups of four, lowercase letters and digits, none of
+        # the look-alikes (l 1 o 0 i); and the first sign-in's own password isn't asked again while that sign-in is fresh
+        self.assertRegex(alex_temp, r"^[a-hjkmnp-z2-9]{4}(-[a-hjkmnp-z2-9]{4}){3}$")
         alex = self.login("alex", alex_temp)
-        alex.post("/api/me/password", json={"current": alex_temp, "new": PW["alex"]}, headers=H)
+        stale = self.login("alex", alex_temp)
+        x = dbm.connect()
+        x.execute("UPDATE sessions SET verified_at=? WHERE id=(SELECT MAX(id) FROM sessions)", (dbm.now() - 3600,))   # stale's: an hour ago
+        x.close()
+        r = stale.post("/api/me/password", json={"new": PW["alex"]}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Type the one-time password you signed in with, as Current password."))
+        r = alex.post("/api/me/password", json={"new": PW["alex"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(alex.post("/api/me/password", json={"new": PW["alex"] + " 2"}, headers=H).status_code, 403)   # chosen: asked again
         sam = self.make_user(ben, "sam")
         self.assertEqual(alex.get("/api/me").json()["profiles"], [])
         self.assertEqual(alex.get("/api/profiles/1/data").status_code, 404)   # not shared: reported as not found
