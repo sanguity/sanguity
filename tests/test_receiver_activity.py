@@ -133,6 +133,23 @@ class RespiratoryRateAndVo2Max(Base):
                      "deleted_records": [{"type": "vo2_max", "uuid": "vo2-2024-03-08 18:20:00"}]})
         self.assertEqual(pts(self.store.summary(), "vo2max"), {"2024-03-09": 42.1})
 
+    def test_readings_whose_sum_is_past_the_largest_number(self):   # final review of batch 2
+        """Two readings each a number a float holds, near the largest, made a day's average (or a weight in pounds)
+        past it: the summary wrote Infinity, which no browser reads, and the Body and activity tab broke. Such a day
+        is left out of that line; the other days and lines are kept."""
+        big = 1.7e308
+        p = ldc_payload()
+        p["respiratory_rate"] += [{"uuid": f"resp-big-{i}", "time": utc("2024-03-10 03:00:00"), "rate": big, "source": W}
+                                  for i in range(2)]
+        p["weight"] = [{"uuid": "w-big", "time": utc("2024-03-10 07:00:00"), "kilograms": big, "source": W},
+                       {"uuid": "w-ok", "time": utc("2024-03-09 07:00:00"), "kilograms": 70.0, "source": W}]
+        self.ingest(p)
+        s = self.store.summary()
+        json.dumps(s, allow_nan=False)   # raises on Infinity or NaN
+        self.assertEqual(pts(s, "resp"), WANT_RESP)
+        self.assertEqual(pts(s, "vo2max"), WANT_VO2)
+        self.assertEqual(pts(s, "weight"), {"2024-03-09": round(70.0 * rx.LB, 2)})
+
     def test_reprocess_from_raw_gives_the_same(self):
         for p in (hae_payload(), ldc_payload()):
             b = json.dumps(p).encode()
