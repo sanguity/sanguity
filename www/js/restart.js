@@ -150,7 +150,7 @@ async function rsSaved(d, names, back = null, or = null, asking = true) {
   if (!waits.length) { toast(`Saved: ${names.length === 1 ? "it's" : "they're"} back as the server runs now.`); return; }
   const what = rsList(waits.map(st => st.label)), says = `Saved. ${what} ${waits.length === 1 ? "applies" : "apply"} after a restart.`;
   if (!asking) { toast(`${says} Restart now is at the top of Install.`); return; }   // (another part's confirmation has focus, #1049)
-  if (await ask({title: `${says} Restart now?`, action: "Restart now", cancel: "Later",
+  if (await ask({title: `${says} Restart now?`, action: "Restart now", cancel: "Later", safe: true,
       message: [RS.restart_says, "Starting again takes a few seconds; anyone using it meanwhile waits. If the saved settings don't come up healthy, it goes back to the ones before and says so."]})) {
     rsRestart(true);   // (not waited for: the save is done)
     return;

@@ -885,16 +885,17 @@ function labelCells(table) {
 })();
 
 /* ---- the app's own dialog (#210)
-   ask({title, message, action, danger, cancel, field}): asks before doing something, in a <dialog> opened with
+   ask({title, message, action, danger, safe, cancel, field}): asks before doing something, in a <dialog> opened with
    showModal(), not the browser's own pop-up (which ignores dark mode, can't mark the risky button, and on some phones
    is titled with the server's address). It shows the title, the message (words, a list of paragraphs, or nodes),
    Cancel and a button named for the action ("Remove passkey", "Turn off"). danger: the action can't be
    undone (it removes, revokes or turns something off): its button is red and focus starts on Cancel, so a stray
-   Enter or Space doesn't do it; otherwise focus starts on the action. field: an input inside the message, focused
+   Enter or Space doesn't do it; otherwise focus starts on the action. safe: the action is not undone by a click but
+   would stop or interrupt something (a restart): focus starts on cancel, the action keeps its colour. field: an input inside the message, focused
    first; Enter in it does the action. Escape or Cancel say no. Resolves true for the action, false otherwise, and
    focus goes back to whatever had it (the button that opened it). Use: if (!await ask({...})) return;
    A plain notice isn't asked: it goes in the page's message line beside what it's about (sayIn, above). */
-function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, field = null, cls = ""} = {}) {   // cls: the dialog's own class too
+function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, cls = ""} = {}) {   // cls: the dialog's own class too
   const opener = document.activeElement, id = "sgAsk" + (ask.n = (ask.n || 0) + 1);
   return new Promise(resolve => {
     const no = el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});
@@ -917,7 +918,7 @@ function ask({title, message = "", action = "OK", cancel = "Cancel", danger = fa
     });
     document.body.append(box);
     openDialog(box);   // centred, modal (below)
-    (field || (danger ? no : yes)).focus();
+    (field || (danger || safe ? no : yes)).focus();
   });
 }
 
