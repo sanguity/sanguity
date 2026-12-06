@@ -34583,7 +34583,16 @@ def main():
                     t.classList.contains('fold'), document.documentElement.scrollWidth - innerWidth])(w.querySelector('table.claims')))(document.querySelector('#costTable .tablewrap'))""")
                 fold465.add(got[2])
                 if got[0] > 1 or got[1] > 1 or got[3] > 0:
-                    fr465.append([w] + got)
+                    # what scrolls the page sideways, named (the table fitting its box, CI's nightly found the page 3 px
+                    # wider at 772 px): each element on Costs whose right edge passes the window, and the fonts then in
+                    # (and outside Costs, past the window, if anything is), and the page's width over the window half a second on
+                    fr465.append([w] + got + frp.evaluate("""(past => [past('#view-costs *'), past('body *:not(#view-costs, #view-costs *)'), document.fonts.status,"""
+                        """[...new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight))]])(q =>
+                        [...document.querySelectorAll(q)].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).map(e => [e.tagName.toLowerCase() + (e.id ? '#' + e.id : '')
+                            + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).join('.') : ''),
+                            +e.getBoundingClientRect().width.toFixed(2), +e.getBoundingClientRect().right.toFixed(2)]).slice(0, 12))"""))
+                    frp.wait_for_timeout(500)   # …and whether it's still wider half a second on (a layout still settling, or not)
+                    fr465[-1].append(frp.evaluate("document.documentElement.scrollWidth - innerWidth"))
             # #467: a claim opened at 1300 and 1400 px, where the drawer docks (in French at 1300 the claims stack as it
             # does), is in sight once it has docked; and closed by Escape or ✕, the row given focus is in sight once the
             # page is laid out wider again (it ended 280 to 822 px above the window)
