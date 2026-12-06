@@ -499,6 +499,46 @@ class Upload(unittest.TestCase):
             self.fail("a signed upload is still refused once the flood has gone")
         self.assertEqual([slot for slot, _, _ in self.queued()], ["", "7"])
 
+    def test_a_trickling_sender_is_cut_off_by_the_overall_deadline(self):
+        """(#1221.2's review) A body sent a byte at a time, never silent long enough for the per-read timeout, is cut
+        off once it falls behind the slowest rate a phone is allowed (after IDLE seconds' grace): answered 408 and
+        closed, its pre-auth read let go. Four such trickles would otherwise keep every signed upload at 503."""
+        from unittest import mock
+        with mock.patch.object(rx, "IDLE", 1), mock.patch.object(rx.H, "timeout", 1):   # (1 second here, for the test's sake)
+            got = [None] * getattr(rx, "PREAUTH_READS", 4)
+            gate = threading.Barrier(len(got))
+
+            def trickle(i):
+                with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10) as c:
+                    gate.wait()
+                    c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Length: 1000000\r\n"
+                               f"X-Signature: sha256={'0' * 64}\r\n\r\n").encode())
+                    c.settimeout(0.3)
+                    for _ in range(30):   # a byte every 0.3 s for up to 9 s: never silent for the 1-second timeout
+                        try:
+                            c.sendall(b"{")
+                        except OSError:
+                            got[i] = "closed"
+                            return
+                        try:
+                            head = c.recv(64)
+                        except (socket.timeout, TimeoutError):
+                            continue
+                        except OSError:
+                            head = b""
+                        got[i] = int(head.split()[1]) if head else "closed"
+                        return
+                    got[i] = "still reading"
+            threads = [threading.Thread(target=trickle, args=(i,)) for i in range(len(got))]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(got, [408] * len(got), "each trickle cut off, answered 408")
+        b, good = self.signed()
+        self.assertEqual(self.post(b, **good), 200, "their reads are free again")
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
+
     def test_a_slow_sender_is_cut_off(self):
         self.assertEqual(getattr(rx.H, "timeout", None), 30, "a connection that sends nothing for 30 seconds is closed")
         from unittest import mock
