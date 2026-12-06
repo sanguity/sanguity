@@ -381,7 +381,9 @@ def expected_labs(series, today):
         mid = sorted(gaps)[len(gaps) // 2]
         if not GAP_MIN <= mid <= GAP_MAX or any(abs(g - mid) > mid * RHYTHM_SPREAD for g in gaps):
             continue
-        nxt = days[-1] + timedelta(days=mid)
+        nxt = capped(lambda: days[-1] + timedelta(days=mid))
+        if nxt > LAST_DAY:   # (draws restored from late 9999) past the calendar's last day: not in it
+            continue
         if nxt < today - timedelta(days=int(mid * OVERDUE_KEEP)):
             continue   # well past due: the rhythm has stopped
         e = by_day.setdefault(nxt, {"day": nxt, "panels": [], "gap": mid, "last": days[-1]})
