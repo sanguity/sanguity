@@ -150,6 +150,21 @@ class RespiratoryRateAndVo2Max(Base):
         self.assertEqual(pts(s, "vo2max"), WANT_VO2)
         self.assertEqual(pts(s, "weight"), {"2024-03-09": round(70.0 * rx.LB, 2)})
 
+    def test_a_sleep_stage_longer_than_the_largest_number(self):   # final review of batch 2, actor check
+        """A sleep stage whose length was a 400-digit whole number (or Infinity) stopped the profile's summary from
+        being made at all, on every upload after; such a stage counts as none, the night's other stages are kept."""
+        p = ldc_payload()
+        p["sleep"] = [{"uuid": "night", "session_end_time": utc("2024-03-10 07:00:00"), "duration_seconds": 28800,
+                       "stages": [{"stage": "deep", "duration_seconds": 10 ** 400},
+                                  {"stage": "rem", "duration_seconds": float("inf")},
+                                  {"stage": "light", "duration_seconds": 3600}]}]
+        self.ingest(p)
+        s = self.store.summary()
+        json.dumps(s, allow_nan=False)
+        self.assertEqual(pts(s, "sleep_h"), {"2024-03-10": 1.0})
+        self.assertEqual(pts(s, "sleep_light_min"), {"2024-03-10": 60.0})
+        self.assertEqual(pts(s, "resp"), WANT_RESP)
+
     def test_reprocess_from_raw_gives_the_same(self):
         for p in (hae_payload(), ldc_payload()):
             b = json.dumps(p).encode()
