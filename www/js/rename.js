@@ -69,15 +69,19 @@ function openRename(anchor, kind, key) {
     same.textContent = other ? `Another lab is shown as “${other}” too.` : "";
   });
   const save = async to => {
+    const free = drawerBusy(msg);
+    if (!free) return;   // (sent already, on its way: a second Enter sends nothing, drawer.js)
     sayIn(msg, "Saving…");
     const at = drawerNow();   // (drawn again once answered only if the drawer still shows it: drawer.js drawerSaved)
+    drawerForget(box);   // sent: no longer a change not saved, so another record opened meanwhile asks nothing (final review M1)
+    const failed = said => { free(); sayIn(msg, said, true); if (me.typed()) drawerChangedNow(box); };   // (not saved: the name typed a change again, asked about)
     try {
       const res = await r.save(key, to);
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the name (${res.status}).`, true); return; }
+      if (!res.ok) { failed(typeof j.detail === "string" ? j.detail : `Couldn't save the name (${res.status}).`); return; }
       r.done(j, key);
       afterRename(kind, key, at, box);
-    } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); }
+    } catch (e) { failed("Couldn't reach the server: " + e.message); }
   };
   const box = el("form", {class: "rename-box", role: "dialog", "aria-label": `Rename ${shown}`, popover: "manual"},
     el("label", {}, el("span", {text: `Show “${original}” as`}), input),
@@ -131,9 +135,12 @@ function afterRename(kind, key, at, box = renameBox?.box) {
   if (box && renameBox?.box === box) closeRename(false);   // (another rename box opened meanwhile keeps its name typed)
   box?.remove();   // (its form, saved, isn't a change in the drawer drawn again below: drawer.js drawerChanged)
   renderAll();
-  if (drawerSaved(box, at) && drawer.classList.contains("open") && state.selEv != null && byId.has(state.selEv)) {
-    const keep = $("#dbody").scrollTop; openEvent(byId.get(state.selEv)); $("#dbody").scrollTop = keep;
-  }
+  const redrawn = drawerSaved(box, at) && drawer.classList.contains("open") && state.selEv != null && byId.has(state.selEv);
+  if (redrawn) { const keep = $("#dbody").scrollTop; openEvent(byId.get(state.selEv)); $("#dbody").scrollTop = keep; }
+  // focus to the ✎ only where it was lost (it was in the box, now gone) or the drawer was drawn again under it, never
+  // out of a field being typed in meanwhile (final review: another record's title, from the same import, mid-word)
+  const a = document.activeElement, lost = !a || a === document.body || !a.isConnected || !!box?.contains(a);
+  if (!redrawn && !lost) return;
   const again = [...document.querySelectorAll(`[data-rename="${kind}"][data-key="${CSS.escape(String(key))}"]`)]
     .find(b => b.getClientRects().length);   // the one on screen (another tab keeps its own, hidden)
   if (again) again.focus({preventScroll: true});
