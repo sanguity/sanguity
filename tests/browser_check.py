@@ -29775,8 +29775,8 @@ def main():
             # iPhone's http rule said; Health Auto Export folded away, for ECG recordings and medication doses only
             page.click("#watch .w-os [data-os=iphone]")
             ios1206 = js("""[(a => a && [a.textContent, a.getAttribute('href'), a.target])(document.querySelector('#watchSteps #watchStore')),
-                document.getElementById('watchSteps').textContent.replace(/\s+/g, ' '),
-                (d => d && [d.open, d.querySelector('summary').textContent, d.textContent.replace(/\s+/g, ' ')])(document.querySelector('#watch details#watchHae')),
+                document.getElementById('watchSteps').textContent.replace(/\\s+/g, ' '),
+                (d => d && [d.open, d.querySelector('summary').textContent, d.textContent.replace(/\\s+/g, ' ')])(document.querySelector('#watch details#watchHae')),
                 document.querySelector('#watch .hint').textContent]""")
             check("…the iPhone's app is Life Dashboard too, from the App Store (its listing's name and price), plain http only at home; "
                   "Health Auto Export folded away for ECG recordings and medication doses",
