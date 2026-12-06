@@ -2,7 +2,7 @@
    here (or as the first account is made, setup.html) and removed whole in one step, Remove demo. A fresh install has
    none: it starts empty. GET, POST and DELETE settings/install/demo (server/demo.py); then the top bar's profile menu
    is drawn again, and with the demo shown when it goes, the next profile is (Settings shows no profile's own, #1166). call(),
-   ME is settings.js's; forgetProfiles is pwa.js's. */
+   ME is settings.js's; fresh() is admin.js's; forgetProfiles is pwa.js's. */
 "use strict";
 async function loadGenDemo() {
   const box = $("#genDemo"), msg = $("#genDemoMsg");
@@ -34,7 +34,7 @@ async function loadGenDemo() {
      btn("demoRemove", "Remove demo", async () => {
        if (!await ask({title: "Remove the demo profile?", danger: true, action: "Remove demo",
          message: `This deletes “${p.name}”: its made-up records, and anything added to it since. No other profile is touched.`})) return;
-       try { await call("settings/install/demo", "DELETE"); }
+       try { await fresh(() => call("settings/install/demo", "DELETE"), $("#genDemoReauth")); }   // (it asks to confirm it's you, #1208)
        catch (e) { sayIn(msg, e.message, true); return; }
        forgetProfiles(id => id === p.id);   // what this browser kept of it (pwa.js)
        await demoMenu();

@@ -1445,7 +1445,9 @@ def demo_add(request: Request, s=Depends(admin), db=Depends(get_db)):
 
 @app.delete("/api/settings/install/demo")
 def demo_remove(request: Request, s=Depends(admin), db=Depends(get_db)):
-    """(#1101) Remove demo: the demo profile and everything in it, in one step, and no other profile."""
+    """(#1101) Remove demo: the demo profile and everything in it, in one step, and no other profile. A whole profile
+    goes, for everyone it's shared with, so after the fresh check (#1208)."""
+    fresh(request, s, "remove the demo profile")
     gone = demo.remove(db)
     if gone is None:
         raise HTTPException(404, "There's no demo profile on this server.")

@@ -176,6 +176,16 @@ class FirstRun(unittest.TestCase):
         with open(mine, "w") as f:
             f.write("x")
         before = c.get(f"/api/profiles/{own}/data").json()
+        # (#1208) it deletes a whole profile, so it needs the fresh check: refused past it, then done after one
+        db = dbm.connect()
+        try:
+            db.execute("UPDATE sessions SET verified_at=0")
+        finally:
+            db.close()
+        r = c.delete("/api/settings/install/demo", headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"), r.text)
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], {"id": shown, "name": "Demo (fictional)"})
+        self.assertEqual(c.post("/api/me/reauth", json={"secret": PW}, headers=H).status_code, 200)
         r = c.delete("/api/settings/install/demo", headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual([p["id"] for p in c.get("/api/me").json()["profiles"]], [own])
