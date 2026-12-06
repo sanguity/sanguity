@@ -337,7 +337,12 @@ let drawerSaid = new Set(), drawerKeys = [];   // drawerKeys: the key facts, [la
 const saidKey = v => String(v).trim().toLowerCase();
 /* days: the timestamps of the days the head names (a fact gives a day without its time) */
 function drawerHead(k, title, line, tone, days = []) {
-  if (!drawerAgain) drawerShown++;   // (drawn anew: drawerSaved)
+  if (!drawerAgain) {
+    drawerShown++;   // (drawn anew: drawerSaved)
+    // the rename box in it goes with what it was opened from, as with closeDrawer (rename.js, #772; final review I1:
+    // after Discard it stayed open over the next record, the name typed and its Save still there)
+    if (typeof renameBox !== "undefined" && drawer.contains(renameBox?.box)) closeRename(false);
+  }
   const key = $("#dkey");
   key.replaceChildren(icon(KIND_ICON[k] || (k ? "file-text" : "history")));   // none: the list of edits
   key.style.setProperty("--tone", tone || CAT_OF[k]?.color || OTHER);
