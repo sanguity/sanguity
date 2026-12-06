@@ -1090,21 +1090,27 @@ def general_about_check(browser, base, cookies, check):
           [...document.querySelectorAll('#genAbout li code')].map(c => c.textContent), document.getElementById('genAbout').innerText]""")
         check("About (#1004): the version (a link to the releases page, opened apart), the database, how it's deployed, its "
               "settings and who it runs as; then the folders, each with what mounts it; nothing in it contacts any host but the app",
-              got[0][:5] == ["Version", "Database", "Deployed as", "Settings", "Runs as"]
-              and got[0][5:11] == ["Data", "Backups", "Encryption key", "Record exports", "Phone and watch data", "Configuration"]
+              got[0][:6] == ["Version", "Database", "Deployed as", "Settings", "Set by the container", "Runs as"]
+              and got[0][6:12] == ["Data", "Backups", "Encryption key", "Record exports", "Phone and watch data", "Configuration"]
               and got[1] == ["https://github.com/sanguity/sanguity/releases", "_blank", "noopener noreferrer"]
               and "Schema version " in got[3] and hosts == {urllib.parse.urlsplit(base).netloc}, [got, hosts])
+        rows = pg.evaluate("""[...document.querySelectorAll('#genAbout dt')].map(d => [d.textContent, d.nextElementSibling && d.nextElementSibling.textContent])""")
+        row = dict(rows[:12])
+        want = pg.evaluate("fetch('api/settings/install/about').then(r => r.json()).then(a => a.settings_at)")
+        check("…Settings names Settings → Install as where settings are changed, and 'Set by the container' holds this kind's place (#1367)",
+              row.get("Settings", "").startswith("Changed here, on Settings → Install") and ".env" not in row.get("Settings", "")
+              and row.get("Set by the container", "").startswith(want), rows)
         check("…and the limits read-only, uploads, connected sources and Health Links, each with its variable",
               got[2] == ["UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO", "JOURNAL_PHOTO_MAX_MB",
                          "SYNC_HOURS", "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT"]
               and not pg.evaluate("!!document.querySelector('#genAbout input, #genAbout select')"), got[2])
         check("…and what only the server's own setup sets, Host's and Security's before, each with what sets it (#1119)",
-              got[0][11:] == ["Internal port and bind address", "Secure session cookie"]   # (the trusted proxies and password checks: Host's and Sign-in rules' rows, #1121, #1173)
+              got[0][12:] == ["Internal port and bind address", "Secure session cookie"]   # (the trusted proxies and password checks: Host's and Sign-in rules' rows, #1121, #1173)
               # (#1158: the Secure cookie a page setting, Sign-in rules' row, named there with its variable)
               and all(w in got[3] for w in ("Set by: PORT and HOST", "Set by: Accounts and sign-in, Sign-in rules (COOKIE_SECURE)"))
               and "Uploads: changed under General → Uploads and Health Links, after a restart" in got[3]   # (#1173: each group's place)
               and pg.evaluate("[...document.querySelectorAll('#genSecBody .set-row-name')].some(n => n.textContent === 'Secure sign-in cookie')")
-              and pg.evaluate("!!document.querySelector('#genAbout a[href=\"#rs-upload-max-file-mb\"]')"), [got[0][11:], got[3]])
+              and pg.evaluate("!!document.querySelector('#genAbout a[href=\"#rs-upload-max-file-mb\"]')"), [got[0][12:], got[3]])
     except Exception as e:
         check("About (#1004) ran", False, stopped(e))
     finally:

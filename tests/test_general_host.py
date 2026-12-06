@@ -190,5 +190,20 @@ class Host(unittest.TestCase):
             self.assertEqual(rows(), ("America/Chicago", 14))
 
 
+class AboutSettingsWhere(unittest.TestCase):
+    def test_g_about_names_install_as_where_settings_change(self):
+        """#1367: About says settings are changed on Settings → Install, whatever the deployment; the container's own
+        place is kept apart (settings_at), and the "other" kind no longer claims the environment holds settings."""
+        from server import general
+        for kind in general.KINDS:
+            with mock.patch.dict(os.environ, {"SANGUITY_DEPLOYMENT": kind}):
+                a = general.about()
+            self.assertEqual(a["settings_where"], general.SETTINGS_WHERE, kind)
+            self.assertIn("Settings → Install", a["settings_where"])
+            self.assertNotIn(".env", a["settings_where"])
+            self.assertEqual(a["settings_at"], general.KINDS[kind]["settings"], kind)
+        self.assertFalse(general.KINDS["other"]["settings"].startswith("the server's environment:"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
