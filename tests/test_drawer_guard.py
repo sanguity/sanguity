@@ -23,6 +23,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS = os.path.join(ROOT, "www", "js")
+# drawerForget's argument when it's the drawer itself or the page (every form in it), as written in the source
+WHOLE_DRAWER = re.compile(r"""\s*(drawer|document|document\.body|\$\(\s*(["'`])#drawer\2\s*\)|document\.getElementById\(\s*(["'`])drawer\3\s*\))\s*""")
 FUNC = re.compile(r"^(?:async )?function (\w+)\(")
 OPEN_BODY = re.compile(r"\)\s*\{")   # a function's parameters' end and its body's brace
 WRITES = r"(replaceChildren|innerHTML|outerHTML|textContent|innerText|append|prepend|appendChild|insertBefore|insertAdjacent\w*|replaceWith)\b"
@@ -262,20 +264,30 @@ def check(files):
                 for k in range(at, len(s.lines)):
                     if re.search(rf"\b{v}\s*\??\.\s*" + WRITES, code(s.lines[k])):
                         problems.append(f"{s.name}:{k + 1} writes the drawer's body by hand (as {v}, line {at + 1}): draw it through drawerHead (asked first)")
-        for k, ln in enumerate(s.lines):
-            c = code(ln)
-            if s.name != "drawer.js" and re.search(r"closeDrawer\(\{\s*force:\s*true\s*\}\)", c) and "//" not in ln:
-                problems.append(f"{s.name}:{k + 1} closeDrawer({{force: true}}) with no // reason on its line")
-            if re.search(r"\bdrawerForget\(\s*\)", c):
+        # each call read whole, over as many lines as it takes (Gemini review 12a: closeDrawer({\n force: true\n}) got by);
+        # its reason on one of its lines
+        def why(a, z):
+            return any("//" in s.lines[j] for j in range(s.line_of(a), s.line_of(max(a, z - 1)) + 1))
+        if s.name != "drawer.js":
+            for a, z in calls(s.text, "closeDrawer"):
+                if re.fullmatch(r"closeDrawer\(\s*\{\s*force\s*:\s*true\s*\}\s*\)", s.text[a:z]) and not why(a, z):
+                    problems.append(f"{s.name}:{s.line_of(a) + 1} closeDrawer({{force: true}}) with no // reason on its line")
+        for a, z in calls(s.text, "drawerForget"):
+            arg, k = s.text[a:z][len("drawerForget("):-1].strip(), s.line_of(a)
+            if not arg:
                 problems.append(f"{s.name}:{k + 1} drawerForget() forgets every form in the drawer: name the form saved or cancelled")
-            if s.name != "drawer.js" and re.search(r"\bdrawerForget\(", c) and "//" not in ln:
+            elif WHOLE_DRAWER.fullmatch(s.src[a + len("drawerForget("):z - 1]):
+                # (Gemini review 12a) the drawer itself, or the page: every form in it forgotten, as drawerForget() would
+                problems.append(f"{s.name}:{k + 1} drawerForget({arg}) forgets every form in the drawer: name the form saved or cancelled")
+            elif s.name != "drawer.js" and not why(a, z):
                 problems.append(f"{s.name}:{k + 1} drawerForget(…) with no // reason on its line (saved? Cancel pressed?)")
 
         # closeDrawer() and another tab in one block, outside the guard
         guards = calls(s.text, "drawerGuard")
         for m in re.finditer(r"\bcloseDrawer\(\s*\)", s.text):
             p, k = m.start(), s.line_of(m.start())
-            if k in held or any(a <= p < z for a, z in guards):
+            # (Gemini review 12a) a held function's own lines only: an arrow in it runs later, past its question
+            if (k in held and not any(a <= p < z for a, z in spans)) or any(a <= p < z for a, z in guards):
                 continue
             # where it is: its block, or the arrow it's the body of, the innermost; at the top level, its line
             around = [x for x in [block_of(s.text, p)] + [(a, z) for a, z in spans if a <= p < z] if x]
