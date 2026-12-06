@@ -106,9 +106,9 @@ function renderTimeline(live) {   // live: a frame of a gesture, at the width it
     const gs = tlGroups(evs.get(c) || [], x);
     gs.forEach((gr, n) => {
       const its = gr.items, e = its[0], one = its.length === 1, px = gr.x;
-      for (const s of its) if (s.end && s.te - s.ts > DAY && x(s.te) - x(s.ts) > 4)   // (an event begun before the dates, from their left edge: #690)
+      for (const s of its) if (s.end && s.te - s.ts > DAY && Math.min(R, x(s.te)) - Math.max(L, x(s.ts)) > 4)   // (an event begun before the dates, from their left edge: #690)
         g.push(el("svg:line", {x1: Math.max(L, x(s.ts)), x2: Math.min(R, x(s.te)), y1: y, y2: y, stroke: c.color, "stroke-width": 2, "stroke-opacity": .45, "stroke-linecap": "round", "pointer-events": "none"}));
-      if (gr.x < L - 9 || gr.x > R + 9) return;
+      if (gr.x < L || gr.x > R + 9) return;   // (a start before the dates: no dot in the lane's name)
       const sel = its.some(s => s.id === state.selEv);
       if (one && e.k === "journal") return g.push(journalMark(e, px, y, sel));   // shape by kind, size by severity (journal.js)
       const r = c.k === "lab" ? Math.min(9, 3.5 + Math.sqrt(its.reduce((a, s) => a + (s.n || 1), 0)) * .9) : one ? (e.k === "auto_msg" || e.k === "appt_msg" ? 3.5 : 5) : Math.min(7, 4.5 + its.length / 4);
