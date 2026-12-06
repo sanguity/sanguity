@@ -1842,6 +1842,27 @@ class Api(unittest.TestCase):
         self.assertLessEqual(len(t._fails), 100)
         self.assertGreater(t.wait(*sec.login_keys("ben", "10.9.9.9")), 0)   # still held back
 
+    def test_throttle_flood_keeps_the_hourly_stop(self):
+        # a guesser with many addresses stays just under the account's free tries each minute, then floods made-up
+        # usernames so the store overflows: the account's count (its hourly stop with it) must not be dropped
+        t = sec.Throttle()
+        t.MAX_KEYS = 300
+        clock, n, checked = [1_000_000.0], [0], 0
+
+        def guess(user):
+            n[0] += 1
+            w = t.take(*sec.login_keys(user, f"10.{n[0] // 65536}.{n[0] // 256 % 256}.{n[0] % 256}"))
+            clock[0] += 0.05
+            return w == 0
+        with mock.patch.object(sec.time, "time", lambda: clock[0]):
+            for minute in range(60):
+                checked += sum(guess("victim") for _ in range(29))
+                for i in range(400):
+                    guess(f"fake{minute}-{i}")
+                clock[0] = 1_000_000.0 + (minute + 1) * 60
+        self.assertLessEqual(len(t._fails), 300)
+        self.assertLessEqual(checked, sec.Throttle.HOURLY["user"])
+
     def test_rehash_keeps_the_password_that_was_checked(self):
         from server import accounts
         long_pw = ("correct horse battery staple " * 10)[:256]
