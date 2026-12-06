@@ -22143,6 +22143,18 @@ def main():
                     break
             check("a dialog's review at 844 x 390, tabbed back from Add: the lab-name table's header covers no focused box (#497)",
                   over497[:2] == ["static", False], over497)
+            # (#1404's walk) at 800 px with text at 200%, where its rows stack (35rem), the Series box has a line of its own,
+            # as wide as its row, not squeezed beside "Results N"
+            page.set_viewport_size({"width": 800, "height": 900})
+            js(ADOPT_CSS_JS, big_text_css(2))
+            settle(400)
+            series1404 = js(f"""(tr => {{ const td = tr.querySelector('td:last-child'), w = e => Math.round(e.getBoundingClientRect().width);
+                return [getComputedStyle(tr).display, w(td), w(tr), Math.round(td.getBoundingClientRect().left - tr.getBoundingClientRect().left)]; }})({dcard497}.querySelector('.imp-labs tbody tr'))""")
+            js(ADOPT_CSS_JS, "")
+            page.set_viewport_size({"width": 844, "height": 390})
+            settle(300)
+            check("…and at 800 px with text at 200%, its rows stacked, a lab name's Series box takes a line of its own, as wide as the row (#1404)",
+                  series1404[0] == "flex" and series1404[1] >= series1404[2] - 2 and series1404[3] <= 1, series1404)
             js(f"{dcard497}.querySelector('.imp-actions .primary').click()")
             page.wait_for_function(f"/^Imported/.test({dcard497}.textContent)", timeout=30000)
             js(f"{dcard497}.querySelector('a[href$=\"#timeline\"]').click()")
