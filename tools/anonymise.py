@@ -1897,8 +1897,9 @@ XML_KEEP_ATTRS = {"code", "codeSystem", "codeSystemName", "codeSystemVersion", "
                   "unit", "type", "use", "nullFlavor", "negationInd", "inversionInd", "operator",
                   "institutionSpecified", "representation", "mediaType", "ID", "IDREF", "lang", "contextConductionInd",
                   "determinerCode", "key", "workoutActivityType", "durationUnit", "totalDistanceUnit",
-                  "totalEnergyBurnedUnit", "sourceVersion", "locale", "assigningAuthorityName", "displayable",
+                  "totalEnergyBurnedUnit", "sourceVersion", "locale", "displayable",
                   "contextControlCode", "styleCode", "href", "schemaLocation", "noNamespaceSchemaLocation"}
+MATERIAL = {"MMAT", "MAT", "CHEM", "FOOD"}   # a playingEntity that is a substance (an allergy's): its name is kept
 APPLE_DATES = {"startDate", "endDate", "creationDate", "dateComponents", "date"}
 APPLE_RECORD = {"Record", "Workout", "Correlation", "ActivitySummary", "WorkoutEvent", "WorkoutStatistics", "MetadataEntry",
                 "InstantaneousBeatsPerMinute", "HeartRateVariabilityMetadataList", "WorkoutRoute", "FileReference",
@@ -2020,6 +2021,13 @@ class XmlFile:
         pairs = list(zip(attrs[::2], attrs[1::2]))
         ad = {_local(k): v for k, v in pairs}
         entry = {"q": name, "l": local, "a": ad, "id": "ID" in ad or bool(self.stack and self.stack[-1]["id"])}
+        if local == "tr":   # (#1240.2) a narrative table's cells, by column, to read each under its heading
+            entry["col"] = 0
+        elif local in ("td", "th"):
+            tr = next((x for x in reversed(self.stack) if x["l"] == "tr"), None)
+            if tr is not None:
+                entry["col"] = tr["col"]
+                tr["col"] += 1
         self.stack.append(entry)
         new = [(k, self.attr(entry, _local(k), k, v)) for k, v in pairs]
         if self.out:
@@ -2046,8 +2054,13 @@ class XmlFile:
         parent = self._parent(1)
         if parent in PERSON_PARENTS:
             return "person"
-        if parent == "playingEntity":
-            return "org" if self.stack[-2]["a"].get("classCode") == "PLC" else None
+        if parent == "playingEntity":   # (#1240.2) a place's, an organisation's, a substance's, or else a person's
+            cls = self.stack[-2]["a"].get("classCode")   # (a policy holder, a healthcare agent)
+            if cls in ("PLC", "ORG"):
+                return "org"
+            if cls in MATERIAL or (len(self.stack) > 2 and self.stack[-3]["a"].get("classCode") == "MANU"):
+                return None
+            return "person"
         if parent in ORG_PARENTS or parent.endswith("Organization"):
             return "org"
         if parent == "place":
@@ -2060,6 +2073,8 @@ class XmlFile:
             return v
         if l == "telecom" and kl == "value":
             return an.contact(v)
+        if kl == "assigningAuthorityName":   # (#1240.2) the health system, or the insurer, that gave the number
+            return an.org(v)
         if l in ("id", "setId"):
             if kl == "extension":
                 org = self._has(*ORG_PARENTS) or self._parent(1).endswith("Organization")
@@ -2111,6 +2126,11 @@ class XmlFile:
             return run
         l = e["l"]
         lead, core, trail = re.match(r"^(\s*)(.*?)(\s*)$", run, re.S).groups()
+        cell, table = self._cell()
+        if cell is not None and cell["l"] == "th" and "col" in cell:
+            heads = table.setdefault("heads", {})
+            heads[cell["col"]] = heads.get(cell["col"], "") + " " + core
+        head = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None and cell["l"] == "td" else None
         if l in ("given", "family", "prefix", "suffix") and self._parent(1) == "name":
             new = core if l in ("prefix", "suffix") else an.person(core, role=l)
         elif l == "name":
@@ -2120,6 +2140,8 @@ class XmlFile:
             new = {"streetAddressLine": an.street, "city": an.city, "county": an.city, "postalCode": an.postal,
                    "state": lambda s: s, "country": lambda s: s, "addr": an.address_text,
                    "houseNumber": an.ident}.get(l, an.street)(core)
+        elif head and CSV_ID.search(head) and not re.search(r"(?i)code|phone|type|status", head) and re.search(r"\d", core):
+            new = an.ident(core)   # (#1240.2) a cell under "Member ID", "Policy number": an identifier, however short
         elif l == "text" and e["a"].get("representation") == "B64":
             new = an._data(core, media_kind(e["a"].get("mediaType")), (self.where(),))
         elif self._has("text") and self._has("section", "nonXMLBody", "act", "observation", "substanceAdministration",
@@ -2139,6 +2161,15 @@ class XmlFile:
 
     def where(self):
         return "/".join(e["l"] for e in self.stack[-4:])
+
+    def _cell(self):
+        """(the td or th the text is in, its table), or (None, None)."""
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i]["l"] in ("td", "th"):
+                return self.stack[i], next((x for x in reversed(self.stack[:i]) if x["l"] == "table"), None)
+            if self.stack[i]["l"] in ("table", "section"):
+                break
+        return None, None
 
 
 # ------------------------------------------------------------------ CSV and text

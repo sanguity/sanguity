@@ -109,7 +109,7 @@ it can't read, holds nothing of yours: the report lists those, and what it left 
   free text; the report names those notes.
 - **Numbers without a label.** Numbers of seven digits or more, and anything shaped like an SSN, a phone number or
   a code of letters and four or more digits, are replaced; so is a number after "MRN", "ID", "Member", "Account" and
-  the like. A bare four- to six-digit number in a sentence is kept, unless the same number appears as an
+  the like, or in a C-CDA table's column headed so. A bare four- to six-digit number in a sentence is kept, unless the same number appears as an
   identifier somewhere else in the export.
 - **IPv6 addresses** in free text are kept (one in a field named `ip` or the like is replaced).
 - **Dates it can't read**: "the 3rd", "last Tuesday", "two weeks ago", a year on its own ("since 2010" in a
