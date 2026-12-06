@@ -196,6 +196,8 @@ HL7_TS = re.compile(r"^(?P<y>(?:19|20|21)\d\d)(?:(?P<m>0[1-9]|1[0-2])(?P<d>0[1-9
 UNIT_NUMBER = re.compile(r"^\d+(?:\.\d+)?[A-Za-z%/]{1,6}$")
 NUMBER = re.compile(r"^(\s*[<>]=?\s*)?(-?)(\d+)(?:([.,])(\d+))?(\s*)$")
 WORD = re.compile(r"[A-Za-z][A-Za-z'’]*")
+POSSESSIVE = re.compile(r"(.+?)(['’][sS])")
+NAME_PART = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")   # "RobinEllis1" -> Robin, Ellis; "DOC" whole
 LETTERS = re.compile(r"[^\W\d_]{2,}")   # a word of two letters or more, in any script
 MARKUP = re.compile(r"<[A-Za-z/!?]")                      # a tag, a comment or a declaration: HTML or XML
 COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
@@ -1500,6 +1502,14 @@ class Anonymiser:
             return _case_like(t, self._fake_word(w, self.person_tokens[w]))
         if w in self.place_tokens or (w in self.org_tokens and not self.keep_orgs):
             return _case_like(t, self._fake_word(w, "place"))
+        # (#1240.4) a known name before 's ("Robin's"), or joined to something: a folder named for the first name
+        # ("Robin1", Epic's IHE_XDM/), a file for the whole name ("RobinEllis_CCD"). Each part of it that is a person's
+        # name (split where the letters change case or meet a digit, three letters or more) is replaced.
+        if (m := POSSESSIVE.fullmatch(t)) and (k := self._known(m.group(1))) != m.group(1):
+            return k + m.group(2)
+        if len(t) > 3:
+            return NAME_PART.sub(lambda p: _case_like(p.group(), self._fake_word(_norm(p.group()), self.person_tokens[_norm(p.group())]))
+                                 if len(p.group()) >= 3 and _norm(p.group()) in self.person_tokens else p.group(), t)
         return t
 
     def note(self, s, where=None):

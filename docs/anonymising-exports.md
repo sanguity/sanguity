@@ -82,7 +82,8 @@ same general rules, and says so in the report.
 A name is replaced where the format says it is one (a patient's or a provider's name field, a C-CDA `<name>`, a
 FHIR HumanName or Reference), after a title ("Dr.", "Mrs.", "Dear"), before a credential ("MD", "RN"), after a
 label ("Patient:", "Name:", "Ordered by:"), and before words such as Clinic, Hospital or Oncology. Once found, the
-same word is replaced everywhere in the export, including file names and free text.
+same word is replaced everywhere in the export, including file names and free text, before 's and inside a longer
+name (a folder `Robin1`, a file `RobinEllis_CCD.xml`).
 
 **NPIs.** A clinician's NPI identifies a person, so it is always replaced. An organisation's NPI is public, but
 like the organisation's name it says where you get care, so it is replaced too, unless you pass
