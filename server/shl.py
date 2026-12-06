@@ -261,10 +261,19 @@ def decrypt(jwe, key, limit=None):
 
 # ---------------------------------------------------------------- outbound requests
 
+_CARRIES_IPV4 = [ipaddress.ip_network(n) for n in ("64:ff9b::/96", "::ffff:0:0:0/96", "::/96")]
+
+
 def _allowed(ip):
+    """A public address. An IPv6 one that carries an IPv4 address (mapped ::ffff:0:0/96, NAT64 64:ff9b::/96,
+    IPv4-translated ::ffff:0:0:0/96, IPv4-compatible ::/96: #1209.1) reaches that address, so it is judged by it
+    (6to4 and Teredo are never global to begin with)."""
     a = ipaddress.ip_address(ip)
-    if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped:
-        a = a.ipv4_mapped
+    if isinstance(a, ipaddress.IPv6Address):
+        if a.ipv4_mapped:
+            a = a.ipv4_mapped
+        elif any(a in n for n in _CARRIES_IPV4):
+            a = ipaddress.IPv4Address(int(a) & 0xFFFFFFFF)
     return a.is_global and not a.is_multicast
 
 
