@@ -583,7 +583,7 @@ def _vitals(doc, out):
 
 
 def _meds(doc, out):
-    skipped = 0
+    skipped = []   # (#1432) named in the note, so the review says which
     for sec in doc.sections("meds"):
         for sa in sec.iter(H + "substanceAdministration"):
             if sa.get("negationInd") == "true":
@@ -595,7 +595,7 @@ def _meds(doc, out):
                 continue
             t, end = _when(sa, "low"), _when(sa, "high")
             if not t:
-                skipped += 1
+                skipped.append(name)
                 continue
             instr = doc.ref(_f(sa, "h:text"))
             if not instr:
@@ -621,8 +621,10 @@ def _meds(doc, out):
                 det["rxnorm"] = code.get("code")
             out.add(t, "med", name, " · ".join(x for x in [instr, status] if x), det,
                     key=_idkey(sa) or _hkey(t, "med", det.get("rxnorm") or name, instr))
-    if skipped:
-        out.warnings.append(f"{doc.rel}: skipped {skipped} medication{'s' if skipped != 1 else ''} with no start date.")
+    if skipped:   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
+        one = len(skipped) == 1
+        out.warnings.append(f"{doc.rel}: left out {', '.join(dict.fromkeys(skipped))}: {'it has' if one else 'they have'} no start date. "
+                            f"Add {'it' if one else 'them'} under Medications, with the date {'it was' if one else 'each was'} started, to keep {'it' if one else 'them'}.")
 
 
 def _problem_rows(doc, kind):

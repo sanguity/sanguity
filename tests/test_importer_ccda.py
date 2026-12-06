@@ -149,7 +149,8 @@ class Parse(unittest.TestCase):
         self.assertEqual((amox["status"], amox["end"]), ("Completed", "2026-04-20T12:00:00"))
         ond = self.d["details"][meds["Ondansetron 4 mg/2 mL injection"]["id"]]
         self.assertEqual(ond["instructions"], "4 mg IV once for nausea")   # from the instructions act
-        self.assertTrue(any("1 medication with no start date" in w for w in self.r["warnings"]))
+        # (#1432) the medication left out is named, with what to do: it was "skipped 1 medication with no start date"
+        self.assertIn("maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it.", self.r["warnings"])
 
     def test_problems(self):
         probs = {p["name"]: p for p in self.d["problems"]}
@@ -477,7 +478,7 @@ class Refuse(unittest.TestCase):
             self.assertEqual(ccda.header_org(raw), want, name)
         r = bounded.run(ccda.parse, up, seconds=120, memory_mb=300)
         self.assertTrue(r.ok, r)
-        self.assertEqual(r.value["warnings"], [f"d{i}.xml: skipped 1 medication with no start date." for i in range(4)])
+        self.assertEqual(r.value["warnings"], [f"d{i}.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it." for i in range(4)])
         self.assertEqual(len(r.value["data"]["events"]), len(ccda.parse(files("maple-grove-ccd.xml"))["data"]["events"]))   # the same four times
 
 

@@ -38088,6 +38088,12 @@ def main():
             check("…a review left open is there again after a reload, said to wait there and under Sources → Waiting for you (#1103)",
                   again1103[0] == 1 and again1103[1] is False and "waiting for your review" in again1103[2]
                   and again1103[3] == "sources.html?profile=1&guide=records#waiting", again1103)
+            # (#1432, the first-run app test) a medication left out (no start date) is named in the review, its note open
+            # beside the counts, not in a collapsed "1 note from the import"
+            left1432 = fp.evaluate(f"(d => d && [d.open, d.textContent])({last}.querySelector('details'))")
+            check("…its review names the medication left out, with what to do, its note open (#1432)",
+                  bool(left1432) and left1432[0] is True and "left out Acetaminophen 500 MG Oral Tablet" in left1432[1]
+                  and "Add it under Medications" in left1432[1], left1432)
             fp.evaluate(f"{last}.querySelector('.imp-actions .primary').click()")
             f_until(f"/^(Imported|Not imported)/.test({last}.textContent)", 30000)
             check("…where a fictional C-CDA is uploaded, previewed and saved", fp.evaluate(f"{last}.textContent").startswith("Imported."), fp.evaluate(f"{last}.textContent")[:200])

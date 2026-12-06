@@ -144,7 +144,8 @@
   const forTests = (n, series) => series && series < n ? " for " + plural(series, ["test", "tests"]) : "";
   const countItems = c => counted(c).map(x => node("li", {text: plural(x.n, x.words) + (x.k === "results" ? forTests(x.n, c.series) : "")}));
   const rangeText = r => r ? (r.from === r.to ? ` from ${day(r.from)}` : ` from ${day(r.from)} to ${day(r.to)}`) : "";
-  const notes = j => (j.warnings || []).length ? node("details", {}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
+  // (#1432) open when one says records were left out (an importer's "left out …"), so it's seen beside the counts
+  const notes = j => (j.warnings || []).length ? node("details", {open: j.warnings.some(w => /\bleft out\b/.test(w)) || null}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
                                                  node("ul", {}, j.warnings.map(w => node("li", {text: w})))) : null;
 
   /* ---- the review (#282): what an import ready to review would add, and the choices to make before it's saved.
