@@ -188,7 +188,8 @@ TEXT_RULES = [
     ("ORG", rf"(?<![A-Za-z])(?P<org_n>(?:{NAMEWORD}\s+){{1,3}})(?P<org_k>{ORG_KINDS})"),
     ("IDT", r"(?<![A-Za-z0-9_-])(?=[A-Za-z0-9-]*\d)(?=[A-Za-z0-9-]*[A-Za-z])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*(?![A-Za-z0-9_-])"),
     ("DIG", r"(?<!\d)(?<!\d[.,])\d{7,}(?!\d|[.,]\d)"),   # a full stop or comma after it ends a sentence
-    ("KNM", r"(?<![A-Za-z])[A-Za-z][A-Za-z'’]*(?![A-Za-z])"),   # a word: replaced if it's a known name (pass 2)
+    ("KNM", r"(?<![^\W\d_])[^\W\d_][^\W\d_'’]*(?![^\W\d_])"),   # a word, in any script ("José"): replaced if
+                                                                  # it's a known name (pass 2)
 ]
 DATE_RE = re.compile("|".join(f"(?P<{n}>{p})" for n, p in DATES))
 DATEISH = re.compile(rf"(?i)^\s*(?:\d|[-/.,:+T ]|Z|AM|PM|UTC|GMT|{MON}(?![a-z])|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?![a-z])|st|nd|rd|th)+\s*$")
@@ -197,7 +198,28 @@ UNIT_NUMBER = re.compile(r"^\d+(?:\.\d+)?[A-Za-z%/]{1,6}$")
 NUMBER = re.compile(r"^(\s*[<>]=?\s*)?(-?)(\d+)(?:([.,])(\d+))?(\s*)$")
 WORD = re.compile(r"[A-Za-z][A-Za-z'’]*")
 POSSESSIVE = re.compile(r"(.+?)(['’][sS])")
-NAME_PART = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")   # "RobinEllis1" -> Robin, Ellis; "DOC" whole
+
+
+def name_parts(t):
+    """[(start, end)] of a token's runs of letters, split where the case changes from lower to upper ("JoséRamírez1"
+    -> José, Ramírez) and before the last capital of a run of them ("DOCRobin" -> DOC, Robin); any script."""
+    out, start = [], None
+    for i, c in enumerate(t):
+        if not c.isalpha():
+            if start is not None:
+                out.append((start, i))
+                start = None
+            continue
+        if start is None:
+            start = i
+        elif c.isupper() and (t[i - 1].islower() or (t[i - 1].isupper() and i + 1 < len(t) and t[i + 1].islower())):
+            out.append((start, i))
+            start = i
+    if start is not None:
+        out.append((start, len(t)))
+    return out
+
+
 LETTERS = re.compile(r"[^\W\d_]{2,}")   # a word of two letters or more, in any script
 MARKUP = re.compile(r"<[A-Za-z/!?]")                      # a tag, a comment or a declaration: HTML or XML
 COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
@@ -714,7 +736,7 @@ class Anonymiser:
     def _name_words(self, s, role=None, field=False):
         """[(start, end, word, role)] for the words of a person's name that are to be replaced. In a field known to
         hold a name (field) lowercase words are names too."""
-        words = list(re.finditer(r"[A-Za-z][A-Za-z'’]*", s))
+        words = list(re.finditer(r"[^\W\d_][^\W\d_'’]*", s))   # any script: "José" whole (#1240.3)
         comma = s.find(",")
         if comma > 0:
             after = WORD.findall(s[comma + 1:])
@@ -820,8 +842,29 @@ class Anonymiser:
         return out
 
     def _device_name(self, s):
-        out = DEVICE_OWNER.sub(lambda m: self.person(m.group(1)) + m.group(2), s)
-        out = DEVICE_OF.sub(lambda m: m.group(1) + self.person(m.group(2), role=None if " " in m.group(2) else "given"), out)
+        def owner(m):   # its capitalised words, the last ones before 's (or s)
+            words = m.group(1).split()
+            while words and not words[0][0].isupper():
+                words.pop(0)
+            if not words:
+                return m.group()
+            name = " ".join(words)
+            lead = m.group(1)[:len(m.group(1)) - len(name)]
+            return lead + self.person(name, role=None if len(words) > 1 else "given") + m.group(2)
+
+        def after(m):   # its capitalised words, the first ones after "de", "von"...
+            words = []
+            for w in m.group(2).split():
+                if not w[0].isupper():
+                    break
+                words.append(w)
+            if not words:
+                return m.group()
+            name = " ".join(words)
+            return m.group(1) + self.person(name, role=None if len(words) > 1 else "given") + m.group(2)[len(name):]
+        out = DEVICE_OWNER.sub(owner, s)
+        out = DEVICE_GENITIVE.sub(owner, out)
+        out = DEVICE_OF.sub(after, out)
         return self.text(out, flag=False)   # a name known from elsewhere, a number
 
     # -------------------------------------------------------------- identifiers, phones, emails, addresses
@@ -1508,8 +1551,13 @@ class Anonymiser:
         if (m := POSSESSIVE.fullmatch(t)) and (k := self._known(m.group(1))) != m.group(1):
             return k + m.group(2)
         if len(t) > 3:
-            return NAME_PART.sub(lambda p: _case_like(p.group(), self._fake_word(_norm(p.group()), self.person_tokens[_norm(p.group())]))
-                                 if len(p.group()) >= 3 and _norm(p.group()) in self.person_tokens else p.group(), t)
+            out, at = [], 0
+            for a, b in name_parts(t):
+                w = _norm(t[a:b])
+                if b - a >= 3 and w in self.person_tokens:
+                    out += [t[at:a], _case_like(t[a:b], self._fake_word(w, self.person_tokens[w]))]
+                    at = b
+            return "".join(out) + t[at:]
         return t
 
     def note(self, s, where=None):
@@ -1923,9 +1971,12 @@ XML_KEEP_ATTRS = {"code", "codeSystem", "codeSystemName", "codeSystemVersion", "
                   "contextControlCode", "styleCode", "href", "schemaLocation", "noNamespaceSchemaLocation"}
 # (#1240.3) an Apple Health source or device's name: its owner's, before 's ("Robin Ellis's Apple Watch") or after the
 # device in the phone's language ("iPhone de Robin", "Apple Watch von Robin"); a device's fields, and its own numbers
-DEVICE_OWNER = re.compile(r"(?<![A-Za-z])((?:[A-Z][A-Za-z-]*\s+){0,2}[A-Z][A-Za-z-]*)(['’]s)(?=\s|$)")
-DEVICE_OF = re.compile(r"((?:iPhone|iPad|iPod|Apple\s+Watch|Watch|MacBook(?:\s+(?:Air|Pro))?|Mac|AirPods(?:\s+Pro)?)"
-                       r"\s+(?:de|di|da|do|du|von|van|av|för|fra|från|dla|od)\s+)([A-Z][A-Za-z'’-]*(?:\s+[A-Z][A-Za-z'’-]*){0,2})")
+_W = r"[^\W\d_][^\W\d_'’-]*"   # a word in any script ("Zoë", "Søren", "José"); its case is checked as it's replaced
+DEVICE_WORDS = r"(?:iPhone|iPad|iPod|Apple\s+Watch|Watch|MacBook(?:\s+(?:Air|Pro))?|Mac|AirPods(?:\s+Pro)?)"
+DEVICE_OWNER = re.compile(rf"(?<![^\W\d_])((?:{_W}\s+){{0,2}}{_W}?[^\W\d_])(['’]s)(?=\s|$)")
+# the genitive without an apostrophe, a Scandinavian or German phone's own name: "Robins iPhone", "Jürgens Apple Watch"
+DEVICE_GENITIVE = re.compile(rf"(?<![^\W\d_])((?:{_W}\s+){{0,2}}{_W}?[^\W\d_'’-])(s)(?=\s+{DEVICE_WORDS}(?![^\W\d_]))")
+DEVICE_OF = re.compile(rf"({DEVICE_WORDS}\s+(?:de|di|da|do|du|von|van|av|för|fra|från|dla|od)\s+)({_W}(?:\s+{_W}){{0,2}})")
 DEVICE_FIELD = re.compile(r"((?:^|(?<=, )|(?<=<<))(\w+):)([^,>]*)")
 DEVICE_IDS = {"localIdentifier", "UDIDeviceIdentifier"}
 MATERIAL = {"MMAT", "MAT", "CHEM", "FOOD"}   # a playingEntity that is a substance (an allergy's): its name is kept
