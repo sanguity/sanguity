@@ -193,11 +193,13 @@ class Throttle:
     checked in any hour (2,400 a day) at sign-in, and as many again by sessions signed in to it (its own user: key,
     #931, so a stranger at sign-in never holds up the fresh check). It still never locks an account: a browser that
     has signed in to it before is counted on its own key (login_keys), so while the stop holds against everyone else
-    its person still gets in; with no such browser they wait an hour at most, and no admin is needed. NIST SP
-    800-63B's 100 consecutive failures isn't met for that reason (a stranger could otherwise lock its owner out);
-    long passwords and a second factor carry the rest, and an authenticator's codes do stop after 100 (#928). At
-    most MAX_KEYS keys are kept, so a flood of made-up usernames can't exhaust memory. An admin may lower sign-in's
-    free tries, never raise them or the hourly stop (SignInThrottle, #1001).
+    its person still gets in. With no such browser they wait until the guessing has stopped for an hour (no admin
+    needed): a stranger who keeps up about 100 wrong passwords an hour at the account keeps every new browser out for
+    as long as they keep it up, and a restart of the app clears the counts. NIST SP 800-63B's 100 consecutive
+    failures isn't met for that reason (a stranger could otherwise lock its owner out); long passwords and a second
+    factor carry the rest, and an authenticator's codes do stop after 100 (#928). At most MAX_KEYS keys are kept, so
+    a flood of made-up usernames can't exhaust memory. An admin may lower sign-in's free tries, never raise them or
+    the hourly stop (SignInThrottle, #1001).
     """
     FREE = {"pair": 5, "ip": 20, "user": 30}
     HOURLY = {"user": 100}   # a hard stop: no more failures than this in any hour, whatever the waits allow
