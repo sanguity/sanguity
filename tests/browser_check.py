@@ -30127,8 +30127,9 @@ def main():
             from server import security as sec991
             made991 = {}
             for role, u in (("owner", "own991"), ("editor", "edit991"), ("one-time", "once991")):
-                uid991 = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created, must_change_pw) VALUES(?, ?, 0, 0, ?)",
-                                     (u, sec991.hash_password(PW2), int(role == "one-time"))).lastrowid
+                uid991 = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created, must_change_pw, temp_pw_expires) VALUES(?, ?, 0, 0, ?, ?)",
+                                     (u, sec991.hash_password(PW2), int(role == "one-time"),
+                                      int(time.time()) + 86400 if role == "one-time" else None)).lastrowid   # (a one-time password, #1430)
                 sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, ?)", (uid991, "viewer" if role == "one-time" else role))
                 made991[role] = uid991
             menus991, ctx991, once991 = {}, [], None
