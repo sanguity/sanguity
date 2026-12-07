@@ -179,6 +179,23 @@ class Insurers(Written):
         self.assertEqual((row["billed"], row["paid"], row["owe"]), (0.0, 0.0, 12.5))
         self.assertEqual(_claims.money({"value": 10 ** 400}), 0.0)
 
+    def test_an_amount_too_large_to_be_one(self):   # release 0.3.0 security pass
+        """An amount past common.MAX_MONEY ($1,000,000,000,000) was read as 0.0, so a claim billed 1e308 looked fully
+        covered, unsaid: it is left out (None) and the import says so; the claim's other amounts are kept."""
+        out = claims_bcbs.parse(self.write("claims.json", {"details": {
+            "a": {"claimId": "X1", "serviceFromDate": "2026-01-02", "billedChargeAmount": 1e308, "memberPayableAmount": 12.5,
+                  "bcbsnePaidAmount": 0}}}))
+        (row,) = out["data"]["costs"]
+        self.assertEqual((row["billed"], row["paid"], row["owe"]), (None, 0.0, 12.5))
+        self.assertTrue([w for w in out["warnings"] if "too large" in w], out["warnings"])
+        out = claims_uhc.parse(self.write("claims.json", {"list": [
+            {"claimKey": "k2", "claimId": "U2", "serviceDate": "2026-01-02", "claimStatus": "PROCESSED",
+             "balance": {"patientResponsibility": "2,000,000,000,000", "totalBilledAmount": 40}}], "details": {}}))
+        (row,) = out["data"]["costs"]
+        self.assertEqual((row["billed"], row["owe"]), (40.0, None))
+        self.assertTrue([w for w in out["warnings"] if "too large" in w], out["warnings"])
+        self.assertEqual((_claims.money(1e308), _claims.money(-1e13), _claims.money(MAX := 1e12)), (None, None, MAX))
+
     def test_unreadable(self):
         files = self.write("claims.json", '{"list": [{"claimKey": "k", "patientResponsibility": 1}')
         with self.assertRaisesRegex(ValueError, "isn't readable JSON"):

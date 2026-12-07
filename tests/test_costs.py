@@ -575,6 +575,10 @@ class Costs(unittest.TestCase):
         d = json.loads(r.text, parse_constant=strict)   # Infinity and NaN raise
         y = next(y for y in d["oop"]["years"] if y["start"].startswith("2026"))
         self.assertEqual((y["share"], y["paid"], y["notPaid"]), (40.0, 15.0, 40.0), "only the amounts that can be bills")
+        # and the rows the page adds up itself (Costs' and the Overview's sums) hold none for them, not 1e308
+        self.assertEqual(sorted((c["billed"], c["owe"]) for c in d["costs"] if c["owe"] != 40.0), [(None, None), (None, None)])
+        self.assertEqual(sorted(p["amount"] or 0 for p in d["outOfPocket"]["payments"]), [0] * 18 + [15.0])
+        self.assertEqual(sum(p["amount"] is None for p in d["outOfPocket"]["payments"]), 18)
 
         # typed in: refused in words
         for item in ({"kind": "payment", "date": "2026-05-03", "payee": "Lakeside Clinic", "amount": "2000000000000"},
@@ -593,9 +597,9 @@ class Costs(unittest.TestCase):
         _, j = self.job(self.upload("claims.csv", rows.encode()))
         self.assertEqual(j["counts"]["kinds"], {"claim": 1}, j)
         self.assertIn("too large", json.dumps(j["warnings"]))
-        # an insurer's claims file: none
+        # an insurer's claims file: left out, and said (test_importer_claims)
         self.assertEqual((_claims.money(1e308), _claims.money("2,000,000,000,000"), _claims.money(-1e13), _claims.money(12.5)),
-                         (0.0, 0.0, 0.0, 12.5))
+                         (None, None, None, 12.5))
 
     def test_9b_a_payments_spreadsheet_with_both_signs(self):
         """#1199: a budgeting app's export (money out negative) saved, then one overlapping it with a refund row: only

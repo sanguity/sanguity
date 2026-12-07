@@ -234,6 +234,15 @@ class Written(Shape, unittest.TestCase):
         out = self.parse(eob("e8"))
         self.assertEqual(len(out["data"]["costs"]), 1)
 
+    def test_an_amount_too_large_to_be_one(self):   # release 0.3.0 security pass
+        # an amount past common.MAX_MONEY was read as 0.0, unsaid: it is left out of the claim's sums and said
+        r = eob("e11", total=[amt("submitted", 1e308), amt("benefit", 70.0), amt("memberliability", 2e12)],
+                payment={"amount": {"value": 1e13}})
+        out = self.parse(r)
+        c = by_key(out["data"], "e11")[2]
+        self.assertEqual((c["billed"], c["paid"]), (100.0, 70.0), "from its lines, and its own sane parts")
+        self.assertTrue([w for w in out["warnings"] if "too large" in w], out["warnings"])
+
     def test_no_date_is_a_warning(self):
         r = eob("e9", billablePeriod=None, item=[{"sequence": 1, "productOrService": {"text": "x"}}])
         r.pop("billablePeriod")
