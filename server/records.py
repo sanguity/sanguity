@@ -810,6 +810,7 @@ def _assemble(db, pid, raw=False):
         crossmatch.unlisted(out, hidden)   # their results, on no lab day (#950)
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
+        _no_huge_money(out)   # (release 0.3.0) the page adds the rows up itself: 1e308 twice was "$∞"
         for e in out.get("events") or []:
             e.pop(edits.IDENT, None)       # (#1190) the keys as imported, kept only for what finds events by key
     if (entries := journal.listing(db, pid)):   # only when there are some, like edits
@@ -895,6 +896,32 @@ def _lab_names(data, also=()):
             if isinstance(row, list) and row and isinstance(row[0], str) and row[0] not in other and (r >= len(at) or at[r] not in other):
                 rows.append(row[0])
     return common.lab_names(names, [*rows, *also], other | watch_charts())
+
+
+MONEY_KEYS = ("billed", "paid", "owe", "ded", "amount")
+
+
+def _no_huge_money(data):
+    """The claims' and payments' rows as served with each amount past common.MAX_MONEY (1e308 kept by an import before
+    such were refused) as none, as oop and costplan read it: the page sums them (Costs, the Overview), and their sums
+    were Infinity ("$∞", bars of NaN width). Their copies in a claim's details too. The rows as stored are unchanged
+    (an export keeps them)."""
+    def clean(row):
+        if isinstance(row, dict):
+            for k in MONEY_KEYS:
+                v = row.get(k)
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and (not common.finite(v) or common.too_much_money(v)):
+                    row[k] = None
+    for c in data.get("costs") or []:
+        clean(c)
+    oop_ = data.get("outOfPocket")
+    for p in (oop_.get("payments") or [] if isinstance(oop_, dict) and isinstance(oop_.get("payments"), list) else []):
+        clean(p)
+    for d in (data.get("details") or {}).values():
+        if isinstance(d, dict) and d.get("type") == "claim":
+            clean(d)
+            for ln in d.get("lines") or [] if isinstance(d.get("lines"), list) else []:
+                clean(ln)
 
 
 def _row_series(data):

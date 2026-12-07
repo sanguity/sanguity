@@ -54,14 +54,18 @@ def _codes(cc):
     return out
 
 
-def _amounts(adjudications):
-    """{category code: summed amount} over a list of adjudication or total entries."""
+def _amounts(adjudications, big):
+    """{category code: summed amount} over a list of adjudication or total entries; one too large to be an amount
+    (_claims.money) left out, counted in big[0]."""
     out = {}
     for a in adjudications or []:
         if not isinstance(a, dict) or not isinstance(a.get("amount"), dict):
             continue
         for code in _codes(a.get("category")):
-            out[code] = round(out.get(code, 0.0) + _claims.money(a["amount"]), 2)
+            if (m := _claims.money(a["amount"])) is None:
+                big[0] += 1
+                break
+            out[code] = round(out.get(code, 0.0) + m, 2)
     return out
 
 
@@ -212,7 +216,7 @@ def add_claims(eobs, idx, rkey, b, warnings):
             if n in claim_of and n not in names_of(r):
                 for own in names_of(r):
                     replaced_by.setdefault(own, claim_of[n])
-    costs, superseded, no_date = [], 0, 0
+    costs, superseded, no_date, big = [], 0, 0, [0]
     for r in sorted(live, key=lambda x: rkey(x)):
         gone = next((replaced_by[n] for n in sorted(names_of(r)) if n in replaced_by), None)
         items = [i for i in r.get("item") or [] if isinstance(i, dict)]
@@ -232,7 +236,7 @@ def add_claims(eobs, idx, rkey, b, warnings):
         insurer = _name(idx.name(r.get("insurer"), r) or payor) or "Insurance"
         prov = _name(idx.name(r.get("provider"), r) or idx.name(r.get("facility"), r))
 
-        totals, line_sums = _amounts(r.get("total")), _amounts([a for i in items for a in i.get("adjudication") or []])
+        totals, line_sums = _amounts(r.get("total"), big), _amounts([a for i in items for a in i.get("adjudication") or []], big)
 
         def pick(*codes_):
             for src in (totals, line_sums):
@@ -246,6 +250,8 @@ def add_claims(eobs, idx, rkey, b, warnings):
             paid = pick(*PAID_PARTS)
         if paid is None:
             paid = _claims.money((r.get("payment") or {}).get("amount")) if isinstance(r.get("payment"), dict) else 0.0
+            if paid is None:
+                big[0], paid = big[0] + 1, 0.0
         owe = pick("memberliability")
         if owe is None:
             owe = pick(*OWE_PARTS) or 0.0
@@ -257,7 +263,7 @@ def add_claims(eobs, idx, rkey, b, warnings):
             code = (_revenue(it.get("revenue")) if institutional else "") or _code(it.get("productOrService")) or _revenue(it.get("revenue"))
             desc = _words(it.get("productOrService")) or _words(it.get("revenue")) or text_of(it.get("productOrService")) or ""
             lines.append({"date": _date(it.get("servicedDate")) or _date((it.get("servicedPeriod") or {}).get("start")) or date,
-                          "desc": desc[:140], "code": code, "billed": _amounts(adj).get("submitted", 0.0), "denied": _denials(adj)})
+                          "desc": desc[:140], "code": code, "billed": _amounts(adj, [0]).get("submitted", 0.0), "denied": _denials(adj)})
         header_denied = _denials(r.get("adjudication"))
         all_lines_denied = bool(lines) and all(l["denied"] for l in lines)
         denied = (bool(header_denied) or all_lines_denied) and not paid and not gone
@@ -323,6 +329,8 @@ def add_claims(eobs, idx, rkey, b, warnings):
     if no_date:
         warnings.append(f"{no_date} claim{'s' if no_date != 1 else ''} had no service date and "
                         f"{'were' if no_date != 1 else 'was'} left out.")
+    if big[0]:   # (release 0.3.0) read as 0.0, unsaid, before
+        warnings.append(_claims.too_large_left_out(big[0]))
     return costs
 
 

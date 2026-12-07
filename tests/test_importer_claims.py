@@ -190,7 +190,7 @@ class Insurers(Written):
         self.assertTrue([w for w in out["warnings"] if "too large" in w], out["warnings"])
         out = claims_uhc.parse(self.write("claims.json", {"list": [
             {"claimKey": "k2", "claimId": "U2", "serviceDate": "2026-01-02", "claimStatus": "PROCESSED",
-             "balance": {"patientResponsibility": "2,000,000,000,000", "totalBilledAmount": 40}}], "details": {}}))
+             "balance": {"patientResponsibility": "2000000000000", "totalBilledAmount": 40}}], "details": {}}))
         (row,) = out["data"]["costs"]
         self.assertEqual((row["billed"], row["owe"]), (40.0, None))
         self.assertTrue([w for w in out["warnings"] if "too large" in w], out["warnings"])

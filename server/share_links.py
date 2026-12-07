@@ -415,7 +415,7 @@ def _build(db, link, today, section):
                                  for j in data.get("journal") or [] if isinstance(j, dict) and _in(summary._day(j.get("t")), scope)),
                                 key=lambda j: j["t"], reverse=True)
     if "costs" in want:
-        num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+        num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) and not common.too_much_money(v) else None
         out["costs"] = sorted(({"t": _text(c.get("d"), 25), "title": _text(c.get("title"), 300), "provider": _text(c.get("prov"), 200),
                                 "billed": num(c.get("billed")), "paid": num(c.get("paid")), "owe": num(c.get("owe"))}
                                for c in data.get("costs") or [] if isinstance(c, dict) and _in(summary._day(c.get("d")), scope)),

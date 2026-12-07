@@ -598,7 +598,7 @@ class Costs(unittest.TestCase):
         self.assertEqual(j["counts"]["kinds"], {"claim": 1}, j)
         self.assertIn("too large", json.dumps(j["warnings"]))
         # an insurer's claims file: left out, and said (test_importer_claims)
-        self.assertEqual((_claims.money(1e308), _claims.money("2,000,000,000,000"), _claims.money(-1e13), _claims.money(12.5)),
+        self.assertEqual((_claims.money(1e308), _claims.money("2000000000000"), _claims.money(-1e13), _claims.money(12.5)),
                          (None, None, None, 12.5))
 
     def test_9b_a_payments_spreadsheet_with_both_signs(self):

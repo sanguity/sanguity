@@ -26,11 +26,13 @@ from .common import iso, number_text
 
 def money(x):
     """A rounded amount from 12.5, "12.50" or {"value": 12.5}, one given as text read by common.number_text (#870); 0.0
-    when there's none, or it is past common.MAX_MONEY."""
+    when there's none; None, left out, past common.MAX_MONEY (sums of such were Infinity; read as 0.0, a claim billed
+    1e308 looked fully covered), which Claims.result says."""
     v = (x or {}).get("value") if isinstance(x, dict) else x
     n = v if isinstance(v, (int, float)) and not isinstance(v, bool) else number_text(v)
-    # a 400-digit int, or one past common.MAX_MONEY (sums of them overflow to Infinity): none
-    return round(float(n), 2) if n is not None and common.finite(n) and not common.too_much_money(n) else 0.0
+    if n is None or not common.finite(n):   # a 400-digit int: none
+        return 0.0
+    return None if common.too_much_money(n) else round(float(n), 2)
 
 
 def code_category(code, desc):
@@ -170,6 +172,8 @@ class Claims:
         return care_category("medical", title, lines, prov, date, self.events)
 
     def result(self, skipped_no_date=0):
+        if (big := sum(c.get(k) is None for c in self.costs for k in ("billed", "paid", "owe"))):
+            self.warnings.append(too_large_left_out(big))
         if skipped_no_date:
             self.warnings.append(f"{skipped_no_date} claim{'s' if skipped_no_date != 1 else ''} had no service date and "
                                  f"{'were' if skipped_no_date != 1 else 'was'} left out.")
@@ -180,6 +184,12 @@ class Claims:
         return {"data": {"events": [self.events[n] for n in order], "details": self.details, "labs": [],
                          "costs": self.costs},
                 "warnings": self.warnings}
+
+
+def too_large_left_out(n):
+    """The warning for n amounts money() left out."""
+    return (f"Left out {n} amount{'s' if n != 1 else ''} too large to be one (over ${common.MAX_MONEY:,.0f}): "
+            f"{'they are' if n != 1 else 'it is'} shown as not given.")
 
 
 def deductible(*places, keys=("deductible", "deductibleAmount", "appliedToDeductible", "amountAppliedToDeductible",
