@@ -10,6 +10,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 ## [Unreleased]
 
 ### Added
+- Settings → Install → General → Phone receiver: **Receiver's trusted proxies** (`RECEIVER_TRUSTED_PROXIES`, a
+  restart setting, empty by default). Naming the reverse proxy your phones upload through makes the receiver count
+  bad uploads by the address the proxy says it saw, so a stranger's wrong signatures hold up only the stranger; left
+  empty, every upload counts by the address it comes from, as before (#1221).
 - The getting-started guide offers two-factor sign-in (an authenticator app or a passkey) for your own account, as a
   step you can skip; with it on, a password needs only 8 characters.
 - `python -m server.manage lab-names [--profile ID] [--names] [--json]`: each lab name the records hold, with its units,
@@ -209,6 +213,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   a phone or watch named for its owner in other languages or accented letters ("iPhone de Émilie", "Zebulons
   iPhone"), device serials and Bluetooth addresses, and a name inside a longer word or file name; a column it can't
   classify is named in its report under "Look these over" (#1240).
+- The phone receiver reads at most four uploads at once before knowing whose they are, answering more with "Too many
+  uploads are being checked at once" (503); a connection silent for 30 seconds is closed, an upload that trickles in
+  too slowly is stopped (408), and a signed one cut short counts against its address. Uploads with a right bearer
+  secret are never held up. Wrong bearer secrets are answered 429 after ten in 15 minutes. Phone readings or sleep
+  stages past the largest number no longer break the Body and activity tab (#1221, #1218).
+- Workout rules that could make matching very slow (an optional part inside a counted repeat, or many alternatives
+  side by side) are refused when saved, saying why; ordinary rules like `(physical )?therapy` are taken as before
+  (#1221).
+- A Health Link whose host resolves to an IPv6 address carrying a private IPv4 address is refused before anything
+  connects (#1209).
 - A document whose file began like a crafted PNM picture header (P1 and " #" repeated) no longer stalls the whole
   server while its text is read: the header's pattern now runs in linear time (CodeQL py/redos).
 - Sign-in and second factors: wrong passwords sent all at once are held to the free tries like ones sent one after
