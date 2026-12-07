@@ -322,6 +322,13 @@ def number(v):
     return v if v == v and abs(v) != float("inf") else None
 
 
+def stages_of(v):
+    """A night's sleep stages as kept: objects only, each with its stage's name and length (a number, or none)."""
+    return [{"stage": s.get("stage") if isinstance(s.get("stage"), str) else None,
+             "duration_seconds": number(s.get("duration_seconds"))}
+            for s in (v if isinstance(v, list) else ()) if isinstance(s, dict)]
+
+
 def pulse_of(r):
     """A blood pressure reading's pulse (bpm), when the app sent one with it."""
     for k in ("pulse", "pulse_bpm", "bpm", "heart_rate"):
@@ -573,10 +580,13 @@ class Store:
                     continue
                 if f1 not in r or "time" not in r:
                     continue
+                v = number(r[f1])   # (a value that isn't a finite number isn't kept: it stopped the summary)
+                if v is None:
+                    continue
                 t = parse_t(r["time"])
                 c.execute("INSERT OR REPLACE INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES(?,?,?,?,?,?,?,?,?)",
                           (key, r.get("uuid") or f"{key}@{r['time']}", int(t.timestamp()), day(t),
-                           r[f1], r.get(f2) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None, app))
+                           v, number(r.get(f2)) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None, app))
                 n += 1
         for key in ("steps", "distance", "active_calories", "total_calories"):
             for r in p.get(key) or []:
@@ -586,13 +596,13 @@ class Store:
             end = parse_t(r["session_end_time"])
             c.execute("INSERT OR REPLACE INTO sleep VALUES(?,?,?,?,?,?)",
                       (r.get("uuid") or f"sleep@{r['session_end_time']}", int(end.timestamp()), day(end),
-                       r.get("duration_seconds") or 0, json.dumps(r.get("stages") or []), r.get("source")))
+                       number(r.get("duration_seconds")) or 0, json.dumps(stages_of(r.get("stages"))), r.get("source")))
             n += 1
         for r in p.get("exercise") or []:
             s, e = parse_t(r["start_time"]), parse_t(r["end_time"])
             c.execute(EXERCISE_INSERT,
                       (r.get("uuid") or f"ex@{r['start_time']}", int(s.timestamp()), int(e.timestamp()), day(s),
-                       r.get("type"), r.get("name"), r.get("title"), r.get("duration_seconds"), r.get("source"), None))
+                       r.get("type"), r.get("name"), r.get("title"), number(r.get("duration_seconds")), r.get("source"), None))
             n += 1
         n += self._glucose_hc(c, p, tz)   # blood glucose (#181)
         n += self._cycle_in(lambda: cycle.from_health_connect(c, p, tz)) if cycle.has_any(p) else 0   # (#183)
@@ -600,8 +610,7 @@ class Store:
             old = c.execute("SELECT seq FROM totals WHERE day=?", (t["date"],)).fetchone()
             if old is None or seq >= (old[0] or 0):
                 c.execute("INSERT OR REPLACE INTO totals VALUES(?,?,?,?,?,?)",
-                          (t["date"], seq, t.get("steps"), t.get("distance_meters"),
-                           t.get("active_calories"), t.get("total_calories")))
+                          (t["date"], seq, *(number(t.get(k)) for k in ("steps", "distance_meters", "active_calories", "total_calories"))))
         for d in p.get("deleted_records") or []:
             typ, u = d.get("type"), d.get("uuid")
             if not u:
@@ -621,9 +630,10 @@ class Store:
         s, e = parse_t(r["bucket_start"]), parse_t(r["bucket_end"])
         k = (key, int(s.timestamp()))
         old = c.execute("SELECT n, avg, min, max, total FROM buckets WHERE type=? AND start=?", k).fetchone()
-        n, avg, mn, mx, tot = r.get("sample_count") or 0, r.get("avg"), r.get("min"), r.get("max"), r.get("total")
+        n, avg, mn, mx, tot = (number(r.get(f)) for f in ("sample_count", "avg", "min", "max", "total"))
+        n = n or 0
         if old and not r.get("complete"):
-            on, oavg, omn, omx, otot = old
+            on, oavg, omn, omx, otot = (number(x) for x in old)   # (an older version's may be words)
             tn = (on or 0) + n
             if avg is not None and oavg is not None and tn:
                 avg = (oavg * (on or 0) + avg * n) / tn
@@ -668,10 +678,8 @@ class Store:
             for r in rows:
                 t = hae_when(r.get("date"))
                 raw = [r.get("qty"), None, None] if r.get("qty") is not None else [r.get("Avg"), r.get("Min"), r.get("Max")]
-                try:
-                    v, mn, mx = (float(x) * f if x is not None else None for x in raw)
-                except (TypeError, ValueError):
-                    continue
+                v, mn, mx = (number(x) for x in raw)
+                v, mn, mx = (number(x * f) if x is not None else None for x in (v, mn, mx))   # (finite after the unit too)
                 if t is None or v is None:
                     continue
                 if kind == "percent":   # HealthKit keeps a fraction (0.97); the app may send that or a percentage
@@ -702,10 +710,7 @@ class Store:
         end = hae_when(r.get("sleepEnd")) or hae_when(r.get("inBedEnd"))
         if end is None:
             return 0
-        try:
-            h = {k: max(0.0, float(r.get(k) or 0)) for k in ("deep", "rem", "core", "asleep", "awake", "totalSleep")}
-        except (TypeError, ValueError):
-            return 0
+        h = {k: max(0.0, number(r.get(k)) or 0) for k in ("deep", "rem", "core", "asleep", "awake", "totalSleep")}
         parts = [("deep", h["deep"]), ("rem", h["rem"]), ("light", h["core"]), ("sleeping", h["asleep"]), ("awake", h["awake"])]
         if not any(x for _, x in parts[:4]):
             parts[3] = ("sleeping", h["totalSleep"])
@@ -725,10 +730,12 @@ class Store:
             return 0
         name = " ".join(str(w.get("name") or "Workout").split())
         words = name.lower().split()
-        dur = w.get("duration")
-        try:   # seconds, or {"qty", "units"}
-            sec = float(dur["qty"]) * ah.DURATION.get(dur.get("units") or "s", 1) if isinstance(dur, dict) else float(dur)
-        except (TypeError, ValueError, KeyError):
+        dur = w.get("duration")   # seconds, or {"qty", "units"}
+        sec = number(dur)
+        if sec is not None and isinstance(dur, dict):
+            unit = dur.get("units")
+            sec = number(sec * ah.DURATION.get(unit if isinstance(unit, str) and unit else "s", 1))
+        if sec is None:
             sec = (e - s).total_seconds()
         key = ah.workout_key(s, e, ah.WORKOUT_PREFIX + name.replace(" ", ""))   # as an export.xml's same workout
         hr = hae_workout_hr(w, s, e)   # (#197)
@@ -742,6 +749,9 @@ class Store:
         cumulative metrics from the fullest source of the day, the rest averaged, sleep by night and best source."""
         agg = ah._Aggregates()
         for key, src, day, v, mn, mx in self.db.execute("SELECT key, src, day, v, mn, mx FROM hae_points"):
+            v, mn, mx = (number(x) for x in (v, mn, mx))   # (an older version kept NaN, as nothing, and Infinity)
+            if v is None:
+                continue
             if key in ah.CUMULATIVE:
                 agg.cum[(key, day, src)] = agg.cum.get((key, day, src), 0.0) + v
                 continue
@@ -1003,6 +1013,7 @@ class Store:
         self.db.commit()
         self.db.execute("VACUUM")
         self.save()
+        self._cycle_write()   # said done at once: a summary that fails below doesn't leave cycle.json showing them
         self.write_summary()
         log(f"deleted the cycle records of {self.slot or 'the first profile'} ({n} archived uploads rewritten)")
         return n
@@ -1051,7 +1062,7 @@ class Store:
         if hr:
             return json.loads(hr)
         got = hrzones.packed(*hrzones.histogram(self.db.execute(
-            "SELECT t, v FROM samples WHERE type='heart_rate' AND t BETWEEN ? AND ?", (s, e)).fetchall(), s, e))
+            "SELECT t, v FROM samples WHERE type='heart_rate' AND t BETWEEN ? AND ? AND typeof(v) IN ('integer', 'real')", (s, e)).fetchall(), s, e))
         return got or None
 
     # ------------------------------------------------------------ daily summary
@@ -1060,7 +1071,9 @@ class Store:
         out = {}
 
         def put(key, d, v):
-            if v is not None and math.isfinite(v):   # a day's sum past the largest number is left out, not Infinity
+            # a day's sum past the largest number is left out, not Infinity; and a value that isn't a number (an older
+            # version kept one as the phone sent it) is left out, not the whole summary stopped
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                 out.setdefault(key, {})[d] = round(v, 2)
 
         # measured series: weighted mean over raw samples + buckets
@@ -1074,9 +1087,13 @@ class Store:
                                       ("vo2_max", "vo2max", None, None, "1", None),   # cardio fitness (#226)
                                       ("skin_temperature", "skin_temp", None, None, "1", None)):
             acc = {}
-            for d, s, n, mn, mx in q(f"SELECT day, SUM(v), COUNT(*), MIN(v), MAX(v) FROM samples WHERE type=? AND {which} GROUP BY day", (typ,)):
+            num = "typeof({0}) IN ('integer', 'real', 'null')"   # (numbers or none: an older version kept words as sent)
+            for d, s, n, mn, mx in q(f"SELECT day, SUM(v), COUNT(*), MIN(v), MAX(v) FROM samples WHERE type=? AND {which} "
+                                     "AND typeof(v) IN ('integer', 'real') GROUP BY day", (typ,)):
                 acc[d] = [s, n, mn, mx]
-            for d, s, n, mn, mx in q("SELECT day, SUM(avg*n), SUM(n), MIN(min), MAX(max) FROM buckets WHERE type=? GROUP BY day", (btyp or typ,)):
+            for d, s, n, mn, mx in q("SELECT day, SUM(avg*n), SUM(n), MIN(min), MAX(max) FROM buckets WHERE type=? AND "
+                                     f"{num.format('avg')} AND {num.format('n')} GROUP BY day", (btyp or typ,)):
+                s, n, mn, mx = (number(x) for x in (s, n, mn, mx))
                 a = acc.setdefault(d, [0, 0, None, None])
                 a[0] += s or 0; a[1] += n or 0
                 a[2] = mn if a[2] is None else (a[2] if mn is None else min(a[2], mn))
@@ -1088,24 +1105,25 @@ class Store:
                     put(kmin, d, mn)
                 if kmax:
                     put(kmax, d, mx)
-        for d, v in q("SELECT day, AVG(v) FROM samples WHERE type='resting_heart_rate' GROUP BY day"):
+        for d, v in q("SELECT day, AVG(v) FROM samples WHERE type='resting_heart_rate' AND typeof(v) IN ('integer', 'real') GROUP BY day"):
             put("hr_rest", d, v)
         # body composition (smart scale): one value per day, pounds for masses
         for typ, key, f in (("weight", "weight", LB), ("body_fat", "body_fat", 1), ("lean_body_mass", "lean_mass", LB),
                             ("bone_mass", "bone_mass", LB), ("body_water_mass", "water_mass", LB), ("basal_metabolic_rate", "bmr", 1)):
-            for d, v in q("SELECT day, AVG(v) FROM samples WHERE type=? GROUP BY day", (typ,)):
+            for d, v in q("SELECT day, AVG(v) FROM samples WHERE type=? AND typeof(v) IN ('integer', 'real') GROUP BY day", (typ,)):
                 put(key, d, v * f if v is not None else None)
         for d, steps, dist, act in q("SELECT day, steps, distance, active_cal FROM totals"):
+            steps, dist, act = (number(x) for x in (steps, dist, act))
             put("steps", d, steps)
             put("distance_km", d, dist / 1000 if dist is not None else None)
             put("active_cal", d, act)
         sl = {}
         for d, dur, stages in q("SELECT day, duration, stages FROM sleep"):
-            st = json.loads(stages or "[]")
+            st = stages_of(json.loads(stages or "[]"))   # (an older version kept them as sent)
             a = sl.setdefault(d, {"asleep": 0, "deep": 0, "rem": 0, "light": 0, "awake": 0})
             if st:
                 for s in st:
-                    sec = number(s.get("duration_seconds")) or 0   # one past the largest number counts as none
+                    sec = s["duration_seconds"] or 0   # one past the largest number counts as none
                     if s.get("stage") in ASLEEP:
                         a["asleep"] += sec
                     if s.get("stage") in ("deep", "rem", "light"):
@@ -1113,7 +1131,7 @@ class Store:
                     if s.get("stage") in ("awake", "awake_in_bed"):
                         a["awake"] += sec
             else:
-                a["asleep"] += dur or 0
+                a["asleep"] += number(dur) or 0
         for d, a in sl.items():
             put("sleep_h", d, a["asleep"] / 3600)
             for k in ("deep", "rem", "light", "awake"):
@@ -1130,7 +1148,7 @@ class Store:
         rows = q("SELECT start_t, end_t, type, name, title, duration, hr, src FROM exercise ORDER BY start_t").fetchall()
         ld = [(s, e) for s, e, *_, src in rows if src != "health_auto_export"]
         exercises =[{"start": datetime.fromtimestamp(s, timezone.utc).isoformat(), "end": datetime.fromtimestamp(e, timezone.utc).isoformat(),
-                      "name": (title or name or f"type {typ}"), "kind": name or typ, "minutes": round((dur or (e - s)) / 60),
+                      "name": (title or name or f"type {typ}"), "kind": name or typ, "minutes": round((number(dur) or (e - s)) / 60),
                       **({"hr": h} if (h := self._workout_hr(s, e, hr)) else {})}   # its heart rate (#197)
                      for s, e, typ, name, title, dur, hr, src in rows
                      if not (src == "health_auto_export" and any(same_workout(s, e, a, b) for a, b in ld))]   # (sent by both: once)
@@ -1193,6 +1211,31 @@ def cycle_file(slot):
     return os.path.join(os.path.dirname(summary_file(slot)), "cycle.json")
 
 
+def _cycle_sweep_slot(stores, slot, on, purge):
+    """cycle_sweep's work for one slot."""
+    store, token = stores.get(slot), purge.get(slot)
+    if store is not None:
+        if token and token != store.meta("cycle_purged"):
+            store.cycle_purge(token)
+        elif slot not in on and (store.meta("cycle_clean") != "1" or   # (#1239.5) or cleaned of fewer types
+                                 store.meta("cycle_left_out") != cycle.LEFT_OUT):
+            store.cycle_purge()
+        elif not token and store.meta("cycle_purged") is not None:   # (#946) seen done by the app
+            store.db.execute("DELETE FROM meta WHERE k IN ('cycle_purged', 'cycle_purged_at')")
+            store.save()
+            store._cycle_write()
+    elif token:   # nothing ever received for it: nothing to delete, but say it's done
+        path = cycle_file(slot)
+        try:
+            done = os.path.isfile(path) and json.loads(crypto.read_file(path)).get("purged") == token
+        except Exception:
+            done = False
+        if not done:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            crypto.write_file(path, json.dumps({"on": slot in on, "purged": token, "records": [],
+                                                "purged_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}).encode())
+
+
 def cycle_sweep(stores):
     """Carry out what the app asked: a profile that turned tracking off keeps nothing (its records and every archived
     upload's go, once), and a deletion asked for is done once, and said back in cycle.json. Once the app no longer asks
@@ -1203,27 +1246,10 @@ def cycle_sweep(stores):
         return
     on, purge = st
     for slot in sorted(set(stores) | set(purge)):
-        store, token = stores.get(slot), purge.get(slot)
-        if store is not None:
-            if token and token != store.meta("cycle_purged"):
-                store.cycle_purge(token)
-            elif slot not in on and (store.meta("cycle_clean") != "1" or   # (#1239.5) or cleaned of fewer types
-                                     store.meta("cycle_left_out") != cycle.LEFT_OUT):
-                store.cycle_purge()
-            elif not token and store.meta("cycle_purged") is not None:   # (#946) seen done by the app
-                store.db.execute("DELETE FROM meta WHERE k IN ('cycle_purged', 'cycle_purged_at')")
-                store.save()
-                store._cycle_write()
-        elif token:   # nothing ever received for it: nothing to delete, but say it's done
-            path = cycle_file(slot)
-            try:
-                done = os.path.isfile(path) and json.loads(crypto.read_file(path)).get("purged") == token
-            except Exception:
-                done = False
-            if not done:
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                crypto.write_file(path, json.dumps({"on": slot in on, "purged": token, "records": [],
-                                                    "purged_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}).encode())
+        try:   # one profile that fails (its summary can't be written) doesn't hold up the others'
+            _cycle_sweep_slot(stores, slot, on, purge)
+        except Exception as e:
+            log("FAILED the cycle records' sweep of", slot or "the first profile", quiet(e))
     # (#946) a deletion said done for a slot that never received anything (just above), no longer asked for: it goes
     top = os.path.join(DATA, "public", "profiles")
     for slot in [""] + sorted(n for n in (os.listdir(top) if os.path.isdir(top) else ()) if n.isdigit()):
@@ -1827,11 +1853,14 @@ if __name__ == "__main__":
         if slot == "" and named is not None and "" not in named and "" not in slots_found():
             continue   # nothing kept for slot "" and nothing names it: no empty summary written for it (#593)
         store = stores[slot] = Store(slot)
-        if (n := store.catch_up()):
-            log(f"folded in {n} uploads of {slot or 'the first profile'} archived since the last snapshot")
-            store.save(); store.write_summary()
-        elif not os.path.exists(summary_file(slot)):
-            store.write_summary()
+        try:   # one profile whose summary fails doesn't stop the receiver, as settle() (logged without what it held)
+            if (n := store.catch_up()):
+                log(f"folded in {n} uploads of {slot or 'the first profile'} archived since the last snapshot")
+                store.save(); store.write_summary()
+            elif not os.path.exists(summary_file(slot)):
+                store.write_summary()
+        except Exception as e:
+            log("FAILED to save", slot or "first profile", quiet(e))
     cycle_sweep(stores)   # cycle records of profiles that haven't turned tracking on: none kept, not even archived (#183)
     log(f"taking uploads signed with {len(keys())} secret(s)")
     threading.Thread(target=worker, args=(stores,), daemon=True).start()
