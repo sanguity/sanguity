@@ -212,10 +212,10 @@ class Manual(unittest.TestCase):
             r = manual_items.Reader(1, "payment", {"amount": typed}, {}, {}, set())
             return r.money("amount"), r.fields
         for typed, want in (("12,50", 12.5), ("12,5", 12.5), ("1,250", 1250), ("12,500.00", 12500), ("$1,250.75", 1250.75),
-                            ("60", 60), ("12.50", 12.5)):
+                            ("60", 60), ("12.50", 12.5), ("1 250", 1250)):
             with self.subTest(typed):
                 self.assertEqual(money(typed), (want, {}))
-        for typed in ("1,2,3", "12,5000", "1234,500", "0,500", "1.234,50"):
+        for typed in ("1,2,3", "12,5000", "1234,500", "0,500", "1.234,50", "12 50", "1 2,50", "1, 250"):
             with self.subTest(typed):
                 self.assertEqual(money(typed), (None, {"amount": f"has an amount that can't be read ({typed}): write commas only "
                                                                  "between thousands and a point before the cents, such as 1,250.00 or 12.50"}))
