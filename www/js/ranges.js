@@ -72,14 +72,19 @@ function numberRead(t) {
   return Number.isFinite(x) ? {x, sig: Math.max(1, (whole + frac).replace(/^0+/, "").length), dec: Math.max(0, frac.length - exp)} : null;
 }
 /* an amount of money as typed on Costs (common.money_text, the server's reading, which has the last word; release 0.3.0:
-   every comma was taken out, so "12,50" was saved as 1250): its number once "$" and spaces are gone; a comma before
+   every comma was taken out, so "12,50" was saved as 1250): its number once "$" and the spaces at its ends are gone; a space inside only between groups of three
+   digits ("1 250"); a comma before
    groups of three digits in thousands ("1,250", "12,500.00"), one before one or two digits at the end a decimal comma
-   ("12,50" 12.5); "commas" for any other comma ("1,2,3", "12,5000"), said as MONEY_COMMAS; null for what isn't one */
+   ("12,50" 12.5); "commas" for any other comma or space ("1,2,3", "12,5000", "12 50"), said as MONEY_COMMAS; null for what isn't one */
 const MONEY_COMMAS = "write commas only between thousands and a point before the cents, such as 1,250.00 or 12.50";
 function moneyRead(t) {
-  let s = String(t ?? "").replace(/[\s$]/g, "");
+  let s = String(t ?? "").replace(/\$/g, "").trim();
   const neg = s.startsWith("-");
-  if (neg) s = s.slice(1);
+  if (neg) s = s.slice(1).trimStart();
+  if (/\s/.test(s)) {   // a space inside only between groups of three digits ("1 250"): "12 50" was 1250
+    if (!/^[1-9][0-9]{0,2}(?: [0-9]{3})+(?:\.[0-9]*)?$/.test(s)) return "commas";
+    s = s.split(" ").join("");
+  }
   if (s.includes(",")) {
     if (/^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]*)?$/.test(s)) s = s.split(",").join("");
     else if (/^[0-9]+,[0-9]{1,2}$/.test(s)) s = s.replace(",", ".");

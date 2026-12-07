@@ -437,14 +437,18 @@ class MoneyCommas(ValueError):
 
 def money_text(s):
     """An amount of money as typed (a bill or a plan year on Costs, a payment or a claim typed in on Type records in),
-    once "$" and spaces are gone: a comma before groups of three digits is in thousands ("1,250", "12,500.00"), one
+    once "$" and the spaces at its ends are gone: a space inside only between groups of three digits ("1 250"); a comma before groups of three digits is in thousands ("1,250", "12,500.00"), one
     before one or two digits at the end a decimal comma ("12,50" and "12,5" are 12.5). Any other comma ("1,2,3",
-    "12,5000", "1.234,50") raises MoneyCommas, never a guess: the page took every comma out, so "12,50" was 1250
+    "12,5000", "1.234,50"), and any other space ("12 50", "1, 250"), raises MoneyCommas, never a guess: the page took every comma out, so "12,50" was 1250
     (release 0.3.0). None for what isn't an amount; a leading "-" kept for the caller to refuse. The page's own check
     is ranges.js moneyRead, the same reading."""
-    t = re.sub(r"[\s$]", "", str(s or ""))
+    t = str(s or "").replace("$", "").strip()
     neg = t.startswith("-")
-    t = t[1:] if neg else t
+    t = t[1:].lstrip() if neg else t
+    if re.search(r"\s", t):   # a space inside only between groups of three digits ("1 250"): "12 50" was 1250
+        if not re.fullmatch(r"[1-9][0-9]{0,2}(?: [0-9]{3})+(?:\.[0-9]*)?", t):
+            raise MoneyCommas(MONEY_COMMAS)
+        t = t.replace(" ", "")
     if "," in t:
         if re.fullmatch(r"[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]*)?", t):
             t = t.replace(",", "")
