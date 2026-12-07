@@ -609,6 +609,54 @@ class ManyBills(unittest.TestCase):
         self.assertEqual(r.value, (1180, 40))
 
 
+def _crowd(n_pays, n_claims, n_bills, came="one"):
+    """n_pays payments of $50, n_claims claims owing $50 and n_bills bills of $100, all of one day and one provider,
+    through oop.annotate (marks, plan years and bills stubbed, as no database is used): how many payments were folded
+    into another, matched to a claim and to a bill, and how many bills were lined up with a claim. came: "one" (all
+    from one import), "own" (each from an import of its own) or "via" (one import, each from an export of its own)."""
+    from server import costplan
+    oop.marks = lambda db, pid: {}
+    costplan.plans = lambda db, pid: []
+    kept = [{"id": j, "service": "2025-01-01", "provider": CLINIC, "amount": 100.0, "claim": None} for j in range(n_bills)]
+    costplan.bills = lambda db, pid: kept
+    events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(n_claims)]
+    costs = [{"id": j, "d": "2025-01-01", "owe": 50.0, "billed": 50.0, "prov": CLINIC, "status": "Paid"} for j in range(n_claims)]
+    pays = [{"d": "2025-01-01", "amount": 50.0, "payee": CLINIC, "key": f"p{j}", **({oop.VIA: f"v{j}"} if came == "via" else {})}
+            for j in range(n_pays)]
+    data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
+    o = oop.annotate(None, 1, data, list(range(n_pays)) if came == "own" else [1] * n_pays)["oop"]
+    return (sum(p["dup"] is not None for p in o["payments"]), sum(p["claim"] is not None for p in o["payments"]),
+            sum(p["bill"] is not None for p in o["payments"]), sum(b["claim"] is not None for b in o["bills"]))
+
+
+class Crowded(unittest.TestCase):
+    """Matching runs on every read of the profile, and each way of it looked at every pair: payments with claims (3,000
+    and 3,000 of one day: 9 s), bills with claims (2,000 and 5,000: 23 s, more ran out of memory), payments with bills
+    (20,000 and 2,000: out of memory) and payments with each other (3,000 each sent by its own export: 9 s). Each is
+    timed in a child under a limit of its processor time (tests/bounded.py)."""
+
+    def run_bounded(self, *args, **kw):
+        from tests import bounded
+        r = bounded.run(_crowd, *args, cpu_seconds=3, seconds=120, memory_mb=1500, **kw)
+        self.assertTrue(r.ok, r)
+        return r.value
+
+    def test_payments_and_claims(self):
+        self.assertEqual(self.run_bounded(3000, 3000, 0), (0, 3000, 0, 0), "each payment one claim's")
+
+    def test_bills_and_claims(self):
+        self.assertEqual(self.run_bounded(0, 5000, 2000), (0, 0, 0, 2000), "each bill one claim's")
+
+    def test_payments_and_bills(self):
+        self.assertEqual(self.run_bounded(20000, 0, 2000), (0, 0, 4000, 0), "two $50 payments for each $100 bill")
+
+    def test_payments_sent_again(self):
+        for came in ("via", "own"):
+            dup, *_ = self.run_bounded(3000, 0, 0, came)
+            # (2,999 when every pair was looked at; each looks at the next oop.MAX_SAME of its amount now)
+            self.assertGreater(dup, 2900, "the same payment from other imports or exports is folded in")
+
+
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
 class ActivityWords(unittest.TestCase):
     def test_a_same_mark_in_the_log(self):   # #1193
