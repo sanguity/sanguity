@@ -4936,7 +4936,7 @@ def emergency_card_check(check, browser, base, cookies):
         q = js("({text: EC.view.qr.text, mods: qrCode(EC.view.qr.text, {most: 23}).modules, left: document.getElementById('ecQrLeft').textContent})")
         check("…the QR code, once on, holds the card's own text and reads back to it, never a link (#1162)",
               read_qr(q["mods"]).decode() == q["text"] and q["text"].startswith("EMERGENCY CARD\nRobin Quinn Example (fictional)\n")
-              and "- Irradiated blood products only" in q["text"] and "http" not in q["text"] and "It holds all of the card" in q["left"], q)
+              and "- Irradiated blood products only" in q["text"] and "http" not in q["text"] and "On the printed card, it holds all of its sections" in q["left"], q)
 
         # #1220: the printed card's preview is its words to a screen reader, its QR code by its own name: it was one image
         # ("Preview of the printed card", role img, its words hidden), so someone who can't see it couldn't read the card
@@ -4945,6 +4945,34 @@ def emergency_card_check(check, browser, base, cookies):
         check("…the printed card's preview is read as its words, a group named “Preview of the printed card”, the QR code by its own name (#1220)",
               role1220 == ["group", "Preview of the printed card"] and all(w in snap1220 for w in ("Robin Quinn Example (fictional)", "CRITICAL ALERTS",
               "Irradiated blood products only", "Sam Example (Spouse): +1 555 0100", "The card's text as a QR code")), [role1220, snap1220[:600]])
+
+        # (0.3.0 security pass) on the lock-screen image too, its QR code holds the lock-screen sections alone: contacts
+        # off the lock screen leave its code, not the printed card's; the hint says what each one holds. The image's code
+        # is read off the canvas, module by module, where ecCanvas draws it
+        page.click("#ecQrLock")
+        page.click("#ecLock-contacts")
+        page.wait_for_function("!document.getElementById('ecImg').alt.includes('Dr Lee') && EC.view.qr.lock", timeout=10000)
+        qrlock = js("""(() => { const v = EC.view, cv = ecCanvas(v, false), W = cv.width, H = cv.height, px = cv.getContext('2d').getImageData(0, 0, W, H).data;
+          const side = Math.round(W * 0.46), x0 = Math.round((W - side) / 2), y0 = Math.round(H * 0.95 - side);
+          const read = n => { const m = side / (n + 8);
+            return Array.from({length: n}, (_, r) => Array.from({length: n}, (_, c) => px[4 * (Math.floor(y0 + (r + 4.5) * m) * W + Math.floor(x0 + (c + 4.5) * m))] < 128 ? 1 : 0)); };
+          const size = t => t ? qrCode(t, {most: 23}).size : 21;
+          return {lock: v.qr.lockText || '', text: v.qr.text, asLock: read(size(v.qr.lockText)), asText: read(size(v.qr.text)),
+                  hint: document.getElementById('ecQrLeft').textContent}; })()""")
+        def _reads(mods):
+            try:
+                return read_qr(mods).decode()
+            except Exception:
+                return None
+        drawn = _reads(qrlock["asLock"])
+        check("…its QR code on the lock-screen image holds the lock-screen sections alone, the printed card's its own; the hint says what each holds",
+              drawn == qrlock["lock"] and _reads(qrlock["asText"]) != qrlock["text"] and "Irradiated blood products only" in qrlock["lock"]
+              and "Dr Lee" not in qrlock["lock"] and "Sam Example" not in qrlock["lock"] and "Dr Lee: 555-0199" in qrlock["text"]
+              and "On the printed card" in qrlock["hint"] and "On the lock-screen image" in qrlock["hint"],
+              {k: qrlock[k] for k in ("lock", "text", "hint")} | {"drawn": drawn})
+        page.click("#ecLock-contacts")
+        page.click("#ecQrLock")
+        page.wait_for_function("document.getElementById('ecImg').alt.includes('Dr Lee') && !EC.view.qr.lockText && !document.getElementById('ecQrLeft').textContent.includes('lock-screen')", timeout=10000)
 
         # ---- saved, and there after a reload
         page.click("#ecSave")

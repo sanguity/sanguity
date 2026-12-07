@@ -284,6 +284,53 @@ class Rules(unittest.TestCase):
         card["qr"]["on"] = False
         self.assertEqual(emergency.view(card, "Robin")["qr"]["text"], "", "off at first: no QR code")
 
+    def test_qr_text_each_files_own_sections(self):
+        """(release security pass) each file's QR code holds that file's sections alone: the lock-screen image's never
+        the date of birth, conditions or an insurance member ID kept off the lock screen, the printed card's never a
+        section kept off paper; each says what it left out"""
+        card = ecard.empty()
+        card["details"]["dob"] = "Mar 3, 1980"
+        lines = {"alerts": "Irradiated blood products only", "allergies": "Penicillin (hives), severe", "blood": "O negative",
+                 "contacts": "Sam Example (Spouse): +1 555 0100", "medications": "Fictional medication 10 mg daily",
+                 "conditions": "Fictional condition", "careteam": "Dr Example, Fictional Clinic: +1 555 0101",
+                 "insurance": "Fictional Health Plan · Member ID FX123456", "documents": "Fictional advance directive",
+                 "devices": "Port, right chest"}
+        for i, t in lines.items():
+            card["sections"][i]["lines"] = [{"text": t, "from": ""}]
+        card["sections"]["devices"].update({"print": False, "lock": True})   # on the lock screen alone
+        card["qr"], card["saved"] = {"on": True, "lock": True}, "2026-11-28"
+        q = emergency.view(card, "Robin (fictional)")["qr"]
+        lock, paper = q.get("lockText", ""), q["text"]
+        for t in ("Irradiated blood", "Penicillin", "O negative", "Sam Example", "Port, right chest"):
+            self.assertIn(t, lock)
+        for t in ("1980", "DATE OF BIRTH", "PERSONAL DETAILS", "Fictional medication", "Fictional condition", "Dr Example", "FX123456",
+                  "advance directive"):
+            self.assertNotIn(t, lock, "kept off the lock screen: not in its QR code")
+        for t in ("1980", "Fictional medication", "Fictional condition", "FX123456", "Irradiated blood", "Sam Example"):
+            self.assertIn(t, paper)
+        self.assertNotIn("Port, right chest", paper, "kept off the printed card: not in its QR code")
+        self.assertTrue(lock.startswith("EMERGENCY CARD\nRobin (fictional)\n") and lock.endswith("\nCard last updated Nov 28, 2026"))
+        self.assertEqual((q["left"], q["lockLeft"]), ([], []))
+        # the other way round: the date of birth on the lock screen too, allergies on it alone, both QR codes follow
+        card["sections"]["details"]["lock"] = True
+        card["sections"]["allergies"].update({"print": False, "lock": True})
+        q = emergency.view(card, "Robin (fictional)")["qr"]
+        self.assertIn("Date of birth: Mar 3, 1980", q["lockText"])
+        self.assertIn("Penicillin", q["lockText"])
+        self.assertNotIn("Penicillin", q["text"], "on the lock screen alone: not in the printed card's QR code")
+        # what each one left out, as long as it is, said of that one
+        card["sections"]["devices"]["lines"] = [{"text": f"Fictional device {n} " + "x" * 60, "from": ""} for n in range(14)]
+        card["sections"]["medications"]["lines"] = [{"text": f"Fictional medication {n} " + "y" * 60, "from": ""} for n in range(14)]
+        q = emergency.view(card, "Robin (fictional)")["qr"]
+        self.assertEqual([x["id"] for x in q["lockLeft"]], ["devices"], "the lock screen's: its devices, never medications")
+        self.assertNotIn("devices", [x["id"] for x in q["left"]], "the printed card's: never devices")
+        self.assertLessEqual(len(q["lockText"].encode()), emergency.QR_MOST)
+        # the lock screen's QR code off: no lock text
+        card["qr"]["lock"] = False
+        q = emergency.view(card, "Robin (fictional)")["qr"]
+        self.assertEqual((q["lockText"], q["lockLeft"]), ("", []))
+        self.assertIn("1980", q["text"])
+
 
 class Api(unittest.TestCase):
     @classmethod
@@ -462,8 +509,13 @@ class Api(unittest.TestCase):
         self.assertEqual([(x["heading"], x["of"]) for x in q["left"]], [("Care team", 14)], "what didn't fit, said")
         for p in got["view"]["parts"]:
             if p["id"] != "careteam":
-                for line in p["lines"]:
-                    self.assertIn(f"\n- {line}\n", q["text"] + "\n")
+                for line in p["lines"]:   # (release security pass) each QR code holds its own file's sections alone
+                    self.assertEqual(f"\n- {line}\n" in q["text"] + "\n", p["print"], line)
+                    self.assertEqual(f"\n- {line}\n" in q.get("lockText", "") + "\n", p["lock"], line)
+        self.assertIn("Port, right chest", q.get("lockText", ""), "on the lock screen alone")
+        self.assertNotIn("Fictional clinic", q.get("lockText", ""), "the care team, kept off the lock screen")
+        img = self.c["kim"].post(self.url("/emergency/image"), json={}, headers=H).json()["qr"]
+        self.assertEqual((img.get("lockText"), img["text"]), (q.get("lockText"), q["text"]), "the image's, from the saved card")
         mods = test_qr.qr_js("qrCode(DATA, {most: 23}).modules.map(r => r.join(''))", q["text"])
         self.assertEqual(test_qr.read_qr([[int(b) for b in r] for r in mods]).decode(), q["text"], "the code holds the card's text")
         self.assertLessEqual(len(mods), 17 + 4 * 23)
