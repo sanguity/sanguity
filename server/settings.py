@@ -205,7 +205,7 @@ def safe_regex(pattern):
 # a(?:b|c), but the page's JavaScript tries each alternative as written, so (\w|a) is two ways there (twelve of
 # them before .*.*! took 16 seconds in node and a millisecond on the server). _as_written reads a pattern Python has
 # already parsed, and the checks above have left only ( and (?: for groups.
-_QUANT = re.compile(r"(?:[?*+]|\{(\d*)(,?)(\d*)\})\??")
+_QUANT = re.compile(r"(?:[?*+]|\{([0-9]*)(,?)([0-9]*)\})\??")   # [0-9]: {١} is plain text to Python's parser and JavaScript
 
 
 def _as_written(pattern):
@@ -1520,7 +1520,7 @@ def from_file(obj, scope="profile", where=""):
         elif k == "labNicknames" and obj.get("_format") == WHOLE[0] and isinstance(v, dict):
             v = record_names_kept(v)   # (#1333) as keep_record_names fills a stored one
         try:
-            out[k] = s.clean(v)
+            out[k] = s.reread(v) if callable(s.reread) else s.clean(v)   # (visitWorkouts) only the rules refused left out
         except SettingError as e:
             print(f"{where or 'settings.json'}: {k} left at its default: not a value it takes", flush=True)   # (#1065: not
             # the refusal's words, which can quote the value)
