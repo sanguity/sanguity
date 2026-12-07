@@ -1214,6 +1214,28 @@ class Backups(unittest.TestCase):
         self.assertEqual(read(path), before, "the older app wrote to a newer database")
         self.assertEqual(sorted(os.listdir(folder)), ["profiles", "sanguity.db"])
 
+    def test_13e2_python_m_server_says_the_words_on_a_newer_database_without_a_traceback(self):   # #1215.6
+        import subprocess
+        folder = os.path.join(TMP, "newer-start-1215")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "sanguity.db")
+        con = sqlite3.connect(path, isolation_level=None)
+        for v, sql in enumerate(dbm.SCHEMA, start=1):
+            con.executescript("BEGIN;" + sql + f"PRAGMA user_version={v};COMMIT;")
+        con.execute(f"PRAGMA user_version={len(dbm.SCHEMA) + 1}")
+        con.close()
+        before = read(path)
+        env = {**os.environ, "SANGUITY_DATA": folder, "SANGUITY_BUILD": os.path.join(folder, "build"), "PORT": "8791"}
+        env.pop("SANGUITY_DB", None)
+        run = subprocess.run([sys.executable, "-m", "server"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+        out = run.stdout + run.stderr
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("This database was written by a newer Sanguity: update, or restore the backup made before updating.", out)
+        self.assertNotIn("Traceback", out)
+        self.assertLess(len(out.splitlines()), 5, out)
+        self.assertEqual(read(path), before, "the older app wrote to a newer database")
+
     def test_13f_a_restore_of_a_database_newer_than_its_manifest_says_refuses(self):   # #1215.6
         """A backup whose database a newer Sanguity migrated, its manifest saying an older schema: the restore refuses
         with the words (a BackupError, so the app running it isn't stopped), replacing nothing."""
