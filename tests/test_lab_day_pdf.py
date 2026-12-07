@@ -283,8 +283,9 @@ class LabDayPdf(unittest.TestCase):
         c = self.c["robin"]
         c.put("/api/settings/user/dates.timeZone", json={"value": "Europe/Berlin"}, headers=H)
         try:
-            r = c.post(f"/api/profiles/{pid}/summary/lab-day", json={"day": DAY}, headers=H)
-            self.assertEqual(r.status_code, 200, r.text[:300])
+            for kw in ({}, {"span": "all"}):
+                r = c.post(f"/api/profiles/{pid}/summary/lab-day", json={"day": DAY, "charts": ["Sodium, Blood"], **kw}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text[:300])
         finally:
             c.put("/api/settings/user/dates.timeZone", json={"value": ""}, headers=H)
 

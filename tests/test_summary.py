@@ -689,6 +689,23 @@ class Summary(unittest.TestCase):
         finally:
             c.put("/api/settings/user/units", json={"value": {}}, headers=H)
 
+    def test_a_far_ecg_date_is_no_500(self):   # 9999-12-31 / year 1 can't be moved into a zone: the ECG shows on its written day
+        far = [{"key": f"ecg:{i:016x}", "type": "ecg", "start": t, "classification": "Sinus Rhythm", "avg_hr": 60}
+               for i, t in enumerate(("9999-12-31T23:59:59+00:00", "0001-01-01T00:30:00-05:00"), 1)]
+        path = os.path.join(TMP, "phone", "far-ecg.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        crypto.write_file(path, json.dumps({**PHONE, "tz": "Europe/Berlin", "ecg": far}).encode())
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Far ECG (fictional)", owner_id=self.uid["robin"], watch_file=path)
+        db.close()
+        c = self.c["robin"]
+        r = c.post(f"/api/profiles/{pid}/summary/pdf", json=self.opts(appointment=None, sections=["ecg"]), headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        r = c.post(f"/api/profiles/{pid}/links", json={"label": "ECG", "sections": ["ecg"], "hours": 24}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        v = client().post("/api/share/view", json={"token": r.json()["path"].split("#", 1)[1]}, headers=H)
+        self.assertEqual(v.status_code, 200, v.text[:200])
+
     def test_measures_in_the_pdf(self):
         pid = self.measures_profile()
         r = self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=self.opts(appointment=None, sections=measures.IDS), headers=H)
