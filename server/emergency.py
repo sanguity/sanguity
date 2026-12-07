@@ -219,8 +219,7 @@ def suggestions(db, pid, uid):
     for c in about["contacts"]:
         add("contacts", contact_line(c), "about")
     for m in summary._medications(data, today):
-        name = " ".join(x for x in (m["name"], m["strength"]) if x)   # the strength typed in too (an imported one's is in its name)
-        add("medications", name + (f": {m['instructions']}" if m["instructions"] else ""), "records")
+        add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records")   # name: with its strength
     for p in _problems(data):
         add("conditions", p["name"], "records")
     for line in _providers(data):
