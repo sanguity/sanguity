@@ -4000,6 +4000,32 @@ def general_security_check(check, browser, base, cookies):
     gp.goto(base + "/guide.html?new")
     gp.wait_for_selector("#step-view:not([hidden])", timeout=10000)
     guide = gp.evaluate("[document.getElementById('viewTitle').textContent, document.getElementById('nameForm').offsetParent === null, document.getElementById('viewGo').hidden]")
+    # (app test a3's review) plain guide.html (your menu's Getting started) with no profile at all: not the a3 notice nor
+    # a blank page, but who to ask (admins only) or Create a profile (anyone may), as before
+    plain_a3 = {}
+    def no_profiles_a3(may):   # (a handler of one argument: Playwright passes the request too to one of two)
+        def answer(route):
+            me = route.fetch().json()
+            me.update(profiles=[], may_create_profiles=may)
+            me["user"]["is_admin"] = False
+            route.fulfill(json=me)
+        return answer
+    for may_a3 in (False, True):
+        gp.unroute("**/api/me")
+        gp.route("**/api/me", no_profiles_a3(may_a3))
+        gp.goto(base + "/guide.html")
+        try:
+            gp.wait_for_selector("#guideHd:not([hidden])", timeout=10000)
+        except Exception:
+            pass
+        plain_a3[may_a3] = gp.evaluate("""() => { const v = id => !!document.getElementById(id)?.checkVisibility();
+            return [v('step-view') ? document.getElementById('viewTitle').textContent : null, v('step-name') ? document.getElementById('nameGo').textContent : null,
+                    !!document.getElementById('profileMissing')]; }""")
+    gp.unroute("**/api/me")
+    gp.route("**/api/me", not_admin)
+    check("…and plain guide.html (Getting started) with no profile shows who to ask when only admins may create one, else Create a profile, "
+          "not the missing-profile notice nor a blank page (app test a3)",
+          plain_a3 == {False: ["Ask an admin for a profile", None, False], True: [None, "Create a profile", False]}, plain_a3)
 
     def np_offered(pg, path, empty):   # (#1001, the owner's decision) New profile where it's offered: the profile menu, the palette, the page's own
         pg.goto(base + path)
