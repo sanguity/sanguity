@@ -422,5 +422,33 @@ class PlanYears(unittest.TestCase):
                 self.assertEqual(got.json()["events"], [])
 
 
+    def test_9e_an_export_holds_the_bills_and_plan_years_a_profile_keeps(self):   # release 0.3.0 security pass
+        """A profile keeps at most MAX_BILLS bills and MAX_PLANS plan years typed in; an export loaded back was let past
+        both, so a hand-made one with thousands of bills made every read of the profile slow. An export with more is
+        refused whole when it's read, saying why; one that would take the profile past either is refused when it's
+        saved, nothing kept; up to them is loaded."""
+        from server import profiles as prof
+        bills = [{"service": "2026-03-01", "provider": CLINIC, "amount": 1 + j} for j in range(costplan.MAX_BILLS + 1)]
+        plans = [{"start": f"{1901 + j}-01-01", "deductible": 0, "oop": 0} for j in range(costplan.MAX_PLANS + 1)]
+        with self.assertRaisesRegex(ValueError, f"at most {costplan.MAX_BILLS} bills"):
+            export.check_parts({"costBills": bills})
+        with self.assertRaisesRegex(ValueError, f"at most {costplan.MAX_PLANS} plan years"):
+            export.check_parts({"costPlans": plans})
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Many bills (fictional)", owner_id=uid)
+            with dbm.transaction(db):
+                n = export.restore(db, pid, {"costBills": bills[:-2], "costPlans": plans[:-2]}, lambda f: None, [])
+            self.assertEqual((n["costBills"], n["costPlans"]), (costplan.MAX_BILLS - 1, costplan.MAX_PLANS - 1))
+            for part, rows, table, what in (("costBills", bills, "cost_bills", "bills"), ("costPlans", plans, "cost_plans", "plan years")):
+                with self.subTest(part), self.assertRaisesRegex(ValueError, f"at most {len(rows) - 1} {what}"), dbm.transaction(db):
+                    export.restore(db, pid, {part: rows[-2:]}, lambda f: None, [])
+                self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0], len(rows) - 2)
+                with dbm.transaction(db):   # the one already here and one more: up to the limit
+                    self.assertEqual(export.restore(db, pid, {part: rows[-3:-1]}, lambda f: None, [])[part], 1)
+        finally:
+            db.close()
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
