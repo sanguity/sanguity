@@ -593,6 +593,29 @@ class Preview(unittest.TestCase):
         self.assertEqual([r[3] for r in rows], ["3.5-5.1", ""], "the FHIR file's lab day (its row as sent again, #869) and the spreadsheet's")
         self.assertEqual(rowless(got), [], "every result with its row in its own import's lab day")
 
+    def test_a_stored_series_of_odd_shapes(self):
+        """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("reported": [..], a name
+        given as a list): each later import of the format's review, of a series keyed by a LOINC code, failed. It's
+        read as having no such name."""
+        pid = self.profile("Odd shapes")
+        pt = [["2025-06-10T08:30:00", 95, 70, 99, "", "95"]]
+        odd = {"Glucose": {"reported": ["GLU"]}, "Sodium": {"name": ["Sodium"]}, "Potassium": {"reported": {"a": 1}}}
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [], "details": {}, "costs": [],
+                                        "labs": [{"name": n, "unit": "mg/dL", "txt": [], "pts": pt} for n in odd]}, "upload", fmt="sanguity")
+                for r in db.execute("SELECT id, body FROM series WHERE profile_id=?", (pid,)).fetchall():
+                    b = records._dec(r["body"])
+                    db.execute("UPDATE series SET body=? WHERE id=?", (records._enc({**b, **odd[b["name"]]}), r["id"]))
+                records._bump(db, pid)
+            data = {"events": [], "details": {}, "costs": [],
+                    "labs": [{"name": "Glucose", "key": "loinc:2345-7", "unit": "mg/dL", "txt": [], "pts": pt}]}
+            dups = preview.find(db, pid, "sanguity", data)
+            self.assertIsInstance(dups, dict)
+        finally:
+            db.close()
+
     def test_a_result_sent_again_is_updated_in_place(self):   # #869
         """The same record sent again by its source, amended (tests/ranges_matrix.py's RESENT: a FHIR file's report and
         results on their own, then again with a range corrected and a Low taken back, a range given, a flag changed), is

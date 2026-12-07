@@ -110,6 +110,27 @@ class Registry(unittest.TestCase):
         for o in (out(name="L" * (at + 1)), out(unit="u" * (at + 1))):
             self.assertEqual(reg.check(o), [f"lab series 0: its name or unit is longer than {at:,} characters"])
 
+    def test_series_field_shapes(self):
+        """(0.3.0 security pass) a lab series' name, unit and reported name are text, its same, apart and unlisted
+        objects: a data.json's series with "unlisted": ["0"] was kept, and its profile's Visit summary, lab-day PDF and
+        every share link with Lab results answered 500; "reported": [..] made each later import's review fail; a name
+        given as a list, the records page. Refused in words naming the field, never what it held."""
+        def out(**s):
+            return {"data": {"events": [], "details": {}, "labs": [{"name": "Glucose", "unit": "mg/dL", "pts": [], **s}], "costs": []}}
+        self.assertEqual(reg.check(out()), [])
+        self.assertEqual(reg.check(out(unit=None, reported=None, same={}, apart={"0": 1}, unlisted={"0": 1})), [])
+        self.assertEqual(reg.check(out(reported="GLU")), [])
+        for field, bad in (("name", ["SECRETNAME"]), ("name", 7), ("unit", ["SECRETUNIT"]), ("reported", ["SECRETREP"]),
+                           ("reported", {"a": "SECRETREP"})):
+            p = reg.check(out(**{field: bad}))
+            self.assertEqual(p, [f"lab series 0: its {field} must be text"], (field, bad))
+            self.assertNotIn("SECRET", " ".join(p))
+        for field in ("same", "apart", "unlisted"):
+            for bad in (["SECRET0"], "SECRET0", 1):
+                p = reg.check(out(**{field: bad}))
+                self.assertEqual(p, [f"lab series 0: its {field} must be an object"], (field, bad))
+                self.assertNotIn("SECRET", " ".join(p))
+
     def test_long_texts(self):
         """(#1186) any other text a record holds, at any depth, over MAX_TEXT is refused: a visit's sub of 100 million
         letters after an escaped emoji took the server's memory up by 1.1 GB as the child sent it back. And json_cost

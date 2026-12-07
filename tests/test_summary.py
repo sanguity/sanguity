@@ -332,6 +332,36 @@ class Summary(unittest.TestCase):
             self.assertIn(cell, text_of(summary.render(big)[0])[1], "not cut short")
         self.assertEqual(sum(w for _, w in summary.TREND_COLS if w), 432, "the columns still fit the page")
 
+    def test_a_stored_series_of_odd_shapes_loads(self):
+        """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name,
+        unit or reported name given as a list, "same" or "apart" a list): the profile's records page, Visit summary
+        and lab-day PDF answered 500. They load again: the series named by no text left out, the others kept."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Odd shapes (fictional)", owner_id=self.uid["robin"])
+        pt = [[day(-10), 95, 70, 99, "", "95"]]
+        odd = {"Glucose": {"unlisted": ["0"]}, "Sodium": {"reported": ["Na"]}, "Potassium": {"apart": ["0"]},
+               "Chloride": {"same": ["0"]}, "Calcium": {"unit": ["mg/dL"]}, "Urea": {"name": ["Urea"]},
+               "Albumin": {"unlisted": "0", "uk": ["x"], "conv": ["x"]}}
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": 1, "t": day(-10), "k": "labitem", "title": "Glucose"}],
+                                    "details": {"1": {"type": "result", "lab": "Maple", "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]}},
+                                    "costs": [], "labs": [{"name": n, "unit": "mg/dL", "txt": [], "pts": pt} for n in odd]}, "upload", fmt="sanguity")
+            for r in db.execute("SELECT id, body FROM series WHERE profile_id=?", (pid,)).fetchall():
+                b = records._dec(r["body"])
+                db.execute("UPDATE series SET body=? WHERE id=?", (records._enc({**b, **odd[b["name"]]}), r["id"]))
+            records._bump(db, pid)
+        db.close()
+        c = self.c["robin"]
+        r = c.get(f"/api/profiles/{pid}/data")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        self.assertEqual(sorted(s["name"] for s in r.json()["labs"]), sorted(set(odd) - {"Urea"}))
+        r = c.get(f"/api/profiles/{pid}/summary")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        r = c.post(f"/api/profiles/{pid}/summary/preview", json=self.opts(appointment=None, since=d(-30), sections=["trends"], labs=list(odd)), headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        r = c.post(f"/api/profiles/{pid}/summary/lab-day", json={"day": d(-10)}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+
     def test_no_change_from_a_bound(self):
         """#718: a value given as "<5" isn't 5. C-Reactive Protein "<5" then 6 showed Change "+1" in the preview and the PDF,
         and its chart's mark was titled "5 mg/L": the change isn't worked out from a value given as a bound, either way

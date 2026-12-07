@@ -474,6 +474,27 @@ class ShareLinks(unittest.TestCase):
         token, _ = self.make(pid=pid, sections=["results"], labs=["Fictional qualitative marker"], **{"from": D(-100)})
         self.assertEqual([s["name"] for s in self.view(token).json()["results"]], ["Fictional qualitative marker"], "only the lab picked")
 
+    def test_a_stored_series_of_odd_shapes(self):
+        """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name
+        or reported name given as a list): every share link with Lab results answered its holder 500. It opens, the
+        series named by no text left out, the others kept."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Odd shapes (fictional)", owner_id=self.uid["robin"])
+        pt = [[D(-10) + "T08:00:00", 95, 70, 99, "", "95"]]
+        odd = {"Glucose": {"unlisted": ["0"]}, "Sodium": {"reported": ["Na"]}, "Potassium": {"apart": ["0"]},
+               "Chloride": {"same": ["0"]}, "Urea": {"name": ["Urea"]}}
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "costs": [],
+                                    "labs": [{"name": n, "unit": "mg/dL", "txt": [], "pts": pt} for n in odd]}, "dataset")
+            for r in db.execute("SELECT id, body FROM series WHERE profile_id=?", (pid,)).fetchall():
+                b = records._dec(r["body"])
+                db.execute("UPDATE series SET body=? WHERE id=?", (records._enc({**b, **odd[b["name"]]}), r["id"]))
+            records._bump(db, pid)
+        db.close()
+        token, _ = self.make(pid=pid, sections=["results"], **{"from": D(-100)})
+        j = self.view(token).json()
+        self.assertEqual(sorted(s["name"] for s in j["results"]), ["Chloride", "Glucose", "Potassium", "Sodium"])
+
     def test_labs_by_sanguitys_names(self):   # #1332
         """a lab the owner didn't rename goes by Sanguity's name for it (lab-aliases.json's display), worked out over
         the profile's labs, not said to be renamed; the owner's rename still wins; the series' name stays as it is"""
