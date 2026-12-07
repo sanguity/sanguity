@@ -17,8 +17,10 @@ says how many, never changing the card itself (offered).
 
 view(card, profile, date_format) is the card as its files say it: its name (the legal name, else the profile's),
 "Card last updated <date>", its parts in order ({id, heading, lines, print, lock, nouns}; a part with no lines, or on
-neither file, left out), its QR code's text (qr_text) when it has one, pdfChanged: the characters of the printed
-card the PDF's fonts show otherwise ([{char, prints}], pdfdoc.changed: ≠ as "!=", #1192), and pdfLines: each printed
+neither file, left out), its QR codes' texts (qr_text) when it has them: the printed card's (qr.text, what it left
+out qr.left) from the printed sections alone, and with "On the lock-screen image too" the image's (qr.lockText,
+qr.lockLeft) from the lock-screen sections alone, so neither file's code holds a section kept off it; pdfChanged: the
+characters of the printed card the PDF's fonts show otherwise ([{char, prints}], pdfdoc.changed: ≠ as "!=", #1192), and pdfLines: each printed
 line holding one ([{part, text, prints}], the name's part "Name", #1220), which the editor says.
 
 render_pdf(view, paper, form, qr) lays it out on Letter or A4, black and grey only, so it reads the same in greyscale:
@@ -27,7 +29,7 @@ form "page" (everything on the printed card, in type that reads at arm's length,
 said as "and N more"); on both, a heading goes with its first line and a line stays whole past a fold or a page's end
 (#1174). qr: the modules of the page's QR code of the view's qr text (www/js/qr.js, the app's one
 encoder), drawn dark on the paper. The PDF's information dictionary holds its title only (pdfdoc.Document(author=None)).
-The lock-screen image is drawn on the page (www/js/emergency.js) from the same view's lock parts.
+The lock-screen image is drawn on the page (www/js/emergency.js) from the same view's lock parts and its qr lockText.
 """
 import datetime, hashlib, re
 
@@ -272,9 +274,12 @@ def view(card, profile, date_format=""):
     name = card["name"] or profile
     updated = f"Card last updated {_date(fmt, card['saved'])}" if card["saved"] else "Card not saved yet"
     out = {"name": name, "profile": profile, "saved": card["saved"], "updated": updated, "parts": parts,
-           "qr": {"on": card["qr"]["on"], "lock": card["qr"]["lock"], "text": "", "left": [], "most": QR_MOST}}
-    if card["qr"]["on"]:
-        out["qr"]["text"], out["qr"]["left"] = qr_text(name, parts, updated)
+           "qr": {"on": card["qr"]["on"], "lock": card["qr"]["lock"], "text": "", "left": [], "lockText": "", "lockLeft": [],
+                  "most": QR_MOST}}
+    if card["qr"]["on"]:   # each file's code from its own sections: a section kept off a file is never in its code
+        out["qr"]["text"], out["qr"]["left"] = qr_text(name, [p for p in parts if p["print"]], updated)
+        if card["qr"]["lock"]:
+            out["qr"]["lockText"], out["qr"]["lockLeft"] = qr_text(name, lock_parts(out), updated)
     # (#1192) characters the PDF's fonts show otherwise (≠ as "!="), for the editor to say before it's printed; (#1220)
     # and each line they're in, with its part and as it prints ("Łukasz" as "?ukasz"). Only where they print otherwise
     # (pdfdoc.changed), not every line plain() spells another way: ⅓ as "1/3" and μg as "µg" say the same

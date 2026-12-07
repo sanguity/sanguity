@@ -214,6 +214,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Help texts, messages and the start-up log name today's places in Settings and on the profile's page (#1234).
 
 ### Security
+- The emergency card's QR codes follow each section's place: the lock-screen image's holds only the sections on the
+  lock screen (it held the whole card, date of birth, medications and insurance member IDs too), the printed card's
+  only the printed ones, and the editor says what each leaves out.
 - Cycle tracking: with it off, Apple Health's other reproductive records (pregnancy and pregnancy tests,
   contraceptive, progesterone tests, lactation, and the irregular, infrequent or prolonged cycle notices) are no
   longer kept from phone uploads or an uploaded export.xml, and turning tracking off or deleting the data removes

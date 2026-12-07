@@ -9,8 +9,9 @@
      and upright, "More: see the card in my wallet" only with "I carry the printed card" on (off each time). A
      canvas's PNG holds the picture and nothing else: no text, no time, no place.
    The QR code (off at first) holds the card's own words (the server chooses them, at most 800 bytes, and says what
-   didn't fit): qr.js draws it here, for the preview and the lock screen, and sends its modules, with the text they
-   encode, for the PDF. A save and a PDF carry the version of the card this page read (#1192): when it was changed
+   didn't fit), each file's from that file's sections alone: the printed card's (view.qr.text) and, with "On the
+   lock-screen image too", the image's (view.qr.lockText). qr.js draws them here, for the preview and the lock screen,
+   and sends the printed card's modules, with the text they encode, for the PDF. A save and a PDF carry the version of the card this page read (#1192): when it was changed
    since, elsewhere, the server refuses (409) and the card is read again (over a save's unsaved changes only if asked).
    Viewers see the saved card and make its files. drawEmergency(p) draws it for p (sharing.js, when the group is shown
    or the profile changes); call() and api() are the page's. Nothing here is put into innerHTML. Plain script; all
@@ -223,8 +224,10 @@ function ecLeave(p) {
 function ecQrLeft() {
   const q = EC.view.qr, m = $("#ecQrLeft");
   if (!m) return;
-  m.textContent = !q.on ? "" : !q.left.length ? `It holds all of the card (at most ${q.most} characters).`
-    : `Not in it (it holds at most ${q.most} characters, so it scans at wallet size): ` + q.left.map(x => x.left === x.of ? x.heading.toLowerCase() : `${x.left} of ${x.of} ${x.heading.toLowerCase()}`).join(", ") + ".";
+  const said = (where, all, left) => `${where}, ` + (!left.length ? `it holds all of ${all} (at most ${q.most} characters).`
+    : `it holds ${all}; not in it (at most ${q.most} characters, so it scans at wallet size): ` + left.map(x => x.left === x.of ? x.heading.toLowerCase() : `${x.left} of ${x.of} ${x.heading.toLowerCase()}`).join(", ") + ".");
+  m.textContent = !q.on ? "" : said("On the printed card", "its sections", q.left) +
+    (q.lock ? " " + said("On the lock-screen image", "the lock-screen sections, nothing else", q.lockLeft || []) : "");
 }
 
 /* ---------------------------------------------------------------- the previews and the files */
@@ -338,8 +341,8 @@ function ecImageLines(v, wallet, keep = {}) {
 }
 /* a canvas the size of this screen in device pixels, upright: white on black, the lines in the lower two thirds (the
    clock and notifications have the top), in the largest type that fits, never smaller than EC_MIN of the width; the QR
-   code, when the card has one for the lock screen, under them, dark on a light square. When even that doesn't fit,
-   the lines start higher (below the clock), then sections are cut short ("and N more", the first line kept): the
+   code of the lock-screen sections alone (view.qr.lockText), when the card has one for the lock screen, under them,
+   dark on a light square. When even that doesn't fit, the lines start higher (below the clock), then sections are cut short ("and N more", the first line kept): the
    others first, then allergies, then contacts (the first always kept), then critical alerts; then the others go, and
    the rest of the allergies: it never runs off the bottom. The canvas says what it shows: lines (their words), cut
    ([{heading, left, of}]), size (the type, px) and end (the last line's foot, px). */
@@ -350,7 +353,7 @@ function ecCanvas(v, wallet) {
   const font = getComputedStyle(document.body).fontFamily || "sans-serif";
   // each kind's [size, weight, space above (in lines)]; rows 1.25 lines apart
   const KIND = {title: [1.05, 700, 0], name: [1.6, 700, 0.1], head: [0.8, 700, 0.9], alert: [1, 700, 0], line: [1, 400, 0], note: [0.9, 400, 0.9], date: [0.7, 400, 1.2]};
-  const q = v.qr.on && v.qr.lock && v.qr.text ? qrCode(v.qr.text, {most: EC_QR_MOST}) : null, qside = q ? Math.round(W * 0.46) : 0;
+  const q = v.qr.on && v.qr.lock && v.qr.lockText ? qrCode(v.qr.lockText, {most: EC_QR_MOST}) : null, qside = q ? Math.round(W * 0.46) : 0;
   const left = W * 0.07, room = W * 0.86, foot = H * 0.95 - (q ? qside + H * 0.02 : 0);
   const wrap = (t, k, s) => {   // the line broken into what fits the width, at size s; a phone number after ": " kept whole
     const [f, w] = KIND[k];
