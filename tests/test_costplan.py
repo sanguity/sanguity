@@ -430,9 +430,9 @@ class PlanYears(unittest.TestCase):
         from server import profiles as prof
         bills = [{"service": "2026-03-01", "provider": CLINIC, "amount": 1 + j} for j in range(costplan.MAX_BILLS + 1)]
         plans = [{"start": f"{1901 + j}-01-01", "deductible": 0, "oop": 0} for j in range(costplan.MAX_PLANS + 1)]
-        with self.assertRaisesRegex(ValueError, f"at most {costplan.MAX_BILLS} bills"):
+        with self.assertRaisesRegex(ValueError, f"at most {costplan.MAX_BILLS:,} bills. Remove some bills"):
             export.check_parts({"costBills": bills})
-        with self.assertRaisesRegex(ValueError, f"at most {costplan.MAX_PLANS} plan years"):
+        with self.assertRaisesRegex(ValueError, f"at most {costplan.MAX_PLANS:,} plan years. Remove some plan years"):
             export.check_parts({"costPlans": plans})
         db = dbm.connect()
         try:
@@ -442,7 +442,7 @@ class PlanYears(unittest.TestCase):
                 n = export.restore(db, pid, {"costBills": bills[:-2], "costPlans": plans[:-2]}, lambda f: None, [])
             self.assertEqual((n["costBills"], n["costPlans"]), (costplan.MAX_BILLS - 1, costplan.MAX_PLANS - 1))
             for part, rows, table, what in (("costBills", bills, "cost_bills", "bills"), ("costPlans", plans, "cost_plans", "plan years")):
-                with self.subTest(part), self.assertRaisesRegex(ValueError, f"at most {len(rows) - 1} {what}"), dbm.transaction(db):
+                with self.subTest(part), self.assertRaisesRegex(ValueError, f"at most {len(rows) - 1:,} {what}, .* Remove some {what}"), dbm.transaction(db):
                     export.restore(db, pid, {part: rows[-2:]}, lambda f: None, [])
                 self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0], len(rows) - 2)
                 with dbm.transaction(db):   # the one already here and one more: up to the limit

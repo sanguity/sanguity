@@ -607,7 +607,8 @@ def _checked_parts(data):
                 _fail(what, n, str(e).rstrip(".") + ".")
     for name, cap, what in (("costPlans", costplan.MAX_PLANS, "plan years"), ("costBills", costplan.MAX_BILLS, "bills")):
         if len(out[name]) > cap:   # as typing one more in is refused: thousands made every read of the profile slow
-            raise ValueError(f"The export has {len(out[name])} {what}, and a profile keeps at most {cap} {what}.")
+            raise ValueError(f"The export has {len(out[name]):,} {what}, and a profile keeps at most {cap:,} {what}. "
+                             f"Remove some {what} in the profile it came from, then export it again.")
     out["labmaps"], out["refiled"] = labmap.check_export(data)   # (#1097)
     return out
 

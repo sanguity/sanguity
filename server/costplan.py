@@ -90,7 +90,8 @@ def _restore(db, table, pid, bodies, who_of):
             here += 1
             continue
         if len(rows) + added >= cap:   # as typing one in is refused: thousands made every read of the profile slow
-            raise PlanError(f"A profile keeps at most {cap} {what}, and this export would bring it past that.")
+            raise PlanError(f"A profile keeps at most {cap:,} {what}, and this export would bring it past that. Remove some "
+                            f"{what} here or in the profile it came from, then load it again.")
         have.add(k)
         by, at, changed, changed_by = who_of(x)
         db.execute(f"""INSERT INTO {table}(profile_id, body, created_by, created_name, created, changed_by, changed_name,

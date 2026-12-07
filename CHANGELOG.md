@@ -230,6 +230,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   too slowly is stopped (408), and a signed one cut short counts against its address. Uploads with a right bearer
   secret are never held up. Wrong bearer secrets are answered 429 after ten in 15 minutes. Phone readings or sleep
   stages past the largest number no longer break the Body and activity tab (#1221, #1218).
+- Labs: an imported result row with a very long name made of " (" no longer makes every read of the profile take
+  seconds to minutes.
+- Costs: thousands of payments and bills to one provider on one day no longer make every read of the profile take
+  seconds to minutes, and an export with more bills or plan years than a profile keeps (2,000 and 100) is refused,
+  saying why, as typing one more in is. An export from a profile that holds more than 2,000 bills (possible only by
+  loading exports into it before) can no longer be loaded: remove some bills there and export it again.
 - Workout rules that could make matching very slow (an optional part inside a counted repeat, or many alternatives
   side by side) are refused when saved, saying why; ordinary rules like `(physical )?therapy` are taken as before
   (#1221).
@@ -246,11 +252,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   once, and pressing Confirm twice when turning on the authenticator app leaves it on. Remove demo asks the admin to
   confirm it's them first, and a passkey refused while confirming it's you says why where it was asked (#1213, #1208,
   #1224).
-- Labs: an imported result row with a very long name made of " (" no longer makes every read of the profile take
-  seconds to minutes.
-- Costs: thousands of payments and bills to one provider on one day no longer make every read of the profile take
-  seconds to minutes, and an export with more bills or plan years than a profile keeps (2,000 and 100) is refused,
-  saying why, as typing one more in is.
 
 ### Upgrade notes
 - The first start of this version reads every uploaded Apple Health export again, to take out the reproductive
