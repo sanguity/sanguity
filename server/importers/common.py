@@ -566,13 +566,25 @@ def _displays():
             if isinstance(d.get("display"), str) and d["display"].strip()}
 
 
+_LONGEST = {}
+
+
+def _longest(key, labs):
+    """The length of labs' longest name, for each of the two lab tables _suffixed reads (both cached for the process)."""
+    if key not in _LONGEST or _LONGEST[key][0] is not labs:
+        _LONGEST[key] = (labs, max(map(len, labs), default=0))
+    return _LONGEST[key][1]
+
+
 def _suffixed(name, labs):
     """(lab, org) for a name "<lab> (<org>)" as resolve_name names a lab of labs in a second unit, or None. The org's
     own brackets are allowed ("TSH (Northfield Clinic (East))"), and the longest lab is read first ("CMV PCR (log)
     (Northfield Clinic)" is CMV PCR (log)'s)."""
     if not name.endswith(")"):
         return None
-    i = len(name)
+    # only a prefix as long as a lab's name can be one: a row name of 1 MiB of " (" copied and looked up each prefix
+    # ending at one, quadratic, on every read of the profile
+    i = min(len(name), _longest(id(labs), labs) + 2)
     while (i := name.rfind(" (", 0, i)) > 0:
         if name[:i] in labs and i + 2 < len(name) - 1:
             return name[:i], name[i + 2:-1]

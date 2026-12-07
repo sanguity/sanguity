@@ -246,6 +246,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   once, and pressing Confirm twice when turning on the authenticator app leaves it on. Remove demo asks the admin to
   confirm it's them first, and a passkey refused while confirming it's you says why where it was asked (#1213, #1208,
   #1224).
+- Labs: an imported result row with a very long name made of " (" no longer makes every read of the profile take
+  seconds to minutes.
 
 ### Upgrade notes
 - The first start of this version reads every uploaded Apple Health export again, to take out the reproductive
