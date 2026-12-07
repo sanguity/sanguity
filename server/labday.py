@@ -39,6 +39,8 @@ def months_back(day, n):
     """The day n months before day (the 31st to the month's last day where it has none)."""
     y, m = divmod(day.year * 12 + day.month - 1 - n, 12)
     m += 1
+    if y < 1:   # (a lab day in the first years: nothing is earlier than the first day there is)
+        return datetime.date.min
     last = (datetime.date(y + m // 12, m % 12 + 1, 1) - datetime.timedelta(days=1)).day
     return datetime.date(y, m, min(day.day, last))
 
@@ -50,6 +52,8 @@ def _convert(s, uc):
     pts = []
     for p in s["pts"]:
         q = dict(p)
+        if p["v"] is not None and not common.finite(p["v"] * a + b):   # (past the largest float, said in no unit)
+            return s
         if p["v"] is not None:
             shown = p["text"] or summary.fmt_num(p["v"])
             q["reported"] = f"{shown} {units.said(s['unit'])}".strip()
@@ -59,6 +63,8 @@ def _convert(s, uc):
                 q["text"] = (bound.group(0).strip() if bound else "") + units.fmt(q["v"], units.sig(shown))
         for k in ("lo", "hi"):
             if p[k] is not None:
+                if not common.finite(p[k] * a + b):
+                    return s
                 q[k] = float(units.fmt(p[k] * a + b, units.sig(repr(p[k]))))
         pts.append(q)
     return {**s, "unit": to, "pts": pts}
@@ -89,8 +95,11 @@ def _who(data, day, tz):
     for e in data.get("events") or []:
         if e.get("hidden") or summary.local_day(e.get("t"), tz) != day or e.get("k") not in ("lab", "labitem"):
             continue
-        d = details.get(str(e.get("id"))) or {}
-        for r in [details.get(str(i)) or {} for i in d.get("ids") or []] if d.get("type") == "labday" else [d]:
+        d = details.get(str(e.get("id")))
+        d = d if isinstance(d, dict) else {}
+        ids = d.get("ids") if isinstance(d.get("ids"), list) else []
+        got = [details.get(str(i)) for i in ids] if d.get("type") == "labday" else [d]
+        for r in [r for r in got if isinstance(r, dict)]:
             labs.append(str(r.get("lab") or "").strip())
             by.append(str(r.get("provider") or "").strip())
     return [x for x in dict.fromkeys(labs) if x], [x for x in dict.fromkeys(by) if x]
