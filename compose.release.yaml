@@ -67,7 +67,7 @@ services:
     volumes:
       - ${AUTH_DIR:-./auth}:/run/secrets/sanguity:ro   # data_key: the encryption key, kept apart from the data and its backups
       - ${DATA_DIR:-./data}:/data
-      - ${BACKUP_DIR:-./backups}:/backups   # backups go here (Admin → Backups, or server.manage backup)
+      - ${BACKUP_DIR:-./backups}:/backups   # backups go here (Settings → Install → Backups, or server.manage backup)
       - ${RECORDS_DIR:-./records}:/srv/records:ro
       - ${WATCH_DIR:-./watch-data}:/watch:ro   # read-only: the summaries in public/, and its data for backups (#227)
       - ${WATCH_DIR:-./watch-data}/keys:/watch/keys   # the app writes the receiver's per-profile secrets here (#46)

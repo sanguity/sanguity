@@ -69,7 +69,7 @@ services:
       - ./demo/generate.py:/app/demo/generate.py:ro   # Add a demo profile (server/demo.py, #1101)
       - ./auth:/run/secrets/sanguity:ro   # data_key: the encryption key, kept apart from the data and its backups
       - ${DATA_DIR:-./data}:/data
-      - ${BACKUP_DIR:-./backups}:/backups   # backups go here (Admin → Backups, or server.manage backup)
+      - ${BACKUP_DIR:-./backups}:/backups   # backups go here (Settings → Install → Backups, or server.manage backup)
       - ${RECORDS_DIR:-./records}:/srv/records:ro
       - ${WATCH_DIR:-./watch-data}/public:/srv/watch:ro
       - ${WATCH_DIR:-./watch-data}/keys:/srv/watch-keys   # the app writes the receiver's per-profile secrets here
