@@ -1348,6 +1348,56 @@ class Api(unittest.TestCase):
         self.assertEqual([client().post("/api/login", json={"username": "tru1213", "password": PWW}, headers=H).status_code
                           for _ in range(7)], [200] * 7)
 
+    def test_one_time_password_tries_are_held_like_any_other(self):   # #1213.3 with #1430
+        """A one-time password read aloud (in capitals, or spaced) is checked in both forms within one try: twelve
+        sent at once still get only the free tries (5), and a right one isn't counted against the next. A password
+        change that checks no password (a first sign-in's own, or the one asked to type it) uses up no try."""
+        import threading, time
+        from server import accounts
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username='otp1213'")
+        uid, temp = accounts.create(db, "otp1213")
+        db.close()
+        real, calls = sec.verify_password, []
+
+        def slow(*a):
+            calls.append(a[1])
+            time.sleep(0.4)
+            return real(*a)
+
+        sec.throttle.clear(*list(sec.throttle._fails))
+        bad = "abcd efgh jkmn pqrs"   # read aloud: a second form to check, still wrong
+        out = [None] * 12
+        with mock.patch.object(sec, "verify_password", slow):
+            send = lambda i: client().post("/api/login", json={"username": "otp1213", "password": bad}, headers=H).status_code   # noqa: E731
+            threads = [threading.Thread(target=lambda i=i: out.__setitem__(i, send(i))) for i in range(12)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(sorted(out), [401] * 5 + [429] * 7)
+        self.assertEqual(len(calls), 10)   # five tries, each in both forms
+        # a right one read aloud is given back: never held up, nor are the wrong ones after it
+        sec.throttle.clear(*list(sec.throttle._fails))
+        self.assertEqual([client().post("/api/login", json={"username": "otp1213", "password": temp.upper()}, headers=H).status_code
+                          for _ in range(7)], [200] * 7)
+        self.assertEqual([client().post("/api/login", json={"username": "otp1213", "password": bad}, headers=H).status_code
+                          for _ in range(6)], [401] * 5 + [429])
+        # a password change that checks none: 4 wrong ones, then ones with none to check, and the fifth wrong is still free
+        sec.throttle.clear(*list(sec.throttle._fails))
+        fresh, stale = self.login("otp1213", temp), self.login("otp1213", temp)
+        x = dbm.connect()
+        x.execute("UPDATE sessions SET verified_at=? WHERE id=(SELECT MAX(id) FROM sessions)", (dbm.now() - 3600,))   # stale's
+        x.close()
+        sec.throttle.clear(*list(sec.throttle._fails))
+        wrong = lambda: stale.post("/api/me/password", json={"current": "not it at all", "new": "a brand new long passphrase"}, headers=H).status_code   # noqa: E731
+        self.assertEqual([wrong() for _ in range(4)], [403] * 4)
+        for _ in range(3):
+            r = stale.post("/api/me/password", json={"new": "a brand new long passphrase"}, headers=H)   # none typed: asked for it
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, "Type the one-time password you signed in with, as Current password."))
+            self.assertEqual(fresh.post("/api/me/password", json={"new": "short"}, headers=H).status_code, 400)   # the first change's, not asked
+        self.assertEqual([wrong(), wrong()], [403, 429])
+
     def test_breached_and_context_passwords_are_refused(self):
         from server import accounts
         breached = ("correct horse battery staple", "Correct Horse Battery Staple 1!", "iloveyouiloveyou", "passwordpassword1")
