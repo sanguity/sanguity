@@ -585,6 +585,22 @@ class Summary(unittest.TestCase):
                      "with the bloodwork reviewed)", "on a Letter page, ending here"):
             self.assertIn(part, words)
 
+    def test_a_typed_medications_strength(self):   # a medication added with a strength shows it, as the drawer does
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Typed (fictional)", owner_id=self.uid["robin"])
+        db.close()
+        r = self.c["robin"].post(f"/api/profiles/{pid}/medications/own", headers=H,
+                                 json={"name": "Lisinopril", "strength": "10 mg tablet", "dose": "Take 1 tablet daily", "start": d(-5)})
+        self.assertEqual(r.status_code, 201, r.text)
+        opts = self.opts(appointment=None, sections=["medications"])
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json=opts, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([(m["name"], m["instructions"]) for m in r.json()["medications"]],
+                         [("Lisinopril 10 mg tablet", "Take 1 tablet daily")], "the preview: the strength typed, after the name")
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=opts, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("Lisinopril 10 mg tablet", text_of(r.content)[1], "the PDF too")
+
     def test_no_records(self):
         db = dbm.connect()
         pid = prof.create_profile(db, "Empty (fictional)", owner_id=self.uid["robin"])
