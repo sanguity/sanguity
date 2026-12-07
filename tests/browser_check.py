@@ -29303,6 +29303,54 @@ def main():
             pick_profile(page, "1")   # the records page loads again for it
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             check("…switching there opens the other", js("document.getElementById('profile').value") == "1" and js("localStorage.getItem('ht-profile')") == "1")
+            # (app test a3) an address naming a profile you can't open, one that isn't shared with you (an ownerless one here)
+            # or one that doesn't exist: the page says so, the same words either way, and offers your profiles; it doesn't
+            # open another one in its place, nor take the address or this browser's last for it. Every page that shows a
+            # profile; with no ?profile= the records page still opens your last
+            from server import db as dbm_a3, profiles as prof_a3
+            db_a3 = dbm_a3.connect()
+            try:
+                hid_a3 = prof_a3.create_profile(db_a3, "Not shared (fictional)")
+            finally:
+                db_a3.close()
+            seen_a3 = {}
+            try:
+                for path_a3 in (f"/?profile={hid_a3}#labs", "/?profile=999", f"/sources.html?profile={hid_a3}#upload", f"/sharing.html?profile={hid_a3}#about",
+                                "/guide.html?profile=999"):
+                    page.goto(base + path_a3)
+                    try:
+                        page.wait_for_selector("#profileMissing", timeout=15000)
+                    except Exception:
+                        pass
+                    settle(600)
+                    seen_a3[path_a3] = js("""() => { const m = document.getElementById('profileMissing');
+                        return {said: m ? m.querySelector('h1')?.textContent : null,
+                                shown: [...document.querySelector('main').children].filter(c => c.checkVisibility()).map(c => c.id),
+                                offered: m ? [...m.querySelectorAll('a[href]')].map(a => [a.textContent, a.getAttribute('href')]) : null,
+                                records: typeof PROFILE !== 'undefined' && !!PROFILE, picked: document.getElementById('profile')?.value || '',
+                                at: location.search + location.hash, last: localStorage.getItem('ht-profile')}; }""")
+            finally:
+                db_a3 = dbm_a3.connect()
+                try:
+                    prof_a3.delete_profile(db_a3, hid_a3)
+                finally:
+                    db_a3.close()
+
+            def want_a3(path):
+                q, _, h = path.partition("#")
+                file = q.split("?")[0].lstrip("/") or "index.html"
+                return {"said": "This profile doesn't exist or isn't shared with you", "shown": ["profileMissing"],
+                        "offered": [[n, f"{file}?profile={i}{'#' + h if h else ''}"] for n, i in (("My records", 1), ("Second person", 2))],
+                        "records": False, "picked": "", "at": "?" + q.split("?")[1] + ("#" + h if h else ""), "last": "1"}
+            bad_a3 = {p: s for p, s in seen_a3.items() if s != want_a3(p)}
+            check("an address naming a profile not shared with you, or none that exists (?profile=999), says “This profile doesn't exist or "
+                  "isn't shared with you” on the records page, Sources, the profile's page and Getting started, the same words either way, "
+                  "with your profiles to pick, and opens no other profile in its place (app test a3)", not bad_a3, bad_a3)
+            page.goto(base + "/")
+            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            check("…and with no ?profile= the records page opens this browser's last profile, as before (app test a3)",
+                  js("[PROFILE.id, location.search, !document.getElementById('profileMissing')]") == [1, "?profile=1", True],
+                  js("[typeof PROFILE !== 'undefined' && PROFILE?.id, location.search]"))
             # #397: a link in the top bar that acts on a profile opens the one shown on its page, not this browser's last:
             # Second person shown here, My records picked in another browser tab since; each of Add's links, Display and
             # Getting started, followed from here, opens Second person
