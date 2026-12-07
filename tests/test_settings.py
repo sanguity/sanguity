@@ -1427,6 +1427,23 @@ class Settings(unittest.TestCase):
         self.assertEqual(settings.from_file({"tabs": {"order": old, "hidden": ["heatmap", "costs"]}})["tabs"],
                          {"order": ["overview", "labs", "health", "medications", "timeline", "costs"], "hidden": ["costs"]})
 
+    def test_workout_rules_checked_again_when_read(self):
+        """A workout rule stored under an older, weaker check (one whose pattern can freeze the page's JavaScript) is
+        left out when the setting is read (merged, the Settings page's values, an export); the profile's other rules
+        are kept."""
+        pid = self.fresh_profile("Old workout rules (fictional)")
+        good = [{"match": "physical therapy", "regex": False, "name": "PT", "minutes": 45},
+                {"match": "^(morning|evening) run", "regex": True, "name": "Run", "minutes": 30}]
+        slow = {"match": "(\\w|a)" * 12 + ".*.*!", "regex": True, "name": "Slow", "minutes": 30}
+        db = dbm.connect()
+        text = json.dumps([good[0], slow, good[1]])
+        db.execute("INSERT INTO settings(key, profile_id, user_id, value, sealed, changed, changed_by) "
+                   "VALUES('visitWorkouts', ?, NULL, NULL, ?, ?, NULL)", (pid, crypto.enc(text), dbm.now()))
+        stored = settings.stored(db, "profile", pid)["visitWorkouts"]
+        exported = settings.to_file(db, pid)["visitWorkouts"]
+        db.close()
+        self.assertEqual((self.merged(pid)["visitWorkouts"], stored, exported), (good, good, good))
+
     def test_tabs_before_medications(self):
         """#275: a layout saved before the Medications tab gets it after Body and activity, wherever that is and whether or
         not it's hidden (shown itself), not at the end; a layout that names it keeps it where it is, hidden or not. Sent

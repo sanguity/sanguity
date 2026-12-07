@@ -358,6 +358,13 @@ class WorkoutRules(unittest.TestCase):
                   "(.|)" * 8 + ".*.*!", "(a|b)*!", "(\\w|a)*!", "(a+b|a+c)*!", "(\\d|[0-9])" * 9 + "!", "(ab|ac)" * 9 + "!"]:
             self.refused(p, "very slow")
 
+    def test_a_bracket_first_in_a_set_refused(self):
+        """In Python a ] straight after [ or [^ is one of the set's characters; in the page's JavaScript [] matches
+        nothing and [^] any character, so what Python reads as the set's characters runs there as a pattern of its own:
+        "[^](a|a)*!]" took over 20 seconds in node on a 200-character title. Written \\] it means the same in both."""
+        for p in ["[^](a|a)*!]", "[]a]", "[^]x]", "physical therapy|[^](\\w+\\s?)+$]"]:
+            self.refused(p, "\\]")
+
     def test_accepted_ones_run_fast_in_a_browser(self):
         """Every rule the tests accept runs quickly in JavaScript too (node, as the page would), on a 200-character
         title made to make it backtrack: Python's regular expressions backtrack differently."""
@@ -369,7 +376,9 @@ class WorkoutRules(unittest.TestCase):
               "visit \\(?follow", "(a?b?)?c", "a?a?a?a?a?a?a?a?", "(ab){2,5}", "^(morning|evening) (run|walk|swim|ride)",
               "(physical|occupational|speech) therap(y|ies)", "(pt|ot)( session| visit)?", "(?:ab|a)c", "(.|)" * 8 + "!",
               "^(a|b)c", "a*a*b", ".*a.*x", "[a ]+$x", "a+(?:b|c)?a*x", "run|walk|cycle", "(.|)" * 8 + ".*!",
-              "(.|)" * 4 + ".*.*!", "[\\wa]" * 12 + ".*.*!", "(physical )?therapy.*gym.*x"]
+              "(.|)" * 4 + ".*.*!", "[\\wa]" * 12 + ".*.*!", "(physical )?therapy.*gym.*x", "[\\]a]", "[^\\]]",
+              "^(pt|ot|slp|speech|physical|occupational) .* (visit|session|eval).*$",
+              "(morning|evening|afternoon) (run|walk|swim|ride|hike).*(park|trail).*"]
         for p in ok:
             self.check([{"match": p, "regex": True, "name": "X", "minutes": 30}])
         js = ("const t = 'a'.repeat(200), out = {};"
