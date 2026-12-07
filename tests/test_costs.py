@@ -582,6 +582,33 @@ class Costs(unittest.TestCase):
             self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200)
 
 
+def _many_bills(n, amount=10.0, bill=1000.01):
+    """n payments of amount and n bills of bill + j, one day and one provider, through oop._pay_bills: how many of
+    each were matched."""
+    day = oop._day("2026-03-01")
+    counted = [{"i": i, "claim": None, "premium": False, "bill": None, "_day": day, "_amt": amount, "_p": {"payee": CLINIC}}
+               for i in range(n)]
+    bills = [{"id": j, "claim": None, "service": "2026-03-01", "provider": CLINIC, "amount": round(bill + j, 2),
+              "payments": [], "paid": 0.0} for j in range(n)]
+    oop._pay_bills(counted, bills)
+    return sum(p["bill"] is not None for p in counted), sum(bool(b["payments"]) for b in bills)
+
+
+class ManyBills(unittest.TestCase):
+    def test_paid_bills_within_a_bound(self):
+        """Matching payments to bills runs on every read of the profile: 1,200 payments and 1,200 bills of one day and
+        provider (a 198 KB export, its bills loaded past the 2,000 typed in) took 26 s each time, each bill looking
+        through every payment beside every bill."""
+        from tests import bounded
+        r = bounded.run(_many_bills, 1200, cpu_seconds=2, seconds=120)
+        self.assertTrue(r.ok, r)
+        self.assertEqual(r.value, (0, 0), "$10 payments never add up to $1,000.01")
+        r = bounded.run(_many_bills, 1200, 10.0, 100.0, cpu_seconds=2, seconds=120)
+        self.assertTrue(r.ok, r)
+        # oldest first: $100 takes ten, $110 eleven ... $490 forty-nine (1,180 payments); $101 and the like none
+        self.assertEqual(r.value, (1180, 40))
+
+
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
 class ActivityWords(unittest.TestCase):
     def test_a_same_mark_in_the_log(self):   # #1193
