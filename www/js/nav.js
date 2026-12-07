@@ -349,7 +349,7 @@ const SgNav = (() => {
     draw();
     const main = document.querySelector("main"), say = "This profile doesn't exist or isn't shared with you";
     if (!main || document.getElementById("profileMissing")) return null;
-    for (const c of main.children) c.hidden = true;
+    for (const c of main.children) if (c.id !== "insecure") c.hidden = true;   // (the plain-HTTP warning stays, when it's shown)
     const to = id => {
       const q = new URLSearchParams(location.search);
       q.set("profile", id);
