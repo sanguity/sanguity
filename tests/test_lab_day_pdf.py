@@ -288,6 +288,39 @@ class LabDayPdf(unittest.TestCase):
         finally:
             c.put("/api/settings/user/dates.timeZone", json={"value": ""}, headers=H)
 
+    def _own_profile(self, data):
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Odd records (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                records.store(db, pid, data, "dataset")
+        finally:
+            db.close()
+        return pid
+
+    def test_odd_records_are_no_500(self):   # an imported file's dates, numbers and shapes: the PDF is made or refused in words
+        lab = lambda d, v, lo=None, hi=None: {"name": "Glucose, Blood", "unit": "mmol/L", "panel": "", "txt": [],
+                                              "pts": [[d + "T08:00:00", v, lo, hi, "", str(v)]]}
+        cases = {
+            "year 1": ("0001-01-01", {"events": [{"id": 1, "t": "0001-01-01", "k": "labitem", "title": "Glucose"}], "details": {},
+                                       "costs": [], "upcoming": [], "labs": [lab("0001-01-01", 5.0, 3.9, 5.5)]}),
+            "huge value": (DAY, {"events": [], "details": {}, "costs": [], "upcoming": [],
+                                  "labs": [lab(DAY, 1e308, 0, 1e308)]}),
+            "ids not a list": (DAY, {"events": [{"id": 1, "t": at(DAY), "k": "labitem", "title": "Glucose"},
+                                                 {"id": 2, "t": at(DAY), "k": "labitem", "title": "Glucose"}],
+                                      "details": {"1": {"type": "labday", "ids": 7}, "2": {"type": "labday", "ids": ["3"]}, "3": "text"},
+                                      "costs": [], "upcoming": [], "labs": [lab(DAY, 5.0, 3.9, 5.5)]}),
+        }
+        c = self.c["robin"]
+        c.put("/api/settings/user/units", json={"value": {"lab": "conventional"}}, headers=H)
+        try:
+            for name, (day, data) in cases.items():
+                pid = self._own_profile(data)
+                r = c.post(f"/api/profiles/{pid}/summary/lab-day", json={"day": day}, headers=H)
+                self.assertEqual(r.status_code, 200, name + ": " + r.text[:200])
+        finally:
+            c.put("/api/settings/user/units", json={"value": {}}, headers=H)
+
     def test_the_persons_day(self):
         c = self.c["robin"]
         c.put("/api/settings/user/dates.timeZone", json={"value": "America/Chicago"}, headers=H)
