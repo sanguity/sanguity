@@ -474,6 +474,30 @@ class PublicSamples(unittest.TestCase):
         self.assertEqual(an.device("Health"), "Health", "an app's name is no person's")
         self.assertEqual(an.device("My iPhone"), "My iPhone")
 
+    def test_a_device_name_with_a_comma_or_a_double_space_keeps_no_letter_of_the_owner(self):
+        """A device's name: field is read up to the next field, not the first comma ("Robin, Ellis's iPhone"), and a
+        double space inside the owner's name leaves no initial behind."""
+        an = A.Anonymiser(seed=SEED)
+        dev = "<<HKDevice: 0x283f1c0e0>, name:{}, manufacturer:Apple Inc., model:iPhone, hardware:iPhone12,1, software:17.1>"
+        for pass_ in (1, 2):
+            for name in ("Robin, Ellis\u2019s iPhone", "Robin, Ellis's iPhone"):
+                got = an.device(dev.format(name))
+                if pass_ == 2:
+                    self.assertNotIn("Ellis", got, got)
+                    self.assertNotIn("Robin", got, got)
+                    self.assertIn("manufacturer:Apple Inc.", got)
+            for name, want in (("Robin  Ellis's iPhone", r"[A-Z][a-z]+ [A-Z][a-z]+'s iPhone"),
+                               ("iPhone de Robin  Ellis", r"iPhone de [A-Z][a-z]+ [A-Z][a-z]+")):
+                for got in (an.device(name), an.device(dev.format(name))):
+                    if pass_ == 2:
+                        self.assertRegex(got, want if got == an.device(name) else r"name:" + want.replace("^", ""), (name, got))
+                        self.assertNotIn("Robin", got)
+                        self.assertNotIn("Ellis", got)
+                        self.assertNotRegex(got, r"\b[RE][A-Z][a-z]", got)
+            if pass_ == 1:
+                an.finish_collecting()
+                an.cache = {}
+
     def test_a_known_accented_name_joined_to_something(self):   # #1240.4, review round 1
         doc = ('<?xml version="1.0" encoding="UTF-8"?>\n<ClinicalDocument xmlns="urn:hl7-org:v3">\n'
                '  <recordTarget><patientRole><id extension="00918273" root="2.16.840.1.113883.19.5.2"/>\n'
