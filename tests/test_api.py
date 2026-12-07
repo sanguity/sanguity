@@ -1348,6 +1348,21 @@ class Api(unittest.TestCase):
         self.assertEqual([client().post("/api/login", json={"username": "tru1213", "password": PWW}, headers=H).status_code
                           for _ in range(7)], [200] * 7)
 
+    def test_a_short_password_hold_always_asks_for_the_current_one(self):   # 0.3.0's security pass of #1430
+        """Held for its own short password (no one-time password): even a fresh password sign-in types it as Current."""
+        from server import accounts
+        pw = "sid keeps a long passphrase"
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username='short1430'")
+        uid, _ = accounts.create(db, "short1430", password=pw)
+        db.execute("UPDATE users SET must_change_pw=1, temp_pw_expires=NULL WHERE id=?", (uid,))
+        db.close()
+        c = self.login("short1430", pw)
+        r = c.post("/api/me/password", json={"new": "sid chose a longer passphrase"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (403, "Type your current password, as Current password."))
+        r = c.post("/api/me/password", json={"current": pw, "new": "sid chose a longer passphrase"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+
     def test_a_held_accounts_passkey_alone_cant_choose_its_password(self):   # 0.3.0's security pass of #1430
         """After an admin's reset, which keeps the account's passkeys (it may follow a lost phone), a passkey sign-in
         is asked for the one-time password as Current password, as is anyone after it expired; only a sign-in that

@@ -247,7 +247,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   confirm it's them first, and a passkey refused while confirming it's you says why where it was asked (#1213, #1208,
   #1224).
 - After an admin's Reset password, the account's passkey or sign-in provider no longer lets someone choose its new
-  password without the one-time password, nor anyone once it has expired; and a wrong password takes no longer to
+  password without the one-time password, nor anyone once it has expired; an account held only for a short password
+  now always types its current password to change it; and a wrong password takes no longer to
   refuse for an account with a one-time password waiting than for any other, so it doesn't tell which are (#1430).
 
 ### Upgrade notes
