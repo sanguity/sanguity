@@ -71,6 +71,23 @@ function numberRead(t) {
   const x = +s, [num, exp = 0] = s.replace(/^[-+]/, "").split(/e/i), [whole, frac = ""] = num.split(".");
   return Number.isFinite(x) ? {x, sig: Math.max(1, (whole + frac).replace(/^0+/, "").length), dec: Math.max(0, frac.length - exp)} : null;
 }
+/* an amount of money as typed on Costs (common.money_text, the server's reading, which has the last word; release 0.3.0:
+   every comma was taken out, so "12,50" was saved as 1250): its number once "$" and spaces are gone; a comma before
+   groups of three digits in thousands ("1,250", "12,500.00"), one before one or two digits at the end a decimal comma
+   ("12,50" 12.5); "commas" for any other comma ("1,2,3", "12,5000"), said as MONEY_COMMAS; null for what isn't one */
+const MONEY_COMMAS = "write commas only between thousands and a point before the cents, such as 1,250.00 or 12.50";
+function moneyRead(t) {
+  let s = String(t ?? "").replace(/[\s$]/g, "");
+  const neg = s.startsWith("-");
+  if (neg) s = s.slice(1);
+  if (s.includes(",")) {
+    if (/^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]*)?$/.test(s)) s = s.split(",").join("");
+    else if (/^[0-9]+,[0-9]{1,2}$/.test(s)) s = s.replace(",", ".");
+    else return "commas";
+  }
+  const x = /^(?:[0-9]+\.?[0-9]*|\.[0-9]+)$/.test(s) ? +s : NaN;
+  return Number.isFinite(x) ? (neg ? -x : x) : null;
+}
 /* a comparator as Labs words a limit (rangeWords: "≤ 5", "< 5"): "<", "≤", ">", "≥"; boundWords(c, v): a value given as a
    bound said so ("≤ 5", "> 10"), else the value alone (#875: Type them in's check line said "=<5" as "5") */
 const BOUND_WORD = {"<": "<", "<=": "≤", ">": ">", ">=": "≥"};

@@ -617,11 +617,13 @@ function renderPaid(box, claimRows) {
    (costplan.py, DATA.oop.years); arithmetic only, the numbers always as text, each strip their picture (aria-hidden),
    on the limit's scale */
 const planState = {edit: null};   // the plan year being typed: "new", its id, or null
-/* an amount typed in ("$1,250.00"): its number by ranges.js numberRead, the one reader (#874), once the dollar sign,
-   thousands commas and spaces are gone; none for an empty field, NaN for a negative or what isn't a number */
+/* an amount typed in ("$1,250.00", "12,50"), checked by ranges.js moneyRead and sent as typed, for the server to read
+   (common.money_text, the same reading; release 0.3.0: every comma was taken out here, so "12,50" was saved as 1250):
+   {t} the text to send, or {wrong(name, e.g.)} what's wrong with it in words; null for an empty field */
 const amountIn = v => {
-  const t = String(v).replace(/[$,\s]/g, ""), n = t === "" ? null : numberRead(t);
-  return t === "" ? null : n && !/[-+e]/i.test(t) ? n.x : NaN;
+  const t = String(v).trim(), x = t === "" ? null : moneyRead(t);
+  return t === "" ? null : x === "commas" ? {wrong: name => `The ${name}, ${t}, can't be read: ${MONEY_COMMAS}.`}
+    : x == null || x < 0 ? {wrong: (name, eg) => `Type the ${name} as an amount, such as ${eg}.`} : {t};
 };
 /* a plan year's or a bill's change; its reply's oop put in place. -> true saved, false refused (the server's answer, so
    nothing was kept), null unknown (the server not reached) */
@@ -657,8 +659,9 @@ function planForm(p) {   // a plan year typed: new (p null) or changed
   form.append(el("button", {class: "btn primary", type: "button", text: "Save", onclick: () => {
     const body = {start: $("#plan-start").value};
     for (const k of ["deductible", "oop", "familyDeductible", "familyOop"]) {
-      body[k] = amountIn($("#plan-" + k).value);
-      if (Number.isNaN(body[k])) { sayIn(msg, `Type the ${$(`label[for=plan-${k}] span`).textContent.replace(/ \(optional\)/, "").toLowerCase()} as an amount, such as 3000.`, true); $("#plan-" + k).focus(); return; }
+      const a = amountIn($("#plan-" + k).value), name = $(`label[for=plan-${k}] span`).textContent.replace(/ \(optional\)/, "").toLowerCase();
+      body[k] = a && a.t;
+      if (a && a.wrong) { sayIn(msg, a.wrong(name, 3000), true); $("#plan-" + k).focus(); return; }
     }
     costSend(p ? `plans/${p.id}` : "plans", p ? "PUT" : "POST", body, msg, () => { planState.edit = null; summaryState.year = body.start;   // the Summary on it (#1163)
       requestAnimationFrame(() => { ($(p ? `#plan-${p.id} .plan-change` : "#planAdd") || $("#planCard h3")).focus(); announce("Plan year saved."); }); });
@@ -812,9 +815,9 @@ function billForm(b) {   // a bill typed: new (b null) or changed
     try { await billSave(); } finally { busy = false; $("#billEdit .btn.primary")?.removeAttribute("aria-disabled"); }
   }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
   async function billSave() {
-    const body = {service: $("#bill-service").value, provider: $("#bill-provider").value.trim(), amount: amountIn($("#bill-amount").value),
+    const a = amountIn($("#bill-amount").value), body = {service: $("#bill-service").value, provider: $("#bill-provider").value.trim(), amount: a && a.t,
       due: $("#bill-due").value || null, claim: +claim.value, drop_file: !!$("#bill-drop")?.checked};
-    if (Number.isNaN(body.amount)) { sayIn(msg, "Type the amount billed as an amount, such as 1240.", true); $("#bill-amount").focus(); return; }
+    if (a && a.wrong) { sayIn(msg, a.wrong("amount billed", 1240), true); $("#bill-amount").focus(); return; }
     // (#1228) what the server needs, before the file is sent: it was saved as a document first, then again on each Save
     const missing = [["service", "Type the date of service."], ["provider", "Type who the bill is from."], ["amount", "Type the amount billed."]]
       .find(([k]) => body[k] == null || body[k] === "");

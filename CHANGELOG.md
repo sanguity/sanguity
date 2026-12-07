@@ -114,6 +114,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   stays so (#1338).
 
 ### Fixed
+- An amount typed on Costs with a comma is no longer multiplied: "12,50" as a bill's amount was saved as $1,250.00; now a comma before groups of three digits is in thousands ("1,250", "12,500.00"), one before one or two digits at the end is a decimal comma ("12,50" is $12.50), and any other ("1,2,3", "12,5000") is refused, saying how to write it, for bills, plan years and payments or claims typed in.
 - The anonymiser (`tools/anonymise.py`) no longer keeps part of a phone owner's name in an Apple Health device: a name with a comma in it (`name:Robin, Ellis’s iPhone`) is read up to the next field, and a double space inside the name no longer leaves an initial.
 - A far date in an imported file (an appointment or result dated 9999-12-31, say), a lab day in year 1, a value near the largest number, or a lab day with odd details no longer makes the calendar feed or the lab-day PDF fail: a date outside the feed or day is left out, and an unconvertible value stays in the unit it was reported in.
 - Backups and upgrades: restoring a backup made with another encryption key is refused before anything is replaced,

@@ -120,6 +120,14 @@ def amount(v, what, optional=False, negative=False):
         if optional:
             return None
         raise PlanError(f"Type the {what}.")
+    if isinstance(v, str):   # as typed on Costs, read here, not by the page (release 0.3.0: "12,50" was saved as 1250)
+        try:
+            x = common.money_text(v)
+        except common.MoneyCommas as e:
+            raise PlanError(f"The {what}, {v.strip()[:40]}, can't be read: {e}.") from None
+        if x is None:
+            raise PlanError(f"The {what} isn't an amount.")
+        v = x
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not common.finite(v):   # (1e999 as 400 digits too)
         raise PlanError(f"The {what} isn't an amount.")
     if (v < 0 and not negative) or abs(v) > MAX_AMOUNT:

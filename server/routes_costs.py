@@ -115,10 +115,10 @@ def _entry(db, s, pid, request, of, change, do):
 
 class Plan(BaseModel):
     start: str
-    deductible: Optional[float] = None
-    oop: Optional[float] = None
-    familyDeductible: Optional[float] = None
-    familyOop: Optional[float] = None
+    deductible: Optional[Union[float, str]] = None
+    oop: Optional[Union[float, str]] = None
+    familyDeductible: Optional[Union[float, str]] = None
+    familyOop: Optional[Union[float, str]] = None
 
 
 @router.post("/api/profiles/{pid}/costs/plans", status_code=201)
@@ -145,7 +145,7 @@ def remove_plan(pid: int, eid: int, request: Request, response: Response, s=Depe
 class Bill(BaseModel):
     service: str
     provider: str = ""
-    amount: Optional[float] = None
+    amount: Optional[Union[float, str]] = None
     due: Optional[str] = None
     claim: Optional[int] = None
     file_import: Optional[int] = None

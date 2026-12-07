@@ -260,7 +260,11 @@ class Reader:
         s = self.v.get(f, "")
         if not s:
             return None
-        x = csv_labs.number(s.replace("$", "").replace("USD", "").strip())
+        t = s.replace("$", "").replace("USD", "").strip()
+        try:   # a comma read as on Costs (common.money_text, release 0.3.0): "12,5000" was 12.5
+            x = common.money_text(t) if "," in t else csv_labs.number(t)
+        except common.MoneyCommas as e:
+            return self.bad(f, f"has an {CAPTION.get(f, f)} that can't be read ({s}): {e}")
         if x is None or x < 0:
             return self.bad(f, f"has an {CAPTION.get(f, f)} that isn't an amount ({s})")
         if common.too_much_money(x):   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
