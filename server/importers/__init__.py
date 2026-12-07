@@ -204,6 +204,13 @@ def check(out, files=None):
         if not isinstance(s, dict) or "name" not in s or not isinstance(s.get("pts", []), list):
             p.append(f"lab series {i} needs a name and a pts list")
             continue
+        odd = [f"lab series {i}: its {k} must be text" for k in ("name", "unit", "reported")
+               if (k == "name" or s.get(k) is not None) and not isinstance(s.get(k), str)]
+        odd += [f"lab series {i}: its {k} must be an object" for k in ("same", "apart", "unlisted")
+                if k in s and not isinstance(s[k], dict)]   # (the page reads them as {point index: ...})
+        if odd:
+            p += odd
+            continue
         if len(str(s["name"])) > MAX_NAME or len(str(s.get("unit") or "")) > MAX_NAME:
             p.append(f"lab series {i}: its name or unit is longer than {MAX_NAME:,} characters")
             continue

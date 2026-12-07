@@ -168,6 +168,21 @@ def as_reported(db, pid):
 
 # ---------------------------------------------------------------- what's there to match to
 
+WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk")   # a series' marks worked out each time its profile's
+# records are put together (crossmatch.apply, copies and unlisted; units.annotate), never kept from a file
+
+
+def series_body(b):
+    """A series' body as stored, as it's read: None when it has no name in text (left out, as importers.check refuses
+    it now), its worked-out marks dropped and a unit or reported name that isn't text with them. A series stored
+    before importers.check refused such shapes ("unlisted": ["0"], a name given as a list) made its profile's records
+    page, Visit summary, lab-day PDF and share links with Lab results answer 500 (0.3.0 security pass)."""
+    if not isinstance(b, dict) or not isinstance(b.get("name"), str):
+        return None
+    return {k: v for k, v in b.items() if k not in WORKED_OUT
+            and not (k in ("unit", "reported") and v is not None and not isinstance(v, str))}
+
+
 def profile_series(db, pid):
     """The profile's lab series: {name: {"unit": the unit most of its rows have, "loinc": {codes}}}."""
     units, codes = collections.defaultdict(collections.Counter), collections.defaultdict(set)
@@ -177,7 +192,8 @@ def profile_series(db, pid):
             s = json.loads(crypto.dec(r["body"]))
         except (ValueError, TypeError):
             continue
-        if not isinstance(s, dict) or not isinstance(s.get("name"), str):
+        s = series_body(s)
+        if s is None:
             continue
         name = shown.get(r["id"], s["name"])
         units[name][str(s.get("unit") or "")] += 1
@@ -714,7 +730,7 @@ def _series(db, pid):
             b = json.loads(crypto.dec(r["body"]))
         except (ValueError, TypeError):
             continue
-        if isinstance(b, dict) and isinstance(b.get("name"), str):
+        if (b := series_body(b)) is not None:
             out.append((r["id"], r["import_id"], r["format"], b))
     return out
 

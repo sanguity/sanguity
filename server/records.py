@@ -133,11 +133,15 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
         if not isinstance(s, dict):
             continue
         sid = db.execute("INSERT INTO series(profile_id, import_id, body, key_hash) VALUES(?, ?, ?, ?)",
-                         (pid, iid, _enc({k: v for k, v in s.items() if k not in ("pts", "imp", "same")}), _hash(secret, s.get("key")))).lastrowid
+                         (pid, iid, _enc({k: v for k, v in s.items() if k not in ("pts", "imp", *SERIES_WORKED_OUT)}), _hash(secret, s.get("key")))).lastrowid
         db.executemany("INSERT INTO results(profile_id, import_id, series_id, body) VALUES(?, ?, ?, ?)",
                        [(pid, iid, sid, _enc(p)) for p in s.get("pts") or []])
     _bump(db, pid)
     return iid
+
+
+SERIES_WORKED_OUT = labmap.WORKED_OUT   # never kept from a file: worked out as the records are put together
+_series_body = labmap.series_body       # a stored series' body as it's read (0.3.0 security pass)
 
 
 # ---------------------------------------------------------------- source keys, found without decrypting (#22, #89)
@@ -613,8 +617,11 @@ def keyless(db, pid, fmt):
     series = []
     for r in db.execute("""SELECT s.id, s.body FROM series s JOIN imports i ON i.id = s.import_id
                            WHERE s.profile_id=? AND (? OR i.format=?) AND s.key_hash=''""", (pid, every, fmt)):
+        b = _series_body(_dec(r["body"]))
+        if b is None:
+            continue
         pts = [_dec(p["body"]) for p in db.execute("SELECT body FROM results WHERE series_id=?", (r["id"],))]
-        series.append({**(_dec(r["body"]) or {}), "pts": pts})
+        series.append({**b, "pts": pts})
     return events, series
 
 
@@ -624,8 +631,8 @@ def series_of_format(db, pid, fmt):
     out = []
     for r in db.execute("""SELECT s.id, s.body FROM series s JOIN imports i ON i.id = s.import_id
                            WHERE s.profile_id=? AND (? OR i.format=?)""", (pid, fmt == EXPORT_FORMAT, fmt)):
-        b = _dec(r["body"])
-        if isinstance(b, dict):
+        b = _series_body(_dec(r["body"]))
+        if b is not None:
             out.append((r["id"], b))
     return out
 
@@ -782,8 +789,9 @@ def _assemble(db, pid, raw=False):
     for r in db.execute("SELECT series_id, body FROM results WHERE profile_id=? ORDER BY id", (pid,)):
         pts.setdefault(r["series_id"], []).append(_dec(r["body"]))
     shown = {} if raw else labmap.charted(db, pid)   # (#1097) a series re-filed under another test, charted there
-    labs = [{**_dec(r["body"]), "imp": r["import_id"], "pts": pts.get(r["id"], []), **({"name": shown[r["id"]]} if r["id"] in shown else {})}
-            for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=? ORDER BY id", (pid,))]
+    labs = [{**b, "imp": r["import_id"], "pts": pts.get(r["id"], []), **({"name": shown[r["id"]]} if r["id"] in shown else {})}
+            for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=? ORDER BY id", (pid,))
+            if (b := _series_body(_dec(r["body"]))) is not None]
     if raw:   # #589: the rows as stored, for an export to load again exactly
         oop.stamp(out, pay_imps)   # (#1190) each payment with the import it came from, so an export's are still compared
         out = {**out, "events": events, "details": details, "labs": labs, "costs": costs}

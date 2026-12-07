@@ -330,16 +330,17 @@ def _series(data, rcfg=None):
     label = lambda imp: (imports.get(str(imp)) or {}).get("label") or ""
     by = {}
     for s in data.get("labs") or []:
-        if not isinstance(s, dict) or not s.get("name") or s.get("watch"):
+        if not isinstance(s, dict) or not s.get("name") or not isinstance(s["name"], str) or s.get("watch"):
             continue
         unit, same = s.get("unit") or "", s.get("same") if isinstance(s.get("same"), dict) else {}
         apart = s.get("apart") if isinstance(s.get("apart"), dict) else {}
+        unlisted = s.get("unlisted") if isinstance(s.get("unlisted"), dict) else {}
         for n, raw in enumerate(s.get("pts") or []):
             p = _pt(raw)
             if p["d"]:
                 srcs = [label(s.get("imp")), *(label(x.get("imp")) for x in same.get(str(n)) or () if isinstance(x, dict))]
                 by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n)),
-                                                             "unlisted": bool((s.get("unlisted") or {}).get(str(n)))})
+                                                             "unlisted": bool(unlisted.get(str(n)))})
     out = {}
     for (name, unit), pts in by.items():
         pts.sort(key=lambda p: str(p["t"]))

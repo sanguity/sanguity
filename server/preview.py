@@ -263,7 +263,7 @@ def _coded_since(db, pid, fmt, fresh):
     saved = collections.defaultdict(list)
     for sid, b in records.series_of_format(db, pid, fmt):
         if not str(b.get("key") or "").startswith("loinc:"):
-            for n in {b.get("name"), b.get("reported")} - {None, ""}:
+            for n in {x for x in (b.get("name"), b.get("reported")) if isinstance(x, str) and x}:
                 saved[(test(n), common.unit_ident(b.get("unit")))].append(sid)
     return {id(s): sorted(set(found)) for s in fresh if (found := saved.get((test(s["name"]), common.unit_ident(s.get("unit")))))}
 

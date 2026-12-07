@@ -315,7 +315,8 @@ def unlisted(data, hidden):
 
 
 def _unlisted(s, field, n):
-    return bool((s.get("unlisted") or {}).get(("" if field == "pts" else "t") + str(n)))
+    marks = s.get("unlisted")
+    return isinstance(marks, dict) and bool(marks.get(("" if field == "pts" else "t") + str(n)))
 
 
 # ---------------------------------------------------------------- what every lab day keeps to (#878, #909–#914)

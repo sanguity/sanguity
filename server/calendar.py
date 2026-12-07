@@ -405,7 +405,9 @@ def _series(db, pid):
             pts.setdefault(r["series_id"], []).append([p.get("t")])
     out, shown = [], labmap.charted(db, pid)   # (#1097) as charted
     for r in db.execute("SELECT id, body FROM series WHERE profile_id=?", (pid,)):
-        b = records._dec(r["body"]) or {}
+        b = records._series_body(records._dec(r["body"]))
+        if b is None:
+            continue
         out.append({"name": shown.get(r["id"], b.get("name")), "panel": b.get("panel"), "watch": b.get("watch"), "pts": pts.get(r["id"], [])})
     return out
 
