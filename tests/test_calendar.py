@@ -250,6 +250,21 @@ class Calendar(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r
 
+    def test_a_far_date_is_no_500(self):   # a placeholder start (9999-12-31) can't be moved into a zone: it is outside the window
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Far dates (fictional)", owner_id=self.uid["robin"])
+        far = [{"t": t, "title": "Placeholder (fictional)", "who": "", "where": "", "dx": "", "procs": []}
+               for t in ("9999-12-31T23:59:59Z", "9999-12-31T23:59:00-12:00", "0001-01-01T00:30:00+01:00")]
+        with dbm.transaction(db):
+            records.store(db, pid, {**DATA, "upcoming": far}, "dataset")
+        db.close()
+        for zone in ("Europe/Berlin", "America/New_York"):
+            j = self.make(pid=pid, tz=zone)
+            try:
+                self.fetch(j["path"])
+            finally:
+                self.drop(pid=pid)
+
     # ---------------------------------------------------------------- the feed's format and contents
 
     def test_valid_ics_and_stable_uids(self):

@@ -270,6 +270,24 @@ class LabDayPdf(unittest.TestCase):
         self.assertNotRegex(flat, r"\d (High|Low) ")
         self.assertIn("History, 2 years to Jan 5, 2025 (1)", flat)
 
+    def test_a_far_date_is_no_500(self):   # a placeholder date (9999-12-31) can't be moved into a zone: left out, not a 500
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Far dates (fictional)", owner_id=self.uid["robin"])
+        far = {"events": [{"id": 1, "t": t, "k": "labitem", "title": "Far"} for t in ("9999-12-31T23:59:59Z", "0001-01-01T00:30:00+01:00")],
+               "details": {}, "costs": [], "upcoming": [],
+               "labs": [{"name": "Sodium, Blood", "unit": "mmol/L", "panel": "BMP", "txt": [],
+                         "pts": [["9999-12-31T23:59:59Z", 140, 135, 145, "", "140"], [at(DAY), 139, 135, 145, "", "139"]]}]}
+        with dbm.transaction(db):
+            records.store(db, pid, far, "dataset")
+        db.close()
+        c = self.c["robin"]
+        c.put("/api/settings/user/dates.timeZone", json={"value": "Europe/Berlin"}, headers=H)
+        try:
+            r = c.post(f"/api/profiles/{pid}/summary/lab-day", json={"day": DAY}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text[:300])
+        finally:
+            c.put("/api/settings/user/dates.timeZone", json={"value": ""}, headers=H)
+
     def test_the_persons_day(self):
         c = self.c["robin"]
         c.put("/api/settings/user/dates.timeZone", json={"value": "America/Chicago"}, headers=H)
