@@ -391,14 +391,14 @@ class Api(unittest.TestCase):
         robin = self.c["robin"]
         key = medications.med_key("Metformin 500 mg tablet")
         self.assertEqual(robin.put(self.url("/medications/hidden"), json={"key": key, "hidden": True}, headers=H).status_code, 200)
-        self.assertEqual(robin.post(self.url("/medications/own"), json={"name": "Vitamin D3", "dose": "1000 IU daily", "start": day(-10)}, headers=H).status_code, 201)
+        self.assertEqual(robin.post(self.url("/medications/own"), json={"name": "Vitamin D3", "strength": "25 mcg capsule", "dose": "1000 IU daily", "start": day(-10)}, headers=H).status_code, 201)
         got = self.get()
         self.assertEqual((got["view"]["parts"], got["view"]["name"], got["view"]["updated"], got["newSince"]),
                          ([], "Robin (fictional)", "Card not saved yet", 0), "never saved: nothing on it, whatever the records hold")
         self.assertNotIn(b"Penicillin", zlib.decompress(re.search(rb"stream\n(.*?)\nendstream", self.pdf().content, re.S).group(1)))
         self.assertEqual(self.said(got, "allergies"), ["Penicillin (Hives, Wheezing), severe"], "one per substance, its reactions; a resolved one out")
-        self.assertEqual(self.said(got, "medications"), ["Lisinopril 10 mg tablet: Take 1 tablet every morning", "Vitamin D3: 1000 IU daily"],
-                         "Sanguity's own list with the dose: your own in, hidden and completed ones out")
+        self.assertEqual(self.said(got, "medications"), ["Lisinopril 10 mg tablet: Take 1 tablet every morning", "Vitamin D3 25 mcg capsule: 1000 IU daily"],
+                         "Sanguity's own list with the dose: your own in with the strength typed, an imported one's in its name; hidden and completed ones out")
         self.assertEqual(self.said(got, "conditions"), ["Asthma"])
         self.assertEqual(self.said(got, "blood"), ["O negative (from a lab result of Mar 2, 2021)", "A positive"], "the lab's, and the one typed")
         self.assertEqual(self.said(got, "contacts"), ["Sam Example (Spouse): +1 555 0100", "Dr Lee: 555-0199"], "in order")
