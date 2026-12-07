@@ -6,9 +6,9 @@ name: codeql
 # Not a required check: branch protection requires only check.yml's `check`.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   schedule:
     - cron: "41 4 * * 1"   # Monday, after the nightly check (03:17 UTC)
   workflow_dispatch:

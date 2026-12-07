@@ -2,7 +2,7 @@ name: check
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
     types: [opened, synchronize, reopened, labeled]   # labeled: the full-ci label runs the whole check on the pull request
   workflow_call:   # release.yml runs every check on the tagged commit before publishing
@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
           fetch-depth: 2   # a pull request's merge commit and its base: the files the pull request changes
       - id: c
         run: |
@@ -56,6 +57,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
       - name: CHANGELOG.md is in the format the release workflow reads
         run: python -I .github/scripts/changelog.py check
 
@@ -74,6 +77,8 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
       - uses: actions/setup-python@v7
         with:
@@ -443,6 +448,8 @@ jobs:
       BROWSER_CHECK_FULL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '1' || '' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
       - uses: actions/setup-python@v7
         with:
@@ -464,6 +471,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: A pull request into main comes from dev (a release) or a hotfix/ branch
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HEAD: ${{ github.head_ref }}
+        run: |
+          case "$HEAD" in
+            dev|hotfix/*) ;;
+            *) echo "::error::This pull request targets main, which holds the released version. Point it at dev (gh pr edit --base dev), or name the branch hotfix/... for a fix to the release."; exit 1 ;;
+          esac
       - name: The tests and each part of the browser check passed
         run: |
           echo '${{ toJSON(needs) }}'
@@ -479,6 +495,8 @@ jobs:
       COMPOSE_PROJECT_NAME: sanguity-ci
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
       - name: Run the containers as this runner's user (what PUID/PGID in .env do on a real install)
         run: |
@@ -591,6 +609,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
       - name: PyYAML and Jinja2 for the system Python (Ubuntu's packages)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml python3-jinja2
@@ -626,6 +646,8 @@ jobs:
       SANGUITY_VERSION: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
       - name: Folders outside the checkout, as on a released install; run as this runner's user
         run: |
@@ -786,6 +808,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
           fetch-depth: 0   # the tags, to find the previous release
 
       - name: The previous release's code beside this one, and one set of folders for both

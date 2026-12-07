@@ -8,6 +8,7 @@ updates:
   # result is exactly what uv makes from requirements.in ("Lock files match requirements.in" in check.yml).
   - package-ecosystem: uv
     directory: /
+    target-branch: dev   # the next release; main holds the released one
     schedule:
       interval: weekly
       day: monday
@@ -20,6 +21,7 @@ updates:
   # command in the README, which pulls the base image again.
   - package-ecosystem: docker
     directory: /docker
+    target-branch: dev   # the next release; main holds the released one
     schedule:
       interval: weekly
       day: monday
@@ -30,6 +32,7 @@ updates:
   # nginx in compose.yaml
   - package-ecosystem: docker-compose
     directory: /
+    target-branch: dev   # the next release; main holds the released one
     schedule:
       interval: weekly
       day: monday
@@ -37,6 +40,7 @@ updates:
   # The actions in .github/workflows/
   - package-ecosystem: github-actions
     directory: /
+    target-branch: dev   # the next release; main holds the released one
     schedule:
       interval: weekly
       day: monday

@@ -149,7 +149,8 @@ There are two ways to run it, with the same folders and ports (`.env`; every oth
   `ghcr.io/sanguity/sanguity`, built for x86-64, 64-bit ARM and 32-bit ARM. Nothing to build and no git
   checkout; you upgrade by choosing a newer version. For most installs.
 - **From a git checkout** (`compose.yaml`): the image is built on your machine and the code is mounted from the
-  checkout, so `git pull` updates it. For following `main` or trying a branch (see also
+  checkout, so `git pull` updates it. `main` is the latest release; `dev` is the next one, unreleased. For following
+  `dev` or trying a branch (see also
   [Testing a branch](#testing-a-branch-beside-your-real-install)).
 
 They're two compose files rather than one with an image setting because a checkout install mounts `server/`,
@@ -336,8 +337,8 @@ security fix is announced (watch the repository's releases). Besides the code, i
 rebuilds the app on the newest Python base image, so the operating system and Python get their security patches;
 `docker compose up -d --build` alone keeps the images of the day you installed. It needs Docker Compose 2.15 or
 later (`docker compose version`). Dependency updates are proposed weekly in this repository by Dependabot
-(`.github/dependabot.yml`) and arrive with `git pull`. To follow releases rather than `main`, check out a tag:
-`git fetch --tags && git checkout v1.2.0`.
+(`.github/dependabot.yml`) and reach `main` with each release. `main` is the latest release; to follow the next one
+as it's built, `git checkout dev`; to pin a release, check out its tag: `git fetch --tags && git checkout v1.2.0`.
 
 ### Upgrading to a release
 

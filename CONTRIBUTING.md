@@ -21,7 +21,7 @@ current with it:
 
 ```sh
 git clone https://github.com/<your-name>/sanguity.git && cd sanguity
-git remote add upstream https://github.com/sanguity/sanguity.git   # later: git fetch upstream && git rebase upstream/main
+git remote add upstream https://github.com/sanguity/sanguity.git   # later: git fetch upstream && git rebase upstream/dev
 pip install --require-hashes -r requirements-dev.txt && playwright install chromium   # exact, hash-checked versions
 python3 -I demo/generate.py dev-data/build --watch dev-data/watch                       # fictional demo data
 SANGUITY_DATA=dev-data SANGUITY_KEY_FILE=dev-keys/data_key SANGUITY_RECORDS=dev-data/records \
@@ -37,12 +37,12 @@ demo records. `dev-data/` and `dev-keys/` are ignored by git. To try a branch be
 CI ([`.github/workflows/check.yml`](.github/workflows/check.yml)) runs all of these on every pull request that can
 affect them: a pull request that changes only documentation runs just the changelog check, one that changes only
 the install templates (`deploy/`) just the templates job, and one that changes only tests or `tools/` skips the image
-jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main`, releases and
+jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main` and `dev`, releases and
 changes to CI itself run every job.
 
-A pull request's browser check, and a push to `main`'s, is its quick `smoke` part (under a minute: every tab and page
+A pull request's browser check, and a push to `dev`'s or `main`'s, is its quick `smoke` part (under a minute: every tab and page
 renders at 1400 and 375 px, axe-core in light and dark, the drawer, no script errors). The whole check, every part of
-the browser check and the performance budgets, runs nightly on `main` (a failure opens a "Nightly check failed" issue), on a
+the browser check and the performance budgets, runs nightly on `dev` (a failure opens a "Nightly check failed" issue), on a
 release, on a pull request that changes `tests/browser_check.py` or CI, and on any pull request labelled `full-ci`:
 add the label when a change reaches deep into a flow (imports, connections, sharing, settings) and you want it
 checked before the merge. The label counts while it's on: a run after it's removed is a pull request's usual one.
@@ -250,9 +250,20 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
 - **Not medical advice.** Sanguity shows what the records say. It doesn't diagnose, interpret or recommend, and
   its wording shouldn't either.
 
+## Branches
+
+- **`main`** is the latest release, so its README and docs match what people install. Only a release (a
+  pull request from `dev`) or a fix to the release (a branch named `hotfix/...`) goes into it; CI refuses any other
+  pull request into `main`.
+- **`dev`** is where the next release is built: every pull request targets it, the nightly check runs on it, and
+  Dependabot's updates go to it.
+- **A hotfix:** branch `hotfix/...` from `main`, pull request into `main`, tag the patch release, then merge `main`
+  back into `dev`.
+
 ## Making a release
 
-[`.github/workflows/release.yml`](.github/workflows/release.yml) says how, at its top: CHANGELOG.md's section, the
+On `dev`: CHANGELOG.md's section and the templates' version as below; then a pull request from `dev` into `main`,
+merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`. [`.github/workflows/release.yml`](.github/workflows/release.yml) says how, at its top: CHANGELOG.md's section, the
 TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag.
 - **The image's package must be public before a release** (#1195): GHCR makes `ghcr.io/sanguity/sanguity` private
   when it is first pushed, and then no install can pull it. A repository owner changes it under the organisation's
@@ -262,7 +273,7 @@ TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name i
 
 1. For anything bigger than a small fix, open or find an issue first, so the approach can be agreed before you
    write it.
-2. Work on a branch in your fork, push it there, and open a pull request from it against `main` of
+2. Work on a branch in your fork, push it there, and open a pull request from it against **`dev`** of
    `sanguity/sanguity`. Keep it to one change, say what it does and why, link the issue (`Closes #123`), and include
    a screenshot of the demo data for a visible change. Tick **Allow edits by maintainers**, so a small fix can be
    made on your branch rather than asked for.
