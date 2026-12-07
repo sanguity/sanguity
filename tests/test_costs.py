@@ -543,6 +543,60 @@ class Costs(unittest.TestCase):
         self.assertEqual((p["claim"], p["match"], p["hsa"], c["counted"], c["by"]), (cid, "auto", "HSA", 0.0, [p["i"]]),
                          "the claim imported later is paid by it: its share counted once, as the payment")
 
+    def test_95_amounts_past_any_bill(self):   # release 0.3.0 security pass
+        """Two claims owing 1e308, or 18 payments of 1e307 in a year, in an imported data.json: their sums were
+        Infinity, which the data's reply held and the page's JSON reader can't read, so the profile wouldn't open. An
+        amount past oop.MAX_MONEY ($1,000,000,000,000, far past any bill) is read as none, the way a word is; typed in
+        or in a payments or claims spreadsheet it is refused in words."""
+        from server import profiles as prof
+        from server.importers import _claims
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        self.pid = prof.create_profile(db, "Costs huge (fictional)", owner_id=uid)
+        db.close()
+        claims = [claim(20 + j, f"fict:CL-{j}", d, "Visit", CLINIC, 1.0)
+                  for j, d in enumerate(("2026-03-02", "2026-04-10", "2026-05-01"))]
+        events = [e for e, _ in claims]
+        costs = [dict(c, billed=owe, paid=0.0, owe=owe) for (_, c), owe in zip(claims, (1e308, 1e308, 40.0))]
+        pays = [{"d": "2026-06-02", "payee": f"Payee {j} (fictional)", "group": "Medical bills", "amount": 1e307,
+                 "account": "Visa", "memo": "", "est": False} for j in range(18)]
+        pays.append({"d": "2026-06-03", "payee": "Corner Pharmacy (fictional)", "group": "Pharmacy", "amount": 15.0,
+                     "account": "Visa", "memo": "", "est": False})
+        built = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional", "events": events, "details": {}, "labs": [],
+                 "costs": costs, "upcoming": [], "problems": [], "milestones": [], "outOfPocket": {"payments": pays}}
+        jid, j = self.job(self.upload("data.json", json.dumps(built).encode()))
+        self.assertEqual((j["state"], j["importer"]), ("preview", "sanguity"), j)
+        self.saved(jid)
+
+        def strict(x):
+            raise ValueError(f"not JSON a browser reads: {x}")
+        r = self.robin.get(f"/api/profiles/{self.pid}/data")
+        self.assertEqual(r.status_code, 200)
+        d = json.loads(r.text, parse_constant=strict)   # Infinity and NaN raise
+        y = next(y for y in d["oop"]["years"] if y["start"].startswith("2026"))
+        self.assertEqual((y["share"], y["paid"], y["notPaid"]), (40.0, 15.0, 40.0), "only the amounts that can be bills")
+
+        # typed in: refused in words
+        for item in ({"kind": "payment", "date": "2026-05-03", "payee": "Lakeside Clinic", "amount": "2000000000000"},
+                     {"kind": "claim", "date": "2026-05-03", "provider": CLINIC, "title": "Visit", "billed": "1e13", "paid": "0", "owe": "1e13"}):
+            with self.subTest(item):
+                out = json.dumps(self.type_in([item], 400))
+                self.assertIn("too large", out)
+        # a payments spreadsheet's row of one: left out, said why
+        rows = "Date,Paid to,Amount\n2026-09-02,Harbor Physical Therapy (fictional),35.00\n2026-09-03,Example Health (fictional),1e307\n"
+        _, j = self.job(self.upload("payments.csv", rows.encode()))
+        self.assertEqual(j["counts"]["payments"], 1, j)
+        self.assertIn("too large", json.dumps(j["warnings"]))
+        # a claims spreadsheet's: the same
+        rows = ("Date,Provider,Billed,Plan paid,You owe\n2026-09-02,Lakeside Clinic (fictional),100,60,40\n"
+                "2026-09-03,Lakeside Clinic (fictional),1e308,0,1e308\n")
+        _, j = self.job(self.upload("claims.csv", rows.encode()))
+        self.assertEqual(j["counts"].get("costs"), 1, j)
+        self.assertIn("too large", json.dumps(j["warnings"]))
+        # an insurer's claims file: none
+        self.assertEqual((_claims.money(1e308), _claims.money("2,000,000,000,000"), _claims.money(-1e13), _claims.money(12.5)),
+                         (0.0, 0.0, 0.0, 12.5))
+
     def test_9b_a_payments_spreadsheet_with_both_signs(self):
         """#1199: a budgeting app's export (money out negative) saved, then one overlapping it with a refund row: only
         the new payment and the refund are new, the rest already here; the review says how it read the signs, and
@@ -680,19 +734,26 @@ class Crowded(unittest.TestCase):
         self.assertEqual(r.value, 0, "no word in common: none matched")
         self.assertLessEqual(len(oop.words(" ".join(f"w{j:06d}" for j in range(30000)))), oop.MAX_WORDS)
         self.assertEqual(oop.words("Lakeside Clinic (fictional) Harbor"), {"lakeside", "harbor"})
+        # a name of a few words repeated was read to its end (all 10 MB of it): only its first few KB are
+        self.assertEqual(oop.words("ab " * 3_500_000 + "Lakeside"), set())
 
     def test_amounts_past_cents(self):
-        # an amount kept as 1e307 has no number of cents a float holds (OverflowError): every read failed
+        # an amount kept as 1e307 had no number of cents a float holds (OverflowError): every read failed. Past
+        # oop.MAX_MONEY it is none now (test_95); one just under it is matched as before
         from server import costplan
         oop.marks, costplan.plans, costplan.bills = (lambda db, pid: {}), (lambda db, pid: []), (lambda db, pid: [])
-        events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(2)]
-        costs = [{"id": j, "d": "2025-01-01", "owe": owe, "billed": owe, "prov": CLINIC, "status": "Paid"}
-                 for j, owe in enumerate((1e307, -1e307))]
-        pays = [{"d": "2025-01-01", "amount": a, "payee": CLINIC, "key": f"p{j}"} for j, a in enumerate((1e307, -1e307, 1e307, -1e307))]
-        data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
-        o = oop.annotate(None, 1, data, [1, 1, 2, 2])["oop"]
-        self.assertEqual([(p["claim"], p["dup"]) for p in o["payments"]], [(0, None), (None, None), (None, 0), (None, 1)],
-                         "the same amount: the first matched to the claim of it, those from the other import the same payments")
+        for big in (1e307, oop.MAX_MONEY):
+            with self.subTest(big):
+                events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(2)]
+                costs = [{"id": j, "d": "2025-01-01", "owe": owe, "billed": owe, "prov": CLINIC, "status": "Paid"}
+                         for j, owe in enumerate((big, -big))]
+                pays = [{"d": "2025-01-01", "amount": a, "payee": CLINIC, "key": f"p{j}"} for j, a in enumerate((big, -big, big, -big))]
+                data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
+                o = oop.annotate(None, 1, data, [1, 1, 2, 2])["oop"]
+                got = [p["claim"] for p in o["payments"]] if big > oop.MAX_MONEY else [(p["claim"], p["dup"]) for p in o["payments"]]
+                self.assertEqual(got, [None] * 4 if big > oop.MAX_MONEY else [(0, None), (None, None), (None, 0), (None, 1)],
+                                 "past it: no claim; under it, the first matched to the claim of it, those from the other "
+                                 "import the same payments")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
