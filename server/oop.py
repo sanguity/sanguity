@@ -63,7 +63,7 @@ before):
             payments, premiums and what's not yet paid (costplan.years, flows())
 Never stored from an import (records.SERVED): an export's data.json has it, worked out again when loaded.
 """
-import hashlib, json, math, re
+import bisect, hashlib, json, math, re
 from datetime import date
 
 from . import costplan, crypto, db as dbm, edits, security as sec
@@ -383,27 +383,35 @@ def _pay_bills(counted, bills):
     def free(p):
         return p["claim"] is None and not p["premium"] and p["bill"] is None
 
-    near = []   # (payment, bill, days apart): a payment that may be one of the bill's
-    for p in counted:
-        if not free(p) or p["_day"] is None or p["_amt"] <= 0:
-            continue
-        for b in open_.values():
-            d = _day(b.get("service"))
-            if d is not None and -MATCH_BEFORE <= p["_day"] - d <= MATCH_AFTER and _alike(p["_p"].get("payee"), b.get("provider")):
-                near.append((p, b, abs(p["_day"] - d)))
-    one = sorted(((gap, p["i"], b["id"], p, b) for p, b, gap in near if abs(_money(b.get("amount")) - p["_amt"]) < 0.005),
-                 key=lambda t: t[:3])
+    # each payment's and bill's day and words worked out once, and each bill looking only at the payments in its days
+    # (sorted by date): every bill looking through every (payment, bill) pair took minutes on every read of a profile
+    # with thousands of each
+    named = {b["id"]: words(b.get("provider")) for b in open_.values()}
+    pays = sorted((p for p in counted if free(p) and p["_day"] is not None and p["_amt"] > 0), key=lambda p: (p["_day"], p["i"]))
+    on, payee = [p["_day"] for p in pays], [words(p["_p"].get("payee")) for p in pays]
+
+    def near(b):   # (index in pays, days apart) of the payments in the bill's days to a payee alike its provider
+        d, w = _day(b.get("service")), named[b["id"]]
+        if d is None:
+            return
+        for k in range(bisect.bisect_left(on, d - MATCH_BEFORE), bisect.bisect_right(on, d + MATCH_AFTER)):
+            if not (payee[k] and w) or payee[k] & w:
+                yield k, abs(on[k] - d)
+
+    one = [(gap, pays[k]["i"], b["id"], pays[k], b) for b in open_.values() for amount in (_money(b.get("amount")),)
+           for k, gap in near(b) if abs(amount - pays[k]["_amt"]) < 0.005]
+    one.sort(key=lambda t: t[:3])
     for _, _, _, p, b in one:
         if p["bill"] is None and not b["payments"]:
             link(p, b, "auto")
     for b in sorted(open_.values(), key=lambda b: (str(b.get("service") or ""), b["id"])):
-        amount, named = _money(b.get("amount")), words(b.get("provider"))
-        if b["payments"] or amount <= 0 or not named:
+        amount = _money(b.get("amount"))
+        if b["payments"] or amount <= 0 or not named[b["id"]]:
             continue
         took, total = [], 0.0
-        for p in sorted((p for p, x, _ in near if x is b and p["bill"] is None and p["_amt"] < amount - 0.005
-                         and words(p["_p"].get("payee")) & named), key=lambda p: (p["_day"], p["i"])):
-            if total + p["_amt"] <= amount + 0.005:
+        for k, _ in near(b):   # in date order
+            p = pays[k]
+            if p["bill"] is None and p["_amt"] < amount - 0.005 and payee[k] & named[b["id"]] and total + p["_amt"] <= amount + 0.005:
                 took.append(p)
                 total = round(total + p["_amt"], 2)
         if len(took) > 1 and abs(total - amount) < 0.005:

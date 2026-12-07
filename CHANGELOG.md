@@ -248,6 +248,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   #1224).
 - Labs: an imported result row with a very long name made of " (" no longer makes every read of the profile take
   seconds to minutes.
+- Costs: thousands of payments and bills to one provider on one day no longer make every read of the profile take
+  seconds to minutes, and an export with more bills or plan years than a profile keeps (2,000 and 100) is refused,
+  saying why, as typing one more in is.
 
 ### Upgrade notes
 - The first start of this version reads every uploaded Apple Health export again, to take out the reproductive

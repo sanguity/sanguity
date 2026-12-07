@@ -78,14 +78,19 @@ def _drop(db, table, pid, eid):
 
 
 def _restore(db, table, pid, bodies, who_of):
-    """Put back an export's entries (export.restore): one the same as one here is left. Returns (added, here)."""
-    have = {json.dumps(b, sort_keys=True) for _, b in _rows(db, table, pid)}
+    """Put back an export's entries (export.restore): one the same as one here is left. Returns (added, here).
+    PlanError when they'd take the profile past MAX_PLANS or MAX_BILLS: refused whole, as the transaction is undone."""
+    rows = _rows(db, table, pid)
+    have = {json.dumps(b, sort_keys=True) for _, b in rows}
+    cap, what = {"cost_plans": (MAX_PLANS, "plan years"), "cost_bills": (MAX_BILLS, "bills")}[table]
     added = here = 0
     for x, body in bodies:
         k = json.dumps(body, sort_keys=True)
         if k in have:
             here += 1
             continue
+        if len(rows) + added >= cap:   # as typing one in is refused: thousands made every read of the profile slow
+            raise PlanError(f"A profile keeps at most {cap} {what}, and this export would bring it past that.")
         have.add(k)
         by, at, changed, changed_by = who_of(x)
         db.execute(f"""INSERT INTO {table}(profile_id, body, created_by, created_name, created, changed_by, changed_name,
