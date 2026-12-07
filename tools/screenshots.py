@@ -1,7 +1,7 @@
 """The README's screenshots (docs/screenshots/), from the fictional demo data, in dark mode.
 
 Starts the app on a throwaway copy of the demo (demo/generate.py) in a temporary folder, signs in with a local
-account made for the purpose, and captures each page at 1400 x 860 (the phone one at 390 x 844). Nothing real is
+account made for the purpose, and captures each page at 1440 x 900 (the phone one at 390 x 844). Nothing real is
 read or written: the data folder, key and account exist only for the run and are deleted after it.
 
   pip install -r requirements-dev.txt && playwright install chromium
@@ -20,7 +20,7 @@ OUT = os.path.join(ROOT, "docs", "screenshots")
 END = "2026-11-15"
 NOW = END + "T09:30:00-06:00"   # the browser's clock, that morning in the demo's time zone
 USER, PW = "demo", "a long demo passphrase for screenshots"
-W, H = 1400, 860
+W, H = 1440, 900
 
 
 def start(tmp, extra=None):
@@ -97,7 +97,7 @@ def main(want):
                 "timeline": lambda: (home("timeline", "applyPreset('1y')"), shot("timeline")),
                 "costs": lambda: (home("costs", "applyPreset(msKey(primaryMs()))"), shot("costs")),
                 "import": lambda: (page.goto(base + "/sources.html?profile=1#upload"), page.wait_for_selector("#importer", state="visible", timeout=15000), settle(), shot("import")),
-                "settings": lambda: (page.goto(base + "/sharing.html?profile=1#dashboard"), page.wait_for_selector("#sec-overview .set-preview .tile", timeout=15000), settle(), shot("settings")),   # the profile's page, Dashboard
+                "settings": lambda: (page.goto(base + "/sharing.html?profile=1#dashboard"), page.wait_for_selector("#sec-overview .set-preview:not([aria-busy]) > *", timeout=15000), settle(), shot("settings")),   # the profile's page, Dashboard
                 "summary": lambda: (page.goto(base + "/sharing.html?profile=1#summary"), page.wait_for_selector("#build:not([hidden])", timeout=15000),
                                     page.wait_for_selector("#preview:not([hidden]) h3", timeout=15000), settle(),   # drawn beside the options (#288)
                                     js("window.scrollTo(0, document.querySelector('.sum-panes').getBoundingClientRect().top + scrollY - 76)"), settle(300), shot("summary")),
