@@ -1348,6 +1348,63 @@ class Api(unittest.TestCase):
         self.assertEqual([client().post("/api/login", json={"username": "tru1213", "password": PWW}, headers=H).status_code
                           for _ in range(7)], [200] * 7)
 
+    def test_a_held_accounts_passkey_alone_cant_choose_its_password(self):   # 0.3.0's security pass of #1430
+        """After an admin's reset, which keeps the account's passkeys (it may follow a lost phone), a passkey sign-in
+        is asked for the one-time password as Current password, as is anyone after it expired; only a sign-in that
+        typed the one-time password (here with the passkey as its second step) chooses a new one without it."""
+        from server import accounts
+        pw, asked = "pia keeps a long passphrase", "Type the one-time password you signed in with, as Current password."
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username='pk1430'")
+        uid, _ = accounts.create(db, "pk1430", password=pw)
+        db.close()
+        key = SoftKey()
+        self.add_passkey(self.login("pk1430", pw), pw, key, "Old phone")
+
+        def passkey_alone():
+            c = client()
+            o = c.post("/api/login/passkey/options", json={}, headers=O).json()
+            r = c.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"])}, headers=O)
+            self.assertEqual((r.status_code, r.json()["must_change_pw"]), (200, True), r.text)
+            return c
+
+        def reset():
+            x = dbm.connect()
+            temp = accounts.set_temp_password(x, uid)
+            x.close()
+            return temp
+
+        temp = reset()
+        thief = passkey_alone()
+        r = thief.post("/api/me/password", json={"new": "the thief chose this one"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (403, asked))
+        r = thief.post("/api/me/password", json={"current": "not the one-time one", "new": "the thief chose this one"}, headers=H)
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(client().post("/api/login", json={"username": "pk1430", "password": temp}, headers=H).status_code, 200,
+                         "the one-time password the admin gave out still works")
+        # expired: a passkey sign-in chooses none, without it or with it
+        temp = reset()
+        x = dbm.connect()
+        x.execute("UPDATE users SET temp_pw_expires=? WHERE id=?", (dbm.now() - 60, uid))
+        x.close()
+        late = passkey_alone()
+        for body in ({"new": "chosen after it expired"}, {"current": temp, "new": "chosen after it expired"}):
+            r = late.post("/api/me/password", json=body, headers=H)
+            self.assertEqual(r.status_code, 403, r.text)
+            self.assertIn("expired", r.json()["detail"])
+        # the one-time password typed at sign-in, the passkey its second step: not asked again (#1430's first change)
+        temp = reset()
+        c = client()
+        t = c.post("/api/login", json={"username": "pk1430", "password": temp}, headers=H).json()["ticket"]
+        o = c.post("/api/login/passkey/options", json={"ticket": t}, headers=O).json()
+        r = c.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"]), "ticket": t}, headers=O)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = c.post("/api/me/password", json={"new": "pia chose this one herself"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(c.get("/api/me").json()["user"]["must_change_pw"], False)
+        self.assertIn("ticket", client().post("/api/login", json={"username": "pk1430", "password": "pia chose this one herself"},
+                                              headers=H).json())
+
     def test_one_time_password_tries_are_held_like_any_other(self):   # #1213.3 with #1430
         """A one-time password read aloud (in capitals, or spaced) is checked in both forms within one try: twelve
         sent at once still get only the free tries (5), and a right one isn't counted against the next. A password
