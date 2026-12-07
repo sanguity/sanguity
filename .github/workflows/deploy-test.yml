@@ -1,0 +1,94 @@
+# The Docker deploy test (#1403 step 6), on a clean GitHub runner, with the published image and the release's own
+# compose.release.yaml, as a person installing or upgrading would:
+#
+# 1. clean:   a new folder with only the release's compose file: it starts, every service is healthy, the app says it is
+#             this version, and the log gives a setup code (a first start)
+# 2. upgrade: an install of the previous release, with an account and a profile, is upgraded in place by swapping in
+#             this release's compose file and pulling: it starts healthy on this version, keeps its accounts and
+#             profiles, its database moves to this version's schema, and the account still signs in
+#
+# Run by release.yml after a release is published (the GITHUB_TOKEN's publish doesn't start other workflows), and by
+# hand for any release: gh workflow run deploy-test.yml -f version=0.3.0 [-f previous=0.2.1]
+name: deploy-test
+
+on:
+  workflow_call:
+    inputs:
+      version: {type: string, required: true}
+      previous: {type: string, required: false, default: ""}
+  workflow_dispatch:
+    inputs:
+      version: {description: "The release to test, e.g. 0.3.0", type: string, required: true}
+      previous: {description: "The release to upgrade from (empty: the one published before it)", type: string, required: false, default: ""}
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      PREVIOUS: ${{ inputs.previous }}
+    steps:
+      - name: The release to upgrade from
+        run: |
+          if [ -z "$PREVIOUS" ]; then
+            PREVIOUS=$( { gh api "repos/$REPO/releases?per_page=50" --jq \
+              '.[] | select(.draft|not) | select(.prerelease|not) | .tag_name | ltrimstr("v")'; echo "$VERSION"; } \
+              | sort -V -u | grep -B1 -x -F "$VERSION" | head -1 | grep -v -x -F "$VERSION" || true)
+          fi
+          [ -n "$PREVIOUS" ] || { echo "no release before $VERSION to upgrade from"; exit 1; }
+          echo "PREVIOUS=$PREVIOUS" >> "$GITHUB_ENV"
+          echo "Testing $VERSION, upgrading from $PREVIOUS"
+
+      - name: 1. A clean install of the release starts healthy on its version
+        run: |
+          mkdir clean && cd clean
+          curl -fsSL -o compose.yaml "https://github.com/$REPO/releases/download/v$VERSION/compose.release.yaml"
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\n' "$(id -u)" "$(id -g)" > .env
+          docker compose pull -q
+          docker compose up -d --wait --wait-timeout 300
+          curl -fsS http://127.0.0.1:8730/healthz > /dev/null
+          v=$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)
+          [ "$v" = "$VERSION" ] || { echo "the app says $v, not $VERSION"; exit 1; }
+          docker compose logs app | grep -q "Setup code:" || { docker compose logs app | tail -40; echo "no setup code on a first start"; exit 1; }
+          ! docker compose logs app | grep -q "Traceback" || { docker compose logs app | tail -60; exit 1; }
+          docker compose down
+          echo "clean install of $VERSION: healthy, version $v, setup code given"
+
+      - name: 2. An install of the previous release is upgraded in place
+        run: |
+          mkdir upgrade && cd upgrade
+          curl -fsSL -o compose.yaml "https://github.com/$REPO/releases/download/v$PREVIOUS/compose.release.yaml"
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\n' "$(id -u)" "$(id -g)" > .env
+          docker compose pull -q
+          docker compose up -d --wait --wait-timeout 300
+          manage() { docker compose exec -T app python3 -m server.manage "$@"; }
+          pw=$(manage create-user deploytest --admin | sed -n 's/.*One-time password: \([^ ]*\).*/\1/p')
+          [ -n "$pw" ] || { echo "no one-time password"; exit 1; }
+          manage create-profile "Deploy test (fictional)" deploytest
+          manage list | sort > ../before.txt
+          schema() { docker compose exec -T app python3 -c "import sqlite3; from server import config; print(sqlite3.connect(config.DB_PATH).execute('PRAGMA user_version').fetchone()[0])"; }
+          old=$(schema)
+          docker compose down
+
+          curl -fsSL -o compose.yaml "https://github.com/$REPO/releases/download/v$VERSION/compose.release.yaml"
+          docker compose pull -q
+          docker compose up -d --wait --wait-timeout 600
+          curl -fsS http://127.0.0.1:8730/healthz > /dev/null
+          v=$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)
+          [ "$v" = "$VERSION" ] || { echo "after the upgrade the app says $v, not $VERSION"; exit 1; }
+          manage list | sort > ../after.txt
+          diff ../before.txt ../after.txt || { echo "accounts or profiles changed in the upgrade"; exit 1; }
+          new=$(schema)
+          [ "$new" -ge "$old" ] || { echo "schema went from $old to $new"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-Sanguity: 1' -H 'Origin: http://127.0.0.1:8730' \
+            -d "{\"username\":\"deploytest\",\"password\":\"$pw\"}" http://127.0.0.1:8730/api/login)
+          [ "$code" = 200 ] || { echo "signing in after the upgrade answered $code"; docker compose logs app | tail -40; exit 1; }
+          ! docker compose logs app | grep -q "Traceback" || { docker compose logs app | tail -60; exit 1; }
+          docker compose down
+          echo "upgrade $PREVIOUS -> $VERSION: healthy, version $v, schema $old -> $new, accounts and profiles kept, sign-in works"

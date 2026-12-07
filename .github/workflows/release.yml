@@ -198,3 +198,12 @@ jobs:
             echo "::error::The images are pushed but $TAG's release is still a draft: re-run this job (it only publishes), or publish the draft on GitHub's Releases page"
             exit 1
           }
+
+  # (#1403 step 6) the Docker deploy test with the published image: a clean install, and an upgrade in place from the
+  # release before it (deploy-test.yml; also run by hand for any release)
+  deploy-test:
+    needs: [version, release]
+    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    uses: ./.github/workflows/deploy-test.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
