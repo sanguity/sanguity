@@ -72,6 +72,7 @@ DUP_DAYS = 3
 MATCH_BEFORE, MATCH_AFTER = 3, 180
 # how far the matching looks, far past what one person's records hold, so a crafted file can't make every read slow:
 MAX_PARTS = 1000   # the free payments to a payee alike looked at for a bill paid in parts (_pay_bills)
+MAX_WORDS = 32     # the words of a payee or provider compared (words)
 MAX_SAME = 64      # the payments of one amount within DUP_DAYS days looked at after each, for one sent again (_same_payments)
 HSA_TAGS = ("HSA", "FSA")
 SRC_LABELS = {"typed": "Typed in by you", "file": "From a payments file you uploaded", "records": "Imported with your records"}
@@ -176,8 +177,16 @@ def _day(d):
 
 
 def words(name):
-    """The words of a payee or provider that tell it apart ("Lakeside Clinic (fictional)" -> {"lakeside"})."""
-    return {w for w in re.findall(r"[a-z0-9]+", str(name or "").lower()) if len(w) >= 3 and w not in _WORDS_IGNORED}
+    """The words of a payee or provider that tell it apart ("Lakeside Clinic (fictional)" -> {"lakeside"}): the first
+    MAX_WORDS of them, as no name has more, so a crafted name of thousands isn't looked up word by word on every read."""
+    out = {}
+    for m in re.finditer(r"[a-z0-9]+", str(name or "").lower()):
+        w = m.group()
+        if len(w) >= 3 and w not in _WORDS_IGNORED:
+            out[w] = None
+            if len(out) >= MAX_WORDS:
+                break
+    return set(out)
 
 
 def _alike(a, b):
@@ -187,8 +196,9 @@ def _alike(a, b):
 
 def _cents(x):
     """A sum of money (rounded to cents, as _money gives it) in whole cents: two are within half a cent of each other
-    exactly when these are equal."""
-    return round(x * 100)
+    exactly when these are equal. One past what a float holds in cents (1e307 kept by an import) is its own key."""
+    v = x * 100
+    return round(v) if math.isfinite(v) else ("past", x)
 
 
 def _toks(w):
