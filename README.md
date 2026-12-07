@@ -1095,6 +1095,8 @@ Keep `--dir` private (for example mode 750) when it holds a copy of your records
 
 New here? [CONTRIBUTING.md](CONTRIBUTING.md) covers setting up with the demo data, running every test suite as CI
 does, writing an importer, the rules the project keeps, and how changes are reviewed.
+What's planned is on the [milestones](https://github.com/sanguity/sanguity/milestones); ideas not planned yet are in
+[ROADMAP.md](ROADMAP.md).
 
 ```sh
 pip install --require-hashes -r requirements-dev.txt && playwright install chromium   # exact, hash-checked versions
