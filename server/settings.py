@@ -53,6 +53,7 @@ class Setting:
         self.scope, self.private, self.kind, self.help, self.merge = scope, private, kind, help, merge
         self.env = env   # the variable of config.VARS it stands for (#999): taken in from the environment once (#1158)
         self.reread = reread   # a stored value is checked again when read: its check gives older values in today's terms
+        # (or this function does it, when given one)
         self.screen = screen   # shown on the Settings screen (False: kept for a page of its own, like the guide's, #199)
         self.records = records   # the records carry it (#1135: keyDocs): a change moves the profile's records' revision
 
@@ -160,7 +161,7 @@ def name_map(most=500):
 
 PATTERN_MAX, REGEX_MAX, REGEX_REPEATS, REGEX_WIDE, REGEX_BOUND, TITLE_MAX = 200, 100, 8, 2, 100, 200
 REGEX_WAYS = 2 ** REGEX_REPEATS   # as many as eight optional parts side by side make, as before
-REGEX_WAYS_WIDE = 16              # ... and with two repeats that match more than once, whose work each way runs again
+REGEX_WAYS_WIDE = 32              # ... and with two repeats that match more than once, whose work each way runs again
 _REGEX_SIGNS = re.compile(r"[\\^$.|?*+()\[\]{}]")
 
 
@@ -227,7 +228,9 @@ def _as_written(pattern):
                 i += 1   # its )
             elif c == "[":
                 i += 2 if pattern.startswith("[^", i) else 1
-                i += pattern[i] == "]"   # a ] first is itself
+                if pattern[i] == "]":   # one of the set's characters in Python; in JavaScript [] matches nothing, [^] anything
+                    raise SettingError("Write a ] that's one of the characters in […] as \\], as in [\\]a]: "
+                                       "browsers read []…] and [^]…] differently.")
                 while pattern[i] != "]":
                     i += 2 if pattern[i] == "\\" else 1
                 part, i = None, i + 1
@@ -746,7 +749,19 @@ define("summary.ticked", "summary", "Measures ticked at first", [], some_of(SUMM
                             "untick them there. The others start unticked.")
 CHOICES["summary.ticked"] = SUMMARY_TICKS
 
-define("visitWorkouts", "health", "Visits that count as workouts", [], workout_rules(), kind="rules",
+def _rules_still_safe(v):
+    """(reread) Rules stored under an older, weaker check: those today's check refuses are left out, the rest kept."""
+    check = workout_rules()
+    kept = []
+    for r in v if isinstance(v, list) else []:
+        try:
+            kept += check([r])
+        except SettingError:
+            continue
+    return check(kept[:50])
+
+
+define("visitWorkouts", "health", "Visits that count as workouts", [], workout_rules(), kind="rules", reread=_rules_still_safe,
        help="Past visits whose title contains the text count as a workout of that many minutes, once a day per rule.\n"
             "The text is matched ignoring case. Tick “Regular expression” to match a pattern instead (an advanced option).")
 
@@ -1293,7 +1308,8 @@ def stored(db, scope, pid=None, uid=None):
         s = SETTINGS.get(r["key"])
         if s:
             try:
-                out[r["key"]] = s.clean(_load(r)) if s.reread else _load(r)
+                v = _load(r)
+                out[r["key"]] = s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
             except (ValueError, TypeError):   # SettingError is one: a value no longer accepted is left at its default
                 continue
     return out
