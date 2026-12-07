@@ -202,6 +202,15 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   classify is named in its report under "Look these over" (#1240).
 - A document whose file began like a crafted PNM picture header (P1 and " #" repeated) no longer stalls the whole
   server while its text is read: the header's pattern now runs in linear time (CodeQL py/redos).
+- Sign-in and second factors: wrong passwords sent all at once are held to the free tries like ones sent one after
+  another, at sign-in and wherever a signed-in person is asked for their password. One account guessed at from any
+  number of addresses gets no more than 100 wrong passwords checked in any hour, and a flood of made-up usernames
+  can't make the app forget them. A browser that signed in to the account before still gets in meanwhile; a new
+  browser waits until the guessing has stopped for an hour, so someone who keeps it up keeps new browsers out for as
+  long as they do (restarting the app clears the counts). The same authenticator code sent twice at once is used
+  once, and pressing Confirm twice when turning on the authenticator app leaves it on. Remove demo asks the admin to
+  confirm it's them first, and a passkey refused while confirming it's you says why where it was asked (#1213, #1208,
+  #1224).
 
 ### Upgrade notes
 - The first start of this version reads every uploaded Apple Health export again, to take out the reproductive
