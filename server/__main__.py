@@ -18,7 +18,7 @@ if __name__ == "__main__":
     opts = server_settings.uvicorn_options()
     from . import main, net
     main.set_log_level()
-    # whose X-Forwarded-For/-Proto to believe (FORWARDED_ALLOW_IPS: the environment's as it's set, else the page's): only
+    # whose X-Forwarded-For/-Proto to believe (FORWARDED_ALLOW_IPS: the page's setting; the environment's was copied into it once, on first start): only
     # a proxy on this machine unless told otherwise (every template sets "*": there only nginx can reach the app, and it
     # overwrites the header). uvicorn's own middleware, as proxy_headers=True adds it, with each request's peer kept
     served = server_settings.asgi_app(main.app, opts["forwarded_allow_ips"])

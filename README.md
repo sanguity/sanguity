@@ -1043,7 +1043,7 @@ backup.
   `SANGUITY_KEY_FILE` at it for both services in a `compose.override.yaml`. The key is still read into the app's
   memory while it runs; Sanguity doesn't use a hardware security module.
 - **Not covered:** account and profile names; your original exports in `RECORDS_DIR` (only read, never copied in
-  plaintext); downloads from **Export everything** (portable on purpose); the clock time a dose reminder is due and who asked for it, kept for a week to send each reminder once (`notify_sent`, `notify_optins`). A backup's `manifest.json` lists its files
+  plaintext); downloads from **Export everything** (portable on purpose); the clock time a dose reminder is due, kept for a week to send each reminder once (`notify_sent`), and who asked for reminders, kept until they turn them off (`notify_optins`). A backup's `manifest.json` lists its files
   and their checksums in plain text, and keeps how many rows each table holds sealed.
 - **On the host,** what the app keeps in `DATA_DIR` is readable only by the user it runs as (`PUID`): the database
   0600, the folders 0700, an older install's made so at its first start.
@@ -1053,7 +1053,7 @@ backup.
 - **Rotate the key** (for example after a copy of `auth/` may have leaked):
 
   ```sh
-  docker compose run --rm setup python3 -I /app/docker/setup.py new-key   # adds a new first line to auth/data_key
+  docker compose run --rm setup python3 -I /app/docker/setup.py new-key   # adds a new key line to auth/data_key, after its two comment lines and before the old one
   docker compose restart app receiver   # each re-encrypts its files with the new key as it starts
   ```
 

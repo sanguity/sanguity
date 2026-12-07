@@ -11,7 +11,7 @@ records on a phone, the Sources and Sharing pages, Settings (its Install part fo
   V12 files, V13 API and V14 configuration. Level 3-only requirements are left out.
 - **Code reviewed:** `main` after Phase 6's first wave (#199, #200, #165, #201, #58, #213 and #34), plus the fixes in
   the branch for #203. Every route in `server/main.py` and `server/routes_*.py`, and the modules behind them.
-- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected; the features added after it (insurance cards, notifications, text recognition, the emergency card, key documents, spots) have no section of their own yet. Phase 1 was reviewed on 15 November 2026 (#79, #81).
+- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected; the features added after it (insurance cards, notifications, text recognition, the emergency card, key documents, spots) have no section of their own yet (#1471). Phase 1 was reviewed on 15 November 2026 (#79, #81).
 - **In scope since #203:** the watch receiver's checking of each profile's secret (`watch/receiver.py`, #46, #148).
 - **Out of scope:** `tools/anonymise.py` (#34) is a tool you run on your own computer, on your own export, before
   sharing a sample; the server never runs it and it opens no connection. Its limits are in
@@ -217,8 +217,8 @@ Not opened as issues; written up here for the owner to file or drop:
   - The session cookie is HttpOnly, SameSite=Strict and `Path=/`, and gets the `__Host-` prefix over HTTPS.
   - Secure is set when the request came over HTTPS. The app learns that from `X-Forwarded-Proto`, which nginx
     passes on from your proxy, or uses its own scheme. An admin can force it on (Always) or off (Never) in
-    **Settings → Install → Accounts and sign-in → Sign-in rules** (the Secure cookie, #1158; each change away from
-    Automatic is asked about first). `COOKIE_SECURE` in the environment is taken in once on upgrade, then ignored.
+    **Settings → Install → Accounts and sign-in → Sign-in rules** (the Secure cookie, #1158; a change that could sign people
+    out or send the cookie unencrypted is asked about first). `COOKIE_SECURE` in the environment is taken in once on upgrade, then ignored.
   - A client can send `X-Forwarded-Proto` itself when there's no proxy in front. That can only change its own
     cookie, never anyone else's.
   - The device cookie (`sg_device`) only separates one browser's sign-in tries from other people's; it's sent
