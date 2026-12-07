@@ -126,7 +126,10 @@ def _day(start, tz):
         t = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
     except ValueError:
         return str(start)[:10]
-    return (t.astimezone(tz) if tz and t.tzinfo else t).date().isoformat()
+    try:
+        return (t.astimezone(tz) if tz and t.tzinfo else t).date().isoformat()
+    except OverflowError:
+        return str(start)[:10]
 
 
 def annotate(summary, birth, measured):

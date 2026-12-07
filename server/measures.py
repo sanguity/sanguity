@@ -138,7 +138,10 @@ class Ctx:
             x = datetime.fromisoformat(str(t).replace("Z", "+00:00"))
         except ValueError:
             return None
-        return (x.astimezone(self.tz) if x.tzinfo else x).strftime("%Y-%m-%dT%H:%M")
+        try:
+            return (x.astimezone(self.tz) if x.tzinfo else x).strftime("%Y-%m-%dT%H:%M")
+        except OverflowError:
+            return None
 
     def pts(self, key):
         """A daily metric's [[day, value]], oldest first (numbers only)."""

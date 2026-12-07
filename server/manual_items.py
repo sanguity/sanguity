@@ -846,7 +846,10 @@ def _readings_by_minute(have):
                 t = datetime.fromisoformat(str(row[0]).replace("Z", "+00:00"))
             except ValueError:
                 continue
-            wall = (t.astimezone(tz).replace(tzinfo=None) if t.tzinfo else t).isoformat()[:16]
+            try:
+                wall = (t.astimezone(tz).replace(tzinfo=None) if t.tzinfo else t).isoformat()[:16]
+            except OverflowError:
+                continue
             out.setdefault((lst, wall), []).append((_round(row[i] for i in VALUES[lst]), typed))
     return out
 

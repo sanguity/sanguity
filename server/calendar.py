@@ -296,7 +296,7 @@ def _day(t, zone=None):
     if zone is not None and _aware(t):
         try:
             return datetime.fromisoformat(t.replace(" ", "T").replace("z", "Z").replace("Z", "+00:00")).astimezone(zone).date()
-        except ValueError:
+        except (ValueError, OverflowError):
             pass
     return d
 

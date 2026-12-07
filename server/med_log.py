@@ -155,7 +155,10 @@ def phone_doses(watch, tz=None):
         except ValueError:
             continue
         if x.tzinfo and tz is not None:
-            x = x.astimezone(tz)
+            try:
+                x = x.astimezone(tz)
+            except OverflowError:
+                continue
         dose = r[3] if len(r) > 3 and isinstance(r[3], (int, float)) and not isinstance(r[3], bool) else None
         unit = str(r[4]) if len(r) > 4 and r[4] else ""
         out.append({"t": x.strftime("%Y-%m-%dT%H:%M"), "name": str(r[1] or "")[:300], "status": PHONE[r[2]],

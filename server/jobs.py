@@ -325,7 +325,10 @@ def _with_days(rng, watch):
             t = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
         except ValueError:
             return str(s)[:10]
-        return (t.astimezone(tz) if t.tzinfo else t).date().isoformat()
+        try:
+            return (t.astimezone(tz) if t.tzinfo else t).date().isoformat()
+        except OverflowError:
+            return str(s)[:10]
     days = {str(p[0])[:10] for m in w.get("metrics") or [] if isinstance(m, dict) for p in m.get("pts") or [] if isinstance(p, list) and p}
     days |= {day(x.get("start")) for x in w.get("exercise") or [] if isinstance(x, dict)}
     days |= {day(r[0]) for k in watch_store.READINGS for r in w.get(k) or [] if isinstance(r, list) and r}

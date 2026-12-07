@@ -115,6 +115,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ### Fixed
 - The anonymiser (`tools/anonymise.py`) no longer keeps part of a phone owner's name in an Apple Health device: a name with a comma in it (`name:Robin, Ellis’s iPhone`) is read up to the next field, and a double space inside the name no longer leaves an initial.
+- A far date in an imported file (an appointment or result dated 9999-12-31, say) no longer makes the calendar feed or the lab-day PDF fail: it falls outside the feed and is left out of the day.
 - Backups and upgrades: restoring a backup made with another encryption key is refused before anything is replaced,
   even one holding only typed-in records. An older Sanguity started on a database a newer one has migrated stops,
   writing nothing, and says: "This database was written by a newer Sanguity: update, or restore the backup made
