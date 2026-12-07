@@ -617,8 +617,8 @@ class Preview(unittest.TestCase):
             ids = [r[0] for r in db.execute("SELECT id FROM series WHERE profile_id=?", (pid,))]
             self.assertEqual(len(records.series_points(db, pid, ids)[0]), len(odd), "a txt that isn't a list read as none")
             got = records.series_results(db, pid, ids)
-            self.assertEqual(sorted(b["name"] for _, _, _, b in got), sorted(odd))
-            self.assertTrue(all(isinstance(b.get("reported"), (str, type(None))) for _, _, _, b in got))
+            self.assertEqual(sorted({b["name"] for _, _, _, b, _ in got}), sorted(odd))
+            self.assertTrue(all(isinstance(b.get("reported"), (str, type(None))) for _, _, _, b, _ in got))
         finally:
             db.close()
 

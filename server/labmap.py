@@ -172,15 +172,30 @@ WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk")   # a series' marks wor
 # records are put together (crossmatch.apply, copies and unlisted; units.annotate), never kept from a file
 
 
+def _as_text(v):
+    """A name, unit or reported name stored as something other than text, as text: a list of texts' words joined,
+    anything else as JSON writes it, at most importers.MAX_NAME characters."""
+    from .importers import MAX_NAME
+    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+        return " ".join(v)[:MAX_NAME]
+    return json.dumps(v, ensure_ascii=False)[:MAX_NAME]
+
+
 def series_body(b):
-    """A series' body as stored, as it's read: None when it has no name in text (left out, as importers.check refuses
-    it now), its worked-out marks dropped and a unit or reported name that isn't text with them. A series stored
-    before importers.check refused such shapes ("unlisted": ["0"], a name given as a list) made its profile's records
-    page, Visit summary, lab-day PDF and share links with Lab results answer 500 (0.3.0 security pass)."""
-    if not isinstance(b, dict) or not isinstance(b.get("name"), str):
+    """A series' body as stored, as it's read (None when it isn't an object): its worked-out marks dropped, a name,
+    unit or reported name that isn't text read as text (_as_text: kept, never left out, so its results are still shown
+    and exported), a txt that isn't a list as none. A series stored before importers.check refused such shapes
+    ("unlisted": ["0"], a name given as a list) made its profile's records page, Visit summary, lab-day PDF and share
+    links with Lab results answer 500 (0.3.0 security pass)."""
+    if not isinstance(b, dict):
         return None
-    return {k: v for k, v in b.items() if k not in WORKED_OUT
-            and not (k in ("unit", "reported") and v is not None and not isinstance(v, str))}
+    out = {k: v for k, v in b.items() if k not in WORKED_OUT}
+    for k in ("name", "unit", "reported"):
+        if (k == "name" or out.get(k) is not None) and not isinstance(out.get(k), str):
+            out[k] = _as_text(out.get(k))
+    if not isinstance(out.get("txt", []), list):
+        out["txt"] = []
+    return out
 
 
 def profile_series(db, pid):

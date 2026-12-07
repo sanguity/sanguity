@@ -206,6 +206,9 @@ def check(out, files=None):
             continue
         odd = [f"lab series {i}: its {k} must be text" for k in ("name", "unit", "reported")
                if (k == "name" or s.get(k) is not None) and not isinstance(s.get(k), str)]
+        if not isinstance(s.get("txt", []), list):
+            odd.append(f"lab series {i}: its txt must be a list")
+        # same, apart and unlisted are dropped at save (records.store), but a review reads the upload before it's saved
         odd += [f"lab series {i}: its {k} must be an object" for k in ("same", "apart", "unlisted")
                 if k in s and not isinstance(s[k], dict)]   # (the page reads them as {point index: ...})
         if odd:

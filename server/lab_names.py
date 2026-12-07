@@ -202,7 +202,7 @@ def pieces(db, pid, peppered=True, nick=None):
                     # differs only inside a source's name: not printed
                     said = None
         out.append({"reported": reported, "charted": charted, "unit": _unit_text(b.get("unit")), "loinc": code,
-                    "results": counts.get(sid, 0) + len(b.get("txt") or []), "from": origin,
+                    "results": counts.get(sid, 0) + (len(b["txt"]) if isinstance(b.get("txt"), list) else 0), "from": origin,
                     "unlisted": unlisted, "shown": said})
     return out
 

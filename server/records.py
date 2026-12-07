@@ -563,7 +563,7 @@ def series_points(db, pid, series_ids):
         marks = ",".join("?" * len(ids))
         pts += [_dec(r["body"]) for r in db.execute(f"SELECT body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))]
         for r in db.execute(f"SELECT body FROM series WHERE profile_id=? AND id IN ({marks})", (pid, *ids)):
-            txt += (_dec(r["body"]) or {}).get("txt") or []
+            txt += (_series_body(_dec(r["body"])) or {}).get("txt") or []
     return pts, txt
 
 
@@ -573,7 +573,7 @@ def series_results(db, pid, series_ids):
     out = []
     for ids in _chunks(sorted(set(series_ids))):
         marks = ",".join("?" * len(ids))
-        bodies = {r["id"]: _dec(r["body"]) or {} for r in db.execute(f"SELECT id, body FROM series WHERE profile_id=? AND id IN ({marks})", (pid, *ids))}
+        bodies = {r["id"]: _series_body(_dec(r["body"])) or {} for r in db.execute(f"SELECT id, body FROM series WHERE profile_id=? AND id IN ({marks})", (pid, *ids))}
         out += [(r["id"], r["series_id"], r["import_id"], bodies.get(r["series_id"]) or {}, _dec(r["body"]))
                 for r in db.execute(f"SELECT id, series_id, import_id, body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))]
     return out
