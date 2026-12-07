@@ -237,6 +237,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   seconds to minutes, and an export with more bills or plan years than a profile keeps (2,000 and 100) is refused,
   saying why, as typing one more in is. An export from a profile that holds more than 2,000 bills (possible only by
   loading exports into it before) can no longer be loaded: remove some bills there and export it again.
+- Costs: thousands of payments, claims and bills of one day and provider no longer make every read of the profile
+  take seconds or run out of memory, matching payments to claims and bills, bills to claims and payments sent twice.
 - Workout rules that could make matching very slow (an optional part inside a counted repeat, or many alternatives
   side by side) are refused when saved, saying why; ordinary rules like `(physical )?therapy` are taken as before
   (#1221).

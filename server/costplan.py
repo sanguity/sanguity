@@ -337,24 +337,30 @@ def lined_up(data, kept, claim_paid, keys_of):
             x["claim"], x["match"] = c["id"], "marked"
             taken.add(c["id"])
         out.append(x)
-    pairs = []
-    for x, b in zip(out, kept):
-        if x["claim"] is not None or x["none"] or b.get("claim"):   # a claim chosen that's gone: not worked out instead
+    # each bill not chosen for, with a claim BILL_DAYS days of it to a provider alike: one of the same amount (owed or
+    # billed) first, then any, the nearest in time first, then by the bill's and the claim's id (oop._nearest: no list of
+    # every pair, which with thousands of each took seconds and ran out of memory on every read of the profile)
+    # (a bill whose chosen claim is gone isn't worked out instead)
+    seekers = [(x["id"], date.fromisoformat(x["service"]).toordinal(), oop._cents(_money(x["amount"])),
+                oop.words(x["provider"]), x)
+               for x, b in zip(out, kept) if x["claim"] is None and not x["none"] and not b.get("claim")]
+    items = []
+    for c in claims:
+        try:
+            d = date.fromisoformat(c["d"][:10]).toordinal()
+        except ValueError:
             continue
-        d = date.fromisoformat(x["service"]).toordinal()
-        for c in claims:
-            try:
-                gap = abs(date.fromisoformat(c["d"][:10]).toordinal() - d)
-            except ValueError:
-                continue
-            if gap <= BILL_DAYS and oop._alike(x["provider"], c.get("prov") or c.get("title")):
-                same = any(abs(_money(c.get(k)) - x["amount"]) < 0.005 for k in ("owe", "billed"))
-                pairs.append((0 if same else 1, gap, x["id"], c["id"], x, c))
-    pairs.sort(key=lambda t: t[:4])
-    for _, _, _, _, x, c in pairs:
-        if x["claim"] is None and c["id"] not in taken:
-            x["claim"], x["match"] = c["id"], "auto"
-            taken.add(c["id"])
+        items.append((c["id"], d, {oop._cents(_money(c.get(k))) for k in ("owe", "billed")},
+                      oop.words(c.get("prov") or c.get("title")), c))
+
+    def link(x, c):
+        x["claim"], x["match"] = c["id"], "auto"
+        taken.add(c["id"])
+
+    free_bill, free_claim = (lambda x: x["claim"] is None), (lambda c: c["id"] not in taken)
+    oop._nearest(seekers, items, -BILL_DAYS, BILL_DAYS, free_bill, free_claim, link)
+    oop._nearest([(i, d, "*", w, x) for i, d, _, w, x in seekers], [(i, d, ("*",), w, c) for i, d, _, w, c in items],
+                 -BILL_DAYS, BILL_DAYS, free_bill, free_claim, link)
     by_id = {c["id"]: c for c in claims}
     for x in out:
         if x["claim"] is not None:

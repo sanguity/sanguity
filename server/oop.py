@@ -63,13 +63,16 @@ before):
             payments, premiums and what's not yet paid (costplan.years, flows())
 Never stored from an import (records.SERVED): an export's data.json has it, worked out again when loaded.
 """
-import bisect, hashlib, json, math, re
+import bisect, hashlib, heapq, json, math, re
 from datetime import date
 
 from . import costplan, crypto, db as dbm, edits, security as sec
 
 DUP_DAYS = 3
 MATCH_BEFORE, MATCH_AFTER = 3, 180
+# how far the matching looks, far past what one person's records hold, so a crafted file can't make every read slow:
+MAX_PARTS = 1000   # the free payments to a payee alike looked at for a bill paid in parts (_pay_bills)
+MAX_SAME = 64      # the payments of one amount within DUP_DAYS days looked at after each, for one sent again (_same_payments)
 HSA_TAGS = ("HSA", "FSA")
 SRC_LABELS = {"typed": "Typed in by you", "file": "From a payments file you uploaded", "records": "Imported with your records"}
 PREMIUM = re.compile(r"premium", re.I)
@@ -182,6 +185,75 @@ def _alike(a, b):
     return not wa or not wb or bool(wa & wb)
 
 
+def _cents(x):
+    """A sum of money (rounded to cents, as _money gives it) in whole cents: two are within half a cent of each other
+    exactly when these are equal."""
+    return round(x * 100)
+
+
+def _toks(w):
+    """The keys _nearest files an item under, or looks a seeker up by, for _alike's test: every item under "*all"; an
+    item with no words under "*none", else under each of its words. A seeker with no words is alike every item; one with
+    words, those under its words and "*none"."""
+    return list(w) + ["*none"] if w else ["*all"]
+
+
+def _nearest(seekers, items, lo, hi, free_seeker, free_item, link):
+    """Pair each seeker with one item, one to one: an item whose day is lo to hi days before the seeker's (the seeker's
+    day less the item's, from lo to hi), of the same amount key, alike by words (_alike), nearest in time first, then by the
+    seeker's order, then the item's id, each only while both are free (free_seeker, free_item; link(seeker, item) pairs
+    them). That is what listing every such pair, sorting them so and taking each whose two are still free did, without
+    the list (every pair of thousands each, on every read of a profile, took seconds and ran out of memory).
+    seekers: [(order, day, amount key, words, seeker)]; items: [(id, day, amount keys, words, item)]."""
+    lists, at, days = {}, {}, {}
+    for iid, d, amts, w, it in items:
+        if d is None:
+            continue
+        for a in set(amts):
+            days.setdefault(a, set()).add(d)
+            for t in ("*all", *(w or ("*none",))):
+                lists.setdefault((a, d, t), []).append((iid, it))
+    for v in lists.values():
+        v.sort(key=lambda t: t[0])
+    days = {a: sorted(v) for a, v in days.items()}
+
+    def head(key):   # the free item of lowest id under key; those taken since are passed for good
+        v = lists.get(key)
+        if not v:
+            return None
+        k = at.get(key, 0)
+        while k < len(v) and not free_item(v[k][1]):
+            k += 1
+        at[key] = k
+        return v[k] if k < len(v) else None
+
+    events = []   # (days apart, seeker's order, seeker's place, the item's day)
+    for n, (order, d, a, w, s) in enumerate(seekers):
+        ds = days.get(a)
+        if d is None or not ds:
+            continue
+        for day in ds[bisect.bisect_left(ds, d - hi):bisect.bisect_right(ds, d - lo)]:
+            events.append((abs(d - day), order, n, day))
+    events.sort(key=lambda e: e[:3])
+    k = 0
+    while k < len(events):
+        gap, _, n, _ = events[k]
+        j = k
+        while j < len(events) and events[j][2] == n and events[j][0] == gap:   # the item days this far before and after
+            j += 1
+        _, _, a, w, s = seekers[n]
+        if free_seeker(s):
+            best = None
+            for e in events[k:j]:
+                for t in _toks(w):
+                    h = head((a, e[3], t))
+                    if h is not None and (best is None or h[0] < best[0]):
+                        best = h
+            if best is not None:
+                link(s, best[1])
+        k = j
+
+
 def _account_tag(account):
     a = str(account or "")
     if re.search(r"\bHSA\b|health\s+savings", a, re.I):
@@ -234,18 +306,26 @@ def _same_payments(out_p):
     one {"same": true}. Paired one to one, the nearest in time first: a payment counted takes at most one from each
     other import, and one that stands in for another is never folded in turn. The earlier import's is counted."""
     cands, refs = [], _refs(out_p)
+    # by amount, in date order: each looks at those of its amount up to DUP_DAYS days after it, at most MAX_SAME, not
+    # every other payment (3,000 took seconds on every read of the profile)
+    by_amt = {}
     for a_n, a in enumerate(out_p):
-        if a["_m"].get("same") is False or a["_day"] is None:
-            continue
-        for b in out_p[a_n + 1:]:
-            if b["_m"].get("same") is False or b["_day"] is None or _came(b) == _came(a):
-                continue
-            gap = abs(a["_day"] - b["_day"])
-            if abs(a["_amt"] - b["_amt"]) < 0.005 and gap <= DUP_DAYS and _alike(a["_p"].get("payee"), b["_p"].get("payee")):
-                ref = _ref(a["_p"])
-                sure = (a["src"] != b["src"] or gap == 0 or (ref in refs and ref == _ref(b["_p"]))
-                        or a["_m"].get("same") is True or b["_m"].get("same") is True)
-                cands.append((0 if sure else 1, gap, a["i"], b["i"], a, b))
+        if a["_m"].get("same") is not False and a["_day"] is not None:
+            by_amt.setdefault(_cents(a["_amt"]), []).append((a["_day"], a_n, a, words(a["_p"].get("payee")), _came(a)))
+    for row in by_amt.values():
+        row.sort(key=lambda t: t[:2])
+        for k, (day, a_n, a, wa, ca) in enumerate(row):
+            for day_b, b_n, b, wb, cb in row[k + 1:k + 1 + MAX_SAME]:
+                if day_b - day > DUP_DAYS:
+                    break
+                if cb == ca or (wa and wb and not wa & wb):
+                    continue
+                gap = day_b - day
+                x, y = (a, b) if a_n < b_n else (b, a)   # the one earlier in the list first, as each pair was listed
+                ref = _ref(x["_p"])
+                sure = (x["src"] != y["src"] or gap == 0 or (ref in refs and ref == _ref(y["_p"]))
+                        or x["_m"].get("same") is True or y["_m"].get("same") is True)
+                cands.append((0 if sure else 1, gap, x["i"], y["i"], x, y))
     cands.sort(key=lambda t: t[:4])
     took = {}   # i of a payment counted: where those it has taken one from came from (_came)
     for unsure, _, _, _, a, b in cands:
@@ -330,22 +410,13 @@ def annotate(db, pid, data, imps=()):
         k = p["_m"].get("claim") or p["_p"].get("claim")
         if k and k in ckeys:
             link(p, ckeys[k], "marked" if p["_m"].get("claim") else "typed")
-    pairs = []
-    for p in counted:
-        if p["claim"] is not None or p["_m"].get("claim") == "" or p["_day"] is None or p["_amt"] <= 0:
-            continue
-        if p["premium"]:
-            continue
-        for cl in claims:
-            if cl["by"] or cl["_d"] is None or abs(cl["owe"] - p["_amt"]) >= 0.005:
-                continue
-            gap = p["_day"] - cl["_d"]
-            if -MATCH_BEFORE <= gap <= MATCH_AFTER and _alike(p["_p"].get("payee"), cl["_prov"]):
-                pairs.append((abs(gap), p["i"], cl["id"], p, cl))
-    pairs.sort(key=lambda t: t[:3])
-    for _, _, _, p, cl in pairs:
-        if p["claim"] is None and not cl["by"]:
-            link(p, cl, "auto")
+    # then each payment of a claim's amount, MATCH_BEFORE days before to MATCH_AFTER after it, to a payee alike: the
+    # nearest in time first (_nearest)
+    _nearest([(p["i"], p["_day"], _cents(p["_amt"]), words(p["_p"].get("payee")), p) for p in counted
+              if p["claim"] is None and p["_m"].get("claim") != "" and p["_day"] is not None and p["_amt"] > 0
+              and not p["premium"]],
+             [(cl["id"], cl["_d"], (_cents(cl["owe"]),), words(cl["_prov"]), cl) for cl in claims if not cl["by"]],
+             -MATCH_BEFORE, MATCH_AFTER, lambda p: p["claim"] is None, lambda cl: not cl["by"], lambda p, cl: link(p, cl, "auto"))
     for cl in claims:
         cl["counted"] = 0.0 if cl["by"] else cl["owe"]
 
@@ -355,6 +426,25 @@ def annotate(db, pid, data, imps=()):
                    "claims": [{k: v for k, v in c.items() if not k.startswith("_")} for c in claims],
                    "plans": typed, "years": costplan.years(data, typed, flows(data, counted, claims, bills)), "bills": bills}
     return data
+
+
+class _Free:
+    """Places 0..n-1 of a list, each free until taken: next(j) is the first free one from j (n for none), each taken one
+    passed in about one step however many are taken (the places point past them)."""
+
+    def __init__(self, n):
+        self.up = list(range(n + 1))
+
+    def next(self, j):
+        root = j
+        while self.up[root] != root:
+            root = self.up[root]
+        while self.up[j] != root:
+            self.up[j], j = root, self.up[j]
+        return root
+
+    def take(self, j):
+        self.up[j] = j + 1
 
 
 def _pay_bills(counted, bills):
@@ -383,40 +473,57 @@ def _pay_bills(counted, bills):
     def free(p):
         return p["claim"] is None and not p["premium"] and p["bill"] is None
 
-    # each payment's and bill's day and words worked out once, and each bill looking only at the payments in its days
-    # (sorted by date): every bill looking through every (payment, bill) pair took minutes on every read of a profile
-    # with thousands of each
+    # each payment's and bill's words worked out once, and no list of every (payment, bill) pair: thousands of each, of
+    # one day, took seconds to minutes and ran out of memory on every read of the profile
     named = {b["id"]: words(b.get("provider")) for b in open_.values()}
     pays = sorted((p for p in counted if free(p) and p["_day"] is not None and p["_amt"] > 0), key=lambda p: (p["_day"], p["i"]))
-    on, payee = [p["_day"] for p in pays], [words(p["_p"].get("payee")) for p in pays]
+    payee = [words(p["_p"].get("payee")) for p in pays]
+    _nearest([(p["i"], p["_day"], _cents(p["_amt"]), payee[k], p) for k, p in enumerate(pays)],
+             [(b["id"], _day(b.get("service")), (_cents(_money(b.get("amount"))),), named[b["id"]], b) for b in open_.values()],
+             -MATCH_BEFORE, MATCH_AFTER, lambda p: p["bill"] is None, lambda b: not b["payments"],
+             lambda p, b: link(p, b, "auto"))
+    # parts: only a payment still free whose payee shares a word with the bill's provider can be one, so each bill looks
+    # through those of its words, in date order, those taken since passed for good (_Free)
+    by_word = {}
+    for k, p in enumerate(pays):
+        if p["bill"] is None:
+            for w in payee[k]:
+                by_word.setdefault(w, []).append(k)
+    left = {w: _Free(len(v)) for w, v in by_word.items()}
+    at = {w: {k: j for j, k in enumerate(v)} for w, v in by_word.items()}
+    on = {w: [pays[k]["_day"] for k in v] for w, v in by_word.items()}
 
-    def near(b):   # (index in pays, days apart) of the payments in the bill's days to a payee alike its provider
-        d, w = _day(b.get("service")), named[b["id"]]
-        if d is None:
-            return
-        for k in range(bisect.bisect_left(on, d - MATCH_BEFORE), bisect.bisect_right(on, d + MATCH_AFTER)):
-            if not (payee[k] and w) or payee[k] & w:
-                yield k, abs(on[k] - d)
+    def near(b, d):   # the free payments (their place in pays) in the bill's days to a payee sharing a word, in date order
+        def of(w):
+            v, f = by_word[w], left[w]
+            j, end = bisect.bisect_left(on[w], d - MATCH_BEFORE), bisect.bisect_right(on[w], d + MATCH_AFTER)
+            while (j := f.next(j)) < end:
+                yield v[j]
+                j += 1
+        last = None
+        for k in heapq.merge(*(of(w) for w in named[b["id"]] if w in by_word)):
+            if k != last:
+                yield k
+            last = k
 
-    one = [(gap, pays[k]["i"], b["id"], pays[k], b) for b in open_.values() for amount in (_money(b.get("amount")),)
-           for k, gap in near(b) if abs(amount - pays[k]["_amt"]) < 0.005]
-    one.sort(key=lambda t: t[:3])
-    for _, _, _, p, b in one:
-        if p["bill"] is None and not b["payments"]:
-            link(p, b, "auto")
     for b in sorted(open_.values(), key=lambda b: (str(b.get("service") or ""), b["id"])):
-        amount = _money(b.get("amount"))
-        if b["payments"] or amount <= 0 or not named[b["id"]]:
+        amount, d = _money(b.get("amount")), _day(b.get("service"))
+        if b["payments"] or amount <= 0 or not named[b["id"]] or d is None:
             continue
-        took, total = [], 0.0
-        for k, _ in near(b):   # in date order
+        took, total, seen = [], 0.0, 0
+        for k in near(b, d):
+            if amount + 0.005 - total < 0.01 or seen >= MAX_PARTS:   # nothing more fits (cents), or looked far enough
+                break
+            seen += 1
             p = pays[k]
-            if p["bill"] is None and p["_amt"] < amount - 0.005 and payee[k] & named[b["id"]] and total + p["_amt"] <= amount + 0.005:
-                took.append(p)
+            if p["_amt"] < amount - 0.005 and total + p["_amt"] <= amount + 0.005:
+                took.append(k)
                 total = round(total + p["_amt"], 2)
         if len(took) > 1 and abs(total - amount) < 0.005:
-            for p in took:
-                link(p, b, "auto")
+            for k in took:
+                link(pays[k], b, "auto")
+                for w in payee[k]:
+                    left[w].take(at[w][k])
 
 
 def flows(data, counted, claims, bills):
