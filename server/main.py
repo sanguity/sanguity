@@ -1079,7 +1079,8 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
         sec.throttle.give_back(*keys)
         raise HTTPException(403, "Type the one-time password you signed in with, as Current password." if s["temp_pw_expires"]
                             else "Type your current password, as Current password.")   # (held for a short password)
-    elif not _password_right(keys, s["pw_hash"], body.current[:config.PASSWORD_MAX]):
+    elif not _password_right(keys, s["pw_hash"], accounts.temp_password_said(body.current[:config.PASSWORD_MAX])
+                             if s["temp_pw_expires"] else body.current[:config.PASSWORD_MAX]):   # (a one-time one as at sign-in)
         _audit("reauth.fail", request, s, action="change password")
         raise HTTPException(403, "Your current password is wrong.")
     if (p := sec.password_problem(body.new, s["username"], _password_min(db, s))):
