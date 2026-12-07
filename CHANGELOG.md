@@ -253,6 +253,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   value, once: set it again after the start finishes.
 - The phone receiver deletes cycle-tracking data once more for each profile with tracking off, at its next sweep, so
   the newly covered records go too.
+- Going back to 0.2.x after upgrading isn't guarded: restore the backup made before updating instead.
 
 ## [0.2.1] - 2026-11-30
 

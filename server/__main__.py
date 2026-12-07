@@ -13,7 +13,30 @@ import uvicorn
 
 from . import server_settings
 
+
+def refuse_newer_database():
+    """A database a newer Sanguity migrated: say so in the words and stop before uvicorn starts (its start-up would print
+    them inside a long traceback). Opened read-only, nothing written; the lifespan's check stays as a backstop."""
+    import os
+    import sqlite3
+    import sys
+    from . import config, db
+    if not os.path.exists(config.DB_PATH):
+        return
+    try:
+        con = sqlite3.connect(f"file:{config.DB_PATH}?mode=ro", uri=True, timeout=10)
+        try:
+            newer = con.execute("PRAGMA user_version").fetchone()[0] > len(db.SCHEMA)
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return   # not readable as a database: the start-up says what's wrong
+    if newer:
+        sys.exit("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
+
+
 if __name__ == "__main__":
+    refuse_newer_database()
     server_settings.start()
     opts = server_settings.uvicorn_options()
     from . import main, net
