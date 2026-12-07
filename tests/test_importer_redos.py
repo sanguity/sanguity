@@ -252,6 +252,16 @@ class CraftedFiles(unittest.TestCase):
         self.assertEqual(r.value[0], [("visit", "Office visit"), ("contact", "Chart review"), ("appt_msg", "Appointment reminder")])
         self.assertEqual(r.value[1]["1"], {"billed": " PR OFFICE/OUTPATIENT ESTABLISHED HIGH MDM 40 MIN"})
 
+    def test_lab_names_of_a_long_row_name(self):
+        # common.lab_names runs on every records assembly, on each row name an import kept (held to 1 MiB): reading
+        # "a (((...)" as "<lab> (<org>)" copied and looked up each prefix ending at a " (", quadratic in its length (a
+        # 400,000-character name took 13 s each time the profile was read)
+        for name in ("a" + " (" * 500_000 + ")", "Alkaline Phosphatase" + " (" * 500_000 + ")", " (" * 500_000 + "Sodium (Lab)"):
+            r = bounded.run(common.lab_names, [name], rows=[name], cpu_seconds=2, seconds=BACKSTOP)
+            self.assertTrue(r.ok, r)
+        n = "Alkaline Phosphatase (Northfield Lab (East))"   # a lab in a second unit is still read so
+        self.assertEqual(common.lab_names([n]), {n: "Alkaline phosphatase (Northfield Lab (East))"})
+
     def test_strip_html(self):
         for s in ("<" * 2_000_000, "<a" * 1_000_000, "<a " * 700_000 + ">"):
             r = bounded.run(common.strip_html, s, cpu_seconds=SECONDS, seconds=BACKSTOP)
