@@ -268,17 +268,22 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   refuse for an account with a one-time password waiting than for any other, so it doesn't tell which are (#1430).
 
 ### Upgrade notes
-- The first start of this version reads every uploaded Apple Health export again, to take out the reproductive
-  records above where cycle tracking is off. It can take minutes with large exports; if the app is stopped meanwhile,
-  it carries on from where it got to at the next start. If you changed a restart setting just before upgrading, a
-  first start that takes longer than 180 seconds is taken for a failed one and that setting goes back to its previous
-  value, once: set it again after the start finishes.
-- The phone receiver deletes cycle-tracking data once more for each profile with tracking off, at its next sweep, so
-  the newly covered records go too.
-- Going back to 0.2.x after upgrading isn't guarded: restore the backup made before updating instead.
-- If you set the emergency card's QR code to go on the lock-screen image too, a lock-screen image made before this
-  update still holds the whole card's QR code. Make the image again (Emergency card → Lock-screen image → Download
-  image) and replace the old one on the phone.
+- **Take a backup first, and keep it.** Going back to 0.2.x after upgrading isn't supported: restore that backup
+  instead: 0.2.x doesn't check which version wrote the database it starts on.
+- **The first start can take a few minutes** with large Apple Health exports: it reads each again to take out the
+  reproductive records above where cycle tracking is off. If the app is stopped meanwhile, it carries on at the next
+  start. If you changed a restart setting just before upgrading and the first start takes longer than 180 seconds,
+  that setting goes back to its previous value once: set it again after the start finishes. The phone receiver
+  likewise deletes cycle-tracking data once more for each profile with tracking off.
+- **Make your emergency card's lock-screen image again** if you put the QR code on it: one made before this update
+  still holds the whole card's QR code. Emergency card → Lock-screen image → Download image, then replace the old one
+  on the phone.
+- **Share links made before this update** now also show lab results given only in words ("Negative") and a
+  medication's strength, where they were left out.
+- **An export from a profile holding more than 2,000 bills** (possible only by loading exports into it before) can no
+  longer be loaded: remove some bills there and export it again.
+- **An account an admin has reset, or held for a short password,** types its current or one-time password to choose a
+  new one, even right after signing in with a passkey or the sign-in provider.
 
 ## [0.2.1] - 2026-11-30
 
