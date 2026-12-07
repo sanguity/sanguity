@@ -217,6 +217,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Help texts, messages and the start-up log name today's places in Settings and on the profile's page (#1234).
 - Imports: a lab series whose name, unit or reported name isn't text, or whose marks aren't of the shape Sanguity keeps, is refused in words naming the field; one kept before (an imported file's "unlisted" given as a list) no longer breaks the records page, Visit summary, lab-day PDF, share links with Lab results or later imports' review.
 - Costs: a claim or payment of more than $1,000,000,000,000 (1e308 in an imported data.json) is read as no amount, also in the rows the page adds up, so their sums no longer make the profile's data unreadable or show "$∞"; one typed in or in a payments or claims spreadsheet is refused as too large, and one in an insurer's claims file is left out with a warning.
+- Emergency card: a medication you added with a strength is suggested with it ("Lisinopril 10 mg tablet: Take 1 tablet daily"), so the preview, PDF and lock-screen image show it when added; a card saved before keeps its words.
 
 ### Security
 - The emergency card's QR codes follow each section's place: the lock-screen image's holds only the sections on the

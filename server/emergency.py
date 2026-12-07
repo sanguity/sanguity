@@ -8,7 +8,7 @@ suggestions(db, pid, uid) are what the records and About this person offer, each
 with Add in the editor: the allergies with their reactions (or a record's own words that there are none), the blood
 type from a lab result (blood_from_labs: LOINC 882-1 ABO and Rh group, or 883-9 ABO with 10331-7 Rh, or a series named
 so) and the one typed under About this person, the emergency contacts typed there, the current medications with their
-dose (summary._medications: Sanguity's own list, #1091), the active problems as conditions, the care team (the
+strength typed in and dose (summary._medications: Sanguity's own list, #1091), the active problems as conditions, the care team (the
 providers and clinics of the visits and appointments), the insurance plans (#1137, insurance.card_lines) and the key
 documents on file (#1135, keydocs.on_card); the birth date and the latest clinic weight for Personal details. A
 suggestion's key is its section and words hashed: a dose changed is a new suggestion. One already on the card (added
@@ -219,7 +219,8 @@ def suggestions(db, pid, uid):
     for c in about["contacts"]:
         add("contacts", contact_line(c), "about")
     for m in summary._medications(data, today):
-        add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records")
+        name = " ".join(x for x in (m["name"], m["strength"]) if x)   # the strength typed in too (an imported one's is in its name)
+        add("medications", name + (f": {m['instructions']}" if m["instructions"] else ""), "records")
     for p in _problems(data):
         add("conditions", p["name"], "records")
     for line in _providers(data):

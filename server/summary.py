@@ -398,7 +398,10 @@ def _medications(data, now):
         status = str(s.get("status") or "").strip().lower()
         if status and status not in ACTIVE:
             continue
-        rows.append({"name": m.get("name") or "Medication", "instructions": s.get("dose") or "", "since": s.get("from") or "",
+        # (#1358) strength: the one typed in (an own entry's, or a change's to a record's listing), as the drawer and
+        # share links show it; a record's own strength is in its name already
+        rows.append({"name": m.get("name") or "Medication", "strength": str((m.get("own") or m.get("change") or {}).get("strength") or "").strip(),
+                     "instructions": s.get("dose") or "", "since": s.get("from") or "",
                      "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])})
     return sorted(rows, key=lambda r: r["name"].lower())
 
