@@ -9,6 +9,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 - Settings → Install → General → Phone receiver: **Receiver's trusted proxies** (`RECEIVER_TRUSTED_PROXIES`, a
   restart setting, empty by default). Naming the reverse proxy your phones upload through makes the receiver count
@@ -4858,4 +4860,5 @@ From an install whose `.env` sets the server's settings (copied from `.env.examp
 
 Moving an install from a git checkout to the published image: see [Upgrading to a release](README.md#upgrading-to-a-release).
 
-[Unreleased]: https://github.com/sanguity/sanguity/commits/main
+[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.3.0...main
+[0.3.0]: https://github.com/sanguity/sanguity/compare/v0.2.1...v0.3.0

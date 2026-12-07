@@ -6,7 +6,7 @@ services:
   # one-shot: secrets and folders, then the built data (your exports via sources.json; a fresh install starts empty)
   setup:
     container_name: sanguity-setup
-    image: ghcr.io/sanguity/sanguity:0.2.1
+    image: ghcr.io/sanguity/sanguity:0.3.0
     user: "0:0"   # creates missing folders, then hands every file it writes to PUID:PGID
     restart: "no"
     command: ["python3", "-I", "/app/docker/setup.py"]
@@ -27,7 +27,7 @@ services:
   # backend: accounts, sessions, profiles and roles; no published port, only nginx (web) reaches it
   app:
     container_name: sanguity-app
-    image: ghcr.io/sanguity/sanguity:0.2.1
+    image: ghcr.io/sanguity/sanguity:0.3.0
     user: $PUID:$PGID
     restart: unless-stopped
     command: ["python3", "-m", "server"]
@@ -62,7 +62,7 @@ services:
   # nginx from the same image: the pages, and /api/ passed to the app
   web:
     container_name: sanguity-web
-    image: ghcr.io/sanguity/sanguity:0.2.1
+    image: ghcr.io/sanguity/sanguity:0.3.0
     user: $PUID:$PGID
     restart: unless-stopped
     command: ["python3", "-I", "/app/docker/web.py"]   # nginx under the URL base the app runs with (#1159)
@@ -85,7 +85,7 @@ services:
   # Health Connect webhook receiver: the phone app posts watch and scale data here
   receiver:
     container_name: sanguity-receiver
-    image: ghcr.io/sanguity/sanguity:0.2.1
+    image: ghcr.io/sanguity/sanguity:0.3.0
     user: $PUID:$PGID
     restart: unless-stopped
     command: ["python3", "-I", "/app/receiver.py"]
@@ -123,7 +123,7 @@ x-casaos:
   author: Sanguity
   developer: Sanguity
   category: Productivity
-  version: "0.2.1"
+  version: "0.3.0"
   website: https://github.com/sanguity/sanguity
   repo: https://github.com/sanguity/sanguity
   support: https://github.com/sanguity/sanguity/issues

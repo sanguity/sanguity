@@ -1,7 +1,7 @@
 images:
   image:
     repository: ghcr.io/sanguity/sanguity
-    tag: "0.2.1"
+    tag: "0.3.0"
   # the library's permissions container (hands each storage location to the run-as user)
   container_utils_image:
     repository: ghcr.io/truenas/containers/container-utils
