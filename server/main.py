@@ -629,12 +629,11 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
     return {"ok": True}
 
 
-def _password_right(keys, pw_hash, password, *also):
+def _password_right(keys, pw_hash, password):
     """A password checked after sec.throttle.take(*keys) counted its try (#1213): a right one is taken back, as is
-    one never checked (the server busy). also: other forms of the same password, checked within that one try, not a
-    try of their own (#1430: a one-time password read aloud)."""
+    one never checked (the server busy)."""
     try:
-        ok = any(sec.verify_password(pw_hash, p) for p in (password, *also))
+        ok = sec.verify_password(pw_hash, password)
     except BaseException:   # weakened: re-raised; only gives the counted try back when the check never finished
         sec.throttle.give_back(*keys)
         raise
@@ -666,9 +665,9 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
         _audit("login.throttled", request, u, step="password")
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
     pw = body.password[:config.PASSWORD_MAX]   # no stored password is longer; the same string is checked and rehashed
-    said = accounts.temp_password_said(pw) if u and u["temp_pw_expires"] else pw
-    ok = _password_right(keys, u["pw_hash"] if u else None, pw, *([said] if said != pw else []))   # (#1430) a one-time
-    # password read aloud, in capitals or spaced, is checked within the same try
+    if u and u["temp_pw_expires"]:   # (#1430) a one-time password read aloud, in capitals or spaced: checked in the form
+        pw = accounts.temp_password_said(pw)   # it's stored in, one hash as for any other account (0.3.0's security pass)
+    ok = _password_right(keys, u["pw_hash"] if u else None, pw)
     if not ok or u["disabled"]:
         if ok:
             sec.throttle.fail(*keys)   # (a disabled account's right password still counts)
