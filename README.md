@@ -801,7 +801,7 @@ too. With none set, every name works, as before.
 - **Logs hold no health data:** neither nginx nor the app keeps an access log, so the names of uploaded files,
   searches and links aren't written anywhere; an error is logged with where it happened, not with what it was
   reading. Sign-ins and refusals are in `docker compose logs app`, and who viewed what is in each profile's activity.
-- **Reviewed against OWASP ASVS** (Level 2): [docs/security-review.md](docs/security-review.md) has every
+- **Reviewed against OWASP ASVS** (Level 2, 17 November 2026; later features are added to it as they're reviewed): [docs/security-review.md](docs/security-review.md) has every
   requirement, who can reach what, and the accepted deviations. Report a vulnerability privately ([SECURITY.md](SECURITY.md)).
 - **Put Sanguity behind HTTPS** (a reverse proxy, Tailscale or similar) before using it outside your home network;
   Sanguity itself serves plain HTTP on `WEB_PORT`, and the sign-in and Settings pages warn when they're opened that
@@ -1043,7 +1043,7 @@ backup.
   `SANGUITY_KEY_FILE` at it for both services in a `compose.override.yaml`. The key is still read into the app's
   memory while it runs; Sanguity doesn't use a hardware security module.
 - **Not covered:** account and profile names; your original exports in `RECORDS_DIR` (only read, never copied in
-  plaintext); downloads from **Export everything** (portable on purpose). A backup's `manifest.json` lists its files
+  plaintext); downloads from **Export everything** (portable on purpose); the clock time a dose reminder is due and who asked for it, kept for a week to send each reminder once (`notify_sent`, `notify_optins`). A backup's `manifest.json` lists its files
   and their checksums in plain text, and keeps how many rows each table holds sealed.
 - **On the host,** what the app keeps in `DATA_DIR` is readable only by the user it runs as (`PUID`): the database
   0600, the folders 0700, an older install's made so at its first start.
@@ -1057,7 +1057,7 @@ backup.
   docker compose restart app receiver   # each re-encrypts its files with the new key as it starts
   ```
 
-  When `docker compose logs app receiver` shows both have started, delete the old (second) line from `auth/data_key`. Backups made before then still need the old key.
+  When `docker compose logs app receiver` shows both have started, delete the old key (the second key line, after the two comment lines at the top) from `auth/data_key`. Backups made before then still need the old key.
   Passwords and recovery codes keep working: the pepper is re-encrypted with the new key, never changed.
 
 ## Testing a branch beside your real install
@@ -1099,7 +1099,7 @@ does, writing an importer, the rules the project keeps, and how changes are revi
 ```sh
 pip install --require-hashes -r requirements-dev.txt && playwright install chromium   # exact, hash-checked versions
 python3 -I demo/generate.py dev-data/build --watch dev-data/watch    # fictional demo data
-SANGUITY_DATA=dev-data SANGUITY_KEY_FILE=dev-keys/data_key SANGUITY_RECORDS=dev-data/records SANGUITY_WATCH_FILE=dev-data/watch/daily.json   SANGUITY_SERVE_STATIC=1 PORT=8000 python3 -m server               # then open http://127.0.0.1:8000/ (setup code in the output)
+SANGUITY_DATA=dev-data SANGUITY_KEY_FILE=dev-keys/data_key SANGUITY_RECORDS=dev-data/records SANGUITY_WATCH_FILE=dev-data/watch/daily.json   SANGUITY_SERVE_STATIC=1 HOST=127.0.0.1 PORT=8000 python3 -m server               # then open http://127.0.0.1:8000/ (setup code in the output)
 python3 tests/test_api.py                      # API tests: sign-in, sessions, roles, sharing, documents
 python3 tests/test_uploads.py                  # upload tests: roles, refused paths and zips, limits, encryption
 python3 -m unittest discover -s tests -p "test_importer*.py"   # importers and their fixtures, build.py output

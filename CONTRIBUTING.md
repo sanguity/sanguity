@@ -25,7 +25,7 @@ git remote add upstream https://github.com/sanguity/sanguity.git   # later: git 
 pip install --require-hashes -r requirements-dev.txt && playwright install chromium   # exact, hash-checked versions
 python3 -I demo/generate.py dev-data/build --watch dev-data/watch                       # fictional demo data
 SANGUITY_DATA=dev-data SANGUITY_KEY_FILE=dev-keys/data_key SANGUITY_RECORDS=dev-data/records \
-  SANGUITY_WATCH_FILE=dev-data/watch/daily.json SANGUITY_SERVE_STATIC=1 PORT=8000 python3 -m server
+  SANGUITY_WATCH_FILE=dev-data/watch/daily.json SANGUITY_SERVE_STATIC=1 HOST=127.0.0.1 PORT=8000 python3 -m server
 ```
 
 Open `http://127.0.0.1:8000/` and enter the setup code from the output to create the first account; it owns the

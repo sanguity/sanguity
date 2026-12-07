@@ -11,7 +11,7 @@ records on a phone, the Sources and Sharing pages, Settings (its Install part fo
   V12 files, V13 API and V14 configuration. Level 3-only requirements are left out.
 - **Code reviewed:** `main` after Phase 6's first wave (#199, #200, #165, #201, #58, #213 and #34), plus the fixes in
   the branch for #203. Every route in `server/main.py` and `server/routes_*.py`, and the modules behind them.
-- **Reviewed:** 17 November 2026 (#203). Phase 1 was reviewed on 15 November 2026 (#79, #81).
+- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected; the features added after it (insurance cards, notifications, text recognition, the emergency card, key documents, spots) have no section of their own yet. Phase 1 was reviewed on 15 November 2026 (#79, #81).
 - **In scope since #203:** the watch receiver's checking of each profile's secret (`watch/receiver.py`, #46, #148).
 - **Out of scope:** `tools/anonymise.py` (#34) is a tool you run on your own computer, on your own export, before
   sharing a sample; the server never runs it and it opens no connection. Its limits are in
@@ -208,14 +208,17 @@ Not opened as issues; written up here for the owner to file or drop:
   refused and who viewed what.
 - **Request sizes:** `/api/` bodies are capped at 64 KB, except one file of an upload (`PUT
   /api/profiles/{id}/uploads/{id}/files`: up to 4 GB at nginx, passed on as it arrives; the app enforces
-  `UPLOAD_MAX_FILE_MB`, `UPLOAD_MAX_TOTAL_MB` and `UPLOAD_MAX_FILES`), and the share-link view and calendar feed,
-  capped at 1 KB.
+  `UPLOAD_MAX_FILE_MB`, `UPLOAD_MAX_TOTAL_MB` and `UPLOAD_MAX_FILES`), a photo for a journal entry or one of an
+  insurance card (25 MB at nginx), a text recognition language file an admin imports (65 MB at nginx; the app
+  refuses one over 64 MB), and the share-link view and calendar feed, capped at 1 KB.
 - **Routes with no session:** `POST /api/share/view` (only POST is passed on) and the calendar feed (only GET and
   HEAD) have their own `location`s, which drop the `Cookie` header, so neither can be reached with a session.
 - **Cookie flags behind a reverse proxy:**
   - The session cookie is HttpOnly, SameSite=Strict and `Path=/`, and gets the `__Host-` prefix over HTTPS.
   - Secure is set when the request came over HTTPS. The app learns that from `X-Forwarded-Proto`, which nginx
-    passes on from your proxy, or uses its own scheme. `COOKIE_SECURE=1` forces it on.
+    passes on from your proxy, or uses its own scheme. An admin can force it on (Always) or off (Never) in
+    **Settings → Install → Accounts and sign-in → Sign-in rules** (the Secure cookie, #1158; each change away from
+    Automatic is asked about first). `COOKIE_SECURE` in the environment is taken in once on upgrade, then ignored.
   - A client can send `X-Forwarded-Proto` itself when there's no proxy in front. That can only change its own
     cookie, never anyone else's.
   - The device cookie (`sg_device`) only separates one browser's sign-in tries from other people's; it's sent
@@ -240,7 +243,9 @@ Not opened as issues; written up here for the owner to file or drop:
 - **Trusting a proxy's client addresses:**
   - nginx replaces `X-Forwarded-For` with the address of the connection itself (`$remote_addr`). uvicorn trusts
     that header from the compose network only, where nginx is the only thing that can reach the app (no published
-    port; `FORWARDED_ALLOW_IPS` in `compose.yaml`).
+    port). Which proxies are trusted is the **Trusted proxies** setting, **Settings → Install → General → Host**
+    (`FORWARDED_ALLOW_IPS` in the environment seeds it once; the default is `*` under Sanguity's templates, else
+    `127.0.0.1`).
   - Behind your own proxy, every visitor therefore shares the proxy's address. The sign-in throttle allows for
     that: browsers that have signed in before are counted on their own. Since #203, a share link or calendar feed
     that works is never refused because of other people's wrong tokens from that address.
@@ -324,7 +329,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 3.3.2 | Re-authentication after 12 hours, or 30 minutes idle | **Changed** (#76; partly Accepted) | 12 hours from sign-in on an account without a second factor, 30 days with one (`main._lifetime`). The idle limit is off by default; with it on (and at a sign-in's own end), a page left open hides what it shows once the limit passes and goes to the sign-in page unless the server, asked within 10 s, says the sign-in is still in use; with something written and not saved, it stays out of sight and asks to sign in again in another tab, to save it (#1202, `pwa.js` SgIdle; the offline copy's view at its end, `offline.js`). |
 | 3.3.3 | Option to end other sessions after a password change | Met | They end automatically (`change_password`). |
 | 3.3.4 | Users can see and end their sessions | Met | `GET/DELETE /api/sessions`, `revoke-others`, and Settings → Sign-in and security. |
-| 3.4.1 | Secure attribute | Met | Set over HTTPS (`main._secure`). `COOKIE_SECURE=1` forces it. |
+| 3.4.1 | Secure attribute | Met | Set over HTTPS (`main._secure`). The Secure cookie setting (Settings → Install → Accounts and sign-in → Sign-in rules) can force it Always or Never. |
 | 3.4.2 | HttpOnly attribute | Met | Session and device cookies (test `test_cookie_flags`). |
 | 3.4.3 | SameSite attribute | Met | `Strict`. A connected source's sign-in comes back through a page (`/connect/return`) that posts the code same-origin, since a strict cookie isn't sent on the vendor's redirect. |
 | 3.4.4 | `__Host-` prefix | **Fixed** | Over HTTPS, as described above. |
@@ -442,8 +447,8 @@ made, failed, checked and the schedule changed.
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 9.1.1 | TLS for all client connectivity | Accepted; see A1 | HTTPS is the owner's reverse proxy or Tailscale, and passkeys, offline records and installing the app need it. The sign-in and Settings pages warn when opened over plain HTTP from outside the home network or a tailnet (`plainHttpWarning` in `www/js/util.js`). |
-| 9.1.2–9.1.3 | Strong TLS settings | N/A | Sanguity terminates no TLS. |
+| 9.1.1 | TLS for all client connectivity | Accepted; see A1 | HTTPS is the owner's reverse proxy or Tailscale, or the app's own built-in HTTPS listener (#1159, opt-in, on its own port), and passkeys, offline records and installing the app need it. The sign-in and Settings pages warn when opened over plain HTTP from outside the home network or a tailnet (`plainHttpWarning` in `www/js/util.js`). |
+| 9.1.2–9.1.3 | Strong TLS settings | Accepted | Behind a proxy or Tailscale, the proxy's. The app's own built-in HTTPS listener (#1159, opt-in) uses the Python runtime's default TLS settings. |
 | 9.2.1 | Outbound connections use trusted TLS | Met (was Accepted) | Connected sources and Health Links are HTTPS with the certificate checked against the system's trust store for the host; Health Links require TLS 1.2 or later. `http://` only with `CONNECT_ALLOW_HTTP`, for a local test server. nginx to the app stays on the compose network (Accepted). |
 | 9.2.2 | Encrypted connections to other services | Met; nginx to the app Accepted | As 9.2.1. |
 
