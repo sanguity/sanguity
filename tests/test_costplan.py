@@ -450,5 +450,60 @@ class PlanYears(unittest.TestCase):
         finally:
             db.close()
 
+    def test_9f_an_amount_typed_with_a_comma(self):   # release 0.3.0 app user test, finding a2
+        """Add a bill, Amount billed "12,50": the page took every comma out, so it was saved as $1,250.00, 100 times
+        what was typed, with no question. Money typed on Costs is read as written, by the server (common.money_text),
+        the page sending what was typed: a comma before groups of three digits is in thousands ("1,250",
+        "12,500.00"), one before one or two digits at the end a decimal comma ("12,50" is 12.50, "12,5" 12.50), and any
+        other comma ("1,2,3", "12,5000") is refused, saying how to write it. The page's own check (ranges.js
+        moneyRead, before a bill's file is sent) reads each the same."""
+        from server import profiles as prof
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = prof.create_profile(db, "Comma amounts (fictional)", owner_id=uid)
+        db.close()
+        url = f"/api/profiles/{pid}/costs/"
+        read = {"12,50": 12.5, "12,5": 12.5, "1,250": 1250, "12,500.00": 12500, "$1,250.75": 1250.75, "1250": 1250,
+                "12.50": 12.5, " 3 000 ": 3000, "1,234,567.8": 1234567.8}
+        refused = ("1,2,3", "12,5000", "1234,500", "0,500", "1,25,000", "12,", ",50", "1.234,50", "1,250,00")
+        for typed, want in read.items():
+            with self.subTest(typed):
+                self.assertEqual(costplan.amount(typed, "amount billed"), want)
+                r = self.robin.post(url + "bills", json={"service": "2026-10-01", "provider": CLINIC, "amount": typed}, headers=H)
+                self.assertEqual(r.status_code, 201, r.text)
+                self.assertEqual([b["amount"] for b in r.json()["oop"]["bills"] if b["service"] == "2026-10-01"][-1:], [want])
+                for b in r.json()["oop"]["bills"]:
+                    self.robin.delete(url + f"bills/{b['id']}", headers=H)
+        for typed in refused:
+            with self.subTest(typed):
+                with self.assertRaises(costplan.PlanError) as e:
+                    costplan.amount(typed, "amount billed")
+                self.assertIn("commas only between thousands and a point before the cents, such as 1,250.00 or 12.50", str(e.exception))
+                r = self.robin.post(url + "bills", json={"service": "2026-10-01", "provider": CLINIC, "amount": typed}, headers=H)
+                self.assertEqual(r.status_code, 400, r.text)
+                self.assertIn("amount billed", r.json()["detail"])
+                self.assertIn("commas only between thousands", r.json()["detail"])
+        for typed in ("lots", "1e3", "١٢", "-", "12.5.0"):
+            with self.subTest(typed), self.assertRaisesRegex(costplan.PlanError, "isn't an amount"):
+                costplan.amount(typed, "amount billed")
+        r = self.robin.post(url + "plans", json={"start": "2026-01-01", "deductible": "3,000", "oop": "12,500.00", "familyDeductible": "6000,5"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual({k: r.json()["oop"]["plans"][0][k] for k in ("deductible", "oop", "familyDeductible")},
+                         {"deductible": 3000, "oop": 12500, "familyDeductible": 6000.5})
+        r = self.robin.post(url + "plans", json={"start": "2027-01-01", "deductible": "1,2,3", "oop": "5000"}, headers=H)
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertIn("The deductible, 1,2,3, can't be read", r.json()["detail"])
+        if shutil.which("node") or os.environ.get("CI"):   # the page's check: the same reading
+            import subprocess
+            cases = list(read) + list(refused) + ["lots", "1e3", "-"]
+            js = ("const vm = require('vm'), fs = require('fs'), ctx = vm.createContext({CFG: {units: {}}});"
+                  "vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);"
+                  "console.log(JSON.stringify(vm.runInContext(`${process.argv[2]}.map(t => moneyRead(t))`, ctx)));")
+            out = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "ranges.js"), json.dumps(cases)],
+                                 capture_output=True, text=True, timeout=60)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertEqual(json.loads(out.stdout), [read[t] if t in read else "commas" if t in refused else None for t in cases])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

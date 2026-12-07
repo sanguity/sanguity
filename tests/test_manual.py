@@ -202,6 +202,27 @@ class Manual(unittest.TestCase):
         self.assertEqual([x["date"] for x in r.json()["rows"]], ["2026-04-03", "2026-04-25"])
         self.assertEqual(count(self.bad_pid), before)
 
+    def test_money_typed_with_a_comma(self):   # release 0.3.0 app user test, finding a2
+        """Money typed in a record (a payment's amount, a claim's or a fill's billed, paid, owe and deductible) is read as
+        on Costs (common.money_text): a comma before groups of three digits is in thousands ("1,250", "12,500.00"), one
+        before one or two digits at the end a decimal comma ("12,50" 12.50); any other comma is refused, saying how to
+        write it. "12,5000" was read as 12.5."""
+        from server import manual_items
+        def money(typed):
+            r = manual_items.Reader(1, "payment", {"amount": typed}, {}, {}, set())
+            return r.money("amount"), r.fields
+        for typed, want in (("12,50", 12.5), ("12,5", 12.5), ("1,250", 1250), ("12,500.00", 12500), ("$1,250.75", 1250.75),
+                            ("60", 60), ("12.50", 12.5)):
+            with self.subTest(typed):
+                self.assertEqual(money(typed), (want, {}))
+        for typed in ("1,2,3", "12,5000", "1234,500", "0,500", "1.234,50"):
+            with self.subTest(typed):
+                self.assertEqual(money(typed), (None, {"amount": f"has an amount that can't be read ({typed}): write commas only "
+                                                                 "between thousands and a point before the cents, such as 1,250.00 or 12.50"}))
+        r = self.items([{"kind": "payment", "date": "2026-06-01", "payee": "Lakeside Clinic (fictional)", "amount": "12,5000"}], save=False)
+        self.assertFalse(r.json()["items"][0]["ok"], r.text)
+        self.assertIn("can't be read (12,5000)", r.json()["items"][0]["fields"]["amount"])
+
     def test_a_result_dated_after_today_is_questioned(self):
         """#1356: a lab result typed with a year wrong (2028 for 2026) went in with no question and became the latest
         draw the Overview reported. Refused as a home reading's is, with a day's slack for a time zone ahead."""
