@@ -257,6 +257,8 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   pull request into `main`.
 - **`dev`** is where the next release is built: every pull request targets it, the nightly check runs on it, and
   Dependabot's updates go to it.
+  A pull request's "Closes #N" (or Fixes, Resolves) closes those issues when it merges into `dev`
+  (`.github/workflows/close-on-dev.yml`; GitHub itself only does it for the default branch).
 - **A hotfix:** branch `hotfix/...` from `main`, pull request into `main`, tag the patch release, then merge `main`
   back into `dev`.
 
