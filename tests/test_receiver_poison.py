@@ -1,0 +1,292 @@
+"""A phone upload with values that aren't numbers (0.3.0 security pass): watch/receiver.py keeps only finite numbers
+from an upload (readings, hourly buckets, a day's totals, sleep and its stages, a workout's length; Health Auto
+Export's the same), and a summary is written from a store an older version filled with such values. A profile whose
+summary can't be written doesn't stop the receiver at its start, nor the cycle sweep for the other profiles; and a
+cycle deletion says it's done in cycle.json even when that profile's summary fails. All data here is fictional.
+
+  python tests/test_receiver_poison.py
+"""
+import hashlib, importlib.util, json, math, os, shutil, socket, sqlite3, subprocess, sys, tempfile, time, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+TMP = tempfile.mkdtemp(prefix="sanguity-rx-poison-")
+os.environ.update(SANGUITY_DATA=os.path.join(TMP, "app"), SANGUITY_RECORDS=os.path.join(TMP, "records"),
+                  SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
+for d in ("app", "records", "keys"):
+    os.makedirs(os.path.join(TMP, d), exist_ok=True)
+
+from server import crypto   # noqa: E402
+
+crypto.make_key_file(os.environ["SANGUITY_KEY_FILE"])
+crypto.keyring.load()
+spec = importlib.util.spec_from_file_location("watch_receiver", os.path.join(ROOT, "watch", "receiver.py"))
+rx = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rx)
+
+T = "2026-12-01T10:00:00Z"
+GOOD = {"uuid": "h-good", "bpm": 61, "time": T}
+Z = "-0600"
+
+
+def hc(**parts):
+    return {"source": "health_connect", "timezone": "UTC", "heart_rate": [GOOD], **parts}
+
+
+def hae(*metrics, workouts=()):
+    return {"data": {"metrics": [{"name": "heart_rate", "units": "count/min",
+                                  "data": [{"date": f"2026-12-01 09:00:00 {Z}", "qty": 62, "source": "Fictional Phone"}]},
+                                 *metrics], "workouts": list(workouts)}}
+
+
+# (what the phone sent, a payload with it): each alone stopped the profile's summary, or its upload being folded in
+POISON = {
+    "a heart rate that's a word": hc(heart_rate=[GOOD, {"uuid": "h2", "bpm": "x", "time": T}]),
+    "a heart rate that's a list, true, NaN or past the largest number": hc(heart_rate=[
+        GOOD, {"uuid": "h3", "bpm": [1], "time": T}, {"uuid": "h4", "bpm": True, "time": T},
+        {"uuid": "h5", "bpm": float("nan"), "time": T}, {"uuid": "h6", "bpm": float("inf"), "time": T}]),
+    "a blood pressure's diastolic that's a word": hc(blood_pressure=[{"uuid": "b1", "systolic": 120, "diastolic": "low", "time": T}]),
+    "a day's steps in words": hc(daily_totals=[{"date": "2026-12-01", "steps": "lots"}]),
+    "a day's distance in words": hc(daily_totals=[{"date": "2026-12-01", "steps": 900, "distance_meters": "far",
+                                                   "active_calories": "some", "total_calories": [1]}]),
+    "an hourly bucket in words": hc(heart_rate=[GOOD, {"bucket_start": T, "bucket_end": "2026-12-01T11:00:00Z",
+                                                       "avg": "x", "min": "x", "max": "x", "sample_count": "x", "complete": True}],
+                                    steps=[{"bucket_start": T, "bucket_end": "2026-12-01T11:00:00Z", "total": "lots", "complete": True}]),
+    "a sleep stage that isn't an object": hc(sleep=[{"uuid": "s1", "session_end_time": T, "duration_seconds": 100, "stages": ["deep"]}]),
+    "sleep stages that are an object": hc(sleep=[{"uuid": "s2", "session_end_time": T, "duration_seconds": 100, "stages": {"deep": 1}}]),
+    "a sleep stage named by a list": hc(sleep=[{"uuid": "s3", "session_end_time": T, "stages": [{"stage": ["deep"], "duration_seconds": 60}]}]),
+    "a night's length in words": hc(sleep=[{"uuid": "s4", "session_end_time": T, "duration_seconds": "long"}]),
+    "a stage's length in words": hc(sleep=[{"uuid": "s5", "session_end_time": T, "stages": [{"stage": "deep", "duration_seconds": "long"}]}]),
+    "a workout's length in words": hc(exercise=[{"uuid": "e1", "start_time": T, "end_time": "2026-12-01T10:30:00Z",
+                                                 "type": 56, "name": "running", "duration_seconds": "x"}]),
+    "Health Auto Export's steps as NaN": hae({"name": "step_count", "units": "count",
+                                              "data": [{"date": f"2026-12-01 09:00:00 {Z}", "qty": "nan", "source": "Fictional Phone"}]}),
+    "Health Auto Export's heart rate past the largest number": hae({"name": "resting_heart_rate", "units": "count/min",
+                                                                    "data": [{"date": f"2026-12-01 08:00:00 {Z}", "qty": "1e999", "source": "Fictional Phone"}]}),
+    "Health Auto Export's sleep past the largest number": hae({"name": "sleep_analysis", "units": "hr", "data": [
+        {"date": f"2026-12-01 00:00:00 {Z}", "sleepEnd": f"2026-12-01 07:00:00 {Z}", "deep": "inf", "rem": 1.5, "source": "Fictional Phone"}]}),
+    "Health Auto Export's workout length past the largest number": hae(workouts=[
+        {"name": "Running", "start": f"2026-12-01 07:00:00 {Z}", "end": f"2026-12-01 07:30:00 {Z}", "duration": "inf"},
+        {"name": "Walking", "start": f"2026-12-01 08:00:00 {Z}", "end": f"2026-12-01 08:30:00 {Z}",
+         "duration": {"qty": "1e999", "units": "min"}}]),
+}
+
+# what a store holds, column by column: each a number (or nothing), never a word
+NUMBERS = {"samples": ("v", "v2", "v3"), "buckets": ("n", "avg", "min", "max", "total"), "sleep": ("duration",),
+           "exercise": ("duration",), "totals": ("steps", "distance", "active_cal", "total_cal"), "hae_points": ("v", "mn", "mx")}
+
+
+def finite(v):
+    return v is None or (isinstance(v, (int, float)) and math.isfinite(v))
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="rx-", dir=TMP)
+        self.keys = os.path.join(self.dir, "keys", "receiver-secrets.json")
+        os.makedirs(os.path.dirname(self.keys))
+        self.old = rx.DATA, rx.KEYS_FILE, rx.SECRET_FILE
+        rx.DATA, rx.KEYS_FILE, rx.SECRET_FILE = self.dir, self.keys, os.path.join(self.dir, "no-legacy-secret")
+        rx._keys.update(sig=False, doc=None)
+
+    def tearDown(self):
+        rx.DATA, rx.KEYS_FILE, rx.SECRET_FILE = self.old
+        rx._keys.update(sig=False, doc=None)
+
+    def sealed_keys(self, **doc):
+        crypto.write_file(self.keys, json.dumps({"legacy": False, **doc}).encode())
+        rx._keys.update(sig=False, doc=None)
+
+    def ingest(self, store, p):
+        b = json.dumps(p).encode()
+        return store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+
+    def daily(self, slot=""):
+        return json.loads(crypto.read_file(rx.summary_file(slot)))
+
+    def pts(self, doc, key):
+        return dict(next((m["pts"] for m in doc["metrics"] if m["key"] == key), []))
+
+    def poisoned(self, slot=""):
+        """A store as a receiver from before kept such uploads: each value as sent."""
+        store = rx.Store(slot)
+        q = store.db.execute
+        q("INSERT INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES('heart_rate', 'g', 1764583200, '2026-12-01', 61, NULL, NULL, NULL, NULL)")
+        q("INSERT INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES('heart_rate', 'p', 1764583200, '2026-12-01', 'x', NULL, NULL, NULL, NULL)")
+        q("INSERT INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES('weight', 'w', 1764583200, '2026-12-01', 'heavy', NULL, NULL, NULL, NULL)")
+        q("INSERT INTO buckets VALUES('heart_rate', 1764583200, 1764586800, '2026-12-01', 'x', 'x', 'x', 'x', 'x')")
+        q("INSERT INTO totals VALUES('2026-12-01', 0, 'lots', 'far', 'some', 'many')")
+        q("INSERT INTO sleep VALUES('s1', 1764583200, '2026-12-01', 100, '[\"deep\"]', NULL)")
+        q("INSERT INTO sleep VALUES('s2', 1764583200, '2026-11-30', 'long', '{\"deep\": 1}', NULL)")
+        q("INSERT INTO sleep VALUES('s3', 1764583200, '2026-11-29', 0, '[{\"stage\": [\"deep\"], \"duration_seconds\": 60}]', NULL)")
+        q("INSERT INTO exercise(uuid, start_t, end_t, day, type, name, title, duration, src, hr) "
+          "VALUES('e1', 1764583200, 1764585000, '2026-12-01', '56', 'running', NULL, 'x', NULL, NULL)")
+        q("INSERT INTO hae_points VALUES('steps', 'Fictional Phone', 1764583200, '2026-12-01', NULL, NULL, NULL)")
+        q("INSERT INTO hae_points VALUES('hr_rest', 'Fictional Phone', 1764583200, '2026-12-01', 'x', NULL, NULL)")
+        store.save()
+        return store
+
+
+class Ingest(Base):
+    def test_each_value_that_isnt_a_number_is_left_out_and_the_summary_written(self):
+        for what, payload in POISON.items():
+            with self.subTest(what):
+                rx.DATA = tempfile.mkdtemp(prefix="rx-", dir=TMP)
+                store = rx.Store("")
+                res = self.ingest(store, payload)
+                self.assertTrue(res.endswith("records"), res)
+                for table, cols in NUMBERS.items():
+                    for row in store.db.execute(f"SELECT {', '.join(cols)} FROM {table}"):
+                        self.assertTrue(all(finite(v) for v in row), f"{table} keeps {row!r}")
+                for (stages,) in store.db.execute("SELECT stages FROM sleep"):
+                    st = json.loads(stages)
+                    self.assertIsInstance(st, list)
+                    self.assertTrue(all(isinstance(s, dict) and finite(s.get("duration_seconds"))
+                                        and isinstance(s.get("stage"), (str, type(None))) for s in st), stages)
+                store.save()
+                store.write_summary()
+                doc = self.daily()
+                self.assertEqual(self.pts(doc, "hr_avg").get("2026-12-01"), 61 if "heart_rate" in payload else 62, "the good reading beside it kept")
+
+    def test_the_rest_of_a_day_and_a_workout_are_kept(self):
+        store = rx.Store("")
+        self.ingest(store, POISON["a day's distance in words"])
+        self.ingest(store, POISON["a workout's length in words"])
+        store.write_summary()
+        doc = self.daily()
+        self.assertEqual(self.pts(doc, "steps"), {"2026-12-01": 900})
+        self.assertNotIn("distance_km", [m["key"] for m in doc["metrics"]])
+        self.assertEqual([w["minutes"] for w in doc["exercise"]], [30], "its start and end give its length")
+
+    def test_health_auto_export_sleep_and_workouts_past_the_largest_number(self):
+        store = rx.Store("")
+        self.ingest(store, POISON["Health Auto Export's sleep past the largest number"])
+        self.ingest(store, POISON["Health Auto Export's workout length past the largest number"])
+        self.assertEqual(sorted(s for (s,) in store.db.execute("SELECT stage FROM hae_sleep")), ["rem"], "the stage that is a number kept")
+        self.assertEqual(sorted(d for (d,) in store.db.execute("SELECT duration FROM exercise")), [1800, 1800], "from start and end")
+
+
+class PoisonedStore(Base):
+    def test_a_store_an_older_version_filled_is_summarised(self):
+        self.poisoned().write_summary()
+        doc = self.daily()
+        self.assertIn("2026-12-01", self.pts(doc, "hr_avg"))
+        for m in doc["metrics"]:
+            self.assertTrue(all(isinstance(v, (int, float)) and math.isfinite(v) for _, v in m["pts"]), m["key"])
+        self.assertEqual(len(doc["exercise"]), 1)
+        self.assertEqual(doc["exercise"][0]["minutes"], 30)
+
+
+class StartUp(Base):
+    """The receiver itself, started as Docker starts it."""
+    def start(self):
+        port = free_port()
+        env = {**os.environ, "DATA": self.dir, "KEYS_FILE": self.keys, "PORT": str(port),
+               "SECRET_FILE": os.path.join(self.dir, "no-legacy-secret")}
+        p = subprocess.Popen([sys.executable, "-I", os.path.join(ROOT, "watch", "receiver.py")], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        up = False
+        for _ in range(300):
+            try:
+                socket.create_connection(("127.0.0.1", port), 0.2).close()
+                up = True
+                break
+            except OSError:
+                if p.poll() is not None:
+                    break
+                time.sleep(0.1)
+        if p.poll() is None:
+            p.terminate()
+        out = p.communicate(timeout=30)[0]
+        return up, out
+
+    def two_profiles(self, **more):
+        self.sealed_keys(slots=["1", "2"], profiles=[{"slot": "1", "secret": "fictional-secret-1"},
+                                                     {"slot": "2", "secret": "fictional-secret-2"}], **more)
+        good = rx.Store("1")
+        self.ingest(good, hc())
+        good.save()
+
+    def test_a_poisoned_store_without_a_summary_starts_and_is_summarised(self):
+        self.two_profiles()
+        self.poisoned("2")
+        up, out = self.start()
+        self.assertTrue(up, out[-3000:])
+        self.assertTrue(os.path.isfile(rx.summary_file("1")))
+        self.assertIn("2026-12-01", self.pts(self.daily("2"), "hr_avg"))
+        self.assertNotIn("Traceback", out)
+
+    def test_uploads_newer_than_the_snapshot_read_again_at_start(self):
+        self.two_profiles()
+        store = self.poisoned("2")
+        os.makedirs(os.path.dirname(rx.summary_file("2")), exist_ok=True)
+        crypto.write_file(rx.summary_file("2"), b'{"metrics": [], "exercise": []}')
+        rx.archive(json.dumps(POISON["a day's steps in words"]).encode(), "2")   # newer than the snapshot
+        up, out = self.start()
+        self.assertTrue(up, out[-3000:])
+        self.assertIn("folded in 1 uploads of 2", out)
+        self.assertEqual(self.pts(self.daily("2"), "steps"), {})
+
+    def test_the_first_start_after_an_update_cleans_cycle_records_of_a_poisoned_store(self):
+        self.two_profiles(cycle=[])
+        store = self.poisoned("2")
+        store.db.execute("DELETE FROM meta WHERE k='cycle_left_out'")   # as 0.2.1 left every store
+        store.save()
+        os.makedirs(os.path.dirname(rx.summary_file("2")), exist_ok=True)
+        crypto.write_file(rx.summary_file("2"), b'{"metrics": [], "exercise": []}')
+        up, out = self.start()
+        self.assertTrue(up, out[-3000:])
+        self.assertEqual(rx.Store("2").meta("cycle_left_out"), rx.cycle.LEFT_OUT)
+
+    def test_a_summary_that_fails_for_any_reason_doesnt_stop_the_start(self):
+        self.two_profiles()
+        store = rx.Store("2")
+        store.db.execute("INSERT INTO exercise(uuid, start_t, end_t, day, type, name, title, duration, src, hr) "
+                         "VALUES('e1', 1764583200, 1764585000, '2026-12-01', NULL, 'running', NULL, 1800, NULL, '{')")
+        store.save()   # a workout's heart rate that can't be read: the summary stops at it
+        up, out = self.start()
+        self.assertTrue(up, out[-3000:])
+        self.assertTrue(os.path.isfile(rx.summary_file("1")), "the other profile's is written")
+        self.assertIn("FAILED", out)
+        self.assertNotIn("Traceback", out)
+
+
+class CycleSweep(Base):
+    @staticmethod
+    def boom(*_):
+        raise ValueError("fictional reading 'x'")
+
+    def test_a_deletion_says_done_when_the_summary_fails(self):
+        self.sealed_keys(slots=["2"], profiles=[{"slot": "2", "secret": "s2"}], cycle=["2"])
+        store = rx.Store("2")
+        self.ingest(store, hc(menstruation_flow=[{"uuid": "f1", "flow": 2, "time": T}]))
+        store.write_summary()
+        self.assertTrue(json.loads(crypto.read_file(rx.cycle_file("2")))["records"])
+        store.write_summary = self.boom   # as a poisoned store's did
+        self.sealed_keys(slots=["2"], profiles=[{"slot": "2", "secret": "s2"}], cycle=[], cycle_purge={"2": "tok-1"})
+        rx.cycle_sweep({"2": store})
+        doc = json.loads(crypto.read_file(rx.cycle_file("2")))
+        self.assertEqual((doc["on"], doc["purged"], doc["records"]), (False, "tok-1", []))
+
+    def test_the_sweep_goes_on_past_a_profile_that_fails(self):
+        self.sealed_keys(slots=["1", "2"], profiles=[], cycle=[], cycle_purge={"1": "tok-1", "2": "tok-2"})
+        stores = {"1": rx.Store("1"), "2": rx.Store("2")}
+        stores["1"].save = self.boom
+        rx.cycle_sweep(stores)
+        self.assertEqual(json.loads(crypto.read_file(rx.cycle_file("2")))["purged"], "tok-2")
+        self.assertEqual(rx.Store("2").meta("cycle_purged"), "tok-2")
+
+
+if __name__ == "__main__":
+    try:
+        unittest.main(verbosity=2)
+    finally:
+        shutil.rmtree(TMP, True)
