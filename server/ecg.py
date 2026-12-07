@@ -299,7 +299,10 @@ def shared_rows(summary, start=None, end=None):
         tz = timezone.utc
     for e in (summary or {}).get("ecg") or []:
         t = when(e.get("start")) if isinstance(e, dict) else None
-        day = t.astimezone(tz).date().isoformat() if t else ""
+        try:
+            day = t.astimezone(tz).date().isoformat() if t else ""
+        except OverflowError:   # (9999-12-31 or year 1 in a zone: the day it is written)
+            day = t.date().isoformat()
         if not day or (start and day < start) or (end and day > end):
             continue
         rec = e.get("type") == "ecg"

@@ -175,8 +175,8 @@ def local_day(t, tz=None):
         return _day(t)
     try:
         return x.astimezone(tz).date().isoformat() if x.tzinfo else _day(t)
-    except OverflowError:   # 9999-12-31T23:59:59Z in a zone east of UTC: not a day this zone has
-        return None
+    except OverflowError:   # 9999-12-31T23:59:59Z in a zone east of UTC: not a day this zone has; the day it is written
+        return _day(t)
 
 
 def time_zone(db, uid):
