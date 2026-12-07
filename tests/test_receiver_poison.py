@@ -47,6 +47,11 @@ POISON = {
         {"uuid": "h5", "bpm": float("nan"), "time": T}, {"uuid": "h6", "bpm": float("inf"), "time": T}]),
     "a blood pressure's diastolic that's a word": hc(blood_pressure=[{"uuid": "b1", "systolic": 120, "diastolic": "low", "time": T}]),
     "a day's steps in words": hc(daily_totals=[{"date": "2026-12-01", "steps": "lots"}]),
+    "a day's total without a date": hc(daily_totals=[{"date": None, "steps": 5}, {"date": ["2026-12-01"], "steps": 6},
+                                                     {"date": "first of December", "steps": 7}]),
+    "an upload's sequence in words": hc(sequence="x", daily_totals=[{"date": "2026-12-01", "steps": 800}]),
+    "Health Auto Export's sleep hours past a day": hae({"name": "sleep_analysis", "units": "hr", "data": [
+        {"date": f"2026-12-01 00:00:00 {Z}", "sleepEnd": f"2026-12-01 07:00:00 {Z}", "deep": 1e300, "rem": 1.5, "source": "Fictional Phone"}]}),
     "a day's distance in words": hc(daily_totals=[{"date": "2026-12-01", "steps": 900, "distance_meters": "far",
                                                    "active_calories": "some", "total_calories": [1]}]),
     "an hourly bucket in words": hc(heart_rate=[GOOD, {"bucket_start": T, "bucket_end": "2026-12-01T11:00:00Z",
@@ -123,7 +128,8 @@ class Base(unittest.TestCase):
         q("INSERT INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES('heart_rate', 'p', 1764583200, '2026-12-01', 'x', NULL, NULL, NULL, NULL)")
         q("INSERT INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES('weight', 'w', 1764583200, '2026-12-01', 'heavy', NULL, NULL, NULL, NULL)")
         q("INSERT INTO buckets VALUES('heart_rate', 1764583200, 1764586800, '2026-12-01', 'x', 'x', 'x', 'x', 'x')")
-        q("INSERT INTO totals VALUES('2026-12-01', 0, 'lots', 'far', 'some', 'many')")
+        q("INSERT INTO totals VALUES('2026-12-01', 'x', 'lots', 'far', 'some', 'many')")
+        q("INSERT INTO totals VALUES(NULL, 0, 5, NULL, NULL, NULL)")
         q("INSERT INTO sleep VALUES('s1', 1764583200, '2026-12-01', 100, '[\"deep\"]', NULL)")
         q("INSERT INTO sleep VALUES('s2', 1764583200, '2026-11-30', 'long', '{\"deep\": 1}', NULL)")
         q("INSERT INTO sleep VALUES('s3', 1764583200, '2026-11-29', 0, '[{\"stage\": [\"deep\"], \"duration_seconds\": 60}]', NULL)")
@@ -146,6 +152,9 @@ class Ingest(Base):
                 for table, cols in NUMBERS.items():
                     for row in store.db.execute(f"SELECT {', '.join(cols)} FROM {table}"):
                         self.assertTrue(all(finite(v) for v in row), f"{table} keeps {row!r}")
+                for day, seq in store.db.execute("SELECT day, seq FROM totals"):
+                    self.assertRegex(day, r"^\d{4}-\d\d-\d\d$")
+                    self.assertIsInstance(seq, int)
                 for (stages,) in store.db.execute("SELECT stages FROM sleep"):
                     st = json.loads(stages)
                     self.assertIsInstance(st, list)
@@ -166,6 +175,18 @@ class Ingest(Base):
         self.assertNotIn("distance_km", [m["key"] for m in doc["metrics"]])
         self.assertEqual([w["minutes"] for w in doc["exercise"]], [30], "its start and end give its length")
 
+    def test_a_later_upload_of_the_same_day_after_a_sequence_in_words(self):
+        store = rx.Store("")
+        self.ingest(store, POISON["an upload's sequence in words"])
+        self.assertTrue(self.ingest(store, hc(sequence=2, daily_totals=[{"date": "2026-12-01", "steps": 900}])).endswith("records"))
+        store.write_summary()
+        self.assertEqual(self.pts(self.daily(), "steps"), {"2026-12-01": 900})
+
+    def test_health_auto_export_sleep_hours_past_a_day(self):
+        store = rx.Store("")
+        self.ingest(store, POISON["Health Auto Export's sleep hours past a day"])
+        self.assertEqual(sorted(s for (s,) in store.db.execute("SELECT stage FROM hae_sleep")), ["rem"])
+
     def test_health_auto_export_sleep_and_workouts_past_the_largest_number(self):
         store = rx.Store("")
         self.ingest(store, POISON["Health Auto Export's sleep past the largest number"])
@@ -183,6 +204,12 @@ class PoisonedStore(Base):
             self.assertTrue(all(isinstance(v, (int, float)) and math.isfinite(v) for _, v in m["pts"]), m["key"])
         self.assertEqual(len(doc["exercise"]), 1)
         self.assertEqual(doc["exercise"][0]["minutes"], 30)
+
+    def test_an_older_stores_sequence_in_words_doesnt_stop_the_next_upload(self):
+        store = self.poisoned()
+        self.assertTrue(self.ingest(store, hc(sequence=3, daily_totals=[{"date": "2026-12-01", "steps": 900}])).endswith("records"))
+        store.write_summary()
+        self.assertEqual(self.pts(self.daily(), "steps"), {"2026-12-01": 900})
 
 
 class StartUp(Base):
