@@ -246,6 +246,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   once, and pressing Confirm twice when turning on the authenticator app leaves it on. Remove demo asks the admin to
   confirm it's them first, and a passkey refused while confirming it's you says why where it was asked (#1213, #1208,
   #1224).
+- After an admin's Reset password, the account's passkey or sign-in provider no longer lets someone choose its new
+  password without the one-time password, nor anyone once it has expired (#1430).
 
 ### Upgrade notes
 - The first start of this version reads every uploaded Apple Health export again, to take out the reproductive

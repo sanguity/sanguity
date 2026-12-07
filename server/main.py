@@ -517,19 +517,22 @@ def _secure(request):
     return request.url.scheme == "https"
 
 
-def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_at=True):
+def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_at=True, once=None):
     """A new session for uid. how: the way they signed in, for the security log (None: a fresh session after a
     change, not a sign-in). idp_mfa (#1109): an OIDC sign-in the provider said used more than one factor.
     checked_at: when its person was last checked, which the fresh check reads (verified_at): True, just now by the
     caller (a password, a code or a passkey typed here); a time (a sign-in provider's auth_time, #1187), never later
-    than now; or None, not known, so the fresh check asks again."""
+    than now; or None, not known, so the fresh check asks again. once: _OneTimeTyped.digest, where the sign-in typed
+    the account's one-time password at /api/login."""
     token, now = sec.new_token(), dbm.now()
     verified = now if checked_at is True else min(int(checked_at), now) if checked_at else None
     life = _lifetime(db, {**dict(db.execute("SELECT id, totp_secret FROM users WHERE id=?", (uid,)).fetchone()), "idp_mfa": int(idp_mfa)})
     db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
-    db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at, idp_mfa) VALUES(?,?,?,?,?,?,?,?,?)",
-               (sec.token_hash(token), uid, now, now, now + life,
-                _client_ip(request), (request.headers.get("user-agent") or "")[:300], verified, int(idp_mfa)))
+    sid = db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at, idp_mfa) VALUES(?,?,?,?,?,?,?,?,?)",
+                     (sec.token_hash(token), uid, now, now, now + life,
+                      _client_ip(request), (request.headers.get("user-agent") or "")[:300], verified, int(idp_mfa))).lastrowid
+    if once:
+        _one_time_typed.mark(sid, once)
     secure = _secure(request)
     name, path = config.session_cookie(secure)   # (#1159) at the URL base, under one
     response.set_cookie(name, token, max_age=life, path=path, httponly=True, samesite="strict", secure=secure)
@@ -677,21 +680,23 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     sec.throttle.clear(keys[0])   # this person on this device got in; the address and account counts age out
     if sec.needs_rehash(u["pw_hash"]):
         db.execute("UPDATE users SET pw_hash=? WHERE id=?", (sec.hash_password(pw), u["id"]))
-    if (step := second_step(db, u, "password")):   # the password was right; now the code or a passkey
+    once = _one_time_typed.digest(db, u["id"]) if u["temp_pw_expires"] else None   # (its one-time password typed)
+    if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
         return step
     _remember_device(request, response, db, u["id"])
-    _start_session(request, response, db, u["id"], "password")
+    _start_session(request, response, db, u["id"], "password", once=once)
     return {"must_change_pw": bool(u["must_change_pw"])}
 
 
-def second_step(db, u, first, checked_at=True):
+def second_step(db, u, first, checked_at=True, once=None):
     """The second step's answer after a right first one (first: "password", or "oidc" for a sign-in provider's that
     didn't say it used more than one factor, #1109), where account u has a code or a passkey; else None. checked_at:
-    when the first step last checked its person, as _start_session takes it (the provider's auth_time, #1187)."""
+    when the first step last checked its person, as _start_session takes it (the provider's auth_time, #1187). once:
+    the password typed was the account's one-time password (_OneTimeTyped.digest), for the session the ticket starts."""
     keys_n = passkeys.count(db, u["id"])
     if not (u["totp_secret"] or keys_n):
         return None
-    return {"two_factor": True, "ticket": _tickets.issue(u["id"], first, checked_at),
+    return {"two_factor": True, "ticket": _tickets.issue(u["id"], first, checked_at, once),
             "methods": {"code": bool(u["totp_secret"]), "passkey": keys_n > 0,
                         **({"codes_stopped": True} if accounts.codes_stopped(u) else {}),   # (#928: a recovery code still works)
                         "sites": passkeys.sites(db, u["id"])}}   # where they were made, for a page at 127.0.0.1 (#535)
@@ -705,12 +710,12 @@ class _Tickets:
     def __init__(self):
         self._t, self._lock = {}, threading.Lock()
 
-    def issue(self, uid, first="password", checked_at=True):
+    def issue(self, uid, first="password", checked_at=True, once=None):
         token, now = sec.new_token(), dbm.now()
         with self._lock:
             if len(self._t) >= self.MAX:
                 self._t = {k: v for k, v in self._t.items() if v[1] > now}
-            self._t[sec.token_hash(token)] = [uid, now + self.TTL, 0, first, checked_at]
+            self._t[sec.token_hash(token)] = [uid, now + self.TTL, 0, first, checked_at, once]
         return token
 
     def checked_at(self, token):
@@ -725,6 +730,12 @@ class _Tickets:
         with self._lock:
             t = self._t.get(sec.token_hash(token or ""))
             return t[3] if t else "password"
+
+    def once(self, token):
+        """The first step's _OneTimeTyped.digest: a password sign-in with the account's one-time password; else None."""
+        with self._lock:
+            t = self._t.get(sec.token_hash(token or ""))
+            return t[5] if t else None
 
     def get(self, token):
         with self._lock:
@@ -745,6 +756,40 @@ class _Tickets:
 
 
 _tickets = _Tickets()
+
+
+class _OneTimeTyped:
+    """(0.3.0's security pass of #1430) The sessions whose sign-in typed the account's one-time password at
+    /api/login (a second step after it or not): only these replace it without typing it again (change_password). Not
+    a passkey or a sign-in provider's on its own, which an admin's reset keeps (it may follow a lost phone). Each with
+    a digest of the stored password it matched, so another reset since undoes it. In memory, for the fresh check's
+    minutes: after a restart the one-time password is asked for as Current password, as it is later."""
+    MAX = 10000
+
+    def __init__(self):
+        self._s, self._lock = {}, threading.Lock()
+
+    @staticmethod
+    def digest(db, uid):
+        r = db.execute("SELECT pw_hash FROM users WHERE id=?", (uid,)).fetchone()
+        return sec.token_hash(r[0]) if r and r[0] else None
+
+    def mark(self, sid, once):
+        now = dbm.now()
+        with self._lock:
+            if len(self._s) >= self.MAX:
+                self._s = {k: v for k, v in self._s.items() if v[1] > now}
+            if len(self._s) < self.MAX:   # (full: not marked, so asked for it)
+                self._s[sid] = (once, now + config.setting("REAUTH_MINUTES") * 60)
+
+    def typed(self, s):
+        """Whether session s (a _session row) typed its account's one-time password at sign-in, within the minutes."""
+        with self._lock:
+            m = self._s.get(s["sid"])
+        return bool(m and m[1] > dbm.now() and s["pw_hash"] and m[0] == sec.token_hash(s["pw_hash"]))
+
+
+_one_time_typed = _OneTimeTyped()
 
 
 class LoginCode(BaseModel):
@@ -800,11 +845,11 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
         out["recovery_codes_left"] = left = db.execute(
             "SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchone()[0]
         activity.log(db, "2fa.recovery", u, detail={"left": left}, ip=_client_ip(request))
-    first = _tickets.first(body.ticket)
+    first, once = _tickets.first(body.ticket), _tickets.once(body.ticket)
     _tickets.used(body.ticket)
     sec.throttle.clear(keys[0])
     _remember_device(request, response, db, uid)
-    _start_session(request, response, db, uid, first + " + " + ("code" if code else "recovery code"))
+    _start_session(request, response, db, uid, first + " + " + ("code" if code else "recovery code"), once=once)
     return out
 
 
@@ -891,10 +936,11 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
     # (#1187's review) fresh from now only where the passkey verified its person (a PIN or a fingerprint) or the first
     # step was typed here: after a provider's sign-in, a tap alone keeps the provider's time, as its sign-in would
     checked_at = True if person or not body.ticket else _tickets.checked_at(body.ticket[:200])
+    once = _tickets.once(body.ticket[:200]) if body.ticket else None   # (a passkey on its own types no one-time password)
     if body.ticket:
         _tickets.used(body.ticket[:200])
     _remember_device(request, response, db, uid)
-    _start_session(request, response, db, uid, first + " + passkey" if first else "passkey", checked_at=checked_at)
+    _start_session(request, response, db, uid, first + " + passkey" if first else "passkey", checked_at=checked_at, once=once)
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
@@ -1012,18 +1058,22 @@ def _password_min(db, s):
 
 
 class PasswordChange(BaseModel):
-    current: str = ""   # (#1430) left out at a first sign-in's own change, while that sign-in is fresh
+    current: str = ""   # (#1430) left out at a one-time password's replacing by the sign-in that typed it, while fresh
     new: str
 
 
 @app.post("/api/me/password")
 def change_password(body: PasswordChange, request: Request, s=Depends(any_user), db=Depends(get_db)):
+    if accounts.temp_password_expired(s):   # (0.3.0's security pass of #1430) as it no longer signs in
+        raise HTTPException(403, "This one-time password has expired. Ask an admin for a new one.")
     keys = sec.password_keys(s["username"], _client_ip(request))   # per account too (#931)
     if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
         raise HTTPException(429, f"Too many wrong passwords. Try again in {w} seconds.")
-    # (#1430) replacing a one-time password just signed in with: not asked for again while that sign-in is fresh (the
-    # fresh check's minutes); later, or for any other change, the current password is
-    first = must_change(db, s) and not body.current and (s["verified_at"] or 0) > dbm.now() - config.setting("REAUTH_MINUTES") * 60
+    # (#1430) replacing a one-time password just typed at sign-in (_OneTimeTyped: not a passkey's or a sign-in
+    # provider's on its own): not asked for again while that sign-in is fresh (the fresh check's minutes); later, or
+    # for any other change, the current password is
+    first = (must_change(db, s) and s["temp_pw_expires"] and not body.current and _one_time_typed.typed(s)
+             and (s["verified_at"] or 0) > dbm.now() - config.setting("REAUTH_MINUTES") * 60)
     if first:
         sec.throttle.give_back(*keys)   # (no password checked: not a guess)
     elif s["must_change_pw"] and not body.current:
