@@ -129,8 +129,15 @@ class DocPlaces(unittest.TestCase):
         thing was."""
         P, bad = places(), []
         for path in sorted({*glob.glob("www/*.html", root_dir=ROOT), *glob.glob("www/js/*.js", root_dir=ROOT),
-                            *glob.glob("server/*.py", root_dir=ROOT), "README.md"}):
+                            *glob.glob("server/**/*.py", root_dir=ROOT, recursive=True), "README.md", "compose.yaml",
+                            "compose.release.yaml"}):
+            if path == "server/directory/build.py":
+                continue   # the provider directory is connected sources', its words are batch 6's (#1442)
             text = read(path)
+            if path.endswith(".yaml"):
+                flat = " ".join(text.split())   # (its comments are what people read there)
+                bad += [f"{path}: …{flat[max(0, m.start() - 40):m.end() + 20]}…" for m in re.finditer(r"\bAdmin → ", flat)]
+                continue
             if path.endswith(".py"):
                 text = re.sub(r'"""[\s\S]*?"""', "", text)
                 text = re.sub(r"(?m)(^|\s)#(?![\w{]).*$", "", text)
