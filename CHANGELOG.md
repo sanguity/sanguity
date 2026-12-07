@@ -216,6 +216,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   lack), and the printed card's preview is read to a screen reader as its words (#1220).
 - Help texts, messages and the start-up log name today's places in Settings and on the profile's page (#1234).
 - Imports: a lab series whose name, unit or reported name isn't text, or whose marks aren't of the shape Sanguity keeps, is refused in words naming the field; one kept before (an imported file's "unlisted" given as a list) no longer breaks the records page, Visit summary, lab-day PDF, share links with Lab results or later imports' review.
+- Costs: a claim or payment of more than $1,000,000,000,000 (1e308 in an imported data.json) is read as no amount, so their sums no longer make the profile's data unreadable to the page; one typed in or in a payments or claims spreadsheet is refused as too large.
 
 ### Security
 - The emergency card's QR codes follow each section's place: the lock-screen image's holds only the sections on the

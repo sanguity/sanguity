@@ -414,6 +414,20 @@ def json_too_large(rel):
 NOT_FINITE = "a number too large to keep or not a number at all (such as Infinity or NaN)"
 
 
+# The largest amount of money a record holds: far past any medical bill, and low enough that adding up millions of
+# them can't overflow a float to Infinity, which the data's reply would hold and no browser reads. One past it is read
+# as no amount (oop/costplan/taxreport _money) and refused in words where amounts are typed or imported.
+MAX_MONEY = 1e12
+
+
+def too_much_money(x):
+    """Whether the number x is past MAX_MONEY either way (an int too large for a float too)."""
+    try:
+        return abs(x) > MAX_MONEY
+    except OverflowError:
+        return True
+
+
 def not_finite_left_out(n):
     """The warning for n such numbers an importer left out."""
     return f"Left out {n} number{'s' if n != 1 else ''} too large to keep or not a number at all (such as Infinity or NaN)."

@@ -263,6 +263,8 @@ class Reader:
         x = csv_labs.number(s.replace("$", "").replace("USD", "").strip())
         if x is None or x < 0:
             return self.bad(f, f"has an {CAPTION.get(f, f)} that isn't an amount ({s})")
+        if common.too_much_money(x):   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
+            return self.bad(f, f"has an {CAPTION.get(f, f)} too large to be one ({s}): at most ${common.MAX_MONEY:,.0f}")
         return round(float(x), 2)
 
     def plausible(self, f, x, what):

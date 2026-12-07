@@ -41,6 +41,7 @@ import re
 from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
 from ._claims import hkey
+from .common import MAX_MONEY, too_much_money
 
 NAME = "payments-csv"
 LABEL = "Payments spreadsheet (CSV)"
@@ -267,6 +268,10 @@ def parse(files, mapping=None, money_out=None):
             amount = _claims_csv._money(get(cells, "amount"), decimal_comma)
             written = amount
             back = _claims_csv._money(get(cells, "refund"), decimal_comma) if inflow else None
+            big = next((x for x in (amount, back) if x is not None and too_much_money(x)), None)
+            if big is not None:   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
+                warn.row(f"with an amount too large to be one (at most ${MAX_MONEY:,.0f})", f"{where} ({big:g})")
+                continue
             way = _direction(get(cells, "direction")) if "direction" in cols else None
             settled = True
             if inflow and not amount and back:   # money in, in a column of its own: a refund

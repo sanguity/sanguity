@@ -591,7 +591,7 @@ class Costs(unittest.TestCase):
         rows = ("Date,Provider,Billed,Plan paid,You owe\n2026-09-02,Lakeside Clinic (fictional),100,60,40\n"
                 "2026-09-03,Lakeside Clinic (fictional),1e308,0,1e308\n")
         _, j = self.job(self.upload("claims.csv", rows.encode()))
-        self.assertEqual(j["counts"].get("costs"), 1, j)
+        self.assertEqual(j["counts"]["kinds"], {"claim": 1}, j)
         self.assertIn("too large", json.dumps(j["warnings"]))
         # an insurer's claims file: none
         self.assertEqual((_claims.money(1e308), _claims.money("2,000,000,000,000"), _claims.money(-1e13), _claims.money(12.5)),

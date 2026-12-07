@@ -23,7 +23,7 @@ import re
 
 from . import csv_labs as _csv
 from ._claims import Claims, hkey, nice_drug
-from .common import number_text
+from .common import MAX_MONEY, number_text, too_much_money
 
 NAME = "claims-csv"
 LABEL = "Insurance claims spreadsheet (EOB CSV)"
@@ -256,6 +256,10 @@ def parse(files, mapping=None, insurer=None):
             bad = [f for f, x in amt.items() if x is None and (f != "ded" or get(cells, f))]
             if bad:
                 warn.row("with an amount that couldn't be read", f"{where} ({get(cells, bad[0])!r})")
+                continue
+            big = [f for f, x in amt.items() if x is not None and too_much_money(x)]
+            if big:   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
+                warn.row(f"with an amount too large to be one (at most ${MAX_MONEY:,.0f})", f"{where} ({get(cells, big[0])!r})")
                 continue
             end = _csv._timestamp(get(cells, "end"), "", order) if get(cells, "end") else None
             row = {"t": t, "end": end, "provider": get(cells, "provider"), "desc": get(cells, "desc"),

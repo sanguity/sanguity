@@ -26,10 +26,11 @@ from .common import iso, number_text
 
 def money(x):
     """A rounded amount from 12.5, "12.50" or {"value": 12.5}, one given as text read by common.number_text (#870); 0.0
-    when there's none."""
+    when there's none, or it is past common.MAX_MONEY."""
     v = (x or {}).get("value") if isinstance(x, dict) else x
     n = v if isinstance(v, (int, float)) and not isinstance(v, bool) else number_text(v)
-    return round(float(n), 2) if n is not None and common.finite(n) else 0.0   # a 400-digit int: none
+    # a 400-digit int, or one past common.MAX_MONEY (sums of them overflow to Infinity): none
+    return round(float(n), 2) if n is not None and common.finite(n) and not common.too_much_money(n) else 0.0
 
 
 def code_category(code, desc):

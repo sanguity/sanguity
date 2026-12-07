@@ -18,6 +18,7 @@ Names hold nothing of the person's but the dates: no names of payees or files, n
 import csv, datetime, io, json, math, os, re, zipfile
 
 from . import crypto, oop, pdfdoc, records
+from .importers import common
 
 SRC = oop.SRC_LABELS
 
@@ -51,7 +52,7 @@ def _money(x):   # (#1217) never NaN, Infinity or an int past the largest float:
         v = float(x)
     except OverflowError:   # 1e999 written as 400 digits
         return 0.0
-    return round(v, 2) if math.isfinite(v) else 0.0
+    return round(v, 2) if math.isfinite(v) and abs(v) <= common.MAX_MONEY else 0.0   # (release 0.3.0) sums of more: Infinity
 
 
 def payments(data, year, start=1):

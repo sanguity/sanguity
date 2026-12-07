@@ -67,12 +67,15 @@ import bisect, hashlib, heapq, json, math, re
 from datetime import date
 
 from . import costplan, crypto, db as dbm, edits, security as sec
+from .importers import common
 
 DUP_DAYS = 3
 MATCH_BEFORE, MATCH_AFTER = 3, 180
 # how far the matching looks, far past what one person's records hold, so a crafted file can't make every read slow:
 MAX_PARTS = 1000   # the free payments to a payee alike looked at for a bill paid in parts (_pay_bills)
 MAX_WORDS = 32     # the words of a payee or provider compared (words)
+MAX_NAME = 4096    # the characters of a payee or provider those are looked for in (words)
+MAX_MONEY = common.MAX_MONEY   # an amount past it is none (_money)
 MAX_SAME = 64      # the payments of one amount within DUP_DAYS days looked at after each, for one sent again (_same_payments)
 HSA_TAGS = ("HSA", "FSA")
 SRC_LABELS = {"typed": "Typed in by you", "file": "From a payments file you uploaded", "records": "Imported with your records"}
@@ -178,9 +181,10 @@ def _day(d):
 
 def words(name):
     """The words of a payee or provider that tell it apart ("Lakeside Clinic (fictional)" -> {"lakeside"}): the first
-    MAX_WORDS of them, as no name has more, so a crafted name of thousands isn't looked up word by word on every read."""
+    MAX_WORDS of them in its first MAX_NAME characters, as no name has more, so a crafted name of thousands isn't looked up
+    word by word, or read to its end, on every read."""
     out = {}
-    for m in re.finditer(r"[a-z0-9]+", str(name or "").lower()):
+    for m in re.finditer(r"[a-z0-9]+", str(name or "")[:MAX_NAME].lower()):
         w = m.group()
         if len(w) >= 3 and w not in _WORDS_IGNORED:
             out[w] = None
@@ -280,7 +284,7 @@ def _money(x):   # (#1217) never NaN, Infinity or an int past the largest float:
         v = float(x)
     except OverflowError:   # 1e999 written as 400 digits
         return 0.0
-    return round(v, 2) if math.isfinite(v) else 0.0
+    return round(v, 2) if math.isfinite(v) and abs(v) <= common.MAX_MONEY else 0.0   # (release 0.3.0) sums of more: Infinity
 
 
 def _ref(p):

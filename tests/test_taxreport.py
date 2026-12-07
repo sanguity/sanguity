@@ -195,7 +195,7 @@ class TaxReport(unittest.TestCase):
         self.assertEqual((r.json()["count"], r.json()["total"]), (2, 20.0))
         for x in (10 ** 400, -10 ** 400):
             self.assertEqual((oop._money(x), taxreport._money(x)), (0.0, 0.0))
-        self.assertEqual(oop._money(10 ** 20), 1e20)
+        self.assertEqual((oop._money(10 ** 11), oop._money(10 ** 20)), (1e11, 0.0), "past oop.MAX_MONEY: none (release 0.3.0)")
 
 
 if __name__ == "__main__":

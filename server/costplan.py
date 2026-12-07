@@ -203,7 +203,7 @@ def _money(x):   # never NaN, Infinity or an int past the largest float (1e999 a
         v = float(x)
     except OverflowError:
         return 0.0
-    return round(v, 2) if math.isfinite(v) else 0.0
+    return round(v, 2) if math.isfinite(v) and abs(v) <= common.MAX_MONEY else 0.0   # (release 0.3.0) sums of more: Infinity
 
 
 FLOWS = ("paid", "premiums", "notPaid", "unpaidShares", "unpaidBills", "hsa", "fsa")
