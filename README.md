@@ -316,7 +316,7 @@ says why.
 **Database migrations run at start-up.** Each time the app starts, it upgrades its database to the version it
 needs (`server/db.py`): every schema step not yet applied runs in order, each in a transaction. Other changes a
 release makes to stored data (such as records moving into the database, below) happen the same way. There is no
-separate migrate command. Going back to an older version isn't supported, and one that finds a newer database stops, writing nothing, saying so: restore the backup you took before
+separate migrate command. Going back to an older version isn't supported, and one (0.3.0 and later) that finds a newer database stops, writing nothing, saying so; 0.2.x doesn't check. Restore the backup you took before
 upgrading instead. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changes and anything to do when
 upgrading to it. CI checks every change by upgrading the previous release's data with it.
 
