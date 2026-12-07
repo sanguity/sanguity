@@ -2760,7 +2760,7 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src #detail .dir-copy{margin-bottom:var(--sp-3)}
 /* the Sharing page (#168, sharing.html): Settings' sidebar (main.sets) with Account's cards; Profile set apart in it */
 .shr .shr-members td:first-child{overflow-wrap:anywhere}
-.shr:not(.with-nav)>.card:not(#noProfiles,#insecure){display:none}   /* (#1166) till its sidebar starts, once the profile's settings are drawn: not every card at once */
+.shr:not(.with-nav)>.card:not(#noProfiles,#insecure,#profileMissing){display:none}   /* (#1166) till its sidebar starts, once the profile's settings are drawn: not every card at once */
 :is(.shr-share,.user-new) input{flex:1 1 140px;min-width:0}   /* Share with someone, Create an account (#494) */
 .user-new label.check{padding:0}
 /* ---- About this person (#194): Settings → About this person (about.js, #267), and its section on a share link's page */
@@ -3051,6 +3051,7 @@ main.acct.guide{max-width:640px}
 @container (width < calc(26em + 32px)){ .guide-steps{grid-auto-flow:row;gap:var(--sp-1);text-align:start} .guide-steps li>*{flex-direction:row;gap:var(--sp-2)} .guide-steps li+li::before{content:none} }
 .guide-step h2{font-size:var(--fs-5);margin:0 0 var(--sp-1)}
 .guide-step h2:focus{outline:none}
+#profileMissing h1{font-size:1.25rem;margin:0 0 var(--sp-2)}#profileMissing h1:focus{outline:none}   /* (app test a3) the address's profile isn't one you can open (nav.js missing): focused as it's said */
 .guide-step .form{max-width:none;margin-top:var(--sp-3)}
 .guide-step .form input{width:100%;max-width:360px;font-weight:var(--fw-regular)}
 .guide .row{margin-top:var(--sp-3)}

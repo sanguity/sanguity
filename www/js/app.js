@@ -299,7 +299,9 @@ async function settingsLoad() {
       return;
     }
     // the top bar's picker (nav.js, #170): the profile the address names, else this browser's last, else the first
-    PROFILE = ME.profiles.find(p => p.id === SgNav.profiles(ME.profiles));
+    const pid = SgNav.profiles(ME.profiles);
+    PROFILE = ME.profiles.find(p => p.id === pid);
+    if (!PROFILE) return;   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off

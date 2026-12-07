@@ -187,6 +187,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   so stores no rating. Log a symptom group does the same for each symptom ticked.
 - On Sources, and the other pages with a sidebar, Back to the page's address with no section shows the first section
   (All sources), not the section you came back from (#1384).
+- A link naming a profile that doesn't exist or isn't shared with you now says so on the page and offers your profiles
+  to pick, instead of quietly opening another profile's records.
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can
   say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day
   said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust

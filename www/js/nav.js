@@ -318,17 +318,50 @@ const SgNav = (() => {
     a.setAttribute("href", `${file}?${q}${hash !== undefined ? "#" + hash : ""}`);
   }
   /* fill the menu with the profiles shared with you and choose one: want, else the address's, else this browser's
-     last, else the first. Returns the profile's id (null when there are none). */
+     last, else the first. Returns the profile's id (null when there are none). On a page that shows a profile, an
+     address naming one that isn't among them, as the page is opened, opens none (app test a3): missing() says so */
+  let opened = false, lost = false;
   function profiles(list, want) {
     known = list || [];
+    const first = !opened && known.length > 0;
+    if (first) opened = true;
+    let named = null;
+    try { named = new URLSearchParams(location.search).get("profile"); } catch (e) {}
     if (!known.some(p => p.id === want)) {
-      try { want = +(new URLSearchParams(location.search).get("profile") || localStorage.getItem("ht-profile")); } catch (e) {}
+      if (lost || (first && showsProfile && named && !known.some(p => String(p.id) === named))) return missing();   // (asked again, as the menu's names change: still none)
+      try { want = +(named || localStorage.getItem("ht-profile")); } catch (e) {}
     }
     const p = known.find(x => x.id === want) || known[0];
     pick.replaceChildren(...known.map(x => el("option", {value: x.id, text: `${x.name} (${ROLE[x.role] || x.role})`})));
     if (p) { pick.value = p.id; remember(p.id); }
     draw();
     return p ? p.id : null;
+  }
+  /* (app test a3) the address names a profile that isn't one of yours: one that doesn't exist, or one not shared with
+     you, said in the same words (which it is isn't told). Nothing of another profile is opened in its place, nor is the
+     address or this browser's last changed: the page's own parts are put away, the profiles you can open offered,
+     each a link to this page for it. -> null, as with no profile */
+  const showsProfile = onRecords || ["sources.html", "sharing.html", "guide.html"].includes(page);
+  function missing() {
+    lost = true;
+    pick.replaceChildren(...known.map(x => el("option", {value: x.id, text: `${x.name} (${ROLE[x.role] || x.role})`})));
+    pick.value = "";
+    draw();
+    const main = document.querySelector("main"), say = "This profile doesn't exist or isn't shared with you";
+    if (!main || document.getElementById("profileMissing")) return null;
+    for (const c of main.children) c.hidden = true;
+    const to = id => {
+      const q = new URLSearchParams(location.search);
+      q.set("profile", id);
+      return `${page}?${q}${location.hash}`;
+    };
+    const h1 = el("h1", {id: "profileMissingHd", tabindex: "-1", text: say});
+    main.append(el("section", {class: "card", id: "profileMissing", "aria-labelledby": "profileMissingHd"}, h1,
+      el("p", {text: "The link you followed names a profile you can't open here. Pick one of yours:"}),
+      el("ul", {class: "profile-missing-list"}, ...known.map(x => el("li", {}, el("a", {href: to(x.id), text: x.name}))))));
+    document.title = `${say} · ${document.title.split(" · ").pop() || "Sanguity"}`;
+    h1.focus({preventScroll: true});
+    return null;
   }
   /* which is chosen, and whether another can be: as the menu opens too (the select disabled since, or put back by its
      page) */

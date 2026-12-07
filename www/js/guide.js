@@ -191,6 +191,7 @@
     $("#who").textContent = ME.user.username;
     { const w = plainHttpWarning(); if (w) { $("#insecure").textContent = w; $("#insecure").hidden = false; } }
     const pid = making ? null : SgNav.profiles(ME.profiles);   // the profile menu's picker (nav.js): the address's, else this browser's last
+    if (!making && pid == null) return;   // (app test a3) the address names a profile that isn't yours: nav.js says so
     if (making) $("#profilePick").hidden = true;
     P = ME.profiles.find(p => p.id === pid) || null;
     $("#profile").addEventListener("change", () => location.replace(`guide.html?profile=${$("#profile").value}`));   // its own steps

@@ -123,7 +123,9 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
       }
       return;
     }
-    SgNav.profiles(ME.profiles, want);   // the top bar's picker (nav.js, #170): want, else the address's or this browser's
+    // the top bar's picker (nav.js, #170): want, else the address's or this browser's; none when the address names a
+    // profile that isn't yours (app test a3: nav.js says so, and nothing of another is drawn)
+    if (SgNav.profiles(ME.profiles, want) == null) { P = PID = null; if (started) nav.hide(true); return; }
     return pick();   // refresh waits for it: what's asked next about a role reads the people it draws (#249)
   }
   async function pick() {
