@@ -445,21 +445,23 @@ def money_text(s):
     t = str(s or "").replace("$", "").strip()
     neg = t.startswith("-")
     t = t[1:].lstrip() if neg else t
-    if re.search(r"\s", t):   # a space inside only between groups of three digits ("1 250"): "12 50" was 1250
-        if not re.fullmatch(r"[1-9][0-9]{0,2}(?: [0-9]{3})+(?:\.[0-9]*)?", t):
-            raise MoneyCommas(MONEY_COMMAS)
-        t = t.replace(" ", "")
-    if "," in t:
-        if re.fullmatch(r"[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]*)?", t):
-            t = t.replace(",", "")
-        elif re.fullmatch(r"[0-9]+,[0-9]{1,2}", t):
-            t = t.replace(",", ".")
-        else:
-            raise MoneyCommas(MONEY_COMMAS)
-    if not re.fullmatch(r"[0-9]+\.?[0-9]*|\.[0-9]+", t):
+    digits = lambda x: x.isascii() and x.isdigit()   # noqa: E731  (ASCII only: "١٢" isn't an amount here)
+    if "," in t or any(c.isspace() for c in t):   # split, not a pattern (test_importer_redos)
+        whole, point, cents = t.partition(".")
+        head, comma, tail = t.partition(",")
+        if comma and digits(head) and digits(tail) and len(tail) <= 2:   # "12,50", "12,5": a decimal comma
+            t = head + "." + tail
+        else:   # in thousands: "1,250", "12,500.00", "1 250"; never "0,500", "12 50", "1, 250" or "1.234,50"
+            groups = whole.split("," if "," in whole else " ")
+            if not (len(groups) > 1 and digits(groups[0]) and len(groups[0]) <= 3 and groups[0][0] != "0"
+                    and all(digits(g) and len(g) == 3 for g in groups[1:]) and (not cents or digits(cents))):
+                raise MoneyCommas(MONEY_COMMAS)
+            t = "".join(groups) + point + cents
+    whole, point, cents = t.partition(".")
+    if not (whole or cents) or (whole and not digits(whole)) or (cents and not digits(cents)):
         return None
-    x = float(t)
-    return (-x if neg else x) if math.isfinite(x) else None
+    x = number_text(whole + ("." + cents if cents else ""), False)   # the one reader (#870); None past a float
+    return None if x is None else -x if neg else x
 
 
 def not_finite_left_out(n):
