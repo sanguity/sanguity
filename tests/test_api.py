@@ -1382,6 +1382,9 @@ class Api(unittest.TestCase):
         self.assertEqual(r.status_code, 403)
         self.assertEqual(client().post("/api/login", json={"username": "pk1430", "password": temp}, headers=H).status_code, 200,
                          "the one-time password the admin gave out still works")
+        # typed as Current password, read aloud (in capitals, spaced) as at sign-in, it chooses one
+        r = thief.post("/api/me/password", json={"current": temp.upper().replace("-", " "), "new": "pia chose this one first"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
         # expired: a passkey sign-in chooses none, without it or with it
         temp = reset()
         x = dbm.connect()
