@@ -365,6 +365,21 @@ class WorkoutRules(unittest.TestCase):
         for p in ["[^](a|a)*!]", "[]a]", "[^]x]", "physical therapy|[^](\\w+\\s?)+$]"]:
             self.refused(p, "\\]")
 
+    def test_a_count_in_other_digits_is_plain_text(self):
+        """{١} (an Arabic-Indic one) is plain text to Python's parser and to JavaScript, so the *, + or {…} after it
+        repeats it: read as a count of one, the repeats after it went uncounted, and the first of these took 1.2 seconds
+        in node on a 200-character title."""
+        for p in ["(.|)(.|)(.|)(.|)(.|).{0,100}.{0,100}" + ".{\u0661}{1,100}" * 5 + "!", ".{\u0661}*.*.*!"]:
+            self.refused(p, "very slow")
+
+    def test_rules_loaded_from_a_file_checked_one_by_one(self):
+        """A settings.json (an export loaded back in) with one rule today's check refuses keeps the others."""
+        good = [{"match": "physical therapy", "regex": False, "name": "PT", "minutes": 45},
+                {"match": "^(morning|evening) run", "regex": True, "name": "Run", "minutes": 30}]
+        slow = {"match": "(\\w|a)" * 12 + ".*.*!", "regex": True, "name": "Slow", "minutes": 30}
+        got = settings.from_file({"visitWorkouts": [good[0], slow, good[1]]})
+        self.assertEqual(got["visitWorkouts"], good)
+
     def test_accepted_ones_run_fast_in_a_browser(self):
         """Every rule the tests accept runs quickly in JavaScript too (node, as the page would), on a 200-character
         title made to make it backtrack: Python's regular expressions backtrack differently."""
