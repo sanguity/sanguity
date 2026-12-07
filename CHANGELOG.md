@@ -259,6 +259,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - The phone receiver deletes cycle-tracking data once more for each profile with tracking off, at its next sweep, so
   the newly covered records go too.
 - Going back to 0.2.x after upgrading isn't guarded: restore the backup made before updating instead.
+- If you set the emergency card's QR code to go on the lock-screen image too, a lock-screen image made before this
+  update still holds the whole card's QR code. Make the image again (Emergency card → Lock-screen image → Download
+  image) and replace the old one on the phone.
 
 ## [0.2.1] - 2026-11-30
 
