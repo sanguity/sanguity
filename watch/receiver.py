@@ -322,6 +322,9 @@ def number(v):
     return v if v == v and abs(v) != float("inf") else None
 
 
+DAY = re.compile(r"\d{4}-\d\d-\d\d")   # a daily total's date
+
+
 def stages_of(v):
     """A night's sleep stages as kept: objects only, each with its stage's name and length (a number, or none)."""
     return [{"stage": s.get("stage") if isinstance(s.get("stage"), str) else None,
@@ -569,7 +572,8 @@ class Store:
         if p.get("timezone"):
             self.meta("tz", p["timezone"])
         day = lambda dt: dt.astimezone(tz).date().isoformat()
-        seq = p.get("sequence") or 0
+        seq = p.get("sequence")
+        seq = seq if isinstance(seq, int) and not isinstance(seq, bool) else 0   # (a word kept made the next upload fail)
         app = IOS if p.get("source") == IOS else None   # which phone: an iPhone's readings are Apple Health's
         c = self.db.cursor()
         n = 0
@@ -607,8 +611,10 @@ class Store:
         n += self._glucose_hc(c, p, tz)   # blood glucose (#181)
         n += self._cycle_in(lambda: cycle.from_health_connect(c, p, tz)) if cycle.has_any(p) else 0   # (#183)
         for t in p.get("daily_totals") or []:
+            if not (isinstance(t, dict) and isinstance(t.get("date"), str) and DAY.fullmatch(t["date"])):   # (None stopped the summary)
+                continue
             old = c.execute("SELECT seq FROM totals WHERE day=?", (t["date"],)).fetchone()
-            if old is None or seq >= (old[0] or 0):
+            if old is None or seq >= (number(old[0]) or 0):   # (an older version kept a word)
                 c.execute("INSERT OR REPLACE INTO totals VALUES(?,?,?,?,?,?)",
                           (t["date"], seq, *(number(t.get(k)) for k in ("steps", "distance_meters", "active_calories", "total_calories"))))
         for d in p.get("deleted_records") or []:
@@ -711,6 +717,7 @@ class Store:
         if end is None:
             return 0
         h = {k: max(0.0, number(r.get(k)) or 0) for k in ("deep", "rem", "core", "asleep", "awake", "totalSleep")}
+        h = {k: 0 if x > 24 else x for k, x in h.items()}   # hours in a night: more than a day counts as none
         parts = [("deep", h["deep"]), ("rem", h["rem"]), ("light", h["core"]), ("sleeping", h["asleep"]), ("awake", h["awake"])]
         if not any(x for _, x in parts[:4]):
             parts[3] = ("sleeping", h["totalSleep"])
@@ -1073,7 +1080,7 @@ class Store:
         def put(key, d, v):
             # a day's sum past the largest number is left out, not Infinity; and a value that isn't a number (an older
             # version kept one as the phone sent it) is left out, not the whole summary stopped
-            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            if isinstance(d, str) and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                 out.setdefault(key, {})[d] = round(v, 2)
 
         # measured series: weighted mean over raw samples + buckets
