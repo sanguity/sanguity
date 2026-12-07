@@ -843,25 +843,26 @@ class Anonymiser:
 
     def _device_name(self, s):
         def owner(m):   # its capitalised words, the last ones before 's (or s)
-            words = m.group(1).split()
-            while words and not words[0][0].isupper():
-                words.pop(0)
-            if not words:
+            found = list(re.finditer(r"\S+", m.group(1)))
+            while found and not found[0].group()[0].isupper():
+                found.pop(0)
+            if not found:
                 return m.group()
-            name = " ".join(words)
-            lead = m.group(1)[:len(m.group(1)) - len(name)]
-            return lead + self.person(name, role=None if len(words) > 1 else "given") + m.group(2)
+            words = [w.group() for w in found]
+            lead = m.group(1)[:found[0].start()]   # by position: the owner's words may have more than one space
+            return lead + self.person(" ".join(words), role=None if len(words) > 1 else "given") + m.group(2)
 
         def after(m):   # its capitalised words, the first ones after "de", "von"...
-            words = []
-            for w in m.group(2).split():
-                if not w[0].isupper():
+            found = []
+            for w in re.finditer(r"\S+", m.group(2)):
+                if not w.group()[0].isupper():
                     break
-                words.append(w)
-            if not words:
+                found.append(w)
+            if not found:
                 return m.group()
-            name = " ".join(words)
-            return m.group(1) + self.person(name, role=None if len(words) > 1 else "given") + m.group(2)[len(name):]
+            words = [w.group() for w in found]
+            return (m.group(1) + self.person(" ".join(words), role=None if len(words) > 1 else "given")
+                    + m.group(2)[found[-1].end():])
         out = DEVICE_OWNER.sub(owner, s)
         out = DEVICE_GENITIVE.sub(owner, out)
         out = DEVICE_OF.sub(after, out)
@@ -1977,7 +1978,7 @@ DEVICE_OWNER = re.compile(rf"(?<![^\W\d_])((?:{_W}\s+){{0,2}}{_W}?[^\W\d_])(['�
 # the genitive without an apostrophe, a Scandinavian or German phone's own name: "Robins iPhone", "Jürgens Apple Watch"
 DEVICE_GENITIVE = re.compile(rf"(?<![^\W\d_])((?:{_W}\s+){{0,2}}{_W}?[^\W\d_'’-])(s)(?=\s+{DEVICE_WORDS}(?![^\W\d_]))")
 DEVICE_OF = re.compile(rf"({DEVICE_WORDS}\s+(?:de|di|da|do|du|von|van|av|för|fra|från|dla|od)\s+)({_W}(?:\s+{_W}){{0,2}})")
-DEVICE_FIELD = re.compile(r"((?:^|(?<=, )|(?<=<<))(\w+):)([^,>]*)")
+DEVICE_FIELD = re.compile(r"((?:^|(?<=, )|(?<=<<))(\w+):)((?:(?!, \w+:)[^>])*)")   # up to the next ", field:", so a comma in a name stays in it
 DEVICE_IDS = {"localIdentifier", "UDIDeviceIdentifier"}
 MATERIAL = {"MMAT", "MAT", "CHEM", "FOOD"}   # a playingEntity that is a substance (an allergy's): its name is kept
 APPLE_DATES = {"startDate", "endDate", "creationDate", "dateComponents", "date"}
