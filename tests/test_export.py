@@ -215,6 +215,36 @@ class Export(unittest.TestCase):
             db.close()
         self.check_copy(pid, before)
 
+    def test_a_series_of_odd_shapes_comes_back_with_its_results(self):   # 0.3.0 security pass
+        """A series stored before importers.check refused odd shapes (a name or unit given as a list) is exported under
+        its name in text and loaded back in with its results, none lost."""
+        src = self.new_profile("Odd shapes (fictional)")
+        pt = [[D(-10) + "T08:00:00", 95, 70, 99, "", "95"]]
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, src, {"events": [], "details": {}, "costs": [],
+                                        "labs": [{"name": "Urea", "unit": "mg/dL", "txt": [], "pts": pt}]}, "dataset")
+                for r in db.execute("SELECT id, body FROM series WHERE profile_id=?", (src,)).fetchall():
+                    b = records._dec(r["body"])
+                    db.execute("UPDATE series SET body=? WHERE id=?", (records._enc({**b, "name": ["Urea", "Nitrogen"], "unit": ["mg/dL"]}), r["id"]))
+                records._bump(db, src)
+        finally:
+            db.close()
+        r = self.robin.get(f"/api/profiles/{src}/export")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        archive = os.path.join(TMP, "odd-shapes.zip")
+        with open(archive, "wb") as f:
+            f.write(r.content)
+        pid = self.new_profile("Odd shapes, moved (fictional)")
+        db = dbm.connect()
+        try:
+            export.import_archive(db, pid, archive)
+        finally:
+            db.close()
+        got = [(s["name"], s["unit"], [p[1] for p in s["pts"]]) for s in self.data(pid)["labs"]]
+        self.assertEqual(got, [("Urea Nitrogen", "mg/dL", [95])])
+
     def test_an_unrated_symptom_comes_back_unrated(self):   # #1362: a symptom's severity is optional
         """A symptom saved with no severity (the new entry form's default) is exported and loaded back with none: not
         refused (the whole export with it), not given one."""

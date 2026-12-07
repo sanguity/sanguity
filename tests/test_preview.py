@@ -599,7 +599,8 @@ class Preview(unittest.TestCase):
         read as having no such name."""
         pid = self.profile("Odd shapes")
         pt = [["2025-06-10T08:30:00", 95, 70, 99, "", "95"]]
-        odd = {"Glucose": {"reported": ["GLU"]}, "Sodium": {"name": ["Sodium"]}, "Potassium": {"reported": {"a": 1}}}
+        odd = {"Glucose": {"reported": ["GLU"]}, "Sodium": {"name": ["Sodium"]}, "Potassium": {"reported": {"a": 1}},
+               "Iron": {"txt": 5}}
         db = dbm.connect()
         try:
             with dbm.transaction(db):
@@ -613,6 +614,11 @@ class Preview(unittest.TestCase):
                     "labs": [{"name": "Glucose", "key": "loinc:2345-7", "unit": "mg/dL", "txt": [], "pts": pt}]}
             dups = preview.find(db, pid, "sanguity", data)
             self.assertIsInstance(dups, dict)
+            ids = [r[0] for r in db.execute("SELECT id FROM series WHERE profile_id=?", (pid,))]
+            self.assertEqual(len(records.series_points(db, pid, ids)[0]), len(odd), "a txt that isn't a list read as none")
+            got = records.series_results(db, pid, ids)
+            self.assertEqual(sorted(b["name"] for _, _, _, b in got), sorted(odd))
+            self.assertTrue(all(isinstance(b.get("reported"), (str, type(None))) for _, _, _, b in got))
         finally:
             db.close()
 

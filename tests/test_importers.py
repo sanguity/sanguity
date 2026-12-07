@@ -125,6 +125,11 @@ class Registry(unittest.TestCase):
             p = reg.check(out(**{field: bad}))
             self.assertEqual(p, [f"lab series 0: its {field} must be text"], (field, bad))
             self.assertNotIn("SECRET", " ".join(p))
+        self.assertEqual(reg.check(out(txt=[["2026-01-01", "Negative"]])), [])
+        for bad in ("SECRETTXT", 5, {"a": "SECRETTXT"}):
+            p = reg.check(out(txt=bad))
+            self.assertEqual(p, ["lab series 0: its txt must be a list"], bad)
+            self.assertNotIn("SECRET", " ".join(p))
         for field in ("same", "apart", "unlisted"):
             for bad in (["SECRET0"], "SECRET0", 1):
                 p = reg.check(out(**{field: bad}))

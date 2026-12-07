@@ -476,8 +476,8 @@ class ShareLinks(unittest.TestCase):
 
     def test_a_stored_series_of_odd_shapes(self):
         """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name
-        or reported name given as a list): every share link with Lab results answered its holder 500. It opens, the
-        series named by no text left out, the others kept."""
+        or reported name given as a list): every share link with Lab results answered its holder 500. It opens, each
+        series kept, one named by a list under its words joined."""
         db = dbm.connect()
         pid = prof.create_profile(db, "Odd shapes (fictional)", owner_id=self.uid["robin"])
         pt = [[D(-10) + "T08:00:00", 95, 70, 99, "", "95"]]
@@ -493,7 +493,7 @@ class ShareLinks(unittest.TestCase):
         db.close()
         token, _ = self.make(pid=pid, sections=["results"], **{"from": D(-100)})
         j = self.view(token).json()
-        self.assertEqual(sorted(s["name"] for s in j["results"]), ["Chloride", "Glucose", "Potassium", "Sodium"])
+        self.assertEqual(sorted(s["name"] for s in j["results"]), ["Chloride", "Glucose", "Potassium", "Sodium", "Urea"])
 
     def test_labs_by_sanguitys_names(self):   # #1332
         """a lab the owner didn't rename goes by Sanguity's name for it (lab-aliases.json's display), worked out over

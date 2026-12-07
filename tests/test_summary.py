@@ -335,13 +335,14 @@ class Summary(unittest.TestCase):
     def test_a_stored_series_of_odd_shapes_loads(self):
         """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name,
         unit or reported name given as a list, "same" or "apart" a list): the profile's records page, Visit summary
-        and lab-day PDF answered 500. They load again: the series named by no text left out, the others kept."""
+        and lab-day PDF answered 500. They load again, each series kept: a name, unit or reported name not in text is
+        read as text (a list's words joined, anything else as written in JSON), a txt that isn't a list as none."""
         db = dbm.connect()
         pid = prof.create_profile(db, "Odd shapes (fictional)", owner_id=self.uid["robin"])
         pt = [[day(-10), 95, 70, 99, "", "95"]]
         odd = {"Glucose": {"unlisted": ["0"]}, "Sodium": {"reported": ["Na"]}, "Potassium": {"apart": ["0"]},
                "Chloride": {"same": ["0"]}, "Calcium": {"unit": ["mg/dL"]}, "Urea": {"name": ["Urea"]},
-               "Albumin": {"unlisted": "0", "uk": ["x"], "conv": ["x"]}}
+               "Albumin": {"unlisted": "0", "uk": ["x"], "conv": ["x"]}, "Iron": {"txt": 5}, "Zinc": {"name": {"a": 1}}}
         with dbm.transaction(db):
             records.store(db, pid, {"events": [{"id": 1, "t": day(-10), "k": "labitem", "title": "Glucose"}],
                                     "details": {"1": {"type": "result", "lab": "Maple", "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]}},
@@ -354,7 +355,9 @@ class Summary(unittest.TestCase):
         c = self.c["robin"]
         r = c.get(f"/api/profiles/{pid}/data")
         self.assertEqual(r.status_code, 200, r.text[:300])
-        self.assertEqual(sorted(s["name"] for s in r.json()["labs"]), sorted(set(odd) - {"Urea"}))
+        labs = {s["name"]: s for s in r.json()["labs"]}
+        self.assertEqual(sorted(labs), sorted(set(odd) - {"Zinc"} | {'{"a": 1}'}), "each series kept, under a name in text")
+        self.assertEqual((labs["Calcium"]["unit"], len(labs["Urea"]["pts"]), len(labs['{"a": 1}']["pts"])), ("mg/dL", 1, 1))
         r = c.get(f"/api/profiles/{pid}/summary")
         self.assertEqual(r.status_code, 200, r.text[:300])
         r = c.post(f"/api/profiles/{pid}/summary/preview", json=self.opts(appointment=None, since=d(-30), sections=["trends"], labs=list(odd)), headers=H)
