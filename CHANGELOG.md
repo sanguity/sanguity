@@ -200,6 +200,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   series; match its name to CRP on Labs to join them (#893).
 - With SI (or conventional) units chosen, a spreadsheet's "1,250" (commas in thousands) is said as reported with its
   unit ("Reported 1,250 mg/dL"), and "<1,250" keeps its "<" when converted (#892).
+- Costs: a payment tagged HSA or FSA with no claim matched reads "Work it out" for its claim, not "No claim", and
+  saving it changes the claim only when you changed it, so a claim imported later isn't counted twice (#1410). A bill
+  with a file but no date, provider or amount is refused before its file is sent, and a bill the server refuses takes
+  its file's import back, so saving again leaves one "Bill: ..." document, not one per Save (#1228). A profile with
+  only a bill or a plan year typed in opens on Costs instead of "no records yet" (#1236).
+- Labs and share links: results given only in words ("No growth", "Negative") are listed on Latest and in a share
+  link's Lab results, each with its test and date, instead of an empty list (#1236).
+- Emergency card: beside Download PDF the editor names each line the PDF can't print as typed (letters its fonts
+  lack), and the printed card's preview is read to a screen reader as its words (#1220).
+- Help texts, messages and the start-up log name today's places in Settings and on the profile's page (#1234).
 
 ### Security
 - Cycle tracking: with it off, Apple Health's other reproductive records (pregnancy and pregnancy tests,
