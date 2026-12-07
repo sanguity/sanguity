@@ -629,11 +629,27 @@ def _crowd(n_pays, n_claims, n_bills, came="one"):
             sum(p["bill"] is not None for p in o["payments"]), sum(b["claim"] is not None for b in o["bills"]))
 
 
+def _long_payees():
+    """40 payments to a payee of 30,000 words and 184 claims to another, one a day, through oop.annotate: how many
+    payments were matched to a claim."""
+    from datetime import date, timedelta
+    from server import costplan
+    oop.marks, costplan.plans, costplan.bills = (lambda db, pid: {}), (lambda db, pid: []), (lambda db, pid: [])
+    day = lambda k: (date(2025, 1, 1) + timedelta(days=k)).isoformat()   # noqa: E731
+    long = " ".join(f"w{j:06d}" for j in range(30000))
+    events = [{"id": j, "k": "claim", "d": day(j), "t": "x", "key": f"k{j}"} for j in range(184)]
+    costs = [{"id": j, "d": day(j), "owe": 50.0, "billed": 50.0, "prov": "Other", "status": "Paid"} for j in range(184)]
+    pays = [{"d": day(183), "amount": 50.0, "payee": long, "key": f"p{j}"} for j in range(40)]
+    data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
+    return sum(p["claim"] is not None for p in oop.annotate(None, 1, data, [1] * 40)["oop"]["payments"])
+
+
 class Crowded(unittest.TestCase):
     """Matching runs on every read of the profile, and each way of it looked at every pair: payments with claims (3,000
     and 3,000 of one day: 9 s), bills with claims (2,000 and 5,000: 23 s, more ran out of memory), payments with bills
     (20,000 and 2,000: out of memory) and payments with each other (3,000 each sent by its own export: 9 s). Each is
-    timed in a child under a limit of its processor time (tests/bounded.py)."""
+    timed in a child under a limit of its processor time (tests/bounded.py), at twice those counts, where looking at
+    every pair would take minutes."""
 
     def run_bounded(self, *args, **kw):
         from tests import bounded
@@ -642,19 +658,41 @@ class Crowded(unittest.TestCase):
         return r.value
 
     def test_payments_and_claims(self):
-        self.assertEqual(self.run_bounded(3000, 3000, 0), (0, 3000, 0, 0), "each payment one claim's")
+        self.assertEqual(self.run_bounded(6000, 6000, 0), (0, 6000, 0, 0), "each payment one claim's")
 
     def test_bills_and_claims(self):
-        self.assertEqual(self.run_bounded(0, 5000, 2000), (0, 0, 0, 2000), "each bill one claim's")
+        self.assertEqual(self.run_bounded(0, 10000, 4000), (0, 0, 0, 4000), "each bill one claim's")
 
     def test_payments_and_bills(self):
-        self.assertEqual(self.run_bounded(20000, 0, 2000), (0, 0, 4000, 0), "two $50 payments for each $100 bill")
+        self.assertEqual(self.run_bounded(40000, 0, 4000), (0, 0, 8000, 0), "two $50 payments for each $100 bill")
 
     def test_payments_sent_again(self):
         for came in ("via", "own"):
-            dup, *_ = self.run_bounded(3000, 0, 0, came)
-            # (2,999 when every pair was looked at; each looks at the next oop.MAX_SAME of its amount now)
-            self.assertGreater(dup, 2900, "the same payment from other imports or exports is folded in")
+            dup, *_ = self.run_bounded(6000, 0, 0, came)
+            # (5,999 when every pair was looked at; each looks at the next oop.MAX_SAME of its amount now)
+            self.assertGreater(dup, 5800, "the same payment from other imports or exports is folded in")
+
+    def test_long_payee_names(self):
+        # every word of a payee was looked up for each day a claim of its amount is on: 40 payments to a payee of
+        # 30,000 words beside 184 claims, one a day, took 16 s on every read
+        r = __import__("tests.bounded").bounded.run(_long_payees, cpu_seconds=3, seconds=120, memory_mb=1500)
+        self.assertTrue(r.ok, r)
+        self.assertEqual(r.value, 0, "no word in common: none matched")
+        self.assertLessEqual(len(oop.words(" ".join(f"w{j:06d}" for j in range(30000)))), oop.MAX_WORDS)
+        self.assertEqual(oop.words("Lakeside Clinic (fictional) Harbor"), {"lakeside", "harbor"})
+
+    def test_amounts_past_cents(self):
+        # an amount kept as 1e307 has no number of cents a float holds (OverflowError): every read failed
+        from server import costplan
+        oop.marks, costplan.plans, costplan.bills = (lambda db, pid: {}), (lambda db, pid: []), (lambda db, pid: [])
+        events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(2)]
+        costs = [{"id": j, "d": "2025-01-01", "owe": owe, "billed": owe, "prov": CLINIC, "status": "Paid"}
+                 for j, owe in enumerate((1e307, -1e307))]
+        pays = [{"d": "2025-01-01", "amount": a, "payee": CLINIC, "key": f"p{j}"} for j, a in enumerate((1e307, -1e307, 1e307, -1e307))]
+        data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
+        o = oop.annotate(None, 1, data, [1, 1, 2, 2])["oop"]
+        self.assertEqual([(p["claim"], p["dup"]) for p in o["payments"]], [(0, None), (None, None), (None, 0), (None, 1)],
+                         "the same amount: the first matched to the claim of it, those from the other import the same payments")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
