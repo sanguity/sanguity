@@ -1406,7 +1406,8 @@ class Api(unittest.TestCase):
                                               headers=H).json())
 
     def test_one_time_password_tries_are_held_like_any_other(self):   # #1213.3 with #1430
-        """A one-time password read aloud (in capitals, or spaced) is checked in both forms within one try: twelve
+        """A one-time password read aloud (in capitals, or spaced) is checked as the form it's stored in, one hash a
+        try (0.3.0's security pass: two, as typed and read aloud, timed apart an account with one waiting): twelve
         sent at once still get only the free tries (5), and a right one isn't counted against the next. A password
         change that checks no password (a first sign-in's own, or the one asked to type it) uses up no try."""
         import threading, time
@@ -1433,11 +1434,17 @@ class Api(unittest.TestCase):
             for t in threads:
                 t.join()
         self.assertEqual(sorted(out), [401] * 5 + [429] * 7)
-        self.assertEqual(len(calls), 10)   # five tries, each in both forms
+        self.assertEqual(len(calls), 5)   # five tries, one hash each
+        self.assertEqual(set(calls), {accounts.temp_password_said(bad)})   # in the form it's stored in
         # a right one read aloud is given back: never held up, nor are the wrong ones after it
         sec.throttle.clear(*list(sec.throttle._fails))
         self.assertEqual([client().post("/api/login", json={"username": "otp1213", "password": temp.upper()}, headers=H).status_code
                           for _ in range(7)], [200] * 7)
+        # a stored hash made new at a sign-in read aloud is the form it's stored in, so it still signs in as given out
+        with mock.patch.object(sec, "needs_rehash", lambda h: True):
+            r = client().post("/api/login", json={"username": "otp1213", "password": temp.upper().replace("-", " ")}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(client().post("/api/login", json={"username": "otp1213", "password": temp}, headers=H).status_code, 200)
         self.assertEqual([client().post("/api/login", json={"username": "otp1213", "password": bad}, headers=H).status_code
                           for _ in range(6)], [401] * 5 + [429])
         # a password change that checks none: 4 wrong ones, then ones with none to check, and the fifth wrong is still free
