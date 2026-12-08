@@ -1304,6 +1304,141 @@ class Api(unittest.TestCase):
         db.execute("DELETE FROM recovery_codes WHERE user_id=?", (uid,))
         db.close()
 
+    def test_unicode_digits_in_authenticator_codes(self):   # #1562
+        """Full-width and Arabic-Indic digits work wherever an authenticator code is checked (turning 2FA on, sign-in,
+        fresh check, new recovery codes) without 500ing or counting as a wrong code; non-ASCII non-digits such as
+        superscripts, fractions, and lone surrogates are cleanly refused and never 500."""
+        import hashlib, time
+        from server import accounts, twofactor
+        PWW = "uni1562 keeps a long passphrase"
+        fw = lambda s: s.translate(str.maketrans("0123456789", "０１２３４５６７８９"))
+        ar = lambda s: s.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+        step = lambda: int(time.time() // twofactor.PERIOD)
+        bad_non_digits = ("²²²²²²", "¹²³⁴⁵⁶", "½½½½½½", "日本語コード")
+
+        # direct unit checks on twofactor helpers (including lone surrogates)
+        s0, now = twofactor.new_secret(), 1_700_000_000
+        c0 = twofactor._code(s0, now // twofactor.PERIOD)
+        self.assertTrue(twofactor.looks_like_code(c0))
+        self.assertTrue(twofactor.looks_like_code(fw(c0)))
+        self.assertTrue(twofactor.looks_like_code(fw(c0[:3]) + "\u3000" + fw(c0[3:])))
+        self.assertTrue(twofactor.looks_like_code(ar(c0)))
+        self.assertTrue(twofactor.looks_like_code(ar(c0[:3]) + " " + ar(c0[3:])))
+        for nope in (*bad_non_digits, "\ud800" * 6, "１２３４５", "１２３４５６７", "", None):
+            self.assertFalse(twofactor.looks_like_code(nope), repr(nope))
+            self.assertIsNone(twofactor.verify(s0, nope, now=now), repr(nope))
+        self.assertEqual(twofactor.verify(s0, fw(c0[:3]) + "\u3000" + fw(c0[3:]), now=now), now // twofactor.PERIOD)
+        self.assertEqual(twofactor.verify(s0, ar(c0), now=now), now // twofactor.PERIOD)
+        wrong0 = next(f"{n:06d}" for n in range(10) if f"{n:06d}" != c0)
+        self.assertIsNone(twofactor.verify(s0, fw(wrong0), now=now))
+        self.assertIsNone(twofactor.verify(s0, ar(wrong0), now=now))
+        self.assertFalse(twofactor.recovery_matches(twofactor.recovery_hash("abcd-efgh"), "\ud800" * 6))
+        self.assertFalse(twofactor.recovery_matches(hashlib.sha256(b"abcdefgh").hexdigest(), "\ud800" * 6))
+
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='uni1562'").fetchone():
+            accounts.create(db, "uni1562", password=PWW)
+        uid = db.execute("SELECT id FROM users WHERE username='uni1562'").fetchone()[0]
+        fails = lambda: db.execute("SELECT totp_fails FROM users WHERE id=?", (uid,)).fetchone()[0]
+        try:
+            me = self.login("uni1562", PWW)
+
+            # 1. Turning 2FA on (/api/me/2fa/confirm): full-width and Arabic-Indic work; wrong / non-digits 400
+            r = me.post("/api/me/2fa/start", json={"password": PWW}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            secret = r.json()["secret"]
+            wrong = lambda: next(f"{n:06d}" for n in range(10)
+                                 if f"{n:06d}" not in {twofactor._code(secret, s) for s in range(step() - 2, step() + 3)})
+            for bad in (*bad_non_digits, fw(wrong()), ar(wrong())):
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = me.post("/api/me/2fa/confirm", json={"password": PWW, "code": bad}, headers=H)
+                self.assertEqual(r.status_code, 400, f"confirm {bad!r}: {r.status_code} {r.text}")
+            self.assertFalse(me.get("/api/me/2fa").json()["on"])
+            sec.throttle.clear(*list(sec.throttle._fails))
+            code = twofactor._code(secret, step())
+            r = me.post("/api/me/2fa/confirm", json={"password": PWW, "code": fw(code[:3]) + "\u3000" + fw(code[3:])}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+            self.assertTrue(me.get("/api/me/2fa").json()["on"])
+            # also confirm with Arabic-Indic digits
+            db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            secret = me.post("/api/me/2fa/start", json={"password": PWW}, headers=H).json()["secret"]
+            code = twofactor._code(secret, step())
+            r = me.post("/api/me/2fa/confirm", json={"password": PWW, "code": ar(code)}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+
+            # 2. Sign-in code step (/api/login/code)
+            def ticket():
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = client().post("/api/login", json={"username": "uni1562", "password": PWW}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                return r.json()["ticket"]
+
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            code = twofactor._code(secret, step())
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": fw(code)}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            # reusing the same step in full-width digits answers 401 (never 500) and counts as 1 fail
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": fw(code)}, headers=H)
+            self.assertEqual(r.status_code, 401, r.text)
+            self.assertEqual(fails(), 1)
+            # Arabic-Indic right code signs in and resets fails to 0
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            code = twofactor._code(secret, step())
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": ar(code)}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            # wrong Arabic-Indic code answers 401 and increments fails
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": ar(wrong())}, headers=H)
+            self.assertEqual(r.status_code, 401, r.text)
+            self.assertEqual(fails(), 1)
+            # non-ASCII non-digits answer 401 (recovery path), never 500, and don't increment totp_fails
+            for bad in bad_non_digits:
+                r = client().post("/api/login/code", json={"ticket": ticket(), "code": bad}, headers=H)
+                self.assertEqual(r.status_code, 401, f"login/code {bad!r}: {r.status_code} {r.text}")
+            self.assertEqual(fails(), 1)
+
+            # 3. Fresh check (/api/me/reauth)
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/reauth", json={"secret": fw(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/reauth", json={"secret": ar(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/reauth", json={"secret": fw(wrong())}, headers=H)
+            self.assertEqual(r.status_code, 403, r.text)
+            self.assertEqual(fails(), 1)
+            for bad in bad_non_digits:
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = me.post("/api/me/reauth", json={"secret": bad}, headers=H)
+                self.assertEqual(r.status_code, 403, f"reauth {bad!r}: {r.status_code} {r.text}")
+            self.assertEqual(fails(), 1)
+
+            # 4. New recovery codes (/api/me/2fa/recovery-codes)
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/2fa/recovery-codes", json={"code": fw(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+            self.assertEqual(fails(), 0)
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/2fa/recovery-codes", json={"code": ar(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+            self.assertEqual(fails(), 0)
+            for bad in (*bad_non_digits, ar(wrong())):
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = me.post("/api/me/2fa/recovery-codes", json={"code": bad}, headers=H)
+                self.assertEqual(r.status_code, 400, f"recovery-codes {bad!r}: {r.status_code} {r.text}")
+        finally:
+            db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            db.execute("DELETE FROM recovery_codes WHERE user_id=?", (uid,))
+            db.close()
+
     def test_wrong_passwords_sent_together_are_throttled_after_the_free_tries(self):   # #1213.3
         """Twelve wrong passwords sent at once, each check slowed so all are in flight together: only the free tries
         (5, this account at this address) are checked, the rest wait, at sign-in and wherever a signed-in session is
