@@ -18752,7 +18752,7 @@ def main():
                 """each button in the presets' row focused and pressed by Enter, All last: {where it is, what has focus after} where that isn't it"""
                 lost = {}
                 for t724 in ("labs", "health", "timeline", "costs"):
-                    pg.evaluate("t => { switchTab(t); scrollTo(0, 0); }", t724)
+                    pg.evaluate("t => { if (t === 'costs') costState.view = 'claims'; switchTab(t); scrollTo(0, 0); }", t724)   # (Costs' Claims: the Summary has no records bar, #1381)
                     pg.wait_for_timeout(300)
                     for i in [*range(1, pg.evaluate("document.querySelectorAll('#presets button').length")), 0]:
                         words = pg.evaluate("i => (b => { b.focus(); return b.textContent; })(document.querySelectorAll('#presets button')[i])", i)
