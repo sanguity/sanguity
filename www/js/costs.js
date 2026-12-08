@@ -4,8 +4,8 @@
 /* ---------------------------------------------------------------- costs */
 /* three views (#1163): "summary", one plan or calendar year of its own (summaryState), the first; "claims", the chart
    and the table; "paid", payments and bills (#278). Claims and Payments and bills follow the records bar's period
-   (#171, core.js; "All" is every claim on file). by: the chart's bars, "month" or "year" ("": by year once the claims
-   shown span more than four years); more: a view's More figures open */
+   (#171, core.js; "All" is every claim on file), and only they show it (#1381). by: the chart's bars, "month" or
+   "year" ("": by year once the claims shown span more than four years); more: a view's More figures open */
 const costState = {q: "", cat: "", deniedOnly: false, sort: "d", dir: -1, limit: 25, by: "", seen: null, view: "summary", more: false};
 /* a list's first rows (#1304): the claims and every amount paid or owed start at 25, Show all N raising the limit */
 const COST_FIRST = 25;
@@ -203,6 +203,7 @@ function drawCosts() {
   const box = $("#view-costs"); box.replaceChildren();
   const claims = !!(DATA.costs || []).length;
   if (!claims && !((DATA.outOfPocket || {}).payments || []).length && !((DATA.oop || {}).bills || []).length && !billState.first) {
+    $(".filters").classList.remove("no-period");   // (the records bar as on the other tabs with time; the Summary hides it, below)
     tabHead();   // the tab's name, not the last view's headline (#1301)
     box.append(costsEmpty());
     return;
@@ -215,6 +216,10 @@ function drawCosts() {
   // no claims, no Claims
   const views = COST_VIEWS.filter(([k]) => claims || k !== "claims");
   if (!views.some(([k]) => k === costState.view)) costState.view = "summary";
+  // the records bar's period only on the views that follow it (#1381): the Summary sums the year picked beside the
+  // views, so the bar, which would change nothing there, isn't shown with it (app.css .no-period; app.js switchTab takes
+  // it off on another tab)
+  $(".filters").classList.toggle("no-period", costState.view === "summary");
   box.append(el("div", {class: "toolbar"},
     // named for what it shows, as Labs' and the Timeline's are; the view in the address (#costs-claims, #costs-paid,
     // app.js), Back returning to the one before (#442), and kept for the next visit (save(), core.js; #456)

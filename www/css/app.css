@@ -662,6 +662,7 @@ dialog.sheet[open]{display:flex;flex-direction:column;padding-bottom:env(safe-ar
   #presets.seg,#periodMore,#periodWords{display:none}   /* the records bar's, not Settings' condition presets (presets.js, the same id) */
 }
 .filters{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap;padding:var(--sp-3) var(--sp-5);border-bottom:1px solid var(--grid);background:var(--surface)}
+.filters.no-period{display:none}   /* a view with a period of its own, not the records bar's: Costs' Summary (costs.js, #1381) */
 .dates{display:flex;gap:var(--sp-2);align-items:center;color:var(--muted);font-size:var(--fs-3)}
 .search{min-width:200px}
 /* a search field (#1267): the field's look with a magnifier inside it at the start, in --muted, so it reads as a search

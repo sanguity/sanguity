@@ -79,6 +79,7 @@ function switchTab(t, view, push) {
   // the records bar: its period, on every tab with time (#171); each tab's own filters are in the tab (the Timeline's
   // kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192)
   $(".filters").style.display = t === "overview" ? "none" : "";
+  $(".filters").classList.remove("no-period");   // (Costs' Summary's, costs.js drawCosts: drawn again below if it's shown, #1381)
   renderAll();
   if (changed) window.scrollTo({top: 0, left: 0, behavior: "instant"});   // each tab starts at the top
   tabAddress(push && !over);   // #208: a new entry when the tab or its view changed (#442)

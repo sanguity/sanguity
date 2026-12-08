@@ -9,6 +9,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Fixed
+- Costs › Summary no longer shows the records bar's period (All…30d, Since…, or a phone's period pill) beside its Year:
+  the Summary sums the plan or calendar year picked there, so picking a period changed only the bar's words. Claims and
+  Payments and bills show the bar and follow it as before (#1381).
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
