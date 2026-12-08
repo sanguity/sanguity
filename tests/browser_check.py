@@ -10172,6 +10172,29 @@ def main():
             picked1163 = [js("summaryYears()[1].start"), js("document.activeElement.id"), js(SUM1163)[0], js("s => (y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], "
                           "['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]])(DATA.oop.years.find(y => y.start === s))", other1163)]
             check("…another year picked, its own figures, focus kept on the picker", picked1163[0] == other1163 and picked1163[1] == "sumYear" and picked1163[2] == picked1163[3], picked1163)
+            # (#1381) one period control on the Summary, the one it follows: its Year, and not the records bar (All…30d,
+            # Since…, or on a phone its pill), which changed nothing there; Claims, opened from it, shows the bar with
+            # its period (30d, as picked above) and follows it; back on the Summary, the bar is gone again
+            BAR1381 = """() => [document.querySelector('.filters').checkVisibility(), document.getElementById('presets').checkVisibility(),
+                document.getElementById('periodPill').checkVisibility(), document.querySelector('#presets [aria-pressed=true]')?.textContent || null,
+                !!document.getElementById('sumYear')?.checkVisibility()]"""
+            bar1381 = {}
+            for w, h in ((1400, 900), (412, 915)):
+                page.set_viewport_size({"width": w, "height": h})
+                settle(300)
+                bar1381[f"summary {w}"] = js(BAR1381)
+                page.click("#costView button:text-is('Claims')")
+                settle(300)
+                bar1381[f"claims {w}"] = js(BAR1381) + [js("costRows().every(r => r.d >= isoDay(state.from) && r.d <= isoDay(state.to))")]
+                page.click("#costView button:text-is('Summary')")
+                settle(300)
+                bar1381[f"summary again {w}"] = js(BAR1381)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("…the Summary has one period control, its Year: no records bar (All…30d, Since…, or a phone's pill) at 1400 or 412 px; "
+                  "Claims shows the bar with the period picked (30d) and follows it, and back on the Summary it's gone again (#1381)",
+                  all(bar1381[f"{v} {w}"] == [False, False, False, "30d", True] for v in ("summary", "summary again") for w in (1400, 412))
+                  and bar1381["claims 1400"] == [True, True, False, "30d", False, True]
+                  and [bar1381["claims 412"][i] for i in (0, 2, 3, 4, 5)] == [True, True, "30d", False, True], bar1381)
             js("summaryState.year = null; applyPreset('all')")
             WORDS1163 = """() => { const v = document.getElementById('view-costs'), bits = [v.textContent];
                 for (const e of v.querySelectorAll('[aria-label], [data-tip], [title], .pop-text')) bits.push(e.getAttribute('aria-label') || '', e.getAttribute('data-tip') || '', e.getAttribute('title') || '', e.textContent);
