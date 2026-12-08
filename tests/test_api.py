@@ -2236,6 +2236,98 @@ class Api(unittest.TestCase):
         self.assertEqual(s.post("/api/logout", headers=H).status_code, 200)
         self.assertEqual(s.get("/api/me").status_code, 401)
 
+    def test_session_cookie_follows_scheme(self):   # #1560
+        """Over HTTPS a planted plain sg_session is ignored; over HTTP an ended __Host- cookie doesn't hide a live
+        sg_session (for auth or idempotency); and an HTTPS sign-in removes both the plain cookie and its session row."""
+        from server import profiles as prof, server_settings
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='cookie'").fetchone():
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES('cookie', ?, 0)", (sec.hash_password(PW["ben"]),))
+        uid = db.execute("SELECT id FROM users WHERE username='cookie'").fetchone()["id"]
+        if not db.execute("SELECT 1 FROM users WHERE username='cookie_other'").fetchone():
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES('cookie_other', ?, 0)", (sec.hash_password(PW["ben"]),))
+        pid = prof.create_profile(db, "Cookie1560", owner_id=uid)
+        db.close()
+        try:
+            # 1. Plain-HTTP sign-in produces a live sg_session; over HTTPS without __Host-sg_session, it is signed out.
+            plain = client()
+            self.assertEqual(plain.post("/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H).status_code, 200)
+            plain_tok = plain.cookies.get("sg_session")
+            self.assertTrue(plain_tok)
+            self.assertEqual(plain.get("/api/me").status_code, 200)
+            self.assertEqual(db_count("SELECT COUNT(*) FROM sessions WHERE token_hash=?", sec.token_hash(plain_tok)), 1)
+
+            planted = TestClient(main.app, base_url="https://testserver")
+            planted.cookies.set("sg_session", plain_tok)
+            self.assertEqual(planted.get("/api/me").status_code, 401, "HTTPS must not accept a plain sg_session cookie")
+
+            with given.settings(COOKIE_SECURE="always"):
+                self.assertEqual(plain.get("/api/me").status_code, 401, "COOKIE_SECURE=always must not accept plain sg_session")
+
+            # 2. Over plain HTTP, an ended __Host-sg_session must not hide a live sg_session (nor share its Once key).
+            host_c = TestClient(main.app, base_url="https://testserver")
+            self.assertEqual(host_c.post("/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H).status_code, 200)
+            ended_host = host_c.cookies.get("__Host-sg_session")
+            self.assertTrue(ended_host)
+            self.assertEqual(host_c.post("/api/logout", headers=H).status_code, 200)
+
+            both = client()
+            both.cookies.set("__Host-sg_session", ended_host)
+            both.cookies.set("sg_session", plain_tok)
+            me = both.get("/api/me")
+            self.assertEqual(me.status_code, 200, "ended __Host- cookie must not hide live sg_session over HTTP")
+            self.assertEqual(me.json()["user"]["username"], "cookie")
+
+            # guard's X-Sanguity-Once key must follow the active HTTP cookie (sg_session), not the stale __Host- cookie.
+            other = client()
+            self.assertEqual(other.post("/api/login", json={"username": "cookie_other", "password": PW["ben"]}, headers=H).status_code, 200)
+            other.cookies.set("__Host-sg_session", ended_host)
+            once_h = {**H, "X-Sanguity-Once": "cookie-1560-once"}
+            entry = {"kind": "note", "t": "2026-11-10", "note": "private note"}
+            self.assertEqual(both.post(f"/api/profiles/{pid}/journal", json=entry, headers=once_h).status_code, 201)
+            r_other = other.post(f"/api/profiles/{pid}/journal", json=entry, headers=once_h)
+            self.assertEqual(r_other.status_code, 404, "stale __Host- cookie must not share X-Sanguity-Once across HTTP sessions")
+            self.assertNotIn("x-sanguity-repeat", r_other.headers)
+
+            # 3. An HTTPS sign-in removes the plain cookie AND deletes its session row from sessions.
+            upgrade = TestClient(main.app, base_url="https://testserver")
+            upgrade.cookies.set("sg_session", plain_tok)
+            r = upgrade.post("/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H)
+            self.assertEqual(r.status_code, 200)
+            ck = r.headers["set-cookie"].lower()
+            self.assertIn("__host-sg_session=", ck)
+            self.assertRegex(ck, r'sg_session=""; ')
+            self.assertEqual(db_count("SELECT COUNT(*) FROM sessions WHERE token_hash=?", sec.token_hash(plain_tok)), 0,
+                             "HTTPS sign-in must delete the replaced plain cookie's session row")
+            self.assertEqual(plain.get("/api/me").status_code, 401, "deleted plain session must no longer work over HTTP")
+            self.assertEqual(upgrade.get("/api/me").status_code, 200)
+
+            # 4. Same rules hold under a URL base (suffixed cookie names and paths).
+            with mock.patch.object(server_settings, "in_force", lambda: {"URL_BASE": "/sanguity"}):
+                sfx = main.config.cookie_suffix("/sanguity")
+                p_name, h_name = "sg_session" + sfx, "__Host-sg_session" + sfx
+                bp = client()
+                self.assertEqual(bp.post("/sanguity/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H).status_code, 200)
+                bp_tok = bp.cookies.get(p_name)
+                self.assertTrue(bp_tok)
+                bh = TestClient(main.app, base_url="https://testserver")
+                bh.cookies.set(p_name, bp_tok)
+                self.assertEqual(bh.get("/sanguity/api/me").status_code, 401, "HTTPS under URL_BASE must reject plain cookie")
+                bh_both = client()
+                bh_both.cookies.set(h_name, ended_host)
+                bh_both.cookies.set(p_name, bp_tok)
+                self.assertEqual(bh_both.get("/sanguity/api/me").status_code, 200, "HTTP under URL_BASE must use plain cookie")
+                r = bh.post("/sanguity/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H)
+                self.assertEqual(r.status_code, 200)
+                self.assertTrue(any(c.startswith(f'{p_name}=""; ') and "Path=/sanguity/" in c for c in r.headers.get_list("set-cookie")))
+                self.assertEqual(db_count("SELECT COUNT(*) FROM sessions WHERE token_hash=?", sec.token_hash(bp_tok)), 0,
+                                 "HTTPS sign-in under URL_BASE must delete the plain cookie's session row")
+        finally:
+            db = dbm.connect()
+            db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            db.execute("DELETE FROM users WHERE username='cookie_other'")
+            db.close()
+
     def test_security_log(self):
         """Sign-ins, refused second steps and refused access go to the app's log, without passwords or codes."""
         import time
