@@ -9,6 +9,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Fixed
+- Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
+  `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
+  instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
