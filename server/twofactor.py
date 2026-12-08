@@ -13,7 +13,7 @@ Recovery codes: 10 per account, 8 characters each (about 40 bits), each usable o
 under 112 bits; the pepper, see security.py, means a copied database alone can't be searched for them). Codes made
 before that are plain SHA-256 and keep working until the account's codes are replaced.
 """
-import base64, hashlib, hmac, re, secrets, struct, time, urllib.parse
+import base64, hashlib, hmac, re, secrets, struct, time, unicodedata, urllib.parse
 
 from . import security as sec
 
@@ -35,14 +35,27 @@ def _code(secret, step):
     return str(value % 10 ** DIGITS).zfill(DIGITS)
 
 
+def _digits(text):
+    """Six decimal digits as ASCII (full-width or Arabic-Indic digits too), ignoring spaces; None if not (#1562)."""
+    out = []
+    for ch in text or "":
+        if ch.isspace():
+            continue
+        d = unicodedata.decimal(ch, None)
+        if d is None or len(out) == DIGITS:
+            return None
+        out.append(str(d))
+    return "".join(out) if len(out) == DIGITS else None
+
+
 def looks_like_code(text):
-    return re.fullmatch(r"\d{%d}" % DIGITS, re.sub(r"\s", "", text or "")) is not None
+    return _digits(text) is not None
 
 
 def verify(secret, code, last_step=0, now=None):
     """The time step the code belongs to, or None. Steps at or before last_step are refused (already used)."""
-    code = re.sub(r"\s", "", code or "")
-    if not secret or not looks_like_code(code):
+    code = _digits(code)
+    if not secret or code is None:
         return None
     current = int((now or time.time()) // PERIOD)
     for step in range(current - DRIFT, current + DRIFT + 1):
@@ -64,7 +77,7 @@ def new_recovery_codes():
 
 
 def _plain(code):
-    return re.sub(r"[\s-]", "", (code or "").lower()).encode()
+    return re.sub(r"[\s-]", "", (code or "").lower()).encode("utf-8", "surrogatepass")
 
 
 def recovery_hash(code):
