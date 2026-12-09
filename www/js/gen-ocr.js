@@ -15,7 +15,7 @@ async function loadGenOcr(note) {
   drawGenOcr(d);
   if (note) sayIn(msg, note);
 }
-const ocrFresh = action => fresh(action, $("#genOcrReauth"));
+const ocrFresh = (action, what) => fresh(action, $("#genOcrReauth"), what);
 function ocrProgress(d) {
   const p = d.pass, n = x => x.toLocaleString("en-US");
   if (!d.available) return "This server has no Tesseract, so no document is read. Sanguity's Docker images have it.";
@@ -54,9 +54,9 @@ function drawGenOcr(d) {
 async function ocrUse(d, box) {
   const code = box.dataset.code, now = d.in_use.filter(c => c !== "eng"), value = box.checked ? [...now, code] : now.filter(c => c !== code);
   try {
-    await ocrFresh(() => call("settings/install/ocr.languages", "PUT", {value}));
+    await ocrFresh(() => call("settings/install/ocr.languages", "PUT", {value}), "change the text recognition languages");
     await loadGenOcr(box.checked ? `${code} is used from now on.` : `${code} isn't used from now on.`);
-  } catch (e) { box.checked = !box.checked; sayIn($("#genOcrMsg"), `Not changed: ${e.message}`, true); }
+  } catch (e) { box.checked = !box.checked; if (e.superseded) return; sayIn($("#genOcrMsg"), `Not changed: ${e.message}`, true); }
   document.querySelector(`#genOcr [data-code="${code}"]`)?.focus();
 }
 async function ocrImport(file) {
@@ -65,23 +65,23 @@ async function ocrImport(file) {
   sayIn($("#genOcrMsg"), `Checking ${f.name}…`);
   try {
     const r = await ocrFresh(() => call(`settings/install/ocr/languages/${encodeURIComponent(f.name)}`, "PUT", undefined,
-      {body: f, headers: {"Content-Type": "application/octet-stream"}}));
+      {body: f, headers: {"Content-Type": "application/octet-stream"}}), `import ${f.name}`);
     drawGenOcr(r);
     sayIn($("#genOcrMsg"), `Added ${r.added.name}. Tick it under Languages in use to read documents with it.`);
-  } catch (e) { file.value = ""; sayIn($("#genOcrMsg"), e.message, true); }
+  } catch (e) { file.value = ""; if (e.superseded) return; sayIn($("#genOcrMsg"), e.message, true); }
   $("#ocrFile")?.focus();
 }
 async function ocrRemove(l) {
   if (!await ask({title: `Remove ${l.name}?`, action: "Remove", message: "Documents already read keep their text; those read from now on aren't read with it."})) return;
-  try { await ocrFresh(() => call(`settings/install/ocr/languages/${encodeURIComponent(l.code)}`, "DELETE")); }
-  catch (e) { sayIn($("#genOcrMsg"), e.message, true); return; }
+  try { await ocrFresh(() => call(`settings/install/ocr/languages/${encodeURIComponent(l.code)}`, "DELETE"), `remove ${l.name}`); }
+  catch (e) { if (!e.superseded) sayIn($("#genOcrMsg"), e.message, true); return; }
   await loadGenOcr(`Removed ${l.name}.`);
   $("#ocrFile")?.focus();
 }
 async function ocrDownloads(sw) {
   const on = sw.checked;
-  try { await ocrFresh(() => call("settings/install/ocr.downloads", "PUT", {value: on})); }
-  catch (e) { sw.checked = !on; sayIn($("#genOcrMsg"), `Not changed: ${e.message}`, true); return; }
+  try { await ocrFresh(() => call("settings/install/ocr.downloads", "PUT", {value: on}), on ? "allow language downloads" : "turn off language downloads"); }
+  catch (e) { sw.checked = !on; if (!e.superseded) sayIn($("#genOcrMsg"), `Not changed: ${e.message}`, true); return; }
   await loadGenOcr(on ? "Languages can be downloaded here now." : "Nothing is downloaded now.");
   SgOutside.load();   // (its host listed there, or not)
   $("#ocrDl")?.focus();
@@ -90,10 +90,10 @@ async function ocrDownload(b, pick) {
   b.disabled = true;
   sayIn($("#genOcrMsg"), "Downloading…");
   try {
-    const r = await ocrFresh(() => call("settings/install/ocr/download", "POST", {code: pick.value}));
+    const r = await ocrFresh(() => call("settings/install/ocr/download", "POST", {code: pick.value}), `download ${pick.selectedOptions[0]?.textContent || pick.value}`);
     drawGenOcr(r);
     sayIn($("#genOcrMsg"), `Added ${r.added.name}. Tick it under Languages in use to read documents with it.`);
-  } catch (e) { b.disabled = false; sayIn($("#genOcrMsg"), e.message, true); }
+  } catch (e) { b.disabled = false; if (e.superseded) return; sayIn($("#genOcrMsg"), e.message, true); }
   SgOutside.load();
   $("#ocrPick")?.focus();
 }

@@ -59,7 +59,7 @@ function gsCount() {
 /* one setting to the server, with the fresh check when it's asked; one that would end sign-ins says how many and is
    made once that count is typed (admin.js confirmed) */
 async function gsPut(st, value) {
-  const d = await confirmed(typed => fresh(() => call(`settings/install/${encodeURIComponent(st.key)}`, "PUT", {value, confirm: typed}), gsBox()));
+  const d = await confirmed(typed => fresh(() => call(`settings/install/${encodeURIComponent(st.key)}`, "PUT", {value, confirm: typed}), gsBox(), `save “${st.label}”`));
   const why = st.key === "security.cookieSecure" ? "it wasn't confirmed." : "no sign-in was ended.";
   if (!d) throw Object.assign(new Error("Not saved: " + why), {why});
   return d;
@@ -71,7 +71,7 @@ async function gsChoose(st, v) {
     const said = st.key === "security.profiles" ? `Saved: ${st.choices[v].toLowerCase()} may create profiles.` : `Saved “${st.label}”: ${st.choices[v]}.`;
     sayIn($("#genSecMsg"), said, false, {say: false});
     toast(said, {action: "Undo", onAction: () => gsChoose(st, st.value)});
-  } catch (e) { gsDraw({sections: [GS], variables: GS.vars}, "", gsTypedNow()); sayIn($("#genSecMsg"), e.message, true); }
+  } catch (e) { gsDraw({sections: [GS], variables: GS.vars}, "", gsTypedNow()); if (e.superseded) return; sayIn($("#genSecMsg"), e.message, true); }
   document.getElementById(`${gsId(st.key)}-${v}`)?.focus({preventScroll: true});
 }
 const gsTypedNow = () => Object.fromEntries(gsTyped().map(st => [st.key, document.getElementById(gsId(st.key)).value]));
@@ -85,7 +85,7 @@ async function genSecSave(msg, had) {
     catch (e) {
       const keep = gsTypedNow();
       if (last) gsDraw(last, "", keep);
-      sayIn(msg, (done.length ? `Saved ${done.map(l => `“${l}”`).join(", ")}. ` : "") + `“${st.label}” isn't saved: ${e.why || e.message}`, true);
+      if (!e.superseded) sayIn(msg, (done.length ? `Saved ${done.map(l => `“${l}”`).join(", ")}. ` : "") + `“${st.label}” isn't saved: ${e.why || e.message}`, true);
       return;
     }
     done.push(st.label);
@@ -120,11 +120,11 @@ async function loadGenExperimental() {
 async function gxSwitch(st, sw) {
   const on = sw.checked;
   try {
-    await fresh(() => call(`settings/install/${encodeURIComponent(st.key)}`, "PUT", {value: on}), $("#genExpReauth"));
+    await fresh(() => call(`settings/install/${encodeURIComponent(st.key)}`, "PUT", {value: on}), $("#genExpReauth"), `change “${st.label}”`);
     say("#genExpMsg", on ? "Connected sources are on: Sources offers portals and health plans, and connections sync again."
       : "Connected sources are off: none of them is shown or synced, and every connection and what it brought is kept.");
     await csShown(on);
-  } catch (e) { sw.checked = !on; say("#genExpMsg", `Not changed: ${e.why || e.message}`, true); }
+  } catch (e) { sw.checked = !on; if (e.superseded) return; say("#genExpMsg", `Not changed: ${e.why || e.message}`, true); }
   document.getElementById(sw.id)?.focus({preventScroll: true});
 }
 
@@ -133,6 +133,7 @@ async function loadRequireTf() {
   const req = $("#reqTf");   // its replies in #reqTfMsg, right under it (#323)
   req.checked = (await call("settings")).require_2fa;
   req.onchange = async () => {
+    cancelReauth();
     // turning it on is asked first while some accounts have no second factor (#314): each is then refused on every
     // request until it sets one up (server/main.py, user). Turning it off isn't: it takes nothing away
     if (req.checked) {
@@ -152,10 +153,11 @@ async function loadRequireTf() {
           "You can turn this off again at any time."]})) { req.checked = false; return; }
     }
     try {   // (#1006: the fresh check, as every server setting's change)
-      await fresh(() => call("settings", "PATCH", {require_2fa: req.checked}), gsBox());
+      await fresh(() => call("settings", "PATCH", {require_2fa: req.checked}), gsBox(),
+        req.checked ? "require two-factor sign-in for everyone" : "make two-factor sign-in optional");
       say("#reqTfMsg", req.checked ? "Everyone now needs two-factor sign-in." : "Two-factor sign-in is now optional.");
     }
-    catch (e) { req.checked = !req.checked; say("#reqTfMsg", e.message, true); }
+    catch (e) { req.checked = !req.checked; if (e.superseded) return; say("#reqTfMsg", e.message, true); }
     if (!document.activeElement || document.activeElement === document.body) req.focus({preventScroll: true});   // (the check's form gone)
   };
 }

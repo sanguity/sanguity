@@ -33,6 +33,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
+- Settings → Install → Accounts and sign-in: the "Confirm it's you" fresh check now names the pending action (such as
+  resetting an account's password) across Settings, and starting another action or switching Settings groups cancels
+  and closes any pending check so confirming later can never carry out an earlier action (#1583).
 
 ## [0.3.0] - 2026-12-07
 

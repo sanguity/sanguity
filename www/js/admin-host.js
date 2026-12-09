@@ -120,7 +120,8 @@ async function hostSave(msg) {
 }
 async function hostChange(typed) {
   const was = HOST.st.value, value = HOST_ZONE.value, k = HOST.st.key;
-  if (!await confirmed(t => fresh(() => call(`settings/install/${k}`, "PUT", {value, was, confirm: t}), hostReauth()), typed)) return;
+  try { if (!await confirmed(t => fresh(() => call(`settings/install/${k}`, "PUT", {value, was, confirm: t}), hostReauth(), "save the public addresses"), typed)) return; }
+  catch (e) { if (e.superseded) return; throw e; }
   HOST_ZONE.hide();
   await loadHost("Saved the public addresses.");
   $("#gen-host-hd").focus();
