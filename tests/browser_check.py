@@ -30549,31 +30549,30 @@ def main():
             check("…the live check waits for the first upload with the new secret, then turns to “Received just now” when it arrives, "
                   "said to a screen reader too (#284)", wait284 == ["Waiting for the first upload with the new secret…", True]
                   and isinstance(got284, list) and got284[0] and "The phone's upload arrived" in got284[1], [wait284, got284])
-            # each value's QR code, behind its button, is the value: read back by tests/test_qr.py's reader
+            # one QR code, behind its button: Life Dashboard's pairing link, the address and the new secret together, read
+            # back by tests/test_qr.py's reader (a code of either alone did nothing in the app's scanner)
+            from urllib.parse import quote
             from tests.test_qr import path_modules, read_qr
-            qrs284 = {}
             for btn284 in page.locator("#watch button[aria-controls^=qrFig]").all():
                 btn284.click()
-                qrs284[btn284.get_attribute("aria-label")] = js("""id => { const f = document.getElementById(id), s = f.querySelector('svg.qr');
-                    return [f.hidden, f.closest('.copy-val').querySelector('code').textContent, s.viewBox.baseVal.width - 8, s.querySelector('path').getAttribute('d'),
-                      s.getAttribute('aria-label')]; }""", btn284.get_attribute("aria-controls"))
-            read284 = {k: [h, read_qr(path_modules(d, n)).decode() == v, lbl] for k, (h, v, n, d, lbl) in qrs284.items()}
-            check("…each value shows its QR code from a button beside Copy, which reads back to the value: the secret and the address on Android (#284)",
-                  read284 == {"QR code of the secret": [False, True, "The secret, as a QR code"],
-                              "QR code of the upload address": [False, True, "The upload address, as a QR code"]}
-                  and js("document.querySelectorAll('#watch button[aria-label=\"Copy the upload address\"]').length") == 1, read284)
+            pair284 = js("""[...document.querySelectorAll('#watch button[aria-controls^=qrFig]')].map(b => { const f = document.getElementById(b.getAttribute('aria-controls')),
+                s = f.querySelector('svg.qr'); return [b.getAttribute('aria-label'), f.hidden, s.viewBox.baseVal.width - 8, s.querySelector('path').getAttribute('d')]; })""")
+            addr284 = js("document.querySelector('#watchSteps .w-addr').textContent")
+            link284 = f"lifedashboard://pair#v=1&url={quote(addr284, safe='')}&secret={made}&name=Sanguity&sources=health_connect"
+            read284 = [[lbl, h, read_qr(path_modules(d, n)).decode()] for lbl, h, n, d in pair284]
+            check("…one QR code, from its button: Life Dashboard's pairing link with the address and the secret (#284)",
+                  read284 == [["QR code of the pairing link", False, link284]]
+                  and js("document.querySelectorAll('#watch button[aria-label=\"Copy the upload address\"]').length") == 1,
+                  [r[:2] + [r[2].replace(made, "<secret>")] for r in read284])
             page.click("#watch .w-os [data-os=iphone]")
             js("document.getElementById('watchHae').open = true")
-            for btn284 in page.locator("#watch button[aria-controls^=qrFig]").all():
-                btn284.click()
             hae_txt = page.inner_text("#watchHae")
-            check("watch card: Health Auto Export's steps, for ECG and medication doses (address, header, data, how often), the header's value with Copy and its QR code",
+            check("watch card: Health Auto Export's steps, for ECG and medication doses (address, header, data, how often), the header's value with Copy and no QR code",
                   all(w in hae_txt for w in ("Health Auto Export", "REST API", ":8731/ingest", "Authorization", "Bearer " + made,
                                              "ECG", "Heart Rate Notifications", "Medications", "Since last sync"))
                   and js("!!document.querySelector('#watch button[aria-label=\"Copy the header value\"]')")
-                  and read_qr(path_modules(*js("""(() => { const s = document.querySelector('#watch button[aria-label="QR code of the header value"]');
-                      const v = document.getElementById(s.getAttribute('aria-controls')).querySelector('svg.qr');
-                      return [v.querySelector('path').getAttribute('d'), v.viewBox.baseVal.width - 8]; })()"""))).decode() == "Bearer " + made, hae_txt[:400])
+                  and not js("document.querySelector('#watchHae button[aria-controls^=qrFig]')"), hae_txt[:400])
+            page.click("#watchSteps button[aria-controls^=qrFig]")
             page.set_viewport_size({"width": 375, "height": 800})
             settle(200)
             check("…and the card, its steps and QR codes fit 375 px", js("document.documentElement.scrollWidth") <= 375

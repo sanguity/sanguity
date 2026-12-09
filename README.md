@@ -418,7 +418,8 @@ receiver first finds it so (`SLOT_GRACE_DAYS` on the receiver, 7); what a restor
 (`RESTORE_KEEP_DAYS`, on the receiver and on the app for its own, see [Backup and restore](#backup-and-restore)). Backups keep what they hold until they're deleted.
 
 One phone app, Life Dashboard, uploads to that address from either phone; give it the upload address and the secret,
-and it signs each upload with the secret:
+and it signs each upload with the secret. Right after a secret is made, the **Phone and watch** section also shows a
+pairing code to scan with Life Dashboard's own QR scanner, which takes both:
 
 - **Android:** Life Dashboard, [from F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/), reads
   Health Connect.
