@@ -414,7 +414,7 @@ def _session(request, db):
     token = request.cookies.get(config.session_cookie(_secure(request))[0])
     if not token or len(token) > 200:
         return None
-    s = db.execute("""SELECT s.id AS sid, s.created AS s_created, s.last_seen, s.expires, s.verified_at, s.idp_mfa, s.stepped_at, u.* FROM sessions s
+    s = db.execute("""SELECT s.id AS sid, s.created AS s_created, s.last_seen, s.expires, s.verified_at, s.idp_mfa, s.stepped_at, s.device_hash, u.* FROM sessions s
                       JOIN users u ON u.id = s.user_id WHERE s.token_hash=? AND u.disabled=0""",
                    (sec.token_hash(token),)).fetchone()
     now = dbm.now()
@@ -517,20 +517,20 @@ def _secure(request):
     return request.url.scheme == "https"
 
 
-def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_at=True, once=None):
+def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_at=True, once=None, device_hash=None):
     """A new session for uid. how: the way they signed in, for the security log (None: a fresh session after a
     change, not a sign-in). idp_mfa (#1109): an OIDC sign-in the provider said used more than one factor.
     checked_at: when its person was last checked, which the fresh check reads (verified_at): True, just now by the
     caller (a password, a code or a passkey typed here); a time (a sign-in provider's auth_time, #1187), never later
     than now; or None, not known, so the fresh check asks again. once: _OneTimeTyped.digest, where the sign-in typed
-    the account's one-time password at /api/login."""
+    the account's one-time password at /api/login. device_hash: SHA-256 of sg_device for this browser (#1566)."""
     token, now = sec.new_token(), dbm.now()
     verified = now if checked_at is True else min(int(checked_at), now) if checked_at else None
     life = _lifetime(db, {**dict(db.execute("SELECT id, totp_secret FROM users WHERE id=?", (uid,)).fetchone()), "idp_mfa": int(idp_mfa)})
     db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
-    sid = db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at, idp_mfa) VALUES(?,?,?,?,?,?,?,?,?)",
+    sid = db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at, idp_mfa, device_hash) VALUES(?,?,?,?,?,?,?,?,?,?)",
                      (sec.token_hash(token), uid, now, now, now + life,
-                      _client_ip(request), (request.headers.get("user-agent") or "")[:300], verified, int(idp_mfa))).lastrowid
+                      _client_ip(request), (request.headers.get("user-agent") or "")[:300], verified, int(idp_mfa), device_hash)).lastrowid
     if once:
         _one_time_typed.mark(sid, once)
     secure = _secure(request)
@@ -684,8 +684,8 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     once = _one_time_typed.digest(db, u["id"]) if u["temp_pw_expires"] else None   # (its one-time password typed)
     if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
         return step
-    _remember_device(request, response, db, u["id"])
-    _start_session(request, response, db, u["id"], "password", once=once)
+    device = _remember_device(request, response, db, u["id"])
+    _start_session(request, response, db, u["id"], "password", once=once, device_hash=device)
     return {"must_change_pw": bool(u["must_change_pw"])}
 
 
@@ -705,58 +705,61 @@ def second_step(db, u, first, checked_at=True, once=None):
 
 class _Tickets:
     """Between a correct password and a correct code: a short-lived, single-account ticket. In memory (a restart
-    means entering the password again); five wrong codes and it's gone, besides the sign-in throttle."""
+    means entering the password again); five wrong codes and it's gone, besides the sign-in throttle. Dropping an
+    account's sessions (password change, passkey removed, sign out other devices, admin reset/disable) invalidates
+    every in-flight ticket for that account (#1566)."""
     TTL, TRIES, MAX = 300, 5, 10000
 
     def __init__(self):
-        self._t, self._lock = {}, threading.Lock()
+        self._t, self._gen, self._lock = {}, {}, threading.Lock()
 
     def issue(self, uid, first="password", checked_at=True, once=None):
         token, now = sec.new_token(), dbm.now()
         with self._lock:
             if len(self._t) >= self.MAX:
                 self._t = {k: v for k, v in self._t.items() if v[1] > now}
-            self._t[sec.token_hash(token)] = [uid, now + self.TTL, 0, first, checked_at, once]
+            self._t[sec.token_hash(token)] = [uid, now + self.TTL, 0, first, checked_at, once, self._gen.get(uid, 0)]
         return token
 
-    def checked_at(self, token):
-        """When the ticket's first step checked its person, as _start_session takes it: True (just now, a password
-        typed here), or the sign-in provider's auth_time, or None (it didn't say) (#1187's review)."""
-        with self._lock:
-            t = self._t.get(sec.token_hash(token or ""))
-            return t[4] if t else None
-
-    def first(self, token):
-        """How the ticket's first step was passed: "password", or "oidc" (#1109), for the security log."""
-        with self._lock:
-            t = self._t.get(sec.token_hash(token or ""))
-            return t[3] if t else "password"
-
-    def once(self, token):
-        """The first step's _OneTimeTyped.digest: a password sign-in with the account's one-time password; else None."""
-        with self._lock:
-            t = self._t.get(sec.token_hash(token or ""))
-            return t[5] if t else None
+    def _valid(self, h, now):
+        t = self._t.get(h)
+        return t if t and t[1] > now and t[6] == self._gen.get(t[0], 0) else None
 
     def get(self, token):
+        now = dbm.now()
         with self._lock:
-            t = self._t.get(sec.token_hash(token or ""))
-            return t[0] if t and t[1] > dbm.now() else None
+            t = self._valid(sec.token_hash(token or ""), now)
+            return t[0] if t else None
+
+    def consume(self, token):
+        """Take a valid ticket once, atomically, returning (uid, first, checked_at, once) or None."""
+        h, now = sec.token_hash(token or ""), dbm.now()
+        with self._lock:
+            t = self._valid(h, now)
+            if not t:
+                return None
+            del self._t[h]
+            return t[0], t[3], t[4], t[5]
+
+    def invalidate(self, uid):
+        """Drop every in-flight ticket for account uid and advance its generation (#1566)."""
+        with self._lock:
+            self._gen[uid] = self._gen.get(uid, 0) + 1
+            for k in [k for k, v in self._t.items() if v[0] == uid]:
+                del self._t[k]
 
     def failed(self, token):
         with self._lock:
-            t = self._t.get(sec.token_hash(token))
+            h = sec.token_hash(token or "")
+            t = self._t.get(h)
             if t:
                 t[2] += 1
                 if t[2] >= self.TRIES:
-                    del self._t[sec.token_hash(token)]
-
-    def used(self, token):
-        with self._lock:
-            self._t.pop(sec.token_hash(token), None)
+                    del self._t[h]
 
 
 _tickets = _Tickets()
+accounts._on_sign_out = lambda uid: _tickets.invalidate(uid)
 
 
 class _OneTimeTyped:
@@ -801,7 +804,8 @@ class LoginCode(BaseModel):
 @app.post("/api/login/code")
 def login_code(body: LoginCode, request: Request, response: Response, db=Depends(get_db)):
     """The second step: a code from the authenticator app, or a recovery code."""
-    uid = _tickets.get(body.ticket[:200])
+    ticket = body.ticket[:200]
+    uid = _tickets.get(ticket)
     u = db.execute("SELECT * FROM users WHERE id=? AND disabled=0", (uid,)).fetchone() if uid else None
     if not u or not u["totp_secret"]:
         raise HTTPException(401, "That took too long. Enter your password again.")
@@ -824,21 +828,33 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
             step = None
         if step is None:
             sec.throttle.fail(*keys)
-            _tickets.failed(body.ticket)
+            _tickets.failed(ticket)
             _audit("login.fail", request, u, step="code",
                    reason="code already used" if twofactor.verify(secret, body.code) is not None else "wrong code")
             if n >= twofactor.STOP_AFTER:
                 _codes_stopped_now(request, db, u)
                 raise HTTPException(401, "That code isn't right either. " + accounts.CODES_STOPPED)
             raise HTTPException(401, "That code isn't right. Check your authenticator app's time, or use a recovery code.")
+        taken = _tickets.consume(ticket)
+        if not taken:
+            raise HTTPException(401, "That took too long. Enter your password again.")
+        _, first, _, once = taken
     else:
         rows = db.execute("SELECT code_hash FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchall()
         match = next((r[0] for r in rows if twofactor.recovery_matches(r[0], body.code)), None)
-        hit = match is not None and db.execute("UPDATE recovery_codes SET used_at=? WHERE user_id=? AND code_hash=? AND used_at IS NULL",
-                                               (dbm.now(), uid, match)).rowcount
+        if match is None:
+            sec.throttle.fail(*keys)
+            _tickets.failed(ticket)
+            _audit("login.fail", request, u, step="recovery code")
+            raise HTTPException(401, "That recovery code isn't right, or it was used already.")
+        taken = _tickets.consume(ticket)
+        if not taken:
+            raise HTTPException(401, "That took too long. Enter your password again.")
+        _, first, _, once = taken
+        hit = db.execute("UPDATE recovery_codes SET used_at=? WHERE user_id=? AND code_hash=? AND used_at IS NULL",
+                         (dbm.now(), uid, match)).rowcount
         if not hit:
             sec.throttle.fail(*keys)
-            _tickets.failed(body.ticket)
             _audit("login.fail", request, u, step="recovery code")
             raise HTTPException(401, "That recovery code isn't right, or it was used already.")
         accounts.code_right(db, uid)   # the authenticator's codes work again (#928)
@@ -846,11 +862,9 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
         out["recovery_codes_left"] = left = db.execute(
             "SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchone()[0]
         activity.log(db, "2fa.recovery", u, detail={"left": left}, ip=_client_ip(request))
-    first, once = _tickets.first(body.ticket), _tickets.once(body.ticket)
-    _tickets.used(body.ticket)
     sec.throttle.clear(keys[0])
-    _remember_device(request, response, db, uid)
-    _start_session(request, response, db, uid, first + " + " + ("code" if code else "recovery code"), once=once)
+    device = _remember_device(request, response, db, uid)
+    _start_session(request, response, db, uid, first + " + " + ("code" if code else "recovery code"), once=once, device_hash=device)
     return out
 
 
@@ -911,19 +925,20 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
         _audit("login.throttled", request, step="passkey")
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
     want = None
-    if body.ticket:
-        want = _tickets.get(body.ticket[:200])
+    ticket = body.ticket[:200] if body.ticket else None
+    if ticket:
+        want = _tickets.get(ticket)
         if not want:
             raise HTTPException(401, "That took too long. Enter your password again.")
     try:
-        uid, name, person = passkeys.authenticate(db, body.state[:200], body.credential, ticket=(body.ticket or "")[:200] or None)
+        uid, name, person = passkeys.authenticate(db, body.state[:200], body.credential, ticket=ticket)
     except passkeys.PasskeyError as e:
         if not e.counted:   # (#1187's review) a state that matches nothing: not counted, nor kept as a failed sign-in
             _audit("login.refused", request, warn=False, step="passkey", reason=str(e)[:200])
             raise
         sec.throttle.fail(*keys)
-        if body.ticket:
-            _tickets.failed(body.ticket[:200])
+        if ticket:
+            _tickets.failed(ticket)
         _audit("login.fail", request, step="passkey", reason=str(e)[:200])
         raise
     if want is not None and uid != want:   # the state was issued for this ticket's account, so this can't happen
@@ -933,15 +948,19 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
         sec.throttle.fail(*keys)
         _audit("login.fail", request, step="passkey", reason="account disabled", uid=uid)
         raise HTTPException(401, "That account can't sign in.")
-    first = _tickets.first(body.ticket[:200]) if body.ticket else None
-    # (#1187's review) fresh from now only where the passkey verified its person (a PIN or a fingerprint) or the first
-    # step was typed here: after a provider's sign-in, a tap alone keeps the provider's time, as its sign-in would
-    checked_at = True if person or not body.ticket else _tickets.checked_at(body.ticket[:200])
-    once = _tickets.once(body.ticket[:200]) if body.ticket else None   # (a passkey on its own types no one-time password)
-    if body.ticket:
-        _tickets.used(body.ticket[:200])
-    _remember_device(request, response, db, uid)
-    _start_session(request, response, db, uid, first + " + passkey" if first else "passkey", checked_at=checked_at, once=once)
+    if ticket:
+        taken = _tickets.consume(ticket)
+        if not taken or taken[0] != uid:
+            raise HTTPException(401, "That took too long. Enter your password again.")
+        _, first, checked_at, once = taken
+        # (#1187's review) fresh from now only where the passkey verified its person (a PIN or a fingerprint) or the first
+        # step was typed here: after a provider's sign-in, a tap alone keeps the provider's time, as its sign-in would
+        if person:
+            checked_at = True
+    else:
+        first, checked_at, once = None, True, None   # (a passkey on its own types no one-time password)
+    device = _remember_device(request, response, db, uid)
+    _start_session(request, response, db, uid, first + " + passkey" if first else "passkey", checked_at=checked_at, once=once, device_hash=device)
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
@@ -965,13 +984,15 @@ def _remember_device(request, response, db, uid):
     if not token or len(token) > 200 or not db.execute(
             "SELECT 1 FROM devices WHERE token_hash=? AND last_seen>?", (sec.token_hash(token), now - config.DEVICE_DAYS * 86400)).fetchone():
         token = sec.new_token()   # only reuse tokens this server issued
+    h = sec.token_hash(token)
     db.execute("DELETE FROM devices WHERE last_seen<=?", (now - config.DEVICE_DAYS * 86400,))
     db.execute("""INSERT INTO devices(token_hash, user_id, created, last_seen) VALUES(?, ?, ?, ?)
-                  ON CONFLICT(token_hash, user_id) DO UPDATE SET last_seen=excluded.last_seen""", (sec.token_hash(token), uid, now, now))
+                  ON CONFLICT(token_hash, user_id) DO UPDATE SET last_seen=excluded.last_seen""", (h, uid, now, now))
     # only ever sent to the sign-in endpoint; it lets nobody in, it only keeps this browser's tries apart.
     # Set again on every sign-in, so a browser in use keeps it as long as the server does.
     response.set_cookie(config.DEVICE_COOKIE, token, max_age=config.DEVICE_DAYS * 86400, path=config.url_base() + "/api/login",
                         httponly=True, samesite="strict", secure=_secure(request))
+    return h
 
 
 @app.post("/api/logout")

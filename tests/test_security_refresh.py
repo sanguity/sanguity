@@ -479,7 +479,7 @@ PLAIN = {
     "notify_optins": {"kind"}, "notify_sent": {"key", "kind", "state"},   # (#1130) ids, a kind and a state: never a message
     "oidc_identities": {"issuer", "subject"},   # (#1109) the provider's address and its id for the person: looked up by, as a credential id
     "profiles": {"name", "build_mtime", "watch_file", "uid"}, "recovery_codes": {"code_hash"}, "same_results": {"pair"},
-    "series": {"key_hash"}, "sessions": {"token_hash", "ip", "agent"}, "settings": {"key", "value"},
+    "series": {"key_hash"}, "sessions": {"token_hash", "ip", "agent", "device_hash"}, "settings": {"key", "value"},
     "share_links": {"created_name", "token_hash", "revoked_name"}, "signin_failures": {"ip", "step"},
     "smart_clients": {"name", "vendor", "issuer", "client_id", "auth", "scopes", "discovery"},
     "sync_removed": {"what"}, "sync_skipped": {"ref_hash"}, "upload_files": {"name", "file"}, "uploads": {"state"},

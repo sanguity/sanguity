@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 60**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 61**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -76,6 +76,7 @@ erDiagram
         int verified_at "last proof it was them"
         text ip
         text agent
+        text device_hash "SHA-256 of sg_device"
     }
     devices {
         text token_hash PK "browsers that signed in before"

@@ -327,7 +327,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 3.2.4 | Approved random generator | Met | `secrets`. |
 | 3.3.1 | Sign-out ends the session on the server | Met | `POST /api/logout` deletes the session row; a pending connected-source sign-in of that session goes with it (`connect_pending` cascades). |
 | 3.3.2 | Re-authentication after 12 hours, or 30 minutes idle | **Changed** (#76; partly Accepted) | 12 hours from sign-in on an account without a second factor, 30 days with one (`main._lifetime`). The idle limit is off by default; with it on (and at a sign-in's own end), a page left open hides what it shows once the limit passes and goes to the sign-in page unless the server, asked within 10 s, says the sign-in is still in use; with something written and not saved, it stays out of sight and asks to sign in again in another tab, to save it (#1202, `pwa.js` SgIdle; the offline copy's view at its end, `offline.js`). |
-| 3.3.3 | Option to end other sessions after a password change | Met | They end automatically (`change_password`). |
+| 3.3.3 | Option to end other sessions after a password change | Met | They end automatically (`change_password`), along with other known browsers and in-flight sign-in tickets (`accounts.sign_out_others`, #1566). |
 | 3.3.4 | Users can see and end their sessions | Met | `GET/DELETE /api/sessions`, `revoke-others`, and Settings → Sign-in and security. |
 | 3.4.1 | Secure attribute | Met | Set over HTTPS (`main._secure`). The Secure cookie setting (Settings → Install → Accounts and sign-in → Sign-in rules) can force it Always or Never. |
 | 3.4.2 | HttpOnly attribute | Met | Session and device cookies (test `test_cookie_flags`). |

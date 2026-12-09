@@ -1450,6 +1450,14 @@ SCHEMA = [
         PRIMARY KEY(user_id, profile_id));
     CREATE INDEX latest_seen_profile ON latest_seen(profile_id);
     """,
+    # version 61: the known-browser token hash of the browser a session signed in from (#1566), so signing out
+    # other devices (change_password, revoke_others, passkey_remove) can forget every other known browser of the
+    # account while keeping the one in hand, without widening sg_device beyond /api/login. NULL for sessions made
+    # before this version or without a device cookie (setup, turn_off_2fa): then all known browsers of the account
+    # are forgotten.
+    """
+    ALTER TABLE sessions ADD COLUMN device_hash TEXT;
+    """,
 ]
 
 

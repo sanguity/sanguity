@@ -17,6 +17,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   plain HTTP), so an HTTPS request rejects a plain `sg_session` cookie and an ended `__Host-` cookie no longer hides a
   live `sg_session` over plain HTTP; signing in over HTTPS also ends any replaced plain-HTTP session row (switching
   between HTTP and HTTPS or changing `COOKIE_SECURE` requires signing in again) (#1560).
+- Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
+  known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
+  and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
 
 ## [0.3.0] - 2026-12-07
 
