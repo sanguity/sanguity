@@ -30,6 +30,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   throttled per account (with a ticket), known browser, or address group (an IPv6 `/64`), and pending passkey
   challenges are capped per account or address group so a flood from one address group can't evict other people's
   prompts (#1569).
+- Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
+  known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
+  and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
 
 ## [0.3.0] - 2026-12-07
 
