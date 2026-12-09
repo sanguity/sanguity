@@ -142,7 +142,7 @@ def _log(db, s, pid, scope, detail, request):
 def merged(pid: int, s=Depends(user), db=Depends(get_db)):
     """Every setting's value for this person on this profile, nested as settings.json was (what the page reads)."""
     need(db, s, pid, "viewer")
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
 
 
 @router.get("/api/profiles/{pid}/settings/sections")
@@ -150,15 +150,16 @@ def sections(pid: int, s=Depends(user), db=Depends(get_db)):
     """The Settings screen: each section with its settings, their values, where each value comes from ("default" or
     a scope) and whether this person may change it."""
     role = need(db, s, pid, "viewer")
+    is_admin = accounts.is_admin(db, s)
     eff = settings.effective(db, pid, s["id"])
     out = []
     for sid, title, help in settings.SECTIONS:
         items = []
         for k, d in settings.SETTINGS.items():
-            if d.section != sid or not d.screen or not settings.shown_to(k, s["is_admin"]):   # not d.screen: a page's own
+            if d.section != sid or not d.screen or not settings.shown_to(k, is_admin):   # not d.screen: a page's own
                 continue   # (the guide's, #199); not shown_to: an admin's alone (#998)
             v, src = eff[k]
-            items.append({**d.public(), "value": v, "from": src, "can_change": settings.may_change(d.scope, role, s["is_admin"])})
+            items.append({**d.public(), "value": v, "from": src, "can_change": settings.may_change(d.scope, role, is_admin)})
         if items:
             out.append({"id": sid, "title": title, "help": help, "settings": items})
     return {"role": role, "sections": out}
@@ -190,7 +191,7 @@ def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), d
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _save_install(db, s, d, body, request, lambda: settings.effective(db, pid, s["id"])[key][0])
-        return settings.merged(db, pid, s["id"], s["is_admin"])
+        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
     try:
         with dbm.transaction(db):
             _unchanged(body, settings.effective(db, pid, s["id"])[key][0], d)
@@ -198,7 +199,7 @@ def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), d
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
 
 
 class Reset(BaseModel):
@@ -216,11 +217,11 @@ def reset_one(pid: int, key: str, request: Request, body: Reset | None = None, s
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _reset_install(db, s, [d], request, confirm=body and body.confirm)
-        return settings.merged(db, pid, s["id"], s["is_admin"])
+        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
     with dbm.transaction(db):
         if settings.clear(db, [key], d.scope, pid, s["id"]):
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label, "reset": True}, request)
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
 
 
 class Section(BaseModel):
@@ -236,9 +237,9 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
     titles = {sid: title for sid, title, _ in settings.SECTIONS}
     if body.section not in titles:
         raise HTTPException(404, "There's no such section.")
+    is_admin = accounts.is_admin(db, s)
     mine = [d for d in settings.SETTINGS.values() if d.section == body.section]
-    allowed = [d for d in mine if settings.may_change(d.scope, role, s["is_admin"])
-               and not (d.scope == "install" and accounts.admin_needs_second_factor(db, s))]
+    allowed = [d for d in mine if settings.may_change(d.scope, role, is_admin)]
     if not allowed:
         raise HTTPException(403, "You can't change the settings in this section.")
     reset = _reset_install(db, s, [d for d in allowed if d.scope == "install"], request, body.section, titles[body.section], body.confirm)
@@ -248,7 +249,7 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
             if gone:
                 _log(db, s, pid, scope, {"section": body.section, "label": titles[body.section], "settings": gone, "reset": True}, request)
             reset += gone
-    return {"reset": reset, "kept": [d.key for d in mine if d not in allowed], "settings": settings.merged(db, pid, s["id"], s["is_admin"])}
+    return {"reset": reset, "kept": [d.key for d in mine if d not in allowed], "settings": settings.merged(db, pid, s["id"], is_admin)}
 
 
 # ---------------------------------------------------------------- dashboard presets by condition (#186)
@@ -681,4 +682,4 @@ def rename(pid: int, key: str, body: Rename, request: Request, s=Depends(user), 
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))

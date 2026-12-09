@@ -1013,7 +1013,7 @@ def me(s=Depends(any_user), db=Depends(get_db)):
                      "must_change_pw": must_change(db, s), "two_factor": second,
                      "needs_two_factor": needs_2fa, "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)},
             "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
-            "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(s),   # (#1001: You → Sign-in and security, New profile)
+            "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
             "profiles": _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else [],
             "password_min": _password_min(db, s), "session_ends": (ends := _session_ends(db, s)),
             "session_left": ends - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
@@ -1027,14 +1027,13 @@ def me(s=Depends(any_user), db=Depends(get_db)):
             # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
             "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
             # backups late or failing (#200): the Admin menu item says so, for admins who may use it
-            "backups_late": bool(s["is_admin"]) and not (must_change(db, s) or needs_2fa)
-                            and not accounts.admin_needs_second_factor(db, s) and backup_jobs.late(db)}
+            "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa) and backup_jobs.late(db)}
 
 
 def _update_for(db, s):
     """(#1159) For an admin, while checking for new versions is on: {"version", "url"} of a newer release, else None;
     a check is started in the background when the last is a day old (updates.py)."""
-    if not s["is_admin"]:
+    if not accounts.is_admin(db, s):
         return None
     from . import updates
     updates.maybe_check(db)
@@ -1451,14 +1450,14 @@ def _profile_name(name):
     return name
 
 
-def may_create_profiles(s):
+def may_create_profiles(db, s):
     """(#1001) Whether account s may create a profile: everyone signed in may, unless Accounts and sign-in → Sign-in rules says admins only."""
-    return bool(s["is_admin"]) or settings.install_value("security.profiles") == "everyone"
+    return accounts.is_admin(db, s) or settings.install_value("security.profiles") == "everyone"
 
 
 @app.post("/api/profiles")
 def new_profile(body: ProfileIn, request: Request, s=Depends(user), db=Depends(get_db)):
-    if not may_create_profiles(s):
+    if not may_create_profiles(db, s):
         raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
     pid = prof.create_profile(db, _profile_name(body.name), owner_id=s["id"])
     activity.log(db, "create", s, pid, ip=_client_ip(request))

@@ -45,7 +45,7 @@ Only the host is kept: never the path, query, token, key or passcode.
 """
 import json, logging
 
-from . import activity, config, crypto, db as dbm, net, settings
+from . import accounts, activity, config, crypto, db as dbm, net, settings
 
 log = logging.getLogger("sanguity.outside")
 TRACE = 5   # (#1159) main.TRACE: each contact's host and purpose, at the log level Trace
@@ -139,9 +139,9 @@ def for_ocr(db, who=None, ip=None):
 
 # ---------------------------------------------------------------- the view
 
-def _profiles(db, s):
+def _profiles(db, s, admin):
     """{id: name} of the profiles whose entries s sees: every profile for admins, else those s owns or edits."""
-    if s["is_admin"]:
+    if admin:
         rows = db.execute("SELECT id, name FROM profiles")
     else:
         rows = db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
@@ -170,8 +170,8 @@ def view(db, s):
     Admins see the whole install; owners and editors their profiles' entries; nothing here is a health record. While
     connected sources are off (#1096), nothing of theirs: no sources, no directory, none contacted before."""
     from . import connections, smart
-    admin, on = bool(s["is_admin"]), settings.connected_sources()
-    profiles = _profiles(db, s)
+    admin, on = accounts.is_admin(db, s), settings.connected_sources()
+    profiles = _profiles(db, s, admin)
     contacts = [c for c in _contacts(db, profiles, admin) if on or not (c["purpose"].startswith(SOURCE) or c["purpose"] == DIRECTORY)]
     live = [c for c in db.execute("SELECT * FROM connections WHERE state != 'disconnected' ORDER BY id")
             if on and c["profile_id"] in profiles]
@@ -417,7 +417,8 @@ def switches():
 def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
     """(#1167) Recent contacts from the activity log, as s may see them (admins: the install's, members: their
     profiles'), filtered by kind, host (a part of it) and time (epoch seconds, inclusive), newest first."""
-    profiles = _profiles(db, s)
+    admin = accounts.is_admin(db, s)
+    profiles = _profiles(db, s, admin)
     where, args = ["action=?"], [ACTION]
     if since:
         where.append("at >= ?"), args.append(int(since))
@@ -428,7 +429,7 @@ def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
     out = []
     for r in db.execute(f"SELECT at, profile_id, actor, detail FROM activity WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT 5000", args):
         pid = r["profile_id"]
-        if not (pid in profiles or (s["is_admin"] and pid is None)):
+        if not (pid in profiles or (admin and pid is None)):
             continue
         d = json.loads(crypto.dec(r["detail"])) if r["detail"] else {}
         k = kind_of(d.get("purpose", ""))
