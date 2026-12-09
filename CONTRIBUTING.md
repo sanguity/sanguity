@@ -286,8 +286,8 @@ TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name i
    a screenshot of the demo data for a visible change. Tick **Allow edits by maintainers**, so a small fix can be
    made on your branch rather than asked for.
 3. Update the README or the docs in the same pull request when behaviour changes.
-4. CI must pass. For a first pull request, GitHub waits for a maintainer to approve its CI run before it starts;
-   it then runs in full (it needs no secrets). A maintainer reviews the code, and for a front-end change also tries it at phone width (375 px)
+4. CI must pass. For an outside contributor's pull request, GitHub waits for a maintainer to approve its CI run
+   before it starts; it then runs in full (it needs no secrets). A maintainer reviews the code, and for a front-end change also tries it at phone width (375 px)
    and in dark mode. The browser check opens every page at 375 px; for a control that only shows after a click,
    check it there with `phone_fits` in `tests/browser_check.py`. Expect questions and requests for changes; they're normal.
 5. Once approved, a maintainer squash-merges it.
