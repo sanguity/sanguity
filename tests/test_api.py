@@ -207,6 +207,10 @@ class Api(unittest.TestCase):
         # ---- admins need a second factor of their own, except on a one-person install (issue #75)
         self.assertFalse(me["user"]["admin_needs_two_factor"])
         self.assertEqual(ben.get("/api/users").status_code, 200)   # the only account: no second factor needed
+        self.assertTrue(ben.get("/api/outside").json()["admin"])   # (#1542) solo admin without 2FA still gets admin view
+        self.assertIn("security", ben.get("/api/profiles/1/settings").json())
+        self.assertTrue(ben.get("/api/profiles/1/labmaps").json()["can_change_every"])
+        self.assertTrue(me["may_create_profiles"])
         r = ben.post("/api/users", json={"username": "alex"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertTrue(r.json()["admin_needs_two_factor"])   # not alone any more
@@ -968,6 +972,184 @@ class Api(unittest.TestCase):
             db.execute("UPDATE users SET is_admin=0 WHERE username=?", (name,))
         db.execute("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE username IN ('ada', 'ivo', 'new-admin'))")
         db.close()
+
+    def test_admin_without_second_factor_gets_member_view(self):   # #1542: non-admin routes don't leak admin view or powers
+        import json, time
+        from unittest import mock
+        from server import accounts, crypto, labmap, outside, profiles as prof, settings, twofactor, updates
+        code = lambda secret: twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        db = dbm.connect()
+        ben = self.login("ben")
+        ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
+        no2fa_pw = "no2fa keeps a long passphrase"
+        no2fa_id, _ = accounts.create(db, "no2fa1542", is_admin=True, password=no2fa_pw)
+        own_pid = prof.create_profile(db, "Own Profile 1542", owner_id=no2fa_id)
+        other_pid = prof.create_profile(db, "Other Profile 1542", owner_id=ben_id)
+        c = self.login("no2fa1542", no2fa_pw)
+        now = dbm.now()
+        # Seed outside contacts for own profile, another profile, and install-level
+        outside.record(db, own_pid, "own-1542.example.org", outside.LINK, actor="no2fa1542")
+        outside.record(db, other_pid, "other-1542.example.org", outside.LINK, actor="ben")
+        outside.record(db, None, "install-1542.example.org", outside.UPDATES, actor="ben")
+        # Seed two global (every-profile) labmaps: one unrelated, one filing own_pid's saved series
+        other_lm_id = db.execute(
+            """INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, checked)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+            (labmap.lookup("manual", "Secret Other Test 1542", "mg/dL", ""), "manual",
+             crypto.enc(json.dumps({"name": "Secret Other Test 1542", "unit": "mg/dL", "loinc": ""})),
+             crypto.enc("Glucose"), ben_id, "ben", now, now)).lastrowid
+        own_lm_id = db.execute(
+            """INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, checked)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+            (labmap.lookup("manual", "Own Filed Test 1542", "mg/dL", ""), "manual",
+             crypto.enc(json.dumps({"name": "Own Filed Test 1542", "unit": "mg/dL", "loinc": ""})),
+             crypto.enc("Glucose"), ben_id, "ben", now, now)).lastrowid
+        own_imp_id = db.execute(
+            "INSERT INTO imports(profile_id, at, origin, format) VALUES(?, ?, ?, ?)",
+            (own_pid, now, "manual", "manual")).lastrowid
+        db.execute(
+            "INSERT INTO series(profile_id, import_id, body) VALUES(?, ?, ?)",
+            (own_pid, own_imp_id,
+             crypto.enc(json.dumps({"name": "Glucose", "reported": "Own Filed Test 1542", "unit": "mg/dL"}))))
+        prev_profiles = settings.stored(db, "install").get("security.profiles")
+        prev_updates = settings.stored(db, "install").get("updates.check")
+        prev_cs = settings.stored(db, "install").get("experimental.connectedSources")
+        prev_latest = dbm.meta_get(db, updates.META)
+        made_pids = []
+        try:
+            settings.put(db, "security.profiles", "admins", by=ben_id)
+            settings.put(db, "updates.check", True, by=ben_id)
+            settings.put(db, "experimental.connectedSources", True, by=ben_id)
+            dbm.meta_set(db, updates.META, json.dumps({"checked": now, "latest": "9.9.9", "url": updates.RELEASES_PAGE + "tag/v9.9.9"}))
+
+            # 1. /api/me still flags is_admin + admin_needs_two_factor for the UI, but denies admin-only powers/views
+            with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "0.2.0"}):
+                me = c.get("/api/me").json()
+                ben_me = ben.get("/api/me").json()
+            self.assertTrue(me["user"]["is_admin"])
+            self.assertTrue(me["user"]["admin_needs_two_factor"])
+            self.assertFalse(me["may_create_profiles"])
+            self.assertIsNone(me["update"])
+            self.assertTrue(ben_me["may_create_profiles"])
+            self.assertEqual(ben_me["update"]["version"], "9.9.9")
+
+            # Profile creation refused while security.profiles == "admins"
+            r = c.post("/api/profiles", json={"name": "Refused 1542"}, headers=H)
+            self.assertEqual(r.status_code, 403, r.text)
+            r = ben.post("/api/profiles", json={"name": "Allowed 1542"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            made_pids.append(r.json()["id"])
+
+            # 2. Outside connections (/api/outside and /api/outside/log): member's view only
+            v = c.get("/api/outside").json()
+            self.assertFalse(v["admin"])
+            self.assertNotIn("switches", v)
+            self.assertNotIn("updates", v)
+            self.assertNotIn("directory", v)
+            hl_hosts = {x["host"] for x in v["health_links"]}
+            self.assertIn("own-1542.example.org", hl_hosts)
+            self.assertNotIn("other-1542.example.org", hl_hosts)
+            self.assertTrue(all(x["profile_name"] != "Other Profile 1542" for x in v["health_links"]))
+            log = c.get("/api/outside/log").json()["contacts"]
+            log_hosts = {x["host"] for x in log}
+            self.assertIn("own-1542.example.org", log_hosts)
+            self.assertNotIn("other-1542.example.org", log_hosts)
+            self.assertNotIn("install-1542.example.org", log_hosts)
+            self.assertTrue(all(x["profile"] not in (None, other_pid) for x in log))
+            # Admin with 2FA sees the whole install
+            bv = ben.get("/api/outside").json()
+            self.assertTrue(bv["admin"])
+            self.assertIn("switches", bv)
+            self.assertIn("other-1542.example.org", {x["host"] for x in bv["health_links"]})
+            blog_hosts = {x["host"] for x in ben.get("/api/outside/log").json()["contacts"]}
+            self.assertTrue({"other-1542.example.org", "install-1542.example.org"} <= blog_hosts)
+
+            # 3. Settings via own profile: no install-only values leaked on view, change, rename, reset
+            merged = c.get(f"/api/profiles/{own_pid}/settings").json()
+            self.assertNotIn("security", merged)
+            self.assertNotIn("activity", merged)
+            secs = c.get(f"/api/profiles/{own_pid}/settings/sections").json()["sections"]
+            shown_keys = {s["key"]: s for sec in secs for s in sec["settings"]}
+            self.assertNotIn("security.profiles", shown_keys)
+            self.assertNotIn("activity.keepDays", shown_keys)
+            for k, item in shown_keys.items():
+                if settings.SETTINGS[k].scope == "install":
+                    self.assertFalse(item["can_change"], k)
+            r = c.put(f"/api/profiles/{own_pid}/settings/overview.keyLabs", json={"value": ["Glucose"]}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json())
+            r = c.put(f"/api/profiles/{own_pid}/settings/labNicknames/name", json={"name": "Glucose", "to": "Sugar"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json())
+            r = c.delete(f"/api/profiles/{own_pid}/settings/overview.keyLabs", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json())
+            r = c.post(f"/api/profiles/{own_pid}/settings/reset", json={"section": "overview"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json()["settings"])
+            # Direct install setting mutation via profile route still returns admin_two_factor_required
+            r = c.put(f"/api/profiles/{own_pid}/settings/security.profiles", json={"value": "everyone"}, headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, "admin_two_factor_required"))
+            r = c.delete(f"/api/profiles/{own_pid}/settings/security.profiles", headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, "admin_two_factor_required"))
+            r = c.post(f"/api/profiles/{own_pid}/settings/reset", json={"section": "security"}, headers=H)
+            self.assertEqual(r.status_code, 403)
+            # Admin with 2FA sees install settings
+            self.assertIn("security", ben.get("/api/profiles/1/settings").json())
+            ben_keys = {s["key"]: s for sec in ben.get("/api/profiles/1/settings/sections").json()["sections"] for s in sec["settings"]}
+            self.assertTrue(ben_keys["security.profiles"]["can_change"])
+
+            # 4. Labmaps via own profile: only matches filing own_pid, and without created_by / changed_by
+            lm = c.get(f"/api/profiles/{own_pid}/labmaps").json()
+            self.assertFalse(lm["can_change_every"])
+            every_by_id = {m["id"]: m for m in lm["every"]}
+            self.assertNotIn(other_lm_id, every_by_id)
+            self.assertIn(own_lm_id, every_by_id)
+            self.assertNotIn("created_by", every_by_id[own_lm_id])
+            self.assertNotIn("changed_by", every_by_id[own_lm_id])
+            # Admin with 2FA sees all every-profile labmaps and who made them
+            blm = ben.get("/api/profiles/1/labmaps").json()
+            self.assertTrue(blm["can_change_every"])
+            b_every = {m["id"]: m for m in blm["every"]}
+            self.assertIn(other_lm_id, b_every)
+            self.assertEqual(b_every[other_lm_id]["created_by"], "ben")
+
+            # 5. Connections list admin flag
+            self.assertFalse(c.get(f"/api/profiles/{own_pid}/connections").json()["admin"])
+            self.assertTrue(ben.get("/api/profiles/1/connections").json()["admin"])
+
+            # 6. Once no2fa adds a second factor on the multi-account server, they get the admin view
+            secret = c.post("/api/me/2fa/start", json={"password": no2fa_pw}, headers=H).json()["secret"]
+            self.assertEqual(c.post("/api/me/2fa/confirm", json={"code": code(secret), "password": no2fa_pw}, headers=H).status_code, 200)
+            self.assertTrue(c.get("/api/outside").json()["admin"])
+            self.assertIn("other-1542.example.org", {x["host"] for x in c.get("/api/outside/log").json()["contacts"]})
+            self.assertIn("security", c.get(f"/api/profiles/{own_pid}/settings").json())
+            lm2 = c.get(f"/api/profiles/{own_pid}/labmaps").json()
+            self.assertTrue(lm2["can_change_every"])
+            self.assertIn(other_lm_id, {m["id"] for m in lm2["every"]})
+            self.assertEqual({m["id"]: m for m in lm2["every"]}[other_lm_id]["created_by"], "ben")
+            self.assertTrue(c.get("/api/me").json()["may_create_profiles"])
+            self.assertTrue(c.get(f"/api/profiles/{own_pid}/connections").json()["admin"])
+            r = c.post("/api/profiles", json={"name": "Allowed After 2FA 1542"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            made_pids.append(r.json()["id"])
+        finally:
+            for key, prev in (("security.profiles", prev_profiles), ("updates.check", prev_updates),
+                              ("experimental.connectedSources", prev_cs)):
+                if prev is None:
+                    settings.clear(db, [key], "install")
+                else:
+                    settings.put(db, key, prev, by=ben_id)
+            dbm.meta_set(db, updates.META, prev_latest)
+            db.execute("DELETE FROM labmaps WHERE id IN (?, ?)", (other_lm_id, own_lm_id))
+            db.execute("DELETE FROM outside_contacts WHERE profile_id IN (?, ?) OR (profile_id IS NULL AND purpose=?)",
+                       (own_pid, other_pid, outside.UPDATES))
+            db.execute("DELETE FROM activity WHERE action=? AND (profile_id IN (?, ?) OR profile_id IS NULL)",
+                       (outside.ACTION, own_pid, other_pid))
+            for pid in (*made_pids, own_pid, other_pid):
+                prof.delete_profile(db, pid)
+            db.execute("DELETE FROM users WHERE id=?", (no2fa_id,))
+            db.close()
 
     def test_admin_ways_into_records_need_the_fresh_check(self):   # #590: each gives an admin, or whoever they name, a profile
         from server import accounts, config, profiles as prof
