@@ -36923,12 +36923,16 @@ def main():
                 if not after_disable[0]:
                     page.locator("#reauth").get_by_role("button", name="Cancel").click()
                     page.wait_for_function("document.getElementById('reauth').hidden", timeout=10000)
-                # (B) Enable (no dialog, no fresh check) also cancels and closes a pending reset check
+                # (B) Enable (no dialog, its own fresh check, #1564) replaces a pending reset check with one for the enable
                 db.execute("UPDATE sessions SET verified_at=0")
                 alex_do("Reset password…")
                 answer_ask(page)
                 page.wait_for_selector("#reauth input", state="visible", timeout=10000)
                 pat_do("Enable")
+                page.wait_for_function("document.querySelector('#reauth p')?.textContent.includes('enable pat1583')", timeout=10000)
+                asked_enable = page.inner_text("#reauth")
+                page.fill("#reauth input", PW)
+                page.locator("#reauth").get_by_role("button", name="Confirm").click()
                 page.wait_for_function("document.querySelector('#userList .row-msg')?.textContent.includes('Enabled pat1583')", timeout=10000)
                 settle(150)
                 after_enable = [js("document.getElementById('reauth').hidden"), js("document.querySelector('#userList .row-msg')?.textContent || ''")]
@@ -36978,10 +36982,11 @@ def main():
             check("…starting another action (Disable, Enable, switching Settings groups, or another reset) cancels and closes the pending check "
                   "and never completes the earlier password reset (#1583)",
                   closed_on_ask and after_disable == [True, "Disabled pat1583: they're signed out everywhere.", False]
+                  and "Confirm it's you to enable pat1583." in asked_enable and "alex" not in asked_enable
                   and after_enable == [True, "Enabled pat1583: they can sign in again."] and after_nav
                   and "Confirm it's you to reset pat1583's password." in asked_pat and "alex" not in asked_pat
                   and temp_who1583 == "One-time password for pat1583" and pw_after1583 == pw_was1583,
-                  [closed_on_ask, after_disable, after_enable, after_nav, asked_pat[:120], temp_who1583, pw_after1583 == pw_was1583])
+                  [closed_on_ask, after_disable, asked_enable[:120], after_enable, after_nav, asked_pat[:120], temp_who1583, pw_after1583 == pw_was1583])
             # Make admin and Remove admin ask first, naming the account (#249); Cancel leaves the flag as it was
             alex_do("Make admin…")
             page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
