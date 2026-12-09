@@ -320,7 +320,7 @@ async def guard(request: Request, call_next):
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
     began = time.monotonic()
     if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
-        token = next((t for n in config.session_cookies() if (t := request.cookies.get(n))), None)
+        token = request.cookies.get(config.session_cookie(_secure(request))[0])
         resp = await once.handle(request, call_next, token)
     else:
         resp = await call_next(request)
@@ -411,7 +411,7 @@ BACKGROUND = "x-sanguity-background"   # (#1063) a request the page makes on its
 
 
 def _session(request, db):
-    token = next((t for n in config.session_cookies() if (t := request.cookies.get(n))), None)
+    token = request.cookies.get(config.session_cookie(_secure(request))[0])
     if not token or len(token) > 200:
         return None
     s = db.execute("""SELECT s.id AS sid, s.created AS s_created, s.last_seen, s.expires, s.verified_at, s.idp_mfa, s.stepped_at, u.* FROM sessions s
@@ -537,7 +537,9 @@ def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_
     name, path = config.session_cookie(secure)   # (#1159) at the URL base, under one
     response.set_cookie(name, token, max_age=life, path=path, httponly=True, samesite="strict", secure=secure)
     plain, plain_path = config.session_cookie(False)
-    if secure and request.cookies.get(plain):   # one from before the prefix, or from plain HTTP
+    if secure and (old := request.cookies.get(plain)):   # one from before the prefix, or from plain HTTP
+        if len(old) <= 200:
+            db.execute("DELETE FROM sessions WHERE token_hash=?", (sec.token_hash(old),))
         response.delete_cookie(plain, path=plain_path, httponly=True, samesite="strict")
     if how:
         u = db.execute("SELECT id, username FROM users WHERE id=?", (uid,)).fetchone()
@@ -975,7 +977,7 @@ def _remember_device(request, response, db, uid):
 @app.post("/api/logout")
 def logout(request: Request, response: Response, db=Depends(get_db)):
     for name in config.session_cookies():
-        if (token := request.cookies.get(name)):
+        if (token := request.cookies.get(name)) and len(token) <= 200:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (sec.token_hash(token),))
     name, path = config.session_cookie(False)
     response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=_secure(request))
