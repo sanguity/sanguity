@@ -1,4 +1,5 @@
 """Creating accounts, shared by the API (setup wizard, admin page) and the command line (server.manage)."""
+from contextlib import nullcontext
 import os, secrets, sqlite3
 
 from . import calendar, config, db as dbm, security as sec, twofactor
@@ -50,11 +51,12 @@ def temp_expiry():
     return dbm.now() + config.setting("TEMP_PASSWORD_DAYS") * 86400
 
 
-def set_temp_password(db, uid):
+def set_temp_password(db, uid, pw=None, pw_hash=None):
     """Give an account a new one-time password (an admin's reset): it must be replaced at the next sign-in, stops
     working after TEMP_PASSWORD_DAYS, and every session and known browser of the account ends. Returns it."""
-    pw = temp_password()
-    db.execute("UPDATE users SET pw_hash=?, must_change_pw=1, temp_pw_expires=?, totp_pending=NULL WHERE id=?", (sec.hash_password(pw), temp_expiry(), uid))   # (#1435)
+    pw = temp_password() if pw is None else pw
+    db.execute("UPDATE users SET pw_hash=?, must_change_pw=1, temp_pw_expires=?, totp_pending=NULL WHERE id=?",
+               (sec.hash_password(pw) if pw_hash is None else pw_hash, temp_expiry(), uid))   # (#1435)
     sign_out_everywhere(db, uid)
     return pw
 
@@ -218,9 +220,9 @@ def remove(db, uid, hand_to=None):
     """Delete an account for good: its sessions, known browsers, recovery codes, passkeys and memberships go with it (the
     schema cascades); its activity entries stay, under its old name. hand_to (another account's id) first becomes
     owner of the profiles this one was the only active owner of. Returns {"username", "handed_over": [names]}."""
-    u = db.execute("SELECT username FROM users WHERE id=?", (uid,)).fetchone()
     handed = []
-    with dbm.transaction(db):
+    with (nullcontext() if db.in_transaction else dbm.transaction(db)):
+        u = db.execute("SELECT username FROM users WHERE id=?", (uid,)).fetchone()
         end_lost_access(db)   # before hand_to is given profiles: their links and feeds left from an earlier loss stay ended
         if hand_to is not None:
             for pid, name in sole_owned(db, uid):
