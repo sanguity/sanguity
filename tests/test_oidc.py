@@ -912,6 +912,23 @@ class OIDC(unittest.TestCase):
         self.assertEqual((d["label"], d["secret"], d["managed"]), ("Authentik (fictional)", "install", {}))
         self.assertEqual(ada.put("/api/settings/install/oidc", json={"acr": ""}, headers=H).status_code, 200)
 
+    def test_lone_surrogate_in_return_error_or_code_is_refused(self):   # #1569
+        """A lone UTF-16 surrogate in error or code on /api/login/oidc/return with a live state + browser cookie
+        is refused with 401 (never echoed into JSONResponse.render as a 500)."""
+        self.set_up()
+
+        def post_raw(c, payload):
+            return c.post("/api/login/oidc/return", content=json.dumps(payload).encode("ascii"),
+                          headers={**H, "Content-Type": "application/json"})
+
+        for payload in ({"error": "\ud800"}, {"error": "err_\ud800"}, {"code": "\ud800"}):
+            c, url = self.start()
+            r = post_raw(c, {"state": q(url)["state"], **payload})
+            self.assertEqual(r.status_code, 401, f"{payload!r}: {r.text}")
+            self.assertIn("detail", r.json())
+        r = post_raw(client(), {"state": "\ud800", "code": "\ud800"})
+        self.assertEqual(r.status_code, 401, r.text)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
