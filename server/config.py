@@ -53,7 +53,7 @@ def cookie_suffix(base=None):
 
 
 def session_cookies():
-    """The session cookie's names, read in this order: over HTTPS, then plain HTTP's."""
+    """Both session cookie names (over HTTPS and plain HTTP), for clearing both on sign-out."""
     s = cookie_suffix()
     return COOKIE_HOST + s, COOKIE + s
 

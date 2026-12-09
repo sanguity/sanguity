@@ -13,6 +13,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
+- Requests now read only the session cookie for how they arrived (`__Host-sg_session` over HTTPS, `sg_session` over
+  plain HTTP), so an HTTPS request rejects a plain `sg_session` cookie and an ended `__Host-` cookie no longer hides a
+  live `sg_session` over plain HTTP; signing in over HTTPS also ends any replaced plain-HTTP session row (switching
+  between HTTP and HTTPS or changing `COOKIE_SECURE` requires signing in again) (#1560).
 
 ## [0.3.0] - 2026-12-07
 

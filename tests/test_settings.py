@@ -435,16 +435,21 @@ class Settings(unittest.TestCase):
                         said = []
                         settings_import.take(db, say=said.append)
                         self.assertTrue(any("ACTIVITY_DAYS in the environment couldn't be taken in as it's set" in s for s in said), said)
-                # the Secure cookie, Always to Automatic over plain HTTP (TestClient's): asked first, a reset too
+                # the Secure cookie, Always to Automatic over plain HTTP (TestClient's): asked first, a reset too.
+                # Under Always, requests read only __Host-sg_session (#1560), as a reverse proxy terminating HTTPS sends.
                 settings.put(db, "security.cookieSecure", "always")
                 settings.forget_saved()
-                ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
-                r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto"}, headers=H)
-                self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
-                r = ada.post("/api/settings/install/reset", json={"section": "security"}, headers=H)
-                self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
-                r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto", "confirm": "Automatic"}, headers=H)
-                self.assertEqual(r.status_code, 200, r.text)
+                ada.cookies.set("__Host-sg_session", ada.cookies["sg_session"])
+                try:
+                    ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
+                    r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto"}, headers=H)
+                    self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
+                    r = ada.post("/api/settings/install/reset", json={"section": "security"}, headers=H)
+                    self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
+                    r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto", "confirm": "Automatic"}, headers=H)
+                    self.assertEqual(r.status_code, 200, r.text)
+                finally:
+                    ada.cookies.delete("__Host-sg_session")
             finally:
                 settings.clear(db, keys, "install")
                 for k, v in had.items():
