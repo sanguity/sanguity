@@ -34,8 +34,8 @@ async function loadGenDemo() {
      btn("demoRemove", "Remove demo", async () => {
        if (!await ask({title: "Remove the demo profile?", danger: true, action: "Remove demo",
          message: `This deletes “${p.name}”: its made-up records, and anything added to it since. No other profile is touched.`})) return;
-       try { await fresh(() => call("settings/install/demo", "DELETE"), $("#genDemoReauth")); }   // (it asks to confirm it's you, #1208)
-       catch (e) { sayIn(msg, e.message, true); return; }
+       try { await fresh(() => call("settings/install/demo", "DELETE"), $("#genDemoReauth"), "remove the demo profile"); }   // (it asks to confirm it's you, #1208)
+       catch (e) { if (!e.superseded) sayIn(msg, e.message, true); return; }
        forgetProfiles(id => id === p.id);   // what this browser kept of it (pwa.js)
        await demoMenu();
        await loadGenDemo();

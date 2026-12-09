@@ -79,18 +79,18 @@ async function notifySave(msg, had) {
   const value = $("#notifyUrl")?.value.trim(), token = $("#notifyToken")?.value.trim(), saved = [];
   try {
     if (notifyUrlDirty()) {
-      if (!await confirmed(typed => fresh(() => call(`settings/install/${NOTIFY.st.key}`, "PUT", {value, was: NOTIFY.st.value, confirm: typed}), notifyReauth()))) {
+      if (!await confirmed(typed => fresh(() => call(`settings/install/${NOTIFY.st.key}`, "PUT", {value, was: NOTIFY.st.value, confirm: typed}), notifyReauth(), "save the notification server"))) {
         sayIn(msg, "The notification server isn't saved.");
         return;
       }
       saved.push("the notification server");
     }
     if (token && !notifyEnv()) {
-      await fresh(() => call("settings/install/notify/token", "PUT", {token}), notifyReauth());
+      await fresh(() => call("settings/install/notify/token", "PUT", {token}), notifyReauth(), "save the notification access token");
       saved.push("its access token");
     }
   } catch (e) {
-    sayIn(msg, `${saved.length ? "Saved " + saved.join(" and ") + ", but not the rest" : "Notifications aren't saved"}: ${e.message}`, true);
+    if (!e.superseded) sayIn(msg, `${saved.length ? "Saved " + saved.join(" and ") + ", but not the rest" : "Notifications aren't saved"}: ${e.message}`, true);
     if (saved.length) await loadNotifyServer();
     return;
   }

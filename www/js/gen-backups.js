@@ -57,7 +57,7 @@ function drawGenBackups() {
 
 /* the days to the server: where that deletes entries, it says how many, and it's done once that count is typed
    (admin.js confirmed). Gives back the install's settings, or null when the answer was no */
-const gbPut = value => confirmed(typed => fresh(() => call(`settings/install/${GB_KEY}`, "PUT", {value, confirm: typed}), $("#genBkReauth")));
+const gbPut = value => confirmed(typed => fresh(() => call(`settings/install/${GB_KEY}`, "PUT", {value, confirm: typed}), $("#genBkReauth"), `save “${GB.st.label}”`));
 /* the bar's Save and Discard: the days kept */
 async function genBkSave(msg, had) {
   const value = +gbTyped, what = `“${GB.st.label}” isn't saved: `;
@@ -65,7 +65,7 @@ async function genBkSave(msg, had) {
   const from = GB.st.value;
   let inst;
   try { inst = await gbPut(value); }
-  catch (e) { sayIn(msg, what + (e.why || e.message), true); return; }
+  catch (e) { if (!e.superseded) sayIn(msg, what + (e.why || e.message), true); return; }
   if (!inst) return;   // (the answer was no: it stays in the bar)
   const said = `Saved: activity is kept for ${plural(value, "day")}.`;
   gbDrawn(inst, said);

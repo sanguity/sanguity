@@ -100,8 +100,8 @@ async function signinSave(msg, had) {
   const typed = signinTyped();
   if (!typed.length) return;
   const body = Object.fromEntries(typed.map(([k]) => [k, signinIn(k).value.trim()]));
-  try { await fresh(() => call("settings/install/oidc", "PUT", body), signinReauth()); }
-  catch (e) { sayIn(msg, `The sign-in provider isn't saved: ${e.message}`, true); return; }
+  try { await fresh(() => call("settings/install/oidc", "PUT", body), signinReauth(), "save the sign-in provider"); }
+  catch (e) { if (!e.superseded) sayIn(msg, `The sign-in provider isn't saved: ${e.message}`, true); return; }
   await loadSignin("Saved the sign-in provider.");
   if (had) $("#signin-provider-hd").focus();
   toast("Saved the sign-in provider.");
@@ -119,8 +119,9 @@ async function signinOnly(box) {
   if (on && !await ask({title: `Sign in with ${SIGNIN.d.label} only?`, danger: true, action: "Turn it on", message: [
       "Passwords, and passkeys on their own, stop signing in for every account. Someone whose identity there isn't linked can't sign in until it is.",
       "If the provider stops working, python -m server.manage oidc-only off, on the server, turns this back."]})) { box.checked = false; return; }
-  try { await fresh(() => call("settings/install/oidc", "PUT", {only: on}), signinReauth()); }
-  catch (e) { box.checked = !on; sayIn(m, e.message, true); return; }
+  try { await fresh(() => call("settings/install/oidc", "PUT", {only: on}), signinReauth(),
+    on ? `turn on Sign in with ${SIGNIN.d.label} only` : `turn off Sign in with ${SIGNIN.d.label} only`); }
+  catch (e) { box.checked = !on; if (!e.superseded) sayIn(m, e.message, true); return; }
   await loadSignin();
   $("#signinOnly").focus();
   sayIn($("#signinOnlyMsg"), on ? `Only ${SIGNIN.d.label} signs in now.` : "Passwords and passkeys sign in again.");

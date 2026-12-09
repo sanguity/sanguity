@@ -69,8 +69,8 @@ async function phoneSave(msg, had) {
     sayIn(msg, "The upload address isn't saved.");
     return;
   }
-  try { await fresh(() => call(`settings/install/${k}`, "PUT", {value: e.value, was}), phoneReauth()); }
-  catch (err) { sayIn(msg, `The upload address isn't saved: ${err.message}`, true); return; }
+  try { await fresh(() => call(`settings/install/${k}`, "PUT", {value: e.value, was}), phoneReauth(), "save the upload address"); }
+  catch (err) { if (!err.superseded) sayIn(msg, `The upload address isn't saved: ${err.message}`, true); return; }
   await loadPhone("Saved the upload address.");
   if (had) $("#gen-phone-hd").focus();   // (not while another part waits on its confirmation, #1049)
   toast("Saved the upload address.");
