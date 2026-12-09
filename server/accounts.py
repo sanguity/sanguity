@@ -65,25 +65,50 @@ def temp_password_expired(u):
     return bool(u["temp_pw_expires"]) and u["temp_pw_expires"] <= dbm.now()
 
 
+_on_sign_out = None   # main.py sets it: uid -> drop in-flight sign-in tickets for uid (#1566)
+
+
+def drop_tickets(db, uid):
+    """Drop in-flight second-step sign-in tickets for uid once db commits (#1566)."""
+    if _on_sign_out:
+        dbm.after_commit(db, lambda uid=uid: _on_sign_out(uid))
+
+
+def forget_other_devices(db, s, keep_device=None):
+    """Forget every known browser of s's account except this browser's (keep_device, or s's device_hash), keeping
+    other accounts' rows on a shared browser untouched (#1566). Without a known device for this session, forget all
+    known browsers of s's account."""
+    keep = keep_device if keep_device is not None else (s["device_hash"] if "device_hash" in s.keys() else None)
+    if keep:
+        db.execute("DELETE FROM devices WHERE user_id=? AND token_hash<>?", (s["id"], keep))
+    else:
+        db.execute("DELETE FROM devices WHERE user_id=?", (s["id"],))
+
+
 def sign_out_everywhere(db, uid, feeds=True):
-    """End every session and forget every known browser of an account (disabled, given a new password, signed in with
-    a recovery code, or its second factors reset). feeds: its calendar feeds go too (#590), whose addresses a lost
-    phone's calendar app holds; not when the person turns off their own authenticator app."""
+    """End every session, forget every known browser and drop in-flight sign-in tickets of an account (disabled,
+    given a new password, signed in with a recovery code, or its second factors reset). feeds: its calendar feeds
+    go too (#590), whose addresses a lost phone's calendar app holds; not when the person turns off their own
+    authenticator app."""
     from . import notify
     db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
     db.execute("DELETE FROM devices WHERE user_id=?", (uid,))
     notify.renew(db, uid)   # (#1130) their notification topic too, whose address a lost phone's ntfy app holds
+    drop_tickets(db, uid)
     if feeds:
         calendar.drop_for(db, uid)
 
 
-def sign_out_others(db, s):
-    """What a lost device leaves (#590, #597, #1194), ended from the device in hand (s, its session): every other
-    sign-in, the account's calendar feeds, whose addresses that device's calendar app holds, and its notification
-    topic, whose address its ntfy app holds. Used by a password change, a passkey's removal and Sign out all other
-    devices. -> (sessions ended, feeds ended, whether the topic is new: the person subscribes to it again)"""
+def sign_out_others(db, s, keep_device=None):
+    """What a lost device leaves (#590, #597, #1194, #1566), ended from the device in hand (s, its session): every
+    other sign-in, every other known browser of the account, any in-flight sign-in tickets, the account's calendar
+    feeds, whose addresses that device's calendar app holds, and its notification topic, whose address its ntfy app
+    holds. Used by a password change, a passkey's removal and Sign out all other devices. -> (sessions ended, feeds
+    ended, whether the topic is new: the person subscribes to it again)"""
     from . import notify
     n = db.execute("DELETE FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).rowcount
+    forget_other_devices(db, s, keep_device)
+    drop_tickets(db, s["id"])
     return n, calendar.drop_for(db, s["id"]), notify.renew(db, s["id"])
 
 
@@ -230,6 +255,7 @@ def remove(db, uid, hand_to=None):
                               ON CONFLICT(user_id, profile_id) DO UPDATE SET role='owner'""", (hand_to, pid))
                 handed.append(name)
         db.execute("DELETE FROM users WHERE id=?", (uid,))
+        drop_tickets(db, uid)
         end_lost_access(db)   # its links, now made by no one (the schema cascades its feeds)
     return {"username": u["username"], "handed_over": handed}
 

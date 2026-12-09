@@ -121,11 +121,11 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
     oidc.used(db, issuer, sub, oidc.shown_name(claims))
     if not mfa and (step := second_step(db, u, "oidc", oidc.signed_in_at(claims))):   # the provider didn't say two factors: the account's own, now
         return {**step, "username": u["username"]}
-    _remember_device(request, response, db, u["id"])
+    device = _remember_device(request, response, db, u["id"])
     # (#1187) fresh only as long as the provider says it signed its person in: a browser it sent straight back on an
     # old session there (Log out, then Sign in with…) passes no fresh check with nothing typed
     _start_session(request, response, db, u["id"], "oidc" + (" (the provider's two factors)" if mfa else ""), idp_mfa=mfa,
-                   checked_at=oidc.signed_in_at(claims))
+                   checked_at=oidc.signed_in_at(claims), device_hash=device)
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
@@ -225,6 +225,8 @@ def unlink(iid: int, request: Request, s=Depends(settled), db=Depends(get_db)):
     with dbm.transaction(db):
         name = _unlink(db, s["id"], iid)
         n = db.execute("DELETE FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).rowcount
+        accounts.forget_other_devices(db, s)
+        accounts.drop_tickets(db, s["id"])
         activity.log(db, "oidc.unlink", s, detail={"name": name}, ip=_client_ip(request))
     return {"ok": True, "signed_out_elsewhere": n}
 
