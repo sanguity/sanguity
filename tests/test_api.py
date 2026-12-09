@@ -180,6 +180,9 @@ class Api(unittest.TestCase):
         for typed in (CODE.replace("-", ""), CODE.replace("-", " ").lower(), " " + CODE + " "):
             r = anon.post("/api/setup", json={**weak, "code": typed}, headers=H)
             self.assertEqual(r.status_code, 400, typed)   # past the code, to the (weak) password
+        r = anon.post("/api/setup", content=json.dumps({**bad, "code": CODE, "profile_name": "bad\ud800name"}).encode("ascii"),
+                      headers={**H, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 400, r.text)   # #1569: lone surrogate in profile_name never 500s
         ben = client()
         r = ben.post("/api/setup", json={**bad, "code": CODE.lower()}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
@@ -2180,6 +2183,183 @@ class Api(unittest.TestCase):
         o = kim.post("/api/login/passkey/options", json={}, headers=O).json()
         self.assertEqual(kim.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"])},
                                   headers=O).status_code, 429)
+        sec.throttle.clear(*list(sec.throttle._fails))
+
+    def test_lone_surrogate_auth_is_refused_and_counted(self):   # #1569
+        """A lone UTF-16 surrogate (\\ud800) in any auth input never causes a 500: login refuses it with 401 and
+        counts it against the throttle, and code, passkey, reauth, password change and OIDC return refuse with 4xx."""
+        from server import accounts, twofactor
+        pw = "surrogate account long passphrase"
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username='sur1569'")
+        uid, _ = accounts.create(db, "sur1569", password=pw)
+        secret = twofactor.new_secret()
+        from server import crypto
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(secret), uid))
+        accounts.new_recovery_codes(db, uid)
+        db.close()
+
+        def post_raw(c, path, payload, headers=H):
+            return c.post(path, content=json.dumps(payload).encode("ascii"),
+                          headers={**headers, "Content-Type": "application/json"})
+
+        # lone surrogate username: 401 and counted (6th try waits with 429)
+        sec.throttle.clear(*list(sec.throttle._fails))
+        for _ in range(5):
+            r = post_raw(client(), "/api/login", {"username": "\ud800", "password": "not a real password"})
+            self.assertEqual(r.status_code, 401, r.text)
+        r = post_raw(client(), "/api/login", {"username": "\ud800", "password": "not a real password"})
+        self.assertEqual(r.status_code, 429, r.text)
+        self.assertIn("retry-after", {k.lower() for k in r.headers})
+
+        # lone surrogate password for an existing account: 401 and counted (6th try waits even with right password)
+        sec.throttle.clear(*list(sec.throttle._fails))
+        for _ in range(5):
+            r = post_raw(client(), "/api/login", {"username": "sur1569", "password": "\ud800"})
+            self.assertEqual(r.status_code, 401, r.text)
+        r = client().post("/api/login", json={"username": "sur1569", "password": pw}, headers=H)
+        self.assertEqual(r.status_code, 429, r.text)
+
+        # lone surrogate password for a missing account: 401 and counted
+        sec.throttle.clear(*list(sec.throttle._fails))
+        for _ in range(5):
+            r = post_raw(client(), "/api/login", {"username": "nobody1569", "password": "\ud800"})
+            self.assertEqual(r.status_code, 401, r.text)
+        r = post_raw(client(), "/api/login", {"username": "nobody1569", "password": "\ud800"})
+        self.assertEqual(r.status_code, 429, r.text)
+
+        # /api/login/code, /api/login/passkey/options, /api/login/passkey, /api/login/oidc/return with surrogates
+        sec.throttle.clear(*list(sec.throttle._fails))
+        self.assertEqual(post_raw(client(), "/api/login/code", {"ticket": "\ud800", "code": "123456"}).status_code, 401)
+        t = client().post("/api/login", json={"username": "sur1569", "password": pw}, headers=H).json()["ticket"]
+        self.assertEqual(post_raw(client(), "/api/login/code", {"ticket": t, "code": "\ud800"}).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/passkey/options", {"ticket": "\ud800"}, headers=O).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/passkey", {"state": "\ud800", "credential": {}}, headers=O).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/passkey", {"state": "x", "ticket": "\ud800", "credential": {}}, headers=O).status_code, 401)
+        o = client().post("/api/login/passkey/options", json={}, headers=O).json()
+        self.assertEqual(post_raw(client(), "/api/login/passkey", {"state": o["state"], "credential": {"id": "\ud800", "response": {}}}, headers=O).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/oidc/return", {"state": "\ud800", "code": "\ud800"}).status_code, 401)
+
+        # signed-in routes: reauth and change_password, plus username_problem / password_problem
+        sec.throttle.clear(*list(sec.throttle._fails))
+        c = client()
+        t = c.post("/api/login", json={"username": "sur1569", "password": pw}, headers=H).json()["ticket"]
+        self.assertEqual(c.post("/api/login/code", json={"ticket": t, "code": twofactor._code(secret, int(__import__("time").time() // 30))}, headers=H).status_code, 200)
+        self.assertEqual(post_raw(c, "/api/me/reauth", {"secret": "\ud800"}).status_code, 403)
+        self.assertEqual(post_raw(c, "/api/me/password", {"current": "\ud800", "new": "another long passphrase here"}).status_code, 403)
+        self.assertEqual(post_raw(c, "/api/me/password", {"current": pw, "new": "long enough \ud800 password"}).status_code, 400)
+        self.assertIsNotNone(sec.username_problem("bad\ud800name"))
+        self.assertIsNotNone(sec.password_problem("long enough \ud800 password"))
+        sec.throttle.clear(*list(sec.throttle._fails))
+
+    def test_malformed_passkey_answer_and_options_flood_throttled(self):   # #1569
+        """A passkey answer whose response isn't an object is refused with 4xx (never 500) for an existing credential
+        at sign-in, reauth and registration; and flooding /api/login/passkey/options is throttled with 429 while
+        legitimate sign-ins (and known browsers behind the same address) keep working."""
+        from server import accounts, passkeys
+        pw = "passkey hardening long passphrase"
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username='pk1569'")
+        accounts.create(db, "pk1569", password=pw)
+        db.close()
+        user_c, key = client(), SoftKey()
+        self.assertEqual(user_c.post("/api/login", json={"username": "pk1569", "password": pw}, headers=H).status_code, 200)
+        self.add_passkey(user_c, pw, key)
+
+        # malformed response for an existing credential: 401 STALE (never 500)
+        for bad_resp in (["x"], [], "not-an-object", 123, True, None, {"userHandle": [1]}):
+            sec.throttle.clear(*list(sec.throttle._fails))
+            o = client().post("/api/login/passkey/options", json={}, headers=O).json()
+            r = client().post("/api/login/passkey",
+                              json={"state": o["state"], "credential": {"id": SoftKey.b64(key.cid), "response": bad_resp}},
+                              headers=O)
+            self.assertEqual((r.status_code, r.json()["detail"]), (401, passkeys.STALE), f"response={bad_resp!r}: {r.text}")
+
+        # same on reauth/passkey: 403 STALE (never 500)
+        sec.throttle.clear(*list(sec.throttle._fails))
+        o = user_c.post("/api/me/reauth/passkey/options", headers=O).json()
+        r = user_c.post("/api/me/reauth/passkey",
+                        json={"state": o["state"], "credential": {"id": SoftKey.b64(key.cid), "response": ["x"]}},
+                        headers=O)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, passkeys.STALE), r.text)
+
+        # malformed registration credential (non-object response, non-list transports, surrogate name): never 500
+        o = user_c.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        r = user_c.post("/api/me/passkeys", json={"state": o["state"], "credential": {"id": "x", "response": ["x"]}, "name": "Bad"}, headers=O)
+        self.assertEqual(r.status_code, 400, r.text)
+        o = user_c.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        cred = SoftKey().create(o["options"])
+        cred["response"]["transports"] = [["usb"]]
+        r = user_c.post("/api/me/passkeys", json={"state": o["state"], "credential": cred, "name": "OddTransports"}, headers=O)
+        self.assertEqual(r.status_code, 200, r.text)
+        o = user_c.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        r = user_c.post("/api/me/passkeys",
+                        content=json.dumps({"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "bad\ud800name"}).encode("ascii"),
+                        headers={**O, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 400, r.text)
+        # renaming a passkey with a lone surrogate: 400 (never 500)
+        pk_id = user_c.get("/api/me/passkeys").json()["passkeys"][0]["id"]
+        r = user_c.patch(f"/api/me/passkeys/{pk_id}",
+                         content=json.dumps({"name": "bad\ud800rename"}).encode("ascii"),
+                         headers={**H, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 400, r.text)
+
+        # /api/login/passkey/options flood from an unknown browser is throttled with 429
+        sec.throttle.clear(*list(sec.throttle._fails))
+        stranger = client()
+        for i in range(20):
+            r = stranger.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(r.status_code, 200, f"call {i}: {r.text}")
+        r = stranger.post("/api/login/passkey/options", json={}, headers=O)
+        self.assertEqual(r.status_code, 429, r.text)
+        self.assertIn("retry-after", {k.lower() for k in r.headers})
+
+        # behind the same address, an unknown browser that passed the password step (ticket) is NOT locked out,
+        # and an invalid/expired ticket still answers 401 before throttling
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": "bogus-ticket"}, headers=O).status_code, 401)
+        ticket_c = client()
+        t = ticket_c.post("/api/login", json={"username": "pk1569", "password": pw}, headers=H).json()["ticket"]
+        o = ticket_c.post("/api/login/passkey/options", json={"ticket": t}, headers=O)
+        self.assertEqual(o.status_code, 200, f"ticketed options while anon IP throttled: {o.text}")
+        r = ticket_c.post("/api/login/passkey",
+                          json={"state": o.json()["state"], "credential": key.get(o.json()["options"]), "ticket": t},
+                          headers=O)
+        self.assertEqual(r.status_code, 200, f"ticketed login while anon IP throttled: {r.text}")
+
+        # a known browser behind the same address can still sign in repeatedly without premature throttling
+        for i in range(6):
+            o = user_c.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(o.status_code, 200, f"legit options {i}: {o.text}")
+            r = user_c.post("/api/login/passkey", json={"state": o.json()["state"], "credential": key.get(o.json()["options"])}, headers=O)
+            self.assertEqual(r.status_code, 200, f"legit login {i}: {r.text}")
+
+        # unanswered options calls from the known browser get the same 20 free tries as an unknown one (never stricter),
+        # and are throttled with 429 after that
+        for i in range(20):
+            self.assertEqual(user_c.post("/api/login/passkey/options", json={}, headers=O).status_code, 200, f"known browser try {i}")
+        r = user_c.post("/api/login/passkey/options", json={}, headers=O)
+        self.assertEqual(r.status_code, 429, r.text)
+
+        # IPv6 /64 flood across distinct addresses in the same /64 is throttled and does NOT evict another user's pending challenge
+        from fastapi.testclient import TestClient
+        sec.throttle.clear(*list(sec.throttle._fails))
+        passkeys.challenges._c.clear()
+        with mock.patch.object(passkeys.challenges, "MAX", 15):
+            victim = TestClient(main.app, base_url="http://testserver", client=("198.51.100.7", 50000))
+            vo = victim.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(vo.status_code, 200, vo.text)
+            for i in range(20):
+                flooder = TestClient(main.app, base_url="http://testserver", client=(f"2001:db8:1:2::{i + 1:x}", 50000))
+                r = flooder.post("/api/login/passkey/options", json={}, headers=O)
+                self.assertEqual(r.status_code, 200, f"ipv6 flood {i}: {r.text}")
+            flooder = TestClient(main.app, base_url="http://testserver", client=("2001:db8:1:2::15", 50000))
+            r = flooder.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(r.status_code, 429, r.text)
+            self.assertIn("retry-after", {k.lower() for k in r.headers})
+            r = victim.post("/api/login/passkey",
+                            json={"state": vo.json()["state"], "credential": key.get(vo.json()["options"])},
+                            headers=O)
+            self.assertEqual(r.status_code, 200, f"victim challenge evicted by /64 flood: {r.text}")
         sec.throttle.clear(*list(sec.throttle._fails))
 
     def test_short_idle_timeout_keeps_active_sessions(self):
