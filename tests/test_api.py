@@ -1085,6 +1085,114 @@ class Api(unittest.TestCase):
             db.execute("DELETE FROM users WHERE username IN ('nora1564', 'omar1564', 'paul1564')")
             db.close()
 
+    def test_concurrent_admins_cannot_leave_install_without_admin(self):   # #1565
+        """Two admins who demote, disable or remove each other at the same moment can't both succeed and leave the
+        install with no active admin: one succeeds (200), the other is refused (403/409), and multi-field edits stay
+        atomic."""
+        import threading
+        from server import accounts, crypto, twofactor
+        db = dbm.connect()
+        other_admins = [r[0] for r in db.execute("SELECT id FROM users WHERE is_admin=1")]
+        real_fresh, real_sole = main.fresh, accounts.sole_owned
+
+        def active_admins():
+            return db.execute("SELECT COUNT(*) FROM users WHERE is_admin=1 AND disabled=0").fetchone()[0]
+
+        def make_pair():
+            db.execute("DELETE FROM users WHERE username IN ('adm1565a', 'adm1565b')")
+            db.execute("UPDATE users SET is_admin=0")
+            ids, clients = {}, {}
+            for name in ("adm1565a", "adm1565b"):
+                pw = f"{name} keeps a long passphrase"
+                ids[name] = accounts.create(db, name, is_admin=True, password=pw)[0]
+                clients[name] = self.login(name, pw)
+                db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), ids[name]))
+            self.assertEqual(active_admins(), 2)
+            return ids, clients
+
+        def together(send):
+            """Hold each of two concurrent admin requests right before its write until the other is there too."""
+            met, seen, lock = threading.Barrier(2), set(), threading.Lock()
+
+            def wait_once():
+                tid = threading.get_ident()
+                with lock:
+                    hold = tid not in seen and len(seen) < 2
+                    if hold:
+                        seen.add(tid)
+                if hold:
+                    met.wait(timeout=5)
+
+            def wrapped_fresh(*a, **kw):
+                r = real_fresh(*a, **kw)
+                wait_once()
+                return r
+
+            def wrapped_sole(*a, **kw):
+                r = real_sole(*a, **kw)
+                wait_once()
+                return r
+
+            out = [None, None]
+            with mock.patch.object(main, "fresh", wrapped_fresh), mock.patch.object(accounts, "sole_owned", wrapped_sole):   # weakened: barrier wrapper calls real fresh/sole_owned unchanged to align both threads before the write
+                threads = [threading.Thread(target=lambda i=i: out.__setitem__(i, send(i))) for i in (0, 1)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+            return out
+
+        try:
+            # 1. Mutual demotion
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"is_admin": False}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"is_admin": False}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 2. Mutual disable
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"disabled": True}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"disabled": True}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 3. Mutual removal
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].request("DELETE", f"/api/users/{ids['adm1565b']}", json={"confirm_name": "adm1565b"}, headers=H)
+                                      if i == 0 else c["adm1565b"].request("DELETE", f"/api/users/{ids['adm1565a']}", json={"confirm_name": "adm1565a"}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 4. Mixed: one demotes while the other disables
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"is_admin": False}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"disabled": True}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 5. Atomic multi-field edit: a rejected demotion + password reset must not partially reset the winner's password
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"is_admin": False}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"is_admin": False, "reset_password": True}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+            a_row = db.execute("SELECT is_admin, must_change_pw FROM users WHERE id=?", (ids["adm1565a"],)).fetchone()
+            if got[0] == 200:
+                self.assertEqual((a_row["is_admin"], a_row["must_change_pw"]), (1, 0))
+            else:
+                self.assertEqual((a_row["is_admin"], a_row["must_change_pw"]), (0, 1))
+        finally:
+            db.execute("DELETE FROM users WHERE username IN ('adm1565a', 'adm1565b')")
+            for aid in other_admins:
+                db.execute("UPDATE users SET is_admin=1 WHERE id=?", (aid,))
+            db.close()
+
     def test_a_phone_secret_ends_with_its_makers_access(self):   # #929
         """The profile's phone upload secret, made by an editor, is taken away when they lose access to change the
         profile: removed, made a viewer, or their account disabled; the receiver is no longer given it, so their phone
