@@ -2976,6 +2976,230 @@ class Api(unittest.TestCase):
         self.assertEqual(db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0], 1)
         db.close()
 
+    def test_sign_out_others_forgets_other_known_browsers_only(self):
+        """(#1566) Changing password, Sign out all other devices and removing a passkey forget every other known
+        browser of the account while keeping this browser and leaving other accounts on a shared browser untouched."""
+        from server import accounts, config
+        pw_a, pw_b = "amber velvet compass harbor", "cobalt lantern meadow spruce"
+        db = dbm.connect()
+        uid_a = (db.execute("SELECT id FROM users WHERE username='dev1566a'").fetchone() or [None])[0]
+        if uid_a is None:
+            uid_a, _ = accounts.create(db, "dev1566a", password=pw_a)
+        uid_b = (db.execute("SELECT id FROM users WHERE username='dev1566b'").fetchone() or [None])[0]
+        if uid_b is None:
+            uid_b, _ = accounts.create(db, "dev1566b", password=pw_b)
+        db.close()
+
+        def dev_hash(c):
+            tok = next(ck.value for ck in c.cookies.jar if ck.name == config.DEVICE_COOKIE)
+            return sec.token_hash(tok)
+
+        def dev_hashes(uid):
+            d = dbm.connect()
+            try:
+                return {r[0] for r in d.execute("SELECT token_hash FROM devices WHERE user_id=?", (uid,))}
+            finally:
+                d.close()
+
+        def trip(name):
+            stranger = client()
+            codes = [stranger.post("/api/login", json={"username": name, "password": "wrong password guess"}, headers=H).status_code
+                     for _ in range(8)]
+            self.assertEqual(codes[-1], 429, f"throttle should trip for {name}")
+
+        for action, next_pw in (("password", "crimson harbor pebble willow"), ("revoke-others", None), ("passkey-remove", None)):
+            sec.throttle.clear(*list(sec.throttle._fails))
+            d = dbm.connect()
+            d.execute("DELETE FROM devices WHERE user_id IN (?, ?)", (uid_a, uid_b))
+            d.close()
+            mine, other = client(), client()
+            self.assertEqual(mine.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200)
+            # shared browser: both accounts signed in on `other`
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200)
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566b", "password": pw_b}, headers=H).status_code, 200)
+            mine_h, other_h = dev_hash(mine), dev_hash(other)
+            self.assertNotEqual(mine_h, other_h)
+            self.assertEqual(dev_hashes(uid_a), {mine_h, other_h}, action)
+            self.assertEqual(dev_hashes(uid_b), {other_h}, action)
+
+            if action == "password":
+                r = mine.post("/api/me/password", json={"current": pw_a, "new": next_pw}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                pw_a = next_pw
+            elif action == "revoke-others":
+                r = mine.post("/api/sessions/revoke-others", headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+            else:
+                pk = self.add_passkey(mine, pw_a, SoftKey())
+                r = mine.request("DELETE", f"/api/me/passkeys/{pk}", json={"password": pw_a}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+
+            self.assertEqual(dev_hashes(uid_a), {mine_h}, f"{action}: only this browser stays known")
+            self.assertEqual(dev_hashes(uid_b), {other_h}, f"{action}: other account on shared browser stays known")
+
+            trip("dev1566a")
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 429,
+                             f"{action}: other browser no longer bypasses throttle")
+            self.assertEqual(mine.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200,
+                             f"{action}: this browser still gets in")
+            trip("dev1566b")
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566b", "password": pw_b}, headers=H).status_code, 200,
+                             f"{action}: other account on shared browser still gets in")
+
+        # session with no known device (e.g. pre-upgrade or setup): fails closed by forgetting every known browser of the account
+        sec.throttle.clear(*list(sec.throttle._fails))
+        d = dbm.connect()
+        d.execute("DELETE FROM devices WHERE user_id IN (?, ?)", (uid_a, uid_b))
+        d.close()
+        other = client()
+        self.assertEqual(other.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200)
+        self.assertEqual(other.post("/api/login", json={"username": "dev1566b", "password": pw_b}, headers=H).status_code, 200)
+        tok, now = sec.new_token(), dbm.now()
+        db = dbm.connect()
+        db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, verified_at) VALUES(?, ?, ?, ?, ?, ?)",
+                   (sec.token_hash(tok), uid_a, now, now, now + 3600, now))
+        db.close()
+        plain = client()
+        plain.cookies.set(config.session_cookie(False)[0], tok)
+        self.assertEqual(plain.post("/api/sessions/revoke-others", headers=H).status_code, 200)
+        self.assertEqual(dev_hashes(uid_a), set(), "no device on this session: all known browsers for the account forgotten")
+        self.assertEqual(dev_hashes(uid_b), {dev_hash(other)}, "other account on shared browser still untouched")
+
+    def test_in_flight_tickets_end_on_password_change_revoke_and_reset(self):
+        """(#1566) In-flight second-step sign-in tickets stop working at /api/login/code, /api/login/passkey/options
+        and /api/login/passkey (even with options fetched beforehand) after a password change, Sign out all other
+        devices, passkey removal, recovery-code sign-in, or an admin reset/disable."""
+        import time
+        from server import accounts, crypto, twofactor
+        pw, pw_new = "silver birch canyon kettle", "copper ridge lantern thistle"
+        pw_b, pw_adm = "marble orchard cedar whistle", "quartz meadow anchor spruce"
+        db = dbm.connect()
+        uid = (db.execute("SELECT id FROM users WHERE username='tkt1566'").fetchone() or [None])[0]
+        if uid is None:
+            uid, _ = accounts.create(db, "tkt1566", password=pw)
+        uid_b = (db.execute("SELECT id FROM users WHERE username='tkt1566b'").fetchone() or [None])[0]
+        if uid_b is None:
+            uid_b, _ = accounts.create(db, "tkt1566b", password=pw_b)
+        uid_adm = (db.execute("SELECT id FROM users WHERE username='adm1566'").fetchone() or [None])[0]
+        if uid_adm is None:
+            uid_adm, _ = accounts.create(db, "adm1566", is_admin=True, password=pw_adm)
+        secret_a, secret_b = twofactor.new_secret(), twofactor.new_secret()
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0, totp_fails=0 WHERE id=?", (crypto.enc(secret_a), uid))
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0, totp_fails=0 WHERE id=?", (crypto.enc(secret_b), uid_b))
+        rec_codes = accounts.new_recovery_codes(db, uid)
+        db.close()
+
+        def fresh_code(who, secret):
+            d = dbm.connect()
+            d.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (who,))
+            d.close()
+            return twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+
+        def issue_ticket(name, password):
+            r = client().post("/api/login", json={"username": name, "password": password}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertTrue(r.json().get("two_factor"), r.text)
+            return r.json()["ticket"]
+
+        def pre_options(ticket):
+            r = client().post("/api/login/passkey/options", json={"ticket": ticket}, headers=O)
+            self.assertEqual(r.status_code, 200, r.text)
+            return r.json()
+
+        # sign in on mine and register two passkeys (key1 stays, key2 will be removed); also set up adm1566 with a passkey
+        mine = client()
+        t0 = mine.post("/api/login", json={"username": "tkt1566", "password": pw}, headers=H).json()["ticket"]
+        self.assertEqual(mine.post("/api/login/code", json={"ticket": t0, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 200)
+        key1, key2 = SoftKey(), SoftKey()
+        self.add_passkey(mine, pw, key1, "Laptop")
+        pk2 = self.add_passkey(mine, pw, key2, "Phone")
+
+        adm = client()
+        self.assertEqual(adm.post("/api/login", json={"username": "adm1566", "password": pw_adm}, headers=H).status_code, 200)
+        self.add_passkey(adm, pw_adm, SoftKey(), "AdminKey")
+
+        # 1. password change invalidates all in-flight tickets (code, recovery, passkey options, pre-fetched passkey finish)
+        t_code = issue_ticket("tkt1566", pw)
+        t_rec = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        t_other_acct = issue_ticket("tkt1566b", pw_b)
+
+        r = mine.post("/api/me/password", json={"current": pw, "new": pw_new}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        pw = pw_new
+
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401,
+                         "in-flight TOTP ticket must fail after password change")
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_rec, "code": rec_codes[0]}, headers=H).status_code, 401,
+                         "in-flight recovery ticket must fail after password change")
+        self.assertEqual(db_count("SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", uid), len(rec_codes),
+                         "refused ticket must not burn a recovery code")
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401,
+                         "in-flight ticket must fail at passkey options after password change")
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401,
+                         "pre-fetched passkey options with in-flight ticket must fail after password change")
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_other_acct, "code": fresh_code(uid_b, secret_b)}, headers=H).status_code, 200,
+                         "another account's in-flight ticket is unaffected")
+        t_fresh = issue_ticket("tkt1566", pw)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_fresh, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 200,
+                         "a new ticket after password change still works")
+
+        # 2. revoke-others invalidates in-flight tickets
+        t_code = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        self.assertEqual(mine.post("/api/sessions/revoke-others", headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401)
+
+        # 3. passkey removal invalidates in-flight tickets (even for a different passkey that remains registered)
+        t_code = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        self.assertEqual(mine.request("DELETE", f"/api/me/passkeys/{pk2}", json={"password": pw}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401)
+
+        # 4. admin password reset and disable invalidate in-flight tickets permanently
+        t_code = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        r = adm.patch(f"/api/users/{uid}", json={"reset_password": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        temp_pw = r.json()["temporary_password"]
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401)
+
+        t_temp = issue_ticket("tkt1566", temp_pw)
+        o_temp = pre_options(t_temp)
+        self.assertEqual(adm.patch(f"/api/users/{uid}", json={"disabled": True}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_temp}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_temp["state"], "credential": key1.get(o_temp["options"]), "ticket": t_temp},
+                                       headers=O).status_code, 401)
+        self.assertEqual(adm.patch(f"/api/users/{uid}", json={"disabled": False}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_temp, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401,
+                         "re-enabling the account must not revive a ticket invalidated on disable")
+
+        # 5. recovery-code sign-in finishes its own ticket while dropping sibling in-flight tickets
+        t_rec_use = issue_ticket("tkt1566", temp_pw)
+        t_sibling = issue_ticket("tkt1566", temp_pw)
+        r = client().post("/api/login/code", json={"ticket": t_rec_use, "code": rec_codes[0]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_sibling, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401,
+                         "recovery-code sign-in drops other in-flight tickets for the account")
+
 
 class Backups(unittest.TestCase):
     """Runs after Api (alphabetical class order doesn't apply to unittest.main's default loader across classes,
