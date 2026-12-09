@@ -900,9 +900,11 @@ class Api(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
         self.assertIsNone(db.execute("SELECT 1 FROM users WHERE username='new-admin'").fetchone())
         self.assertFalse(db.execute("SELECT is_admin FROM users WHERE id=?", (ivo_id,)).fetchone()[0])   # nothing changed
-        # the everyday ones don't
+        # disabling a non-sole-owner still doesn't ask; enabling a disabled account does (#1564)
         self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"disabled": True}, headers=H).status_code, 200)
-        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"disabled": False}, headers=H).status_code, 200)
+        r = ada.patch(f"/api/users/{ivo_id}", json={"disabled": False}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"))
+        self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ivo_id,)).fetchone()[0], 1)
         # the password renews it
         with self.assertLogs("sanguity.security", "WARNING") as logged:
             self.assertEqual(ada.post("/api/me/reauth", json={"secret": "not my password at all"}, headers=H).status_code, 403)
@@ -910,6 +912,7 @@ class Api(unittest.TestCase):
         r = ada.post("/api/me/reauth", json={"secret": "ada keeps a long passphrase"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertAlmostEqual(r.json()["until"], dbm.now() + config.setting("REAUTH_MINUTES") * 60, delta=5)
+        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"disabled": False}, headers=H).status_code, 200)
         r = ada.patch(f"/api/users/{ivo_id}", json={"reset_password": True}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIn("temporary_password", r.json())
@@ -919,7 +922,12 @@ class Api(unittest.TestCase):
         self.assertEqual(ada.post("/api/me/reauth", json={"secret": "000000"}, headers=H).status_code, 403)
         self.assertEqual(ada.post("/api/me/reauth", json={"secret": c}, headers=H).status_code, 200)
         self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"is_admin": True}, headers=H).status_code, 200)
-        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"is_admin": False}, headers=H).status_code, 200)   # removing: no check
+        stale()
+        r = ada.patch(f"/api/users/{ivo_id}", json={"is_admin": False}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"))   # taking admin away asks (#1564)
+        self.assertEqual(db.execute("SELECT is_admin FROM users WHERE id=?", (ivo_id,)).fetchone()[0], 1)
+        self.assertEqual(ada.post("/api/me/reauth", json={"secret": "ada keeps a long passphrase"}, headers=H).status_code, 200)
+        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"is_admin": False}, headers=H).status_code, 200)
         stale()
         self.assertEqual(ada.post("/api/me/reauth", json={"secret": c}, headers=H).status_code, 403)   # already used
         # and a passkey of the account's own
@@ -1162,7 +1170,7 @@ class Api(unittest.TestCase):
         ben = self.login("ben")
         ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
         stale = lambda: db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now() - config.setting("REAUTH_MINUTES") * 60 - 1, ben_id))
-        refused = lambda r: self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"), r.text)
+        refused = lambda r: self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"), r.text)
         renew = lambda: self.assertEqual(ben.post("/api/me/reauth", json={"secret": PW["ben"]}, headers=H).status_code, 200)
         # disabling a profile's only owner (force): asked first as before, then the fresh check
         stale()
@@ -1187,13 +1195,77 @@ class Api(unittest.TestCase):
         renew()
         r = ben.request("DELETE", f"/api/users/{ids['zia']}", json={"confirm_name": "zia", "hand_to": "ben"}, headers=H)
         self.assertEqual((r.status_code, r.json()["handed_over"]), (200, ["Wes's (590)"]))
-        # the everyday ones still don't ask: enabling, and removing an account that hands nothing over
+        # enabling a disabled account, and removing an account that hands nothing over, also ask (#1564)
         stale()
+        refused(ben.patch(f"/api/users/{ids['wes']}", json={"disabled": False}, headers=H))
+        self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["wes"],)).fetchone()[0], 1)
+        renew()
         self.assertEqual(ben.patch(f"/api/users/{ids['wes']}", json={"disabled": False}, headers=H).status_code, 200)
         db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+        stale()
+        refused(ben.request("DELETE", f"/api/users/{ids['wes']}", json={"confirm_name": "wes", "hand_to": "ben"}, headers=H))
+        self.assertIsNotNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["wes"],)).fetchone())
+        renew()
         r = ben.request("DELETE", f"/api/users/{ids['wes']}", json={"confirm_name": "wes", "hand_to": "ben"}, headers=H)
         self.assertEqual((r.status_code, r.json()["handed_over"]), (200, []))
         db.close()
+
+    def test_removing_demoting_and_enabling_accounts_need_the_fresh_check(self):   # #1564
+        """Removing any account (plain, sole owner with force, or handing over), taking an admin's role away, and
+        enabling a disabled account (including a disabled admin) all need a fresh check; invalid or sole-owner 409
+        requests still fail before prompting."""
+        from server import accounts, config, profiles as prof
+        db = dbm.connect()
+        ids = {}
+        for name, is_admin in (("nora1564", False), ("omar1564", False), ("paul1564", True)):
+            row = db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()
+            ids[name] = row[0] if row else accounts.create(db, name, is_admin=is_admin, password=f"{name} keeps a long passphrase")[0]
+        pid = prof.create_profile(db, "Omar's (1564)", owner_id=ids["omar1564"])
+        ben = self.login("ben")
+        ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
+        stale = lambda: db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now() - config.setting("REAUTH_MINUTES") * 60 - 1, ben_id))
+        refused = lambda r: self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"), r.text)
+        renew = lambda: self.assertEqual(ben.post("/api/me/reauth", json={"secret": PW["ben"]}, headers=H).status_code, 200)
+        try:
+            # invalid removal requests fail before prompting for reauth
+            stale()
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ben_id}", json={"confirm_name": "ben"}, headers=H).status_code, 400)
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ids['nora1564']}", json={"confirm_name": "wrong"}, headers=H).status_code, 400)
+            self.assertEqual(ben.request("DELETE", "/api/users/999999", json={"confirm_name": "nobody"}, headers=H).status_code, 404)
+            # removing an account that owns no profiles still needs the fresh check
+            refused(ben.request("DELETE", f"/api/users/{ids['nora1564']}", json={"confirm_name": "nora1564"}, headers=H))
+            self.assertIsNotNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["nora1564"],)).fetchone())
+            renew()
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ids['nora1564']}", json={"confirm_name": "nora1564"}, headers=H).status_code, 200)
+            self.assertIsNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["nora1564"],)).fetchone())
+            # removing a sole owner: 409 sole_owner_of still comes before reauth; force needs the fresh check
+            stale()
+            r = ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564"}, headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]["sole_owner_of"]), (409, ["Omar's (1564)"]))
+            refused(ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564", "force": True}, headers=H))
+            self.assertIsNotNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["omar1564"],)).fetchone())
+            renew()
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564", "force": True}, headers=H).status_code, 200)
+            self.assertIsNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["omar1564"],)).fetchone())
+            # disabling a non-sole-owner admin works stale; turning them back on needs the fresh check
+            stale()
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)
+            refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H))
+            self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
+            renew()
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H).status_code, 200)
+            self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
+            # taking an admin's role away needs the fresh check
+            stale()
+            refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"is_admin": False}, headers=H))
+            self.assertEqual(db.execute("SELECT is_admin FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
+            renew()
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"is_admin": False}, headers=H).status_code, 200)
+            self.assertEqual(db.execute("SELECT is_admin FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
+        finally:
+            db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            db.execute("DELETE FROM users WHERE username IN ('nora1564', 'omar1564', 'paul1564')")
+            db.close()
 
     def test_a_phone_secret_ends_with_its_makers_access(self):   # #929
         """The profile's phone upload secret, made by an editor, is taken away when they lose access to change the
