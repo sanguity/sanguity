@@ -6,7 +6,7 @@
 "use strict";
 let GI = null;   // GET settings/install/instance: {name, updates, defaults, set, date_formats, units}
 const giMsg = (text, bad) => sayIn($("#genInstMsg"), text, bad);
-const giPut = (path, value) => fresh(() => call(path, "PUT", {value}), $("#genInstReauth"));
+const giPut = (path, value, what) => fresh(() => call(path, "PUT", {value}), $("#genInstReauth"), what);
 
 async function loadGenInstance(note) {
   try { GI = await call("settings/install/instance"); }
@@ -51,19 +51,19 @@ function giDraw(note) {
 }
 async function giName(value) {
   try {
-    await giPut("settings/install/instance.name", value);
+    await giPut("settings/install/instance.name", value, "save the server's name");
     await loadGenInstance(value.trim() ? `This server is called “${value.trim()}”.` : "This server has no name now.");
     sgInstance(GI.name);   // the title and the top bar (util.js)
     toast($("#genInstMsg").textContent);
-  } catch (e) { giMsg(`Not saved: ${e.message}`, true); }
+  } catch (e) { if (!e.superseded) giMsg(`Not saved: ${e.message}`, true); }
 }
 async function giSwitch(sw) {
   const on = sw.checked;
   try {
-    await giPut("settings/install/updates.check", on);
+    await giPut("settings/install/updates.check", on, on ? "turn on version checks" : "turn off version checks");
     await loadGenInstance(on ? "Checking for new versions is on: once a day." : "Checking for new versions is off: nobody is asked.");
     SgOutside.load();   // its host listed, or not
-  } catch (e) { sw.checked = !on; giMsg(`Not changed: ${e.message}`, true); }
+  } catch (e) { sw.checked = !on; if (!e.superseded) giMsg(`Not changed: ${e.message}`, true); }
 }
 async function giCheck() {
   try { GI = await call("settings/install/updates/check", "POST"); giDraw(GI.updates.problem ? "" : "Checked."); }
@@ -71,8 +71,8 @@ async function giCheck() {
 }
 async function giDefault(key, value, ctl) {
   try {
-    GI = await giPut(`settings/install/defaults/${encodeURIComponent(key)}`, value);
+    GI = await giPut(`settings/install/defaults/${encodeURIComponent(key)}`, value, "save the defaults for new people");
     giDraw("Saved: new people start with it.");
-  } catch (e) { giDraw(); giMsg(`Not saved: ${e.message}`, true); }
+  } catch (e) { giDraw(); if (e.superseded) return; giMsg(`Not saved: ${e.message}`, true); }
   document.getElementById(ctl.id)?.focus({preventScroll: true});
 }

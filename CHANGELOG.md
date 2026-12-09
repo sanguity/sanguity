@@ -17,6 +17,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   plain HTTP), so an HTTPS request rejects a plain `sg_session` cookie and an ended `__Host-` cookie no longer hides a
   live `sg_session` over plain HTTP; signing in over HTTPS also ends any replaced plain-HTTP session row (switching
   between HTTP and HTTPS or changing `COOKIE_SECURE` requires signing in again) (#1560).
+- Settings → Install → Accounts and sign-in: the "Confirm it's you" fresh check now names the pending action (such as
+  resetting an account's password) across Settings, and starting another action or switching Settings groups cancels
+  and closes any pending check so confirming later can never carry out an earlier action (#1583).
 
 ## [0.3.0] - 2026-12-07
 

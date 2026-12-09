@@ -160,7 +160,8 @@ async function bkPut(body) {
   if (more > 0 && !await ask({title: `Keep only the newest ${plural(body.keep, "backup")}?`,
       message: `The next backup then deletes ${more === 1 ? "the oldest backup" : `the ${more} oldest backups`} from the folder.`,
       action: "Keep fewer", danger: true})) return null;
-  const st2 = await fresh(() => call("backups/schedule", "PUT", body), $("#bkReauth"));
+  const st2 = await fresh(() => call("backups/schedule", "PUT", body), $("#bkReauth"),
+    body.schedule === "off" ? "turn off scheduled backups" : "change the backup schedule");
   drawBackups(st2);
   return st2;
 }
@@ -176,7 +177,7 @@ const bkUndo = (part, from, to) => async () => {
   if (BK[part] !== to) { sayIn($("#bkSchedMsg"), "The schedule was changed since, so it's left as it is."); return; }
   let st;
   try { st = await bkPut({schedule: BK.schedule, keep: BK.keep, [part]: from}); }
-  catch (e) { bkBack(() => undo.isConnected ? undo : null); throw new Error(e.why || e.message); }
+  catch (e) { if (e.superseded) return false; bkBack(() => undo.isConnected ? undo : null); throw new Error(e.why || e.message); }
   if (!st) return false;   // (asked, and the answer was no: the toast stays)
   bkBack(part === "keep" ? bkKeepIn : bkSchedIn);
   sayIn($("#bkSchedMsg"), "Undone: " + bkSays(st));
@@ -186,7 +187,7 @@ async function bkFreq(v) {
   const from = BK.schedule, back = () => bkBack(bkSchedIn);
   let st;
   try { st = await bkPut({schedule: v, keep: BK.keep}); }
-  catch (e) { drawSchedule(BK); sayIn($("#bkSchedMsg"), `Not saved: ${e.why || e.message}`, true); back(); return; }
+  catch (e) { drawSchedule(BK); if (!e.superseded) { sayIn($("#bkSchedMsg"), `Not saved: ${e.why || e.message}`, true); back(); } return; }
   if (!st) { drawSchedule(BK); return; }   // (the answer was no: as it was)
   back();
   const said = bkSays(st);
@@ -199,7 +200,7 @@ async function bkKeepSave(msg, had) {
   if (!Number.isInteger(keep) || keep < 1 || keep > BK.keep_max) { sayIn(msg, `${what}keep between 1 and ${BK.keep_max} backups.`, true); return; }
   let st;
   try { st = await bkPut({schedule: BK.schedule, keep}); }
-  catch (e) { sayIn(msg, what + (e.why || e.message), true); if (!had) bkBack(bkKeepIn); return; }   // (Enter, then the check's Cancel: #541; from the bar, on its Save)
+  catch (e) { if (!e.superseded) { sayIn(msg, what + (e.why || e.message), true); if (!had) bkBack(bkKeepIn); } return; }   // (Enter, then the check's Cancel: #541; from the bar, on its Save)
   if (!st) return;   // (the answer was no: it stays in the bar)
   bkTyped = null; drawSchedule(st);
   const said = `Saved: keeping the newest ${plural(st.keep, "backup")}.`;
@@ -319,8 +320,8 @@ async function bkDeleteReplaced(r) {
       message: [`It's deleted from the data folder now, rather than ${r.deletes <= Date.now() / 1000 ? "within the hour" : "on " + when(r.deletes)}, and can't be put back.`,
                 "The live data and the backups stay as they are" + (bkLeft(r) ? ": the backup it came from still has it." : ".")]})) { bkBack(button); return; }
   let st;
-  try { st = await fresh(() => call("backups/replaced/" + encodeURIComponent(r.name), "DELETE"), $("#bkReplacedReauth")); }
-  catch (e) { say("#bkReplacedMsg", `Not deleted: ${e.why || e.message}`, true); bkBack(button); return; }
+  try { st = await fresh(() => call("backups/replaced/" + encodeURIComponent(r.name), "DELETE"), $("#bkReplacedReauth"), `delete ${what}`); }
+  catch (e) { if (!e.superseded) { say("#bkReplacedMsg", `Not deleted: ${e.why || e.message}`, true); bkBack(button); } return; }
   const at = (BK.replaced || []).findIndex(x => x.name === r.name);
   drawBackups(st);
   say("#bkReplacedMsg", `Deleted ${what}.`);

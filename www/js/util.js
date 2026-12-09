@@ -896,6 +896,7 @@ function labelCells(table) {
    focus goes back to whatever had it (the button that opened it). Use: if (!await ask({...})) return;
    A plain notice isn't asked: it goes in the page's message line beside what it's about (sayIn, above). */
 function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, cls = ""} = {}) {   // cls: the dialog's own class too
+  if (typeof cancelReauth === "function") cancelReauth();   // (#1583) another action starts: any pending fresh check closes
   const opener = document.activeElement, id = "sgAsk" + (ask.n = (ask.n || 0) + 1);
   return new Promise(resolve => {
     const no = el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});

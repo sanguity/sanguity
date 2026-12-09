@@ -73,11 +73,12 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     allowed: (g, parts) => ready && parts.some(p => !p.hidden) && (!locked || g.id === "security"),
     alias: {install: "installApp", offline: "offlineRecords", sources: "connected",   // Account's short ones; Settings' Connected sources before #167 (and since #1153)
             "gen-restart": "general"},   // (#1173) Needs a restart's, whose settings are each in their own section now
-    shown: () => { if (told && said.textContent === told) sayIn(said, ""); },   // (whyNot's, said for the group first shown)
+    shown: () => { if (typeof cancelReauth === "function") cancelReauth(); if (told && said.textContent === told) sayIn(said, ""); },   // (whyNot's, said for the group first shown; #1583)
     label: g => { const w = SAY[whoOf(g)]; return g.title + (w ? " · " + w[0] : ""); },
     // the group's state in a sentence under its title (#1311): Sign-in and security's (account.js), Backups' (admin-backups.js)
     found: g => g.id === "security" ? acctFound() : g.id === "backups" ? bkFound() : null,
     intro: (g, q) => {
+      if (q && typeof cancelReauth === "function") cancelReauth();
       const w = g && SAY[whoOf(g)];   // (and what it is, where it says: "Just for you: how you sign in…")
       who.replaceChildren(...(q ? [`Matching “${q}”, from every group.`] : w ? [el("strong", {text: w[0]}), g.hint ? ": " + g.hint : w[1]] : []));
       // what's said over a part's groups only (#991): the admins' notices over Install's, and no profile yet over You's
@@ -89,6 +90,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     watch: [document.getElementById("sections")],   // the sections arrive later (the server's list), one by one
     // the group's changes, one bar (#272): this person's and Display's (settings.js), Install's
     bar: {save: async (parts, msg, had) => {
+      if (typeof cancelReauth === "function") cancelReauth();
       const own = parts.filter(p => !adm(p));
       if (own.length) await saveParts(own, msg, had);
       // (#1049) a part's save left waiting on its confirmation (General → Host's typed one: focus in it, the part still
@@ -110,7 +112,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
         if (m.textContent) sayIn(msg, before.length ? [...before, " ", ...m.childNodes] : [...m.childNodes], m.classList.contains("bad") || msg.classList.contains("bad"));
       }
     },
-    discard: parts => { const own = parts.filter(p => !adm(p)); if (own.length) discardParts(own);
+    discard: parts => { if (typeof cancelReauth === "function") cancelReauth(); const own = parts.filter(p => !adm(p)); if (own.length) discardParts(own);
       for (const p of parts) { if (ADM[p.id]) ADM[p.id][1](); if (RS_BOX[p.id]) rsDiscard(p.id); } },
     profile: () => PID, keeps: adm}});   // (Install's don't change with the profile shown)
   new MutationObserver(() => whyNot()).observe(main, {attributes: true, attributeFilter: ["data-role"]});
