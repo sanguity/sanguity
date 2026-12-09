@@ -20,6 +20,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
   settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
   second factor (#1542).
+- Accounts: removing any account for good (not only when handing profiles over), taking an admin's role away, and
+  enabling a disabled account now require a fresh identity check (#1564).
 
 ## [0.3.0] - 2026-12-07
 
