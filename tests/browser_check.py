@@ -36881,6 +36881,107 @@ def main():
                   out499 == want499, {k: v for k, v in out499.items() if want499.get(k) != v} or out499)
             check("…and the row's “Not done” gone once the next change is asked, while its check is open (#502)", cleared502 == {1400: True, 375: True}, cleared502)
             problems[before:] = [x for x in problems[before:] if "403" not in x]   # the refusal that asks
+            # #1583: "Confirm it's you" names the pending action (e.g. resetting alex's password), is announced and passes
+            # axe at 1400×900 and 375×667; starting another action (Disable, Enable, switching Settings groups, or another
+            # fresh-checked action) cancels and closes the pending check so typing later can never complete the earlier reset
+            before1583 = len(problems)
+            pat1583 = db.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES('pat1583', 'x', 0, 0)").lastrowid
+            try:
+                js("loadUsers()")
+                page.wait_for_function("document.querySelector('#userList').textContent.includes('pat1583')", timeout=10000)
+                pat_row = lambda: page.locator("#userList tr", has_text="pat1583")  # noqa: E731
+                def pat_do(item):
+                    pat_row().get_by_role("button", name="Manage pat1583").click()
+                    pat_row().get_by_role("menuitem", name=item).click()
+                pw_was1583 = db.execute("SELECT pw_hash FROM users WHERE username='alex'").fetchone()[0]
+                db.execute("UPDATE sessions SET verified_at=0")
+                js("document.getElementById('sgStatus').textContent = ''")
+                alex_do("Reset password…")
+                answer_ask(page)
+                page.wait_for_selector("#reauth input", state="visible", timeout=10000)
+                settle(150)
+                asked1583 = js("""(() => { const b = document.getElementById('reauth'), i = b.querySelector('.pw input'),
+                    lbl = b.getAttribute('aria-labelledby'), desc = i?.getAttribute('aria-describedby');
+                    return [b.querySelector('p')?.textContent || '', b.getAttribute('role'), lbl && document.getElementById(lbl)?.textContent,
+                      desc && document.getElementById(desc)?.textContent, document.getElementById('sgStatus').textContent]; })()""")
+                axe1583_d, _ = axe_check(page, "reauth #1583 (1400)")
+                page.set_viewport_size({"width": 375, "height": 667})
+                settle(150)
+                fit1583 = js("document.documentElement.scrollWidth <= innerWidth")
+                axe1583_m, _ = axe_check(page, "reauth #1583 (375)")
+                page.set_viewport_size({"width": 1400, "height": 900})
+                settle(150)
+                # (A) starting Disable… on another account cancels and closes the pending reset check before and after Disable
+                pat_do("Disable…")
+                page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+                closed_on_ask = js("document.getElementById('reauth').hidden && !document.getElementById('reauth').childElementCount")
+                answer_ask(page)
+                page.wait_for_function("document.querySelector('#userList .row-msg')?.textContent.includes('Disabled pat1583')", timeout=10000)
+                settle(150)
+                after_disable = [js("document.getElementById('reauth').hidden"), js("document.querySelector('#userList .row-msg')?.textContent || ''"),
+                                 js("!!document.getElementById('userTemp')?.isConnected")]
+                if not after_disable[0]:
+                    page.locator("#reauth").get_by_role("button", name="Cancel").click()
+                    page.wait_for_function("document.getElementById('reauth').hidden", timeout=10000)
+                # (B) Enable (no dialog, no fresh check) also cancels and closes a pending reset check
+                db.execute("UPDATE sessions SET verified_at=0")
+                alex_do("Reset password…")
+                answer_ask(page)
+                page.wait_for_selector("#reauth input", state="visible", timeout=10000)
+                pat_do("Enable")
+                page.wait_for_function("document.querySelector('#userList .row-msg')?.textContent.includes('Enabled pat1583')", timeout=10000)
+                settle(150)
+                after_enable = [js("document.getElementById('reauth').hidden"), js("document.querySelector('#userList .row-msg')?.textContent || ''")]
+                if not after_enable[0]:
+                    page.locator("#reauth").get_by_role("button", name="Cancel").click()
+                    page.wait_for_function("document.getElementById('reauth').hidden", timeout=10000)
+                # (C) switching Settings groups cancels and closes a pending check
+                db.execute("UPDATE sessions SET verified_at=0")
+                alex_do("Reset password…")
+                answer_ask(page)
+                page.wait_for_selector("#reauth input", state="visible", timeout=10000)
+                page.click("#setNav a[data-group=general]")
+                settle(150)
+                page.click("#setNav a[data-group=accounts]")
+                settle(150)
+                after_nav = js("document.getElementById('reauth').hidden && !document.getElementById('reauth').childElementCount")
+                if not after_nav:
+                    page.locator("#reauth").get_by_role("button", name="Cancel").click()
+                    page.wait_for_function("document.getElementById('reauth').hidden", timeout=10000)
+                # (D) starting a second fresh-checked action replaces the prompt with the new action and only carries out the new one
+                db.execute("UPDATE sessions SET verified_at=0")
+                alex_do("Reset password…")
+                answer_ask(page)
+                page.wait_for_selector("#reauth input", state="visible", timeout=10000)
+                pat_do("Reset password…")
+                answer_ask(page)
+                page.wait_for_selector("#reauth input", state="visible", timeout=10000)
+                asked_pat = page.inner_text("#reauth")
+                page.fill("#reauth input", PW)
+                page.locator("#reauth").get_by_role("button", name="Confirm").click()
+                page.wait_for_function("document.getElementById('reauth').hidden && document.querySelector('#userTemp .copy-val-name')?.textContent === 'One-time password for pat1583'", timeout=10000)
+                settle(150)
+                pw_after1583 = db.execute("SELECT pw_hash FROM users WHERE username='alex'").fetchone()[0]
+                temp_who1583 = js("document.querySelector('#userTemp .copy-val-name')?.textContent")
+            finally:
+                page.set_viewport_size({"width": 1400, "height": 900})
+                db.execute("DELETE FROM users WHERE id=?", (pat1583,))
+                js("loadUsers()")
+                page.wait_for_function("!document.querySelector('#userList').textContent.includes('pat1583')", timeout=10000)
+            problems[before1583:] = [x for x in problems[before1583:] if "403" not in x]
+            check("Accounts: Confirm it's you names the pending action (resetting alex's password), labels and announces it, fits at 375 px, "
+                  "and passes axe (#1583)",
+                  "Confirm it's you to reset alex's password." in asked1583[0] and asked1583[1] == "group"
+                  and "reset alex's password" in (asked1583[2] or "") and "reset alex's password" in (asked1583[3] or "")
+                  and "Confirm it's you to reset alex's password." in asked1583[4] and fit1583 and not axe1583_d and not axe1583_m,
+                  [asked1583, fit1583, axe1583_d, axe1583_m])
+            check("…starting another action (Disable, Enable, switching Settings groups, or another reset) cancels and closes the pending check "
+                  "and never completes the earlier password reset (#1583)",
+                  closed_on_ask and after_disable == [True, "Disabled pat1583: they're signed out everywhere.", False]
+                  and after_enable == [True, "Enabled pat1583: they can sign in again."] and after_nav
+                  and "Confirm it's you to reset pat1583's password." in asked_pat and "alex" not in asked_pat
+                  and temp_who1583 == "One-time password for pat1583" and pw_after1583 == pw_was1583,
+                  [closed_on_ask, after_disable, after_enable, after_nav, asked_pat[:120], temp_who1583, pw_after1583 == pw_was1583])
             # Make admin and Remove admin ask first, naming the account (#249); Cancel leaves the flag as it was
             alex_do("Make admin…")
             page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
