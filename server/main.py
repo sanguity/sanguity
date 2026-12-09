@@ -1839,11 +1839,18 @@ class UserRemove(BaseModel):
     force: bool = False             # remove anyway, leaving those profiles without an active owner
 
 
-@app.delete("/api/users/{uid}")
-def remove_user(uid: int, body: UserRemove, request: Request, s=Depends(admin), db=Depends(get_db)):
-    """Delete an account for good (admins; not your own, not the last admin), confirmed by typing its username."""
-    if uid == s["id"]:
-        raise HTTPException(400, "You can't remove your own account here.")
+def _still_admin(request, db, s):
+    """Inside a write transaction (#1565): confirm the caller is still an active admin with a live session, so two
+    admins demoting, disabling, removing or resetting each other at once can't both succeed."""
+    if not db.execute("SELECT 1 FROM users WHERE id=? AND is_admin=1 AND disabled=0 "
+                      "AND EXISTS (SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)",
+                      (s["id"], s["sid"])).fetchone():
+        _audit("access.denied", request, s, need="admin", path=request.url.path)
+        raise HTTPException(403, "Only an admin can do that.")
+
+
+def _remove_check(db, uid, body):
+    """Validate an account removal's target, confirm_name, last-admin rule, hand_to and sole-owned profiles."""
     target = db.execute("SELECT username, is_admin FROM users WHERE id=?", (uid,)).fetchone()
     if not target:
         raise HTTPException(404, "No such account.")
@@ -1863,9 +1870,21 @@ def remove_user(uid: int, body: UserRemove, request: Request, s=Depends(admin), 
             f"{target['username']} is the only owner of {', '.join(sole)}. Who should own "
             f"{'it' if len(sole) == 1 else 'them'} instead? Without an owner nobody can share or rename "
             f"{'it' if len(sole) == 1 else 'them'}."})
+    return hand_to, sole
+
+
+@app.delete("/api/users/{uid}")
+def remove_user(uid: int, body: UserRemove, request: Request, s=Depends(admin), db=Depends(get_db)):
+    """Delete an account for good (admins; not your own, not the last admin), confirmed by typing its username."""
+    if uid == s["id"]:
+        raise HTTPException(400, "You can't remove your own account here.")
+    hand_to, sole = _remove_check(db, uid, body)
     fresh(request, s, "hand profiles over" if sole and hand_to is not None else "remove an account")   # (#590, #1564)
-    gone = accounts.remove(db, uid, hand_to)
-    activity.log(db, "account.remove", s, detail=gone, ip=_client_ip(request))
+    with dbm.transaction(db):
+        _still_admin(request, db, s)
+        hand_to, _ = _remove_check(db, uid, body)
+        gone = accounts.remove(db, uid, hand_to)
+        activity.log(db, "account.remove", s, detail=gone, ip=_client_ip(request))
     return {"ok": True, **gone}
 
 
@@ -1916,17 +1935,17 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
     return {"ok": True}
 
 
-@app.patch("/api/users/{uid}")
-def edit_user(uid: int, body: UserPatch, request: Request, s=Depends(admin), db=Depends(get_db)):
-    if uid == s["id"] and (body.disabled is not None or body.is_admin is not None or body.reset_password or body.disable_2fa):
-        raise HTTPException(400, "You can't change your own admin role, disable yourself or reset your own password here.")
+def _edit_check(request, db, s, uid, body):
+    """Validate an account edit's target, OIDC-only password reset, last-admin rule, fresh check and sole-owner check."""
     target = db.execute("SELECT username, is_admin, disabled FROM users WHERE id=?", (uid,)).fetchone()
     if not target:
         raise HTTPException(404, "No such account.")
-    note = lambda action: activity.log(db, action, s, detail={"username": target["username"]}, ip=_client_ip(request))
     if body.reset_password and oidc.only(db):   # (#1109) no password signs in: a one-time one would be no way in
         raise HTTPException(409, f"Passwords are off while Sign in with {oidc.load(db)['label']} only is on: {target['username']} "
                                  "signs in there. Link their identity under their account's menu, or turn OIDC only off first.")
+    if (bool(target["is_admin"]) and not target["disabled"] and (body.is_admin is False or body.disabled is True)
+            and db.execute("SELECT COUNT(*) FROM users WHERE is_admin=1 AND disabled=0 AND id<>?", (uid,)).fetchone()[0] == 0):
+        raise HTTPException(409, "That's the last active admin.")
     if (body.reset_password or body.disable_2fa
             or (body.is_admin is not None and body.is_admin != bool(target["is_admin"]))
             or (body.disabled is False and target["disabled"])):   # a way into the account, or taking/restoring power (#590, #1564)
@@ -1941,25 +1960,37 @@ def edit_user(uid: int, body: UserPatch, request: Request, s=Depends(admin), db=
             f"{'it' if len(sole) == 1 else 'them'} a new owner under Accounts. Disable it anyway?"})
     if sole:   # leaves them for an admin to give a new owner: the first step of a way into their records (#590)
         fresh(request, s, "disable a profile's only owner")
+    return target
+
+
+@app.patch("/api/users/{uid}")
+def edit_user(uid: int, body: UserPatch, request: Request, s=Depends(admin), db=Depends(get_db)):
+    if uid == s["id"] and (body.disabled is not None or body.is_admin is not None or body.reset_password or body.disable_2fa):
+        raise HTTPException(400, "You can't change your own admin role, disable yourself or reset your own password here.")
+    _edit_check(request, db, s, uid, body)
+    pw, pw_hash = (t := accounts.temp_password(), sec.hash_password(t)) if body.reset_password else (None, None)
     out = {"ok": True}
-    if body.is_admin is not None and body.is_admin != bool(target["is_admin"]):
-        db.execute("UPDATE users SET is_admin=? WHERE id=?", (int(body.is_admin), uid))
-        note("account.admin" if body.is_admin else "account.unadmin")
-    if body.disabled is not None and body.disabled != bool(target["disabled"]):
-        with dbm.transaction(db):
+    with dbm.transaction(db):
+        _still_admin(request, db, s)
+        target = _edit_check(request, db, s, uid, body)
+        note = lambda action: activity.log(db, action, s, detail={"username": target["username"]}, ip=_client_ip(request))
+        if body.is_admin is not None and body.is_admin != bool(target["is_admin"]):
+            db.execute("UPDATE users SET is_admin=? WHERE id=?", (int(body.is_admin), uid))
+            note("account.admin" if body.is_admin else "account.unadmin")
+        if body.disabled is not None and body.disabled != bool(target["disabled"]):
             accounts.end_lost_access(db)   # before enabling: what ended when it was disabled stays ended (#590)
             db.execute("UPDATE users SET disabled=? WHERE id=?", (int(body.disabled), uid))
             if body.disabled:
                 accounts.sign_out_everywhere(db, uid)   # its calendar feeds too
                 accounts.end_lost_access(db)   # its share links stop for good
-        note("account.disable" if body.disabled else "account.enable")
-    if body.reset_password:
-        out["temporary_password"] = accounts.set_temp_password(db, uid)   # signs out everywhere: it may follow a lost device
-        out["temporary_days"] = config.setting("TEMP_PASSWORD_DAYS")
-        note("account.reset")
-    if body.disable_2fa:
-        accounts.turn_off_2fa(db, uid, passkeys_too=True)
-        note("2fa.reset")
+            note("account.disable" if body.disabled else "account.enable")
+        if body.reset_password:
+            out["temporary_password"] = accounts.set_temp_password(db, uid, pw=pw, pw_hash=pw_hash)   # signs out everywhere: it may follow a lost device
+            out["temporary_days"] = config.setting("TEMP_PASSWORD_DAYS")
+            note("account.reset")
+        if body.disable_2fa:
+            accounts.turn_off_2fa(db, uid, passkeys_too=True)
+            note("2fa.reset")
     return out
 
 
