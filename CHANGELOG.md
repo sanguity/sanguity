@@ -13,6 +13,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
+- Accounts: removing any account for good (not only when handing profiles over), taking an admin's role away, and
+  enabling a disabled account now require a fresh identity check (#1564).
 
 ## [0.3.0] - 2026-12-07
 
