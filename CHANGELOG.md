@@ -22,6 +22,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   second factor (#1542).
 - Accounts: removing any account for good (not only when handing profiles over), taking an admin's role away, and
   enabling a disabled account now require a fresh identity check (#1564).
+- Accounts: two admins demoting, disabling or removing each other at the same moment can no longer both succeed and
+  leave the install without an active admin; account edits now run atomically in one transaction (#1565).
 
 ## [0.3.0] - 2026-12-07
 
