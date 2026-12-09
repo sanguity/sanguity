@@ -10,6 +10,11 @@ open-source practice. Questions are welcome as issues.
 - **A security problem?** Don't open an issue: see [SECURITY.md](SECURITY.md).
 - **A bug or an idea?** Use the [bug report](https://github.com/sanguity/sanguity/issues/new?template=bug-report.yml)
   or [feature request](https://github.com/sanguity/sanguity/issues/new?template=feature-request.yml) form.
+- **Want to send code?** [Importers](#writing-an-importer),
+  [condition presets](#adding-a-condition-to-the-dashboard-presets),
+  [lab names and spellings](#adding-a-lab-a-spelling-or-a-code-to-lab-aliasesjson) and
+  ["What is this test?" pages](#adding-a-what-is-this-test-page) are welcome as pull requests. For anything else, a
+  small fix too, ask in the issue first and wait for a maintainer's yes.
 
 ## Set up with the demo data
 
@@ -271,8 +276,9 @@ TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name i
 
 ## How changes are reviewed
 
-1. For anything bigger than a small fix, open or find an issue first, so the approach can be agreed before you
-   write it.
+1. Unless it's one of the additions named at the top of this page, ask in the issue (open one if there is none) and
+   wait for a maintainer's yes before you write it. Issues aren't assigned to outside contributors. A pull request
+   nobody agreed to may be closed without review.
 2. Work on a branch in your fork, push it there, and open a pull request from it against **`dev`** of
    `sanguity/sanguity`. Keep it to one change, say what it does and why, link the issue (`Closes #123`), and include
    a screenshot of the demo data for a visible change. Tick **Allow edits by maintainers**, so a small fix can be
