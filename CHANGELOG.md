@@ -17,6 +17,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   plain HTTP), so an HTTPS request rejects a plain `sg_session` cookie and an ended `__Host-` cookie no longer hides a
   live `sg_session` over plain HTTP; signing in over HTTPS also ends any replaced plain-HTTP session row (switching
   between HTTP and HTTPS or changing `COOKIE_SECURE` requires signing in again) (#1560).
+- An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
+  settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
+  second factor (#1542).
 
 ## [0.3.0] - 2026-12-07
 

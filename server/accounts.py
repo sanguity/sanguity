@@ -145,6 +145,12 @@ def admin_needs_second_factor(db, u):
     return bool(u["is_admin"]) and not signed_in_with_two(db, u) and not solo_install(db)
 
 
+def is_admin(db, s):
+    """(#1542) Whether session s has admin access right now: an admin account with a second factor once the server
+    has more than one account (matching main.admin)."""
+    return s is not None and "is_admin" in s.keys() and bool(s["is_admin"]) and not admin_needs_second_factor(db, s)
+
+
 def short_password_check(db, uid):
     """After a second factor went: a password only allowed because of it has to be replaced at the next sign-in."""
     u = db.execute("SELECT id, totp_secret FROM users WHERE id=?", (uid,)).fetchone()

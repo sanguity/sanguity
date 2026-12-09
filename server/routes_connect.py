@@ -36,7 +36,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
-from . import connections as conns, db as dbm, sync
+from . import accounts, connections as conns, db as dbm, sync
 from .main import _client_ip, admin, connected, get_db, need, user
 
 router = APIRouter()   # the pages, when the app serves www/ itself; the API, refused while connected sources are off (#1096)
@@ -53,7 +53,7 @@ def _problem(e):
 def list_connections(pid: int, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
     return {"can_connect": role in ("owner", "editor"), "sources": conns.choices(db),
-            "connections": conns.for_profile(db, pid), "admin": bool(s["is_admin"])}
+            "connections": conns.for_profile(db, pid), "admin": accounts.is_admin(db, s)}
 
 
 class Start(BaseModel):
