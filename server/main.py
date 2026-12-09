@@ -1864,8 +1864,7 @@ def remove_user(uid: int, body: UserRemove, request: Request, s=Depends(admin), 
             f"{target['username']} is the only owner of {', '.join(sole)}. Who should own "
             f"{'it' if len(sole) == 1 else 'them'} instead? Without an owner nobody can share or rename "
             f"{'it' if len(sole) == 1 else 'them'}."})
-    if sole and hand_to is not None:   # a way into those profiles' records, for the admin or whoever they name (#590)
-        fresh(request, s, "hand profiles over")
+    fresh(request, s, "hand profiles over" if sole and hand_to is not None else "remove an account")   # (#590, #1564)
     gone = accounts.remove(db, uid, hand_to)
     activity.log(db, "account.remove", s, detail=gone, ip=_client_ip(request))
     return {"ok": True, **gone}
@@ -1929,9 +1928,12 @@ def edit_user(uid: int, body: UserPatch, request: Request, s=Depends(admin), db=
     if body.reset_password and oidc.only(db):   # (#1109) no password signs in: a one-time one would be no way in
         raise HTTPException(409, f"Passwords are off while Sign in with {oidc.load(db)['label']} only is on: {target['username']} "
                                  "signs in there. Link their identity under their account's menu, or turn OIDC only off first.")
-    if body.reset_password or body.disable_2fa or (body.is_admin and not target["is_admin"]):   # a way into the account
+    if (body.reset_password or body.disable_2fa
+            or (body.is_admin is not None and body.is_admin != bool(target["is_admin"]))
+            or (body.disabled is False and target["disabled"])):   # a way into the account, or taking/restoring power (#590, #1564)
         fresh(request, s, "reset a password" if body.reset_password else "turn off two-factor sign-in"
-              if body.disable_2fa else "make an admin")
+              if body.disable_2fa else ("make an admin" if body.is_admin else "remove admin")
+              if body.is_admin is not None and body.is_admin != bool(target["is_admin"]) else "enable an account")
     sole = [name for _, name in accounts.sole_owned(db, uid)] if body.disabled and not target["disabled"] else []
     if sole and not body.force:   # nobody else could then share or rename these; the client asks, then resends with force
         raise HTTPException(409, {"sole_owner_of": sole, "message":
