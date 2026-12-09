@@ -5,7 +5,7 @@ out of the database's reach (atrest.load_pepper: stored in it only encrypted wit
 sanguity.db can't be checked against guesses without the key file too. Hashes from before the pepper (plain
 Argon2id) still verify, and are replaced at the person's next sign-in (needs_rehash).
 """
-import array, base64, contextlib, gzip, hashlib, heapq, hmac, math, os, re, secrets, threading, time
+import array, base64, contextlib, gzip, hashlib, heapq, hmac, ipaddress, math, os, re, secrets, threading, time
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -38,6 +38,17 @@ def pepper_mac(data):
     return hmac.new(_pepper, data, hashlib.sha256).digest()
 
 
+def valid_utf8(text):
+    """Whether text can be encoded as UTF-8 (False for lone UTF-16 surrogates such as \\ud800 from JSON)."""
+    if not isinstance(text, str):
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _peppered(pw):
     return base64.b64encode(pepper_mac(pw.encode("utf-8"))).decode()
 
@@ -65,6 +76,8 @@ def hash_password(pw):
 def verify_password(stored, pw):
     """True when pw matches. A missing account still costs one hash, so response time doesn't reveal usernames.
     A hash from before the pepper (plain Argon2id) is checked the old way."""
+    if not valid_utf8(pw):
+        return False
     if stored and stored.startswith(PEPPERED):
         stored, pw = stored[len(PEPPERED):], _peppered(pw)
     with _slot():
@@ -106,6 +119,8 @@ class _Breached:
                 self._blob, self._starts = blob, starts   # the last start is the end of the blob
 
     def __contains__(self, word):
+        if not valid_utf8(word):
+            return False
         if self._blob is None:
             self._load()
         key, blob, starts = word.encode("utf-8"), self._blob, self._starts
@@ -141,6 +156,8 @@ def password_problem(pw, username="", minimum=None):
     minimum = minimum or config.setting("PASSWORD_MIN_LENGTH")
     if not isinstance(pw, str) or len(pw) < minimum:
         return f"Use at least {minimum} characters. A few unrelated words make a strong, memorable password."
+    if not valid_utf8(pw):
+        return "That password contains characters that can't be saved."
     if len(pw) > config.PASSWORD_MAX:
         return f"Use at most {config.PASSWORD_MAX} characters."
     if len(set(pw)) < 4:
@@ -158,6 +175,8 @@ def password_problem(pw, username="", minimum=None):
 def username_problem(name):
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 64:
         return "Usernames are 1 to 64 characters."
+    if not valid_utf8(name):
+        return "Usernames can't contain invalid characters."
     if any(c.isspace() or c in ":/\\<>\"'" for c in name.strip()):
         return "Usernames can't contain spaces or : / \\ < > \" '."
     return None
@@ -168,11 +187,11 @@ def new_token():
 
 
 def token_hash(token):
-    return hashlib.sha256(token.encode()).hexdigest()
+    return hashlib.sha256(token.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def same(a, b):
-    return hmac.compare_digest(a.encode(), b.encode())
+    return hmac.compare_digest(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))
 
 
 class Throttle:
@@ -328,13 +347,36 @@ def oidc_keys(address, device=None):
     return (key("pair", "oidc", device),) if device else (key("ip", "oidc", address),)
 
 
-def passkey_keys(address, device=None, uid=None):
+def address_group(ip):
+    """Where sign-ins are counted from: an IPv4 address, or an IPv6 address's /64 (one household's, or one attacker's);
+    one that carries an IPv4 address (mapped, 6to4's 2002::/16, Teredo's 2001::/32: #1111) by that address, as every
+    /64 of it is the same host's."""
+    try:
+        a = ipaddress.ip_address(str(ip or "").split("%")[0])
+    except ValueError:
+        return str(ip or "?")[:64]
+    if a.version == 6:
+        v4 = a.ipv4_mapped or a.sixtofour or (a.teredo[1] if a.teredo else None)
+        return str(v4) if v4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
+    return str(a)
+
+
+def passkey_keys(address, device=None, uid=None, step="passkey"):
     """Throttle keys for a passkey's answer (#1187's review), as oidc_keys: a browser that has signed in here before
     (device) counts on its own, any other with its address; the fresh check (uid, the signed-in account) on that
-    account at this address, so no one else's failures behind the same address hold up a signed-in session's."""
+    account at this address, so no one else's failures behind the same address hold up a signed-in session's.
+    step="passkey-options" (#1569) uses kind "ip" (never stricter for a known browser or a ticketed second step than
+    for an unknown one) and groups addresses by address_group (an IPv6 address's /64)."""
+    if step == "passkey-options":
+        group = address_group(address)
+        if uid is not None:
+            return (key("ip", step, "u", uid, group),)
+        if device:
+            return (key("ip", step, "d", device),)
+        return (key("ip", step, group),)
     if uid is not None:
-        return (key("pair", "passkey", uid, address),)
-    return (key("pair", "passkey", device),) if device else (key("ip", "passkey", address),)
+        return (key("pair", step, uid, address),)
+    return (key("pair", step, device),) if device else (key("ip", step, address),)
 
 
 class SignInThrottle(Throttle):

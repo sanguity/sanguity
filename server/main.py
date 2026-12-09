@@ -596,6 +596,8 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
         sec.throttle.fail(*keys)
         _audit("setup.fail", request)
         raise HTTPException(403, "That setup code is wrong. " + general.where_code().replace("It's in", "The current one is in", 1))   # (#1428)
+    if body.profile_name and not sec.valid_utf8(body.profile_name):
+        raise HTTPException(400, "Profile names can't contain invalid characters.")
     with dbm.transaction(db):
         if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             raise HTTPException(409, "Sanguity is already set up. Sign in instead.")
@@ -660,7 +662,7 @@ def _oidc_only(db, request, step):
 def login(body: Login, request: Request, response: Response, db=Depends(get_db)):
     _oidc_only(db, request, "password")
     name = body.username.strip()[:64]
-    u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()
+    u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone() if sec.valid_utf8(name) else None
     device = _known_device(request, db, u)
     keys = sec.login_keys(name, _client_ip(request), device)
     if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
@@ -897,7 +899,17 @@ def login_passkey_options(body: PasskeyStart, request: Request, db=Depends(get_d
         uid = _tickets.get(body.ticket[:200])
         if not uid:
             raise HTTPException(401, "That took too long. Enter your password again.")
-    state, options = passkeys.authentication_options(db, request.headers.get("origin"), uid, ticket=body.ticket[:200] if uid else None)
+    ip = _client_ip(request)
+    opt_keys = sec.passkey_keys(ip, _known_device(request, db, None, any_account=True), uid=uid, step="passkey-options")
+    if (w := sec.throttle.take(*opt_keys)):
+        _audit("login.throttled", request, step="passkey")
+        raise HTTPException(429, f"Too many passkey requests. Try again in {w} seconds.", headers={"Retry-After": str(w)})
+    try:
+        state, options = passkeys.authentication_options(db, request.headers.get("origin"), uid,
+                                                         ticket=body.ticket[:200] if uid else None, ip=ip)
+    except passkeys.PasskeyError:
+        sec.throttle.give_back(*opt_keys)
+        raise
     return {"state": state, "options": options}
 
 
@@ -906,7 +918,8 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
     """Sign in with a passkey: the step after the password or the sign-in provider (with the ticket), or on its own."""
     if not body.ticket:
         _oidc_only(db, request, "passkey")
-    keys = sec.passkey_keys(_client_ip(request), _known_device(request, db, None, any_account=True))
+    ip, device = _client_ip(request), _known_device(request, db, None, any_account=True)
+    keys = sec.passkey_keys(ip, device)
     if (w := sec.throttle.wait(*keys)):
         _audit("login.throttled", request, step="passkey")
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
@@ -915,17 +928,20 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
         want = _tickets.get(body.ticket[:200])
         if not want:
             raise HTTPException(401, "That took too long. Enter your password again.")
+    opt_keys = sec.passkey_keys(ip, device, uid=want, step="passkey-options")
     try:
         uid, name, person = passkeys.authenticate(db, body.state[:200], body.credential, ticket=(body.ticket or "")[:200] or None)
     except passkeys.PasskeyError as e:
         if not e.counted:   # (#1187's review) a state that matches nothing: not counted, nor kept as a failed sign-in
             _audit("login.refused", request, warn=False, step="passkey", reason=str(e)[:200])
             raise
+        sec.throttle.give_back(*opt_keys)   # the server-issued challenge was used up
         sec.throttle.fail(*keys)
         if body.ticket:
             _tickets.failed(body.ticket[:200])
         _audit("login.fail", request, step="passkey", reason=str(e)[:200])
         raise
+    sec.throttle.give_back(*opt_keys)
     if want is not None and uid != want:   # the state was issued for this ticket's account, so this can't happen
         raise HTTPException(401, passkeys.STALE)
     u = db.execute("SELECT * FROM users WHERE id=? AND disabled=0", (uid,)).fetchone()
@@ -1374,6 +1390,8 @@ def passkey_add(body: PasskeyRegister, request: Request, s=Depends(settled), db=
 
 @app.patch("/api/me/passkeys/{pk}")
 def passkey_rename(pk: int, body: PasskeyRename, s=Depends(settled), db=Depends(get_db)):
+    if not sec.valid_utf8(body.name):
+        raise HTTPException(400, "That passkey name contains characters that can't be saved.")
     name = " ".join(body.name.split())[:passkeys.NAME_MAX]
     if not name:
         raise HTTPException(400, "Give the passkey a name.")
@@ -1448,6 +1466,8 @@ def _profile_name(name):
     name = (name or "").strip()
     if not 1 <= len(name) <= 80:
         raise HTTPException(400, "Profile names are 1 to 80 characters.")
+    if not sec.valid_utf8(name):
+        raise HTTPException(400, "Profile names can't contain invalid characters.")
     return name
 
 

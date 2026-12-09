@@ -34,14 +34,14 @@ The provider's settings are the install's (meta OIDC_META, plain: none is a secr
 which wins (#999's rule). Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's
 sub), the account, when linked and last used, and the name the provider gave for it (encrypted), to show.
 """
-import base64, hashlib, hmac, ipaddress, json, re, secrets, threading, time, urllib.parse
+import base64, hashlib, hmac, json, re, secrets, threading, time, urllib.parse
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
-from . import config, crypto, db as dbm, net, outside, smart
+from . import config, crypto, db as dbm, net, outside, security as sec, smart
 
 OIDC_META, SECRET_META = "oidc", "oidc.secret"
 AUTH_TIME_META = "oidc.auth_time"   # (#1187's review) the provider as set up when its last ID token said when (says_when)
@@ -464,21 +464,10 @@ def multi_factor(claims, acr):
 # ---------------------------------------------------------------- the flow
 
 def _hash(v):
-    return hashlib.sha256(v.encode()).hexdigest()
+    return hashlib.sha256(v.encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def address_group(ip):
-    """Where sign-ins are counted from: an IPv4 address, or an IPv6 address's /64 (one household's, or one attacker's);
-    one that carries an IPv4 address (mapped, 6to4's 2002::/16, Teredo's 2001::/32: #1111) by that address, as every
-    /64 of it is the same host's."""
-    try:
-        a = ipaddress.ip_address(str(ip or "").split("%")[0])
-    except ValueError:
-        return str(ip or "?")[:64]
-    if a.version == 6:
-        v4 = a.ipv4_mapped or a.sixtofour or (a.teredo[1] if a.teredo else None)
-        return str(v4) if v4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
-    return str(a)
+address_group = sec.address_group
 
 
 class _Pending:
@@ -584,6 +573,8 @@ def _exchange(db, c, conf, cfg, code, entry):
     data = data if isinstance(data, dict) else {}
     if r.status != 200 or not isinstance(data.get("id_token"), str):
         err = str(data.get("error") or "")[:60]
+        if not sec.valid_utf8(err):
+            err = ""
         if err == "invalid_client" or r.status == 401:
             raise OidcError("The sign-in provider refused Sanguity's client ID or secret. Check Settings → Install → "
                             "Accounts and sign-in → Sign-in provider.", 502)
@@ -604,12 +595,13 @@ def finish(db, state, code, browser, error=None, who=None, ip=None):
         raise OidcError("That sign-in was started in another browser, or this one's cookies were cleared. Start it again here.", 401,
                         counted=False)
     if error:
-        raise OidcError("The sign-in provider didn't sign you in" + (f" ({str(error)[:60]})" if error != "access_denied" else "")
+        shown = str(error)[:60] if isinstance(error, str) and sec.valid_utf8(error) and error != "access_denied" else ""
+        raise OidcError("The sign-in provider didn't sign you in" + (f" ({shown})" if shown else "")
                         + ". Nothing changed here.", 401, counted=False)
     cfg = load(db)
     if not configured(cfg) or (cfg["issuer"], cfg["client_id"]) != (entry["issuer"], entry["client_id"]):
         raise OidcError("The sign-in provider was changed meanwhile. Start again.", 409, counted=False)
-    if not isinstance(code, str) or not 0 < len(code) <= 2000:
+    if not isinstance(code, str) or not 0 < len(code) <= 2000 or not sec.valid_utf8(code):
         raise OidcError("The sign-in provider sent no code back. Start again.", 401, counted=False)
     c = client(db, who, ip)
     conf = discover(db, c)
