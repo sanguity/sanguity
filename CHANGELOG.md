@@ -161,15 +161,15 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   premium" does that (#1573).
 
 ### Upgrade notes
-- **Payments files**: a payee or memo that says only "premium" is now filed as medical spending, not a health insurance
-  premium. Use a category such as "Health insurance premiums" (or "insurance premium" in the memo), and import the file
-  again to re-file earlier rows (#1573).
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
   the URL base at the same place inside the whole data folder. To give the web container only what it needs, change
   its data mount from `- ${DATA_DIR:-./data}:/data:ro` to `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add
   `cap_drop: [ALL]` and `security_opt: ["no-new-privileges:true"]` to each service, with
   `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
 - **PUID 0 (root)** is refused by setup, which says so in its log; PGID 0 still works (#1548).
+- **Payments files**: a payee or memo that says only "premium" is now filed as medical spending, not a health insurance
+  premium. Use a category such as "Health insurance premiums" (or "insurance premium" in the memo), and import the file
+  again to re-file earlier rows (#1573).
 
 ## [0.3.0] - 2026-12-07
 
