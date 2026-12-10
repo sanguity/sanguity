@@ -693,6 +693,34 @@ class DateShift(unittest.TestCase):
         with open(os.path.join(self.work, "out", "doc.json")) as f:
             self.assertNotIn(b64("Seen by Dr Wolstenholme"), f.read(), "the document's data isn't kept")
 
+    CCD_TABLE = ('<?xml version="1.0"?><ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                 '<component><structuredBody><component><section><templateId root="2.16.840.1.113883.10.20.22.2.3.1"/>'
+                 '<title>Results</title><text><table><thead><tr><th>Test</th><th>Value</th><th>Range</th></tr></thead><tbody>'
+                 '<tr><td ID="res-ldl">LDL cholesterol</td><td>131.5 mg/dL</td><td ID="rng-ldl">&lt; 100 mg/dL</td></tr>'
+                 '<tr><td ID="res-bp">Blood pressure</td><td>148/92 mmHg</td><td ID="rng-bp">90/60 - 120/80</td></tr>'
+                 '</tbody></table></text><entry><observation classCode="OBS" moodCode="EVN">'
+                 '<code code="2089-1"/><value xsi:type="PQ" value="131.5" unit="mg/dL"/></observation></entry>'
+                 '</section></component></structuredBody></component></ClinicalDocument>')
+
+    def test_jitter_also_moves_the_values_in_a_ccda_narrative_table(self):   # #1594
+        self.write("ccd.xml", self.CCD_TABLE)
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "ccd.xml"), encoding="utf-8") as f:
+            plain = f.read()
+        self.assertIn("131.5 mg/dL", plain, "without --jitter the narrative is as it was")
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out2"), jitter=20)
+        with open(os.path.join(self.work, "out2", "ccd.xml"), encoding="utf-8") as f:
+            out = f.read()
+        self.assertNotIn("131.5", out, "neither the narrative value nor the coded one stays")
+        self.assertNotIn("148/92", out)
+        coded = re.search(r'<value xsi:type="PQ" value="([\d.]+)" unit="mg/dL"', out).group(1)
+        self.assertIn(f"<td>{coded} mg/dL</td>", out, "the narrative shows the value the entry holds")
+        self.assertIn("&lt; 100 mg/dL", out, "a reference range is kept")
+        self.assertIn("90/60 - 120/80", out)
+        bp = re.search(r"<td>(\d+)/(\d+) mmHg</td>", out)
+        self.assertTrue(bp and 148 * 0.8 <= int(bp.group(1)) <= 148 * 1.2 and 92 * 0.8 <= int(bp.group(2)) <= 92 * 1.2, out)
+
     def test_file_names_and_times_move_with_the_records(self):
         self.write("Bank4471_Activity_20261128.CSV", "Posting Date,Description,Amount\n11/03/2026,PHARMACY,-12.50\n")
         self.write("CCD_20261128.xml", '<?xml version="1.0"?><?generator made="2026-11-28T09:30:12"?>'

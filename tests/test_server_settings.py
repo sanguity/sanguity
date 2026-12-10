@@ -1064,6 +1064,12 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         with open(os.path.join(ROOT, "docker", "nginx-main.conf"), encoding="utf-8") as f:
             self.assertIn("worker_connections 1024;", f.read())
 
+    def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
+        from server import server_settings as ss
+        h = ss.DEFS["LOG_LEVEL"].help
+        self.assertIn("username", h)
+        self.assertNotRegex(h, r"a name, a value typed in")
+
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
         profile's name, a value typed in or a password."""
