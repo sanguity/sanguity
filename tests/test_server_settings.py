@@ -1164,10 +1164,11 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                 ss.promote(say=QUIET)
                 self.assertEqual(outside.proxy().password, "from the environment", "its own proxy again")
                 self.assertFalse(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
-            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "a new one"}):
                 self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
                 restart()
                 ss.promote(say=QUIET)
+                self.assertEqual(outside.proxy().password, "")
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "a new one"}):   # changed there after the move
                 self.assertEqual(outside.proxy().password, "a new one", "a new password: kept for where it goes next")
         finally:
             dbm.meta_set(db, "outside.proxy_password_env", None)

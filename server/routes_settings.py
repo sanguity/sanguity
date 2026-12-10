@@ -636,6 +636,9 @@ def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=D
     _https_check(body.values)
     _risky_guard(body.values, body.confirm)
     fresh(request, s, "change a server setting")
+    if "OUTBOUND_PROXY" in body.values:
+        from . import outside
+        outside.keep_env_password(db)
     try:
         changed = server_settings.change(body.values, by=s["username"])
     except server_settings.Refused as e:

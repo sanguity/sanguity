@@ -286,6 +286,15 @@ def _env_proxy(password, address=None, claim=False, db=None):
     return kept.get("proxy")
 
 
+def keep_env_password(db):
+    """(#1553) As an admin changes the proxy: the environment's password is kept for the one in force, if it was sent
+    to none yet (an install just upgraded), so the next isn't the first it's sent to."""
+    from . import server_settings
+    password, address = config.managed(PROXY_PASSWORD_ENV), server_settings.value("OUTBOUND_PROXY")
+    if password is not None and address:
+        _env_proxy(password, address, claim=True, db=db)
+
+
 def proxy_password_elsewhere(address):
     """Whether the environment's password was first sent to another proxy than address, so isn't sent to it."""
     password = config.managed(PROXY_PASSWORD_ENV)

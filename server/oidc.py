@@ -278,6 +278,8 @@ def save(db, cfg, secret=None):
     before = load(db)
     if secret is None and moved(before, cfg):
         secret = ""
+    if (v := config.managed(SECRET_ENV)) is not None and moved(before, cfg):
+        _env_origin(db, v, claim=True)   # the environment's: kept for the issuer until now, if it was sent to none yet
     if any(cfg[k] != before[k] for k in ("issuer", "client_id")) or secret is not None:
         cfg = {**cfg, "changed": dbm.now()}   # its identities' sign-ins before this don't show it works (may_go_only)
     if not configured(cfg):
