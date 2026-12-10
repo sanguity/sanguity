@@ -592,6 +592,20 @@ class Journal(unittest.TestCase):
         self.assertEqual(clean, journal_photos.strip(JPEG)[0], "the picture otherwise as sent")
         self.assertEqual(journal_photos.strip(JPEG)[2], [], "a JFIF header with no thumbnail: nothing taken out")
 
+    def test_photo_jfif_short_or_with_more_after(self):
+        # (#1559) a JFIF block too short to be its header is dropped; bytes after a 0 x 0 thumbnail are taken out too
+        def seg(m, body):
+            return b"\xff" + bytes([m]) + struct.pack(">H", len(body) + 2) + body
+        head = b"JFIF\0\x01\x02\x00\x00\x48\x00\x48"
+        clean, kind, removed = journal_photos.strip(JPEG[:2] + seg(0xE0, head[:10]) + JPEG[20:])
+        self.assertEqual((kind, removed), ("jpeg", ["other"]))
+        self.assertEqual(clean, journal_photos.strip(JPEG[:2] + JPEG[20:])[0], "no JFIF block left")
+        after = b"Fictional bytes after the header"
+        clean, kind, removed = journal_photos.strip(JPEG[:2] + seg(0xE0, head + b"\x00\x00" + after) + JPEG[20:])
+        self.assertEqual((kind, removed), ("jpeg", ["other"]))
+        self.assertNotIn(after, clean)
+        self.assertEqual(clean[:20], JPEG[:2] + seg(0xE0, head + b"\x00\x00"))
+
     def test_photos(self):
         sent = self.photo(jpeg_with_metadata())
         self.assertEqual((sent["type"], sent["removed"][0]), ("jpeg", "where it was taken (GPS location)"))
