@@ -974,8 +974,7 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                 self.addCleanup(s.close)
                 return s
 
-            def closed_after(s):   # seconds until the server closed it (TimeoutError if it never does)
-                began = time.monotonic()
+            def closed_after(s, began):   # seconds from began until the server closed it (TimeoutError if it never does)
                 try:
                     while s.recv(1024):
                         pass
@@ -990,9 +989,11 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                     self.assertTrue(chunk, got)
                     got += chunk
                 return got
+            began = time.monotonic()   # before the connection: its timer starts as it's made
             s = connect()
             s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n")   # no blank line: never finished
-            self.assertLess(closed_after(s), 4, "an unfinished head closed after the timeout")
+            took = closed_after(s, began)
+            self.assertTrue(0.9 <= took < 3, f"an unfinished head closed after the timeout, not before ({took:.2f} s)")
             s = connect()
             began, gone = time.monotonic(), None
             try:   # a line now and then doesn't keep it open: the whole head in time, as nginx
@@ -1003,10 +1004,13 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                 gone = time.monotonic() - began
             self.assertLess(gone or 99, 2.2, "a head trickled in closed after the timeout")
             s = connect()
+            time.sleep(0.8)   # a first head late in its time, so the connection's first timer would fire during the next
             s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
             self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"))
+            began = time.monotonic()
             s.sendall(b"GET / HTTP/1.1\r\n")   # kept alive, then a second head that never finishes
-            self.assertLess(closed_after(s), 4, "a later head on a kept-alive connection too")
+            took = closed_after(s, began)
+            self.assertTrue(0.9 <= took < 3, f"a later head on a kept-alive connection: timed afresh ({took:.2f} s)")
             s = connect()
             s.sendall(b"GET / HTTP/1.1\r\n")
             time.sleep(0.4)
