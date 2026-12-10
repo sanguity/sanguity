@@ -15735,6 +15735,32 @@ def main():
                       ctrl452 is None or ctrl452 == [[[False, True], "#costs-claims", "medications", False, None], ["#costs-claims", "costs", "claims", key275, "Pharmacy", True, False, None]], ctrl452)
                 check("…and that new tab shows them as the click does: the claims in sight, the line saying they're filtered with them, focus in their search (#456)",
                       ctrl452 is None or arrive456 == [True, True, True], arrive456)
+                # (#1524, review) each hand-over is its own new tab's: two made before either tab opens (Ctrl-clicks on two
+                # drugs' links, one after the other) each open on their own drug's claims, neither drug in an address; a
+                # sign-out clears those not yet taken
+                two1524 = None
+                pair1524 = js("() => MEDS.filter(m => medClaims(m).length).slice(0, 2).map(m => m.key)")
+                if len(pair1524) == 2:
+                    HAND1524 = """keys => keys.map(k => { const a = document.createElement('a'); a.setAttribute('href', '#costs-claims');
+                        medOnCosts(MEDS.find(m => m.key === k), {ctrlKey: true, button: 0, currentTarget: a, target: a, stopPropagation() {}, preventDefault() {}});
+                        return a.getAttribute('href'); })"""
+                    hrefs1524 = js(HAND1524, pair1524)
+                    got1524 = []
+                    for h in hrefs1524:
+                        np1524 = page.context.new_page()
+                        np1524.goto(page.url.split("#")[0] + h)
+                        np1524.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                        np1524.wait_for_timeout(300)
+                        got1524.append(np1524.evaluate("k => [costState.q, location.href.toLowerCase().includes(encodeURIComponent(k).toLowerCase())]", pair1524[len(got1524)]))
+                        np1524.close()
+                    js("save()")   # (this page's view saved again, over the new tabs')
+                    js(HAND1524, pair1524)
+                    LEFT1524 = "Object.keys(localStorage).filter(k => k.startsWith('sg-med-claims')).length"
+                    two1524 = [hrefs1524, got1524, js(LEFT1524), js(f"(forgetWaiting(), {LEFT1524})")]
+                check("…(#1524) two drugs' claims opened in new tabs before either loads each open on their own drug's, neither in an address; "
+                      "a sign-out clears hand-overs not taken",
+                      two1524 is None or (len(set(two1524[0])) == 2 and two1524[1] == [[pair1524[0], False], [pair1524[1], False]] and two1524[2:] == [2, 0]),
+                      [pair1524, two1524])
                 # (#475) the period it widens, to show claims outside it, is for this visit: with 30 days saved (or a
                 # zoom), the link shows them on All, and the saved period is still the person's, on another tab and after
                 # a reload; it saved All. (No address names a drug since #1524.)
