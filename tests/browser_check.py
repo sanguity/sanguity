@@ -7538,7 +7538,7 @@ def main():
             for who, trace in (("visitor", None), ("app user", "ht-profile")):
                 ctx1590 = browser.new_context()
                 p1590 = ctx1590.new_page()
-                p1590.goto(base + "/share.html")
+                p1590.goto(base + "/login.html")   # an app page, not share.html: share.js there would sweep the copy as it installs
                 if trace:
                     p1590.evaluate("k => localStorage.setItem(k, '1')", trace)
                 p1590.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)")
@@ -14965,7 +14965,10 @@ def main():
                 check("…saying what the records say, not advice", "This isn't medical advice" in body
                       and not re.search(r"\b(should|recommend|missed|too (high|low))\b", body, re.I), body[-300:])
                 page.click("#dbody ul.medfills > li >> nth=0")
-                settle(200)
+                try:
+                    page.wait_for_selector("#dbody button:text-is('Medication history')", timeout=5000)
+                except Exception:
+                    pass
                 check("a fill in the history opens the fill, which leads back to the history",
                       js("byId.get(state.selEv)?.k") == "rx" and page.locator("#dbody button:text-is('Medication history')").count() == 1)
                 page.click("#dbody button:text-is('Medication history')")
