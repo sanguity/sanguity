@@ -95,6 +95,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
 - **PUID or PGID set to 0 (root)** is now refused by setup, which says so in its log: set both to a user and group
   other than root (#1548).
+- The anonymiser (`tools/anonymise.py`) reads a `.txt` as a table only when a tab, semicolon or pipe separates it or its
+  first line is a header of three or more columns, so a short letter whose lines have commas becomes "Text removed."
+  instead of being kept, signature and all (#1528).
 
 ## [0.3.0] - 2026-12-07
 
