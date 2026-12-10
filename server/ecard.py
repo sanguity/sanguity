@@ -26,7 +26,7 @@ import hashlib, json, re
 SECTIONS = (("alerts", "Critical alerts", True, True, ("alert", "alerts")),
             ("details", "Personal details", True, False, ("detail", "details")),
             ("allergies", "Allergies", True, True, ("allergy", "allergies")),
-            ("blood", "Blood type", True, True, ("line", "lines")),
+            ("blood", "Blood type", True, True, ("blood type", "blood types")),
             ("contacts", "Emergency contacts", True, True, ("contact", "contacts")),
             ("medications", "Current medications", True, False, ("medication", "medications")),
             ("conditions", "Conditions", True, False, ("condition", "conditions")),
