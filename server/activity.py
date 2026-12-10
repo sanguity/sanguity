@@ -27,6 +27,8 @@ Profile events (profile_id set), readable by the profile's owners:
   outside       {"host", "purpose"}: Sanguity contacted another server for this profile (outside.py, through net.py):
                 a SMART Health Link and a Health Card issuer's keys after the person confirmed (shl.py), or a
                 connected source's hosts ("Connected source: sign-in", "sync", "disconnect"; connections.py, sync.py)
+  outside.cleared {"contacts": n}: an admin cleared the install's history of outside contacts, which took this
+                profile's n outside entries (routes_outside.py, #1556; logged without the admin's address)
   connect       {"source", "host", "reconnect"?}: connected a source by signing in to it (connections.py, #32)
   disconnect    {"source", "revoked", "removed"}: disconnected one, keeping or removing the records it brought;
                 {"source", "ended": true}: the vendor ended access, so it needs a reconnect
@@ -124,7 +126,7 @@ from . import config, crypto, db as dbm
 
 PROFILE_ACTIONS = ("view", "document", "create", "rename", "share", "unshare", "import", "reload", "export", "upload", "discard", "undo", "edit", "outside",
                    "settings", "connect", "disconnect", "calendar", "journal", "summary", "emergency", "watch.secret", "source", "link",
-                   "medication", "labmap", "family", "notify", "insurance", "followup", "request")
+                   "medication", "labmap", "family", "notify", "insurance", "followup", "request", "outside.cleared")
 ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "account.enable", "account.admin",
                    "account.unadmin", "account.reset", "2fa.on", "2fa.off", "2fa.codes", "2fa.recovery", "2fa.reset", "2fa.stopped",
                    "settings.require_2fa", "profile.delete", "account.remove", "profile.repair", "labmap.change",
