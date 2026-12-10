@@ -15659,20 +15659,33 @@ def main():
                       [...document.querySelectorAll('#medToday .dose-today')].some(r => r.querySelector('.dose-med').textContent === w && /Taken · /.test(r.querySelector('.dose-got')?.textContent || ''))]; }""", cur["name"])
                 check("…Today: Taken logs a dose now, its row saying so, without the page loading again and focus kept in the row (#235, #271)",
                       logged275 == [True, "medications", True, True], logged275)
-                # #455: Taken on an "Any time" row (its buttons stay) keeps focus on Taken, as on the Overview, though the
-                # Overview hidden has a button of the same name: a redraw gives focus to the twin shown
+                # #455, #1547: Taken on an "Any time" row: the row then offers "Log another dose" alone, named for the
+                # medication (Taken, Taken late and Skipped staying read as if the tap hadn't registered, and a second tap
+                # logged a second dose; Skipped offered for one taken), and on the Overview's row too, with no ⋯; focus on
+                # it, though the Overview hidden has a button of the same name: a redraw gives focus to the one shown.
+                # Pressed, it logs another, the row as it was, focus kept on it
                 any455 = page.locator("#medToday .dose-today", has=page.locator(".dose-quick")).filter(has=page.locator(".dose-slot", has_text=re.compile("^Any time$"))).first
                 if any455.count():
-                    n455, name455 = len(js("(DATA.doses || []).map(d => d.id)")), any455.locator(".dose-med").inner_text()
+                    n455, name455, row455 = len(js("(DATA.doses || []).map(d => d.id)")), any455.locator(".dose-med").inner_text(), any455.get_attribute("data-dose-row")
                     any455.locator(".dose-quick button:text-is('Taken')").focus()
                     page.keyboard.press("Enter")
                     page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=n455, timeout=20000)
                     settle(300)
-                    f455 = js("""w => { const a = document.activeElement, r = a.closest('#medToday .dose-today');
-                        return [a.textContent, !!r && r.querySelector('.dose-med').textContent === w && r.querySelector('.dose-slot').textContent,
-                          [...document.querySelectorAll('#ovDoses .dose-quick button')].some(b => b.getAttribute('aria-label') === a.getAttribute('aria-label'))]; }""", name455)
-                    check("…Taken on an “Any time” row keeps focus on Taken, a hidden Overview's button of the same name passed over (#455)",
-                          f455[:2] == ["Taken", "Any time"], f455)
+                    # (the Overview's card drawn with every row in it: by the time of day its few rows may leave this one out)
+                    SEEN1547 = """k => { const a = document.activeElement, at = c => c.querySelector(`.dose-today[data-dose-row="${CSS.escape(k)}"]`);
+                        const tab = at(document.getElementById('medToday')), ov = at(todayDoses({id: 'ovDoses1547', few: 99}));
+                        const offers = r => [...r.querySelectorAll('button:not(.dose-med)')].map(b => [b.textContent, b.getAttribute('aria-label')]);
+                        return [a.textContent, a.getAttribute('aria-label'), a.closest('.dose-today') === tab, tab.querySelector('.dose-slot').textContent,
+                          offers(tab), offers(ov), tab.querySelectorAll('.dose-done').length]; }"""
+                    f455 = [js(SEEN1547, row455)]
+                    page.keyboard.press("Enter")
+                    page.wait_for_function("n => (DATA.doses || []).length === n + 2", arg=n455, timeout=20000)
+                    settle(300)
+                    f455.append(js(SEEN1547, row455))
+                    again1547 = ["Log another dose", f"Log another dose: {name455}"]
+                    check("…Taken on an “Any time” row: the row offers “Log another dose” alone, named for it, on the Overview too (no ⋯), focus on it, a "
+                          "hidden Overview's button of the same name passed over (#455, #1547); pressed, it logs another, focus kept there",
+                          [f[:6] for f in f455] == [[*again1547, True, "Any time", [again1547], [again1547]]] * 2 and [f[6] for f in f455] == [1, 2], f455)
                 else:
                     check("…an “Any time” row on Today, to press Taken on (#455)", False, js("document.getElementById('medToday').innerText"))
                 js("""async ids => { for (const d of DATA.doses.filter(d => !ids.includes(d.id))) {
