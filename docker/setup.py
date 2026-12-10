@@ -106,7 +106,7 @@ def seal_build():
 
 def holds(path, records=False):
     """What a build file holds, in plaintext, or None when there's none or it can't be read. records: data.json's,
-    without the time it was built."""
+    without the time it was built, as JSON in one form."""
     try:
         text = crypto.read_file(path)
         if not records:
@@ -114,7 +114,7 @@ def holds(path, records=False):
         data = json.loads(text)
         if isinstance(data, dict):
             data.pop("built", None)
-        return data
+        return json.dumps(data, sort_keys=True)   # (1 and 1.0, or 1 and true, are equal in Python but not here)
     except (OSError, ValueError, RecursionError, crypto.KeyError_):   # (then written again, as before)
         return None
 

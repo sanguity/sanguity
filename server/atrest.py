@@ -129,7 +129,7 @@ def load_pepper(db):
 def seal_everything(db):
     """Encrypt whatever is still plaintext, or encrypted with an older key, with the current key. Safe to repeat.
     Returns {"files": n, "fields": n} changed."""
-    files = 0
+    files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
         with open(path, "rb") as f:
             head = f.read(8)
@@ -140,9 +140,11 @@ def seal_everything(db):
             crypto.reseal_stream(path)
         else:
             crypto.write_file(path, crypto.read_file(path))
-        # (#1544) its times as they were, as a restore puts them back (#1104): the setup build's are its version
-        # (profiles.build_version), which a key rotation doesn't change
-        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+        if path.startswith(build):
+            # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's
+            # version (profiles.build_version), which a key rotation doesn't change. Every other file gets a new time,
+            # so a backup mirror that skips files by size and time copies it again
+            os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
         files += 1
     fields = 0
     for table, key, col in FIELDS:
