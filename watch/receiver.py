@@ -1008,7 +1008,7 @@ class Store:
                 body = read_raw(path)
                 kept = cycle.keep(body, False)
             except Exception as e:   # unreadable: it was never folded in either
-                log("skip", path, type(e).__name__)
+                log("skip an archived upload it can't read", type(e).__name__)   # (#1543) not its path: that names the slot
                 continue
             if kept is not body:
                 crypto.write_file(path, gzip.compress(kept))
@@ -1260,7 +1260,7 @@ def cycle_sweep(stores):
         try:   # one profile that fails (its summary can't be written) doesn't hold up the others'
             _cycle_sweep_slot(stores, slot, on, purge)
         except Exception as e:
-            log("FAILED the cycle records' sweep of", slot or "the first profile", quiet(e))
+            log("FAILED the cycle records' sweep of a profile", quiet(e))   # (#1543) not which: that says it tracked
     # (#946) a deletion said done for a slot that never received anything (just above), no longer asked for: it goes
     top = os.path.join(DATA, "public", "profiles")
     for slot in [""] + sorted(n for n in (os.listdir(top) if os.path.isdir(top) else ()) if n.isdigit()):
