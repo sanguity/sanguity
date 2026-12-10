@@ -938,7 +938,7 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         entry.serve_once_started(stopped, mock.Mock(run=lambda: ran.append(1)), poll=0.01).join(5)
         self.assertEqual(ran, [], "a server stopped before it started: never served over HTTPS")
 
-    def test_b6_built_in_https_closes_an_unfinished_request_head_and_caps_connections(self):
+    def test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections(self):
         """(#1519) The built-in HTTPS listener, as python -m server builds it, closes a connection whose request head
         hasn't all arrived within a minute (nginx's client_header_timeout; a second here), the first request's or a
         later one's on a kept-alive connection, and caps its connections at nginx's worker_connections. A head that
