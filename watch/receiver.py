@@ -471,21 +471,31 @@ def _migrate(slot):
     db = os.path.join(slot_dir(slot), "watch.db")
     if os.path.isfile(db) and not crypto.file_is_encrypted(db):   # an SQLite file from before encryption
         con = sqlite3.connect(db)
-        con.execute("PRAGMA journal_mode=DELETE")   # folds in and removes its -wal; an in-memory copy can't use WAL
-        image = con.serialize()
-        con.close()
-        crypto.write_file(db, image)
-        for ext in ("-wal", "-shm"):
-            if os.path.exists(db + ext):
-                os.remove(db + ext)
-        n += 1
+        try:
+            con.execute("PRAGMA journal_mode=DELETE")   # folds in and removes its -wal; an in-memory copy can't use WAL
+            image = con.serialize()
+        except sqlite3.DatabaseError:   # (#596) not one: sealed as it is below, then set aside by Store
+            image = None
+        finally:
+            con.close()
+        if image is not None:
+            crypto.write_file(db, image)
+            for ext in ("-wal", "-shm"):
+                if os.path.exists(db + ext):
+                    os.remove(db + ext)
+            n += 1
     paths = [p for _, p in raw_files(slot)] + [db, summary_file(slot), cycle_file(slot)] + ecg_files(slot)   # ECG samples (#182), cycle.json (#1189)
     for p in paths:
         if os.path.isfile(p):
             with open(p, "rb") as f:
                 head = f.read(8)
             if crypto.needs_resealing(head):
-                crypto.write_file(p, crypto.read_file(p))
+                try:
+                    crypto.write_file(p, crypto.read_file(p))
+                except crypto.KeyError_:
+                    if p != db or not _known_key(p):
+                        raise   # a key the key file lacks: every slot's would fail
+                    continue   # (#596) a damaged database, under an older key: Store sets it aside
                 n += 1
     return n
 
@@ -509,23 +519,16 @@ class Store:
         self.slot = slot
         os.makedirs(slot_dir(slot), exist_ok=True)
         self.path = os.path.join(slot_dir(slot), "watch.db")
-        try:
-            self._open()
-        except (sqlite3.DatabaseError, crypto.KeyError_) as e:   # (#596) one damaged slot doesn't stop the others
-            if isinstance(e, crypto.KeyError_) and not _known_key(self.path):
-                raise   # a key the key file lacks: every slot's would fail
-            self.db.close()
-            aside = f"{self.path}.unreadable-{datetime.now(timezone.utc).strftime(STAMP)}"
-            os.replace(self.path, aside)
-            log(f"set aside the watch.db of {f'profile {slot}' if slot else 'the first profile'}, which can't be read "
-                f"({type(e).__name__}), as {aside}: starting it again from its archived uploads")
-            self._open()   # empty: catch_up folds in all of raw/
-
-    def _open(self):
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
         self.loaded = os.path.isfile(self.path)
         if self.loaded:
-            self.db.deserialize(crypto.read_file(self.path))
+            try:
+                self.db.deserialize(crypto.read_file(self.path))
+                self.db.execute("SELECT count(*) FROM sqlite_master").fetchone()   # what isn't a database fails here
+            except (sqlite3.DatabaseError, crypto.KeyError_) as e:   # (#596) one damaged slot doesn't stop the others
+                if isinstance(e, crypto.KeyError_) and not _known_key(self.path):
+                    raise   # a key the key file lacks: every slot's would fail
+                self._set_aside(e)
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS processed(seq INTEGER, digest TEXT PRIMARY KEY, at TEXT);
         CREATE TABLE IF NOT EXISTS samples(type TEXT, uuid TEXT, t INTEGER, day TEXT, v REAL, v2 REAL, src TEXT,
@@ -551,6 +554,22 @@ class Store:
         self._workout_hr_init()   # a workout's heart rate (#197)
         self._meds_init()   # medication doses (#235)
         self.db.commit()   # (#1577) what a new store notes above isn't rolled back with an upload that fails
+
+    def _set_aside(self, e):
+        """(#596) Its watch.db moved aside, sealed (as it is, when it wasn't), and the store started empty: catch_up
+        folds in all of raw/ again."""
+        aside = f"{self.path}.unreadable-{datetime.now(timezone.utc).strftime(STAMP)}"
+        if crypto.file_is_encrypted(self.path):
+            os.replace(self.path, aside)
+        else:
+            with open(self.path, "rb") as f:
+                crypto.write_file(aside, f.read())
+            os.remove(self.path)
+        log(f"set aside the watch.db of {f'profile {self.slot}' if self.slot else 'the first profile'}, which can't be "
+            f"read ({type(e).__name__}), as {aside}: starting it again from its archived uploads")
+        self.db.close()
+        self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        self.loaded = False
 
     def own(self):
         """Whether the slot has anything of its own: its watch.db, an archived upload, or an upload folded in since."""
