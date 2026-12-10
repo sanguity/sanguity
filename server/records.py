@@ -548,6 +548,60 @@ def _merge_lab_copies(db, imps, pids):
     return n
 
 
+EDGES = "lab_edges_kept"   # meta: backfill_edges has run (#812)
+
+
+def backfill_edges(db):
+    """Once, at start-up (#812): a lab result imported before #780 has no edge on its point (pts[7]), so a value at the
+    limit of a one-sided range that leaves it out (5 against "<5") read in range. Each such point gets the edge its lab
+    event's row printed, as the importers read it now (common.range_edge, with the point's own low and high: only where
+    the printed number is its one limit); a point with an edge, or whose row prints none, is left as it is. Said in the
+    app's log. -> how many results were given one; None when it has run before"""
+    from . import db as dbm
+    if dbm.meta_get(db, EDGES):
+        return None
+
+    def opened(v):   # (a row that can't be read is left as it is: start-up goes on, #1044)
+        try:
+            return _dec(v)
+        except Exception:
+            return None
+    n = 0
+    with dbm.transaction(db):
+        for (pid,) in db.execute("SELECT DISTINCT profile_id FROM results").fetchall():
+            items = [{**b, "id": r["id"], "imp": r["import_id"], "detail": opened(r["detail"])}
+                     for r in db.execute("SELECT id, import_id, body, detail FROM events WHERE profile_id=? AND detail IS NOT NULL", (pid,))
+                     if isinstance(b := opened(r["body"]), dict) and b.get("k") == "labitem"]
+            details = {str(e["id"]): e["detail"] for e in items}
+            rows = crossmatch._rows({"events": items, "details": details})
+            if not rows:
+                continue
+            bodies = {r["id"]: (r["import_id"], _series_body(opened(r["body"])))
+                      for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=?", (pid,))}
+            changed = 0
+            for r in db.execute("SELECT id, series_id, body FROM results WHERE profile_id=?", (pid,)).fetchall():
+                p, (imp, s) = opened(r["body"]), bodies.get(r["series_id"], (None, None))
+                if not (isinstance(p, list) and len(p) > 3 and isinstance(s, dict)) or (len(p) > 7 and p[7]):
+                    continue
+                lo, hi = crossmatch._num(p[2]), crossmatch._num(p[3])
+                at = (lo is None) != (hi is None) and crossmatch._row_of(rows, {**s, "imp": imp}, p)
+                row = details[str(at[0])]["rows"][at[1]] if at else None
+                edge = common.range_edge(row[3], lo, hi) if isinstance(row, list) and len(row) > 3 and isinstance(row[3], str) else ""
+                if edge:
+                    q = p + [None] * (8 - len(p))
+                    q[7] = edge
+                    db.execute("UPDATE results SET body=? WHERE id=?", (_enc(q), r["id"]))
+                    changed += 1
+            if changed:
+                _bump(db, pid)
+                n += changed
+        dbm.meta_set(db, EDGES, "1")
+    if n:
+        print(f"Kept the edge of {n} lab result(s)' one-sided ranges from their printed range, as imports have since #780: "
+              "a value at a limit that leaves it out (5 against \"<5\") is now flagged.", flush=True)
+    return n
+
+
 def known_event_keys(db, pid, hashes):
     """Which of these key hashes the profile's events already have."""
     return _known(db, "events", pid, hashes)
