@@ -1649,6 +1649,102 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         finally:
             db.close()
 
+    def test_9l_a_deletion_reaches_job_rows_and_what_a_restore_set_aside(self):   # #1591
+        """Turning tracking off (or deleting everything) left a saved import's job row counting the cycle records it
+        brought ("cycle" in its sealed summary, in every backup after, once the setting was forgotten: #935's kind of
+        trace), and a cancelled preview's its counts; and the profile's data a restore set aside (before-restore-<time>/,
+        kept 30 days) kept every one of them: the imports' own, the uploaded exports' and a waiting preview's. Now the
+        job rows count none, and the set-aside copy of the profile's data is done as the live one is, up to the ids the
+        deletion covers: its cycle files deleted (an import's own, an uploaded Sanguity export's cycle/cycle.json), its
+        Apple Health exports and previews written again without them. Another profile's set-aside data is left, and so
+        is another person's set aside under this profile's number (a backup from another copy of the install, #1189:
+        another profiles.uid in the database set aside with it)."""
+        import shutil, sqlite3
+        from server import backup, uploads
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Lin (fictional)", owner_id=self.uid["robin"])
+            other = prof.create_profile(db, "Mae (fictional)", owner_id=self.uid["robin"])
+        finally:
+            db.close()
+        flow = ('<Record type="HKCategoryTypeIdentifierMenstrualFlow" sourceName="Test Phone" startDate="{0} 00:00:00 -0500" '
+                'endDate="{0} 00:00:00 -0500" value="HKCategoryValueMenstrualFlowMedium"/>\n')
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n<ExportDate value="2026-11-13 09:00:00 -0500"/>\n'
+               + flow.format("2026-11-09") + flow.format("2026-11-10") + "</HealthData>\n").encode()
+        self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": True}, headers=H).status_code, 200)
+        _, done = self.import_export(pid, xml=xml)
+        waiting, _ = self.import_export(pid, confirm=False, xml=xml.replace(b"2026-11-", b"2026-10-"))
+        self.assertEqual((done.get("cycle"), waiting["counts"].get("cycle")), (2, 2))
+
+        def summaries():
+            d = dbm.connect()
+            try:
+                return {r["id"]: json.loads(crypto.dec(r["summary"])) for r in d.execute(
+                    "SELECT id, summary FROM jobs WHERE profile_id=? AND summary IS NOT NULL", (pid,))}
+            finally:
+                d.close()
+        self.assertEqual(summaries()[done["id"]].get("cycle"), 2)
+        # a restore set the profile's data aside (as restore() moves it: profiles/<id>/ whole), and an Apple Health
+        # export uploaded to it; an uploaded Sanguity export's cycle/cycle.json beside it (#918); another profile's
+        # data, and an upload past the ids the deletion covers (a restored database's, #1205), are left
+        aside = os.path.join(TMP, "before-restore-20261201-120000")
+        self.addCleanup(shutil.rmtree, aside, True)
+        mine, theirs = (os.path.join(aside, "profiles", str(p)) for p in (pid, other))
+        shutil.copytree(prof.profile_dir(pid), mine)
+        shutil.copytree(prof.profile_dir(pid), theirs)
+        up = done["upload_id"]
+        shutil.copytree(os.path.join(mine, "uploads", str(up)), os.path.join(mine, "uploads", str(up + 1000)))
+        cycle_json = json.dumps({"note": "Menstrual cycle records from the phone apps, as recorded: Sanguity doesn't predict or "
+                                 "interpret them.", "spans": [{"from": "2026-11-09"}], "marks": []}, indent=1).encode()
+        crypto.write_file(os.path.join(mine, "uploads", str(up), "f-cycle-json"), cycle_json)
+        stranger = os.path.join(TMP, "before-restore-20261202-120000")   # another person's, with this profile's number
+        self.addCleanup(shutil.rmtree, stranger, True)
+        shutil.copytree(prof.profile_dir(pid), os.path.join(stranger, "profiles", str(pid)))
+        d = dbm.connect()
+        try:
+            uid = d.execute("SELECT uid FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        finally:
+            d.close()
+        for where, who in ((aside, uid), (stranger, "another-person")):   # (the database set aside with it)
+            con = sqlite3.connect(os.path.join(where, "sanguity.db"))
+            con.execute("CREATE TABLE profiles(id INTEGER PRIMARY KEY, uid TEXT)")
+            con.execute("INSERT INTO profiles(id, uid) VALUES(?, ?)", (pid, who))
+            con.commit()
+            con.close()
+        self.assertEqual([r["name"] for r in backup.replaced()], [os.path.basename(aside), os.path.basename(stranger)])
+
+        def held(base):
+            """What of the cycle records the folder holds: the imports' own files, records in its uploads (an Apple
+            Health export, an uploaded Sanguity export's cycle.json) and previews."""
+            out = set()
+            for p in glob.glob(os.path.join(base, "**", "*"), recursive=True):
+                if not os.path.isfile(p) or p.endswith(".db"):
+                    continue
+                if os.sep + os.path.join("watch", "cycle") + os.sep in p:
+                    out.add("imported")
+                body = crypto.read_file(p).lower()
+                if any(w in body for w in HK_CYCLE):
+                    out.add("upload" if os.sep + "uploads" + os.sep in p else "preview")
+                if b"menstrual cycle records from the phone apps" in body:
+                    out.add("cycle.json")
+                if os.sep + "previews" + os.sep in p and b'"cycle"' in body:
+                    out.add("preview")
+            return out
+        self.assertEqual(held(mine), {"imported", "upload", "preview", "cycle.json"})
+        self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": False}, headers=H).status_code, 200)
+        for jid, v in summaries().items():
+            self.assertNotIn("cycle", v, f"job {jid}")
+            self.assertNotIn("cycle", v.get("counts") or {}, f"job {jid}")
+        self.assertEqual(held(os.path.join(mine, "watch")) | held(os.path.join(mine, "previews")), set())
+        self.assertEqual(held(os.path.join(mine, "uploads", str(up))), set())
+        self.assertEqual(sorted(os.listdir(os.path.join(mine, "uploads", str(up)))),
+                         sorted(n for n in os.listdir(os.path.join(theirs, "uploads", str(up)))), "the export kept, without them")
+        self.assertEqual(held(os.path.join(mine, "uploads", str(up + 1000))), {"upload"}, "past the deletion's ids: left")
+        self.assertEqual(held(theirs), {"imported", "upload", "preview"}, "another profile's: left")
+        self.assertEqual(held(stranger), {"imported", "upload", "preview"}, "another person's with its number: left")
+        st = self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()
+        self.assertFalse(st["deletion"]["uploads_left"], "the app's part done")
+
     def test_9k_only_an_apple_health_export_is_written_again(self):   # #1205
         """Every .xml of an upload went through uploads.rewrite, which reads the manifest each time: finishing an
         upload of thousands of a portal's .xml files took minutes. Now the manifest is read once, and only an .xml with
