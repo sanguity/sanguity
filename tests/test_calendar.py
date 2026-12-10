@@ -1211,7 +1211,7 @@ class Reminders(unittest.TestCase):
         r = self.c["lee"].get(f"/api/profiles/{self.pid}/data")
         self.assertEqual(r.status_code, 200, r.text[:300])
         (ev,) = self.reminders(self.feed()[1])
-        self.assertEqual(ev["DTSTART"][1][:4], "1900")
+        self.assertEqual(ev["DTSTART"][1][:8], D(-200).replace("-", ""), "(#1412) from its medication's start, after 1900")
         self.assertNotIn("UNTIL", ev["RRULE"][1])
 
     def test_a_line_from_the_last_days_of_9999(self):   # final review of batch 2

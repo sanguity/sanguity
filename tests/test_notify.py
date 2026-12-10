@@ -646,6 +646,17 @@ class Notify(unittest.TestCase):
         with mock.patch.object(med_reminders, "current", return_value=taken(0)):
             self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1, "started again today: due")
 
+    def test_no_dose_is_due_before_its_medication_starts(self):   # #1412
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("08:00",))   # from 30 days ago
+        m = med_reminders.current(db, self.pid)[self.med]
+        with mock.patch.object(med_reminders, "current", return_value={self.med: {**m, "start": "2031-01-01"}}):   # weakened: stands in for a medication with a given start; the schedule logic is what's tested
+            self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 0, "it starts in 2031: none due before")
+        with mock.patch.object(med_reminders, "current", return_value={self.med: {**m, "start": D(0)}}):   # weakened: stands in for a medication with a given start; the schedule logic is what's tested
+            self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1, "started today: due")
+
     def test_times_before_the_opt_in_and_in_the_lines_zone(self):
         self.set_server()
         db = self.db()
