@@ -709,6 +709,14 @@ def _joined(d, gone, now):
 JOINED = {("Glucose, Blood", "mg/dL"): (("Glucose, Blood", "mmol/L"), {"92": "5.11"}),   # each one's series and its values said there
           ("Hemoglobin", "g/L"): (("Hemoglobin", "g/dL"), {"110": "11.0"}), ("Troponin I", "ng/L"): (("Troponin I", "ng/mL"), {"40": "0.0400"})}
 _GONE = set(JOINED)
+
+
+def reported(joined=True):
+    """{(lab, unit, value shown): what was reported} for each result of JOINED shown in its series' unit, said beside it
+    in the summary and on a share link; none once Same result keeps the other copy (joined False)."""
+    return {(*to, shown): f"{v} {j[1]}" for j, (to, said) in JOINED.items() for v, shown in said.items()} if joined else {}
+
+
 _GLUCOSE = [["", 3.9, 5.5], ["L", 3.9, 5.5], ["", 3.89, 5.5]]   # 92 mg/dL (70-99) is 5.11 mmol/L (3.89-5.50)
 _joined(COPIES_ONCE, _GONE, {("Glucose, Blood", "mmol/L"): _GLUCOSE, ("Hemoglobin", "g/dL"): [["", None, None], ["L", 12, 16]],
                              ("Troponin I", "ng/mL"): [["", None, None], ["H", None, 0.04, "<"]]})
