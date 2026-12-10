@@ -324,14 +324,16 @@ const labInfo = n => LABS.find(s => s.name === n);
 let labsMemo = null;
 function labsRead() {
   if (labsMemo?.[0] === LABS && labsMemo[1] === RANGE_CFG) return labsMemo[2];
+  // each series' ranges in the unit it came in, then joined: one in another unit than its test's first series that
+  // converts to it exactly (s.join, server/units.py annotate) in that one, as Labs and the Overview chart it (#1540)
+  const each = LABS.filter(s => !s.watch).map(s => ({...s, pts: s.pts.map(p => Object.assign([...p], {ts: zParse(p[0])}))}));
+  applyRangeOverrides(each, RANGE_CFG);
   const by = new Map();
-  for (const s of LABS) {
-    if (s.watch) continue;
-    const k = s.name + "\u001f" + (s.unit || ""), pts = s.pts.map(p => Object.assign([...p], {ts: zParse(p[0])}));
-    if (by.has(k)) by.get(k).pts.push(...pts); else by.set(k, {...s, pts});
+  for (const s of each) {
+    const k = s.name + "\u001f" + (Array.isArray(s.join) && typeof s.join[0] === "string" ? s.join[0] : s.unit || "");
+    if (by.has(k)) by.get(k).pts.push(...s.pts); else by.set(k, s);
   }
   const out = [...by.values()];
-  applyRangeOverrides(out, RANGE_CFG);
   for (const s of out) s.pts.sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);
   labsMemo = [LABS, RANGE_CFG, out];
   return out;
