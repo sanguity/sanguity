@@ -24,13 +24,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Sources → Phone and watch: when the app's watch folder isn't the one the receiver writes to, so uploads were taken
   but the card stayed on "Waiting for the first upload" or an old time, it now says the receiver got an upload the
   app can't see, when, and to check that the app and the receiver use the same `WATCH_DIR` (#1619).
-- Cycle tracking: turning it on or off and deleting its records are logged in the profile's activity as a setting
-  changed, with the kind sealed in the detail; entries an older version logged as "cycle" are re-labelled, so nothing in
-  the database or its backups says a profile tracked its cycle once its deletion is done, and the database zeroes the
-  space it frees (#1546).
-- Watch receiver: its log lines for a cycle records' deletion, and for an upload it skipped or a failure there, no
-  longer name the profile or how many archived uploads were rewritten; it says nothing when nothing was, and words the
-  first check of a profile's archive as a check (#1543).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
@@ -122,6 +115,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Settings → Install → Accounts: an account's menu now lists every linked sign-in, including one linked at an earlier
   sign-in provider (marked "earlier provider"), each with Unlink, so an identity that would sign in again if that
   provider were set back can be seen and removed (#1588).
+- Cycle tracking: turning it on or off and deleting its records are logged in the profile's activity as a setting
+  changed, with the kind sealed in the detail; entries an older version logged as "cycle" are re-labelled, so nothing in
+  the database or its backups says a profile tracked its cycle once its deletion is done, and the database zeroes the
+  space it frees (#1546).
+- Watch receiver: its log lines for a cycle records' deletion, and for an upload it skipped or a failure there, no
+  longer name the profile or how many archived uploads were rewritten; it says nothing when nothing was, and words the
+  first check of a profile's archive as a check (#1543).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
