@@ -1141,6 +1141,35 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         self.assertEqual(outside.proxy().password, "", "never sent to another proxy")
         ss.reset()
 
+    def test_d_the_environments_proxy_password_goes_to_the_first_proxy_alone(self):   # #1553
+        """OUTBOUND_PROXY_PASSWORD is kept for the proxy it was first sent to: another proxy gets none, said on the page,
+        until the environment's password is changed, when the next proxy it goes to is the one it's kept for."""
+        from server import outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "from the environment"}):
+                self.assertEqual(outside.proxy().password, "from the environment")
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
+                pw = self.c.get("/api/settings/install/restart").json()["proxy_password"]
+                self.assertEqual((pw["source"], pw["elsewhere"]), ("environment", True), "said before the restart")
+                restart()
+                self.assertEqual(outside.proxy().password, "", "never sent to another proxy")
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080"}).status_code, 200)
+                restart()
+                self.assertEqual(outside.proxy().password, "from the environment", "its own proxy again")
+                self.assertFalse(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "a new one"}):
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
+                restart()
+                self.assertEqual(outside.proxy().password, "a new one", "a new password: kept for where it goes next")
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
+            db.close()
+            ss.reset()
+
     def test_e_the_proxy_password_through_a_key_rotation(self):
         """(#1177) A key rotation reseals the proxy's password with the new key, so it's read once the old one is
         removed; one sealed with a key no longer there reads as none saved (said in the log), never an error."""

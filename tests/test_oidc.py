@@ -85,7 +85,7 @@ class OIDC(unittest.TestCase):
         main.sec.throttle._fails.clear()   # (each test from the same address)
         db = dbm.connect()
         db.execute("DELETE FROM oidc_identities")
-        db.execute("DELETE FROM meta WHERE k IN ('oidc', 'oidc.secret', 'oidc.auth_time', 'require_2fa')")
+        db.execute("DELETE FROM meta WHERE k IN ('oidc', 'oidc.secret', 'oidc.secret_env', 'oidc.auth_time', 'require_2fa')")
         db.close()
         oidc._cache.clear()
         oidc.pending.clear()
@@ -646,6 +646,52 @@ class OIDC(unittest.TestCase):
             self.link("kim", "kim-subject-1")
             c, r = self.oidc_sign_in()
             self.assertEqual(r.status_code, 200, r.text)
+
+    def test_the_client_secret_goes_to_its_issuers_origin_alone(self):   # #1553
+        """A client secret saved here is dropped when the issuer moves to another scheme and host (another path on the
+        same one keeps it): set back, it's still gone, to be typed again. The environment's (OIDC_CLIENT_SECRET) is kept
+        for the issuer it was first sent to: an issuer elsewhere gets none, said on the page, until the environment's
+        secret is changed, when the next issuer it goes to is the one it's kept for."""
+        other = FakeOIDC(client_id="sanguity-test").start()   # a public client there: a secret sent would be refused
+        try:
+            ada = self.set_up()
+            r = ada.put("/api/settings/install/oidc", json={"issuer": self.idp.issuer + "/another"}, headers=H)
+            self.assertEqual(r.json()["secret"], "install", "the same scheme and host: kept")
+            r = ada.put("/api/settings/install/oidc", json={"issuer": other.issuer}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertIsNone(r.json()["secret"], "another host: dropped")
+            db = dbm.connect()
+            self.assertIsNone(dbm.meta_get(db, oidc.SECRET_META))
+            self.assertEqual(oidc.client_secret(db), "")
+            db.close()
+            self.assertIsNone(ada.put("/api/settings/install/oidc", json={"issuer": self.idp.issuer}, headers=H).json()["secret"],
+                              "set back: still gone, typed again")
+            with mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": SECRET}):
+                self.link("kim", "kim-subject-1")
+                c, r = self.oidc_sign_in()
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertFalse(ada.get("/api/settings/install/oidc").json()["secret_elsewhere"])
+                r = ada.put("/api/settings/install/oidc", json={"issuer": other.issuer}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual((r.json()["secret"], r.json()["secret_elsewhere"]), ("environment", True))
+                db = dbm.connect()
+                oidc.link(db, self.uid["kim"], other.issuer, "kim-subject-1")
+                self.assertEqual(oidc.client_secret(db), "", "not for this issuer")
+                db.close()
+                c, url = self.start()
+                back = q(other.authorize(url))
+                r = c.post("/api/login/oidc/return", json={"code": back["code"], "state": back["state"]}, headers=H)
+                self.assertEqual(r.status_code, 200, "no secret sent: a public client's sign-in, which the provider took")
+                token = next(x for x in reversed(other.requests) if x[1].endswith("/token"))[2]
+                self.assertNotIn("client_secret", token)
+                self.assertNotIn(SECRET, json.dumps(other.requests))
+            with mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": "a new one (fictional)"}):
+                db = dbm.connect()
+                self.assertEqual(oidc.client_secret(db), "a new one (fictional)", "a new secret: kept for where it goes next")
+                db.close()
+                self.assertFalse(ada.get("/api/settings/install/oidc").json()["secret_elsewhere"])
+        finally:
+            other.stop()
 
     def test_each_setting_is_checked_and_each_change_needs_the_fresh_check(self):
         ada = self.set_up()
