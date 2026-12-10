@@ -838,6 +838,52 @@ class InTheRecords(unittest.TestCase):
         finally:
             db.close()
 
+    def test_times_started_again_given_are_checked_against_the_stop(self):   # #1531
+        """The times it was started again, given whole (Put back as listed's Undo, Stopped taking's and Started again's
+        Undo, an own entry's removal undone), are refused in a sentence when the first begins before the stop or the
+        medication isn't stopped at all, whether the stop changes or not; nothing is saved. Given after the stop, kept."""
+        from server import profiles
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Started again, given (fictional)", owner_id=uid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("a", "2026-03-01T08:00:00", "Fictorin 5 mg tablet", instructions="Once daily", status="Active",
+                                                  src="Fictional clinic")), "connection:9", fmt="fhir")
+        db.close()
+        p = f"/api/profiles/{pid}"
+
+        def spans():
+            return {m["name"]: [(s["from"], s["to"]) for s in m["spans"]] for m in self.c.get(p + "/data").json()["medications"]}
+        r = self.c.post(p + "/medications/own", headers=H, json={"name": "Calmora", "dose": "1 tablet", "start": "2026-01-01", "status": "Active"})
+        self.assertEqual(r.status_code, 201, r.text)
+        own, fic = r.json()["key"], next(m["key"] for m in self.c.get(p + "/data").json()["medications"] if m["name"].startswith("Fictorin"))
+        listed = {"name": "Fictorin 5 mg tablet", "start": "2026-03-01", "dose": "Once daily", "status": "Active"}
+        early = [{"from": "2026-05-01", "to": "", "reason": ""}]
+        before = spans()
+        for method, path, body, why in (
+                ("PUT", "/medications/listed", {"key": fic, **listed, "again": early}, "listed: still current"),
+                ("PUT", "/medications/listed", {"key": fic, **listed, "stop": "2026-06-01", "status": "Stopped", "again": early}, "listed: stop after it"),
+                ("PUT", "/medications/taking", {"key": fic, "was": {"again": early}}, "taking: still current"),
+                ("PUT", "/medications/taking", {"key": fic, "was": {"stop": "2026-06-01", "status": "Stopped", "again": early}}, "taking: stop after it"),
+                ("PUT", "/medications/taking", {"key": own, "was": {"again": early}}, "taking, your own: still current"),
+                ("POST", "/medications/own", {"name": "Placebex", "start": "2026-01-01", "stop": "2026-06-01", "key": "own:" + "ab" * 8, "again": early},
+                 "your own put back: stop after it")):
+            r = self.c.request(method, p + path, headers=H, json=body)
+            self.assertEqual(r.status_code, 400, (why, r.text))
+            self.assertIn("2026-05-01", r.json()["detail"], why)
+            self.assertEqual(spans(), before, ("nothing saved", why))
+        for path, body in (("/medications/taking", {"key": fic, "was": {"stop": "2026-04-01", "status": "Stopped", "again": early}}),
+                           ("/medications/taking", {"key": own, "was": {"stop": "2026-05-01", "status": "Stopped", "again": early}})):
+            r = self.c.put(p + path, headers=H, json=body)
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((spans()["Fictorin 5 mg tablet"], spans()["Calmora"]), ([("2026-03-01", "2026-04-01"), ("2026-05-01", None)],
+                                                                             [("2026-01-01", "2026-05-01"), ("2026-05-01", None)]))
+        db = dbm.connect()
+        try:
+            profiles.delete_profile(db, pid)
+        finally:
+            db.close()
+
     def test_marks_kept_by_a_key_from_before_keyed_again(self):   # #1191
         """A reminder, a dose and Stopped taking saved when Vitamin B12 and B6 shared the key "vitamin b" (B6 its newest
         listing, its name), and a change kept by a name starting with a form word ("potassium chloride er 20 meq
