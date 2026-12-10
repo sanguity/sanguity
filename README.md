@@ -699,7 +699,8 @@ too. With none set, every name works, as before.
   a host; checks one with **Test** (it looks up the name, connects and checks the HTTPS certificate, sending nothing
   more); sets an outbound proxy; and reads and clears the history of contacts (#1167). Every outbound request goes through one gateway
   (`server/net.py`) that refuses any host not listed there, and disconnecting a source stops all contact with it.
-  Each host contacted is also in the profile's activity log.
+  Each host contacted is also in the profile's activity log; clearing the history takes those entries too, and leaves
+  each such profile an entry saying who cleared how many of its (#1556).
 - **Accounts with Argon2id-hashed passwords** (at least 12 characters, or 8 with two-factor sign-in on; passwords found in
   public breaches are refused, checked against a bundled list on your server, see `server/passwords/`). Password and
   recovery-code hashes are peppered with a server secret that only the encryption key unlocks, so a copied database

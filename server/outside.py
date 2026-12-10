@@ -511,11 +511,13 @@ def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
 
 
 def clear(db):
-    """Clear the history of outside contacts (the counts and every contact's activity entry): how many went."""
-    n = db.execute("SELECT COUNT(*) FROM activity WHERE action=?", (ACTION,)).fetchone()[0]
+    """Clear the history of outside contacts (the counts and every contact's activity entry, each profile's own among
+    them): {profile id: how many of its went} (None: the install's own), each profile's then said in its own log by
+    the caller (#1556)."""
+    per = {r[0]: r[1] for r in db.execute("SELECT profile_id, COUNT(*) FROM activity WHERE action=? GROUP BY profile_id", (ACTION,))}
     db.execute("DELETE FROM activity WHERE action=?", (ACTION,))
     db.execute("DELETE FROM outside_contacts")
-    return n
+    return per
 
 
 def probe(db, s, host, ip=None):
