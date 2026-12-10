@@ -550,6 +550,7 @@ class Store:
         self._ecg_init()   # ECG recordings and irregular rhythm notifications (#182)
         self._workout_hr_init()   # a workout's heart rate (#197)
         self._meds_init()   # medication doses (#235)
+        self.db.commit()   # (#1577) what a new store notes above isn't rolled back with an upload that fails
 
     def own(self):
         """Whether the slot has anything of its own: its watch.db, an archived upload, or an upload folded in since."""
