@@ -160,7 +160,7 @@ function presetsBlock(sec) {
       // its name in the records said as the Overview's tile says it: for the user's rename only (#1335, util.js labRenamed)
       return el("div", {class: "tile", "data-lab": n},
         el("span", {class: "lbl"}, el("span", {text: nick(n), "data-tip": labRenamed(n, NICK, LAB_SHOWN) ? n : null}), labRenamed(n, NICK, LAB_SHOWN) ? el("span", {class: "vh", text: ` (${n})`}) : null, before.includes(n) ? null : el("span", {class: "tag pre-new", text: "new"})),
-        el("span", {class: "val"}, last[5] || String(last[1]), el("small", {text: s.unit || ""})),
+        el("span", {class: "val"}, last[5] || fmtNum(last[1]), el("small", {text: s.unit || ""})),
         several && from.has(n) ? el("span", {class: "pre-from", text: fromText(from.get(n))}) : null);
     })]).filter(Boolean);
     /* each condition's own list, most important first, for reading where a tile came from (#187) */
