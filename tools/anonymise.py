@@ -396,7 +396,7 @@ def media_kind(content_type):
     """"pdf", "png", "jpeg", "gif", "xml", "text" or None for a MIME type. An XML document (a C-CDA, a FHIR resource
     as XML) is replaced as a document: the rules for notes would keep its elements and attributes, and the records in
     them, as they were."""
-    ct = (content_type or "").split(";")[0].strip().lower()
+    ct = content_type.split(";")[0].strip().lower() if isinstance(content_type, str) else ""   # (#1530) only a string
     if ct == "application/pdf":
         return "pdf"
     if ct in ("image/png", "image/jpeg", "image/jpg", "image/gif"):
@@ -1702,8 +1702,7 @@ class Anonymiser:
 
     def _attachment(self, d, path, rt):
         out = {}
-        ct = d.get("contentType")
-        kind = media_kind(ct if isinstance(ct, str) else None)
+        kind = media_kind(d.get("contentType"))
         for k, v in d.items():
             if k == "data" and isinstance(v, str) and v:
                 out[k] = self._data(v, kind, path + (k,))
