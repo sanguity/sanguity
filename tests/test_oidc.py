@@ -9,7 +9,7 @@ contacted before a provider is set up. Fictional people only; nothing real is co
 
   python3 tests/test_oidc.py
 """
-import io, json, logging, os, sys, tempfile, time, unittest, urllib.parse
+import io, json, logging, os, sys, tempfile, threading, time, unittest, urllib.parse
 from contextlib import redirect_stdout
 from unittest import mock
 
@@ -80,7 +80,7 @@ class OIDC(unittest.TestCase):
     def setUp(self):
         self.idp.person = {"sub": "kim-subject-1", "preferred_username": "kim (fictional)"}
         self.idp.token, self.idp.sign, self.idp.header, self.idp.discovery, self.idp.issuer_said = {}, "RS256", {}, {}, None
-        self.idp.down = False
+        self.idp.down, self.idp.slow = False, 0
         self.idp.secret = SECRET
         main.sec.throttle._fails.clear()   # (each test from the same address)
         db = dbm.connect()
@@ -387,6 +387,27 @@ class OIDC(unittest.TestCase):
         for issuer, (at, e) in list(oidc._cache.failed.items()):
             oidc._cache.failed[issuer] = (at - oidc.FAILED_SECONDS - 1, e)
         self.assertEqual(client().post("/api/login/oidc/start", headers=H).status_code, 200, "back up: signs in again")
+        db.close()
+
+    def test_starts_while_a_discovery_is_asked_wait_for_it(self):   # #1551's review
+        """Starts arriving while the first one's discovery is still waiting on a hanging provider wait for its answer
+        (at most OIDC_TIMEOUT) and say the same 502: one attempt and one Outside connections row in all."""
+        self.set_up()
+        self.idp.down, self.idp.slow = True, 0.5
+        db = dbm.connect()
+        tries = lambda: sum(1 for x in self.idp.requests if x[1].endswith("/.well-known/openid-configuration"))  # noqa: E731
+        rows = lambda: db.execute("SELECT COUNT(*) FROM activity WHERE action='outside'").fetchone()[0]  # noqa: E731
+        before, got = (tries(), rows()), []
+
+        def go():
+            got.append(client().post("/api/login/oidc/start", headers=H).status_code)
+        threads = [threading.Thread(target=go) for _ in range(5)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        self.assertEqual(got, [502] * 5)
+        self.assertEqual((tries(), rows()), (before[0] + 1, before[1] + 1), "one attempt and one row for five at once")
         db.close()
 
     # ------------------------------------------------------------ two factors
