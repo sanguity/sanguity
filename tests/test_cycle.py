@@ -1160,6 +1160,55 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         finally:
             db.close()
 
+    def test_9d9_an_upload_with_two_refused_exports_is_tried_at_three_starts(self):   # #1545
+        """A deletion's retry at start counted a refusal once a file: an upload with two exports refused was counted
+        twice a start, so its count passed TRIES without reaching it, was never said to be given up, and each start
+        said it would be tried again. Now an upload counts once a start: tried at three starts, said once, not tried
+        at a fourth, and "tried again" said only while it is."""
+        import contextlib
+        from unittest import mock
+        from server import sandbox, uploads
+        body = (b'<?xml version="1.0"?>\n<HealthData>\n'
+                b' <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowLight"/>\n</HealthData>\n')
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Sif (fictional)", owner_id=self.uid["robin"])
+        finally:
+            db.close()
+        self.addCleanup(self._drop_uploads, pid)
+        real, ran = sandbox.run, []
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                cycle_tracking.turn(db, pid, True, self.uid["robin"])
+            up = uploads.create(db, pid, self.uid["robin"])
+            for rel in ("apple_health_export/export.xml", "older/apple_health_export/export.xml"):
+                uploads.add_file(db, pid, up, rel, io.BytesIO(body))
+            uploads.finish(db, pid, up, unzip=False)
+            paths = {p for u, rel, p in uploads.stored_files(db, pid) if u == up}
+            self.assertEqual(len(paths), 2)
+
+            def run(target, *a, **k):
+                if target == "server.uploads:rewritten" and a[1] in paths:
+                    ran.append(a[1])
+                    raise sandbox.Refused()
+                return real(target, *a, **k)
+            with dbm.transaction(db):   # everything deleted, and a stop before the app's part was done
+                cycle_tracking.delete_all(db, pid, self.uid["robin"])
+            said = io.StringIO()
+            with mock.patch.object(sandbox, "run", side_effect=run), contextlib.redirect_stdout(said):
+                for start in range(1, 5):
+                    cycle_tracking.restored(db)
+                    self.assertEqual(len(ran), 2 * min(start, 3), f"start {start}: both files, at three starts")
+                    self.assertTrue(cycle_tracking.owed(db, pid))
+            self.assertEqual(said.getvalue().count("isn't tried again at start"), 1, said.getvalue())
+            self.assertEqual(said.getvalue().count("It's tried again at the next start"), 2, said.getvalue())
+            uploads.discard(db, pid, up)   # once it's gone, the deletion is done (and owes nothing to a later test's start)
+            cycle_tracking.restored(db)
+            self.assertFalse(cycle_tracking.owed(db, pid))
+        finally:
+            db.close()
+
     def test_9e_an_older_versions_uploads_are_written_so_once_at_start(self):   # #555
         """An upload an older version kept as it came (before #555, or brought back by a backup made by one) held its
         sexual activity, and its cycle records whatever tracking was, until tracking was turned off: nothing wrote it
@@ -1865,6 +1914,7 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         self.assertTrue(holds(asides["other"]), "another person's with its number: left")
         self.assertTrue(holds(asides["unreadable"]), "whose it is can't be told: left")
         self.assertIn("Deleting cycle records", said.getvalue(), "said")
+        self.assertNotIn("uploaded Apple Health export", said.getvalue(), "a database that can't be read, not an export")
         self.assertTrue(self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()["deletion"]["uploads_left"], "still owed")
         shutil.rmtree(asides["unreadable"])   # (the folder gone: the next start finishes it)
         db = dbm.connect()
