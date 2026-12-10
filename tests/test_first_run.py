@@ -7,7 +7,7 @@ General adds one and Remove demo deletes it whole, and nothing of any other prof
   pip install -r requirements-dev.txt
   python3 tests/test_first_run.py
 """
-import atexit, contextlib, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
+import atexit, contextlib, importlib.util, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -380,6 +380,63 @@ class FirstRun(unittest.TestCase):
         self.assertIn(f"profile {kept} (Kept (fictional))", said)
         self.assertEqual(log, [(activity.COMMAND_LINE, {"username": "first", "role": "owner", "claimed": True})])
 
+
+    def test_7_the_all_in_one_container_stops_without_its_data_or_key_mounted(self):   # #1539
+        """docker/allinone.py, as the image starts it: before setup writes anything, it stops with a sentence naming
+        what to mount when /data or the key's folder isn't a mount (a host folder or a named volume), since what it
+        would keep there goes with the container at the next update; /backups and /watch not mounted is only warned
+        about (backups and phone data, not the records). The image says when it's healthy (the app, nginx and the
+        receiver), and the compose files' one-shot setup services, from the same image, turn that check off."""
+        image = {"SANGUITY_DATA": "/data", "SANGUITY_AUTH": "/run/secrets/sanguity", "SANGUITY_BACKUPS": "/backups",
+                 "SANGUITY_WATCH": "/watch", "PUID": "99", "PGID": "100"}
+        with mock.patch.dict(os.environ, image):
+            spec = importlib.util.spec_from_file_location("allinone_1539", os.path.join(ROOT, "docker", "allinone.py"))
+            aio = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(aio)
+
+        def start(mounted):
+            """main() with these folders mounted: (its exit, what it said, whether setup ran). Setup "fails" here."""
+            ran, out = [], io.StringIO()
+            with mock.patch("os.getuid", return_value=0), mock.patch("os.path.ismount", lambda p: p in mounted), \
+                    mock.patch.object(aio.subprocess, "run", lambda cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 3)), \
+                    contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+                aio.main()
+            return stop.exception.code, out.getvalue(), bool(ran)
+
+        code, said, setup = start(set())
+        self.assertFalse(setup, "nothing written")
+        self.assertIsInstance(code, str)
+        self.assertIn("-v <folder>:/data", code)
+        self.assertIn("-v <folder>:/run/secrets/sanguity", code)
+        code, said, setup = start({"/data", "/backups", "/watch"})
+        self.assertFalse(setup)
+        self.assertIn("-v <folder>:/run/secrets/sanguity", code)
+        self.assertNotIn("-v <folder>:/data", code)
+        code, said, setup = start({"/run/secrets/sanguity"})
+        self.assertFalse(setup)
+        self.assertIn("-v <folder>:/data", code)
+        self.assertNotIn("-v <folder>:/run/secrets/sanguity", code)
+        # the records and the key mounted: it goes on, with a warning for each of the others
+        code, said, setup = start({"/data", "/run/secrets/sanguity"})
+        self.assertTrue(setup)
+        self.assertEqual(code, 3, "setup's own exit")
+        self.assertIn("-v <folder>:/backups", said)
+        self.assertIn("-v <folder>:/watch", said)
+        code, said, setup = start({"/data", "/run/secrets/sanguity", "/backups", "/watch"})
+        self.assertTrue(setup)
+        self.assertNotIn("<folder>", said)
+
+        with open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8") as f:
+            release = f.read().split(" AS release\n", 1)[1].split("\nFROM ", 1)[0]
+        check = release.split("\nHEALTHCHECK ", 1)[1].split("\n\n", 1)[0] if "\nHEALTHCHECK " in release else ""
+        for url in ("http://127.0.0.1:8000/api/healthz", "8080/healthz", "8081/healthz"):
+            self.assertIn(url, check)
+        for path in ("compose.release.yaml", os.path.join("deploy", "casaos", "Sanguity", "docker-compose.yml")):
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                setup = f.read().split("\n  setup:\n", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("    healthcheck:\n      disable: true\n", setup + "\n", path)
+        with open(os.path.join(ROOT, "deploy", "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8") as f:
+            self.assertIn("{% do setup.healthcheck.disable() %}", f.read())
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
