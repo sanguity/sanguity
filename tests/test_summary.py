@@ -1066,6 +1066,37 @@ class OwnUnit(unittest.TestCase):
                          ["<0.5", "4,5", "Negative", "5 to 10"], "a value with no unit of its own as reported")
 
 
+class JoinedUnit(unittest.TestCase):
+    """#1540: a result in a unit that converts exactly to its test's first series' unit (131 g/L of hemoglobin typed in
+    beside a clinic's g/dL) is one trend on the page; the visit summary, share links (both summary._series) and the
+    lab-day PDF (labday._in_units) showed it as a second one of the same test. It's in that series there too, converted,
+    what was reported kept beside it; the person's own unit choice still has the last word in the lab-day PDF."""
+
+    def test_one_trend_in_the_first_series_unit(self):
+        from server import labday, units
+        lab = lambda unit, pts, **kw: {"name": "Hemoglobin", "unit": unit, "panel": "CBC", "n": len(pts), "pts": pts, "txt": [], **kw}
+        data = units.annotate({"imports": {}, "events": [], "details": {}, "labs": [
+            lab("g/dL", [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]], imp=1),
+            lab("g/L", [["2026-11-05T09:00:00", 131.0, 135, 175, "L", "131", "Typed in"]], imp=2)]})
+        series = summary._series(data)
+        hb = series["Hemoglobin"]
+        self.assertEqual((hb["unit"], hb["also"]), ("g/dL", []))
+        got = lambda s: [[round(p["v"], 9), p["text"], round(p["lo"], 9), round(p["hi"], 9), p["flag"], p.get("reported")] for p in s["pts"]]
+        self.assertEqual(got(hb), [[14.1, "14.1", 13.5, 17.5, "", None], [13.1, "13.1", 13.5, 17.5, "L", "131 g/L"]])
+        self.assertEqual([summary.value_text(p) for p in hb["pts"]], ["14.1", "13.1"])
+        shown = labday._in_units(summary._series(data), data, {"lab": "reported"})["Hemoglobin"]
+        self.assertEqual((shown["unit"], got(shown)), ("g/dL", got(hb)))
+        si = labday._in_units(summary._series(data), data, {"lab": "si"})["Hemoglobin"]
+        self.assertEqual((si["unit"], si["also"]), ("g/L", []))
+        self.assertEqual(got(si), [[141.0, "141", 135.0, 175.0, "", "14.1 g/dL"], [131.0, "131", 135.0, 175.0, "L", None]],
+                         "in the unit it was typed in, nothing said beside it")
+        # a unit with no exact conversion is a trend of its own, as before
+        data["labs"].append(lab("mmol/L", [["2026-11-20T09:00:00", 8.4, None, None, "", "8.4", "Typed in"]], imp=3))
+        units.annotate(data)
+        hb = summary._series(data)["Hemoglobin"]
+        self.assertEqual([(s["unit"], len(s["pts"])) for s in summary.each({"Hemoglobin": hb})], [("mmol/L", 1), ("g/dL", 2)])
+
+
 class TypedOnce(unittest.TestCase):
     """A reading typed in (#224) that a phone sent too is listed once in the summary and share links (#225)."""
 
