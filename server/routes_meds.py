@@ -213,7 +213,8 @@ class MedFields(BaseModel):
     note: Optional[str] = None
     reason: Optional[str] = None               # why it stopped, in the person's words (#1161)
     key: Optional[str] = None                  # an own entry's, its removal undone (POST); the records' (PUT .../listed)
-    again: Optional[list] = None               # (#1191) an own entry's times started again, its removal undone (POST)
+    again: Optional[list] = None               # (#1191) an own entry's times started again, its removal undone (POST); (#1531) a
+                                               # change's, Put back as listed undone (PUT .../listed)
 
 
 class Taking(BaseModel):
@@ -277,11 +278,14 @@ def add_own(pid: int, body: MedFields, request: Request, s=Depends(user), db=Dep
 def change_own(pid: int, eid: int, body: MedFields, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     f = _fields(body, True)
-    with dbm.transaction(db):
-        was = medications.change_own(db, pid, s, eid, f)
-        if was is None:
-            raise HTTPException(404, "No such medication of your own.")
-        activity.log(db, "medication", s, pid, medications.log_detail("own.change"), _client_ip(request))
+    try:
+        with dbm.transaction(db):
+            was = medications.change_own(db, pid, s, eid, f)
+            if was is None:
+                raise HTTPException(404, "No such medication of your own.")
+            activity.log(db, "medication", s, pid, medications.log_detail("own.change"), _client_ip(request))
+    except medications.EntryError as x:
+        raise HTTPException(400, str(x))
     return _entry_reply(db, pid, {"id": eid, "key": was["key"]})
 
 
@@ -303,9 +307,13 @@ def change_listed(pid: int, body: MedFields, request: Request, s=Depends(user), 
     not kept. With none left it's as listed again (Put back as listed). "was": the change before, for an Undo."""
     need(db, s, pid, "editor")
     f = _fields(body, False)
-    with dbm.transaction(db):
-        before, eid = medications.set_change(db, pid, s, body.key, _listed(db, pid, body.key), fields=f)
-        activity.log(db, "medication", s, pid, medications.log_detail("listed.change" if eid else "listed.back"), _client_ip(request))
+    try:
+        again = medications.check_again(body.again) if body.again is not None else None   # (#1531) Put back as listed's Undo
+        with dbm.transaction(db):
+            before, eid = medications.set_change(db, pid, s, body.key, _listed(db, pid, body.key), fields=f, again=again)
+            activity.log(db, "medication", s, pid, medications.log_detail("listed.change" if eid else "listed.back"), _client_ip(request))
+    except medications.EntryError as x:
+        raise HTTPException(400, str(x))
     return _entry_reply(db, pid, {"id": eid, "key": body.key, "was": before})
 
 

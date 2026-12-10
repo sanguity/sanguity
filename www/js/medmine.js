@@ -131,11 +131,12 @@ async function mmRemove(m) {
   }}));
 }
 async function mmPutBack(m) {
-  const was = mmFields(m);
-  if (!await mmSend("PUT", "listed", {key: m.key, ...mmListed(m)})) return;
+  const was = mmFields(m), j = await mmSend("PUT", "listed", {key: m.key, ...mmListed(m)});
+  if (!j) return;
   medAgain(MEDS.find(x => x.key === m.key));
+  // (#1531) the times it was started again go with the change (the reply's "was" has them): Undo puts both back
   toast(`${was.name}: as the records list it again.`, {action: "Undo", onAction: async () => {
-    if (await mmSend("PUT", "listed", {key: m.key, ...was})) { mmOpen(m.key); announce("Your change is back."); }
+    if (await mmSend("PUT", "listed", {key: m.key, ...was, again: j.was?.again || []})) { mmOpen(m.key); announce("Your change is back."); }
   }});
 }
 
