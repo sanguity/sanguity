@@ -468,6 +468,48 @@ class Preview(unittest.TestCase):
                          [("1 lab result", [["Color of Urine", "Yellow"]]), ("3 lab results", [[x[0], x[3]] for x in rows])], "in a lab day holding only it")
         self.assertEqual([x[1] for s in got["labs"] if s["name"] == "Color of Urine" for x in s.get("txt") or []], ["Yellow", "Yellow"])
 
+    def test_a_lab_draw_kept_anyway_keeps_its_text_results(self):   # #1534
+        """A lab draw already here ticked to add anyway is saved with each of its results, a text result too, each with
+        its row: a C-CDA document of a urine colour and a potassium uploaded again, its lab day ticked under "Already
+        here". keep() kept the draw's labitems with every row but left the text result a duplicate (dups["txt"]), so the
+        second lab day said "2 lab results" and only the potassium was added, the urine colour's row with no result of
+        its own (crossmatch.lab_faults)."""
+        t = "2025-10-09T07:45:00"
+        rows = [("Color of Urine", "", t, "Yellow", ""), ("Potassium", "mmol/L", t, "5.1", "3.5-5.0")]
+        doc, pid = {"portal.xml": M.ccda(rows)}, self.profile("A lab draw kept anyway")
+        self.assertEqual(self.save(pid, self.previewed(pid, doc)[0])["state"], "done")
+        j, _ = self.previewed(pid, doc)
+        self.assertFalse(j["new"], j["duplicates"])
+        lab = next(i["ref"] for i in j["duplicates"]["items"] if i["kind"] == "lab")
+        done = self.save(pid, j, keep=[lab])
+        self.assertEqual((done["state"], done["counts"]["results"]), ("done", 2), done)
+        got = assembled(pid)
+        self.assertEqual(rowless(got), [], "each result with its row")
+        said = lambda name, f: [x[1] for s in got["labs"] if s["name"].startswith(name) for x in s.get(f) or []]   # noqa: E731
+        self.assertEqual((said("Color of Urine", "txt"), len(said("Potassium", "pts"))), (["Yellow", "Yellow"], 2), "both saved again")
+        # a report sent again with its Hemoglobin's range corrected (an update in place, #869), its lab day ticked: the
+        # corrected result is added with its row too, the one here left as it was (it was updated, its row saved empty)
+        def report(lo, hi):
+            hgb = {"resourceType": "Observation", "id": "hgb-1534", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                   "code": {"coding": [{"system": "http://loinc.org", "code": "718-7"}], "text": "Hemoglobin"}, "effectiveDateTime": t,
+                   "valueQuantity": {"value": 13.0, "unit": "g/dL"}, "referenceRange": [{"low": {"value": lo}, "high": {"value": hi}}]}
+            colour = {"resourceType": "Observation", "id": "col-1534", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                      "code": {"coding": [{"system": "http://loinc.org", "code": "5778-6"}], "text": "Color of Urine"}, "effectiveDateTime": t,
+                      "valueString": "Yellow"}
+            rep = {"resourceType": "DiagnosticReport", "id": "rep-1534", "status": "final", "code": {"text": "Panel"}, "effectiveDateTime": t,
+                   "result": [{"reference": "Observation/hgb-1534"}, {"reference": "Observation/col-1534"}]}
+            return {"labs.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in (hgb, colour, rep)]})}
+        pid = self.profile("A lab draw sent again kept anyway")
+        self.assertEqual(self.save(pid, self.previewed(pid, report(13.5, 17.5))[0])["state"], "done")
+        j, _ = self.previewed(pid, report(12.0, 15.5))
+        self.assertEqual(j["duplicates"]["updates"], 1, j["duplicates"])
+        done = self.save(pid, j, keep=[next(i["ref"] for i in j["duplicates"]["items"] if i["kind"] == "lab")])
+        self.assertEqual((done["state"], done["counts"]["results"]), ("done", 2), done)
+        got = assembled(pid)
+        self.assertEqual(rowless(got), [], "each result with its row")
+        self.assertEqual(sorted(tuple(p[2:4]) for s in got["labs"] if s["name"] == "Hemoglobin" for p in s["pts"]), [(12.0, 15.5), (13.5, 17.5)])
+        self.assertEqual(said("Color of Urine", "txt"), ["Yellow", "Yellow"])
+
     def test_a_lab_day_says_what_it_holds_wherever_its_list_changes(self):   # #889
         """A lab day kept with less than it had, or more, is titled for what it holds and lists only its tests, by one
         function (common.lab_day_counted) wherever its list changes: an import's duplicates left out (preview.trim), a
