@@ -30,13 +30,32 @@ import os, signal, subprocess, sys, time
 
 sys.stdout.reconfigure(line_buffering=True)
 UID, GID = int(os.environ.get("PUID") or 1000), int(os.environ.get("PGID") or 1000)
+DATA = os.environ.get("SANGUITY_DATA", "/data")
 AUTH = os.environ.get("SANGUITY_AUTH", "/run/secrets/sanguity")
+BACKUPS = os.environ.get("SANGUITY_BACKUPS", "/backups")
 WATCH = os.environ.get("SANGUITY_WATCH", "/watch")
 NGINX_TMP = "/tmp/nginx"
 
 
 def log(msg):
     print(f"[all-in-one] {msg}")
+
+
+def check_mounts():
+    """(#1539) A folder that isn't mounted (a folder of the host, or a named volume) is the container's own, and goes
+    when it's replaced at the next update: stop for the records' and the key's, before setup writes anything there;
+    only warn for the backups' and the phone data's, which aren't the records."""
+    missing = [p for p in (DATA, AUTH) if not os.path.ismount(p)]
+    if missing:
+        what = {DATA: "the records", AUTH: "the encryption key"}
+        sys.exit(f"Mount a folder of this machine at {' and another at '.join(missing)} "
+                 f"({' '.join('-v <folder>:' + p for p in missing)}; on Unraid, the template's paths): without "
+                 f"{'it' if len(missing) == 1 else 'them'}, {' and '.join(what[p] for p in missing)} would be kept inside "
+                 "the container and lost when it's replaced at the next update. Nothing was written.")
+    for p, what in ((BACKUPS, "the backups written there"), (WATCH, "the phone and watch data")):
+        if not os.path.ismount(p):
+            log(f"warning: {p} isn't mounted, so {what} would be lost when the container is replaced: mount a folder "
+                f"there (-v <folder>:{p})")
 
 
 def nginx_folder():
@@ -53,6 +72,7 @@ def main():
                  "as that user). Don't set --user; set PUID and PGID instead.")
     if UID == 0 or GID == 0:
         sys.exit("Set PUID and PGID to a user and group other than root (on Unraid: 99 and 100).")
+    check_mounts()
 
     log("setup: secrets, folders and the built data")
     r = subprocess.run([sys.executable, "-I", "/app/docker/setup.py"], env={**os.environ, "PUID": str(UID), "PGID": str(GID)})

@@ -10,6 +10,9 @@ services:
     user: "0:0"   # creates missing folders, then hands every file it writes to PUID:PGID
     restart: "no"
     command: ["python3", "-I", "/app/docker/setup.py"]
+    # (#1539) the image's health check is for the services it starts, not for this one-shot
+    healthcheck:
+      disable: true
     environment:
       PUID: $PUID
       PGID: $PGID
