@@ -156,6 +156,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Calendar feed: a follow-up's words and who a records request went to now show only in a feed set to full details;
   a minimal feed says "Sanguity follow-up" or "Sanguity records request" even when its person ticked the box, whose
   label now says so (#1570).
+- Importing payments: a payee or memo with the word premium alone ("Premium Eyewear Outlet", "premium lens fitting") is
+  no longer filed as a health insurance premium and left out of out of pocket; only the category column or "insurance
+  premium" does that (#1573).
 
 ### Upgrade notes
 - **Payments files**: a payee or memo that says only "premium" is now filed as medical spending, not a health insurance
