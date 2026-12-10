@@ -810,6 +810,15 @@ def keep(data, dups, refs):
     dups["events"] -= kept
     for e in kept:   # (#887) kept whole, every row
         dups.get("rows", {}).pop(e, None)
+    # (#1534) and each row's result with it, as _with_rows keeps a point's: a text result, and one updated in place, is
+    # added with its row (left out, its row was saved with no result of its own)
+    labs, drawer = data.get("labs") or [], _drawer(data)
+    in_kept = lambda i, field, n: (row := _row(drawer, labs[i], (labs[i].get(field) or [])[n])) and row[0] in kept   # noqa: E731
+    for i, ns in dups["txt"].items():
+        ns -= {n for n in ns if in_kept(i, "txt", n)}
+    for i, us in (dups.get("updates") or {}).items():
+        for n in [n for n in us if in_kept(i, "pts", n)]:
+            del us[n]
     anyway = {}
     for r in refs:
         if r.startswith("s:") and r[2:].isdigit():
