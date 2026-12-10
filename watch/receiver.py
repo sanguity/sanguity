@@ -556,15 +556,18 @@ class Store:
         self.db.commit()   # (#1577) what a new store notes above isn't rolled back with an upload that fails
 
     def _set_aside(self, e):
-        """(#596) Its watch.db moved aside, sealed (as it is, when it wasn't), and the store started empty: catch_up
-        folds in all of raw/ again."""
+        """(#596) Its watch.db moved aside, and any -wal and -shm beside it, each sealed (as it is, when it wasn't:
+        --reprocess runs no migrate), and the store started empty: catch_up folds in all of raw/ again."""
         aside = f"{self.path}.unreadable-{datetime.now(timezone.utc).strftime(STAMP)}"
-        if crypto.file_is_encrypted(self.path):
-            os.replace(self.path, aside)
-        else:
-            with open(self.path, "rb") as f:
-                crypto.write_file(aside, f.read())
-            os.remove(self.path)
+        for src, dest in ((self.path, aside), (self.path + "-wal", aside + "-wal"), (self.path + "-shm", aside + "-shm")):
+            if not os.path.isfile(src):
+                continue
+            if crypto.file_is_encrypted(src):
+                os.replace(src, dest)
+            else:
+                with open(src, "rb") as f:
+                    crypto.write_file(dest, f.read())
+                os.remove(src)
         log(f"set aside the watch.db of {f'profile {self.slot}' if self.slot else 'the first profile'}, which can't be "
             f"read ({type(e).__name__}), as {aside}: starting it again from its archived uploads")
         self.db.close()
