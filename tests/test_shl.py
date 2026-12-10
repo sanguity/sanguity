@@ -476,6 +476,26 @@ class Links(unittest.TestCase):
                 self.assertEqual((r.status_code, r.json()["detail"]), (502, "localhost took too long to send it. Try again later."), path)
                 self.assertTrue(3.5 < took < 6, f"{path}: {took:.1f} s")
 
+    def test_a_link_whose_files_each_come_slowly_is_cut_off_at_the_links_deadline(self):   # #1550's review
+        """The whole link (its manifest, every file, their redirects) has eight times SHL_TIMEOUT: a manifest of files
+        each sent within its own request's four times, but slowly, is cut off by then, said in plain words."""
+        key = os.urandom(32)
+        jwe = shl.encrypt(json.dumps(shl_server.bundle("2026-05-06")).encode(), key).encode()
+        cut = len(jwe) // 5 + 1
+        for n in range(4):   # each about 2.5 s: four of them about 10 s, past the link's 8
+            self.srv.routes[f"/files/slow-{n}"] = self.dribble(b"HTTP/1.0 200 OK\r\nContent-Type: application/jose\r\n\r\n",
+                                                               [jwe[i:i + cut] for i in range(0, len(jwe), cut)])
+        self.srv.routes["/shl/slow-files"] = lambda m, q, b: (200, "application/json", json.dumps(
+            {"files": [{"contentType": shl.FHIR, "location": f"{self.srv.base}/files/slow-{n}"} for n in range(4)]}).encode())
+        real = config.setting
+        with mock.patch.object(config, "setting", lambda name: 1 if name == "SHL_TIMEOUT" else real(name)):
+            start = time.monotonic()
+            r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/slow-files", key), "confirm": True})
+            took = time.monotonic() - start
+        self.assertEqual((r.status_code, r.json().get("detail")), (502, "localhost took too long to send it. Try again later."), r.text)
+        self.assertTrue(7.5 < took < 10, f"{took:.1f} s")
+        self.assertEqual([s[1] for s in self.srv.seen], ["/shl/slow-files", "/files/slow-0", "/files/slow-1", "/files/slow-2", "/files/slow-3"])
+
     def test_wrong_key_is_refused(self):
         link = shl.parse(self.srv.share(shl_server.bundle("2026-04-02")))
         r = self.post("import", {"link": shl.encode(link.url, os.urandom(32)), "confirm": True})
