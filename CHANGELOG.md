@@ -86,6 +86,14 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   folder, read-only, so it can no longer read the database, the profiles' files or anything else kept there. Every
   service in the compose files and templates now also drops all Linux capabilities and can't gain new ones
   (`no-new-privileges`); only setup, which runs as root, keeps `CHOWN`, `DAC_OVERRIDE` and `FOWNER` (#1548).
+- The anonymiser (`tools/anonymise.py`) reads a `.txt` as a table only when its lines have a consistent column count and
+  short cells (and, with commas, a header of three or more columns), so a short letter whose lines have commas becomes "Text removed."
+  instead of being kept, signature and all (#1528).
+- The anonymiser (`tools/anonymise.py`) uses a FHIR attachment's `contentType` only when it is a string, so an object
+  there no longer ends the run in a traceback with no copy (#1530).
+- The anonymiser's `--jitter` now also moves the measurements in a C-CDA's narrative table ("11.2 g/dL", "148/92 mmHg"),
+  to the same value as the entry's, instead of leaving the real ones; and Settings → Install → Logging's Log level
+  help no longer says no name is ever logged, as the security lines name the account's username (#1594).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
@@ -95,16 +103,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
 - **PUID or PGID set to 0 (root)** is now refused by setup, which says so in its log: set both to a user and group
   other than root (#1548).
-- The anonymiser (`tools/anonymise.py`) reads a `.txt` as a table only when a tab, semicolon or pipe separates it or its
-  first line is a header of three or more columns, so a short letter whose lines have commas becomes "Text removed."
-- The anonymiser (`tools/anonymise.py`) reads a `.txt` as a table only when its lines have a consistent column count and
-  short cells (and, with commas, a header of three or more columns), so a short letter whose lines have commas becomes "Text removed."
-  instead of being kept, signature and all (#1528).
-- The anonymiser (`tools/anonymise.py`) uses a FHIR attachment's `contentType` only when it is a string, so an object
-  there no longer ends the run in a traceback with no copy (#1530).
-- The anonymiser's `--jitter` now also moves the measurements in a C-CDA's narrative table ("11.2 g/dL", "148/92 mmHg"),
-  to the same value as the entry's, instead of leaving the real ones; and Settings → Install → Logging's Log level
-  help no longer says no name is ever logged, as the security lines name the account's username (#1594).
 
 ## [0.3.0] - 2026-12-07
 
