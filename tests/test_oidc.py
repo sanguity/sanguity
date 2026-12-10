@@ -693,6 +693,22 @@ class OIDC(unittest.TestCase):
         finally:
             other.stop()
 
+    def test_the_environments_secret_is_kept_for_the_issuer_set_up_before_its_first_sign_in(self):   # #1553
+        """Changing the issuer before the environment's secret was ever sent (an install just upgraded): it's kept for
+        the issuer set up then, not for the one an admin points it at."""
+        other = FakeOIDC(client_id="sanguity-test").start()
+        try:
+            ada = self.set_up()
+            with mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": SECRET}):
+                r = ada.put("/api/settings/install/oidc", json={"issuer": other.issuer}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertTrue(r.json()["secret_elsewhere"])
+                db = dbm.connect()
+                self.assertEqual(oidc.client_secret(db), "", "not for the new issuer")
+                db.close()
+        finally:
+            other.stop()
+
     def test_each_setting_is_checked_and_each_change_needs_the_fresh_check(self):
         ada = self.set_up()
         for body, said in (({"issuer": "https://idp.test/?x=1"}, "https://"), ({"scopes": "email profile"}, "openid"),
