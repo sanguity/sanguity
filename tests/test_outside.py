@@ -850,6 +850,8 @@ class View(unittest.TestCase):
                     self.setting(key, before)
                     self.assertIn("under Outside connections", p.get("off", ""), key)
                     self.assertIn("python -m server.manage config set outside.signIn true", p["off"])
+                    self.assertIn("won't contact the sign-in provider:", p["off"])
+                    self.assertNotIn(net.host_of(idp.issuer), json.dumps(p), (key, "(#1592) signed out: its host not named"))
                 self.assertNotIn("off", client().get("/api/login/oidc").json(), "back on")
             finally:
                 db = dbm.connect()
