@@ -68,15 +68,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   for 30 seconds and sign-in starts answer 502 from it, without contacting the provider or adding an Outside connections
   row each time, and starts arriving while it's being asked wait for that answer; **Test connection** still asks
   (#1551).
-- Sign in with OIDC: a saved client secret this install's keys can't open (after a key was removed) is treated as none
-  saved, said once in the log, so a provider sign-in ends in the provider's plain refusal instead of a 500, and an
-  issuer with an unclosed `[` bracket gets the field's own message instead of a 500 (#1529).
-- The outbound proxy's password from the environment (`OUTBOUND_PROXY_PASSWORD`) now goes only to the proxy it was
-  first sent to, and the sign-in provider's client secret follows its issuer's origin (scheme, host and port): a saved
-  one is removed when the issuer moves to another origin, and the environment's `OIDC_CLIENT_SECRET` goes only to the
-  issuer it was first sent to, so an admin who points either elsewhere no longer receives the secret, even after the
-  environment's value changes; the page says when it isn't sent, and `python -m server.manage secrets-rebind` binds
-  both again to the ones in force (#1553).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
@@ -112,6 +103,18 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   restore set aside (`before-restore-<time>/`, kept 30 days; only where it's the same profile, and a deletion whose
   set-aside database can't be read stays not done), and its import jobs no longer count them; Sources → What
   deleting reaches names the phone and watch data a restore set aside as not reached (#1591).
+- Sign in with OIDC: a saved client secret this install's keys can't open (after a key was removed) is treated as none
+  saved, said once in the log, so a provider sign-in ends in the provider's plain refusal instead of a 500, and an
+  issuer with an unclosed `[` bracket gets the field's own message instead of a 500 (#1529).
+- The outbound proxy's password from the environment (`OUTBOUND_PROXY_PASSWORD`) now goes only to the proxy it was
+  first sent to, and the sign-in provider's client secret follows its issuer's origin (scheme, host and port): a saved
+  one is removed when the issuer moves to another origin, and the environment's `OIDC_CLIENT_SECRET` goes only to the
+  issuer it was first sent to, so an admin who points either elsewhere no longer receives the secret, even after the
+  environment's value changes; the page says when it isn't sent, and `python -m server.manage secrets-rebind` binds
+  both again to the ones in force (#1553).
+- Settings → Install → Accounts: an account's menu now lists every linked sign-in, including one linked at an earlier
+  sign-in provider (marked "earlier provider"), each with Unlink, so an identity that would sign in again if that
+  provider were set back can be seen and removed (#1588).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
@@ -121,9 +124,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
 - **PUID or PGID set to 0 (root)** is now refused by setup, which says so in its log: set both to a user and group
   other than root (#1548).
-- Settings → Install → Accounts: an account's menu now lists every linked sign-in, including one linked at an earlier
-  sign-in provider (marked "earlier provider"), each with Unlink, so an identity that would sign in again if that
-  provider were set back can be seen and removed (#1588).
 
 ## [0.3.0] - 2026-12-07
 
