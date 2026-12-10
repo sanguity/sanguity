@@ -736,6 +736,10 @@ jobs:
             sleep 3
           done
           [ "$(docker inspect -f '{{.State.Health.Status}}' sanguity-aio)" = healthy ] || { echo "it isn't healthy"; exit 1; }
+          # (#1538) a manage command run as root writes as the data folder's owner, so the app can open it
+          docker exec sanguity-aio python3 -m server.manage backup
+          b=$(ls -t "$d/backups"/sanguity-backup-*.tar.gz | head -n 1)
+          [ "$(stat -c %u:%g "$b")" = "$PUID:$PGID" ] || { echo "the backup run as root isn't owned by PUID:PGID"; exit 1; }
 
       - name: The all-in-one container stops cleanly
         run: |

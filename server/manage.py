@@ -418,7 +418,29 @@ def _backup_command(cmd, args):
         sys.exit(str(e))
 
 
+def _as_data_owner():
+    """(#1538) Run as root (docker exec or docker run on the all-in-one image, which starts as root) with the data folder
+    another user's: become that user and group, with no other groups, as the app runs, so what this writes (a restore's
+    database, a backup, an import, the WAL files of any command) is the app's to open, not root's alone."""
+    try:
+        st = os.stat(config.DATA_DIR)
+    except OSError:   # none yet: nobody to become
+        return
+    if os.geteuid() != 0 or st.st_uid == 0:
+        return
+    try:
+        os.setgroups([])
+        os.setgid(st.st_gid)
+        os.setuid(st.st_uid)
+    except OSError:   # (without the capabilities to switch: compose's services drop them)
+        sys.exit(f"Can't run as {st.st_uid}:{st.st_gid}, the owner of {config.DATA_DIR}, from here: run the command as "
+                 f"that user (docker exec -u {st.st_uid}:{st.st_gid} ..., or docker compose exec app ...).")
+    print(f"Running as {st.st_uid}:{st.st_gid}, the owner of {config.DATA_DIR}, so the app can open what this writes.",
+          file=sys.stderr, flush=True)
+
+
 def run(argv):
+    _as_data_owner()   # before anything (#1538)
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
