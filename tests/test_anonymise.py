@@ -723,6 +723,51 @@ class DateShift(unittest.TestCase):
         bp = re.search(r"<td>(\d+)/(\d+) mmHg</td>", out)
         self.assertTrue(bp and 148 * 0.8 <= int(bp.group(1)) <= 148 * 1.2 and 92 * 0.8 <= int(bp.group(2)) <= 92 * 1.2, out)
 
+    def test_a_letter_with_a_tab_semicolons_or_an_address_line_is_removed_whatever_its_delimiter(self):   # #1528
+        letters = {
+            "addr.txt": "Re: John Smith, 12 High St, Leeds\nDear John,\nYour glucose was low, please call us.\nRegards, Ellis\n",
+            "tab.txt": "Dear Mr Pomfrey,\nYour glucose was low, please call us on Thursday morning.\nRegards\tEllis Rowan\n",
+            "semi.txt": ("Dear Mr Pomfrey; thank you for coming in.\nYour glucose was low; please call us on Thursday.\n"
+                         "We will ring you; bring your medicines.\nRegards; Ellis Rowan\n"),
+        }
+        for name, t in letters.items():
+            self.write(name, t)
+        self.write("table.txt", "Date\tTest\tResult\n2026-09-14\tGlucose\t5.4\n2026-09-15\tGlucose\t5.6\n")
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        for name in letters:
+            with open(os.path.join(self.work, "out", name), encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "Text removed.", name)
+        with open(os.path.join(self.work, "out", "table.txt"), encoding="utf-8") as f:
+            self.assertIn("Glucose", f.read())
+
+    def test_jitter_moves_every_number_in_a_narrative_cell_and_keeps_a_range_whole(self):   # #1594
+        ccd = self.CCD_TABLE.replace("</tbody>", (
+            '<tr><td>Hemoglobin</td><td>13.2 g/dL (previously 12.9)</td><td ID="rng-hgb">4.9 - 5.1</td></tr>'
+            '<tr><td>Troponin</td><td>H 14.1</td><td>5.2 - 5.8</td></tr>'
+            '<tr><th>K 4.7 mmol/L</th><td>x</td><td>y</td></tr></tbody>')).replace(
+            "<th>Range</th>", "<th>Ref range</th>")
+        self.write("ccd.xml", ccd)
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"), jitter=20)
+        with open(os.path.join(self.work, "out", "ccd.xml"), encoding="utf-8") as f:
+            out = f.read()
+        for real in ("13.2", "12.9", "14.1", "4.7 mmol"):
+            self.assertNotIn(real, out)
+        self.assertIn("4.9 - 5.1", out, "a range is kept whole")
+        self.assertIn("5.2 - 5.8", out, "under a range heading, both ends are kept")
+
+    def test_an_attachment_title_data_or_url_that_is_not_a_string_is_dropped(self):   # #1530
+        self.write("doc.json", json.dumps({"resourceType": "DocumentReference", "date": "2026-11-28", "content": [
+            {"attachment": {"contentType": "text/plain", "title": {"x": "Pomfrey letter"}, "data": ["UG9tZnJleQ=="],
+                            "url": {"v": "Binary/Pomfrey"}}}]}))
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "doc.json")) as f:
+            att = json.load(f)["content"][0]["attachment"]
+        for k in ("title", "data", "url"):
+            self.assertNotIn(k, att)
+
     def test_file_names_and_times_move_with_the_records(self):
         self.write("Bank4471_Activity_20261128.CSV", "Posting Date,Description,Amount\n11/03/2026,PHARMACY,-12.50\n")
         self.write("CCD_20261128.xml", '<?xml version="1.0"?><?generator made="2026-11-28T09:30:12"?>'
