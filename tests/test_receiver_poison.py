@@ -404,7 +404,16 @@ class StartUp(Base):
         def write(db):
             with open(db, "wb") as f:
                 f.write(zeros)
+            for ext, data in (("-wal", b"fictional journal page"), ("-shm", b"fictional index")):
+                with open(db + ext, "wb") as f:
+                    f.write(data)
         self.damaged_slot(write, plain=zeros)
+        names = os.listdir(rx.slot_dir("2"))
+        self.assertFalse({"watch.db-wal", "watch.db-shm"} & set(names), names)
+        for n in names:   # nothing of it left unsealed (its -wal set aside sealed, or gone)
+            if n != "raw":
+                with open(os.path.join(rx.slot_dir("2"), n), "rb") as f:
+                    self.assertTrue(crypto.encrypted(f.read(4)), n)
 
     def test_a_watch_db_whose_seal_fails_under_an_older_key_is_set_aside(self):
         def flip_then_rotate(db):
@@ -461,6 +470,29 @@ class DamagedFirstProfile(Base):
         rx.migrate()
         with mock.patch.object(config, "WATCH_STORE", self.dir):
             self.assertEqual(atrest.receiver_on_older_keys(), 0, "it can't be read anyway: no reason to keep the key")
+
+
+class UnsealedSetAside(Base):
+    """(#596) A plaintext watch.db that isn't a database, met by Store itself (--reprocess runs no migrate): it and its
+    -wal and -shm are set aside sealed, and nothing of them is left unsealed."""
+    def test_a_zero_filled_watch_db_with_its_journal_files(self):
+        d = rx.slot_dir("6")
+        os.makedirs(d)
+        db = os.path.join(d, "watch.db")
+        for path, data in ((db, bytes(8192)), (db + "-wal", b"fictional journal page"), (db + "-shm", b"fictional index")):
+            with open(path, "wb") as f:
+                f.write(data)
+        store = rx.Store("6")
+        self.assertFalse(store.loaded)
+        names = sorted(os.listdir(d))
+        self.assertEqual([n for n in names if not n.startswith("watch.db.unreadable-")], [], names)
+        got = {}
+        for n in names:
+            with open(os.path.join(d, n), "rb") as f:
+                self.assertTrue(crypto.encrypted(f.read(4)), n)
+            got[n[n.rindex("-") + 1:] if n.endswith(("-wal", "-shm")) else "db"] = crypto.read_file(os.path.join(d, n))
+        self.assertEqual(got, {"db": bytes(8192), "wal": b"fictional journal page", "shm": b"fictional index"})
+        self.assertEqual(sorted(rx.unreadable("6")), [os.path.join(d, n) for n in names])
 
 
 class NotSetAside(Base):
