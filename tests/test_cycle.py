@@ -897,7 +897,10 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         """An upload's export.xml is written again (strip_uploads) in a child process (server.sandbox), with its
         memory and time limit, not in the server's: an 88 KB zip of '<a>' opened and never closed took the server up
         by 810 MB (expat keeps each open element), and a DOCTYPE giving <Record> 400,000 default attributes held an
-        upload's finish, and every other upload's behind it, for 33 s per 500 records. Each is left as it came."""
+        upload's finish, and every other upload's behind it, for 33 s per 500 records. The first is refused at its time
+        limit and not kept (#1545: it would keep what it mustn't), and the finish says so; the second, not well-formed,
+        is either refused so (the child out of its memory) or left as it came (expat out of its memory: not
+        well-formed, which its import refuses, #547), as the child's memory runs out in one or the other."""
         import time
         from unittest import mock
         from server import sandbox
@@ -909,19 +912,27 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         c = self.c["robin"]
         self.addCleanup(self._drop_uploads, pid)
 
-        def finish(body):
+        def finish(body, refused):
             up = c.post(f"/api/profiles/{pid}/uploads", headers=H).json()["id"]
             self.assertEqual(c.put(f"/api/profiles/{pid}/uploads/{up}/files", params={"path": "apple_health_export/export.xml"},
                                    content=body, headers={**H, "Content-Type": "application/octet-stream"}).status_code, 200)
             t = time.monotonic()
-            self.assertEqual(c.post(f"/api/profiles/{pid}/uploads/{up}/finish", headers=H).status_code, 200)
+            r = c.post(f"/api/profiles/{pid}/uploads/{up}/finish", headers=H)
             took = time.monotonic() - t
+            if refused is None:   # (either)
+                refused = r.status_code == 422
+            self.assertEqual(r.status_code, 422 if refused else 200, r.text)
             d = dbm.connect()
             try:
-                (got,) = [crypto.read_file(p) for u, rel, p in uploads.stored_files(d, pid) if u == up]
+                got = [crypto.read_file(p) for u, rel, p in uploads.stored_files(d, pid) if u == up]
             finally:
                 d.close()
-            self.assertEqual(got, body, "left as it came")
+            if refused:
+                self.assertIn("more time or memory", r.json()["detail"])
+                self.assertIn("wasn't kept", r.json()["detail"])
+                self.assertEqual(got, [], "not kept")
+            else:
+                self.assertEqual(got, [body], "left as it came")
             return took
 
         def rss():
@@ -930,11 +941,11 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         rec = b'<Record type="HKCategoryTypeIdentifierSexualActivity"/>\n'
         dtd = b"<!DOCTYPE HealthData [\n<!ATTLIST Record\n" + b"".join(b' a%d CDATA "x"\n' % i for i in range(100_000)) + b">\n]>\n"
         with mock.patch.object(sandbox, "SECONDS", 2):
-            took = finish(b'<?xml version="1.0"?>\n<!-- <HealthData -->\n' + dtd + b"<HealthData>\n" + rec * 1000 + b"</HealthData>\n")
+            took = finish(b'<?xml version="1.0"?>\n<!-- <HealthData -->\n' + dtd + b"<HealthData>\n" + rec * 1000 + b"</HealthData>\n", True)
         self.assertLess(took, 8, "s: the rewrite stopped at its time limit")
         before = rss()
         with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2):
-            finish(b'<?xml version="1.0"?>\n<HealthData>' + b"<a>" * (16 * 1024 ** 2 // 3))
+            finish(b'<?xml version="1.0"?>\n<HealthData>' + b"<a>" * (16 * 1024 ** 2 // 3), None)
         self.assertLess(rss() - before, 300, "MB the server grew by")
 
     def test_9d4_a_rewrite_holds_only_its_own_profiles_uploads(self):   # #1186
@@ -968,7 +979,7 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
             time.sleep(3)   # (its child started)
             finish(self.c["kim"], theirs, b'<?xml version="1.0"?>\n<HealthData>\n' + rec * 50 + b"</HealthData>\n", plain)
             t.join()
-        self.assertEqual((crafted[0], plain[0]), (200, 200))
+        self.assertEqual((crafted[0], plain[0]), (422, 200), "the crafted one refused at its limit, not kept (#1545)")
         self.assertGreaterEqual(crafted[1], 11, "s: the crafted one ran to its time limit")
         self.assertLess(plain[1], 4, "s: the other profile's didn't wait for it")
 
@@ -1006,7 +1017,7 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
             finish(self.c["kim"], theirs, b'<?xml version="1.0"?>\n<HealthData>\n' + rec * 50 + b"</HealthData>\n", plain)
             for t in ts:
                 t.join()
-        self.assertEqual([c[0] for c in crafted] + plain[:1], [200] * 4)
+        self.assertEqual([c[0] for c in crafted] + plain[:1], [422] * 3 + [200], "the crafted ones refused, not kept (#1545)")
         self.assertGreaterEqual(max(c[1] for c in crafted), 11, "s: the third waited for the other two, at 4 s each")
         self.assertLess(plain[1], 4, "s: another account's didn't wait for them")
 
@@ -1036,6 +1047,42 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
             (got,) = [crypto.read_file(p) for u, rel, p in uploads.stored_files(db, pid) if u == up]
             self.assertEqual(got, body, "as it came")
             self.assertEqual(cycle_tracking.strip_uploads(db, pid, up), 1, "written again once it can be")
+        finally:
+            db.close()
+
+    def test_9d7_a_rewrite_the_child_was_refused_is_said_and_tried_again(self):   # #1545
+        """A rewrite the child was refused (past its time or memory, or killed by the system under memory pressure) was
+        passed over as a file that can't be read (sandbox.Refused is a ValueError): the export kept its cycle records,
+        unsaid, and strip_old marked it done for good. NotRewritten names it now, in words, the file is as it came, and
+        the next start tries it again."""
+        from unittest import mock
+        from server import sandbox, uploads
+        body = (b'<?xml version="1.0"?>\n<HealthData>\n <Record type="HKCategoryTypeIdentifierSexualActivity"/>\n'
+                b' <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowLight"/>\n</HealthData>\n')
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Ola (fictional)", owner_id=self.uid["robin"])
+            up = uploads.create(db, pid, self.uid["robin"])
+            uploads.add_file(db, pid, up, "apple_health_export/export.xml", io.BytesIO(body))
+            uploads.finish(db, pid, up, unzip=False)
+
+            def kept():
+                (got,) = [crypto.read_file(p) for u, rel, p in uploads.stored_files(db, pid) if u == up]
+                return got
+            with mock.patch.object(sandbox, "run", side_effect=sandbox.Refused()):
+                with self.assertRaises(cycle_tracking.NotRewritten) as caught:
+                    cycle_tracking.strip_uploads(db, pid, up)
+                self.assertEqual(caught.exception.failed, ["Refused"])
+                self.assertIn("more time or memory than this server allows", caught.exception.said)
+                self.assertNotIn("room", caught.exception.said, "not a disk that's full")
+                self.assertEqual(kept(), body, "as it came")
+                # at a start: said, and not marked done
+                dbm.meta_set(db, cycle_tracking.STRIPPED, f"{up}:{up - 1}")
+                self.assertEqual(cycle_tracking.strip_old(db), 0)
+                self.assertEqual(dbm.meta_get(db, cycle_tracking.STRIPPED), f"{up}:{up - 1}", "tried again at the next start")
+            self.assertEqual(cycle_tracking.strip_old(db), 2, "the next start: both left out")
+            self.assertEqual(dbm.meta_get(db, cycle_tracking.STRIPPED), f"{up}:{up}")
+            self.assertFalse([w for w in HK_CYCLE + HK_NEVER if w in kept().lower()])
         finally:
             db.close()
 
@@ -1120,8 +1167,9 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
                          "uploaded while it's off: none kept")
 
     def _drop_uploads(self, *pids):
-        """Remove the profiles' uploads: the crafted exports of 9d3-9d5, each left as it came, would otherwise be read
-        again by a later test's strip_old (9e: every ready upload, #1205) at the child's full time limit, 10 minutes."""
+        """Remove the profiles' uploads: a crafted export left as it came (9g2, or 9d3-9d5 should one be kept) would
+        otherwise be read again by a later test's strip_old (9e: every ready upload, #1205) at the child's full time
+        limit, 10 minutes."""
         from server import uploads
         db = dbm.connect()
         try:
@@ -1270,8 +1318,8 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         body = b'<?xml version="1.0"?>\n<HealthData>' + b"<a>" * (8 * 1024 ** 2 // 3)
         from server.importers import apple_health
         here = AssertionError("an uploaded export read in the server's own process")   # (the child has its own)
-        with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2), mock.patch.object(apple_health, "stripped", side_effect=here):
-            up = self._upload(pid, {"apple_health_export/export.xml": body})
+        up = self._upload(pid, {"apple_health_export/export.xml": body})   # (kept: its finish's rewrite isn't refused at the
+        with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2), mock.patch.object(apple_health, "stripped", side_effect=here):   # full limit, #1545)
             self.assertEqual(self._kept(pid, up)[(up, "apple_health_export/export.xml")], body, "left as it came")
             before = rss()
             r = c.get(f"/api/profiles/{pid}/export")
