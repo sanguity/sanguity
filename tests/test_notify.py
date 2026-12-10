@@ -578,7 +578,7 @@ class Notify(unittest.TestCase):
         self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
         con = sqlite3.connect(path, isolation_level=None)
         self.addCleanup(con.close)
-        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:step]):
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:step]):   # weakened: builds a database from before this step to test its upgrade; SCHEMA itself is not under test
             dbm.upgrade(con)
         con.execute("INSERT INTO users(username, pw_hash, created) VALUES('fictional', 'x', 0)")
         con.execute("INSERT INTO notify_topics(user_id, topic, created) VALUES(1, 'sealed', 0)")
