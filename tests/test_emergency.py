@@ -22,7 +22,7 @@ Fictional data only.
 
   python3 tests/test_emergency.py
 """
-import datetime, io, json, os, re, sys, tempfile, unittest, zipfile, zlib
+import datetime, io, json, os, re, subprocess, sys, tempfile, unittest, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-emergency-test-")
@@ -330,6 +330,99 @@ class Rules(unittest.TestCase):
         q = emergency.view(card, "Robin (fictional)")["qr"]
         self.assertEqual((q["lockText"], q["lockLeft"]), ("", []))
         self.assertIn("1980", q["text"])
+
+    def test_lock_screen_image_keeps_a_line_of_each_section(self):   # #1580
+        """The lock-screen image made on a laptop (900x1400) with the QR code on: no section is ever cut below its first
+        line, so the one allergy and the blood type are on it; when that still doesn't fit, the QR code is left off the
+        image first; "and N more" says each section's own noun ("more blood types", never "more lines"). ecCanvas runs in
+        node with a stand-in canvas (each character 0.52 of the type's size wide)."""
+        card = ecard.empty()
+        lines = {"alerts": ["Type 1 diabetes with an insulin pump fitted on the left side of the abdomen", "Pacemaker fitted 2019"],
+                 "allergies": ["Penicillin (hives), severe"], "blood": ["O negative"],
+                 "contacts": ["Sam Example (partner): +1 555 010 0100", "Alex Example (sister): +1 555 010 0101"],
+                 "medications": ["Fictional medication 5 mg daily", "Fictional insulin"]}
+        for i, ls in lines.items():
+            card["sections"][i]["lines"] = [{"text": t, "from": ""} for t in ls]
+        card["sections"]["medications"]["lock"] = True
+        card["qr"], card["saved"] = {"on": True, "lock": True}, "2026-11-28"
+        v = emergency.view(card, "Robin Alexandra Example-Longname (fictional)")
+        self.assertTrue(v["qr"]["lockText"])
+        got = ec_canvas(v)
+        self.assertIn("Penicillin (hives), severe", got["lines"])
+        self.assertIn("O negative", got["lines"])
+        self.assertFalse([t for t in got["lines"] if re.fullmatch(r"and \d+ more lines?", t)], got["lines"])
+        for id_ in lines:   # every section keeps its first line
+            self.assertIn(lines[id_][0], got["lines"], id_)
+        self.assertLessEqual(got["end"], got["h"] * 0.95, "never off the bottom")
+        self.assertFalse(got["qr"], "the QR code left off the image to make room")
+        # a card too long even without its QR code: the blood type's lines cut short say "and 2 more blood types"
+        card = ecard.empty()
+        for i, ls in {"alerts": [f"Fictional alert {n}, kept short" for n in range(6)], "allergies": ["Penicillin (hives), severe"],
+                      "blood": ["O negative", "Rh negative, typed 2021", "Antibody screen negative"],
+                      "contacts": [f"Contact {n} Example (sibling): +1 555 010 010{n}" for n in range(5)],
+                      "medications": [f"Fictional medication {n} 5 mg daily" for n in range(8)]}.items():
+            card["sections"][i]["lines"] = [{"text": t, "from": ""} for t in ls]
+        card["sections"]["medications"]["lock"] = True
+        card["qr"], card["saved"] = {"on": True, "lock": True}, "2026-11-28"
+        got = ec_canvas(emergency.view(card, "Robin (fictional)"))
+        for t in ("Penicillin (hives), severe", "O negative", "and 2 more blood types", "Contact 0 Example (sibling): +1 555 010 0100"):
+            self.assertIn(t, got["lines"])
+        self.assertLessEqual(got["end"], got["h"] * 0.95, "never off the bottom")
+        # a short card keeps its QR code, everything on it
+        card = ecard.empty()
+        for i, t in (("allergies", "Penicillin (hives), severe"), ("blood", "O negative"), ("contacts", "Sam Example (partner): +1 555 010 0100")):
+            card["sections"][i]["lines"] = [{"text": t, "from": ""}]
+        card["qr"], card["saved"] = {"on": True, "lock": True}, "2026-11-28"
+        got = ec_canvas(emergency.view(card, "Robin (fictional)"))
+        self.assertTrue(got["qr"])
+        self.assertEqual(got["cut"], [])
+        for t in ("Penicillin (hives), severe", "O negative", "Sam Example (partner): +1 555 010 0100"):
+            self.assertIn(t, got["lines"])
+
+    def test_lock_screen_image_on_a_phone_when_a_line_each_doesnt_fit(self):   # #1580
+        """Every section on the lock screen, three long lines each: on a phone (412x915 and 360x640) a line each doesn't
+        fit even without the QR code, so the type goes below EC_MIN, to the largest size whose lines fit from below the
+        clock (0.12 of the height), not down to one that fits under 0.36: the next size up (0.94 smaller a step) wouldn't
+        fit, so the lines fill at least 90% of their room"""
+        card = ecard.empty()
+        for i in ecard.IDS:
+            if i != "details":
+                card["sections"][i]["lines"] = [{"text": f"Fictional {i} line {n}, long enough to wrap onto a second row on a phone", "from": ""}
+                                                for n in range(3)]
+                card["sections"][i]["lock"] = True
+        card["qr"], card["saved"] = {"on": True, "lock": True}, "2026-11-28"
+        v = emergency.view(card, "Robin Alexandra Example-Longname (fictional)")
+        for w, h in ((412, 915), (360, 640)):
+            got = ec_canvas(v, w, h)
+            for i in ecard.IDS:   # a line each, the rest said as "and 2 more"
+                if i != "details":
+                    self.assertIn(f"Fictional {i} line 0, long enough to wrap onto a second row on a phone", got["lines"], (w, i))
+            self.assertFalse(got["qr"], w)
+            self.assertLess(got["size"], got["least"], (w, "smaller than EC_MIN: a line each doesn't fit at it"))
+            self.assertLess(got["top"], h * 0.36, w)
+            self.assertGreaterEqual(got["top"], h * 0.12 - 0.01, w)
+            self.assertLessEqual(got["end"], h * 0.95 + 0.01, (w, "never off the bottom"))
+            self.assertGreater(got["end"] - got["top"], 0.9 * (h * 0.95 - h * 0.12), (w, "the largest type that fits", got["size"]))
+
+
+def ec_canvas(view, width=900, height=1400):
+    """ecCanvas (www/js/emergency.js) on a screen of width x height at 1 device pixel to the CSS pixel, in node: qr.js and
+    emergency.js loaded as the page loads them, the canvas a stand-in whose text is 0.52 of its type size a character"""
+    js = ("const vm = require('vm'), fs = require('fs');"
+          "const g = {font: '', fillStyle: '', textBaseline: '', fillRect() {}, fillText() {},"
+          "  measureText(t) { return {width: t.length * +(/(\\d+)px/.exec(this.font) || [0, 16])[1] * 0.52}; }};"
+          "const ctx = vm.createContext({TextEncoder, window: {devicePixelRatio: 1}, screen: JSON.parse(process.argv[3]),"
+          "  document: {body: {}, documentElement: {}}, getComputedStyle: () => ({fontFamily: 'sans-serif', getPropertyValue: () => '#000'}),"
+          "  el: (tag, attrs) => ({...attrs, getContext: () => g})});"
+          "for (const f of ['qr.js', 'emergency.js']) vm.runInContext(fs.readFileSync(process.argv[1] + f, 'utf8'), ctx, {filename: f});"
+          "ctx.V = JSON.parse(process.argv[2]);"
+          "console.log(JSON.stringify(vm.runInContext('(() => { const cv = ecCanvas(V, false);"
+          "  return {lines: cv.lines, cut: cv.cut, end: cv.end, top: cv.top, h: cv.height, qr: cv.qr, size: cv.size, least: cv.width * EC_MIN}; })()', ctx)));")
+    r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", ""), json.dumps(view), json.dumps({"width": width, "height": height})],
+                       capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
 
 
 class Api(unittest.TestCase):
