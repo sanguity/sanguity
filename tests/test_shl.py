@@ -8,7 +8,7 @@ and the host recorded as an outside contact. Fictional data only.
 
   python3 tests/test_shl.py
 """
-import json, os, sys, tempfile, time, unittest
+import json, os, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -442,24 +442,31 @@ class Links(unittest.TestCase):
             r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/many", key), "confirm": True})
         self.assertEqual(r.status_code, 413, r.text)
 
+    def dribble(self, head, pieces, tail=b""):
+        """(#1550) A route answering raw: head, then each of pieces half a second apart, then tail. It stops writing when
+        the case ends, so its thread doesn't outlive it."""
+        stop = threading.Event()
+        self.addCleanup(stop.set)
+
+        def h(method, query, body):
+            def out():
+                yield head
+                for piece in pieces:
+                    if stop.wait(0.5):
+                        return
+                    yield piece
+                yield tail
+            return None, None, out()
+        return h
+
     def test_a_server_that_dribbles_is_cut_off_at_the_deadline(self):   # #1550
         """SHL_TIMEOUT is each read's wait, and the whole request, redirects included, has four times it: a server
         sending a byte every half second (never silent for a whole wait), in its body, its headers or across
         redirects, is cut off by then, said in plain words."""
-        def dribble(head, n=30, tail=b""):
-            def h(method, query, body):
-                def pieces():
-                    yield head
-                    for _ in range(n):
-                        time.sleep(0.5)
-                        yield b"x"
-                    yield tail
-                return None, None, pieces()
-            return h
-        self.srv.routes["/shl/drip-body"] = dribble(b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n")
-        self.srv.routes["/shl/drip-head"] = dribble(b"HTTP/1.0 200 OK\r\nX-Slow: ")
-        self.srv.routes["/shl/drip-hop"] = dribble(b"HTTP/1.0 307 Temporary Redirect\r\nLocation: /shl/drip-hop\r\nX-Slow: ", 3,
-                                                   b"\r\nContent-Length: 0\r\n\r\n")   # each hop 1.5 s, under the deadline
+        self.srv.routes["/shl/drip-body"] = self.dribble(b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n", [b"x"] * 30)
+        self.srv.routes["/shl/drip-head"] = self.dribble(b"HTTP/1.0 200 OK\r\nX-Slow: ", [b"x"] * 30)
+        self.srv.routes["/shl/drip-hop"] = self.dribble(b"HTTP/1.0 307 Temporary Redirect\r\nLocation: /shl/drip-hop\r\nX-Slow: ",
+                                                        [b"x"] * 3, b"\r\nContent-Length: 0\r\n\r\n")   # each hop 1.5 s, under the deadline
         real = config.setting
         with mock.patch.object(config, "setting", lambda name: 1 if name == "SHL_TIMEOUT" else real(name)):
             for path in ("/shl/drip-body", "/shl/drip-head", "/shl/drip-hop"):
