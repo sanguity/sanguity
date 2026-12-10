@@ -683,6 +683,16 @@ class DateShift(unittest.TestCase):
         with open(os.path.join(self.work, "out", "commas.txt"), encoding="utf-8") as f:
             self.assertIn("Glucose", f.read(), "so is a comma table with a header of three columns")
 
+    def test_a_content_type_that_is_not_a_string_finishes_and_writes_a_copy(self):   # #1530
+        for ct in ({"coding": "pdf"}, ["text/plain"], 5, None):
+            self.assertIsNone(A.media_kind(ct), ct)
+        self.write("doc.json", json.dumps({"resourceType": "DocumentReference", "date": "2026-11-28", "content": [
+            {"attachment": {"contentType": {"coding": "pdf"}, "data": b64("Seen by Dr Wolstenholme"),
+                            "url": "Binary/abc123"}}]}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "doc.json")) as f:
+            self.assertNotIn(b64("Seen by Dr Wolstenholme"), f.read(), "the document's data isn't kept")
+
     def test_file_names_and_times_move_with_the_records(self):
         self.write("Bank4471_Activity_20261128.CSV", "Posting Date,Description,Amount\n11/03/2026,PHARMACY,-12.50\n")
         self.write("CCD_20261128.xml", '<?xml version="1.0"?><?generator made="2026-11-28T09:30:12"?>'
