@@ -323,7 +323,7 @@ Not opened as issues; written up here for the owner to file or drop:
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 3.1.1 | Session token never in a URL | Met | Cookie only. Two-factor tickets, passkey states and share-link tokens go in request bodies; a share link's token is after the `#` of `share.html#…`, which browsers never send. The one token in an address is a calendar feed's, which isn't a session (13.1.3). |
+| 3.1.1 | Session token never in a URL | Met | Cookie only. Two-factor tickets, passkey states and share-link tokens go in request bodies; a share link's token is after the `#` of `share.html#…`, which browsers never send, and the page takes it out of its address once read, so a printed page's header or footer doesn't carry it (#1555). The one token in an address is a calendar feed's, which isn't a session (13.1.3). |
 | 3.2.1 | New token at sign-in | Met | `main._start_session` at every sign-in. |
 | 3.2.2 | At least 64 bits of entropy | Met | 256 bits (`security.new_token`) for sessions, share links and calendar feeds; 256 bits (`secrets.token_urlsafe(32)`) for a profile's upload secret and a connected source's sign-in state. |
 | 3.2.3 | Stored safely in the browser | Met | HttpOnly cookie. Only its SHA-256 is in the database; so are share-link and feed tokens (`share_links.token_hash`, `calendar_feeds.token_hash`) and the sign-in state (`connect_pending.state_hash`). The upload secrets must be compared with an uploaded signature, so they're kept sealed with the data key instead. |
