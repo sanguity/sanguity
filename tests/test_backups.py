@@ -2285,6 +2285,58 @@ class Backups(unittest.TestCase):
             self.assertEqual(receivers(), before[2], "nothing staged for the receiver (an earlier restore's put back)")
             self.assertEqual((live_state(), read(live)), before[:2], "today's data as it was")
 
+    def test_24_writes_reach_the_disk_before_their_rename(self):   # #1523
+        """The key file's rotation, a sealed file, an upload's stream, a backup and the Docker setup's files are flushed
+        to disk before they're renamed into place, and the rename after it: a power cut seconds later leaves the old
+        file or the new one whole, never an empty one that a database row (or the key file's name) points to."""
+        spec = importlib.util.spec_from_file_location("sanguity_docker_setup", os.path.join(ROOT, "docker", "setup.py"))
+        setup = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, SANGUITY_APP=ROOT):
+            spec.loader.exec_module(setup)
+        folder = os.path.join(TMP, "durable-1523")
+        os.makedirs(folder)
+        key = os.path.join(folder, "data_key")
+        crypto.make_key_file(key)
+
+        def add_key():
+            crypto.add_key(key)
+            return key
+
+        def write_file():
+            crypto.write_file(os.path.join(folder, "sealed"), b"A fictional note.")
+            return os.path.join(folder, "sealed")
+
+        def stream():
+            with crypto.StreamWriter(os.path.join(folder, "streamed")) as w:
+                w.write(b"A fictional upload. " * 1000)
+            return os.path.join(folder, "streamed")
+
+        def setup_write():
+            setup.write(os.path.join(folder, "watch_secret"), "fictional\n")
+            return os.path.join(folder, "watch_secret")
+
+        events, real_fsync, real_replace = [], os.fsync, os.replace
+
+        def fsync(fd):
+            st = os.fstat(fd)
+            events.append(("fsync", "folder" if stat.S_ISDIR(st.st_mode) else "file", (st.st_dev, st.st_ino)))
+            real_fsync(fd)
+
+        def replace(src, dst, *a, **kw):
+            events.append(("replace", dst))
+            real_replace(src, dst, *a, **kw)
+        for what, write in (("add_key", add_key), ("write_file", write_file), ("StreamWriter", stream),
+                            ("backup", lambda: backup.create(os.path.join(TMP, "backups-1523"))), ("setup", setup_write)):
+            with self.subTest(what):
+                events.clear()
+                with mock.patch.object(os, "fsync", fsync), mock.patch.object(os, "replace", replace):
+                    path = write()
+                self.assertIn(("replace", path), events)
+                i = events.index(("replace", path))
+                st, up = os.stat(path), os.stat(os.path.dirname(path))
+                self.assertEqual(events[i - 1] if i else None, ("fsync", "file", (st.st_dev, st.st_ino)), "the file, before its rename")
+                self.assertEqual(events[i + 1:i + 2], [("fsync", "folder", (up.st_dev, up.st_ino))], "its folder, after")
+
     def test_21b_a_move_aside_cut_short_keeps_both_halves(self):   # #1055, its closing recheck
         """A move of profiles/ to another disk copies, then deletes: cut short between the two, part of today's profiles/
         is in each place. Nothing of it is removed, and the restore says where each is rather than \"Nothing was
