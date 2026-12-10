@@ -268,8 +268,10 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None):
     no longer passed over (#1205): the others are done, then NotRewritten says so. upto: only uploads up to that id
     (a deletion's retry, drop_imported). The manifest is read once an upload, and only an .xml with <HealthData in its
     head is written again (an upload of thousands of a portal's .xml files isn't read through rewrite each, #1205).
-    The rewrite runs in a child process (_stripped, #1186), within its memory and time limit: one refused there is
-    left as it came, as one that can't be read is."""
+    The rewrite runs in a child process (_stripped, #1186), within its memory and time limit: one refused there (past
+    its limit, or its child killed by the system under memory pressure) is a failure too, named in NotRewritten
+    (#1545: it was passed over as one that can't be read, keeping its records unsaid)."""
+    from . import sandbox
     types = _left_out(on)
     failed = []
     q = "SELECT id FROM uploads WHERE profile_id=? AND state='ready'" + (" AND id=?" if upload_id is not None else "") + \
@@ -285,7 +287,9 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None):
                 if not _is_health(os.path.join(uploads.folder(pid, uid), e["f"])):
                     continue
                 n += uploads.rewrite(db, pid, uid, rel, "server.cycle_tracking:_stripped", sorted(types))
-            except ValueError:   # not Apple Health's, not readable, or refused in the child: its import refuses it (#547)
+            except sandbox.Refused:   # (#1545) past the child's limit, or killed: not passed over (a ValueError too)
+                failed.append(REFUSED)
+            except ValueError:   # not Apple Health's or not readable: its import refuses it (#547)
                 continue
             except (uploads.UploadError, crypto.KeyError_, OSError) as e:
                 failed.append(getattr(e, "child_type", None) or type(e).__name__)
@@ -294,13 +298,19 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None):
     return n
 
 
+REFUSED = "Refused"   # (#1545) NotRewritten's name for a rewrite the child was refused (sandbox.Refused)
+
+
 class NotRewritten(uploads.UploadError):
-    """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept."""
+    """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept: most often no
+    room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
     def __init__(self, failed):
+        why = (["most often there isn't room on the server's disk for the copy"] if set(failed) - {REFUSED} else []) + \
+            (["the file needed more time or memory than this server allows"] if REFUSED in failed else [])
         self.said = (f"{len(failed)} uploaded Apple Health export(s) couldn't be written again without the records "
-                     f"they mustn't keep ({', '.join(sorted(set(failed)))}): most often there isn't room on the "
-                     "server's disk for the copy.")   # (its words are the app's own: only the failures' types)
-        super().__init__(self.said, 507)
+                     f"they mustn't keep ({', '.join(sorted(set(failed)))}): "
+                     f"{', or '.join(why)}.")   # (its words are the app's own: only the failures' types)
+        super().__init__(self.said, 507 if set(failed) - {REFUSED} else 422)
         self.failed = failed
 
 

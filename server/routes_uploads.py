@@ -80,7 +80,8 @@ def finish_upload(pid: int, upload_id: int, request: Request, s=Depends(user), d
             cycle_tracking.strip_uploads(db, pid, upload_id, on=cycle_tracking.is_on(db, pid))
         except cycle_tracking.NotRewritten as e:   # (#1205) not kept holding them: removed, and said
             uploads.discard(db, pid, upload_id)
-            raise _refused(uploads.UploadError(f"{e} The upload wasn't kept: try again once there's room.", e.status)) from None
+            again = ": try again once there's room" if e.status == 507 else ""   # (#1545: refused, it would be again)
+            raise _refused(uploads.UploadError(f"{e} The upload wasn't kept{again}.", e.status)) from None
         # an export of Sanguity's keeps only what this profile imports (#918): never its activity log, its cycle
         # records only while cycle tracking is on here
         stripped = export.strip_uploads(db, pid, upload_id)
