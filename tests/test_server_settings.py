@@ -933,6 +933,10 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             except OSError:
                 self.assertLess(time.monotonic(), until, "the HTTPS port never answered once the start-up was done")
                 time.sleep(0.2)
+        from server import __main__ as entry
+        ran, stopped = [], mock.Mock(started=False, should_exit=True)
+        entry.serve_once_started(stopped, mock.Mock(run=lambda: ran.append(1)), poll=0.01).join(5)
+        self.assertEqual(ran, [], "a server stopped before it started: never served over HTTPS")
 
     def test_b6_built_in_https_closes_an_unfinished_request_head_and_caps_connections(self):
         """(#1519) The built-in HTTPS listener, as python -m server builds it, closes a connection whose request head
@@ -989,6 +993,15 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             s = connect()
             s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n")   # no blank line: never finished
             self.assertLess(closed_after(s), 4, "an unfinished head closed after the timeout")
+            s = connect()
+            began, gone = time.monotonic(), None
+            try:   # a line now and then doesn't keep it open: the whole head in time, as nginx
+                for part in [b"GET / HTTP/1.1\r\n", b"Host: health.example.test\r\n"] + [b"X-Pad: a\r\n"] * 10:
+                    s.sendall(part)
+                    time.sleep(0.3)
+            except (ConnectionError, ssl.SSLError):
+                gone = time.monotonic() - began
+            self.assertLess(gone or 99, 2.2, "a head trickled in closed after the timeout")
             s = connect()
             s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
             self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"))
