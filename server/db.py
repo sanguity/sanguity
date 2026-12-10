@@ -1475,6 +1475,7 @@ def connect():
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
+    db.execute("PRAGMA secure_delete=ON")   # (#1546) what's freed is zeroed: a deleted or re-labelled row leaves no plain bytes
     return db
 
 
