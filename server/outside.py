@@ -229,7 +229,7 @@ def view(db, s):
 
 PROXY_PASSWORD_META, PROXY_PASSWORD_ENV = "outside.proxy_password", "OUTBOUND_PROXY_PASSWORD"
 PROXY_ENV_META = "outside.proxy_password_env"   # (#1553) the proxy the environment's password is bound to (first sent to)
-UNREADABLE = "(a binding this install's keys can't read)"
+UNREADABLE = "(a binding this install's keys can't read)"   # (oidc.py's too)
 _password = {}   # the saved password, read once: {"proxy": the proxy's address it's for, "password"}
 _warned = set()
 
@@ -284,8 +284,12 @@ def _env_proxy(address=None, claim=False, db=None):
             if own:   # (from inside an outbound connection: never wait on another connection's write, nor fail on it)
                 db.execute("PRAGMA busy_timeout=0")
             dbm.meta_set(db, PROXY_ENV_META, crypto.enc(json.dumps({"proxy": address})))
-        except sqlite3.OperationalError:   # (locked: bound at a later use. Unbound, the proxy in force is the one it
-            pass                          # would be bound to, and an admin's change binds that first: keep_env_password)
+        except sqlite3.OperationalError as e:
+            # proxy()'s own connection, locked: bound at a later use (unbound, the proxy in force is the one it would be
+            # bound to, and an admin's change binds that first). Anywhere else (keep_env_password, on the admin's
+            # request) it's raised: the change is refused rather than leaving the next proxy the first it goes to
+            if not own or "database is locked" not in str(e):
+                raise
         return address
     finally:
         if own:
@@ -306,7 +310,7 @@ def rebind_env_password(db):
     next use. The address it was bound to, UNREADABLE, or None when it was bound to none."""
     was = _env_proxy(db=db)
     dbm.meta_set(db, PROXY_ENV_META, None)
-    _warned.discard(PROXY_ENV_META)
+    _warned.discard(PROXY_ENV_META)   # (this process's: the running app's own says it once more only after a restart)
     return was
 
 
