@@ -7,7 +7,8 @@ charted labs' results over the span, and returns a plain object; render() lays i
 (its layout, tables, charts with a stepped band, notes and footer) as a PDF (pdfdoc.py). The day is a date, so the
 results of that day (the person's day: a time with an offset in their time zone, as the drawer
 says it) from two imports are the day's once (the same result twice is one, summary._series). Values are in
-the units this person sees them in (the "units" setting, units.choose: exact conversions only), the reported value
+the units this person sees them in (the "units" setting, units.choose: exact conversions only; #1540: a result in
+another unit than its test's first series, in that one's where it converts exactly, as summary._series puts it), the reported value
 said beside a converted one, as the page does. The PDF is made in memory for each request: nothing of it is stored, and the route logs that one was
 made (the day, the counts, the span: routes_summary.py).
 
@@ -46,28 +47,11 @@ def months_back(day, n):
 
 
 def _convert(s, uc):
-    """A series of summary._series in the unit this person chose (uc: units.choose's (unit, a, b)): each value, its text
-    (its bound as printed), its range; what was reported kept as its "reported" text (www/js/units.js applyUnits)."""
+    """A series of summary._series in the unit this person chose (uc: units.choose's (unit, a, b)), each result by
+    summary.convert; the series as it is where one can't be."""
     to, a, b = uc
-    pts = []
-    for p in s["pts"]:
-        q = dict(p)
-        if p["v"] is not None and not common.finite(p["v"] * a + b):   # (past the largest float, said in no unit)
-            return s
-        if p["v"] is not None:
-            shown = p["text"] or summary.fmt_num(p["v"])
-            q["reported"] = f"{shown} {units.said(s['unit'])}".strip()
-            q["v"] = p["v"] * a + b
-            if p["text"] and ranges.common.value_number(p["text"]) is not None:   # its bound as printed ("<", "=<")
-                bound = ranges.common._BOUND.match(p["text"])
-                q["text"] = (bound.group(0).strip() if bound else "") + units.fmt(q["v"], units.sig(shown))
-        for k in ("lo", "hi"):
-            if p[k] is not None:
-                if not common.finite(p[k] * a + b):
-                    return s
-                q[k] = float(units.fmt(p[k] * a + b, units.sig(repr(p[k]))))
-        pts.append(q)
-    return {**s, "unit": to, "pts": pts}
+    pts = [summary.convert(p, s["unit"], to, a, b) for p in s["pts"]]
+    return s if any(q is None for q in pts) else {**s, "unit": to, "pts": pts}
 
 
 def _in_units(series, data, prefs):
@@ -175,7 +159,7 @@ def notes(s):
                       (", or, where its report gives none, outside the range from settings, its Range marked “(settings)”" if sets else "")
                       + "." + (summary.FLAGGED_NOTE if any(ranges.says_neither(r["flag"]) for r in rows) else "")
                       + (summary.BOUND_NOTE if any(r["flag"] and ranges.comparator(r["value"]) for r in rows) else "")
-                      + (" Reported: the value as its report gave it, where it's shown here in your units." if any(r["reported"] for r in rows) else ""))
+                      + (" Reported: the value as its report gave it, where it's shown here in another unit (yours, or its test's other results')." if any(r["reported"] for r in rows) else ""))
     if s["charts"]:
         since = f"from {fmt_date(s['span']['from'])}" if s["span"]["from"] else "from the first"
         out["charts"] = (f"Charts: each result {since} to {fmt_date(s['day'])}, the dashed line that day; the "

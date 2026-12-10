@@ -244,6 +244,34 @@ def _pt(p):
             "text": text, "rs": "report", "edge": edge}
 
 
+def convert(p, unit, to, a, b):
+    """A result of _series (_pt's dict) from unit into to, the value in that unit being value x a + b (units.py: exact
+    conversions only): its value, its text (its bound as printed), its range; what was reported kept as its "reported"
+    text (www/js/units.js applyUnits), the first conversion's where it's converted again (#1540: joined to its test's
+    first series, then put in this person's units), none where it says what's shown now. None where a number would
+    pass the largest float (said in no unit)."""
+    q = dict(p)
+    if p["v"] is not None:
+        x = p["v"] * a + b
+        if not common.finite(x):
+            return None
+        shown = p["text"] or fmt_num(p["v"])
+        q["reported"] = p.get("reported") or f"{shown} {units.said(unit)}".strip()
+        q["v"] = x
+        if p["text"] and ranges.common.value_number(p["text"]) is not None:   # its bound as printed ("<", "=<")
+            bound = ranges.common._BOUND.match(p["text"])
+            q["text"] = (bound.group(0).strip() if bound else "") + units.fmt(x, units.sig(shown))
+        if q["reported"] == f"{value_text(q)} {units.said(to)}".strip():
+            del q["reported"]
+    for k in ("lo", "hi"):
+        if p[k] is not None:
+            y = p[k] * a + b
+            if not common.finite(y):
+                return None
+            q[k] = float(units.fmt(y, units.sig(repr(p[k]))))
+    return q
+
+
 def _judged(p, name, unit, rcfg):
     """A result's range, flag and its range's source by the one rule (#752, server/ranges.py judge): its report's range and
     flag; where it gives a range and no flag, the flag worked out against it; where it gives neither, the range set in
@@ -317,8 +345,10 @@ def _series(data, rcfg=None):
     one), which the records' crossmatch.copies gave the one result's range (its edge with it, #780) and flag (#781: a
     copy with no range beside one with its report's range and Low kept the first, and the summary and a share link
     said 3.2 with neither), are one, with the sources of both (a "Same result" link's too: crossmatch.apply). Then each
-    result is judged by the one rule (#752). A lab in two units is a series in each, as the records page keeps it
-    (#438), none left out (#781: only the latest result's unit was kept, and a Low in the other went unsaid): the one
+    result is judged by the one rule (#752). A series in a unit that converts exactly to its test's first series' (its
+    "join", units.annotate: 131 g/L of hemoglobin beside g/dL) is put in that one's unit first, each result by convert,
+    what was reported kept beside it, so it's that trend as on the page (#1540). Otherwise a lab in two units is a
+    series in each, as the records page keeps it (#438), none left out (#781: only the latest result's unit was kept, and a Low in the other went unsaid): the one
     with the latest result under its name, the others in its "also", newest first (each() gives every one). rcfg:
     ranges.config(), for results whose report gives no range (#44). Copies crossmatch.copies keeps apart stay two, each
     with its own range and flag (the series' "apart": two the person said aren't the same, #833; two whose reports print
@@ -335,8 +365,14 @@ def _series(data, rcfg=None):
         unit, same = s.get("unit") or "", s.get("same") if isinstance(s.get("same"), dict) else {}
         apart = s.get("apart") if isinstance(s.get("apart"), dict) else {}
         unlisted = s.get("unlisted") if isinstance(s.get("unlisted"), dict) else {}
-        for n, raw in enumerate(s.get("pts") or []):
-            p = _pt(raw)
+        pts = [_pt(raw) for raw in s.get("pts") or []]
+        join = s.get("join")   # (#1540) in its test's first series' unit, as the page charts it (units.annotate)
+        if isinstance(join, list) and len(join) == 2 and isinstance(join[0], str) and join[0] and _num(join[1]) \
+                and common.finite(join[1]) and join[1] > 0:
+            moved = [convert(p, unit, join[0], float(join[1]), 0.0) for p in pts]
+            if all(q is not None for q in moved):
+                pts, unit = moved, join[0]
+        for n, p in enumerate(pts):
             if p["d"]:
                 srcs = [label(s.get("imp")), *(label(x.get("imp")) for x in same.get(str(n)) or () if isinstance(x, dict))]
                 by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n)),
