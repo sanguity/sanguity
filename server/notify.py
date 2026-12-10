@@ -29,8 +29,8 @@ goes to this server, as Authorization: Bearer. Nothing else: no result, no medic
 Each notification is made once per person, a row of notify_sent keyed by what it's for and whose
 ("results:<import id>:<user>", "doses:<profile id>:<the dose's moment, Unix seconds>:<user>": #1572, two lines at
 08:00 in two time zones are two doses; on the day the clocks go forward, a 02:30 that doesn't exist is the moment of
-03:30, so a line at each gets one notification then), so a restart never makes it again; a dose whose time had passed WINDOW before
-it was noticed (the server was stopped) isn't made at all. One thread
+03:30, so lines at 02:30 and 03:30 then share one notification), so a restart never makes it again; a dose whose
+time had passed WINDOW before it was noticed (the server was stopped) isn't made at all. One thread
 ("sanguity-notify", beside backup_jobs.py's and sync.py's) looks every TICK seconds for doses due, then sends what's
 queued, each tried TRIES times in all, BACKOFF apart; one that never goes through is logged in Install activity
 (notify.fail: its kind, the tries and why, never its words or its topic). One no longer wanted (the opt-in withdrawn,
