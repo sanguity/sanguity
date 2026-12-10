@@ -909,9 +909,12 @@ signed you in within the last few minutes; a provider that sends no `auth_time` 
 passkey confirms it's you.
 
 Logging out of Sanguity doesn't log you out of the provider: its own sign-in stays until you log out there. So that
-the next person on a shared browser isn't sent straight back as you, the first **Sign in with** after a **Log out** in
-that browser asks the provider to sign its person in again (`prompt=login`), until a sign-in comes back; the sign-in
-page says so too. On a shared device, log out at the provider as well.
+the next person on a shared browser isn't sent straight back as you, once a browser has signed in to Sanguity (any
+way, with a provider set up), every **Sign in with** in it asks the provider to sign its person in again
+(`prompt=login`), however the last sign-in ended: **Log out**, expired, signed out for being idle, or signed out by a
+change elsewhere. The browser keeps that mark (a cookie, nothing on the server) for the sign-in's length and 30 days
+more; a browser's first sign-in here uses the provider's own sign-in as it is. The sign-in page says logging out
+doesn't log out of the provider. On a shared device, log out at the provider as well.
 
 **Sign in with OIDC only** turns off passwords and passkeys on their own for every account: everyone signs in with the
 provider. It's offered only once your own identity there has signed in, and, unless you have a code or a passkey,

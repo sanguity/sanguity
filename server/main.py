@@ -565,6 +565,8 @@ def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_
         if len(old) <= 200:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (sec.token_hash(old),))
         response.delete_cookie(plain, path=plain_path, httponly=True, samesite="strict")
+    from . import routes_oidc   # (#1641) however this session ends, the next sign-in at the provider here asks who it is
+    routes_oidc.signed_out(request, response, db, life)
     if how:
         u = db.execute("SELECT id, username FROM users WHERE id=?", (uid,)).fetchone()
         _audit("login.ok", request, u, warn=False, method=how)

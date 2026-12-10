@@ -51,21 +51,23 @@ def _cookie(request, base=oidc.BROWSER_COOKIE):
     """(name, path) of the browser cookie: over HTTPS __Host-sanguity_oidc at /, which no other name or plain-HTTP
     page can set (#1109's review: one planted for /api/login/oidc would bind a sign-in to someone else's), as the
     session cookie's (config.session_cookie); over plain HTTP, sanguity_oidc for /api/login/oidc only. base
-    oidc.SIGNED_OUT_COOKIE: Log out's mark (#1526), named and placed the same way."""
+    oidc.SIGNED_OUT_COOKIE: the mark Log out and a session's start set (#1526, #1641), named and placed the same way."""
     s = config.cookie_suffix()   # (#1159's re-review) named for the URL base, as the session's
     if _secure(request):   # (#1159's review) __Host- at /, under a URL base too, as the session's
         return "__Host-" + base + s, "/"
     return base + s, config.url_base() + oidc.COOKIE_PATH
 
 
-def signed_out(request, response, db):
-    """(#1526) Log out: where a provider is set up, mark this browser so its next sign-ins there send prompt=login
-    until one comes back signed in. Logging out here doesn't log out at the provider, which on a shared browser would
-    otherwise send the next person straight back as the last one. Only the browser holds the mark."""
+def signed_out(request, response, db, life=0):
+    """Where a provider is set up, mark this browser so its sign-ins there send prompt=login for life seconds and
+    SIGNED_OUT_DAYS more: at Log out (#1526), and (#1641) whenever a session starts (main._start_session, life its
+    length), so a sign-in after it ended any way (expired, idle, revoked, Log out) asks too. Logging out or being
+    signed out here doesn't log out at the provider, which on a shared browser would otherwise send the next person
+    straight back as the last one. Only the browser holds the mark."""
     if oidc.configured(oidc.load(db)):
         name, path = _cookie(request, oidc.SIGNED_OUT_COOKIE)
-        response.set_cookie(name, "1", max_age=oidc.SIGNED_OUT_DAYS * 86400, path=path, httponly=True, samesite="strict",
-                            secure=_secure(request))
+        response.set_cookie(name, "1", max_age=life + oidc.SIGNED_OUT_DAYS * 86400, path=path, httponly=True,
+                            samesite="strict", secure=_secure(request))
 
 
 def _begin(db, request, response, purpose, s=None):
@@ -118,8 +120,7 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
         _audit("login.fail", request, step="oidc", reason=str(e)[:200])
         raise _refused(e) from None
     issuer, sub, label = entry["issuer"], claims["sub"], oidc.load(db)["label"]
-    name, path = _cookie(request, oidc.SIGNED_OUT_COOKIE)   # (#1526) signed in at the provider since Log out: not asked again
-    response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=_secure(request))
+    # (#1641) the mark stays: the session this starts sets it again (_start_session), and one not started leaves it
     if entry["purpose"] == "link":
         return _linked(db, request, entry, issuer, sub, claims)
     if entry["purpose"] == "reauth":
