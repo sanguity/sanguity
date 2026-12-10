@@ -2246,16 +2246,20 @@ class XmlFile:
             new = an.date_value(core) or an.text(core, self.where())
         return lead + new + trail
 
-    NARRATIVE_NUMBER = re.compile(r"(?<![\w.,-])[<>]?=?\d+(?:[.,]\d+)?(?![\w-]|[.,]\d)")
-    NARRATIVE_DATE = re.compile(r"(?i)\d{1,4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,4}|\b(?:jan|feb|mar|apr|may|jun|jul|aug|"
-                                r"sep|oct|nov|dec)[a-z]*\b")
+    _MON = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+    NARRATIVE_TOKEN = re.compile(
+        r"(?i)(?P<date>\d{1,4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,4}"
+        r"|\d{1,2}(?:st|nd|rd|th)?\s+" + _MON + r"(?:,?\s+\d{4})?"
+        r"|\b" + _MON + r"\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\b" + _MON + r"\s+\d{4})"
+        r"|(?P<num>(?<![\w.,-])[<>]?=?\d+(?:[.,]\d+)?(?![\w-]|[.,]\d))")
 
     def _cell_values(self, core):
-        """A narrative cell's text with every number jittered (and the rest cleaned as text), or None when it has no
-        number or holds a date, which is moved as one. (#1594)"""
-        if not re.search(r"\d", core) or self.an.date_value(core) is not None or self.NARRATIVE_DATE.search(core):
+        """A narrative cell's text with its dates moved, every other number jittered and the rest cleaned as text, or
+        None when it has no number or is only a date (the date path moves that). (#1594)"""
+        if not re.search(r"\d", core) or self.an.date_value(core) is not None:
             return None
-        return self.NARRATIVE_NUMBER.sub(lambda m: self.an.jitter_value(m.group()), self.an.text(core, flag=False))
+        cleaned = self.an.text(core, flag=False)   # the dates move first; their text is then left alone
+        return self.NARRATIVE_TOKEN.sub(lambda m: m.group() if m.group("date") else self.an.jitter_value(m.group()), cleaned)
 
     def where(self):
         return "/".join(e["l"] for e in self.stack[-4:])
