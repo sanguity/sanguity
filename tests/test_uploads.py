@@ -305,6 +305,19 @@ class Uploads(unittest.TestCase):
         self.assertEqual(len(self.folder_files(u)), 1, "only the zip itself: nothing unpacked was kept")
         self.assertEqual(self.finish(u).status_code, 200)   # with room, it finishes
 
+    def test_a_file_that_cant_reach_the_disk_leaves_nothing(self):   # #1523, its review
+        """An unpacked file whose flush to disk fails (a full or failing disk) leaves no half-written .tmp behind in the
+        upload's folder: refused 507, the upload still receiving with only the zip in it."""
+        u = self.new()
+        self.assertEqual(self.put(u, "portal-export.zip", zip_bytes({"export/labs.csv": LAB_CSV})).status_code, 200)
+        with mock.patch.object(crypto.os, "fsync", side_effect=OSError(28, "No space left on device")):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertEqual([n for n in os.listdir(uploads.folder(self.pid, u)) if n.endswith(".tmp")], [])
+        info = self.c["edna"].get(f"/api/profiles/{self.pid}/uploads/{u}").json()
+        self.assertEqual((info["state"], info["files"]), ("receiving", 1))
+        self.assertEqual(len(self.folder_files(u)), 1)
+
     def test_hostile_zips_are_refused(self):
         link = zipfile.ZipInfo("export/link")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
