@@ -214,14 +214,17 @@ def may_retry(err, safe):
 
 
 def _wait_for(base, seconds=60):
-    """Wait until the app answers /api/healthz (nginx answers the proxy path while the app restarts, so any status counts) after a connection was reset or refused."""
+    """Wait until the app at base answers /api/healthz with a status below 500 (nginx answers 502 while the app is down,
+    so a 5xx isn't an answer; a 404 is, as the receiver has no such path), or the time is up."""
     end = time.time() + seconds
     while time.time() < end:
         try:
             urllib.request.urlopen(base + "/api/healthz", timeout=5).close()
             return
-        except urllib.error.HTTPError:
-            return
+        except urllib.error.HTTPError as e:
+            if e.code < 500:
+                return
+            time.sleep(1)
         except OSError:
             time.sleep(1)
 

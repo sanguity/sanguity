@@ -161,9 +161,9 @@ jobs:
           python -m pip install --require-hashes -r requirements-dev.txt
           # A mirror that fails or hangs is tried again (3 tries, each cut off after 2 minutes), not a failed run (#1645).
           # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
-          retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && sleep 15; done; return 1; }
+          retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }
           printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
-          retry sudo -E timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium
+          retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium
           retry timeout -k 10 120 python -m playwright install chromium
 
       # after the install: it reads this file with PyYAML (requirements-dev.in)
@@ -465,9 +465,9 @@ jobs:
           python -m pip install --require-hashes -r requirements-dev.txt
           # A mirror that fails or hangs is tried again (3 tries, each cut off after 2 minutes), not a failed run (#1645).
           # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
-          retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && sleep 15; done; return 1; }
+          retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }
           printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
-          retry sudo -E timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium
+          retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium
           retry timeout -k 10 120 python -m playwright install chromium
 
       - name: Browser check, part ${{ matrix.part }}
