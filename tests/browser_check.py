@@ -30524,6 +30524,26 @@ def main():
                   and needs1429[2].startswith("You'll need the Life Dashboard app (US$5.99 once from the App Store)")
                   and "isn't ready" in needs1429[3][0] and "setup guide" not in needs1429[3][0]
                   and needs1429[3][1] == "https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data", needs1429)
+            # (#1619) the receiver wrote an upload the app can't see (its watch folder another than the receiver's): said
+            # in words, with when, the likely cause and what to check, in place of the usual line; a normal setup, nothing
+            page.reload()
+            page.wait_for_selector("#watch #watchLast", timeout=10000)
+            seen1619 = [js("!!document.getElementById('watchMismatch')")]
+            wrote1619 = int(time.time()) - 7200
+
+            def split1619(route):
+                st = route.fetch().json()
+                route.fulfill(json={**st, "receiver_wrote": wrote1619, "mismatch": True})
+            page.route("**/watch/receiver", split1619)
+            page.reload()
+            page.wait_for_selector("#watch #watchMismatch", timeout=10000)
+            seen1619 += [js("[document.getElementById('watchLast').textContent, document.getElementById('watchLive').className]"),
+                         js("document.getElementById('watchMismatch').textContent.replace(/\\s+/g, ' ')"),
+                         js("document.querySelector('.set-found')?.textContent || ''")]
+            page.unroute("**/watch/receiver")
+            check("…an upload the receiver wrote where the app can't see it is said, with when, the likely cause (two watch folders) and what to check (#1619)",
+                  seen1619[0] is False and seen1619[1] == ["The receiver got an upload 2 h ago, but this app can't see it.", "w-live bad"]
+                  and all(w in seen1619[2] for w in ("aren't the same folder", "WATCH_DIR")) and "can't see" in seen1619[3], seen1619)
             page.reload()
             page.wait_for_selector("#watch #watchRotate", state="attached", timeout=10000)
             js("document.getElementById('watchSetup').open = true")

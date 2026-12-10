@@ -1857,6 +1857,59 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.c["robin"].get(url, headers={"X-Forwarded-Host": "nas.lan"}).json()["addresses"],
                          ["http://health.example.test:8731/ingest"])
 
+    def test_watch_receiver_wrote_where_the_app_cant_see(self):
+        """#1619: the receiver says, in its status file beside the secrets (the one folder both necessarily share),
+        when it last wrote each slot's summary. Written well after the summary the app reads (or with none there),
+        the two use different watch folders: Phone and watch says so (mismatch) instead of "Nothing received yet".
+        A file that's too big, not JSON or of the wrong shape is ignored."""
+        import time
+        pid = self.fresh_profile("Split watch folders (fictional)")
+        self.rotate(pid)
+        slot, plain = str(pid), self.fresh_profile("No phone (fictional)")
+        status = os.path.join(os.path.dirname(config.WATCH_KEYS), "receiver-status.json")
+        summary = watch_keys.summary_path(slot)
+        url = f"/api/profiles/{pid}/watch/receiver"
+
+        def got(p=pid):
+            j = self.c["robin"].get(f"/api/profiles/{p}/watch/receiver").json()
+            return j["receiver_wrote"], j["mismatch"]
+
+        def says(raw):
+            with open(status, "wb") as f:
+                f.write(raw if isinstance(raw, bytes) else json.dumps(raw).encode())
+        now = int(time.time())
+        try:
+            self.assertEqual(got(), (None, False))   # no status file: nothing said
+            says({"version": 1, "slots": {slot: now, str(plain): now}})
+            self.assertEqual(got(), (now, True))     # the receiver wrote it; the app's folder has nothing
+            self.assertEqual(got(plain), (None, False))   # a profile with no phone set up: not its business
+            os.makedirs(os.path.dirname(summary), exist_ok=True)
+            with open(summary, "wb") as f:
+                f.write(b"{}")
+            os.utime(summary, (now - 5, now - 5))
+            self.assertEqual(got(), (now, False))    # the same folder: the summary is the one it wrote
+            self.assertEqual(self.c["robin"].get(url).json()["last"], now - 5)
+            os.utime(summary, (now - 3600, now - 3600))
+            self.assertEqual(got(), (now, True))     # an old summary: what the receiver wrote since isn't here
+            says({"version": 1, "slots": {"": now}})
+            self.assertEqual(got(), (None, False))   # only another slot's
+            s = slot.encode()
+            for bad in (b"not json", b"[]", b'{"slots": []}', {"slots": {slot: "soon"}}, {"slots": {slot: True}},
+                        {"slots": {slot: -5}}, b'{"slots": {"%s": Infinity}}' % s, b'{"slots": {"%s": NaN}}' % s,
+                        b'{"slots": {"%s": %d}, "pad": "%s"}' % (s, now, b"x" * 70000)):   # past the size cap
+                says(bad)
+                self.assertEqual(got(), (None, False), bad[:40] if isinstance(bad, bytes) else bad)
+            os.remove(status)
+            os.makedirs(status)   # not a file at all
+            self.assertEqual(got(), (None, False))
+        finally:
+            if os.path.isdir(status):
+                os.rmdir(status)
+            elif os.path.exists(status):
+                os.remove(status)
+            if os.path.exists(summary):
+                os.remove(summary)
+
     def test_watch_two_profiles_with_the_real_receiver(self):
         import hashlib, hmac, socket, subprocess, time, urllib.error, urllib.request
         top = os.path.dirname(os.path.dirname(config.WATCH_KEYS))   # the receiver's DATA (WATCH_DIR)
@@ -1937,6 +1990,14 @@ class Settings(unittest.TestCase):
             self.assertEqual(post(port, made["secret"], "2026-10-02", 60), 200)
             until(lambda: "2026-10-02" in days(other))
             self.assertIsInstance(self.c["lee"].get(f"/api/profiles/{other}/watch/receiver").json()["last"], int)   # Sources' overview (#166)
+            # (#1619) the receiver says when it wrote each slot, beside the secrets; one folder, so no mismatch
+            until(lambda: self.c["lee"].get(f"/api/profiles/{other}/watch/receiver").json()["receiver_wrote"])
+            st = self.c["lee"].get(f"/api/profiles/{other}/watch/receiver").json()
+            self.assertEqual((st["mismatch"], type(st["receiver_wrote"])), (False, int))
+            self.assertFalse(self.c["lee"].get(f"/api/profiles/{first}/watch/receiver").json()["mismatch"])
+            with open(os.path.join(os.path.dirname(config.WATCH_KEYS), "receiver-status.json"), encoding="utf-8") as f:
+                said = json.load(f)
+            self.assertEqual((said["version"], sorted(said["slots"])), (1, ["", str(other)]))   # slots and times, nothing else
             self.assertNotIn("2026-10-02", days(first))
             self.assertNotIn("2026-10-01", days(other))
             self.assertEqual(post(port, "a guess", "2026-10-03", 99), 401)
