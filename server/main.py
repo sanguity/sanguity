@@ -532,6 +532,17 @@ def need(db, u, pid, at_least):
     return r
 
 
+def page_or_fetch(request: Request):
+    """(#1484) The GETs that log an export (Export everything, the tax-year report), refused when the browser says
+    they're loaded as anything but a page or a fetch (Sec-Fetch-Dest: an image, a frame, a style...): an imported HTML
+    record's <img src="…/export">, opened by someone who can export, logged an export in their name. Nothing is logged;
+    a request that doesn't say (an older browser, a script) is answered as before. Documents and journal photos aren't
+    behind it: they're loaded as pictures and frames on purpose."""
+    dest = request.headers.get("sec-fetch-dest")
+    if dest is not None and dest not in ("document", "empty"):
+        raise HTTPException(403, "Open this from its page.")
+
+
 def _secure(request):
     secure = config.setting("COOKIE_SECURE")
     if secure in ("always", "1", "true", "yes", "on"):
@@ -1754,7 +1765,7 @@ def profile_details(pid: int, request: Request, ids: str = "", s=Depends(user), 
     return Response(got[0], media_type="application/json", headers={"X-Records-Rev": got[1]})
 
 
-@app.get("/api/profiles/{pid}/export")
+@app.get("/api/profiles/{pid}/export", dependencies=[Depends(page_or_fetch)])
 def profile_export(pid: int, request: Request, cycle: bool = False, format: str = "sanguity", include: str = "",
                    s=Depends(user), db=Depends(get_db)):
     """Everything in the profile as one zip, streamed (owners and editors; the activity log only in an owner's, #589). ?cycle=1: with the cycle records, when
