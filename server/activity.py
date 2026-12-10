@@ -103,6 +103,9 @@ Account events (no profile), readable by admins:
   backup.create {"name", "size", "removed"} / backup.check {"name", "ok"} / backup.fail {"error"} / backup.schedule
                 {"schedule", "keep", "from"}: a backup made (Back up now, or actor SCHEDULED_BACKUP), checked by
                 restoring a copy, failing, or the schedule changed (backup_jobs.py, #200)
+  backup.restore {"name", "kept"}: a backup restored by actor COMMAND_LINE (server.manage restore; backup.restore,
+                #1522): the archive's name, and whether today's access was kept (not in a disaster recovery). Today's
+                entries made since the backup are kept with that access
   backup.replaced {"name", ("days")}: what a restore replaced (DATA_DIR/before-restore-<time>/) deleted, by an admin's
                 Delete now, or by actor TIME_LIMIT days after the restore (backup_jobs.sweep_replaced, #595)
   directory.update {"origin", "read": {list: entries}, "failed": {list: why}}: the provider directory's lists read
@@ -132,7 +135,7 @@ ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "ac
                    "account.unadmin", "account.reset", "2fa.on", "2fa.off", "2fa.codes", "2fa.recovery", "2fa.reset", "2fa.stopped",
                    "settings.require_2fa", "profile.delete", "account.remove", "profile.repair", "labmap.change",
                    "labmap.remove", "labmap.undo", "settings.user", "settings.install", "connect.source", "outside",
-                   "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.replaced", "directory.update",
+                   "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.restore", "backup.replaced", "directory.update",
                    "records.rekey", "records.copies", "server.restart", "notify.test", "notify.fail", "notify.token", "notify.topic",
                    "ocr.language", "outside.cleared")
 COMMAND_LINE, SETUP_BUILD = "command line", "setup build"

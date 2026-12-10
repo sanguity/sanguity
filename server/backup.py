@@ -1072,6 +1072,18 @@ def _keep_access(con, now_tables):
     for k in ACCESS_META + INSTALL_META + ((RETIRED,) if con.execute("SELECT 1 FROM now.meta WHERE k=?", (RETIRED,)).fetchone() else ()):
         con.execute("DELETE FROM main.meta WHERE k=?", (k,))
         con.execute("INSERT INTO main.meta(k, v) SELECT k, v FROM now.meta WHERE k=?", (k,))
+    # (#1522) today's activity entries since the backup's last one: who changed access since and when (the access they
+    # left is kept), and what was seen. An account's and the same profiles' only; the actor's account where it's one of
+    # today's (main's accounts are, by now), else none: the entry keeps the name
+    if "activity" in now_tables:
+        have = set(_columns(con, "now", "activity"))
+        cols = [c for c in _columns(con, "main", "activity") if c in have]
+        picks = ", ".join("CASE WHEN actor_id IN (SELECT id FROM main.users) THEN actor_id END" if c == "actor_id"
+                          else f'"{c}"' for c in cols)
+        names = ", ".join(f'"{c}"' for c in cols)
+        con.execute(f"INSERT INTO main.activity({names}) SELECT {picks} FROM now.activity "
+                    "WHERE id > (SELECT IFNULL(MAX(id), 0) FROM main.activity) "
+                    f"AND (profile_id IS NULL OR profile_id IN (SELECT id FROM {KEPT})) ORDER BY id")
     # ids never given again (#588): each count past the highest today's database gave, for records too
     tables = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
     seqs = con.execute("SELECT name, seq FROM now.sqlite_sequence").fetchall() if "sqlite_sequence" in now_tables else []
@@ -1310,6 +1322,13 @@ def restore(archive):
     # backup's, where there are none
     manifest["server"] = _put_server_files(archive) if manifest["access"].get("why") == "none" else None
     dbm.init()
+    from . import activity   # (#1522) the restore in Install activity: which backup, whether today's access was kept
+    db = dbm.connect()
+    try:
+        activity.log(db, "backup.restore", actor=activity.COMMAND_LINE,
+                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"]})
+    finally:
+        db.close()
     if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
         from . import cycle_tracking
         db = dbm.connect()

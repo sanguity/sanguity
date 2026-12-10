@@ -123,6 +123,7 @@ const WHAT = {
   "backup.check": d => `checked the backup ${d.name}: ${d.ok ? "good" : "not good"}`,
   "backup.fail": d => `couldn't make a backup (${d.error})`,
   "backup.schedule": d => d.schedule === "off" ? "turned off scheduled backups" : `scheduled backups ${d.schedule}, keeping the newest ${d.keep}`,
+  "backup.restore": d => `restored the backup ${d.name}`,   // by the command line (#1522)
   "backup.replaced": d => `deleted ${/^watch-restored-/.test(d.name) ? "the phone and watch data a restore left to move in" : "what a restore replaced"}, ${d.name}` + (d.days != null ? `, ${d.days} day${d.days === 1 ? "" : "s"} after the restore` : ""),   // (#603)
   // the provider directory's lists read by the server (#992): each list's count, or why it wasn't read
   "directory.update": d => {
