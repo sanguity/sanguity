@@ -1,7 +1,8 @@
 """A small local HTTPS server that hands out SMART Health Links, for tests/test_shl.py and tests/browser_check.py.
 
 It has its own certificate (made here, for localhost and 127.0.0.1), and serves whatever routes a test puts in
-`routes`: {path: handler(method, query, body) -> (status, content type, bytes)}. Every request it gets is appended
+`routes`: {path: handler(method, query, body) -> (status, content type, bytes)}; status None: the bytes are pieces of the
+whole answer (status line and headers too), each written as it comes, then the connection closed. Every request it gets is appended
 to `seen` as (method, path, query, body), so a test can say nothing was fetched. Fictional data only.
 
   srv = Server(); srv.start()                 https://localhost:<srv.port>
@@ -81,6 +82,14 @@ class Server:
                 outer.seen.append((method, u.path, urllib.parse.parse_qs(u.query), body))
                 h = outer.routes.get(u.path)
                 status, ctype, data = h(method, urllib.parse.parse_qs(u.query), body) if h else (404, "text/plain", b"not here")
+                if status is None:   # (#1550) the answer as the route writes it, status line and headers too, piece by piece
+                    self.close_connection = True
+                    try:
+                        for piece in data:
+                            self.wfile.write(piece)
+                    except OSError:
+                        pass   # cut off by the fetch
+                    return
                 self.send_response(status)
                 if status in (301, 302, 303, 307, 308):
                     self.send_header("Location", data.decode())
