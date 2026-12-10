@@ -30,8 +30,8 @@ By origin:
   dataset   undone, but it replaced the profile's records when it was loaded, and those can't be brought back. What
             it was loaded from and kept in the profile's folder goes too once the undo commits (#934,
             profiles.forget_dataset): an export server.manage import unpacked there (imported/), the watch data in it
-            among them, the uploads it put back but one a document is stored in (#1533), and a records file from before
-            schema version 10 an older version kept.
+            among them, and a records file from before schema version 10 an older version kept; and (undo itself, #1533)
+            the uploads it put back, but one a job reads, another import was saved from or a document is stored in.
   build     refused: the profile is kept in step with the setup build, so the next rebuild would bring it back.
 """
 import collections, json, os
@@ -208,6 +208,10 @@ def undo(db, pid, iid, who, ip=None, at=None):
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)
+                # (#1533) and the uploads its export put back, the original files holding its records, but one an
+                # import job reads (in review too); below, one another import was saved from or a document is stored in
+                ups += [u for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 AND state != 'discarded'",
+                                                 (pid,)).fetchall() if u not in ups and not uploads.in_use(db, pid, u)]
             for u in ups:
                 if not _still_used(db, pid, iid, u):
                     db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=? AND profile_id=?", (u, pid))
