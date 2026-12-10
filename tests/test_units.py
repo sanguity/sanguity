@@ -325,6 +325,51 @@ class Served(unittest.TestCase):
         joined = page_js(f"joinSeries({json.dumps(ba)}).map(s => [s.name, s.pts.length])", also=("same.js",))
         self.assertEqual(joined, [["Basophils Absolute", 2]])
 
+    def test_a_result_typed_in_another_unit_joins_its_series(self):   # #1540
+        """131 g/L of Hemoglobin typed in for a profile whose Hemoglobin is in g/dL was a second Hemoglobin series, so
+        the lab's history and chart were split in two. Stored as typed (131 g/L), it's served with the exact factor to
+        the first series' unit, and the page charts it in that one series, converted (13.1 g/dL), what was typed kept
+        beside it. A unit with no exact conversion (Hemoglobin in mmol/L, typed in another time) still starts its own
+        series."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Another unit (fictional)", owner_id=self.uids["robin"])
+        hb = lab("Hemoglobin", "g/dL", [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "labs": [hb]}, "upload")
+        db.close()
+        for row in ({"date": "2026-11-05", "time": "09:00", "test": "Hemoglobin", "value": "131", "unit": "g/L", "range": "135-175",
+                     "flag": "L", "lab": "Fictional Outside Lab"},
+                    {"date": "2026-11-20", "time": "09:00", "test": "Hemoglobin", "value": "8.4", "unit": "mmol/L", "range": "",
+                     "flag": "", "lab": "Fictional Outside Lab"}):
+            r = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": [row], "save": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+        d = self.robin.get(f"/api/profiles/{pid}/data").json()
+        hb = [s for s in d["labs"] if s["name"] == "Hemoglobin"]
+        got = {s["unit"]: s for s in hb}
+        self.assertEqual(sorted(got), ["g/L", "g/dL", "mmol/L"])
+        self.assertEqual([p[1] for p in got["g/L"]["pts"]], [131.0], "stored as typed")
+        self.assertEqual(got["g/L"]["join"], ["g/dL", 0.1])
+        self.assertNotIn("join", got["g/dL"])   # the first series is the one the others join
+        self.assertNotIn("join", got["mmol/L"])   # no exact factor: its own series, as before
+        # the app's one table (lab_factor): a molar mass only for the tests it lists, a change of prefix for any
+        one = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
+        two = lambda name, u1, u2: [lab(name, u1, one), lab(name, u2, one)]
+        joins = lambda labs: [s.get("join") for s in units.annotate({"labs": labs})["labs"]]
+        self.assertEqual(joins(two("Glucose", "mg/dL", "mmol/L")), [None, ["mg/dL", float(Decimal("180.156") / 10)]])
+        self.assertEqual(joins(two("C-Reactive Protein", "mg/dL", "mg/L")), [None, ["mg/dL", 0.1]])
+        self.assertEqual(joins(two("Triglycerides", "mg/dL", "mmol/L")), [None, None])   # no fixed molar mass
+        self.assertEqual(joins(two("ALT", "U/L", "ukat/L")), [None, None])
+        if not (__import__("shutil").which("node") or os.environ.get("CI")):
+            self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
+        labs = json.dumps(hb)
+        show = ("(L => { for (const s of L) for (const p of s.pts) p.ts = Date.parse(p[0]); applyUnits(L);"
+                " return joinSeries(L).map(s => [s.unit, s.pts.map(p => [+p[1].toFixed(9), p[5], ucOrig(s, p)])]); })(%s)")
+        self.assertEqual(page_js(show % labs, also=("same.js",)),
+                         [["g/dL", [[14.1, "14.1", ""], [13.1, "13.1", "131 g/L, ref 135–175"]]], ["mmol/L", [[8.4, "8.4", ""]]]])
+        # with the person's own lab units chosen, each series in those, as before (SI: both in g/L, one series)
+        si = page_js(show % labs, also=("same.js",), pre="CFG.units = {lab: 'si'};")
+        self.assertEqual([(u, [p[0] for p in pts]) for u, pts in si], [("g/L", [141.0, 131.0]), ("mmol/L", [8.4])])
+
     def test_watch_weights_but_never_a_temperature_change(self):
         summary = {"metrics": [{"key": "weight", "name": "Weight", "unit": "lb", "group": "Body", "pts": [["2026-10-01", 176.0]]},
                                {"key": "skin_temp", "name": "Skin temperature change", "unit": "°C", "group": "Other",
