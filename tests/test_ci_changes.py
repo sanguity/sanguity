@@ -327,18 +327,30 @@ class TestInstallStepRetries(unittest.TestCase):
                 self.assertIn("timeout ", run, where)
                 self.assertIn("sleep ", run, where)
                 self.assertNotIn("--with-deps", run, where)   # one retried call for apt, one for the download
+                self.assertNotIn("apt-get update", run, where)   # install-deps runs its own
+                self.assertIn("sudo -E timeout -k 10 120 python -m playwright install-deps chromium", run, where)   # the timeout inside sudo: it can't kill a root process from outside
+                self.assertIn("DPkg::Lock::Timeout=60", run, where)
+                self.assertNotRegex(run, r"timeout \d+ sudo", where)
                 self.assertRegex(run, r"retry .*playwright install-deps", where)
                 self.assertRegex(run, r"retry .*playwright install chromium", where)
+                self.assertIn("120", run, where)
+                self.assertRegex(run, r"\$\?|\$rc", where)   # the echo names the try's exit code
+                self.assertRegex(run, r'\[ "\$try" -lt 3 \] && sleep', where)   # no sleep after the last try
         self.assertGreaterEqual(found, 2)
 
 
 class TestSmokeRetry(unittest.TestCase):
-    """docker_smoke's retry after a restart (#1645): a reset is retried for a read only, a refusal for any call."""
+    """docker_smoke's retry after a restart (#1645): a reset is retried for a read only, a refusal for any call, the
+    watch receiver's /healthz goes through the same retry, and the workflow waits for it after a restart."""
+
+    def smoke(self):
+        sys.path.insert(0, os.path.join(changelog.ROOT, "tests"))
+        import docker_smoke
+        return docker_smoke
 
     def test_may_retry(self):
         import urllib.error
-        sys.path.insert(0, os.path.join(changelog.ROOT, "tests"))
-        from docker_smoke import may_retry
+        may_retry = self.smoke().may_retry
         reset, refused = ConnectionResetError(104, "reset"), ConnectionRefusedError(111, "refused")
         self.assertTrue(may_retry(reset, True))
         self.assertFalse(may_retry(reset, False))
@@ -346,6 +358,48 @@ class TestSmokeRetry(unittest.TestCase):
         self.assertTrue(may_retry(urllib.error.URLError(reset), True))
         self.assertFalse(may_retry(urllib.error.URLError(reset), False))
         self.assertFalse(may_retry(TimeoutError(), True))
+
+    def test_fetch_retries_a_read_after_a_reset_once(self):
+        smoke = self.smoke()
+        calls, waited = [], []
+
+        def opener(r, timeout):
+            calls.append(r)
+            if len(calls) == 1:
+                raise ConnectionResetError(104, "reset")
+            return mock.MagicMock(status=200, headers={}, read=lambda: b"ok",
+                                  __enter__=lambda s: s, __exit__=lambda *a: False)
+        st, _, body = smoke.fetch(opener, "http://x:8731/healthz", True, "http://x:8731", wait=waited.append)
+        self.assertEqual((st, body, len(calls), waited), (200, b"ok", 2, ["http://x:8731"]))
+        calls.clear()
+
+        def always(r, timeout):
+            calls.append(r)
+            raise ConnectionResetError(104, "reset")
+        with self.assertRaises(ConnectionResetError):
+            smoke.fetch(always, "u", True, "b", wait=lambda b: None)
+        self.assertEqual(len(calls), 2)
+        calls.clear()
+        with self.assertRaises(ConnectionResetError):   # a change isn't sent again after a reset
+            smoke.fetch(always, "u", False, "b", wait=lambda b: None)
+        self.assertEqual(len(calls), 1)
+
+    def test_receiver_check_goes_through_the_retry(self):
+        import inspect
+        src = inspect.getsource(self.smoke().main)
+        self.assertNotIn("urllib.request.urlopen(a.receiver", src)
+        self.assertIn("a.receiver", src)
+
+    def test_wait_polls_the_apps_health_path(self):
+        import inspect
+        self.assertIn('"/api/healthz"', inspect.getsource(self.smoke()._wait_for))
+
+    def test_workflow_waits_for_the_receiver_too(self):
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+            lines = [l for l in f if "8730/api/healthz" in l and "seq 1" in l]
+        self.assertGreaterEqual(len(lines), 4)
+        for l in lines:
+            self.assertIn("8731/healthz", l, l)
 
 
 if __name__ == "__main__":
