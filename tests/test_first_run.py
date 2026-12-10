@@ -62,6 +62,7 @@ class FirstRun(unittest.TestCase):
         build = os.path.join(DATA, "build")
         self.assertFalse(os.path.exists(os.path.join(build, "data.json")), "setup built the demo on a fresh install")
         self.assertFalse(os.path.exists(os.path.join(WATCH, "public", "daily.json")), "setup wrote the demo's watch data")
+        self.assertTrue(os.path.isdir(os.path.join(DATA, "web")), "(#1548) the web container's folder, for the app to write the URL base in")
         self.assertIn("starting empty", SETUP_SAID)
         self.assertIn("add a demo profile", SETUP_SAID)
         self.assertNotIn("showing the fictional demo", SETUP_SAID)
