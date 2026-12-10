@@ -526,6 +526,32 @@ class OIDC(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(c.get("/api/me").status_code, 401, "the account is signed out everywhere")
 
+    def test_an_admin_sees_and_unlinks_an_identity_linked_at_an_earlier_provider(self):   # #1588
+        """An account's identities at an earlier issuer are listed for an admin, marked not current, and unlinked by the
+        same route, with a provider set up now or none at all: none is left to sign in again were that one set back."""
+        ada = self.set_up()
+        db = dbm.connect()
+        old = oidc.link(db, self.uid["kim"], "https://old-idp.example/realms/home", "kim-old-subject")
+        oidc.link(db, self.uid["kim"], self.idp.issuer, "kim-subject-1")
+        db.close()
+        listed = {u["username"]: u["oidc"] for u in ada.get("/api/users").json()}
+        self.assertEqual([(i["subject"], i["current"]) for i in listed["kim"]], [("kim-old-subject", False), ("kim-subject-1", True)])
+        r = ada.request("DELETE", f"/api/users/{self.uid['kim']}/oidc/{old}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db = dbm.connect()
+        again = oidc.link(db, self.uid["kim"], "https://old-idp.example/realms/home", "kim-old-subject")
+        oidc.save(db, {**oidc.load(db), "issuer": "", "only": False})   # no provider now
+        db.close()
+        listed = {u["username"]: u["oidc"] for u in ada.get("/api/users").json()}
+        self.assertEqual({i["subject"] for i in listed["kim"]}, {"kim-old-subject", "kim-subject-1"})
+        self.assertFalse(any(i["current"] for i in listed["kim"]))
+        r = ada.request("DELETE", f"/api/users/{self.uid['kim']}/oidc/{again}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db = dbm.connect()
+        self.assertEqual([r[0] for r in db.execute("SELECT subject FROM oidc_identities WHERE user_id=?", (self.uid["kim"],))],
+                         ["kim-subject-1"])
+        db.close()
+
     def test_a_sign_in_is_fresh_only_when_the_provider_signed_its_person_in_just_now(self):   # #1187
         """The session a provider's sign-in starts passes the fresh check only as long as its ID token's auth_time says
         (the person signed in at the provider within REAUTH_MINUTES): a provider that sent the browser straight back

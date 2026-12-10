@@ -4809,6 +4809,23 @@ def oidc_check(check, browser, base, cookies):
         page.wait_for_function(f"(e => !!e && !e.textContent.includes('Authentik'))(document.querySelector('{row} .who'))", timeout=15000)
         check("…Install → Accounts links an account's identity by its subject from its row's menu, tagged, and unlinks it",
               asked[0] == "Link a Authentik (fictional) identity to oidc1109?", asked)
+        # ---- #1588: an identity linked at an earlier provider (it would sign in again were that one set back) is listed
+        # in the row's menu, marked, and unlinked from there
+        db = dbm1109.connect()
+        oidc1109.link(db, other, "https://old-idp.example/realms/home", "oidc1109-old-subject")
+        db.close()
+        page.reload()
+        page.wait_for_selector(row + " .set-more-btn", timeout=20000)
+        page.click(row + " .set-more-btn")
+        page.get_by_role("menuitem", name="Unlink oidc1109-old-subject (earlier provider)…").click(timeout=5000)
+        asked = answer_ask(page)
+        page.wait_for_function(f"!!document.querySelector('{row} .row-msg')?.textContent.startsWith('Unlinked')", timeout=15000)
+        db = dbm1109.connect()
+        left = db.execute("SELECT COUNT(*) FROM oidc_identities WHERE user_id=?", (other,)).fetchone()[0]
+        db.close()
+        check("…and lists an identity linked at an earlier provider, marked, with Unlink (#1588)",
+              asked[0] == "Unlink “oidc1109-old-subject” from oidc1109?" and "earlier sign-in provider" in asked[1] and left == 0,
+              [asked, left])
         # ---- You: unlink
         page.goto(base + "/settings.html?profile=1#oidc")
         page.wait_for_selector("#oidcList tbody button", timeout=20000)
