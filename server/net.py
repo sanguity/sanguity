@@ -20,6 +20,9 @@ removing it, stops the next request even in the middle of a pull.
                                           waits past that time.monotonic()
   Errors                                  what a host that didn't answer, or broke off, raises: (OSError, HTTPException)
   why(e) -> str                           one of those in plain words, for people ("its name wasn't found")
+  local_address(ip) -> bool               (#1554) private, loopback, link-local or CARRIER_GRADE (100.64.0.0/10,
+                                          Tailscale's): what the outbound proxy skips, and where settings lets a
+                                          notification server use http://
 
   open_socket(name, port, ip=None, timeout)   (#1159) a socket to name, through the outbound proxy (PROXY, set by
                                           outside.py from Outside connections') unless the host is local or on its bypass
@@ -360,10 +363,13 @@ def proxy_answers(timeout=5):
 
 class _Until(ssl.SSLSocket):
     """(#1550) An HTTPS socket whose each read waits its timeout at most, and never past a deadline (time.monotonic()):
-    a server sending a byte now and then, in its headers or its body, can't hold the request past it."""
+    a server sending a byte now and then, in its headers or its body, can't hold the request past it. Without a
+    deadline (a context shared with another connection meanwhile), a read as any socket's."""
     deadline = wait = None
 
     def recv_into(self, buffer, nbytes=None, flags=0):
+        if self.deadline is None:
+            return super().recv_into(buffer, nbytes, flags)
         left = self.deadline - time.monotonic()
         if left <= 0:
             raise TimeoutError("past the request's deadline")
@@ -379,11 +385,17 @@ class _Conn(http.client.HTTPSConnection):
         self._ip, self._deadline = ip, deadline
 
     def connect(self):
-        if self._deadline is not None:
-            self._context.sslsocket_class = _Until
-        self.sock = self._context.wrap_socket(open_socket(self.host, self.port, self._ip, self.timeout), server_hostname=self.host)
-        if self._deadline is not None:
-            self.sock.deadline, self.sock.wait = self._deadline, self.timeout
+        sock = open_socket(self.host, self.port, self._ip, self.timeout)
+        if self._deadline is None:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+            return
+        was = self._context.sslsocket_class   # (the caller's context: given back as it was)
+        self._context.sslsocket_class = _Until
+        try:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        finally:
+            self._context.sslsocket_class = was
+        self.sock.deadline, self.sock.wait = self._deadline, self.timeout
 
 
 class _ConnHTTP(http.client.HTTPConnection):
@@ -406,7 +418,7 @@ def tls_context():
 
 def connection(permit, url, purpose=None, ip=None, timeout=20, context=None, deadline=None):
     """A connection to url's host, after the permit allows it and the contact is recorded. Raises Refused. deadline
-    (https only, #1550): a time.monotonic() past which no read waits; context is then made to give its sockets one."""
+    (https only, #1550): a time.monotonic() past which no read waits (the context given back as it was)."""
     scheme, name, port = _split(url)
     permit.contact(host_of(url), purpose)
     if ip:   # (#1167's review) an address checked beforehand: not a blocked one
