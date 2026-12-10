@@ -999,7 +999,8 @@ class View(unittest.TestCase):
             db.close()
         r = self.robin.post("/api/outside/clear", json={}, headers=H)
         self.assertEqual(r.status_code, 409)
-        self.assertIn("each profile's own activity loses its entries of them", r.json()["detail"]["confirm"]["message"])
+        self.assertIn("each profile's own activity loses its entries of them, which its owners and editors read",
+                      r.json()["detail"]["confirm"]["message"])
         r = self.robin.post("/api/outside/clear", json={"confirm": 4}, headers=H)
         self.assertEqual(r.json(), {"cleared": 4})
         db = dbm.connect()
@@ -1013,10 +1014,12 @@ class View(unittest.TestCase):
         self.assertEqual(got[kims], [("robin", "outside.cleared", {"contacts": 1})])
         self.assertNotIn("outside.cleared", [a for _, a, _ in got[self.other]], "a profile with none: nothing to say")
         self.assertEqual((install["action"], install["detail"]), ("outside.cleared", {"contacts": 4}))
-        # what kim, its owner, reads in its log
-        r = self.kim.get(f"/api/profiles/{kims}/activity")
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertIn(("robin", "outside.cleared"), [(e["actor"], e["action"]) for e in r.json()])
+        # what kim, its owner, reads in its log: under Everything, and under Outside connections with the contacts it
+        # stands for
+        for params in ({}, {"action": "outside"}):
+            r = self.kim.get(f"/api/profiles/{kims}/activity", params=params)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertIn(("robin", "outside.cleared"), [(e["actor"], e["action"]) for e in r.json()], params)
 
     def test_signed_out_gets_nothing(self):
         self.assertEqual(client().get("/api/outside").status_code, 401)
