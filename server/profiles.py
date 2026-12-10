@@ -552,7 +552,8 @@ def forget_dataset(db, pid, iid):
     once the undo has committed."""
     from . import uploads   # (it imports this module)
     out = [p for p in (os.path.join(profile_dir(pid), MIGRATED),) if os.path.isfile(p)]
-    for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 AND state != 'discarded'", (pid,)).fetchall():
+    for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 AND state != 'discarded'",
+                           (pid,)).fetchall():
         if not uploads.in_use(db, pid, u):
             db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (u,))
             db.execute("DELETE FROM upload_files WHERE upload_id=?", (u,))
