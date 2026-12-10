@@ -6449,7 +6449,9 @@ def main():
             p1597, errs1597, got1597, seen1597, bk1597 = ctx1597.new_page(), [], {}, [], []
             p1597.on("pageerror", lambda e: errs1597.append(str(e)))
             tag1597 = "https://github.com/sanguity/sanguity/releases/tag/v9.9.0"
-            notes1597 = ("- **Take a backup first.** It can't go back.\n  Restore it instead.\n- <img src=x onerror=\"window.hit1597=1\"> stays words\n\n"
+            notes1597 = ("- **Take a backup first.** It can't go back.\n  Restore it instead.\n- <img src=x onerror=\"window.hit1597=1\"> stays words\n"
+                         "- Run `docker compose up -d`, see [the README](https://example.org/readme).\n"
+                         "- Hostile: **`nested`** and **unclosed `tick and [x](javascript:alert(1)\n\n"
                          "From an install made before accounts:\n- A setup code.")
             def inst1597(route):
                 got = route.fetch()
@@ -6459,15 +6461,22 @@ def main():
             def me1597(route):
                 got = route.fetch()
                 route.fulfill(response=got, json={**got.json(), "updated": {"version": "9.9.0", "url": tag1597}})
-            def bk1597r(route):
+            def bk1597r(route):   # (the first Back up now taken, the next refused: no backup runs)
                 if route.request.method != "POST":
                     return route.fallback()
                 bk1597.append(route.request.method)
+                if len(bk1597) == 1:
+                    return route.fulfill(status=202, json={"id": 987654})
                 route.fulfill(status=409, json={"detail": "Another backup or check is running (browser check)."})
+            def seen1597r(route):   # (the first Dismiss fails, the next is taken)
+                seen1597.append(route.request.method)
+                if len(seen1597) == 1:
+                    return route.fulfill(status=503, json={"detail": "Try again (browser check)."})
+                route.fulfill(json={"updated": None})
             p1597.route("**/api/settings/install/instance", inst1597)
             p1597.route("**/api/me", me1597)
             p1597.route("**/api/backups", bk1597r)
-            p1597.route("**/api/settings/install/updates/seen", lambda r: (seen1597.append(r.request.method), r.fulfill(json={"updated": None})))
+            p1597.route("**/api/settings/install/updates/seen", seen1597r)
             try:
                 p1597.goto(base + "/settings.html?profile=1#gen-instance")
                 p1597.wait_for_selector("#giUpdate", timeout=20000)
@@ -6476,19 +6485,31 @@ def main():
                 got1597["notice"] = p1597.evaluate("""() => {
                   const u = document.getElementById('giUpdate'), t = s => [...u.querySelectorAll(s)].map(e => e.textContent);
                   return {items: t('#giUpdNotes li'), paras: t('#giUpdNotes p'), img: !!u.querySelector('img'), hit: !!window.hit1597,
+                    bold: t('#giUpdNotes b'), code: t('#giUpdNotes code'), anchors: u.querySelectorAll('#giUpdNotes a').length,
                     links: [...document.querySelectorAll('#giUpdSaid a, #giUpdate a')].map(a => a.href), between: u.querySelector('#giUpdBetween')?.textContent,
                     button: document.getElementById('giUpdBk')?.textContent, last: document.getElementById('giUpdBkLast').textContent,
                     ways: t('#giUpdHow .upd-way-name'), commands: t('#giUpdHow code')};
                 }""")
                 got1597["updated"] = p1597.evaluate("""() => { const b = document.getElementById('updatedNotice');
-                  return [b.textContent, b.querySelector('a').href, b.querySelector('a').target, !!b.querySelector('button')]; }""")
+                  return [b.textContent, b.querySelector('a').href, b.querySelector('a').target, !!b.querySelector('button'),
+                          b.getAttribute('role'), b.querySelector('p')?.getAttribute('role')]; }""")
                 got1597["fits"] = [p1597.evaluate("document.documentElement.scrollWidth <= innerWidth")]
                 p1597.set_viewport_size({"width": 412, "height": 900})
                 p1597.wait_for_timeout(300)
                 got1597["fits"].append(p1597.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                p1597.evaluate(ADOPT_CSS_JS, big_text_css(2))   # (text at 200%: the notice's own parts stay inside the screen)
+                p1597.wait_for_timeout(300)
+                got1597["fits"].append(p1597.evaluate("[...document.querySelectorAll('#giUpdate *, #updatedNotice *')].every(e => e.getBoundingClientRect().right <= innerWidth + 1)"))
+                p1597.evaluate(ADOPT_CSS_JS, "")
                 p1597.set_viewport_size({"width": 1400, "height": 900})
+                p1597.evaluate("BK = null")   # (pressed before Backups' state is in)
+                p1597.click("#giUpdBk")
+                p1597.locator("#giUpdBkMsg", has_text="Backing up").wait_for(timeout=10000)
+                p1597.wait_for_function("BK !== null", timeout=10000)
                 p1597.click("#giUpdBk")
                 p1597.locator("#giUpdBkMsg", has_text="Another backup or check is running").wait_for(timeout=10000)
+                p1597.click("#updatedNotice button")
+                p1597.locator("#updatedNotice .msg", has_text="Not dismissed").wait_for(timeout=10000)
                 p1597.click("#updatedNotice button")
                 p1597.wait_for_selector("#updatedNotice", state="detached", timeout=10000)
             except Exception as e:
@@ -6496,22 +6517,25 @@ def main():
             finally:
                 ctx1597.close()
             n1597 = got1597.get("notice", {})
-            check("The update notice (#1597): the new release's Upgrade notes as words, \"- \" lines a list, an <img> in them text and "
-                  "never an element; the releases page for those in between; Back up now (Backups' own run) with when the last was "
-                  "taken; how to update for every way it may run, with README's commands; it fits at 1400 and 412 px",
+            check("The update notice (#1597): the new release's Upgrade notes as words, \"- \" lines a list, **bold** and `code` as "
+                  "such and a link's words alone (no link), an <img> and unclosed or nested marks text, never an element; the releases page for those in between; Back up now (Backups' own run) with when the last was "
+                  "taken, pressed before Backups' state is in too; how to update for every way it may run, with README's commands; it fits "
+                  "at 1400 and 412 px, and at 412 with text at 200%",
                   "stopped" not in got1597 and not errs1597
-                  and n1597["items"] == ["**Take a backup first.** It can't go back. Restore it instead.", "<img src=x onerror=\"window.hit1597=1\"> stays words", "A setup code."]
+                  and n1597["items"] == ["Take a backup first. It can't go back. Restore it instead.", "<img src=x onerror=\"window.hit1597=1\"> stays words",
+                                         "Run docker compose up -d, see the README.", "Hostile: `nested` and **unclosed `tick and [x](javascript:alert(1)", "A setup code."]
+                  and n1597["bold"] == ["Take a backup first.", "`nested`"] and n1597["code"] == ["docker compose up -d"] and n1597["anchors"] == 0
                   and n1597["paras"] == ["From an install made before accounts:"] and not n1597["img"] and not n1597["hit"]
                   and tag1597 in n1597["links"] and "https://github.com/sanguity/sanguity/releases/" in n1597["links"]
                   and "0.3.0" in n1597["between"] and n1597["button"] == "Back up now"
                   and (n1597["last"].startswith("The last backup was") or n1597["last"] == "No backups yet.")
                   and n1597["ways"] == ["A release install", "A checkout install", "The TrueNAS app", "Unraid", "CasaOS", "The all-in-one container, run by itself"]
                   and "docker compose pull && docker compose up -d" in n1597["commands"]
-                  and bk1597 == ["POST"] and got1597["fits"] == [True, True], [got1597, errs1597, bk1597])
+                  and bk1597 == ["POST", "POST"] and got1597["fits"] == [True, True, True], [got1597, errs1597, bk1597])
             check("…and once after an update, on any page, \"Updated to Sanguity 9.9.0\" with a link to its notes (a new tab), dismissed "
-                  "with a POST that records it", "stopped" not in got1597
-                  and got1597["updated"][0].startswith("Updated to Sanguity 9.9.0.") and got1597["updated"][1:] == [tag1597, "_blank", True]
-                  and seen1597 == ["POST"], [got1597, seen1597])
+                  "with a POST that records it (said when it fails), its words the status", "stopped" not in got1597
+                  and got1597["updated"][0].startswith("Updated to Sanguity 9.9.0.") and got1597["updated"][1:] == [tag1597, "_blank", True, None, "status"]
+                  and seen1597 == ["POST", "POST"], [got1597, seen1597])
             # (#991) This person's and You's sections show the profile's and the person's own settings only: a server's own
             # (scope "install", as General's will be, #1000-#1004) is Install's, read from /api/settings/install, even where
             # the profile's sections list it beside theirs. One answered here into Dates and times, and a section of its own
