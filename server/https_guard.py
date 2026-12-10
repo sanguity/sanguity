@@ -9,7 +9,8 @@ port clients reach directly.
                    (413: said by its Content-Length before anything is read, else as the body arrives). Under the URL
                    base as without it. The pages and their files take GET and HEAD only, nothing sent.
   ToBase           (#1178) under a URL base, as docker/web.py has nginx do: the base alone and / are sent to <base>/,
-                   unless a proxy in front took the base off (it sent X-Forwarded-For or X-Forwarded-Prefix)
+                   unless a proxy in front took the base off (it sent X-Forwarded-For or X-Forwarded-Prefix); then
+                   (#1518) X-Forwarded-Host, -Proto and -For dropped, so the app never reads one a client sent
 
 tests/test_server_settings.py keeps it to nginx.conf's, route by route (test_b3)."""
 import re
@@ -88,6 +89,10 @@ class Limits:
                 raise
 
 
+# (#1518) what a client talking straight to this port could claim: dropped before the app sees them (after ToBase looked)
+FORWARDED = (b"x-forwarded-host", b"x-forwarded-proto", b"x-forwarded-for")
+
+
 class ToBase:
     def __init__(self, app):
         self.app = app
@@ -103,6 +108,8 @@ class ToBase:
                     (b"location", (base + "/" + ("?" + qs if qs else "")).encode("latin-1")), (b"content-length", b"0"),
                     (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff")]})
                 return await send({"type": "http.response.body", "body": b""})
+        if scope["type"] in ("http", "websocket"):
+            scope = {**scope, "headers": [(k, v) for k, v in scope.get("headers") or [] if k.lower() not in FORWARDED]}
         await self.app(scope, receive, send)
 
 
