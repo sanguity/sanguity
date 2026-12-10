@@ -30846,10 +30846,11 @@ def main():
                   and js("getComputedStyle(document.querySelector('#watchSteps h3'), '::before').content") == "counter(step)", [iphone284, android284])
             # #1103: Android's app named with where it's found (F-Droid, its own window); and an upload address naming this
             # computer itself (this check's server is 127.0.0.1) said to be one a phone can't reach, with where it's set
-            phone1103 = js("""[(a => a && [a.textContent, a.getAttribute('href'), a.target])(document.querySelector('#watchSteps #watchStore')),
+            phone1103 = js("""[[...document.querySelectorAll('#watchSteps #watchStore, #watchSteps #watchStoreFdroid')].map(a => [a.textContent, a.getAttribute('href'), a.target]),
                 document.querySelector('#watch .w-addr').textContent, document.getElementById('watchLocal')?.textContent || '']""")
-            check("…Android's app links to its store, F-Droid; an upload address of 127.0.0.1 is said to be one a phone can't reach, with where to set it (#1103)",
-                  phone1103[0] == ["F-Droid", "https://f-droid.org/packages/com.owen282000.lifedashboard/", "_blank"]
+            check("…Android's app links to both its stores, Google Play first, then F-Droid; an upload address of 127.0.0.1 is said to be one a phone can't reach, with where to set it (#1103, #1654)",
+                  phone1103[0] == [["Google Play", "https://play.google.com/store/apps/details?id=com.owen282000.lifedashboard", "_blank"],
+                                   ["F-Droid", "https://f-droid.org/packages/com.owen282000.lifedashboard/", "_blank"]]
                   and "127.0.0.1" in phone1103[1] and "a phone can't reach it" in phone1103[2] and ("General → Host" in phone1103[2] or "Ask your admin" in phone1103[2]), phone1103)
             # Life Dashboard for iPhone (2026-12-06, a first user's feedback): set up as Android's, from the App Store, the
             # iPhone's http rule said; Health Auto Export folded away, for ECG recordings and medication doses only
@@ -30879,7 +30880,7 @@ def main():
             needs1429.append(js("(p => [p.textContent.replace(/\\s+/g, ' '), p.querySelector('a').getAttribute('href')])(document.querySelector('#watch .msg.bad'))"))
             page.unroute("**/watch/receiver")
             check("…says what setting it up takes before its steps, that F-Droid is an app store, and links an unready receiver to the README's section (#1429)",
-                  needs1429[0].startswith("You'll need the Life Dashboard app (free from F-Droid)") and "a free app store for Android" in needs1429[1]
+                  needs1429[0].startswith("You'll need the Life Dashboard app (from Google Play for a one-time fee, or free from F-Droid)") and "an app store for Android" in needs1429[1]
                   and needs1429[2].startswith("You'll need the Life Dashboard app (US$5.99 once from the App Store)")
                   and "isn't ready" in needs1429[3][0] and "setup guide" not in needs1429[3][0]
                   and needs1429[3][1] == "https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data", needs1429)
