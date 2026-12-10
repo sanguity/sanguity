@@ -442,6 +442,33 @@ class Links(unittest.TestCase):
             r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/many", key), "confirm": True})
         self.assertEqual(r.status_code, 413, r.text)
 
+    def test_a_server_that_dribbles_is_cut_off_at_the_deadline(self):   # #1550
+        """SHL_TIMEOUT is each read's wait, and the whole request, redirects included, has four times it: a server
+        sending a byte every half second (never silent for a whole wait), in its body, its headers or across
+        redirects, is cut off by then, said in plain words."""
+        def dribble(head, n=30, tail=b""):
+            def h(method, query, body):
+                def pieces():
+                    yield head
+                    for _ in range(n):
+                        time.sleep(0.5)
+                        yield b"x"
+                    yield tail
+                return None, None, pieces()
+            return h
+        self.srv.routes["/shl/drip-body"] = dribble(b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n")
+        self.srv.routes["/shl/drip-head"] = dribble(b"HTTP/1.0 200 OK\r\nX-Slow: ")
+        self.srv.routes["/shl/drip-hop"] = dribble(b"HTTP/1.0 307 Temporary Redirect\r\nLocation: /shl/drip-hop\r\nX-Slow: ", 3,
+                                                   b"\r\nContent-Length: 0\r\n\r\n")   # each hop 1.5 s, under the deadline
+        real = config.setting
+        with mock.patch.object(config, "setting", lambda name: 1 if name == "SHL_TIMEOUT" else real(name)):
+            for path in ("/shl/drip-body", "/shl/drip-head", "/shl/drip-hop"):
+                start = time.monotonic()
+                r = self.post("import", {"link": shl.encode(self.srv.base + path, os.urandom(32)), "confirm": True})
+                took = time.monotonic() - start
+                self.assertEqual((r.status_code, r.json()["detail"]), (502, "localhost took too long to send it. Try again later."), path)
+                self.assertTrue(3.5 < took < 6, f"{path}: {took:.1f} s")
+
     def test_wrong_key_is_refused(self):
         link = shl.parse(self.srv.share(shl_server.bundle("2026-04-02")))
         r = self.post("import", {"link": shl.encode(link.url, os.urandom(32)), "confirm": True})
