@@ -1008,6 +1008,7 @@ class View(unittest.TestCase):
             got = {pid: [(e["actor"], e["action"], e["detail"]) for e in activity.for_profile(db, pid)]
                    for pid in (self.pid, kims, self.other)}
             install = activity.for_accounts(db, limit=1)[0]
+            self.assertEqual(outside.recent(db, kims), [], "the trace isn't a contact")
         finally:
             db.close()
         self.assertEqual(got[self.pid], [("robin", "outside.cleared", {"contacts": 2})])
