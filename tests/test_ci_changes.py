@@ -292,5 +292,23 @@ class BrowserParts(unittest.TestCase):
         self.assertEqual(jobs["browser"]["if"], "needs.changes.outputs.app == 'true'")
 
 
+class TestActionsPinned(unittest.TestCase):
+    """Every action a workflow uses is pinned by its full commit SHA, with the version it is in a comment (#1589), so a
+    moved or hijacked tag can't change what CI runs."""
+
+    def test_every_uses_is_a_sha_with_a_version_comment(self):
+        wdir = os.path.join(changelog.ROOT, ".github", "workflows")
+        pinned = re.compile(r"uses:\s+[\w.-]+/[\w./-]+@[0-9a-f]{40}\s+# v\d")
+        bad = []
+        for name in sorted(os.listdir(wdir)):
+            if not name.endswith((".yml", ".yaml")):
+                continue
+            with open(os.path.join(wdir, name), encoding="utf-8") as f:
+                for n, line in enumerate(f, 1):
+                    if re.search(r"\buses:\s", line) and not re.search(r"uses:\s+\./", line) and not pinned.search(line):
+                        bad.append(f"{name}:{n}: {line.strip()}")
+        self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
