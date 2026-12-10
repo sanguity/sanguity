@@ -12,11 +12,12 @@ removing it, stops the next request even in the middle of a pull.
   permit.also(host)                       a host the confirmed request itself names; only for one-off fetches, never
                                           for sources (a Health Link's other hosts are confirmed first, #919)
   resolve(permit, url) -> [ip]            the host's addresses (getaddrinfo), for a caller that checks them (shl.py)
-  connection(permit, url, purpose=None, ip=None, timeout=..., context=None) -> http.client connection, not yet
-                                          connected; with ip, it connects to that address (checked beforehand)
+  connection(permit, url, purpose=None, ip=None, timeout=..., context=None, deadline=None) -> http.client connection,
+                                          not yet connected; with ip, it connects to that address (checked beforehand)
                                           while the certificate is still checked for the host (https), or the
                                           Host header still names it (http: #1130, so a name checked once isn't
-                                          looked up again to another address)
+                                          looked up again to another address); with deadline (https, #1550), no read
+                                          waits past that time.monotonic()
   Errors                                  what a host that didn't answer, or broke off, raises: (OSError, HTTPException)
   why(e) -> str                           one of those in plain words, for people ("its name wasn't found")
 
@@ -29,7 +30,7 @@ removing it, stops the next request even in the middle of a pull.
 Each host is recorded once per permit and purpose (record(host, purpose)), before anything is sent to it, so an
 attempt that fails is listed too. Only the host is recorded: never a path, query, token or anything else sent.
 """
-import base64, http.client, ipaddress, socket, ssl, urllib.parse
+import base64, http.client, ipaddress, socket, ssl, time, urllib.parse
 
 Errors = (OSError, http.client.HTTPException)
 DEFAULT_PORTS = {"https": 443, "http": 80}
@@ -357,15 +358,32 @@ def proxy_answers(timeout=5):
         return False
 
 
+class _Until(ssl.SSLSocket):
+    """(#1550) An HTTPS socket whose each read waits its timeout at most, and never past a deadline (time.monotonic()):
+    a server sending a byte now and then, in its headers or its body, can't hold the request past it."""
+    deadline = wait = None
+
+    def recv_into(self, buffer, nbytes=None, flags=0):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("past the request's deadline")
+        self.settimeout(min(self.wait, left))
+        return super().recv_into(buffer, nbytes, flags)
+
+
 class _Conn(http.client.HTTPSConnection):
     """HTTPS to host (at an address checked beforehand, when given), through the outbound proxy unless bypassed; the
     certificate is checked for host."""
-    def __init__(self, host, port, ip, timeout, context):
+    def __init__(self, host, port, ip, timeout, context, deadline=None):
         super().__init__(host, port, timeout=timeout, context=context)
-        self._ip = ip
+        self._ip, self._deadline = ip, deadline
 
     def connect(self):
+        if self._deadline is not None:
+            self._context.sslsocket_class = _Until
         self.sock = self._context.wrap_socket(open_socket(self.host, self.port, self._ip, self.timeout), server_hostname=self.host)
+        if self._deadline is not None:
+            self.sock.deadline, self.sock.wait = self._deadline, self.timeout
 
 
 class _ConnHTTP(http.client.HTTPConnection):
@@ -386,14 +404,17 @@ def tls_context():
     return ctx
 
 
-def connection(permit, url, purpose=None, ip=None, timeout=20, context=None):
-    """A connection to url's host, after the permit allows it and the contact is recorded. Raises Refused."""
+def connection(permit, url, purpose=None, ip=None, timeout=20, context=None, deadline=None):
+    """A connection to url's host, after the permit allows it and the contact is recorded. Raises Refused. deadline
+    (https only, #1550): a time.monotonic() past which no read waits; context is then made to give its sockets one."""
     scheme, name, port = _split(url)
     permit.contact(host_of(url), purpose)
     if ip:   # (#1167's review) an address checked beforehand: not a blocked one
         address_policy([ip])
     if scheme == "https":
-        return _Conn(name, port, ip, timeout, context or tls_context())
+        return _Conn(name, port, ip, timeout, context or tls_context(), deadline)
+    if deadline is not None:
+        raise ValueError("a deadline is for https only")
     return _ConnHTTP(name, port, ip, timeout)
 
 
