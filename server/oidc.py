@@ -227,7 +227,7 @@ def _origin(issuer):
     return f"{u.scheme}://{u.netloc}".lower() if u.netloc else ""
 
 
-UNREADABLE = "(a binding this install's keys can't read)"
+UNREADABLE = outside.UNREADABLE
 
 
 def _env_origin(db, claim=False):
@@ -255,7 +255,7 @@ def rebind(db):
     at its next use. The origin it was bound to, UNREADABLE, or None when it was bound to none."""
     was = _env_origin(db) if dbm.meta_get(db, SECRET_ENV_META) else None
     dbm.meta_set(db, SECRET_ENV_META, None)
-    _said.discard(SECRET_ENV_META)
+    _said.discard(SECRET_ENV_META)   # (this process's: the running app's own says it once more only after a restart)
     return was
 
 
