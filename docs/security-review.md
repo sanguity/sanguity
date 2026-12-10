@@ -532,9 +532,10 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 - Owners and editors only. Each file is streamed to disk sealed (`crypto.StreamWriter`) under a random name, its
   path kept encrypted; a zip is unpacked on the server under the limits in 12.1 (`server/uploads.py`).
 - An import runs in the background on a decrypted copy in a private temporary folder, removed when it ends (one a
-  hard stop left, an unzip's and a connected source's too, at the next start, before jobs and syncs: only the app's
-  own user's folders, never through a link, never one another process holds as in use, `uploads.sweep_plain`, #1537); a
-  failed one saves nothing and tells the person why, encrypted, and is logged by type and place only (#203).
+  hard stop left, an unzip's, a connected source's and a command-line Apple Health import's too, at the next start,
+  before jobs and syncs: only the app's own user's folders, never through a link, never one another process holds as
+  in use, `uploads.sweep_plain`, #1537); a failed one saves nothing and tells the person why, encrypted, and is
+  logged by type and place only (#203).
 - Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups, but
   those of an export loaded with `server.manage import`: undoing it removes the uploads it put back (#1533), all but one
   an import job reads, another import was saved from, or a document is stored in.
