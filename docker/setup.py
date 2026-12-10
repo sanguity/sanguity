@@ -58,9 +58,9 @@ def write(path, text, mode=0o600):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
-    os.chmod(tmp, mode)
-    own(tmp)
-    os.replace(tmp, path)
+        os.chmod(tmp, mode)
+        own(tmp)
+        crypto.replace_synced(f, tmp, path)   # (on disk before it's renamed, #1523)
 
 
 def secrets_and_dirs():
