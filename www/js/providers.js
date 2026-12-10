@@ -66,12 +66,14 @@
       results(q.trim() ? j.results : [], q.trim());
     } catch (e) { if (mine === seq) say(e.message, true); }
   }
+  /* (#1524) what's typed, and the entry opened, are kept in the page's own history entry (history.state, which a reload
+     and Back keep), never in its address: the browser keeps addresses after Log out, in its history and suggestions */
+  const keep = (k, v) => { try { history.replaceState({...history.state, [k]: v || undefined}, "", location.href); } catch (e) {} };
   $("#q").addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const q = $("#q").value;
-      const u = new URL(location.href); q.trim() ? u.searchParams.set("q", q) : u.searchParams.delete("q");
-      history.replaceState(null, "", u);
+      keep("dirQ", q);
       search(q);
     }, 200);
   });
@@ -94,7 +96,7 @@
     catch (e) { say(e.message, true); return; }
     current = id;
     for (const b of document.querySelectorAll(".dir-hit")) b.classList.toggle("sel", b.dataset.id === id);
-    const u = new URL(location.href); u.searchParams.set("id", id); history.replaceState(null, "", u);
+    keep("dirId", id);
     show(j);
     if (!scroll) return;
     const box = $("#detail"), h = box.querySelector("h3");
@@ -169,9 +171,16 @@
     if (!sgConnected(me)) return;   // (#1096) off, with connected sources
     ADMIN = me.user.is_admin;
     $("#finder").hidden = false;
-    const p = new URLSearchParams(location.search);   // providers.html?q=…&id=… (moved.js keeps them)
-    $("#q").value = p.get("q") || "";
-    await search($("#q").value);
-    if (p.get("id")) open(p.get("id"), false);
+    // the page's history entry's (a reload, Back), else an old address's (providers.html?q=…&id=…, which moved.js
+    // keeps), taken out of the address into the entry once read (#1524)
+    const p = new URLSearchParams(location.search), st = history.state || {};
+    const q = st.dirQ ?? p.get("q") ?? "", id = st.dirId ?? p.get("id");
+    if (p.has("q") || p.has("id")) {
+      const u = new URL(location.href); u.searchParams.delete("q"); u.searchParams.delete("id");
+      try { history.replaceState({...history.state, dirQ: q || undefined, dirId: id || undefined}, "", u.pathname + u.search + u.hash); } catch (e) {}
+    }
+    $("#q").value = q;
+    await search(q);
+    if (id) open(id, false);
   })();
 })();
