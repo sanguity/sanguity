@@ -129,12 +129,13 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
                      None if d is None else _enc(d), None if c is None else _enc({**c, "id": n}), seq, _hash(secret, e.get("key"))))
     db.executemany("INSERT INTO events(id, profile_id, import_id, body, detail, cost, cost_seq, key_hash) VALUES(?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
-    froms = data.get("imports") if fmt == FORMAT and isinstance(data.get("imports"), dict) else {}
+    loaded = fmt in (FORMAT, EXPORT_FORMAT)   # (#1549) an export, loaded or uploaded
+    froms = data.get("imports") if loaded and isinstance(data.get("imports"), dict) else {}
     for s in data.get("labs") or []:
         if not isinstance(s, dict):
             continue
         body = {k: v for k, v in s.items() if k not in ("pts", "imp", labmap.SRC_FMT, *SERIES_WORKED_OUT)}
-        if fmt == FORMAT and (src := _src_fmt(froms, s)):   # (#1549) an export's series: the importer it came from
+        if loaded and (src := _src_fmt(froms, s)):   # (#1549) an export's series: the importer it came from
             body[labmap.SRC_FMT] = src
         sid = db.execute("INSERT INTO series(profile_id, import_id, body, key_hash) VALUES(?, ?, ?, ?)",
                          (pid, iid, _enc(body), _hash(secret, s.get("key")))).lastrowid
@@ -149,11 +150,12 @@ _series_body = labmap.series_body       # a stored series' body as it's read (0.
 
 
 def _src_fmt(froms, s):
-    """(#1549) The importer a series of a data file (an export, data.json's "imports" map and the series' "imp") came
-    from, or None: the format of its import in the file, else (its import there a data file's too: an export of
-    records loaded from one) the one it was loaded with; only a name an importer could have."""
+    """(#1549) The importer a series of an export came from, or None: the one it first came from, where it says so (an
+    export of records loaded from one: importers/sanguity.py sets it from the file's "imports" map on an upload), else
+    its import's format in the file (data.json's "imports" map and the series' "imp"); only a name an importer could
+    have, never a data file's."""
     of = froms.get(str(s.get("imp"))) if s.get("imp") is not None else None
-    for f in (of.get("format") if isinstance(of, dict) else None, s.get(labmap.SRC_FMT)):
+    for f in (s.get(labmap.SRC_FMT), of.get("format") if isinstance(of, dict) else None):
         if isinstance(f, str) and len(f) <= 80 and f != FORMAT and NAME_RE.fullmatch(f):
             return f
     return None
