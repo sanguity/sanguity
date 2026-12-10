@@ -790,6 +790,29 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             ss.reset()
             restart()
 
+    def test_b5_the_https_listener_drops_forwarded_headers(self):
+        """(#1518) Built-in HTTPS believes no forwarded header: an X-Forwarded-Host a client sends straight to it changes
+        neither the cross-site check (its Origin isn't taken as this site's) nor an address the app gives out where no
+        public address is set (the sign-in provider's return)."""
+        from server import https_guard
+        c = TestClient(https_guard.https_app(main.app), base_url="https://health.example.test")
+        self.assertEqual(c.post("/api/login", json={"username": "ada", "password": PW}, headers=H).status_code, 200)
+        evil = {"X-Forwarded-Host": "evil.example", "X-Forwarded-Proto": "http", "X-Forwarded-For": "203.0.113.9"}
+        r = c.get("/api/settings/install/oidc", headers=evil)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["redirect_uri"], "https://health.example.test/login.html", "the address it was reached at")
+        r = c.post("/api/logout", headers={**H, **evil, "Origin": "https://evil.example"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Request refused (cross-site check)."))
+        self.assertEqual(c.get("/api/me").status_code, 200, "still signed in")
+        seen = []
+
+        async def probe(scope, receive, send):
+            seen.append({k for k, _ in scope["headers"]})
+            await send({"type": "http.response.start", "status": 204, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+        TestClient(https_guard.https_app(probe), base_url="https://health.example.test").get("/api/x", headers=evil)
+        self.assertFalse(seen[0] & {b"x-forwarded-host", b"x-forwarded-proto", b"x-forwarded-for"}, seen)
+
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
         profile's name, a value typed in or a password."""
