@@ -444,10 +444,12 @@ addEventListener("popstate", shAgain);
   let used = true;
   try { used = Object.keys(localStorage).some(k => k === "ht-profile" || k === "sg-offline-records" || k.startsWith("ht-state:")); } catch (e) {}
   if (used) return;
-  const drop = () => { if ("caches" in window) caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("sanguity-shell")).map(k => caches.delete(k)))).catch(() => {}); };
+  const shells = () => "caches" in window ? caches.keys().then(ks => ks.filter(k => k.startsWith("sanguity-shell"))) : Promise.resolve([]);
+  const drop = () => shells().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
+  // the worker still serves this page until it's left, keeping what it fetches (sw.js): once the page has loaded, its
+  // copy is looked for every half second and deleted, until a look finds none (20 looks at most), and again as it's left
+  const sweep = n => shells().then(ks => { if (ks.length || n > 18) drop().then(() => n && setTimeout(() => sweep(n - 1), 500)); }).catch(() => {});
   Promise.resolve(navigator.serviceWorker?.getRegistration()).then(r => r && r.unregister()).catch(() => {}).then(drop);
-  // the worker still serves this page until it's left, keeping what it fetches (sw.js): its copy goes again once the
-  // page has loaded, and as it's left
-  addEventListener("load", () => setTimeout(drop, 500));
+  addEventListener("load", () => sweep(20));
   addEventListener("pagehide", drop);
 })();
