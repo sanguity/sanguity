@@ -677,6 +677,25 @@ class Notify(unittest.TestCase):
         self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="UTC")), 0)
         self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="Asia/Tokyo")), 1)
 
+    def test_the_same_clock_time_in_two_zones_is_two_doses(self):   # #1572
+        """A line at 08:00 New York and one at 08:00 Los Angeles: each dose notified, at its own moment. A dose
+        notified just before an upgrade, under the key of before (its day and clock time), isn't notified again after
+        it; the other zone's 08:00, three hours on, still is."""
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("08:00",), tz="America/New_York")
+        db.execute("INSERT INTO notify_sent(key, user_id, profile_id, kind, next_at, created, state) VALUES(?, ?, ?, 'doses', ?, ?, 'sent')",
+                   (f"doses:{self.pid}:{TODAY.isoformat()}:08:00:{self.uid['kim']}", self.uid["kim"], self.pid,
+                    int(self.at("08:00", tz="America/New_York")) + 20, int(self.at("08:00", tz="America/New_York")) + 20))
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/New_York")), 0, "notified before the upgrade: not again")
+        self.line(times=("08:00",), tz="America/Los_Angeles")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/Los_Angeles")), 1, "Los Angeles' 08:00: its own")
+        db.execute("DELETE FROM notify_sent")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/New_York")), 1, "New York's 08:00")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/Los_Angeles")), 1, "and Los Angeles', three hours on")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:02", tz="America/Los_Angeles")), 0, "each made once")
+
     # ------------------------------------------------------------ retries
     def test_retried_then_logged_in_install_activity_without_its_words(self):
         self.set_server()
