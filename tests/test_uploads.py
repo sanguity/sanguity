@@ -676,6 +676,38 @@ class Uploads(unittest.TestCase):
         names = zipfile.ZipFile(io.BytesIO(self.c["edna"].get(f"/api/profiles/{pid}/export").content)).namelist()
         self.assertEqual(sorted(n for n in names if n.startswith("uploads/")), [f"uploads/{held}/portal/letter.pdf"])
 
+    def test_undoing_a_command_line_import_keeps_a_put_back_upload_in_use(self):   # #1533
+        """Undoing the export's import takes its put-back uploads with it, through the undo's own discard (its activity
+        entry lists them), but one an import job still reads (queued, or waiting in review) or another import was
+        saved from: that import's raw files stay with it."""
+        from server import records
+        db = self.db
+        pid = prof.create_profile(db, "Undone in use (fictional)", owner_id=self.uid["edna"])
+        src = os.path.join(TMP, "export-1533-in-use.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("data.json", json.dumps({"events": [{"id": 1, "t": "2026-01-05T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                                "details": {}, "labs": [], "costs": []}))
+            for n in (4, 5, 6, 7):
+                z.writestr(f"uploads/{n}/portal/labs.csv", LAB_CSV)
+        export.import_archive(db, pid, src)
+        queued, review, saved, free = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 ORDER BY id", (pid,))]
+        (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
+        with dbm.transaction(db):
+            other = records.store(db, pid, {"events": [{"id": 1, "t": "2026-01-06T09:00:00", "k": "lab", "title": "Lab (fictional)"}],
+                                            "details": {}}, "upload")
+        for u, state, imp in ((queued, "queued", None), (review, "preview", None), (saved, "done", other)):
+            db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, importer, import_id, created) "
+                       "VALUES(?, ?, ?, ?, 'csv', ?, 0)", (pid, u, self.uid["edna"], state, imp))
+        r = self.c["edna"].post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE profile_id=?", (pid,)).fetchall())
+        self.assertEqual(state, {queued: "ready", review: "ready", saved: "ready", free: "discarded"})
+        for u in (queued, review, saved):
+            self.assertEqual(uploads.manifest(db, pid, u), ["portal/labs.csv"], "its files kept")
+        self.assertFalse(os.path.exists(uploads.folder(pid, free)))
+        (detail,) = [json.loads(crypto.dec(r_[0])) for r_ in db.execute("SELECT detail FROM activity WHERE action='undo' AND profile_id=?", (pid,))]
+        self.assertEqual(detail["uploads"], [free])
+
     def test_an_import_whose_upload_cant_be_kept(self):   # #1056
         """server.manage import with an upload this server can't keep: the records were replaced first, the error read
         as if nothing had changed, and linked_build was set back, so the next rebuild overwrote them. Now an upload
