@@ -42,7 +42,8 @@ The data it replaces is moved to DATA_DIR/before-restore-<time>/, and an older b
 date as it's restored. That folder
 may hold a profile deleted before the restore, or since, so it is deleted RESTORE_KEEP_DAYS (30) after the restore
 (#595): at start and hourly while the app runs (backup_jobs.sweep_replaced), or by an admin's Delete now on Admin ->
-Backups (replaced(), delete_replaced()). No backup takes it: a backup holds only the database, profiles/, build/, languages/ and the server's own files.
+Backups (replaced(), delete_replaced()). Until then a profile's cycle records in it go as its live ones do, when
+its tracking is turned off or its data deleted (cycle_tracking._drop_aside, #1591). No backup takes it: a backup holds only the database, profiles/, build/, languages/ and the server's own files.
 The setup build's files are put back with the times they had (the manifest's "times", #1104): a build's version is
 its files' times (profiles.build_version), so a restored profile's saved version still matches it, and the build isn't
 loaded again at the first start, which would give every record a new id.

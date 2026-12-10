@@ -441,24 +441,12 @@ def rewrite(db, pid, upload_id, rel, target, *args):
     file. The new copy takes the old one's name (os.replace: a reader already reading it reads it as it was), and the
     manifest its size. Returns fn's count; fn's ValueError, or the child refused (sandbox.Refused), leaves it as it
     was; a file the child couldn't read or write the copy of (no room) is RewriteFailed, an OSError, left as it was."""
-    from . import sandbox
     with _rewrite_lock(pid):
         r, entries = _entries(db, pid, upload_id)
         e = next((x for x in entries if x["p"] == rel), None) if r["state"] == "ready" else None
         if e is None:
             return 0
-        path = os.path.join(folder(pid, upload_id), e["f"])
-        new = path + ".rewrite.tmp"   # (".tmp": the at-rest walk and backups leave it out)
-        try:
-            n, size = sandbox.run("server.uploads:rewritten", crypto.keyring.path, path, new, target, args)
-            if n is None:   # the file couldn't be read or its copy written (no room): said, not passed over (#1205)
-                raise RewriteFailed(size)
-            if n:
-                os.replace(new, path)
-        finally:
-            for p in (new, new + ".tmp"):   # what a child stopped part-way left
-                with contextlib.suppress(FileNotFoundError):
-                    os.remove(p)
+        n, size = rewrite_file(os.path.join(folder(pid, upload_id), e["f"]), target, *args)
         if not n:
             return 0
         with dbm.transaction(db):
@@ -471,6 +459,25 @@ def rewrite(db, pid, upload_id, rel, target, *args):
                 db.execute("UPDATE uploads SET manifest=?, bytes=? WHERE id=?",
                            (crypto.enc(json.dumps(now, separators=(",", ":"))), sum(x["n"] for x in now), upload_id))
         return n
+
+
+def rewrite_file(path, target, *args):
+    """(rewrite) A sealed file written again through target's fn in a child process, the new copy taking its name:
+    (fn's count, the new copy's size). Also a file a restore set aside (cycle_tracking._drop_aside, #1591), which no
+    upload row names; the caller holds _rewrite_lock."""
+    from . import sandbox
+    new = path + ".rewrite.tmp"   # (".tmp": the at-rest walk and backups leave it out)
+    try:
+        n, size = sandbox.run("server.uploads:rewritten", crypto.keyring.path, path, new, target, args)
+        if n is None:   # the file couldn't be read or its copy written (no room): said, not passed over (#1205)
+            raise RewriteFailed(size)
+        if n:
+            os.replace(new, path)
+    finally:
+        for p in (new, new + ".tmp"):   # what a child stopped part-way left
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(p)
+    return n, size
 
 
 class RewriteFailed(OSError):
