@@ -2139,6 +2139,54 @@ class Receiver(unittest.TestCase):
             self.assertFalse(re.search(r"\d|first profile", line), f"no slot, no count: {line}")
         self.assertIn("check", said[0], "the first-time check is said as a check")
 
+    def _said(self):
+        said = []
+        real, rx.log = rx.log, lambda *a: said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+        return said
+
+    def test_a_deletion_that_rewrites_no_upload_says_nothing(self):   # #1543
+        """Records in the database, every archived upload already without them: the deletion asked for rewrites none,
+        so it says nothing."""
+        said = self._said()
+        sealed_keys({"profiles": [], "cycle": ["5"]})
+        store = rx.Store("5")
+        b = json.dumps(ldc()).encode()
+        store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())   # folded in, never archived with them
+        rx.archive(cycle.keep(b, False), "5")
+        self.assertGreater(store.db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0)
+        sealed_keys({"profiles": [], "cycle": [], "cycle_purge": {"5": "token-5"}})
+        rx.cycle_sweep({"5": store})
+        self.assertEqual(store.db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0, "done")
+        self.assertEqual(store.meta("cycle_purged"), "token-5")
+        self.assertEqual(said, [])
+
+    def test_a_sweeps_skips_and_failures_name_no_profile(self):   # #1543
+        """An archived upload it can't read, and a sweep that fails, are said without the slot or the upload's path
+        (which holds the slot): the sweep runs for a deletion asked for."""
+        said = self._said()
+        slot = "98765"
+        sealed_keys({"profiles": [], "cycle": [slot]})
+        store = rx.Store(slot)
+        b = json.dumps(ldc()).encode()
+        rx.archive(b, slot)
+        store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        junk = os.path.join(rx.slot_dir(slot), "raw", "2026", "03", "21", "120000000000-000000000000.json.gz")
+        os.makedirs(os.path.dirname(junk), exist_ok=True)
+        with open(junk, "wb") as f:
+            f.write(b"not an upload")
+
+        def fails():
+            raise OSError(f"fictional failure writing {rx.slot_dir(slot)}")
+        store.write_summary = fails
+        sealed_keys({"profiles": [], "cycle": [], "cycle_purge": {slot: "token-x"}})
+        rx.cycle_sweep({slot: store})
+        self.assertTrue(any(line.startswith("skip") for line in said), said)
+        self.assertTrue(any(line.startswith("FAILED") for line in said), said)
+        for line in said:
+            self.assertNotIn(slot, line)
+            self.assertNotIn("first profile", line)
+
     def test_reprocess_remembers_deletions_done(self):
         sealed_keys({"profiles": [], "cycle": [""], "cycle_purge": {"": "token-a"}})
         store = rx.Store("")
