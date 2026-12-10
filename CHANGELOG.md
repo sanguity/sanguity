@@ -27,6 +27,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Cycle tracking: turning it on or off and deleting its records are logged in the profile's activity as a setting
   changed, which kind sealed, and the entries an older version logged as "cycle" are re-labelled so, leaving nothing in
   the database or its backups that says a profile tracked its cycle once its deletion is done (#1546).
+- Watch receiver: its log line for a cycle records' deletion no longer names the profile or how many archived uploads
+  were rewritten, says nothing when nothing was, and words the first check of a profile's archive as a check (#1543).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).

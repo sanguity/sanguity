@@ -1024,7 +1024,9 @@ class Store:
         self.save()
         self._cycle_write()   # said done at once: a summary that fails below doesn't leave cycle.json showing them
         self.write_summary()
-        log(f"deleted the cycle records of {self.slot or 'the first profile'} ({n} archived uploads rewritten)")
+        if n:   # (#1543) never which profile nor how many: the log is plain, and that would say it tracked its cycle
+            log("deleted the cycle records asked for, rewriting the archived uploads that held them" if token else
+                "checked the archived uploads for cycle records, rewriting those that held them")
         return n
 
     def _cycle_write(self):
