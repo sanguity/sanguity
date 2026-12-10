@@ -160,7 +160,8 @@ const SH_DRAW = {
 const shFlag = f => f ? el("span", {class: "share-flag", text: flagWord(f)}) : "";   // (ranges.js, #845)
 /* a test's results, newest first as the server sends them, as the kit's points, oldest first, each with its value as
    its report gives it ("<5" too) where a lab's point keeps it (p[5], lab-ledger.js) */
-const shPts = pts => pts.map(p => Object.assign(ckPt(zParse(String(p.t).slice(0, 19)), p.v, p.lo, p.hi, p.flag, p.edge), {p, 5: p.value || String(p.v ?? "")})).reverse();
+const shPts = pts => pts.map(p => Object.assign(ckPt(zParse(String(p.t).slice(0, 19)), p.v, p.lo, p.hi, p.flag, p.edge), {p, 5: p.value || String(p.v ?? "")},
+  p.reported ? {orig: {v: p.reported, own: true}} : {})).reverse();   // (#1540: what was reported, which units.js ucOrig says)
 /* its chart above its history's table (chartkit.js ckSolo, #302), of two numbers or more: from what the link sends
    (each result's value, range and flag; nothing more is asked for), drawn as the history's opened. Printed, it's
    beside its table's first rows, drawn 320 wide (app.css): over them, the history's start was too tall to break, and
@@ -200,7 +201,8 @@ function shLatest(list) {
       // a result's flag beside its value, under it where there's no room (#523: at 320 px "◆ Abnormal" in a column of
       // its own put the history 23 px past its box)
       shTable(["Date", "Result", "Reference range"], s.results.map(p => [days.size < s.results.length ? shWhen(p.t) : shDay(p.t),
-        p.flag ? el("span", {}, p.value + " ", shFlag(p.flag)) : p.value, p.range]), "", "measures", `${s.label}: every result`,
+        el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag)] : [p.value]),   // (#1540: what was reported, beside it)
+          p.reported ? el("small", {class: "muted", text: ` (reported ${p.reported})`}) : null), p.range]), "", "measures", `${s.label}: every result`,
         `${s.label}${s.unit ? ` (${s.unit})` : ""}: every result`)));
     hists.push([open, hist]);
     // its ledger row's cells (lab-ledger.js, #1314): no change worked out (a clinician reads the history), the
