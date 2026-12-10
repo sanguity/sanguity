@@ -5,6 +5,7 @@ port clients reach directly.
                    send any: the peer is the address, and the scheme is the listener's own https), each request's peer
                    kept (server_settings.PeerKept), Limits, and ToBase
   Hsts             (#1177) Strict-Transport-Security on each answer, when HTTPS_HSTS is on (off by default)
+  NginxHeaders     (#1587) nginx.conf's security headers on each answer, refusals too, where it sets none of its own
   Limits           nginx.conf's caps per location: the methods a location takes (405) and the most a request may send
                    (413: said by its Content-Length before anything is read, else as the body arrives). Under the URL
                    base as without it. The pages and their files take GET and HEAD only, nothing sent.
@@ -113,6 +114,26 @@ class ToBase:
         await self.app(scope, receive, send)
 
 
+class NginxHeaders:
+    """(#1587) nginx.conf's headers for the whole server (main.PAGE_HEADERS: no-store, nosniff, framing, the CSP, the
+    referrer and robots rules) on every answer of this listener: the pages', an address with nothing there, the host
+    guard's and the cross-site check's refusals and this listener's own. One an answer sets itself is kept (a font's
+    year in the cache, a document's framing by the app, the API's own set)."""
+    def __init__(self, app, headers):
+        self.app, self.headers = app, [(k.lower().encode(), v.encode()) for k, v in headers.items()]
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def sent(msg):
+            if msg["type"] == "http.response.start":
+                have = {k.lower() for k, _ in msg.get("headers", ())}
+                msg = {**msg, "headers": [*msg.get("headers", ()), *((k, v) for k, v in self.headers if k not in have)]}
+            await send(msg)
+        await self.app(scope, receive, sent)
+
+
 class Hsts:
     """(#1177) HTTPS_HSTS on: Strict-Transport-Security on every answer of this listener, its own refusals too. Only
     here: the plain-http port never sends it (a browser ignores it there), and nginx doesn't either (a reverse proxy in
@@ -133,6 +154,7 @@ class Hsts:
 
 def https_app(app):
     """The app as the HTTPS listener serves it; HTTPS_HSTS read once, as the server starts (a restart setting).
-    Hsts outside ToBase and Limits, so their redirects and refusals carry it too."""
-    app = Limits(ToBase(app))
+    Hsts and NginxHeaders outside ToBase and Limits, so their redirects and refusals carry them too."""
+    from .main import PAGE_HEADERS
+    app = NginxHeaders(Limits(ToBase(app)), PAGE_HEADERS)
     return server_settings.PeerKept(Hsts(app) if server_settings.value("HTTPS_HSTS") == "on" else app)
