@@ -614,6 +614,35 @@ class OIDC(unittest.TestCase):
                          ["kim-subject-1"])
         db.close()
 
+    def test_one_sees_and_unlinks_ones_own_identity_linked_at_an_earlier_provider(self):   # #1642
+        """Settings → You lists every identity of one's own, an earlier issuer's marked not current, and unlinks it by
+        the same route, with a provider set up now (OIDC only on, the current one left: not the last way in) or none."""
+        ada = self.set_up()
+        db = dbm.connect()
+        old = oidc.link(db, self.uid["ada"], "https://old-idp.example/realms/home", "ada-old-subject")
+        oidc.link(db, self.uid["ada"], self.idp.issuer, "ada-subject-1")
+        oidc.used(db, self.idp.issuer, "ada-subject-1")
+        oidc.save(db, {**oidc.load(db), "only": True})
+        db.close()
+        mine = ada.get("/api/me/oidc").json()
+        self.assertEqual([(i["subject"], i["current"]) for i in mine["identities"]],
+                         [("ada-old-subject", False), ("ada-subject-1", True)])
+        r = ada.request("DELETE", f"/api/me/oidc/{old}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([i["subject"] for i in ada.get("/api/me/oidc").json()["identities"]], ["ada-subject-1"])
+        db = dbm.connect()
+        again = oidc.link(db, self.uid["ada"], "https://old-idp.example/realms/home", "ada-old-subject")
+        oidc.save(db, {**oidc.load(db), "issuer": "", "only": False})   # no provider now
+        db.close()
+        mine = ada.get("/api/me/oidc")
+        self.assertEqual(mine.status_code, 200, mine.text)
+        self.assertIsNone(mine.json()["provider"])
+        self.assertEqual({(i["subject"], i["current"]) for i in mine.json()["identities"]},
+                         {("ada-old-subject", False), ("ada-subject-1", False)})
+        r = ada.request("DELETE", f"/api/me/oidc/{again}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([i["subject"] for i in ada.get("/api/me/oidc").json()["identities"]], ["ada-subject-1"])
+
     def test_a_sign_in_is_fresh_only_when_the_provider_signed_its_person_in_just_now(self):   # #1187
         """The session a provider's sign-in starts passes the fresh check only as long as its ID token's auth_time says
         (the person signed in at the provider within REAUTH_MINUTES): a provider that sent the browser straight back

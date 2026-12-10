@@ -4888,6 +4888,26 @@ def oidc_check(check, browser, base, cookies):
         check("…and lists an identity linked at an earlier provider, marked, with Unlink (#1588)",
               asked[0] == "Unlink “oidc1109-old-subject” from oidc1109?" and "earlier sign-in provider" in asked[1] and left == 0,
               [asked, left])
+        # ---- #1642: You → Sign-in and security lists every identity of one's own, an earlier provider's marked (it would
+        # sign in again were that one set back), each with Unlink
+        db = dbm1109.connect()
+        me1642 = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        oidc1109.link(db, me1642, "https://old-idp.example/realms/home", "you-old-subject-1642")
+        db.close()
+        page.goto(base + "/settings.html?profile=1#oidc")
+        page.reload()   # (from #users, the same page: drawn again for the identity linked above)
+        page.wait_for_selector("#oidcList tbody tr + tr", timeout=20000)
+        rows = js("[...document.querySelectorAll('#oidcList tbody tr')].map(r => [r.querySelector('td').textContent, r.querySelectorAll('button').length])")
+        check("You → Sign-in and security lists every linked sign-in, an earlier provider's marked, each with Unlink (#1642)",
+              len(rows) == 2 and "earlier provider" not in rows[0][0] and rows[1][0].startswith("you-old-subject-1642 (earlier provider)")
+              and "would sign in again were that provider set back" in rows[1][0] and [r[1] for r in rows] == [1, 1], rows)
+        fits += looks("Sign-in and security's Sign-in provider, an earlier provider's identity", "#oidc")
+        page.click("#oidcList tbody tr:nth-child(2) button")
+        asked = answer_ask(page)
+        page.wait_for_function("document.getElementById('oidcMsg')?.textContent.startsWith('Unlinked')", timeout=15000)
+        rows = js("document.querySelectorAll('#oidcList tbody tr').length")
+        check("…and unlinks the earlier one, its dialog saying where it was linked (#1642)",
+              asked[0] == "Unlink “you-old-subject-1642”?" and "earlier sign-in provider" in asked[1] and rows == 1, [asked, rows])
         # ---- You: unlink
         page.goto(base + "/settings.html?profile=1#oidc")
         page.wait_for_selector("#oidcList tbody button", timeout=20000)
@@ -4896,6 +4916,22 @@ def oidc_check(check, browser, base, cookies):
         page.wait_for_function("document.getElementById('oidcMsg')?.textContent.startsWith('Unlinked')", timeout=15000)
         check("…and You → Sign-in and security unlinks it, Link offered again with focus", js("document.activeElement.id") == "oidcLinkBtn",
               js("document.activeElement.id"))
+        # ---- #1642: with no provider set up, an identity left still shows, with Unlink only
+        db = dbm1109.connect()
+        oidc1109.link(db, me1642, "https://old-idp.example/realms/home", "you-old-subject-1642")
+        oidc1109.save(db, {**oidc1109.load(db), "issuer": "", "only": False})
+        db.close()
+        page.reload()
+        page.wait_for_selector("#oidcList tbody button", timeout=20000)
+        got = js("""[document.getElementById('oidc').hidden, document.querySelectorAll('#oidcList tbody tr').length, !!document.getElementById('oidcLinkBtn'),
+          document.querySelector('#oidcList tbody td').textContent.includes('(earlier provider)'), document.getElementById('oidcHint').textContent]""")
+        check("…with no provider set up, You → Sign-in and security still lists an identity left, marked, with Unlink only (#1642)",
+              got[:4] == [False, 1, False, True] and got[4].startswith("No sign-in provider is set up"), got)
+        page.click("#oidcList tbody button")
+        answer_ask(page)
+        page.wait_for_function("document.getElementById('oidcMsg')?.textContent.startsWith('Unlinked')", timeout=15000)
+        got = js("[document.getElementById('oidc').hidden, document.querySelectorAll('#oidcList tbody tr').length, document.activeElement.id]")
+        check("…and unlinks it there, the card kept to say so, focus on its heading (#1642)", got == [False, 0, "oidcHd"], got)
         check("…each part fits 320–1400 px and 200% text, and draws in forced colours", not fits, fits)
         check("…no serious axe finding there, light or dark", not serious, serious)
     except Exception as e:
