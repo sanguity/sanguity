@@ -1,8 +1,10 @@
 /* Sanguity · a share link's page (#47): the part of a profile its owner chose to show, read-only, for someone
    without an account (server/share_links.py).
 
-   The token is in this page's address after the #, which the browser never sends to any server: it's posted to
-   api/share/view in the request body. The answer holds only what the link shows; nothing here can change anything,
+   The token is in the link's address after the #, which the browser never sends to any server: it's posted to
+   api/share/view in the request body. Once read it goes from the address (#1555: a printed page's header or footer
+   has the address, so each sheet carried a working link), kept for the page's own requests and, for a reload, in its
+   history entry (history.state). The answer holds only what the link shows; nothing here can change anything,
    sign anyone in or reach any other page's data. No cookie is used or set, and nothing is kept in this browser.
    Dates are shown in this browser's own zone and format (dates.js, without anyone's settings).
    For a clinician (#289): a bar of the sections that stays in view, lab results as one table of the latest ones that
@@ -262,7 +264,7 @@ addEventListener("afterprint", () => {
 });
 
 /* the sections' bar (#289): a chip per section, sticky under the page's header, that scrolls to it and gives its heading
-   focus; the one in view is marked. Buttons, not #links: this page's address after the # is the link's token. On a
+   focus; the one in view is marked. Buttons, not #links: a # in this page's address is read as a link's token. On a
    narrow screen its chips scroll sideways (#491); on a wider one they wrap to two rows at most, scrolling sideways
    beyond them (#498: three or four rows were a third of a laptop's window), and under 700 px tall isn't sticky (app.css;
    #501: a phone's one row is). A chip given focus scrolls wholly into the bar's view (#501). */
@@ -384,7 +386,8 @@ function shFind(d) {
 }
 
 async function shLoad() {
-  const token = location.hash.slice(1);
+  const token = location.hash.slice(1) || history.state?.shareToken || "";
+  if (location.hash) try { history.replaceState({shareToken: token}, "", location.pathname + location.search); } catch (e) {}   // (#1555)
   // what went wrong, in the header, the records of a link shown before gone (#523: its title; #527: a # changed to a
   // link that couldn't be reached threw, as the first load's #shareStatus was gone, and left them)
   const failed = (h, why) => {
@@ -395,6 +398,8 @@ async function shLoad() {
     announce(why);   // (util.js: the page's live line)
   };
   const broken = () => failed("This link doesn't work", "It may have expired or been revoked, or the address may be incomplete. Ask the person who sent it for a new link.");
+  // (#1555) the page's address alone: copied or bookmarked once the token had gone from it
+  if (!token) { failed("Open the link again", "This page's address doesn't hold the link itself, which is taken out of it once read. Open the link you were sent again."); return; }
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) { broken(); return; }
   SH_TOKEN = token;
   SH_CUT = {};
