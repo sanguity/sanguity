@@ -62,8 +62,8 @@ const WHAT = {
     "photo.delete": `took off the photo of an insurance card's ${d.side === "back" ? "back" : "front"}`,
     read: "read an insurance card's photo by text recognition"}[d.change] || "changed an insurance plan"),
   source: d => d.named ? `renamed the import “${d.label}”` : `went back to calling an import “${d.label}”`,   // #38
-  settings: d => d.kind === "cycle" || d.change ? ({on: "turned cycle tracking on", off: "turned cycle tracking off, deleting what was kept",   // #183; a setting (#1546),
-      delete: "deleted the cycle records kept"}[d.change] || "changed cycle tracking")   // an older version's {"change"} alone (schema 62)
+  settings: d => d.kind === "cycle" || (d.change && !d.setting && !d.section) ? ({on: "turned cycle tracking on", off: "turned cycle tracking off, deleting what was kept",   // #183; a setting (#1546),
+      delete: "deleted the cycle records kept"}[d.change] || "changed cycle tracking")   // or an older version's {"change"} alone (schema 62): a setting's own has "setting"
     : d.section ? `reset the ${d.label || d.section} settings to their defaults`
     : d.reset ? `reset “${d.label || d.setting}” to its default` : `changed the setting “${d.label || d.setting}”`,
   "watch.secret": d => d.ended ? `took away the watch receiver secret ${d.maker || "someone"} made, as they can no longer change this profile (their phone can't upload)`   // (#929)

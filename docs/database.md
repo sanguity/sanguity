@@ -1004,7 +1004,8 @@ receiver (a new `"cycle_purge"` token) to empty the table, vacuum the database a
 without them; `cycle.json` says which deletion was done. Turned off, the `_cycle` row goes once the receiver has
 done that deletion (#935), so nothing in `sanguity.db` outside sealed fields says tracking was ever on: turning it on
 or off and deleting are logged in the profile's activity as a setting changed (`settings`), the kind sealed in the
-detail (#1546; schema version 62 re-labelled the `cycle` entries an older version logged); the receiver then removes
+detail (#1546; schema version 62 re-labelled the `cycle` entries an older version logged), and the app's connections
+zero the space a deleted or changed row frees (`PRAGMA secure_delete`); the receiver then removes
 `cycle.json` and its own note of the deletion, as the app no longer asks for it (#946). [`server/cycle.py`](../server/cycle.py) has the record types
 and the rules.
 **ECGs and irregular rhythm notifications (#182)** are `ecg(key, start, meta, wave)`: one row each, from Health Auto
