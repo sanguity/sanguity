@@ -318,6 +318,14 @@ async def too_large(request: Request, exc: OverflowError):
     return JSONResponse({"detail": "Not found."}, status_code=404)
 
 
+@app.exception_handler(UnicodeEncodeError)
+async def unsavable_text(request: Request, exc: UnicodeEncodeError):
+    """(#1561) Text with a lone surrogate (from JSON "\\ud800") can't be stored as UTF-8: 400, not 500."""
+    if "surrogates not allowed" not in str(exc):
+        raise exc
+    return JSONResponse({"detail": "The text has a character that can't be saved."}, status_code=400)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
