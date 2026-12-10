@@ -40,6 +40,21 @@ def client():
     return TestClient(main.app, base_url="http://testserver")
 
 
+def page_js(expr, files):
+    """expr evaluated in node with www/js's files loaded as the page loads them (one scope), the page's other globals
+    they need at load stubbed, as JSON."""
+    import subprocess
+    js = ("const vm = require('vm'), fs = require('fs');"
+          "const ctx = vm.createContext({setInterval: () => 0, document: {addEventListener() {}}, CHART_LAYERS: [], TL_LANES: {},"
+          " $: () => null, storeOn: () => {}, DATA: {}});"
+          "for (const f of process.argv.slice(1, -1)) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: f});"
+          "console.log(JSON.stringify(vm.runInContext(process.argv.at(-1), ctx)));")
+    r = subprocess.run(["node", "-e", js, *(os.path.join(ROOT, "www", "js", f) for f in files), expr], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
 class Log(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -418,6 +433,50 @@ class Log(unittest.TestCase):
         self.assertNotIn("scheduled", b["lead"][0])
         for word in ("due", "should", "missed", "adherence"):
             self.assertNotIn(word, json.dumps(b).lower())
+
+    def test_a_dose_matches_across_midnight(self):   # #1581
+        """A 23:30 dose taken at 00:10 the next day, and a 00:30 dose taken at 23:50 the evening before: each the
+        dose it's nearest, within two hours, either side of midnight, so taken and not "other", in the week's counts
+        and the visit summary's"""
+        from server import med_reminders as mr
+        mo = date(2026, 11, 2)   # a Monday
+        week = [mo + timedelta(days=i) for i in range(7)]
+        line = lambda at, a: {"times": [at], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(mr.DAYS), "from": a, "until": None, "asneeded": False}
+        late, early = line("23:30", mo.isoformat()), line("00:30", mo.isoformat())
+        n = med_log.schedule_counts([late], [{"t": "2026-11-04T00:10", "status": "taken"}], week, datetime(2026, 11, 20))
+        self.assertEqual(n, {"scheduled": 7, "taken": 1, "late": 0, "skipped": 0, "other": 0}, "Tuesday's 23:30, taken at 00:10 on Wednesday")
+        n = med_log.schedule_counts([early], [{"t": "2026-11-03T23:50", "status": "taken"}], week, datetime(2026, 11, 20))
+        self.assertEqual(n, {"scheduled": 7, "taken": 1, "late": 0, "skipped": 0, "other": 0}, "Wednesday's 00:30, taken at 23:50 on Tuesday")
+        n = med_log.schedule_counts([early], [{"t": "2026-11-08T23:50", "status": "taken"}], week, datetime(2026, 11, 20))
+        self.assertEqual((n["taken"], n["other"]), (0, 0), "Sunday night's: next week's Monday 00:30, neither this week's nor another")
+        n = med_log.schedule_counts([line("08:00", "0001-01-01")], [], [date(1, 1, 1), date(1, 1, 2)], datetime(2026, 11, 20))
+        self.assertEqual(n["scheduled"], 2, "a line kept from the year 1 (#1217): no day before its first to look at")
+        # the visit summary's counts
+        keep = lambda d: D(-5) <= d <= D(-1)
+        for at, t in (("23:30", D(-3) + "T00:10"), ("00:30", D(-3) + "T23:50")):
+            data = {"medications": [{"key": "fictionamide", "name": "Fictionamide 10 mg tablet"}],
+                    "reminders": [{"med": "fictionamide", **line(at, D(-5))}],
+                    "doses": [{"med": "fictionamide", "name": "Fictionamide 10 mg tablet", "t": t, "status": "taken"}]}
+            b = measures.blocks(measures.Ctx({"tz": "UTC"}, data, {"dates": {"timeZone": "UTC"}}), ["medlog"], keep)["medlog"]
+            self.assertEqual(b["lead"], ["Fictionamide 10 mg tablet: 1 of 5 scheduled doses taken"], f"{at}, taken at {t[11:]}")
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_matches_a_dose_across_midnight(self):   # #1581, www/js/medlog.js doseMatch and doseSched
+        """The week's counts on the page: the same two doses, in New York's time, each taken, none another dose"""
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          const m = {key: "x", name: "X", spans: [{from: "2026-10-01", open: true}], fills: [], stop: null, start: "2026-10-01"};
+          const week = [2, 3, 4, 5, 6, 7, 8].map(n => `2026-11-0${n}`);
+          const run = (at, t) => {
+            DATA = {reminders: [{id: 1, med: "x", times: [at], amounts: [{amount: 1, unit: "tablet"}], days: ["mo", "tu", "we", "th", "fr", "sa", "su"],
+              from: "2026-11-01", until: null, asneeded: false, on: true, paused: false}]};
+            DOSES = [{id: 1, key: "x", t, ts: zParse(t), status: "taken", slot: null, phone: false}];
+            return doseSched(m, week);
+          };
+          return [run("23:30", "2026-11-04T00:10"), run("00:30", "2026-11-03T23:50")];
+        })()"""
+        got = page_js(expr, ("dates.js", "meds.js", "medlog.js"))
+        self.assertEqual(got, [{"scheduled": 7, "taken": 1, "late": 0, "skipped": 0, "other": 0}] * 2)
 
     def test_summary_groups_by_the_doses_medication(self):
         """#1200: the summary grouped doses by the grouping key of the name each was logged under, so your own
