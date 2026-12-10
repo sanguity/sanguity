@@ -119,13 +119,14 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
                             f"Your {label} identity isn't linked to an account here. Sign in another way and link it under "
                             "Settings, Sign-in and security, or ask an admin to link it to your account.")
     oidc.used(db, issuer, sub, oidc.shown_name(claims))
-    if not mfa and (step := second_step(db, u, "oidc", oidc.signed_in_at(claims))):   # the provider didn't say two factors: the account's own, now
-        return {**step, "username": u["username"]}
-    device = _remember_device(request, response, db, u["id"])
-    # (#1187) fresh only as long as the provider says it signed its person in: a browser it sent straight back on an
-    # old session there (Log out, then Sign in with…) passes no fresh check with nothing typed
-    _start_session(request, response, db, u["id"], "oidc" + (" (the provider's two factors)" if mfa else ""), idp_mfa=mfa,
-                   checked_at=oidc.signed_in_at(claims), device_hash=device)
+    with dbm.transaction(db):   # (#1568's review) asked and started at once, as a password sign-in (main.login)
+        if not mfa and (step := second_step(db, u, "oidc", oidc.signed_in_at(claims))):   # the provider didn't say two factors: the account's own, now
+            return {**step, "username": u["username"]}
+        device = _remember_device(request, response, db, u["id"])
+        # (#1187) fresh only as long as the provider says it signed its person in: a browser it sent straight back on an
+        # old session there (Log out, then Sign in with…) passes no fresh check with nothing typed
+        _start_session(request, response, db, u["id"], "oidc" + (" (the provider's two factors)" if mfa else ""), idp_mfa=mfa,
+                       checked_at=oidc.signed_in_at(claims), device_hash=device)
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 

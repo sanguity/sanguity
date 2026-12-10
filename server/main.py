@@ -685,10 +685,13 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     if sec.needs_rehash(u["pw_hash"]):
         db.execute("UPDATE users SET pw_hash=? WHERE id=?", (sec.hash_password(pw), u["id"]))
     once = _one_time_typed.digest(db, u["id"]) if u["temp_pw_expires"] else None   # (its one-time password typed)
-    if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
-        return step
-    device = _remember_device(request, response, db, u["id"])
-    _start_session(request, response, db, u["id"], "password", once=once, device_hash=device)
+    # (#1568's review) asked and started in one transaction with what second_step reads afresh: a second factor turned
+    # on while the password was checked comes before it (a second step) or after it (its sign-out ends this session)
+    with dbm.transaction(db):
+        if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
+            return step
+        device = _remember_device(request, response, db, u["id"])
+        _start_session(request, response, db, u["id"], "password", once=once, device_hash=device)
     return {"must_change_pw": bool(u["must_change_pw"])}
 
 
@@ -696,7 +699,10 @@ def second_step(db, u, first, checked_at=True, once=None):
     """The second step's answer after a right first one (first: "password", or "oidc" for a sign-in provider's that
     didn't say it used more than one factor, #1109), where account u has a code or a passkey; else None. checked_at:
     when the first step last checked its person, as _start_session takes it (the provider's auth_time, #1187). once:
-    the password typed was the account's one-time password (_OneTimeTyped.digest), for the session the ticket starts."""
+    the password typed was the account's one-time password (_OneTimeTyped.digest), for the session the ticket starts.
+    The account is read again here (#1568's review): u was read before the slow password or provider check, and a
+    second factor turned on meanwhile must be asked for."""
+    u = db.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
     keys_n = passkeys.count(db, u["id"])
     if not (u["totp_secret"] or keys_n):
         return None
