@@ -89,6 +89,22 @@ def make_key_file(path):
     return True
 
 
+def replace_synced(f, tmp, path):
+    """Rename tmp, written through the open file f, over path once its bytes are on disk (f is closed first), then the
+    folder's record of the rename too, as server_settings._write does: a power cut seconds later leaves the old file or
+    the new one whole, never an empty one that a database row or the key file's name points to (#1523)."""
+    f.flush()
+    os.fsync(f.fileno())
+    f.close()
+    os.replace(tmp, path)
+    with contextlib.suppress(OSError):   # (a folder can't be opened to sync everywhere, Windows among them)
+        d = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
+        try:
+            os.fsync(d)
+        finally:
+            os.close(d)
+
+
 def add_key(path):
     """Put a new key first in the key file (rotation); older keys stay for reading until re-encrypted."""
     with open(path, encoding="ascii") as f:
@@ -99,7 +115,7 @@ def add_key(path):
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as f:
         f.write("\n".join(comments + [base64.b64encode(secrets.token_bytes(32)).decode()] + keys) + "\n")
-    os.replace(tmp, path)
+        replace_synced(f, tmp, path)
 
 
 # ---------------------------------------------------------------- bytes and fields
@@ -199,7 +215,7 @@ def write_file(path, data):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(seal(data))
-        os.replace(tmp, path)
+            replace_synced(f, tmp, path)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.remove(tmp)
@@ -253,8 +269,7 @@ class StreamWriter:
     def close(self):
         self._emit(self._buf, True)
         self._buf.clear()
-        self._f.close()
-        os.replace(self.path + ".tmp", self.path)
+        replace_synced(self._f, self.path + ".tmp", self.path)
 
     def abort(self):
         self._f.close()

@@ -600,7 +600,8 @@ def create(dest=None, keep=None, name=None, progress=None):
                                              "schema": schema, "files": hashes, "counts": _seal_counts(counts),
                                              **({"watch": slots} if slots else {}),
                                              **({"times": times} if times else {})}, indent=1).encode())
-        os.replace(part, final)
+            tar.close()   # (its end written first, so all of it is on disk before it's named a backup, #1523)
+            crypto.replace_synced(raw, part, final)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.remove(part)
