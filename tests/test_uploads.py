@@ -426,6 +426,40 @@ class Uploads(unittest.TestCase):
             sync._whole({"fhir_base": "https://fhir.example.test/r4"}, {"resources": {}})
         self.assertEqual(seen[-1], ("sanguity-sync-", True), "a connection's records as the importer reads them")
 
+    def test_apple_health_copies_go_too_and_none_is_found_unheld(self):   # #1537
+        """server.manage import-apple-health's export.xml, unpacked in plain text, goes at the next start too, and its
+        folder is held while it's read. And a plain folder takes a name start-up's tidying looks for only once it's
+        held: never one another process's start finds between being made and being held."""
+        from server import manage
+        from server.importers import apple_health
+        tmpdir = os.path.join(TMP, "tmp-apple-health")
+        os.makedirs(tmpdir)
+        left = tempfile.mkdtemp(prefix="sanguity-apple-health-", dir=tmpdir)
+        open(os.path.join(left, "export.xml"), "wb").write(b"<HealthData/>")
+        with mock.patch.object(tempfile, "tempdir", tmpdir):
+            self.assertEqual(uploads.sweep_plain(), 1)
+        self.assertFalse(os.path.lexists(left))
+        src = os.path.join(TMP, "apple-health-1537.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("apple_health_export/export.xml", b"<HealthData/>")
+        seen = []
+
+        def parse(files):
+            folder = os.path.dirname(files["apple_health_export/export.xml"])
+            seen.append((os.path.basename(folder).startswith("sanguity-apple-health-"), in_use(folder)))
+            return {"data": {"watch": {}}, "warnings": []}
+        with mock.patch.object(apple_health, "parse", parse), mock.patch.object(manage.watch_store, "save_import", lambda *a: 0):
+            manage.import_apple_health(self.db, self.pid, src)
+        self.assertEqual(seen, [(True, True)])
+        named, real = [], os.rename
+
+        def rename(a, b, *args, **kw):
+            named.append((os.path.basename(a).startswith(uploads.PLAIN), in_use(a), os.path.basename(b).startswith(uploads.PLAIN)))
+            return real(a, b, *args, **kw)
+        with mock.patch.object(os, "rename", rename), uploads.plain_folder("sanguity-upload-") as tmp:
+            self.assertTrue(os.path.basename(tmp).startswith("sanguity-upload-") and in_use(tmp))
+        self.assertEqual(named, [(False, True, True)], "made under another name, held, then named")
+
     def test_interface_for_imports(self):   # what #20 calls, without the API
         u = uploads.create(self.db, self.pid, self.uid["edna"])
         self.assertEqual(uploads.add_file(self.db, self.pid, u, "fhir/Patient.json", io.BytesIO(b'{"resourceType":"Patient"}')),
