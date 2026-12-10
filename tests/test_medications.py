@@ -1004,6 +1004,69 @@ class InTheRecords(unittest.TestCase):
         finally:
             db.close()
 
+    def test_a_schedule_runs_from_its_medications_start(self):   # #1412
+        """A medication added with a start after today (2031), given a schedule from before it (Add a schedule's From
+        was today): the calendar feed's event starts on the medication's start, and the visit summary counts none of
+        its doses before it as missed (one logged then is another dose, not one of the schedule's)."""
+        from datetime import date, timedelta
+        from server import measures, med_log, med_reminders, profiles
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Starts later (fictional)", owner_id=uid)
+        db.close()
+        p, day = f"/api/profiles/{pid}", (date.today() - timedelta(days=1)).isoformat()
+        r = self.c.post(p + "/medications/own", headers=H, json={"name": "Calmora", "dose": "1 tablet", "start": "2031-01-01", "status": "Active"})
+        self.assertEqual(r.status_code, 201, r.text)
+        key = r.json()["key"]
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": key, "times": ["00:00"], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                                                                        "start": day, "tz": "UTC"})
+        self.assertEqual(r.status_code, 201, r.text)
+        r = self.c.post(p + "/medications/doses", headers=H, json={"med": key, "t": day + "T00:00", "status": "skipped", "slot": "00:00"})
+        self.assertEqual(r.status_code, 201, r.text)
+        db = dbm.connect()
+        try:
+            (e,) = med_reminders.feed_events(db, pid, False, date.today())[0]
+        finally:
+            db.close()
+        self.assertEqual([x for x in e["lines"] if x.startswith("DTSTART")], ["DTSTART;TZID=UTC:20310101T000000"],
+                         "the feed's event starts on the medication's start, not the schedule's From")
+        d = self.c.get(p + "/data").json()
+        b = measures.blocks(measures.Ctx({"tz": "UTC"}, d, {"dates": {"timeZone": "UTC"}}), ["medlog"], lambda x: True)["medlog"]
+        self.assertEqual(b["lead"], ["Calmora: No scheduled doses in this period; 1 other dose logged"], "no dose missed before 2031")
+        # an imported file's start that isn't a day (2031-02-30): read by its text, as the page reads it, nothing
+        # before it and a dose on 1 March, the server and the page alike; the feed starts on the next real day
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [{"id": 1, "t": "2031-02-30T08:00:00", "k": "med", "title": "Fictorin 5 mg tablet"}],
+                                        "details": {"1": {"type": "med", "status": "Active"}}}, "upload")
+        finally:
+            db.close()
+        m = next(m for m in self.c.get(p + "/data").json()["medications"] if m["name"].startswith("Fictorin"))
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": m["key"], "times": ["08:00"], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                                                                        "start": day, "tz": "UTC"})
+        self.assertEqual(r.status_code, 201, r.text)
+        d = self.c.get(p + "/data").json()
+        lines = [x for x in d["reminders"] if x["med"] == m["key"]]
+        self.assertEqual([len(med_log.scheduled(lines, x, m.get("stop"), (), m["start"])) for x in (date(2031, 2, 28), date(2031, 3, 1))],
+                         [0, 1], "the server's")
+        if shutil.which("node") or os.environ.get("CI"):   # the page's (meds.js mrDoses), the same
+            import subprocess
+            js = ("const vm = require('vm'), fs = require('fs'), [f, data, med] = process.argv.slice(1);"
+                  "const ctx = vm.createContext({CHART_LAYERS: [], TL_LANES: {}, $: () => null, storeOn: () => {}, DATA: JSON.parse(data)});"
+                  "vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: f});"
+                  "ctx.m = JSON.parse(med); console.log(JSON.stringify(vm.runInContext('[\"2031-02-28\", \"2031-03-01\"].map(x => mrDoses(m, x).length)', ctx)));")
+            out = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "meds.js"), json.dumps(d), json.dumps(m)],
+                                 capture_output=True, text=True, timeout=60)
+            self.assertEqual(json.loads(out.stdout or "null"), [0, 1], "the page's: " + out.stderr)
+        db = dbm.connect()
+        try:
+            starts = sorted(x for e in med_reminders.feed_events(db, pid, False, date.today())[0] for x in e["lines"] if x.startswith("DTSTART"))
+            self.assertEqual(starts, ["DTSTART;TZID=UTC:20310101T000000", "DTSTART;TZID=UTC:20310301T080000"])
+            profiles.delete_profile(db, pid)
+        finally:
+            db.close()
+
     def test_the_days_between_the_times_it_was_taken(self):   # #1161
         """Started again after it stopped: the days between give no dose. Its schedule's counts don't take them as
         missed, the doses a day gives are none on them, the calendar feed starts its event on the day it was started
