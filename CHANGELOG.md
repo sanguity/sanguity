@@ -28,8 +28,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   changed, with the kind sealed in the detail; entries an older version logged as "cycle" are re-labelled, so nothing in
   the database or its backups says a profile tracked its cycle once its deletion is done, and the database zeroes the
   space it frees (#1546).
-- Watch receiver: its log line for a cycle records' deletion no longer names the profile or how many archived uploads
-  were rewritten, says nothing when nothing was, and words the first check of a profile's archive as a check (#1543).
+- Watch receiver: its log lines for a cycle records' deletion, and for an upload it skipped or a failure there, no
+  longer name the profile or how many archived uploads were rewritten; it says nothing when nothing was, and words the
+  first check of a profile's archive as a check (#1543).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
