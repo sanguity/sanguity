@@ -667,6 +667,22 @@ class DateShift(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             f.write(text)
 
+    def test_a_short_letter_with_commas_in_a_txt_is_removed_not_read_as_a_table(self):   # #1528
+        letter = ("Dear Mr Pomfrey,\nYour glucose was low, so please call Dr. Wolstenholme\n"
+                  "and bring your medicines, as we said,\nOn Thursday, Nurse Rowan Ellis will ring,\n"
+                  "Kind regards, Ellis Rowan\n")
+        self.write("letter.txt", letter)
+        self.write("table.txt", "Date;Test;Result\n2026-09-14;Glucose;5.4\n2026-09-15;Glucose;5.6\n")
+        self.write("commas.txt", "Date,Test,Result\n2026-09-14,Glucose,5.4\n2026-09-15,Glucose,5.6\n")
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "letter.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read().strip(), "Text removed.")
+        with open(os.path.join(self.work, "out", "table.txt"), encoding="utf-8") as f:
+            self.assertIn("Glucose", f.read(), "a semicolon table is still read as one")
+        with open(os.path.join(self.work, "out", "commas.txt"), encoding="utf-8") as f:
+            self.assertIn("Glucose", f.read(), "so is a comma table with a header of three columns")
+
     def test_file_names_and_times_move_with_the_records(self):
         self.write("Bank4471_Activity_20261128.CSV", "Posting Date,Description,Amount\n11/03/2026,PHARMACY,-12.50\n")
         self.write("CCD_20261128.xml", '<?xml version="1.0"?><?generator made="2026-11-28T09:30:12"?>'
