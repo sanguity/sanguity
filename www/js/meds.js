@@ -353,16 +353,17 @@ function mrState(r, m) {
 /* (#1161) whether a day ("YYYY-MM-DD") falls between the times it was taken (after a span that stopped, before the
    next starts: Started again), when its schedule gives nothing (server/medications.gaps) */
 const mrOff = (m, day) => m.spans.some((s, i) => i > 0 && s.from > day && (p => p.stopped && p.to && p.to < day)(m.spans[i - 1]));
-/* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit}], two at one time two (medlog.js) */
+/* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit}], two at one time two (medlog.js);
+   none before the medication starts (#1412: a line set ahead of it, server/med_reminders.begins) */
 function mrDoses(m, day) {
   const k = MR_DAYS[(new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7][0];
-  if (mrOff(m, day)) return [];
+  if (mrOff(m, day) || m.start > day) return [];
   return mrOf(m).filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day))
     .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i]})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
 }
 /* its As needed line that day, or null */
-const mrAsNeeded = (m, day) => mrOff(m, day) ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
+const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
 function medReminderSection(m) {
   const rs = mrAll(m), write = canEdit(), cur = mrCurrent(m);
   if (!rs.length && !(write && cur)) return [];
@@ -445,7 +446,9 @@ function medReminderForm(m, r) {
       days.has(k) ? days.delete(k) : days.add(k); b.setAttribute("aria-pressed", days.has(k)); }});
     return b;
   }), MR_DAYS.map(([k, , long]) => el("span", {id: id("day-" + k), hidden: "", text: long})));
-  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : zToday();
+  // (#1412) a new line from today, or from the medication's start when that's later: one not started yet may be
+  // scheduled ahead, from its start
+  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : m.start > zToday() ? m.start : zToday();
   const until = el("input", {type: "date", id: id("until")}); until.value = r && r.until ? r.until : "";
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();
   const row = (lbl, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: lbl}), input);
