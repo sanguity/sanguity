@@ -566,7 +566,7 @@ def backfill_edges(db):
     def opened(v):   # (a row that can't be read is left as it is: start-up goes on, #1044)
         try:
             return _dec(v)
-        except Exception:
+        except (crypto.KeyError_, ValueError, TypeError):   # not its key or damaged; not base64, UTF-8 or JSON
             return None
     n = 0
     with dbm.transaction(db):
