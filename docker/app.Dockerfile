@@ -73,9 +73,9 @@ LABEL org.opencontainers.image.title="Sanguity" \
       org.opencontainers.image.version="${VERSION}"
 EXPOSE 8080 8081 8443
 # Healthy once the app, nginx and the watch receiver all answer (#1539), for the all-in-one container; each compose
-# service sets its own check instead, and the one-shot setup turns it off
+# service sets its own check instead, and the one-shot setup turns it off. Never through a proxy (HTTP_PROXY)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=2m --retries=3 \
-    CMD ["python3", "-I", "-c", "import urllib.request as u; [u.urlopen(x, timeout=3) for x in ('http://127.0.0.1:8000/api/healthz', 'http://127.0.0.1:8080/healthz', 'http://127.0.0.1:8081/healthz')]"]
+    CMD ["python3", "-I", "-c", "import urllib.request as u; o = u.build_opener(u.ProxyHandler({})); [o.open(x, timeout=3) for x in ('http://127.0.0.1:8000/api/healthz', 'http://127.0.0.1:8080/healthz', 'http://127.0.0.1:8081/healthz')]"]
 # With no command: everything in one container (setup, then the app, nginx and the watch receiver), for installs
 # that run a single container (Unraid). compose.release.yaml gives each service its own command instead.
 CMD ["python3", "-I", "/app/docker/allinone.py"]
