@@ -453,23 +453,26 @@ def _command(db, argv):
                 "SELECT u.username, m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.profile_id=?", (p["id"],)))
             print(f"profile {p['id']:>3}  {p['name']}" + ("  [setup build]" if p["linked_build"] else "") + f"  {who or 'no members'}")
     elif cmd == "create-user" and args:
-        try:
-            uid, pw = accounts.create(db, args[0], is_admin="--admin" in args)
-        except accounts.AccountError as e:
-            sys.exit(str(e))
-        activity.log(db, "account.create", detail={"username": args[0].strip(), **({"admin": True} if "--admin" in args else {})},
-                     actor=activity.COMMAND_LINE)
         name, claimed = args[0].strip(), []
-        if "--admin" in args:   # an admin created here also finishes first-time setup
-            if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1:
-                # (#1575) only the install's first account takes the profiles nobody has access to (the records already
-                # here), as first-run setup's does: a later admin gets no records by being one
-                claimed = accounts.claim_unowned(db, uid)
-                for pid in claimed:
-                    activity.log(db, "share", profile_id=pid, detail={"username": name, "role": "owner", "claimed": True},
-                                 actor=activity.COMMAND_LINE)
-            else:
-                accounts.forget_setup_code(db)
+        # (#1575) one transaction: the account, whether it's the install's first (as first-run setup checks, inside its
+        # own) and what it takes, so a setup or another create-user at the same moment can't make both "first"
+        with dbm.transaction(db):
+            try:
+                uid, pw = accounts.create(db, args[0], is_admin="--admin" in args)
+            except accounts.AccountError as e:
+                sys.exit(str(e))
+            activity.log(db, "account.create", detail={"username": name, **({"admin": True} if "--admin" in args else {})},
+                         actor=activity.COMMAND_LINE)
+            if "--admin" in args:   # an admin created here also finishes first-time setup
+                if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1:
+                    # only the install's first account takes the profiles nobody has access to (the records already
+                    # here), as first-run setup's does: a later admin gets no records by being one
+                    claimed = accounts.claim_unowned(db, uid)
+                    for pid in claimed:
+                        activity.log(db, "share", profile_id=pid, detail={"username": name, "role": "owner", "claimed": True},
+                                     actor=activity.COMMAND_LINE)
+                else:
+                    accounts.forget_setup_code(db)
         print(f"Created {name}. One-time password: {pw}  (they choose their own at first sign-in, within {config.setting('TEMP_PASSWORD_DAYS')} days)")
         for pid in claimed:
             pname = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
