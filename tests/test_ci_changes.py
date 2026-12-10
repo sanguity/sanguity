@@ -332,5 +332,21 @@ class TestInstallStepRetries(unittest.TestCase):
         self.assertGreaterEqual(found, 2)
 
 
+class TestSmokeRetry(unittest.TestCase):
+    """docker_smoke's retry after a restart (#1645): a reset is retried for a read only, a refusal for any call."""
+
+    def test_may_retry(self):
+        import urllib.error
+        sys.path.insert(0, os.path.join(changelog.ROOT, "tests"))
+        from docker_smoke import may_retry
+        reset, refused = ConnectionResetError(104, "reset"), ConnectionRefusedError(111, "refused")
+        self.assertTrue(may_retry(reset, True))
+        self.assertFalse(may_retry(reset, False))
+        self.assertTrue(may_retry(urllib.error.URLError(refused), False))
+        self.assertTrue(may_retry(urllib.error.URLError(reset), True))
+        self.assertFalse(may_retry(urllib.error.URLError(reset), False))
+        self.assertFalse(may_retry(TimeoutError(), True))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

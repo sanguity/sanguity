@@ -37,17 +37,18 @@ def main():
         if body is not None or method not in (None, "GET"):
             h = {"X-Sanguity": "1", "Origin": base, "Content-Type": "application/json"}
         r = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), headers=h, method=method)
-        # A restarting app (or the proxy in front of it) resets or refuses one connection: wait for the page to answer
-        # again and send the call once more (#1645). Any other failure, and any status, is returned as before.
+        # A restarting app (or the proxy in front of it) refuses or resets one connection: wait for the page to answer
+        # again and send the call once more (#1645). A reset is retried for a read only (a change may have been applied);
+        # a refused connection for any call (nothing was sent). Any other failure, and any status, is returned as before.
+        safe = body is None and method in (None, "GET", "HEAD")
         for attempt in (1, 2):
             try:
                 with (opener if signed_in else urllib.request.build_opener()).open(r, timeout=30) as resp:
                     return resp.status, resp.headers, resp.read()
             except urllib.error.HTTPError as e:
                 return e.code, e.headers, e.read()
-            except (ConnectionResetError, ConnectionRefusedError, urllib.error.URLError) as e:
-                reason = e.reason if isinstance(e, urllib.error.URLError) else e
-                if attempt == 2 or not isinstance(reason, (ConnectionResetError, ConnectionRefusedError)):
+            except (ConnectionError, urllib.error.URLError) as e:
+                if attempt == 2 or not may_retry(e, safe):
                     raise
                 _wait_for(base)
 
@@ -201,6 +202,12 @@ def main():
         print("FAIL  ", x)
     print(f"\n{len(passed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)
+
+
+def may_retry(err, safe):
+    """Whether a call that failed with err is sent once more: a refused connection always, a reset only for a read."""
+    reason = err.reason if isinstance(err, urllib.error.URLError) else err
+    return isinstance(reason, ConnectionRefusedError) or (safe and isinstance(reason, ConnectionResetError))
 
 
 def _wait_for(base, seconds=60):
