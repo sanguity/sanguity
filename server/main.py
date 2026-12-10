@@ -1307,8 +1307,9 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
                 raise HTTPException(409, "Two-factor sign-in is already on.")
             raise HTTPException(409, "A new QR code was made since this one, in another window. Scan the newest one and confirm its code.")
         codes = accounts.new_recovery_codes(db, s["id"])
-        # (#1568) a session made with the password alone, which someone who knows it may hold, doesn't outlast it
-        n = accounts.end_other_sign_ins(db, s)
+        # (#1568) the account's first second factor: a session made with the password alone, which someone who knows
+        # it may hold, doesn't outlast it (with a passkey, every session since passed a second step)
+        n = 0 if passkeys.count(db, s["id"]) else accounts.end_other_sign_ins(db, s)
         activity.log(db, "2fa.on", s, ip=_client_ip(request))
     return {"recovery_codes": codes, "signed_out_elsewhere": n}
 
