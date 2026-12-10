@@ -1113,6 +1113,9 @@ backup.
 
   When `docker compose logs app receiver` shows both have started, delete the old key (the second key line, after the two comment lines at the top) from `auth/data_key`. Backups made before then still need the old key.
   Passwords and recovery codes keep working: the pepper is re-encrypted with the new key, never changed.
+  A backup mirror of the data folder (rsync, rclone, TrueNAS Cloud Sync) should compare files by content for its next
+  run (for example `rsync --checksum`): the setup build's files are re-encrypted with their times kept, so their size
+  and time don't change.
 
 ## Testing a branch beside your real install
 
