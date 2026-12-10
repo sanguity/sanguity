@@ -356,6 +356,14 @@ def wants(db, uid, pid, kind):
     return db.execute(_WANTED.format(what="1") + " AND o.user_id=?", (pid, kind, uid)).fetchone() is not None
 
 
+def drop_without_access(db):
+    """(#1571) The opt-ins of people no longer members of their profile end for good: they can't see or turn them off,
+    and the profile shared with them again mustn't send to their topic before they choose it again. Called with the
+    other things lost access ends (accounts.end_lost_access). Returns how many."""
+    return db.execute("""DELETE FROM notify_optins WHERE NOT EXISTS (SELECT 1 FROM memberships m
+                         WHERE m.user_id = notify_optins.user_id AND m.profile_id = notify_optins.profile_id)""").rowcount
+
+
 def choices(db, uid):
     """The profiles this person can see, each with the kinds they turned on: [{"id", "name", "results", "doses"}]."""
     on = {}
