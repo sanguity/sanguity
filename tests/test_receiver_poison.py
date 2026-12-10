@@ -3,7 +3,9 @@ from an upload (readings, hourly buckets, a day's totals, sleep and its stages, 
 Export's the same), and a summary is written from a store an older version filled with such values. A profile whose
 summary can't be written doesn't stop the receiver at its start, nor the cycle sweep for the other profiles; and a
 cycle deletion says it's done in cycle.json even when that profile's summary fails. An upload that fails part-way
-leaves nothing behind, nor does reading it again at each restart (#1577). All data here is fictional.
+leaves nothing behind, nor does reading it again at each restart (#1577). A profile whose watch.db can't be read is
+set aside and its uploads folded in again, the others started as they were; a first start with demo data leaves
+its summary (#596). All data here is fictional.
 
   python tests/test_receiver_poison.py
 """
@@ -313,6 +315,107 @@ class StartUp(Base):
         self.assertTrue(os.path.isfile(rx.summary_file("1")), "the other profile's is written")
         self.assertIn("FAILED", out)
         self.assertNotIn("Traceback", out)
+
+    # (#596) a slot whose watch.db can't be read is set aside, and its uploads are folded in again from raw/
+    def damaged_slot(self, damage):
+        self.two_profiles()
+        store = rx.Store("2")
+        body = json.dumps(hc()).encode()
+        rx.archive(body, "2")   # as the receiver keeps each upload
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+        store.save()
+        db = os.path.join(rx.slot_dir("2"), "watch.db")
+        damage(db)
+        with open(db, "rb") as f:
+            bad = f.read()
+        rows = lambda slot: rx.Store(slot).db.execute("SELECT * FROM samples ORDER BY type, uuid").fetchall()
+        other = rows("1")
+        up, out = self.start()
+        self.assertTrue(up, out[-3000:])
+        self.assertNotIn("Traceback", out)
+        aside = [n for n in os.listdir(rx.slot_dir("2")) if n.startswith("watch.db.unreadable-")]
+        self.assertEqual(len(aside), 1, os.listdir(rx.slot_dir("2")))
+        with open(os.path.join(rx.slot_dir("2"), aside[0]), "rb") as f:
+            self.assertEqual(f.read(), bad, "set aside as it was")
+        said = [l for l in out.splitlines() if os.path.join(rx.slot_dir("2"), aside[0]) in l]
+        self.assertEqual(len(said), 1, out)
+        self.assertIn("profile 2", said[0], "one line naming the slot and the file")
+        self.assertEqual(rx.Store("2").db.execute("SELECT uuid FROM samples").fetchall(), [("h-good",)], "folded in again")
+        self.assertEqual(self.pts(self.daily("2"), "hr_avg"), {"2026-12-01": 61})
+        self.assertEqual(rows("1"), other, "the other slot's untouched")
+        self.assertEqual(self.pts(self.daily("1"), "hr_avg"), {"2026-12-01": 61})
+        self.assertEqual([n for n in os.listdir(rx.slot_dir("1")) if "unreadable" in n], [])
+        from server import backup
+        self.assertEqual([n for n, _ in backup._watch_files(self.dir) if "unreadable" in n], [], "not in a backup")
+        self.assertEqual(rx.slots_on_disk(), ["", "1", "2"])
+
+    def test_a_watch_db_sqlite_cant_read_is_set_aside_and_its_uploads_folded_in_again(self):
+        self.damaged_slot(lambda db: crypto.write_file(db, b"not a database " * 300))   # sealed garbage
+
+    def test_a_watch_db_whose_seal_fails_its_check_is_set_aside_and_its_uploads_folded_in_again(self):
+        def flip(db):
+            with open(db, "r+b") as f:
+                f.seek(100)
+                b = f.read(1)
+                f.seek(100)
+                f.write(bytes([b[0] ^ 1]))
+        self.damaged_slot(flip)
+
+    def test_a_watch_db_sealed_with_a_key_the_key_file_doesnt_have_still_stops_the_receiver(self):
+        self.two_profiles()
+        db = os.path.join(rx.slot_dir("1"), "watch.db")
+        with open(db, "rb") as f:
+            sealed = f.read()
+        with open(db, "wb") as f:
+            f.write(crypto.MAGIC + b"\0\0\0\0" + sealed[8:])
+        up, out = self.start()
+        self.assertFalse(up, out[-3000:])
+        self.assertEqual(os.listdir(rx.slot_dir("1")), ["watch.db"], "nothing set aside")
+
+    def test_a_first_start_with_demo_data_leaves_its_summary(self):
+        self.sealed_keys(slots=[""], profiles=[{"slot": "", "secret": "fictional-secret"}])
+        demo = json.dumps({"metrics": [{"key": "hr_avg", "pts": [["2026-12-01", 64]]}], "exercise": []}).encode()
+        os.makedirs(os.path.dirname(rx.summary_file("")), exist_ok=True)
+        crypto.write_file(rx.summary_file(""), demo)   # as demo/generate.py --watch writes it
+        up, out = self.start()
+        self.assertTrue(up, out[-3000:])
+        self.assertEqual(crypto.read_file(rx.summary_file("")), demo)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "watch.db")), "nothing of its own kept either")
+
+
+class DamagedFirstProfile(Base):
+    """(#596) Slot "": its database set aside goes with the rest of what it keeps when its profile is deleted."""
+    def test_set_aside_and_deleted_with_the_slot(self):
+        db = os.path.join(self.dir, "watch.db")
+        crypto.write_file(db, b"not a database " * 300)
+        store = rx.Store("")
+        self.assertFalse(store.loaded)
+        aside = [os.path.join(self.dir, n) for n in os.listdir(self.dir) if n.startswith("watch.db.unreadable-")]
+        self.assertEqual(len(aside), 1)
+        self.assertIn(aside[0], rx.slot_paths(""))
+        rx._delete_slot({"": store}, "")
+        self.assertFalse(os.path.exists(aside[0]))
+        self.assertEqual([n for n in os.listdir(self.dir) if "watch.db" in n], [])
+
+    def test_set_aside_it_doesnt_keep_an_older_key_from_going(self):
+        from unittest import mock
+        from server import atrest, config
+        key_file = os.environ["SANGUITY_KEY_FILE"]
+        with open(key_file, encoding="ascii") as f:
+            keys = f.read()
+
+        def put_back():
+            with open(key_file, "w", encoding="ascii") as f:
+                f.write(keys)
+            crypto.keyring.reset()
+        self.addCleanup(put_back)
+        crypto.write_file(os.path.join(self.dir, "watch.db"), b"not a database " * 300)
+        rx.Store("").save()
+        crypto.add_key(key_file)   # a new key; the receiver re-encrypts what it keeps as it starts
+        crypto.keyring.reset()
+        rx.migrate()
+        with mock.patch.object(config, "WATCH_STORE", self.dir):
+            self.assertEqual(atrest.receiver_on_older_keys(), 0, "it can't be read anyway: no reason to keep the key")
 
 
 class CycleSweep(Base):
