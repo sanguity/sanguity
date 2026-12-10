@@ -370,7 +370,8 @@ def _build(db, link, today, section):
             if pick and name not in pick:
                 continue
             pts = [{"t": _text(p["t"], 25), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
-                    "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {})}
+                    "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
+                    **({"reported": _text(p["reported"], 120)} if p.get("reported") else {})}   # (#1540: shown in another unit)
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)
             if pts:
                 labs.append({"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""),

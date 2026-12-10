@@ -118,9 +118,11 @@ const atCell = (value, day, cls) => el("td", {class: cls}, value,
    against where that isn't the row's (the server's own: #717, "4 ▼ Low" sat beside the row's only range, the report's
    3–17; #752, "1.6 ▼ Low" beside 1.5–2.5 from settings, its report's 1.7–2.4 said nowhere), under it in the pane as its
    day is, its numbers kept whole: "(report range 1.7–2.4)", "(settings range 5–20)", "(no range given)" */
-const flagCell = x => atCell([x.flag ? `${x.value} ${flagWord(x.flag)}` : x.value,
+const flagCell = x => atCell([x.flag ? `${x.value} ${flagWord(x.flag)}` : x.value, sumReported(x),
   x.own ? el("span", {class: "sum-at"}, ` (${x.own[0]}`, x.own[1] ? [" ", el("span", {class: "nw", text: x.own[1]})] : null, ")") : null],
   x.date, x.flag ? "flag" : null);
+/* (#1540) what was reported, beside a result shown in its test's first series' unit: " (reported 131 g/L)" */
+const sumReported = x => x.reported ? el("span", {class: "sum-at muted"}, " (reported ", el("span", {class: "nw", text: x.reported}), ")") : null;
 /* a range kept whole, never broken at its dash (#514: "13.5– / 17.5" in the pane; summary.css makes room for it) */
 const rangeCell = t => el("td", {}, el("span", {class: "nw", text: t || ""}));
 function table(heads, rows, cls = "") {   // a region that can be scrolled from the keyboard on a narrow screen (#225's wider tables)
@@ -214,7 +216,7 @@ function renderPreview(s) {
     if (id === "out_of_range") {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(s.out_of_range.map(r => r.flag), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
-        cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim()), cell(r.flag, "flag"),
+        cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), el("td", {}, `${r.value} ${r.unit}`.trim(), sumReported(r)), cell(r.flag, "flag"),
         rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none("No results since then are outside the reference range on their own report."), said("out_of_range"));
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));

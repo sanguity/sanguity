@@ -335,7 +335,8 @@ def at_cell(p, row=False):
     the row's only range, the report's 3–17; a Then of 1.6 Low against its report's 1.7–2.4 beside 1.5–2.5 from settings)."""
     mine = own_range(p)
     other = row is not False and mine != (own_range(row) if row else ["no range given", ""])
-    return {"value": value_text(p), "date": p["d"], "flag": out_of_range(p), **({"own": mine} if other else {})}
+    return {"value": value_text(p), "date": p["d"], "flag": out_of_range(p), **({"own": mine} if other else {}),
+            **({"reported": p["reported"]} if p.get("reported") else {})}   # (#1540: shown in another unit, what was reported)
 
 
 def _series(data, rcfg=None):
@@ -514,7 +515,8 @@ def build(db, pid, uid, profile_name, opts):
             p = flagged[-1]
             rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": value_text(p), "unit": s["unit"],
                          "flag": out_of_range(p), "range": range_text(p), "date": p["d"], "source": p["src"],
-                         "out": len(flagged), "of": len(recent), "key": name in key_labs})
+                         "out": len(flagged), "of": len(recent), "key": name in key_labs,
+                         **({"reported": p["reported"]} if p.get("reported") else {})})   # (#1540, as at_cell)
         rows.sort(key=lambda r: r["label"].lower())
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
@@ -927,9 +929,16 @@ def now_cell(now, none="no new result"):
     if not now:
         return none
     own = f"\n({' '.join(w for w in now['own'] if w)})" if now.get("own") else ""
+    own += reported_line(now)
     if now.get("flag"):
         return (f"{now['value']} {now['flag']}  {_short(now['date'])}{own}",)
     return f"{now['value']}  {_short(now['date'])}{own}"
+
+
+def reported_line(x):
+    """(#1540) A cell's line saying what was reported where a result is shown in another unit ("(reported 131 g/L)"), as
+    the lab-day PDF says it; "" otherwise."""
+    return f"\n(reported {x['reported']})" if x.get("reported") else ""
 
 
 def _when(d):
@@ -987,7 +996,7 @@ def _render(s, charts):
                     continue
                 lay.table(sid, [("TEST", 140), ("RESULT", 72), ("FLAG", 42), ("RANGE", 96), ("DATE", 66), ("SOURCE", None)],
                           rows, lambda r: [r["label"] + (f"  ({r['out']} of {r['of']})" if r["of"] > 1 else ""),
-                                           f"{r['value']} {units.said(r['unit'])}".strip(), (r["flag"],), r["range"] or "not given",
+                                           f"{r['value']} {units.said(r['unit'])}".strip() + reported_line(r), (r["flag"],), r["range"] or "not given",
                                            _when(r["date"]), r["source"]])
                 lay.note(said["out_of_range"], 7.5)   # what each is judged against (#717, #752), as the preview says it
                 if any(r["range"].endswith("(settings)") for r in rows):
