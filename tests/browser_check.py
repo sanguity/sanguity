@@ -7542,13 +7542,19 @@ def main():
                 if trace:
                     p1590.evaluate("k => localStorage.setItem(k, '1')", trace)
                 p1590.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)")
-                before = [p1590.evaluate("navigator.serviceWorker.getRegistrations().then(rs => rs.length)"), p1590.evaluate(SHELLS1590)]
+                NOW1590 = f"Promise.all([navigator.serviceWorker.getRegistrations().then(rs => rs.length), {SHELLS1590}])"
+                for _ in range(100):   # (the worker installed, its copy of the app kept: a slower runner takes a while)
+                    before = p1590.evaluate(NOW1590)
+                    if before[0] and before[1]:
+                        break
+                    p1590.wait_for_timeout(100)
                 p1590.goto("about:blank")
                 p1590.goto(share_url)
                 p1590.wait_for_selector("#share-visits", timeout=10000)
-                for _ in range(30):
-                    after = [p1590.evaluate("navigator.serviceWorker.getRegistrations().then(rs => rs.length)"), p1590.evaluate(SHELLS1590)]
-                    if after == [0, 0]:
+                # the end state, waited for up to 10 s: a visitor's all gone; an app user's as it was, still so after 2 s
+                for i in range(100):
+                    after = p1590.evaluate(NOW1590)
+                    if (after == [0, 0]) if trace is None else i >= 20:
                         break
                     p1590.wait_for_timeout(100)
                 kept1590[who] = [before, after]
