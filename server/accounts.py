@@ -127,7 +127,7 @@ def end_lost_access(db):
     person can no longer view the profile are deleted (calendar.drop_without_access), so are their markers of what
     they've seen on Labs -> Latest (latest_seen.drop_without_access, #1259), and a phone upload secret whose
     maker can no longer change the profile is taken away (watch_keys.end_lost, #929), and notification opt-ins of
-    someone no longer a member of the profile are deleted (notify.drop_without_access, #1571). Call it, inside the same
+    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571). Call it, inside the same
     transaction, after a change that can take access away and before one that gives it (which also catches what an
     older version left behind)."""
     from . import latest_seen, notify, share_links, watch_keys   # (they import much of the app)
