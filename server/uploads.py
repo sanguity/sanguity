@@ -17,7 +17,8 @@ in upload_files; once ready, the upload's manifest. So the folder says nothing a
   finish(db, pid, upload_id) -> {"files", "bytes"}                     state "ready"
   manifest(db, pid, upload_id) -> [relpath]
   with open_plain(db, pid, upload_id) as files: {relpath: absolute path}   decrypted copies in a private temporary
-                                                                           folder, removed when the block ends
+                                                                           folder, removed when the block ends (and
+                                                                           at the next start after a hard stop, #1537)
   discard(db, pid, upload_id)
   drop_files(db, pid, upload_id, relpaths)                             some of a ready upload's files taken out (#918)
 
@@ -28,6 +29,11 @@ import contextlib, errno, json, os, queue, re, secrets, shutil, sqlite3, stat, t
 
 from . import config, crypto, db as dbm, profiles as prof
 from .importers import common
+
+try:
+    import fcntl
+except ImportError:   # Windows (development only): no folder is held as in use, and sweep_plain does nothing
+    fcntl = None
 
 STALE = 86400   # an upload still receiving after this long was abandoned: removed at the next start
 UNPACKED = "__MACOSX/"   # resource forks macOS adds to zips it makes; not records
@@ -254,46 +260,44 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
     written, not the size its header claims (common.unpacks_too_far, the one rule for every zip). Zips inside are kept as
     files: an importer that opens one holds it to the same rule (common.read_member, #1186)."""
     zname = entry["p"]
-    work = tempfile.mkdtemp(prefix="sanguity-unzip-")   # the zip's plaintext, private (mode 700), never kept
-    try:
-        plain = os.path.join(work, "upload.zip")
-        crypto.decrypt_to(os.path.join(dest, entry["f"]), plain)
-        zsize = os.path.getsize(plain)
-        with zipfile.ZipFile(plain) as zf:
-            infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
-            if not infos:   # (#1437) adds nothing; said to be empty when it's all there is (finish's total, below)
-                return bytes_left
-            if len(infos) > files_left:
-                raise UploadError(f"{zname} holds {len(infos)} files: more than an upload can hold "
-                                  f"({config.setting('UPLOAD_MAX_FILES')} files).", 413)
-            for i in infos:
-                if stat.S_ISLNK(i.external_attr >> 16):
-                    raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
-                if i.flag_bits & 0x1:
-                    raise UploadError(f"{zname} is password-protected. Upload it unprotected.")
-                try:
-                    rel = clean_path(prefix + clean_path(i.filename))
-                except UploadError as e:
-                    raise UploadError(f"{zname}: {e}") from None
-                name = _new_file()
-                path = os.path.join(dest, name)
-                limit = min(max_file(), bytes_left)
-                with crypto.StreamWriter(path) as w, zf.open(i) as src:
-                    while piece := src.read(crypto.CHUNK):
-                        n = w.size + len(piece)
-                        if n > limit:
-                            raise too_big(max_file() <= bytes_left)
-                        if common.unpacks_too_far(n, i, zsize, config.setting("UPLOAD_MAX_ZIP_RATIO")):
-                            raise UploadError(f"{zname} unpacks to far more than its size (at {i.filename[:200]}): "
-                                              "it looks like a zip bomb, so it was refused.", 413)
-                        w.write(piece)
-                out.append({"f": name, "p": rel, "n": w.size})
-                bytes_left -= w.size
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
-        raise UploadError(f"{zname} can't be unpacked ({e}).") from None
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    return bytes_left
+    with plain_folder("sanguity-unzip-") as work:   # the zip's plaintext, never kept
+        try:
+            plain = os.path.join(work, "upload.zip")
+            crypto.decrypt_to(os.path.join(dest, entry["f"]), plain)
+            zsize = os.path.getsize(plain)
+            with zipfile.ZipFile(plain) as zf:
+                infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
+                if not infos:   # (#1437) adds nothing; said to be empty when it's all there is (finish's total, below)
+                    return bytes_left
+                if len(infos) > files_left:
+                    raise UploadError(f"{zname} holds {len(infos)} files: more than an upload can hold "
+                                      f"({config.setting('UPLOAD_MAX_FILES')} files).", 413)
+                for i in infos:
+                    if stat.S_ISLNK(i.external_attr >> 16):
+                        raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
+                    if i.flag_bits & 0x1:
+                        raise UploadError(f"{zname} is password-protected. Upload it unprotected.")
+                    try:
+                        rel = clean_path(prefix + clean_path(i.filename))
+                    except UploadError as e:
+                        raise UploadError(f"{zname}: {e}") from None
+                    name = _new_file()
+                    path = os.path.join(dest, name)
+                    limit = min(max_file(), bytes_left)
+                    with crypto.StreamWriter(path) as w, zf.open(i) as src:
+                        while piece := src.read(crypto.CHUNK):
+                            n = w.size + len(piece)
+                            if n > limit:
+                                raise too_big(max_file() <= bytes_left)
+                            if common.unpacks_too_far(n, i, zsize, config.setting("UPLOAD_MAX_ZIP_RATIO")):
+                                raise UploadError(f"{zname} unpacks to far more than its size (at {i.filename[:200]}): "
+                                                  "it looks like a zip bomb, so it was refused.", 413)
+                            w.write(piece)
+                    out.append({"f": name, "p": rel, "n": w.size})
+                    bytes_left -= w.size
+        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
+            raise UploadError(f"{zname} can't be unpacked ({e}).") from None
+        return bytes_left
 
 
 def finish(db, pid, upload_id, unzip=True):
@@ -372,9 +376,7 @@ def open_plain(db, pid, upload_id):
     free = shutil.disk_usage(tempfile.gettempdir()).free
     if need > free:
         raise UploadError(no_room(need, free), 507)
-    tmp = tempfile.mkdtemp(prefix="sanguity-upload-")
-    try:
-        os.chmod(tmp, 0o700)
+    with plain_folder("sanguity-upload-") as tmp:
         root, files = os.path.realpath(tmp), {}
         for e in entries:
             target = os.path.join(tmp, *clean_path(e["p"]).split("/"))
@@ -389,8 +391,59 @@ def open_plain(db, pid, upload_id):
                 raise UploadError(no_room(need, free), 507) from None   # (another import filling it at the same time)
             files[e["p"]] = target
         yield files
+
+
+PLAIN = ("sanguity-upload-", "sanguity-unzip-", "sanguity-sync-")   # plain_folder's: open_plain's, _unzip's, sync's
+
+
+@contextlib.contextmanager
+def plain_folder(prefix):
+    """A private temporary folder (mode 700, under tempfile.gettempdir()) for decrypted copies, removed when the block
+    ends, also on an error. Held as in use until then (a shared lock on it), so another process of the app's user
+    starting (sweep_plain) leaves it alone; a hard stop lets it go, and the next start removes it (#1537)."""
+    tmp, fd = tempfile.mkdtemp(prefix=prefix), None
+    try:
+        if fcntl:
+            fd = os.open(tmp, os.O_RDONLY | os.O_DIRECTORY)
+            fcntl.flock(fd, fcntl.LOCK_SH)
+        yield tmp
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        if fd is not None:
+            os.close(fd)
+
+
+def sweep_plain():
+    """At start-up, before jobs and syncs start (#1537): the folders of decrypted copies (plain_folder) a hard stop (out
+    of memory, a power cut) left in tempfile.gettempdir(), health records in plain text. In Docker that is a tmpfs a
+    restart empties; elsewhere it stays on disk. Only the app's own user's folders, never through a symbolic link, and
+    never one a process holds as in use. Returns how many went."""
+    if not fcntl:
+        return 0
+    n = 0
+    try:
+        with os.scandir(tempfile.gettempdir()) as it:
+            found = [e for e in it if e.name.startswith(PLAIN)]
+    except OSError:
+        return 0
+    for e in found:
+        try:
+            st = e.stat(follow_symlinks=False)
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+                continue
+            fd = os.open(e.path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError:
+            continue
+        try:
+            if os.path.samestat(st, os.fstat(fd)):   # the same folder still
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)   # BlockingIOError while in use: left alone
+                shutil.rmtree(e.path, ignore_errors=True)   # (never follows a link inside it)
+                n += not os.path.lexists(e.path)
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return n
 
 
 def _size_of(path):
