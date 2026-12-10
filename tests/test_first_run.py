@@ -45,6 +45,38 @@ def client():
     return TestClient(main.app, base_url="http://testserver")
 
 
+AIO_IMAGE = {"SANGUITY_DATA": "/data", "SANGUITY_AUTH": "/run/secrets/sanguity", "SANGUITY_BACKUPS": "/backups",
+             "SANGUITY_WATCH": "/watch", "PUID": "99", "PGID": "100"}
+
+
+def allinone(env=None):
+    """docker/allinone.py loaded as the image starts it: its paths the image's, PUID:PGID 99:100 or env's."""
+    with mock.patch.dict(os.environ, {**AIO_IMAGE, **(env or {})}):
+        spec = importlib.util.spec_from_file_location("allinone_1539", os.path.join(ROOT, "docker", "allinone.py"))
+        aio = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(aio)
+    return aio
+
+
+def start_allinone(aio, mounted=(), mountinfo=None):
+    """Its main() as root, with the folders in mounted mounts to os.path.ismount and mountinfo as its mount table
+    (/proc/self/mountinfo; None: none to read). Returns (its exit, what it said, whether setup ran); setup "fails"."""
+    ran, out = [], io.StringIO()
+    table = os.path.join(TMP, "mountinfo-1539")
+    if mountinfo is None:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(table)
+    else:
+        with open(table, "w", encoding="utf-8") as f:
+            f.write(mountinfo)
+    with mock.patch("os.getuid", return_value=0), mock.patch("os.path.ismount", lambda p: p in mounted), \
+            mock.patch.object(aio, "MOUNTINFO", table, create=True), \
+            mock.patch.object(aio.subprocess, "run", lambda cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 3)), \
+            contextlib.redirect_stdout(out), unittest.TestCase().assertRaises(SystemExit) as stop:
+        aio.main()
+    return stop.exception.code, out.getvalue(), bool(ran)
+
+
 class FirstRun(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -387,21 +419,10 @@ class FirstRun(unittest.TestCase):
         would keep there goes with the container at the next update; /backups and /watch not mounted is only warned
         about (backups and phone data, not the records). The image says when it's healthy (the app, nginx and the
         receiver), and the compose files' one-shot setup services, from the same image, turn that check off."""
-        image = {"SANGUITY_DATA": "/data", "SANGUITY_AUTH": "/run/secrets/sanguity", "SANGUITY_BACKUPS": "/backups",
-                 "SANGUITY_WATCH": "/watch", "PUID": "99", "PGID": "100"}
-        with mock.patch.dict(os.environ, image):
-            spec = importlib.util.spec_from_file_location("allinone_1539", os.path.join(ROOT, "docker", "allinone.py"))
-            aio = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(aio)
+        aio = allinone()
 
-        def start(mounted):
-            """main() with these folders mounted: (its exit, what it said, whether setup ran). Setup "fails" here."""
-            ran, out = [], io.StringIO()
-            with mock.patch("os.getuid", return_value=0), mock.patch("os.path.ismount", lambda p: p in mounted), \
-                    mock.patch.object(aio.subprocess, "run", lambda cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 3)), \
-                    contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
-                aio.main()
-            return stop.exception.code, out.getvalue(), bool(ran)
+        def start(mounted):   # (with no mount table to read: os.path.ismount decides)
+            return start_allinone(aio, mounted)
 
         code, said, setup = start(set())
         self.assertFalse(setup, "nothing written")
@@ -437,6 +458,44 @@ class FirstRun(unittest.TestCase):
             self.assertIn("    healthcheck:\n      disable: true\n", setup + "\n", path)
         with open(os.path.join(ROOT, "deploy", "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8") as f:
             self.assertIn("{% do setup.healthcheck.disable() %}", f.read())
+
+    def test_7b_a_folder_is_mounted_when_the_mount_table_lists_it(self):   # #1539
+        """A bind mount on the same device as its parent (the host folder of /run/secrets mounted too, or Docker's vfs
+        driver) looks like no mount to os.path.ismount: the container's mount table, /proc/self/mountinfo, lists it,
+        and that decides (its octal escapes read as the characters they stand for)."""
+        aio = allinone({"SANGUITY_BACKUPS": "/my backups"})
+        table = ("1 0 0:50 / / rw,relatime - overlay overlay rw\n"
+                 "2 1 8:1 /srv/secrets /run/secrets rw - ext4 /dev/sda1 rw\n"
+                 "3 1 8:1 /srv/secrets/sanguity /run/secrets/sanguity rw - ext4 /dev/sda1 rw\n"
+                 "4 1 8:1 /srv/data /data rw - ext4 /dev/sda1 rw\n"
+                 "5 1 8:1 /srv/backups /my\\040backups rw - ext4 /dev/sda1 rw\n")
+        code, said, setup = start_allinone(aio, mounted=(), mountinfo=table)
+        self.assertTrue(setup, code)
+        self.assertNotIn("/my backups", said)
+        self.assertIn("-v <folder>:/watch", said)
+        # one that lists neither: stopped, whatever os.path.ismount says
+        code, said, setup = start_allinone(aio, mounted={"/data", "/run/secrets/sanguity"},
+                                           mountinfo="1 0 0:50 / / rw - overlay overlay rw\n4 1 8:1 /srv/data /data/sub rw - ext4 /dev/sda1 rw\n")
+        self.assertFalse(setup)
+        self.assertIn("-v <folder>:/data -v <folder>:/run/secrets/sanguity", code)
+
+    def test_7c_the_all_in_one_container_allows_group_0_but_not_user_0(self):   # #1539, as setup does since #1548
+        mounted = {"/data", "/run/secrets/sanguity", "/backups", "/watch"}
+        code, said, setup = start_allinone(allinone({"PGID": "0"}), mounted)
+        self.assertTrue(setup, code)
+        code, said, setup = start_allinone(allinone({"PUID": "0"}), mounted)
+        self.assertFalse(setup)
+        self.assertIn("Set PUID to a user other than root", code)
+
+    def test_7d_the_images_health_check_goes_to_its_own_services_never_through_a_proxy(self):   # #1539
+        """The health check opens 127.0.0.1 directly: an HTTP_PROXY in the container's environment (the outbound
+        proxy) would otherwise take the check's requests."""
+        with open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8") as f:
+            release = f.read().split(" AS release\n", 1)[1].split("\nFROM ", 1)[0]
+        check = release.split("\nHEALTHCHECK ", 1)[1].split("\n#", 1)[0]
+        self.assertIn("build_opener(u.ProxyHandler({}))", check)
+        self.assertNotIn("u.urlopen(", check)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
