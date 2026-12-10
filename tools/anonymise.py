@@ -20,7 +20,7 @@ units, values and reference ranges, so it still imports, and changes:
   - notes and messages (free text written about the person) replaced with "Text removed." (unless --keep-notes,
     which keeps them with the names, numbers and dates above cleaned out of them);
   - documents (PDFs, pictures, scans) replaced with placeholders; location tracks (workout routes) left out;
-  - with --jitter, lab and vital-sign values moved by up to that many percent.
+  - with --jitter, lab and vital-sign values (and a C-CDA narrative table's measurements) moved by up to that many percent.
 
 It reports what it changed and what it couldn't be sure of. Automated cleaning misses things, free text above all:
 open the copy and look it over before sharing it (docs/anonymising-exports.md says what to check).
@@ -2220,6 +2220,9 @@ class XmlFile:
             new = {"streetAddressLine": an.street, "city": an.city, "county": an.city, "postalCode": an.postal,
                    "state": lambda s: s, "country": lambda s: s, "addr": an.address_text,
                    "houseNumber": an.ident}.get(l, an.street)(core)
+        elif self.an.jitter and cell is not None and cell["l"] == "td" and not NOT_VALUE_CTX.search(
+                (head or "") + " " + str(cell["a"].get("ID", "")).replace("rng", "range")) and (nv := self._cell_value(core)) is not None:
+            new = nv   # (#1594) a narrative table's measurement moves as the entry's coded value does
         elif head and CSV_ID.search(head) and not re.search(r"(?i)code|phone|type|status", head) and re.search(r"\d", core):
             new = an.ident(core)   # (#1240.2) a cell under "Member ID", "Policy number": an identifier, however short
         elif l == "text" and e["a"].get("representation") == "B64":
@@ -2238,6 +2241,18 @@ class XmlFile:
         else:
             new = an.date_value(core) or an.text(core, self.where())
         return lead + new + trail
+
+    NARRATIVE_VALUE = re.compile(r"^((?:[<>]=?\s*)?\d{1,6}(?:[.,]\d{1,4})?)(?:/(\d{1,3}(?:[.,]\d{1,4})?))?(\s+[^\d\s].*)?$", re.S)
+
+    def _cell_value(self, core):
+        """A narrative cell that is one measurement ("11.2 g/dL", "148/92 mmHg") with each number jittered, else None.
+        A range ("13.5 - 17.5") and a date are not one. Its unit text is cleaned like any other text."""
+        m = self.NARRATIVE_VALUE.match(core)
+        if not m or self.an.date_value(core) is not None:
+            return None
+        first, second, unit = m.groups()
+        out = self.an.jitter_value(first) + ("/" + self.an.jitter_value(second) if second else "")
+        return out + (self.an.text(unit, flag=False) if unit else "")
 
     def where(self):
         return "/".join(e["l"] for e in self.stack[-4:])
