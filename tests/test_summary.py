@@ -8,7 +8,7 @@ today so the "upcoming" appointments stay upcoming.
 
   python3 tests/test_summary.py
 """
-import datetime, io, json, os, re, shutil, sys, tempfile, unittest, zlib
+import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-summary-test-")
@@ -613,6 +613,33 @@ class Summary(unittest.TestCase):
         self.assertIn("No current medications in the records.", text)
         self.assertIn(f"the last {summary.DEFAULT_DAYS} days", text)
 
+    def test_no_results_says_so(self):   # #1567: not "nothing outside its range", which reads like a clean result
+        db = dbm.connect()
+        pid = prof.create_profile(db, "No results (fictional)", owner_id=self.uid["robin"])
+        db.close()
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json=self.opts(appointment=None), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["out_of_range"], r.json()["results"]), ([], {"since": 0, "all": 0}))
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=self.opts(appointment=None), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        text = text_of(r.content)[1]
+        self.assertIn("No results in the records yet.", text)
+        self.assertNotIn("outside the reference range", text)
+        self.assertIsNone(re.search(r"(Out of range|Trends) since .*\(0\)", text), "no empty result sections")
+        self.assertIn("No current medications in the records.", text, "the other sections as they were")
+        # results, none since the chosen day: said so, with the day; the key labs' trends still listed
+        s = self.preview(since=d(-2))
+        self.assertEqual(s["results"]["since"], 0)
+        self.assertGreater(s["results"]["all"], 0)
+        text = text_of(self.pdf(since=d(-2)).content)[1]
+        self.assertRegex(text, r"No results since [A-Z][a-z]{2} \d{1,2}, \d{4}\.")
+        self.assertNotIn("outside the reference range", text)
+        self.assertIn("Trends since", text)
+        # a result since then: as before
+        s = self.preview()
+        self.assertGreater(s["results"]["since"], 0)
+        self.assertNotIn("No results", text_of(self.pdf().content)[1])
+
     # ---------------------------------------------------------------- the phone's and watch's measures (#225)
 
     @classmethod
@@ -940,6 +967,32 @@ class Summary(unittest.TestCase):
         self.assertEqual(b["bmi"]["lead"][1:], ["1 weight from the smart scale left out: more than 12% from the median of the weights within 90 days of it."])
         self.assertEqual(next(r for r in b["targets"]["rows"] if r[0] == "Weight")[4], "1 of 59 weights above it; 1 left out", "205 lb typed in, above it")
         self.assertIn("weight, the smart scale's and those typed in;", b["targets"]["note"])
+
+
+class PreviewHeadline(unittest.TestCase):
+    """(#1567) The preview's headline (www/js/summary.js sumFind) with no results since the "since" day says so, as the
+    PDF does; in node, ranges.js and summary.js loaded as the page loads them, the page around them a stand-in"""
+
+    def find(self, s):
+        js = ("const vm = require('vm'), fs = require('fs');"
+              "const stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+              "const el = (tag, attrs, ...kids) => ({text: (attrs || {}).text, kids: kids.flat()});"
+              "const ctx = vm.createContext({$: () => stub, document: stub, window: stub, MutationObserver: stub, ResizeObserver: stub, el, CFG: {units: {}}});"
+              "for (const f of ['ranges.js', 'summary.js']) vm.runInContext(fs.readFileSync(process.argv[1] + f, 'utf8'), ctx, {filename: f});"
+              "const said = n => n.text ?? n.kids.map(k => typeof k === 'string' ? k : said(k)).join('');"
+              "console.log(JSON.stringify(vm.runInContext('sumFind', ctx)(JSON.parse(process.argv[2]), 'Sep 11, 2026', {}).map(said)));")
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", ""), json.dumps(s)], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        return json.loads(r.stdout)
+
+    def test_no_results_said_first(self):
+        s = {"out_of_range": [], "trends": [], "medications": [], "sections": ["out_of_range", "trends", "medications"]}
+        # the empty trends section isn't shown then, so the line under the headline doesn't name it
+        self.assertEqual(self.find({**s, "results": {"since": 0, "all": 0}}), ["No results in the records yet.", "With no current medications."])
+        self.assertEqual(self.find({**s, "results": {"since": 0, "all": 4}}), ["No results since Sep 11, 2026.", "With no current medications."])
+        self.assertEqual(self.find({**s, "results": {"since": 2, "all": 4}}),
+                         ["Nothing since Sep 11, 2026 is outside its reference range or flagged on its report.", "With no trends and no current medications."])
 
 
 class SharedDraftMoves(unittest.TestCase):
