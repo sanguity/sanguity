@@ -62,39 +62,52 @@ function saidApart(list) {
     else { p.said = `${m[1]} ${unitSaid(m[2])}`; p[5] = r.c ? r.b + fmtNum(p[1]) : ""; }   // its unit as people write it ("37 °C", #1103)
   }
 }
-/* convert series in place (lab series from DATA.labs, or watch series), each with its own conv */
+/* convert series in place (lab series from DATA.labs, or watch series), each with its own conv; then a lab series
+   still in another unit than its name's first series, which it converts to exactly (s.join, server/units.py annotate:
+   #1540, 131 g/L of hemoglobin typed in beside a clinic's g/dL was a chart of its own), in that one's unit, so the
+   test is one chart (same.js joinSeries). Not where the person's choice converted the first: then the rest that can be
+   are in its unit already */
 function applyUnits(list) {
   for (const s of list) {
     const uc = s && !s.uc && ucChoose(s.conv);
-    if (!uc) continue;
-    s.uc = {...uc, from: s.unit};
-    delete s.uk;   // its served unit's form isn't its unit's now: joined by the unit it's shown in (same.js joinSeries, #1102)
-    s.unit = uc.to;
-    for (const [j, p] of s.pts.entries()) {
-      const has = p[5] != null && p[5] !== "", shown = has ? String(p[5]) : p[1] == null ? "" : fmtNum(p[1]), read = has ? valueRead(shown) : null;
-      // a reported text with its own unit ("37 Cel", from an importer that converted it) is kept whole: text that isn't a
-      // value as ranges.js valueRead reads one ("4,5", "=<5" and "> OR = 60" are, #874: they were said as their number)
-      // its report's range said as Labs says one (ranges.js rangeWords, #782), not one from settings, which isn't the report's;
-      // r, its report's low and high as its import read them (#886: its drawer row's, applyUnitsToRows), not another copy's
-      // own: what was reported says its own unit, or isn't the number its import read ("1,250" is, #892: ranges.js numberShaped)
-      p.orig = {v: p.said || shown, ref: p.rs === "settings" ? null : rangeWords(p), own: !!p.said || has && !read && !(typeof p[1] === "number" && numberShaped(shown)),
-        r: p.rs === "settings" || s.rangeFrom?.[j] != null || p[2] == null && p[3] == null ? null : [p[2], p[3]]};
-      if (typeof p[1] === "number") p[1] = p[1] * uc.a + uc.b;
-      for (const i of [2, 3]) { const n = ucNum(p[i]); if (n != null) p[i] = +ucFmt(n * uc.a + uc.b, ucSig(p[i])); }
-      // its number as imported, converted, with its bound as printed ("=<0.500")
-      // (one the page leaves unread, "<1,250", its bound as printed too: #892)
-      if (has) p[5] = typeof p[1] === "number" ? (read ? read.b : (RANGE_BOUND.exec(shown)?.[0] ?? "").trimStart()) + ucFmt(p[1], read ? read.sig : ucSig(shown)) : read ? ucText(uc, shown) : shown;
-      for (const k of ["lo", "hi"]) if (typeof p[k] === "number") p[k] = p[k] * uc.a + uc.b;
-    }
+    if (uc) ucSeries(s, uc);
+  }
+  const first = new Map();
+  for (const s of list) if (s && !s.watch && !first.has(s.name)) first.set(s.name, s);
+  for (const s of list) {
+    const to = s && !s.uc && Array.isArray(s.join) && first.get(s.name), a = to && +s.join[1];
+    if (to && to !== s && !to.uc && to.unit === s.join[0] && isFinite(a) && a > 0) ucSeries(s, {to: to.unit, a, b: 0});
   }
 }
-/* "95 mg/dL, ref 70–99" as reported, for a point of a converted series, with its report's range only ("≤ 100"; none
-   for one whose range is from settings, #782); "" otherwise */
+/* one series converted in place by uc ({to, a, b}), what was reported kept (s.uc.from, p.orig) */
+function ucSeries(s, uc) {
+  s.uc = {...uc, from: s.unit};
+  delete s.uk;   // its served unit's form isn't its unit's now: joined by the unit it's shown in (same.js joinSeries, #1102)
+  s.unit = uc.to;
+  for (const [j, p] of s.pts.entries()) {
+    const has = p[5] != null && p[5] !== "", shown = has ? String(p[5]) : p[1] == null ? "" : fmtNum(p[1]), read = has ? valueRead(shown) : null;
+    // a reported text with its own unit ("37 Cel", from an importer that converted it) is kept whole: text that isn't a
+    // value as ranges.js valueRead reads one ("4,5", "=<5" and "> OR = 60" are, #874: they were said as their number)
+    // its report's range said as Labs says one (ranges.js rangeWords, #782), not one from settings, which isn't the report's;
+    // r, its report's low and high as its import read them (#886: its drawer row's, applyUnitsToRows), not another copy's
+    // own: what was reported says its own unit, or isn't the number its import read ("1,250" is, #892: ranges.js numberShaped)
+    p.orig = {v: p.said || shown, ref: p.rs === "settings" ? null : rangeWords(p), own: !!p.said || has && !read && !(typeof p[1] === "number" && numberShaped(shown)),
+      r: p.rs === "settings" || s.rangeFrom?.[j] != null || p[2] == null && p[3] == null ? null : [p[2], p[3]], uc: s.uc};   // (its series', #1540)
+    if (typeof p[1] === "number") p[1] = p[1] * uc.a + uc.b;
+    for (const i of [2, 3]) { const n = ucNum(p[i]); if (n != null) p[i] = +ucFmt(n * uc.a + uc.b, ucSig(p[i])); }
+    // its number as imported, converted, with its bound as printed ("=<0.500")
+    // (one the page leaves unread, "<1,250", its bound as printed too: #892)
+    if (has) p[5] = typeof p[1] === "number" ? (read ? read.b : (RANGE_BOUND.exec(shown)?.[0] ?? "").trimStart()) + ucFmt(p[1], read ? read.sig : ucSig(shown)) : read ? ucText(uc, shown) : shown;
+    for (const k of ["lo", "hi"]) if (typeof p[k] === "number") p[k] = p[k] * uc.a + uc.b;
+  }
+}
+/* "95 mg/dL, ref 70–99" as reported, for a converted point, with its report's range only ("≤ 100"; none for one whose
+   range is from settings, #782), in the unit its own series came in (#1540: one joined to a series that wasn't); ""
+   otherwise */
 function ucOrig(s, p) {
-  if (s && !s.uc && p && p.said) return p.said;   // reported in another unit, its series not converted (saidApart)
-  if (!s || !s.uc || !p || !p.orig) return "";
-  const o = p.orig;
-  return `${o.v}${o.own ? "" : " " + s.uc.from}${o.ref ? ", ref " + o.ref : ""}`;
+  const o = p && p.orig;
+  if (!o) return s && !s.uc && p && p.said ? p.said : "";   // reported in another unit, its series not converted (saidApart)
+  return `${o.v}${o.own ? "" : " " + o.uc.from}${o.ref ? ", ref " + o.ref : ""}`;
 }
 /* the drawer's result rows' units as people write them (util.js unitSaid, #1103), after applyUnitsToRows: what's
    shown, and what was reported */
