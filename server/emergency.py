@@ -329,13 +329,15 @@ def filename(v, kind, form="page"):
     return f"emergency-card-{slug}{'-wallet' if form == 'wallet' else ''}-{v['saved'] or 'unsaved'}.{kind}"
 
 
-def _block(p, i, k, size, room, more):
-    """The rows of part p (the i-th) showing k of its lines: its heading, then each line wrapped (pdfdoc.wrap keeps the
-    wraps), then "and N more" for the rest."""
+def _block(p, i, k, size, room, more, wraps):
+    """The rows of part p (the i-th) showing k of its lines: its heading, then each line wrapped (wraps keeps each wrap
+    for this one render, so no card text outlives it), then "and N more" for the rest."""
     out = [(0, p["heading"].upper(), size * 0.8, True, False, size * 0.5 if i else 0, True)]
     bold = p["id"] == "alerts"
     for n, t in enumerate(p["lines"][:k]):
-        ws = pdfdoc.wrap(t, size, room - 8, bold)
+        if (t, bold) not in wraps:
+            wraps[t, bold] = pdfdoc.wrap(t, size, room - 8, bold)
+        ws = wraps[t, bold]
         out += [(8, w, size, bold, False, size * 0.15 if n and j == 0 else 0, j < len(ws) - 1) for j, w in enumerate(ws)]
     if k < len(p["lines"]):
         out.append((8, f"and {len(p['lines']) - k} more: {more}", size, False, True, 0, False))
@@ -352,7 +354,7 @@ def _rows(parts, shown, size, room, more, blocks=None):
     out = []
     for i, (p, k) in enumerate(zip(parts, shown)):
         if (i, k) not in blocks:
-            blocks[i, k] = _block(p, i, k, size, room, more)
+            blocks[i, k] = _block(p, i, k, size, room, more, blocks.setdefault("wraps", {}))
         out += blocks[i, k]
     return out
 
