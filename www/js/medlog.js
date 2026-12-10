@@ -318,9 +318,10 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
     btn("taken", "Taken", m, s, row, what), ...(few ? [] : DOSE_ST.slice(1).map(([st, t]) => btn(st, t, m, s, row, what, "dose-wide"))),
     doseMore(what, off, st => log(m, st, s, row, what), few ? "" : "dose-narrow"));
   // (#1547) an "Any time" row with a dose logged today: Log another dose alone (Taken, Taken late and Skipped still
-  // there read as if the tap hadn't registered, so a second tap logged a second dose; and Skipped is for one not taken)
-  const another = (m, row) => el("button", {class: "btn small dose-again", type: "button", text: "Log another dose", "aria-label": `Log another dose: ${m.name}`,
-    ...off, onclick: () => log(m, "taken", null, row, m.name)});
+  // there read as if the tap hadn't registered, so a second tap logged a second dose; and Skipped is for one not taken),
+  // Log a dose while the only ones logged were skipped
+  const another = (m, row, ds) => { const t = ds.some(d => d.status !== "skipped") ? "Log another dose" : "Log a dose";
+    return el("button", {class: "btn small dose-again", type: "button", text: t, "aria-label": `${t}: ${m.name}`, ...off, onclick: () => log(m, "taken", null, row, m.name)}); };
   const logged = d => el("span", {class: "dose-done"}, doseIcon(d.status), [DOSE_LABEL[d.status], fmtTime(d.ts), doseAmt(d)].filter(Boolean).join(" · ") + (d.phone ? ` · from ${d.app}` : ""));
   const none = () => el("span", {class: "hint", text: "Nothing logged"});
   const rows = [];   // [its time, its row]
@@ -347,7 +348,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
     } else if (!sched.length || other.length) rows.push([last, el("li", {class: "dose-today" + (other.length ? " logged" : ""), "data-dose-row": m.key + " "},
       el("span", {class: "dose-slot", text: sched.length ? "Also" : "Any time"}), open(),
       write || other.length ? el("span", {class: "dose-got"}, ...other.map(logged), !write ? null
-        : sched.length || !other.length ? quick(m, null, m.key + " ", m.name) : another(m, m.key + " ")) : none())]);
+        : sched.length || !other.length ? quick(m, null, m.key + " ", m.name) : another(m, m.key + " ", other)) : none())]);
   }
   if (!write && !todays.length) rows.length = 0;   // a viewer's, with nothing logged: the hint says so
   // by time ("HH:MM"), its Also after its medication's last ("HH:MM~"), those with none last ("~"); stable, so a
