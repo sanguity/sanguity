@@ -97,6 +97,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   other than root (#1548).
 - The anonymiser (`tools/anonymise.py`) reads a `.txt` as a table only when a tab, semicolon or pipe separates it or its
   first line is a header of three or more columns, so a short letter whose lines have commas becomes "Text removed."
+- The anonymiser (`tools/anonymise.py`) reads a `.txt` as a table only when its lines have a consistent column count and
+  short cells (and, with commas, a header of three or more columns), so a short letter whose lines have commas becomes "Text removed."
   instead of being kept, signature and all (#1528).
 - The anonymiser (`tools/anonymise.py`) uses a FHIR attachment's `contentType` only when it is a string, so an object
   there no longer ends the run in a traceback with no copy (#1530).
