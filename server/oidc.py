@@ -247,6 +247,7 @@ def redirect_uri(page_origin=None):
 class _Cache:
     def __init__(self):
         self.lock, self.disc, self.jwks, self.fetched, self.failed = threading.Lock(), {}, {}, {}, {}
+        self.asking = threading.Lock()   # (#1551's review) held while a discovery is asked: one at a time
 
     def clear(self):
         with self.lock:
@@ -296,24 +297,38 @@ def discover(db, c, force=False):
     an authorization endpoint, a token endpoint and a JWKS, each https; the code flow; PKCE with S256 where it lists
     its methods; RS256 or ES256 among its ID token algorithms where it lists them. A failure is said again for
     FAILED_SECONDS without asking (#1551: anyone may start a sign-in, and each ask holds a worker and adds an activity
-    row); force (Test connection) asks."""
+    row), and one asked already is waited for (up to OIDC_TIMEOUT), not asked again; force (Test connection) asks."""
     issuer = load(db)["issuer"]
+    if not force and (said := _known(issuer)):
+        return said[0]
+    if not _cache.asking.acquire(timeout=config.setting("OIDC_TIMEOUT")):
+        raise OidcError("The sign-in provider couldn't be reached for its discovery document: it didn't answer in time.", 502)
+    try:
+        if not force and (said := _known(issuer)):   # what the ask waited for said
+            return said[0]
+        try:
+            conf = _checked(c, issuer)
+        except OidcError as e:
+            with _cache.lock:
+                _cache.failed[issuer] = (time.monotonic(), (str(e), e.status, e.counted))
+            raise
+        with _cache.lock:
+            _cache.disc[issuer] = (time.monotonic(), conf)
+            _cache.failed.pop(issuer, None)
+        return conf
+    finally:
+        _cache.asking.release()
+
+
+def _known(issuer):
+    """(the discovery document,) read within CACHE_SECONDS; raises its failure within FAILED_SECONDS; else None."""
     with _cache.lock:
         got, failed = _cache.disc.get(issuer), _cache.failed.get(issuer)
-    if got and not force and time.monotonic() - got[0] < CACHE_SECONDS:
-        return got[1]
-    if failed and not force and time.monotonic() - failed[0] < FAILED_SECONDS:
+    if got and time.monotonic() - got[0] < CACHE_SECONDS:
+        return (got[1],)
+    if failed and time.monotonic() - failed[0] < FAILED_SECONDS:
         raise OidcError(*failed[1])
-    try:
-        conf = _checked(c, issuer)
-    except OidcError as e:
-        with _cache.lock:
-            _cache.failed[issuer] = (time.monotonic(), (str(e), e.status, e.counted))
-        raise
-    with _cache.lock:
-        _cache.disc[issuer] = (time.monotonic(), conf)
-        _cache.failed.pop(issuer, None)
-    return conf
+    return None
 
 
 def _checked(c, issuer):
