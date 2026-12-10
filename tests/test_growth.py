@@ -126,6 +126,42 @@ class GrowthTables(unittest.TestCase):
         self.assertAlmostEqual(gt.percentile(self.T, "weight", "male", 365, sd3 + 0.5 * (sd3 - sd2)), 100 * gt.phi(3.5), places=6)
 
 
+def age_text(person_, days):
+    """The growth charts' age (www/js/health.js gAgeText) of a measurement on each day, for a person {birthDate, dueDate},
+    in node with person.js, growth.js and health.js loaded as the page loads them"""
+    js = ("const vm = require('vm'), fs = require('fs'); const ctx = vm.createContext({CFG: {units: {}, person: JSON.parse(process.argv[2])}});"
+          "for (const f of ['person.js', 'growth.js', 'health.js']) vm.runInContext(fs.readFileSync(process.argv[1] + f, 'utf8'), ctx, {filename: f});"
+          "ctx.DAYS = JSON.parse(process.argv[3]);"
+          "console.log(JSON.stringify(vm.runInContext('DAYS.map(d => gAgeText(growthAge(d), d))', ctx)));")
+    r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", ""), json.dumps(person_), json.dumps(days)],
+                       capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+class AgeText(unittest.TestCase):
+    """(#1525) A child's age beside a measurement counts completed calendar months from the birth date (and, corrected,
+    from the due date), so a monthly birthday is never a month short"""
+
+    def test_birthdays(self):
+        got = age_text({"birthDate": "2025-03-15", "sex": "female"},
+                       ["2025-03-15", "2025-04-04", "2025-04-15", "2026-03-14", "2026-03-15", "2027-03-15", "2027-09-15", "2027-10-14"])
+        self.assertEqual(got, ["0 days", "20 days", "1 month", "11 months", "12 months", "2 years", "2 years 6 months", "2 years 6 months"])
+
+    def test_end_of_month_birth(self):   # born on the 31st: the month is complete on a shorter month's last day
+        self.assertEqual(age_text({"birthDate": "2025-01-31", "sex": "male"}, ["2025-03-30", "2025-03-31", "2026-02-28"]),
+                         ["1 month", "2 months", "13 months"])
+
+    def test_born_on_february_29(self):   # the month is complete on February's last day in a year without one
+        self.assertEqual(age_text({"birthDate": "2024-02-29", "sex": "female"}, ["2024-03-29", "2025-02-28", "2025-03-01", "2026-02-28"]),
+                         ["29 days", "12 months", "12 months", "2 years"])
+
+    def test_corrected_age_counts_from_the_due_date(self):
+        got = age_text({"birthDate": "2025-01-20", "dueDate": "2025-03-01", "sex": "female"}, ["2026-03-01"])
+        self.assertEqual(got, ["13 months (corrected: 12 months)"])
+
+
 class WhereTheTablesAre(unittest.TestCase):
     """(#1195) The server finds growth-lms.json in every install's layout, not only beside server/ as the tests run it:
     the released image keeps the page in nginx's folder, and a checkout install's app has server/ alone in /app (with
