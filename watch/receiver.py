@@ -563,6 +563,13 @@ class Store:
         if cycle.holds(p) and not cycle_on(self.slot):   # (#1239.1) checked while on, written after it went off and
             self.meta("cycle_clean", 0)   # the deletion ran (or the same upload again): the next sweep takes it out of raw/
             self.db.commit()
+        try:
+            return self._ingest(p, digest)
+        except BaseException:   # (#1577) all of it or nothing: what it folded in before failing isn't kept by a later
+            self.db.rollback()   # commit, and its digest stays unrecorded, so each restart's catch_up adds nothing
+            raise
+
+    def _ingest(self, p, digest):
         hae = is_hae(p)
         if not hae and (p.get("test") or p.get("source") not in LD_SOURCES):
             return "skipped"
@@ -1829,6 +1836,7 @@ def reprocess():
         store = Store(slot)
         for k, v in done.items():
             store.meta(k, v)
+        store.db.commit()   # (an upload that fails below rolls back to here)
         n = store.catch_up()   # a new database: every upload in raw/
         store.save()
         store.write_summary()
