@@ -31929,6 +31929,32 @@ def main():
             db = dbm.connect()
             prof_r.delete_profile(db, cpid)
             db.close()
+            # ---- #1540: a result in another unit than its test's first series that converts to it exactly is shown in that
+            # series' unit: 131 g/L of hemoglobin, the latest, beside a clinic's g/dL. Settings' preview of the key-lab tiles
+            # (and the presets' preview, by the same reading) put it in the g/dL series unconverted: "131 g/dL"
+            db = dbm.connect()
+            jpid = prof_r.create_profile(db, "Joined (fictional)", owner_id=owner)
+            for labs1540, fmt1540 in (([{"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "n": 1, "txt": [],
+                                         "pts": [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]]}], "csv"),
+                                      ([{"name": "Hemoglobin", "unit": "g/L", "panel": "CBC", "n": 1, "txt": [],
+                                         "pts": [["2026-11-05T09:00:00", 131.0, 135, 175, "L", "131"]]}], "fhir")):
+                with dbm.transaction(db):
+                    rec_r.store(db, jpid, {"events": [], "details": {}, "labs": labs1540}, "upload", fmt=fmt1540)
+            db.close()
+            js("""async pid => fetch(`api/profiles/${pid}/settings/overview.keyLabs`, {method: 'PUT',
+              headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: ['Hemoglobin']})}).then(r => r.status)""", jpid)
+            page.goto(base + f"/sharing.html?profile={jpid}#dashboard")
+            page.wait_for_selector(".set-preview .tile[data-lab='Hemoglobin']", timeout=15000)
+            tile1540 = js("[...document.querySelectorAll('.set-preview .tile')].map(t => [t.dataset.lab, t.querySelector('.st')?.textContent || '', t.querySelector('.val').textContent])")
+            page.wait_for_selector("#aboutBody .seg", state="attached", timeout=15000)   # (#1079: its last request answered)
+            check("#1540: Settings' preview of the key-lab tiles says a latest result joined to its test's first series in that series' unit "
+                  "(131 g/L typed in beside g/dL: 13.1 g/dL ▼ Low), as the Overview's tile does, never “131 g/dL”",
+                  tile1540 == [["Hemoglobin", "▼ Low", "13.1g/dL"]], tile1540)
+            page.goto(base + "/?profile=1")
+            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            db = dbm.connect()
+            prof_r.delete_profile(db, jpid)
+            db.close()
             # ---- #825: one result twice at one time, its latest, a range on one copy only, in each import order
             # (tests/ranges_matrix.py's LATEST: Potassium's range on the first import's copy, Sodium's on the second's).
             # The Overview's tile read the later copy alone (no ▲ High, "no change since" its own copy) and its list left
