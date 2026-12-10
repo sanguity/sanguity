@@ -31129,18 +31129,18 @@ def main():
             got = js("SERIES.filter(s => !s.watch).flatMap(s => s.pts.map(p => [s.name, s.unit, p[0], p[2], p[3], p[4] || '', p.rs || '']))")
             cfg = js("rangeConfig(CFG)")   # the ranges, with About this person's birth date and sex (#194)
             want = []
-            for unit, pts in (("ng/mL", fe), ("ug/L", ug)):
+            for unit, pts in (("ng/mL", fe), ("ug/L", ug)):   # (#1540: the ug/L in the ng/mL series, its range found in ug/L)
                 for q in pts:
                     hit = None if rng.has_own(q[2], q[3], q[4]) else rng.find(cfg, "Ferritin", unit, q[0])
-                    want.append(["Ferritin", unit_said(unit), q[0], hit["low"] if hit else q[2], hit["high"] if hit else q[3],
+                    want.append(["Ferritin", unit_said("ng/mL"), q[0], hit["low"] if hit else q[2], hit["high"] if hit else q[3],
                                  rng.flag(q[1], hit["low"], hit["high"], rng.comparator(q[5])) if hit else q[4], "settings" if hit else ""])
-            check("…the page applies them as the server does (ranges.js and server/ranges.py agree)", sorted(got) == sorted(want),
+            check("…the page applies them as the server does (ranges.js and server/ranges.py agree)", sorted(got, key=repr) == sorted(want, key=repr),
                   [g for g in got if g not in want][:3])
             check("…by the age on each result's day: the female 36+ row from 2026-03-01, the row for anyone before",
                   [g[4] for g in got if g[1] == "ng/mL" and g[2][:10] in ("2026-02-20", "2026-03-20")] == [200, 150])
             check("…never over a report's own range or flag, nor in another unit",
                   [g[3:] for g in got if g[2].startswith(days[3])][0] == [30, 400, "", ""] and [g for g in got if g[2].startswith(days[11])][0][5:] == ["L", ""]
-                  and all(g[6] == "" for g in got if g[1] == "ug/L"))
+                  and js("SERIES.filter(s => !s.watch).flatMap(s => s.pts.filter(p => p.orig).map(p => p.rs || ''))") == ["", ""])   # (the ug/L, #1540)
             js("state.sel = new Set(['Ferritin']); applyPreset('all'); switchTab('labs', 'chart'); renderLabs()")   # (its charts: Labs opens on Latest, #1160)
             settle(400)
             card = "[...document.querySelectorAll('#charts .chart')].find(c => c.querySelector('.unit').textContent.startsWith('ng/mL'))"
