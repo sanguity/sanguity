@@ -441,6 +441,61 @@ class Export(unittest.TestCase):
         again, _ = load(exported(pid, "matched-1549-again.zip"))   # the loaded profile's export: its importer kept again
         self.assertEqual(matches(again), [("HGB-X 1549", None, 1)])
 
+    def test_an_uploaded_exports_match_covers_its_results(self):   # #1549
+        """The same for an Export everything zip uploaded on the import page (the "sanguity" importer, which leaves out
+        each record's import of the exporting install): the match counts the loaded result and Change and Keep as its
+        own test move it; and the uploaded profile's export, uploaded again, keeps the importer the lab first came from
+        (not the upload's)."""
+        src = self.new_profile("Matched upload 1549 (fictional)")
+        labs = {"events": [], "details": {}, "costs": [], "labs": [
+            {"name": "Hemoglobin", "unit": "g/dL", "key": "x:hgb", "panel": "CBC", "pts": [[D(-30) + "T09:00:00", 13.1, 12, 16, "", "13.1"]]},
+            {"name": "Hematocrit", "unit": "%", "key": "x:hct", "panel": "CBC", "pts": [[D(-30) + "T09:00:00", 40.0, 36, 46, "", "40.0"]]},
+            {"name": "HGB-Y 1549", "unit": "g/dL", "key": "x:hgby", "panel": "CBC", "pts": [[D(-20) + "T09:00:00", 12.0, 12, 16, "L", "12.0"]]}]}
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, src, labs, "upload", fmt="csv")
+        finally:
+            db.close()
+        r = self.robin.post(f"/api/profiles/{src}/labmaps", json={"name": "HGB-Y 1549", "target": "Hemoglobin", "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        charted = lambda pid: sorted(s["name"] for s in self.data(pid)["labs"] for _ in s["pts"])  # noqa: E731
+        listed = lambda pid: self.robin.get(f"/api/profiles/{pid}/labmaps").json()["matches"]  # noqa: E731
+
+        def uploaded(of):   # of's Export everything zip uploaded on the import page of a profile of its own, and saved
+            pid, zipped = self.new_profile("Uploaded copy 1549 (fictional)"), self.robin.get(f"/api/profiles/{of}/export").content
+            db = dbm.connect()
+            try:
+                up = uploads.create(db, pid, None)
+                uploads.add_file(db, pid, up, "sanguity-export.zip", io.BytesIO(zipped))
+                uploads.finish(db, pid, up)
+            finally:
+                db.close()
+            r = self.robin.post(f"/api/profiles/{pid}/uploads/{up}/import", headers=H)
+            jid, end = r.json()["id"], time.time() + 30
+            while time.time() < end:
+                j = self.robin.get(f"/api/profiles/{pid}/jobs/{jid}").json()
+                if j["state"] == "preview":
+                    self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", headers=H)
+                elif j["state"] in ("done", "failed", "discarded"):
+                    break
+                time.sleep(0.05)
+            self.assertEqual(j["state"], "done", j)
+            return pid
+        pid = uploaded(src)
+        self.assertEqual(charted(pid), ["Hematocrit", "Hemoglobin", "Hemoglobin"])
+        self.assertEqual([(m["name"], m["target"], m["results"]) for m in listed(pid)], [("HGB-Y 1549", "Hemoglobin", 1)], "the uploaded result counted")
+        self.assertFalse(any("src_fmt" in s for s in self.data(pid)["labs"]), "not sent to the page")
+        mid = listed(pid)[0]["id"]
+        r = self.robin.patch(f"/api/profiles/{pid}/labmaps/{mid}", json={"target": "Hematocrit", "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        self.assertEqual(charted(pid), ["Hematocrit", "Hematocrit", "Hemoglobin"], "Change moves the uploaded result")
+        r = self.robin.patch(f"/api/profiles/{pid}/labmaps/{mid}", json={"target": None, "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        self.assertEqual(charted(pid), ["HGB-Y 1549", "Hematocrit", "Hemoglobin"], "Keep as its own test moves it")
+        again = uploaded(pid)   # the uploaded profile's export, uploaded: the lab's first importer, "csv", kept
+        self.assertEqual([(m["name"], m["target"], m["results"], m["importer"]) for m in listed(again)], [("HGB-Y 1549", None, 1, "csv")])
+
     def test_a_damaged_export_is_refused_whole(self):
         z = zipfile.ZipFile(io.BytesIO(self.export()))
         data = json.loads(z.read("data.json"))
