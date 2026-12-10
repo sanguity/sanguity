@@ -357,11 +357,13 @@ def wants(db, uid, pid, kind):
 
 
 def drop_without_access(db):
-    """(#1571) The opt-ins of people no longer members of their profile end for good: they can't see or turn them off,
-    and the profile shared with them again mustn't send to their topic before they choose it again. Called with the
-    other things lost access ends (accounts.end_lost_access). Returns how many."""
+    """(#1571) The opt-ins of people no longer members of their profile, or whose account is disabled, end for good, as
+    their calendar feeds do: they can't see or turn them off, and the profile shared with them again (or the account
+    enabled) mustn't send to their topic before they choose it again. Called with the other things lost access ends
+    (accounts.end_lost_access). Returns how many."""
     return db.execute("""DELETE FROM notify_optins WHERE NOT EXISTS (SELECT 1 FROM memberships m
-                         WHERE m.user_id = notify_optins.user_id AND m.profile_id = notify_optins.profile_id)""").rowcount
+                         WHERE m.user_id = notify_optins.user_id AND m.profile_id = notify_optins.profile_id)
+                         OR EXISTS (SELECT 1 FROM users u WHERE u.id = notify_optins.user_id AND u.disabled = 1)""").rowcount
 
 
 def choices(db, uid):

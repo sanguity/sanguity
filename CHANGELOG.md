@@ -55,8 +55,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   enabling a disabled account now require a fresh identity check (#1564).
 - Accounts: two admins demoting, disabling or removing each other at the same moment can no longer both succeed and
   leave the install without an active admin; account edits now run atomically in one transaction (#1565).
-- Sharing: removing someone from a profile now also ends their notifications for it, so sharing it with them again
-  doesn't send to their topic before they turn them back on (#1571).
+- Sharing: removing someone from a profile, or disabling their account, now also ends their notifications for it, so
+  sharing it with them again or enabling the account doesn't send to their topic before they turn them back on (#1571).
 - `manage create-user --admin` now makes the new admin owner of the profiles nobody has access to only when it's the
   install's first account, and then says which in its output and in each profile's activity; a later admin made there
   owns none (#1575).
