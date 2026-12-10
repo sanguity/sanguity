@@ -337,7 +337,7 @@ class OIDC(unittest.TestCase):
         self.assertEqual(q(url).get("prompt"), "login", "a sign-in left at the provider: the next one is asked too")
         self.assertEqual(self.come_back(c, url).status_code, 200)
         self.assertNotIn("prompt", q(self.start(c)[1]), "signed in at the provider since: not asked again")
-        with mock.patch.object(main, "_secure", lambda request: True), mock.patch.object(routes_oidc, "_secure", lambda request: True):
+        with mock.patch.object(main, "_secure", lambda request: True), mock.patch.object(routes_oidc, "_secure", lambda request: True):   # weakened: stands in for an HTTPS request so the HTTPS cookie is set; _secure itself is not what is tested
             r = client().post("/api/logout", headers=H)
             mark = [v for v in r.headers.get_list("set-cookie") if "oidc" in v]
             self.assertEqual(len(mark), 1, mark)
