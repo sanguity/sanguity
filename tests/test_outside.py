@@ -981,6 +981,43 @@ class View(unittest.TestCase):
         db.close()
         self.assertEqual((entry["action"], entry["detail"]), ("outside.cleared", {"contacts": n}))
 
+    def test_clearing_the_history_leaves_each_profile_a_trace(self):   # #1556
+        """An admin's clear takes each profile's own "outside" entries, which its owners read: the prompt says so, and
+        each profile that had some keeps one entry saying its outside contacts were cleared, how many and by whom,
+        even a profile the admin isn't a member of. One with none gets nothing."""
+        from server import activity
+        db = dbm.connect()
+        try:
+            kims = prof.create_profile(db, "Kim's (fictional)", owner_id=self.uids["kim"])   # robin isn't a member
+            db.execute("DELETE FROM activity WHERE action IN ('outside', 'outside.cleared')")
+            db.execute("DELETE FROM outside_contacts")
+            for pid, n in ((self.pid, 2), (kims, 1), (None, 1)):
+                for _ in range(n):
+                    activity.log(db, "outside", None, pid, {"host": "fhir.example.org", "purpose": "a connected source"},
+                                 actor=activity.SCHEDULED_SYNC)
+        finally:
+            db.close()
+        r = self.robin.post("/api/outside/clear", json={}, headers=H)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("each profile's own activity loses its entries of them", r.json()["detail"]["confirm"]["message"])
+        r = self.robin.post("/api/outside/clear", json={"confirm": 4}, headers=H)
+        self.assertEqual(r.json(), {"cleared": 4})
+        db = dbm.connect()
+        try:
+            got = {pid: [(e["actor"], e["action"], e["detail"]) for e in activity.for_profile(db, pid)]
+                   for pid in (self.pid, kims, self.other)}
+            install = activity.for_accounts(db, limit=1)[0]
+        finally:
+            db.close()
+        self.assertEqual(got[self.pid], [("robin", "outside.cleared", {"contacts": 2})])
+        self.assertEqual(got[kims], [("robin", "outside.cleared", {"contacts": 1})])
+        self.assertNotIn("outside.cleared", [a for _, a, _ in got[self.other]], "a profile with none: nothing to say")
+        self.assertEqual((install["action"], install["detail"]), ("outside.cleared", {"contacts": 4}))
+        # what kim, its owner, reads in its log
+        r = self.kim.get(f"/api/profiles/{kims}/activity")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(("robin", "outside.cleared"), [(e["actor"], e["action"]) for e in r.json()])
+
     def test_signed_out_gets_nothing(self):
         self.assertEqual(client().get("/api/outside").status_code, 401)
 
