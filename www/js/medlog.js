@@ -236,7 +236,11 @@ async function doseSend(path, opts, msg, after) {
   const same = after.med && drawerSaved(msg, at);
   storePut("doses", j);
   if (same) medAgain(MEDS.find(x => x.key === after.med));
-  else if (!document.activeElement || document.activeElement === document.body) document.querySelector(`#view-${state.tab} [data-dose-row="${CSS.escape(after.row)}"] .dose-med`)?.focus({preventScroll: true});
+  else if (!document.activeElement || document.activeElement === document.body) {
+    // (#1547) on an "Any time" row now offering Log another dose, that; else the row's medication
+    const r = document.querySelector(`#view-${state.tab} [data-dose-row="${CSS.escape(after.row)}"]`);
+    (r?.querySelector(".dose-again") || r?.querySelector(".dose-med"))?.focus({preventScroll: true});
+  }
   // the toast says what was logged: "Saving…" taken out of the line and the status line, not left there once saved
   if (after.row && opts.method === "POST" && j.id != null) { sayIn(msg, ""); return doseUndo(pid, j.id, after); }
   announce(opts.method === "DELETE" ? "Dose removed from the log." : after.say ? `Logged. ${after.say}.` : "Dose logged.");
@@ -313,6 +317,10 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   const quick = (m, s, row, what) => el("span", {class: "dose-quick", role: "group", "aria-label": `Log ${what}`},
     btn("taken", "Taken", m, s, row, what), ...(few ? [] : DOSE_ST.slice(1).map(([st, t]) => btn(st, t, m, s, row, what, "dose-wide"))),
     doseMore(what, off, st => log(m, st, s, row, what), few ? "" : "dose-narrow"));
+  // (#1547) an "Any time" row with a dose logged today: Log another dose alone (Taken, Taken late and Skipped still
+  // there read as if the tap hadn't registered, so a second tap logged a second dose; and Skipped is for one not taken)
+  const another = (m, row) => el("button", {class: "btn small dose-again", type: "button", text: "Log another dose", "aria-label": `Log another dose: ${m.name}`,
+    ...off, onclick: () => log(m, "taken", null, row, m.name)});
   const logged = d => el("span", {class: "dose-done"}, doseIcon(d.status), [DOSE_LABEL[d.status], fmtTime(d.ts), doseAmt(d)].filter(Boolean).join(" · ") + (d.phone ? ` · from ${d.app}` : ""));
   const none = () => el("span", {class: "hint", text: "Nothing logged"});
   const rows = [];   // [its time, its row]
@@ -338,7 +346,8 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
           "aria-label": `Log a dose: ${m.name}, as needed`, ...off, onclick: () => away || doseForm(m, null, {amount: need.dose?.amount, unit: need.dose?.unit, asneeded: true})}) : null) : none())]);
     } else if (!sched.length || other.length) rows.push([last, el("li", {class: "dose-today" + (other.length ? " logged" : ""), "data-dose-row": m.key + " "},
       el("span", {class: "dose-slot", text: sched.length ? "Also" : "Any time"}), open(),
-      write || other.length ? el("span", {class: "dose-got"}, ...other.map(logged), write ? quick(m, null, m.key + " ", m.name) : null) : none())]);
+      write || other.length ? el("span", {class: "dose-got"}, ...other.map(logged), !write ? null
+        : sched.length || !other.length ? quick(m, null, m.key + " ", m.name) : another(m, m.key + " ")) : none())]);
   }
   if (!write && !todays.length) rows.length = 0;   // a viewer's, with nothing logged: the hint says so
   // by time ("HH:MM"), its Also after its medication's last ("HH:MM~"), those with none last ("~"); stable, so a
