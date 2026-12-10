@@ -20,6 +20,14 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   plain HTTP), so an HTTPS request rejects a plain `sg_session` cookie and an ended `__Host-` cookie no longer hides a
   live `sg_session` over plain HTTP; signing in over HTTPS also ends any replaced plain-HTTP session row (switching
   between HTTP and HTTPS or changing `COOKIE_SECURE` requires signing in again) (#1560).
+- Built-in HTTPS: an `X-Forwarded-Host`, `-Proto` or `-For` a client sends straight to the HTTPS port is dropped
+  before the app sees it, so it no longer passes the cross-site check for another site's page or changes the addresses
+  the app gives out (#1518).
+- Built-in HTTPS: every answer, the host check's and cross-site check's refusals and addresses with nothing there
+  included, now carries nginx's security headers (`no-store`, `nosniff`, `X-Frame-Options`, the content security
+  policy, referrer and robots rules), keeping any an answer sets itself (#1587).
+- A request sent to a name that isn't one of this server's is refused without naming its public address, and the
+  sign-in page says the sign-in provider is off without naming the provider's host (#1592).
 - An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
   settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
   second factor (#1542).
@@ -33,6 +41,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   throttled per account (with a ticket), known browser, or address group (an IPv6 `/64`), and pending passkey
   challenges are capped per account or address group so a flood from one address group can't evict other people's
   prompts (#1569).
+- At the Trace log level, query field names are written escaped, so a field name holding a line break can no longer
+  add a line of its own to the log (#1578).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).

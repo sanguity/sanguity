@@ -233,6 +233,8 @@ Not opened as issues; written up here for the owner to file or drop:
   - The check's real strength is the `X-Sanguity` header. A cross-site page can't send it without a CORS
     preflight, and the app never grants one.
   - A client that forges `X-Forwarded-Host` only affects its own requests and answers.
+  - Built-in HTTPS (#1518), reached by clients directly, drops `X-Forwarded-Host`, `-Proto` and `-For` before the
+    app sees them (`https_guard.ToBase`), and sets nginx's security headers on every answer, refusals too (#1587).
   - DNS rebinding (#1064): with public addresses set, a request whose Host or `X-Forwarded-Host` is a name that
     isn't one of the server's (the public addresses' names, localhost, a dotless name, `.local`, `.lan`, `.home`,
     `.home.arpa`, `.internal`) is refused on every route and logged (`main._foreign_host`); IP addresses always pass.
