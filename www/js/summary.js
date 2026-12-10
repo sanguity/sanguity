@@ -164,10 +164,15 @@ function trendCell(r) {
 const nOf = (n, one, many = one + "s") => `${n ? n.toLocaleString("en-US") : "no"} ${n === 1 ? one : many}`;
 const andList = xs => xs.length < 2 ? (xs[0] || "") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
 const midLabel = t => /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+/* (#1567) with no lab results since the "since" day, and a results section ticked, the summary says so first, as the
+   PDF does (server/summary.py no_results): not "nothing is outside its range", which reads like a clean result */
+const sumNone = (s, since) => s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
+  ? (s.results.all ? `No results since ${since}` : "No results in the records yet") : "";
 function sumFind(s, since, labels) {
-  const oor = s.out_of_range;
+  const oor = s.out_of_range, none = sumNone(s, since);
   let find;
-  if (!oor) find = [`A summary since ${since}`];
+  if (none) find = [none];
+  else if (!oor) find = [`A summary since ${since}`];
   else if (!oor.length) find = [`Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
   else {
     const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = oor.map(r => r.flag);
@@ -177,7 +182,7 @@ function sumFind(s, since, labels) {
   }
   const has = [];
   for (const id of s.sections) {
-    if (id === "out_of_range") continue;
+    if (id === "out_of_range" || (id === "trends" && none && !s.trends.length)) continue;   // (#1567) not shown then
     const n = id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(s.medications.length, "current medication")
       : id === "family" ? (s.family.length ? `family history of ${nOf(s.family.length, "relative")}` : "no family history") : id === "appointments" ? nOf(s.appointments.length, "upcoming appointment")
       : id === "questions" ? nOf(s.questions.length, "question") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
@@ -205,6 +210,7 @@ function renderPreview(s) {
   // under a table and the charts, what their flags are judged against, as the PDF says it (the server's notes, #752)
   const said = k => s.notes?.[k] ? el("p", {class: "hint sum-said", text: s.notes[k]}) : null;
   for (const id of s.sections) {
+    if ((id === "out_of_range" || id === "trends") && sumNone(s, since) && !s[id].length) continue;   // said first (#1567), as the PDF leaves them out
     if (id === "out_of_range") {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(s.out_of_range.map(r => r.flag), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},

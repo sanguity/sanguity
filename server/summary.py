@@ -461,7 +461,9 @@ def build(db, pid, uid, profile_name, opts):
     trend_names = key_labs + [n for n in picked if isinstance(n, str) and n in series and n not in key_labs]
 
     out = {"profile": profile_name, "prepared": now, "date_format": date_format(db, uid), "for": upcoming[appt] if appt is not None else None,
-           "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE}
+           "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE,
+           # (#1567) how many lab results since then, and in all: with none since, both files say so first
+           "results": {"since": sum(p["d"] > since for s in each(series) for p in s["pts"]), "all": sum(len(s["pts"]) for s in each(series))}}
     if "out_of_range" in wanted:
         rows = []
         for s in each(series):   # a lab in two units: each its own row (#781)
@@ -525,6 +527,16 @@ def build(db, pid, uid, profile_name, opts):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does
     out["notes"] = notes(out)
     return out
+
+
+def no_results(s):
+    """(#1567) What a summary with no lab results since its "since" day says first, the preview's (summary.js sumFind)
+    words too: "No results in the records yet." or "No results since <date>."; "" with results since then, or with
+    neither results section ticked."""
+    n = s.get("results") or {}
+    if n.get("since", 1) or not {"out_of_range", "trends"} & set(s["sections"]):
+        return ""
+    return f"No results since {fmt_date(s['since']['date'])}." if n.get("all") else "No results in the records yet."
 
 
 def uses_settings(r):
@@ -916,9 +928,16 @@ def _render(s, charts):
         p.text(MARGIN, lay.y, line, 10, False, INK)
         lay.y -= 13
     lay.y += 5
+    lead = no_results(s)
+    if lead:   # (#1567) said first; the results sections with nothing in them are left out
+        lay.y -= 10
+        p.text(MARGIN, lay.y, lead, 11, True, INK)
+        lay.y -= 4
 
     labels, said = dict(sections()), s.get("notes") or notes(s)
     for sid in s["sections"]:
+        if lead and sid in ("out_of_range", "trends") and not s[sid]:
+            continue
         try:
             if sid == "out_of_range":
                 rows = s["out_of_range"]
