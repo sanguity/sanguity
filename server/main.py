@@ -623,6 +623,8 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
                                       linked_build=not dbm.meta_get(db, "build_unlinked"))
             activity.log(db, "create", first, pid, ip=_client_ip(request))
             watch_keys.retire_unused(db)   # (#1103) no phone used the install's single secret: none to keep taking
+        from . import updates
+        updates.seen(db)   # (#1597) the version set up on: nothing to say it was updated to
     sec.throttle.clear(*keys)
     watch_keys.publish(db)   # the receiver told, as at start-up: a single secret retired above is refused (#1103)
     if body.demo:   # (#1101) beside the person's own profile, never in it; the account is made either way
@@ -1067,6 +1069,7 @@ def me(s=Depends(any_user), db=Depends(get_db)):
             "stage": general.STAGE or None,   # (#1196) beside it: "beta"
             "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
             "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
+            "updated": _updated_for(db, s),   # (#1597) admins: "Updated to X.Y.Z" once, after an update (nav.js)
             "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
             # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
             "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
@@ -1083,6 +1086,15 @@ def _update_for(db, s):
     updates.maybe_check(db)
     st = updates.state(db)
     return {"version": st["latest"], "url": st["url"]} if st["newer"] else None
+
+
+def _updated_for(db, s):
+    """(#1597) For an admin who may dismiss it (main.admin's checks: nothing left to set up first): {"version", "url"}
+    of the version this server now runs, until an admin has dismissed it; else None. Asks nobody, so the check may be off."""
+    if not accounts.is_admin(db, s) or must_change(db, s) or (accounts.two_factor_required(db) and not accounts.signed_in_with_two(db, s)):
+        return None
+    from . import updates
+    return updates.updated(db)
 
 
 def _session_ends(db, s):

@@ -332,13 +332,40 @@ docker compose pull && docker compose up -d
 Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Each release image is built on
 the Python and Alpine images of its day, so upgrading also brings their security patches.
 
-**A checkout install:** run the update command in the table above at least once a month, and soon after a
+**A checkout install:** back up, then run the update command in the checkout's folder:
+
+```sh
+git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d
+```
+
+Run it at least once a month, and soon after a
 security fix is announced (watch the repository's releases). Besides the code, it pulls the newest nginx image and
 rebuilds the app on the newest Python base image, so the operating system and Python get their security patches;
 `docker compose up -d --build` alone keeps the images of the day you installed. It needs Docker Compose 2.15 or
 later (`docker compose version`). Dependency updates are proposed weekly in this repository by Dependabot
 (`.github/dependabot.yml`) and reach `main` with each release. `main` is the latest release; to follow the next one
 as it's built, `git checkout dev`; to pin a release, check out its tag: `git fetch --tags && git checkout v1.2.0`.
+
+**The TrueNAS app:** back up, then in TrueNAS: Apps, Sanguity, then Update.
+
+**Unraid:** back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.
+
+**CasaOS:** back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update.
+
+**The all-in-one container, run by itself:** back up, then pull the new image, and remove the container and run it
+again with the same docker run options:
+
+```sh
+docker pull ghcr.io/sanguity/sanguity:latest
+```
+
+**In the app** (#1597): with **Check for new versions** on (Settings → Install → General → This server), an admin
+sees there when a newer release is out, and what to do: its **Upgrade notes**, read from the same answer as the
+check (shown as plain text; the notes of any release between yours and it are on the releases page), **Back up now**
+(the same backup as Settings → Install → Backups) with when the last one was taken, and the steps above for the way
+this server runs, or all of them where it can't tell. After an update, an admin's next page says **Updated to**
+the new version once, with a link to its notes, until an admin dismisses it; this asks nobody, so it's there with
+the check off too. A fresh install says nothing.
 
 ### Upgrading to a release
 

@@ -478,6 +478,14 @@ def updates_check_now(s=Depends(admin), db=Depends(get_db)):
     return _instance(db)
 
 
+@router.post("/api/settings/install/updates/seen")
+def updates_seen(s=Depends(admin), db=Depends(get_db)):
+    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version."""
+    from . import updates
+    updates.seen(db)
+    return {"updated": None}
+
+
 # ---------------------------------------------------------------- the settings that need a restart (#1121, server_settings.py),
 # each in its section of Settings → Install (#1173, www/js/restart.js)
 

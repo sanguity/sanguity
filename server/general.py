@@ -71,6 +71,30 @@ KINDS = {
 }
 
 
+# (#1597) how to update, for each way it's deployed but "other": (README.md#updating's name for it, what to do, the
+# commands), README's words and commands as they are there (tests/test_outside.py compares them), shown by the
+# update notice (Install → General → This server); an install that isn't named gets every one
+UPDATE = {
+    "release": ("A release install", "back up, then pick the new version and start it:",
+                ["curl -fsSL -o compose.yaml https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml",
+                 "docker compose pull && docker compose up -d"]),
+    "compose": ("A checkout install", "back up, then run the update command in the checkout's folder:",
+                ["git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d"]),
+    "truenas": ("The TrueNAS app", "back up, then in TrueNAS: Apps, Sanguity, then Update.", []),
+    "unraid": ("Unraid", "back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.", []),
+    "casaos": ("CasaOS", "back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update.", []),
+    "allinone": ("The all-in-one container, run by itself", "back up, then pull the new image, and remove the container "
+                 "and run it again with the same docker run options:", ["docker pull ghcr.io/sanguity/sanguity:latest"]),
+}
+
+
+def update_ways():
+    """(#1597) [{"kind", "title", "say", "commands"}]: how to update this server, for the way it's deployed; every
+    way where it isn't named."""
+    kind = deployment()
+    return [{"kind": k, "title": t, "say": say, "commands": c} for k, (t, say, c) in UPDATE.items() if kind in (k, "other")]
+
+
 # (#1367) About's "Settings" row: where the install settings are changed; the container's own are KINDS' "settings"
 SETTINGS_WHERE = ("Changed here, on Settings → Install, in the section each belongs to (General, Accounts and sign-in, Backups, "
                   "Logs and activity, Outside connections), and kept with the data. The environment set them "
