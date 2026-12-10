@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, ecard, emergency, main, medications, person, profiles as prof, records  # noqa: E402
+from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, profiles as prof, records  # noqa: E402
 import test_qr   # noqa: E402  (its reader: the QR code read back)
 import logging   # noqa: E402
 
@@ -208,6 +208,73 @@ class Rules(unittest.TestCase):
             for words in ("1/3 tablet each morning", "50 µg daily", "INR != 3"):
                 self.assertIn(words, drawn, form)
             self.assertNotIn(" 13 tablet", drawn)
+
+    # #1557: the wallet PDF at the editor's limits in a second or two
+    @staticmethod
+    def _old_wrap(text, size, room, bold=False):
+        """pdfdoc.wrap as it was: a word longer than a line cut by re-measuring every prefix."""
+        w = lambda t: pdfdoc.width(t, size, bold)   # noqa: E731
+        lines = []
+        for para in str(text).split("\n"):
+            if w(para) <= room:
+                lines.append(pdfdoc.plain(para))
+                continue
+            line = ""
+            for word in pdfdoc.plain(para).split(" "):
+                if not word:
+                    continue
+                trial = f"{line} {word}" if line else word
+                if w(trial) <= room:
+                    line = trial
+                    continue
+                if line:
+                    lines.append(line)
+                while w(word) > room and len(word) > 1:
+                    n = len(word) - 1
+                    while n > 1 and w(word[:n]) > room:
+                        n -= 1
+                    lines.append(word[:n])
+                    word = word[n:]
+                line = word
+            lines.append(line)
+        return lines
+
+    def test_wrap_gives_the_lines_it_always_did(self):
+        corpus = [t for t in re.findall(r"\"([^\"\n]{8,})\"", open(__file__, encoding="utf-8").read())]
+        corpus += ["W" * 300, "i" * 300, "a " + "Wi" * 150 + " b", "one  two   three\nfour " + "x" * 90, "", " ", "Łukasz Żółć " * 20,
+                   "Алексей (брат) 555-0100 " * 8]
+        self.assertGreater(len(corpus), 100)
+        for size, room, bold in ((9, 100, False), (6, 60, True), (10.5, 227, False), (18, 515, True), (8, 8, False)):
+            for t in corpus:
+                t = t[:60] if room == 8 else t   # (a line a character long: the old wrap is slow on long words)
+                self.assertEqual(list(pdfdoc.wrap(t, size, room, bold)), self._old_wrap(t, size, room, bold), (t, size, room))
+
+    def test_a_card_at_the_editors_limits_makes_its_pdfs_in_seconds(self):
+        import time
+        sections = {i: {"print": True, "lines": [{"text": f"{n:02d} " + ("W" * 296 if n % 2 else ("word " * 58).strip() + " " + "m" * 5)}
+                                                  for n in range(ecard.MOST_LINES)]} for i in ecard.IDS}
+        sections["alerts"]["lines"] = [{"text": "Q" * ecard.MOST_TEXT} for _ in range(ecard.MOST_LINES)]
+        v = emergency.view(ecard.check({"name": "N" * ecard.MOST_NAME, "sections": sections}), "Robin")
+        for form in ("wallet", "page"):
+            t = time.time()
+            pdf = emergency.render_pdf(v, "letter", form)
+            took = time.time() - t
+            self.assertTrue(pdf.startswith(b"%PDF"))
+            self.assertLess(took, 2, f"{form}: {took:.1f} s")
+
+    def test_an_ordinary_cards_pdf_bytes_are_as_they_were(self):
+        import hashlib
+        words = "Fictional words that go on long enough to wrap onto a second row of the card and then a few more so it wraps twice at least"
+        card = ecard.check({"name": "Robin Quinn Example", "sections": {i: {"lines": [
+            {"text": f"{i} {n} " + (words if n % 3 == 0 else "short line " + "Supercalifragilisticexpialidocious" * (n % 4))}
+            for n in range(14)]} for i in ecard.IDS}})
+        v = emergency.view(card, "Robin")
+        want = {("letter", "page"): "f99b94ed9ab5a258bdbc707bc55dda1c0d1786bb038134e546215a9da3123955",
+                ("letter", "wallet"): "eebbf496691967643b0206bf2f52a4276454800121b4480d2f2dcaf75c7c81d3",
+                ("a4", "page"): "46d3f84a71c4f758da8f79c2a9b48e815cec7e1806d6cac73dcf17256df6a576",
+                ("a4", "wallet"): "6d8c0bbd44519e698058611bf4409b2e253081bbc04389a5783c29c5401a0ab7"}
+        for (paper, form), h in want.items():
+            self.assertEqual(hashlib.sha256(emergency.render_pdf(v, paper, form)).hexdigest(), h, (paper, form))
 
     def test_headings_and_lines_kept_together_at_a_fold(self):   # #1174
         """Cards whose sections land at each place by a wallet card's folds and a full page's end (every count of lines
