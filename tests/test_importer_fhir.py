@@ -619,6 +619,40 @@ class Flags(unittest.TestCase):
                           "Basophils": "", "Urine culture": "A"})
 
 
+    def test_positive_and_detected_are_a_text_results_text(self):
+        """#842: HL7's interpretation codes POS (positive) and DET (detected) on a result with no value of its own were
+        dropped (report_flag doesn't read them), so the result had no text at all. They're kept as its text, "Positive"
+        or "Detected", in the row and the series' text results, and set no flag (a positive pregnancy test isn't
+        abnormal): only the report's own H, L or A flag does. A result's own text or number is kept as it is."""
+        v3 = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+        code = lambda *cs: {"coding": [{"system": v3, "code": c} for c in cs]}
+
+        def obs(i, name, interp, value=None):
+            o = {"resourceType": "Observation", "id": f"p{i}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                 "code": {"text": name}, "effectiveDateTime": "2025-03-04T09:45:00-06:00", "interpretation": interp}
+            if isinstance(value, str):
+                o["valueString"] = value
+            elif value is not None:
+                o["valueQuantity"] = {"value": value, "unit": "mg/L"}
+            return {"resource": o}
+        entries = [obs(0, "hCG, Urine", [code("POS")]), obs(1, "SARS-CoV-2 RNA", [code("DET")]),
+                   obs(2, "Strep A Antigen", [code("POS"), code("A")]), obs(3, "RPR", [code("POS")], "Reactive"),
+                   obs(4, "CRP", [code("POS")], 3.1), obs(5, "Influenza A RNA", [code("N")]),
+                   obs(6, "Influenza B RNA", code("A", "DET"))]   # (one concept, DSTU2's shape)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with open(os.path.join(tmp, "text.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        d = fhir.parse({"text.json": os.path.join(tmp, "text.json")})["data"]
+        self.assertEqual({r[0]: [r[1], r[4]] for e in d["details"].values() if e.get("type") == "result" for r in e.get("rows") or []},
+                         {"hCG, Urine": ["Positive", ""], "SARS-CoV-2 RNA": ["Detected", ""], "Strep A Antigen": ["Positive", "A"],
+                          "RPR": ["Reactive", ""], "CRP": ["3.1", ""], "Influenza A RNA": ["", ""], "Influenza B RNA": ["Detected", "A"]})
+        self.assertEqual({s["name"]: [t for _, t in s["txt"]] for s in d["labs"] if s["txt"]},
+                         {"hCG, Urine": ["Positive"], "SARS-CoV-2 RNA": ["Detected"], "Strep A Antigen": ["Positive"], "RPR": ["Reactive"],
+                          "Influenza B RNA": ["Detected"]})
+        self.assertEqual([p[4] for s in d["labs"] for p in s["pts"]], [""])   # the CRP's: no flag from POS
+
+
 class ImpossibleDates(unittest.TestCase):
     """#1360: an Observation dated 2026-02-30 was kept as written, and the browser read it as Mar 2 ("Mar 2, 2026 HDL
     Cholesterol 55 mg/dL", no warning). A date that isn't on the calendar is refused with a warning, never moved."""
