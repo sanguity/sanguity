@@ -12,9 +12,49 @@ nothing reaches the app behind nginx before then."""
 import threading
 import time
 
+import h11
 import uvicorn
+from uvicorn.protocols.http.h11_impl import H11Protocol
 
 from . import server_settings
+
+HEAD_SECONDS = 60   # (#1519) nginx's client_header_timeout (its default, as nginx.conf leaves it)
+MOST_CONNECTIONS = 1024   # docker/nginx-main.conf's worker_connections
+
+
+class HeadInTime(H11Protocol):
+    """(#1519) A connection whose request head hasn't all arrived within HEAD_SECONDS is closed: a new connection's
+    first, or the next on a kept-alive one (uvicorn's keep-alive timeout stops at its first byte), as nginx does.
+    Timed while h11 waits for a head (IDLE), stopped once one has arrived; the TLS handshake before it is asyncio's
+    (60 s)."""
+    head_timer = None
+
+    def connection_made(self, transport):
+        super().connection_made(transport)
+        self.time_head()
+
+    def handle_events(self):
+        super().handle_events()
+        self.time_head()
+
+    def time_head(self):
+        if self.conn.their_state is h11.IDLE and not self.transport.is_closing():
+            if self.head_timer is None:
+                self.head_timer = self.loop.call_later(HEAD_SECONDS, self.head_too_slow)
+        elif self.head_timer is not None:
+            self.head_timer.cancel()
+            self.head_timer = None
+
+    def head_too_slow(self):
+        self.head_timer = None
+        if self.conn.their_state is h11.IDLE:
+            self.transport.abort()   # at once: a TLS close would wait for the peer's close_notify
+
+    def connection_lost(self, exc):
+        if self.head_timer is not None:
+            self.head_timer.cancel()
+            self.head_timer = None
+        super().connection_lost(exc)
 
 
 def refuse_newer_database():
@@ -40,9 +80,11 @@ def refuse_newer_database():
 
 def https_server(app, files, port):
     """(#1159's review) The built-in HTTPS listener: reached by clients directly, so no forwarded header believed, and
-    nginx.conf's limits (https_guard)."""
+    nginx's limits: nginx.conf's (https_guard), and (#1519) a request head in time and a cap on connections (past it,
+    a 503)."""
     return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, ssl_certfile=files[0], ssl_keyfile=files[1],
-                                         proxy_headers=False, server_header=False, access_log=False, lifespan="off"))
+                                         proxy_headers=False, server_header=False, access_log=False, lifespan="off",
+                                         http=HeadInTime, limit_concurrency=MOST_CONNECTIONS))
 
 
 def serve_once_started(server, https, poll=0.1):

@@ -33,6 +33,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Built-in HTTPS now starts listening only once the app's start-up (database upgrade, keys, re-encryption after a key
   rotation) is done, as nothing reaches the app behind nginx before then; it used to answer during it, signed-in
   requests reaching a database mid-upgrade and sign-ins answering 500 (#1576).
+- Built-in HTTPS now closes a connection whose request headers haven't all arrived within 60 seconds and caps its
+  connections at 1024 (more are answered 503), as nginx does; a client could hold connections open with unfinished
+  headers until the server ran out of file descriptors and nobody could sign in (#1519).
 - An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
   settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
   second factor (#1542).
