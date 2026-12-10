@@ -5,9 +5,11 @@
    api/share/view in the request body. Once read it goes from the address (#1555: a printed page's header or footer
    has the address, so each sheet carried a working link), kept for the page's own requests and, for a reload, in its
    history entry (history.state). The browser's own history and address suggestions still hold the address first
-   opened, token and all: taking it out of the address can't reach those. The answer holds only what the link shows; nothing here can change anything,
-   sign anyone in or reach any other page's data. No cookie is used or set, and nothing is kept in this browser: the
-   page doesn't load pwa.js, so no service worker (#1590), and one an earlier version registered here is removed.
+   opened, token and all: taking it out of the address can't reach those. The answer holds only what the link shows;
+   nothing here can change anything, sign anyone in or reach any other page's data. No cookie is used or set. What this
+   browser keeps: the light or dark choice, if one is made here (ht-theme), and nothing else of the app: the page
+   doesn't load pwa.js, so no service worker (#1590); in a browser the app isn't used in, one an earlier version
+   registered here goes, with its copy of the app's files.
    Dates are shown in this browser's own zone and format (dates.js, without anyone's settings).
    For a clinician (#289): a bar of the sections that stays in view, lab results as one table of the latest ones that
    open their histories, labs by the names the profile gives them, and Print (app.css's print rules: the records, not the controls).
@@ -435,6 +437,13 @@ let shNav = 0;
 const shAgain = () => { if (!shNav) shNav = setTimeout(() => { shNav = 0; shLoad(); }); };
 addEventListener("hashchange", shAgain);
 addEventListener("popstate", shAgain);
-// (#1590) no service worker for a share link's visitor: one the app registered here before (when this page loaded
-// pwa.js) is removed
-navigator.serviceWorker?.getRegistration().then(r => r?.unregister()).catch(() => {});
+/* (#1590) no service worker for a share link's visitor: in a browser the app isn't used in, the one an earlier version
+   registered here (when this page loaded pwa.js) goes, with its copy of the app's files (sw.js, sanguity-shell-…). In
+   one it's used in (a profile picked or viewed here, or offline records on), they're left, so it still starts offline */
+(() => {
+  let used = true;
+  try { used = Object.keys(localStorage).some(k => k === "ht-profile" || k === "sg-offline-records" || k.startsWith("ht-state:")); } catch (e) {}
+  if (used) return;
+  navigator.serviceWorker?.getRegistration().then(r => r?.unregister()).catch(() => {});
+  if ("caches" in window) caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("sanguity-shell")).map(k => caches.delete(k)))).catch(() => {});
+})();
