@@ -68,6 +68,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   for 30 seconds and sign-in starts answer 502 from it, without contacting the provider or adding an Outside connections
   row each time, and starts arriving while it's being asked wait for that answer; **Test connection** still asks
   (#1551).
+- Journal and insurance photos: a JPEG's JFIF thumbnail and any JFXX block, which can hold the picture as it was before a
+  crop, are now taken out (the JFIF header kept with a 0 x 0 thumbnail), and the reply says other details were removed
+  (#1559).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).

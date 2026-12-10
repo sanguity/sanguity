@@ -28,9 +28,10 @@ Checked and cleaned before anything is stored:
   - metadata removed (strip()), most importantly where it was taken:
       JPEG  every EXIF block (GPS location, camera make, model and serial number, date and time taken, the embedded
             thumbnail, maker notes), XMP (which can repeat the location), IPTC and Photoshop blocks, comments, every
-            other application block but JFIF, the colour profile (ICC) and Adobe's colour flag, and anything after the
-            picture's end (pictures a phone appends, such as depth maps, with their own EXIF). The one thing kept is
-            which way up the picture is (EXIF orientation), written back as a new EXIF block holding nothing else.
+            other application block but the JFIF header, the colour profile (ICC) and Adobe's colour flag (JFXX goes
+            too), the thumbnail in the JFIF header (#1559: written back 0 x 0), and anything after the picture's end
+            (pictures a phone appends, such as depth maps, with their own EXIF). The one thing kept is which way up the
+            picture is (EXIF orientation), written back as a new EXIF block holding nothing else.
       PNG   text chunks (tEXt, zTXt, iTXt: XMP, comments, "Raw profile" EXIF), eXIf, tIME and every chunk not needed to
             draw the picture; kept: the picture itself, its palette and transparency, colour space (gAMA, cHRM, sRGB,
             iCCP, cICP and the HDR chunks), pixel size (pHYs) and animation.
@@ -181,8 +182,10 @@ def _jpeg(data):
             found.add("other")
             if b"GPS" in body:
                 found.add("location")
-        elif m == 0xE0 and body[:5] in (b"JFIF\x00", b"JFXX\x00"):
-            out.append(seg)
+        elif m == 0xE0 and body[:5] == b"JFIF\x00" and len(body) >= 14:   # its header kept, its thumbnail 0 x 0 (#1559)
+            if len(body) > 14 or body[12:14] != b"\x00\x00":
+                found.add("other")
+            out.append(b"\xff\xe0\x00\x10" + body[:12] + b"\x00\x00")
         elif m == 0xE2 and body.startswith(b"ICC_PROFILE\x00"):
             out.append(seg)
         elif m == 0xEE and body.startswith(b"Adobe"):

@@ -594,7 +594,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   (abandoned ones swept after a day: whenever a photo is sent or an entry saved, and when the app starts, with any file
   no photo names, #591; a photo's file is removed only once the change that drops it is committed). Metadata is taken out before anything is stored, without decoding the picture:
   in JPEG every EXIF block (GPS, camera make, model and serial, times, thumbnail, maker notes), XMP, IPTC/Photoshop,
-  comments, other application blocks and anything after the picture's end; kept: JFIF, the ICC colour profile,
+  comments, other application blocks (JFXX too), the JFIF header's thumbnail (#1559) and anything after the picture's
+  end; kept: the JFIF header (its thumbnail 0 x 0), the ICC colour profile,
   Adobe's colour flag, and the orientation, written back as an EXIF block holding nothing else. In PNG, text chunks,
   `eXIf` and `tIME`; in WebP, the EXIF and XMP chunks. Sealed in `profiles/<id>/journal/` under random names; served
   inline under the documents' strict CSP with `nosniff`, only while an entry lists the photo. The symptom groups are
