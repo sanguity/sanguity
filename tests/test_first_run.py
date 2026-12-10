@@ -263,18 +263,24 @@ class FirstRun(unittest.TestCase):
         from server import crypto
         self.assertNotEqual(json.loads(crypto.read_file(os.path.join(build, "data.json")))["built"][:10], "2026-01-15")
 
-    def test_5_setup_refuses_root_for_puid_or_pgid(self):
+    def test_5_setup_refuses_root_for_puid_but_allows_group_0(self):
         """(#1548) Every service runs without capabilities, so one run as root couldn't hand its work to another user
-        (nginx's workers among them): setup refuses PUID or PGID 0 in plain words, as the all-in-one container does,
-        before it makes or writes anything."""
-        for ids in ({"PUID": "0"}, {"PGID": "0"}):
-            data = os.path.join(TMP, "as-root-" + next(iter(ids)), "data")
-            r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")],
-                               env={**SETUP_ENV, "SANGUITY_DATA": data, **ids}, capture_output=True, text=True)
-            self.assertNotEqual(r.returncode, 0, ids)
-            self.assertIn("Set PUID and PGID to a user and group other than root", r.stderr, ids)
-            self.assertNotIn("Traceback", r.stderr, ids)
-            self.assertFalse(os.path.exists(data), ids)
+        (nginx's workers among them): setup refuses PUID 0 in plain words before it makes or writes anything. PGID 0
+        with another user is fine (an install whose records are readable only through group root)."""
+        data = os.path.join(TMP, "as-root-PUID", "data")
+        r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")],
+                           env={**SETUP_ENV, "SANGUITY_DATA": data, "PUID": "0"}, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Set PUID to a user other than root", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertFalse(os.path.exists(data))
+        data = os.path.join(TMP, "group-0", "data")
+        r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")],
+                           env={**SETUP_ENV, "SANGUITY_DATA": data, "PUID": str(os.getuid() or 950), "PGID": "0"},
+                           capture_output=True, text=True)
+        self.assertNotIn("other than root", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertTrue(os.path.isdir(data), r.stderr)
     def test_6_only_the_first_account_made_on_the_command_line_takes_the_profiles_nobody_has(self):   # #1575
         """manage create-user --admin finishes first-time setup: the install's first account owns the profiles nobody has
         access to (the records already here), said as it's made and in each one's activity. A later admin made there
