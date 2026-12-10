@@ -24,7 +24,6 @@ const WHAT = {
   summary: d => d.kind === "lab-day" ? `made a PDF of the lab results of ${recordDate(d.day)}` : `made a visit summary${d.for ? ` for the appointment on ${recordDate(d.for)}` : ""}${(d.sections || []).includes("cycle") ? ", with the cycle records" : ""}`,
   emergency: d => d.saved ? "saved the emergency card" : d.file === "png" ? "made an emergency card lock-screen image"
     : `made an emergency card PDF${d.form === "wallet" ? ", wallet card" : ""}${d.paper === "a4" ? " (A4)" : ""}`,   // #1126, #1162
-  cycle: d => ({on: "turned cycle tracking on", off: "turned cycle tracking off, deleting what was kept", delete: "deleted the cycle records kept"}[d.change] || "changed cycle tracking"),   // #183
   upload: d => d.source === "smart-health-link" ? `imported a SMART Health Link from ${d.host}` : `uploaded ${d.files} file${d.files === 1 ? "" : "s"} to import`,
   outside: d => `had Sanguity contact ${d.host} (${d.purpose})`,
   discard: () => "cancelled an import at its preview",
@@ -63,7 +62,9 @@ const WHAT = {
     "photo.delete": `took off the photo of an insurance card's ${d.side === "back" ? "back" : "front"}`,
     read: "read an insurance card's photo by text recognition"}[d.change] || "changed an insurance plan"),
   source: d => d.named ? `renamed the import “${d.label}”` : `went back to calling an import “${d.label}”`,   // #38
-  settings: d => d.section ? `reset the ${d.label || d.section} settings to their defaults`
+  settings: d => d.kind === "cycle" || d.change ? ({on: "turned cycle tracking on", off: "turned cycle tracking off, deleting what was kept",   // #183; a setting (#1546),
+      delete: "deleted the cycle records kept"}[d.change] || "changed cycle tracking")   // an older version's {"change"} alone (schema 62)
+    : d.section ? `reset the ${d.label || d.section} settings to their defaults`
     : d.reset ? `reset “${d.label || d.setting}” to its default` : `changed the setting “${d.label || d.setting}”`,
   "watch.secret": d => d.ended ? `took away the watch receiver secret ${d.maker || "someone"} made, as they can no longer change this profile (their phone can't upload)`   // (#929)
     : d.rotated ? "made a new watch receiver secret (the old one stopped working)" : "made the watch receiver secret",

@@ -1458,6 +1458,13 @@ SCHEMA = [
     """
     ALTER TABLE sessions ADD COLUMN device_hash TEXT;
     """,
+    # version 62: menstrual cycle tracking's activity entries are a setting changed (#1546; routes_cycle.py). The plain
+    # action "cycle" said, in the database and every backup, that the profile tracked its cycle, after its deletion was
+    # done. Those an older version logged are re-labelled "settings", their sealed detail ({"change"}) as it was; new
+    # ones also hold "kind": "cycle", sealed.
+    """
+    UPDATE activity SET action = 'settings' WHERE action = 'cycle';
+    """,
 ]
 
 
