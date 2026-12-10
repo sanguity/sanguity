@@ -1394,10 +1394,13 @@ const gUnit = key => { const u = CFG.units || {};
   return key === "bmi" ? ["kg/m²", 1] : key === "weight" ? (u.weight === "lb" ? ["lb", 1 / LB_KG] : ["kg", 1]) : u.height === "ftin" ? ["in", 1 / 2.54] : ["cm", 1]; };
 const gVal = m => { const [u, f] = gUnit(m.key); return `${(m.x * f).toFixed(1)} ${u}`; };
 const G_SET = {who: ["Birth to 2 years (WHO)", "the WHO Child Growth Standards"], cdc: ["2 to 20 years (CDC)", "the CDC growth charts"]};
-function gAgeText(age) {
-  const t = d => { const m = Math.floor(d / MONTH_DAYS + 1e-9);
+/* a measurement's age (growthAge's) on its day: days to 30, then completed calendar months from the birth date (#1525:
+   ageMonthsOn, 12 months on the first birthday), from the due date when corrected */
+function gAgeText(age, day) {
+  const P = personOf();
+  const t = (d, from) => { const m = ageMonthsOn(from, day);
     return d < 31 ? `${d} day${d === 1 ? "" : "s"}` : m < 24 ? `${m} month${m === 1 ? "" : "s"}` : `${Math.floor(m / 12)} years${m % 12 ? ` ${m % 12} month${m % 12 === 1 ? "" : "s"}` : ""}`; };
-  return age.corrected ? `${t(age.chrono)} (corrected: ${t(age.days)})` : t(age.chrono);
+  return age.corrected ? `${t(age.chrono, P.birthDate)} (corrected: ${t(age.days, P.dueDate)})` : t(age.chrono, P.birthDate);
 }
 /* the measurements taken before 20, each {t, day, key, x (kg, cm or kg/m²), src, age, set, p}; null without a birth
    date and sex, or with none */
@@ -1441,7 +1444,7 @@ function growthCard(box, head) {
   if (!D) return;
   const last = D.meas.at(-1);   // the finding (#1281): how many measurements, the latest's date and age (every one is drawn, not the period's)
   const card = el("div", {class: "card", id: "h-growth", tabindex: -1}, head("Growth charts", "#h-growth"),
-    hFind(`${D.meas.length} measurement${D.meas.length === 1 ? "" : "s"} on file, the latest on ${fmtD(last.t)}, aged ${gAgeText(last.age)}`),
+    hFind(`${D.meas.length} measurement${D.meas.length === 1 ? "" : "s"} on file, the latest on ${fmtD(last.t)}, aged ${gAgeText(last.age, last.day)}`),
     el("p", {class: "hint", text: "Where each measurement falls on the published growth charts for age and sex: the WHO's from birth to 2 years, the CDC's from 2 to 20, as the CDC recommends. "
       + "They show where measurements fall, not what that means."}));
   box.append(card);
@@ -1452,7 +1455,7 @@ function growthCard(box, head) {
     + (corrected ? " Before 2 years, ages are corrected for being born early (the due date in About this person)." : "")});
   if (state.tables.has("#h-growth")) {   // every measurement, newest first, with both charts' sets
     card.append(...hTable("#h-growth", ["Date", "Age", "Measurement", "Value", "Percentile", "Chart", "From"],
-      [...D.meas].reverse().map(m => [fmtD(m.t), gAgeText(m.age), gName(m.key, m.set), gVal(m), m.p == null ? "" : pctText(m.p), m.set.toUpperCase(), m.src])), note);
+      [...D.meas].reverse().map(m => [fmtD(m.t), gAgeText(m.age, m.day), gName(m.key, m.set), gVal(m), m.p == null ? "" : pctText(m.p), m.set.toUpperCase(), m.src])), note);
     return;
   }
   const sets = ["who", "cdc"].filter(s => D.meas.some(m => m.set === s));
@@ -1476,7 +1479,7 @@ function growthCard(box, head) {
   const latest = keys.map(k => D.meas.filter(m => m.set === set && m.key === k).at(-1)).filter(Boolean);
   card.append(el("h4", {class: "sub", text: "Latest on these charts"}), el("ul", {class: "vital-list"}, ...latest.map(m => el("li", {},
     el("b", {text: `${gName(m.key, m.set)} ${gVal(m)}`}), m.p == null ? "" : ` · ${pctText(m.p)} percentile`,
-    el("span", {class: "muted", text: ` · ${fmtD(m.t)} · aged ${gAgeText(m.age)} · ${m.src === "typed in" ? m.src : "from " + m.src}`})))), note);
+    el("span", {class: "muted", text: ` · ${fmtD(m.t)} · aged ${gAgeText(m.age, m.day)} · ${m.src === "typed in" ? m.src : "from " + m.src}`})))), note);
 }
 /* one chart: x the age in days, the publisher's percentile curves, and the measurements */
 function growthChart(host, sex, set, key, pts) {
@@ -1491,7 +1494,7 @@ function growthChart(host, sex, set, key, pts) {
   host.append(svg);
   const at = d => pts.find(m => m.age.days === d);
   const rows = m => [el("div", {class: "v", text: `${gVal(m)} · ${m.p == null ? "no percentile" : pctText(m.p) + " percentile"}`}),
-    el("div", {class: "s", text: `${fmtD(m.t)} · aged ${gAgeText(m.age)}`}), el("div", {class: "s", text: `From ${m.src} · ${set === "who" ? "WHO" : "CDC"} chart`})];
+    el("div", {class: "s", text: `${fmtD(m.t)} · aged ${gAgeText(m.age, m.day)}`}), el("div", {class: "s", text: `From ${m.src} · ${set === "who" ? "WHO" : "CDC"} chart`})];
   const draw = () => {
     if (!svg.isConnected) return;
     // its fixed sizes grow with the labels (chartkit.js ckK, #709: at 200% text its names fell outside it and over each
