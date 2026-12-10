@@ -824,7 +824,10 @@ def parse(files):
         """Add one Observation (or component) to its lab series and return the detail row for it."""
         v, rep, unit = _value(value_src)
         lo, hi, rtxt, edge = _range(value_src if value_src.get("referenceRange") else o)
-        flag = _flag(value_src.get("interpretation") or o.get("interpretation"), v, lo, hi, edge, comparator(rep))
+        interp = value_src.get("interpretation") or o.get("interpretation")
+        flag = _flag(interp, v, lo, hi, edge, comparator(rep))
+        if v is None and not rep:   # (#842) no value of its own: HL7's POS or DET is its text, never a flag
+            rep = common.interpretation_text([x for c in (interp if isinstance(interp, list) else [interp]) for x in codes(c)])
         loincs = codes(code_cc, LOINC)
         vc = next((c for c in loincs if c in common.VITALS), None)
         loinc = vc or (loincs or [None])[0]

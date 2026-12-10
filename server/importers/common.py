@@ -301,6 +301,21 @@ def report_flag(printed, v, lo, hi, cmp="", edge=""):
     return way or range_flag(v, lo, hi, cmp, edge) or ("A" if any(w in _FLAG_NO_WAY for w in words) else "")
 
 
+_INTERPRETATION_TEXT = {"pos": "Positive", "det": "Detected"}   # HL7 ObservationInterpretation codes (#842)
+
+
+def interpretation_text(codes):
+    """(#842) What HL7's interpretation codes POS (positive) and DET (detected) say, as a result's text: "Positive" or
+    "Detected" (the first of them among codes), else "". For a result with no value of its own, whose text they are
+    (a C-CDA's interpretationCode, a FHIR Observation's interpretation). Never a flag: a positive pregnancy test isn't
+    abnormal, so only the report's own H, L or A flag sets one (report_flag)."""
+    for c in codes if isinstance(codes, (list, tuple)) else [codes]:
+        t = _INTERPRETATION_TEXT.get(c.strip().lower()) if isinstance(c, str) else None
+        if t:
+            return t
+    return ""
+
+
 def flag_code(printed):
     """A printed flag as HL7's ObservationInterpretation code, by the same words as report_flag (#835: the FHIR export's,
     which the FHIR importer reads back to the same flag): "H" or "L" where it says which way, "HH" or "LL" where it says
