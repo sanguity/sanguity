@@ -104,6 +104,7 @@ function oidcShow(p) {
   }
   oidcP = p;
   oidcBtn.textContent = `Sign in with ${p.label}`;
+  document.getElementById("oidcNote").textContent = `Logging out of Sanguity doesn't log you out of ${p.label}. On a shared device, log out there too.`;
   oidcBox.hidden = !!ticket;   // (not beside a second step)
   oidcOnly = !!p.only;
   if (oidcOnly && !ticket) {   // nothing else signs in: the button alone

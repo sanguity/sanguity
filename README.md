@@ -892,6 +892,11 @@ having just confirmed it's you (for changes that ask again) only while its ID to
 signed you in within the last few minutes; a provider that sends no `auth_time` never counts, so there a code or a
 passkey confirms it's you.
 
+Logging out of Sanguity doesn't log you out of the provider: its own sign-in stays until you log out there. So that
+the next person on a shared browser isn't sent straight back as you, the first **Sign in with** after a **Log out** in
+that browser asks the provider to sign its person in again (`prompt=login`), until a sign-in comes back; the sign-in
+page says so too. On a shared device, log out at the provider as well.
+
 **Sign in with OIDC only** turns off passwords and passkeys on their own for every account: everyone signs in with the
 provider. It's offered only once your own identity there has signed in, and, unless you have a code or a passkey,
 once its ID tokens carry `auth_time` (until they do, your last code or passkey can't be removed while it's on); while it's on the provider's settings can't be changed. Where Sanguity would ask for the password (to confirm it's you, to turn on two-factor sign-in, to

@@ -48,6 +48,8 @@
   <div id="oidcBox" hidden>
     <div class="or" id="oidcOr">or</div>
     <button class="btn large" id="oidc" type="button">Sign in with single sign-on</button>
+    <!-- (#1526) logging out here leaves the provider's own sign-in: login.js names the provider -->
+    <p class="note tight" id="oidcNote">Logging out of Sanguity doesn't log you out of single sign-on.</p>
   </div>
   <div class="err" id="e" role="alert"></div>
   <div class="note" id="stay">Private medical records. You'll stay signed in on this device until you log out: up to 30 days

@@ -48,6 +48,8 @@ AUTH_TIME_META = "oidc.auth_time"   # (#1187's review) the provider as set up wh
 SECRET_ENV = "OIDC_CLIENT_SECRET"
 PURPOSE = "Sign-in provider"
 BROWSER_COOKIE = "sanguity_oidc"
+SIGNED_OUT_COOKIE = "sanguity_oidc_out"   # (#1526) set by Log out: this browser's next sign-ins here send prompt=login
+SIGNED_OUT_DAYS = 30                       # until one comes back signed in, or this long
 COOKIE_PATH = "/api/login/oidc"
 RETURN_PATH = "/login.html"
 SCOPES = "openid email profile"
@@ -545,8 +547,10 @@ class _Pending:
 pending = _Pending()
 
 
-def start(db, purpose, page_origin, uid=None, sid=None, who=None, ip=None):
-    """(the provider's authorization address, the browser token to set as BROWSER_COOKIE)."""
+def start(db, purpose, page_origin, uid=None, sid=None, who=None, ip=None, signed_out=False):
+    """(the provider's authorization address, the browser token to set as BROWSER_COOKIE). signed_out: this browser
+    logged out here since its last sign-in at the provider (SIGNED_OUT_COOKIE), so the provider is asked to sign its
+    person in rather than send back whoever it remembers (#1526: logging out here doesn't log out there)."""
     cfg = load(db)
     if not configured(cfg):
         raise OidcError("No sign-in provider is set up on this server.", 404)
@@ -561,7 +565,7 @@ def start(db, purpose, page_origin, uid=None, sid=None, who=None, ip=None):
                         "expires": time.time() + STATE_TTL, "ip": ip, "started": time.time()})
     q = {"response_type": "code", "client_id": cfg["client_id"], "redirect_uri": redirect, "scope": cfg["scopes"],
          "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256"}
-    if purpose in ("link", "reauth"):
+    if purpose in ("link", "reauth") or signed_out:
         q["prompt"] = "login"   # the identity linked is the one signed in now, not one a shared browser remembered
     if purpose == "reauth":
         q["max_age"] = "0"   # signed in again now: its ID token's auth_time says when (finish)
