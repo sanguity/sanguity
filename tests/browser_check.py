@@ -7510,6 +7510,27 @@ def main():
                   "My records" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))
             check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
             check("share links: no cookie is set for the holder", holder.cookies() == [], holder.cookies())
+            # (#1590) nothing kept in the holder's browser: the page doesn't load pwa.js, so no service worker is
+            # registered (it kept the app in a share visitor's browser), and one registered here before is removed
+            hp.wait_for_timeout(500)
+            sw1590 = hp.evaluate("""navigator.serviceWorker.getRegistrations().then(rs => [rs.length, !!navigator.serviceWorker.controller,
+                [...document.scripts].some(s => /\\/js\\/pwa\\.js$/.test(s.src))])""")
+            ctx1590 = browser.new_context()
+            p1590 = ctx1590.new_page()
+            p1590.goto(base + "/share.html")
+            p1590.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)")
+            had1590 = p1590.evaluate("navigator.serviceWorker.getRegistrations().then(rs => rs.length)")
+            p1590.goto("about:blank")
+            p1590.goto(share_url)
+            p1590.wait_for_selector("#share-visits", timeout=10000)
+            for _ in range(50):
+                left1590 = p1590.evaluate("navigator.serviceWorker.getRegistrations().then(rs => rs.length)")
+                if not left1590:
+                    break
+                p1590.wait_for_timeout(100)
+            ctx1590.close()
+            check("share links: the page registers no service worker and doesn't load pwa.js, and one registered before is removed (#1590)",
+                  sw1590 == [0, False, False] and [had1590, left1590] == [1, 0], [sw1590, had1590, left1590])
             # (#1555) the token goes from the address once read (a printed page's header or footer has the address), kept for
             # the page's own requests in memory and in its history entry, so a reload still shows the records
             addr1555 = hp.evaluate("location.href")
