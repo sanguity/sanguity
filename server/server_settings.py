@@ -220,7 +220,7 @@ define("CONNECT_TIMEOUT", "Connected sources", "Wait for a connected source's ve
        "Each request of a sync, a connection or Test connection gives up after this long.")
 define("SHL_TIMEOUT", "Health Links", "Wait for a Health Link's server", whole(5, 120, "The wait for each request"), "seconds",
        "Each request of a pasted Health Link (its manifest, each file) gives up when its server sends nothing for "
-       "this long, or after four times this in all.")
+       "this long, or after four times this in all; the whole link after eight times this.")
 define("OIDC_TIMEOUT", "Sign-in provider", "Wait for the sign-in provider", whole(5, 60, "The wait for the sign-in provider"), "seconds",
        "Its discovery document, its keys and each sign-in's token: past this, the sign-in says the provider didn't answer.")
 define("NOTIFY_TIMEOUT", "Notifications", "Wait for the notification server", whole(3, 60, "The wait for the notification server"), "seconds",
