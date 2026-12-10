@@ -28,7 +28,8 @@ Profile events (profile_id set), readable by the profile's owners:
                 a SMART Health Link and a Health Card issuer's keys after the person confirmed (shl.py), or a
                 connected source's hosts ("Connected source: sign-in", "sync", "disconnect"; connections.py, sync.py)
   outside.cleared {"contacts": n}: an admin cleared the install's history of outside contacts, which took this
-                profile's n outside entries (routes_outside.py, #1556; logged without the admin's address)
+                profile's n outside entries (routes_outside.py, #1556; logged without the admin's address; listed
+                under the Outside connections filter too, FILTER_ALSO)
   connect       {"source", "host", "reconnect"?}: connected a source by signing in to it (connections.py, #32)
   disconnect    {"source", "revoked", "removed"}: disconnected one, keeping or removing the records it brought;
                 {"source", "ended": true}: the vendor ended access, so it needs a reconnect
@@ -190,12 +191,19 @@ def _rows(db, where, args, before, limit):
     return out
 
 
-def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100):
+# (#1556) a filter's own action, and those shown with it: the clearing of a profile's outside entries with them
+FILTER_ALSO = {"outside": ("outside.cleared",)}
+
+
+def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100, also=True):
+    """The profile's entries, newest first; action: that action's (as the log's filter, with FILTER_ALSO's unless
+    also is False)."""
     where, args = "profile_id=?", (pid,)
     if actor_id is not None:
         where, args = where + " AND actor_id=?", (*args, actor_id)
     if action:
-        where, args = where + " AND action=?", (*args, action)
+        actions = (action, *(FILTER_ALSO.get(action, ()) if also else ()))
+        where, args = where + f" AND action IN ({', '.join('?' * len(actions))})", (*args, *actions)
     return _rows(db, where, args, before, limit)
 
 

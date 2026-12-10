@@ -76,7 +76,7 @@ def record(db, pid, host, purpose, who=None, ip=None, actor=None):
 
 def recent(db, pid, limit=100):
     return [{"at": r["at"], "host": r["detail"].get("host"), "purpose": r["detail"].get("purpose"), "actor": r["actor"]}
-            for r in activity.for_profile(db, pid, action=ACTION, limit=limit)]
+            for r in activity.for_profile(db, pid, action=ACTION, limit=limit, also=False)]
 
 
 # ---------------------------------------------------------------- permits (net.Permit)
