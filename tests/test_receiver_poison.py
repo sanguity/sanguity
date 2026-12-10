@@ -5,7 +5,8 @@ summary can't be written doesn't stop the receiver at its start, nor the cycle s
 cycle deletion says it's done in cycle.json even when that profile's summary fails. An upload that fails part-way
 leaves nothing behind, nor does reading it again at each restart (#1577). A profile whose watch.db can't be read is
 set aside and its uploads folded in again, the others started as they were; a first start with demo data leaves
-its summary (#596). All data here is fictional.
+its summary (#596); a zero-filled one, or one whose seal fails under an older key, too, while one sealed with a key
+the key file lacks, or a readable one the tables can't be made in, stays where it is. All data here is fictional.
 
   python tests/test_receiver_poison.py
 """
@@ -108,6 +109,20 @@ class Base(unittest.TestCase):
     def tearDown(self):
         rx.DATA, rx.KEYS_FILE, rx.SECRET_FILE = self.old
         rx._keys.update(sig=False, doc=None)
+
+    def new_key(self):
+        """A new key put first in the key file, the older ones kept (rotation), as it was again after the test."""
+        key_file = os.environ["SANGUITY_KEY_FILE"]
+        with open(key_file, encoding="ascii") as f:
+            keys = f.read()
+
+        def put_back():
+            with open(key_file, "w", encoding="ascii") as f:
+                f.write(keys)
+            crypto.keyring.reset()
+        self.addCleanup(put_back)
+        crypto.add_key(key_file)
+        crypto.keyring.reset()
 
     def sealed_keys(self, **doc):
         crypto.write_file(self.keys, json.dumps({"legacy": False, **doc}).encode())
@@ -334,7 +349,7 @@ class StartUp(Base):
         self.assertNotIn("Traceback", out)
 
     # (#596) a slot whose watch.db can't be read is set aside, and its uploads are folded in again from raw/
-    def damaged_slot(self, damage):
+    def damaged_slot(self, damage, plain=None):
         self.two_profiles()
         store = rx.Store("2")
         body = json.dumps(hc()).encode()
@@ -353,7 +368,12 @@ class StartUp(Base):
         aside = [n for n in os.listdir(rx.slot_dir("2")) if n.startswith("watch.db.unreadable-")]
         self.assertEqual(len(aside), 1, os.listdir(rx.slot_dir("2")))
         with open(os.path.join(rx.slot_dir("2"), aside[0]), "rb") as f:
-            self.assertEqual(f.read(), bad, "set aside as it was")
+            kept = f.read()
+        if plain is None:
+            self.assertEqual(kept, bad, "set aside as it was")
+        else:   # not sealed: sealed as it is, so nothing is left unsealed
+            self.assertTrue(crypto.encrypted(kept))
+            self.assertEqual(crypto.unseal(kept), plain)
         said = [l for l in out.splitlines() if os.path.join(rx.slot_dir("2"), aside[0]) in l]
         self.assertEqual(len(said), 1, out)
         self.assertIn("profile 2", said[0], "one line naming the slot and the file")
@@ -377,6 +397,24 @@ class StartUp(Base):
                 f.seek(100)
                 f.write(bytes([b[0] ^ 1]))
         self.damaged_slot(flip)
+
+    def test_a_watch_db_of_zeros_is_set_aside_sealed(self):
+        zeros = bytes(8192)
+
+        def write(db):
+            with open(db, "wb") as f:
+                f.write(zeros)
+        self.damaged_slot(write, plain=zeros)
+
+    def test_a_watch_db_whose_seal_fails_under_an_older_key_is_set_aside(self):
+        def flip_then_rotate(db):
+            with open(db, "r+b") as f:
+                f.seek(100)
+                b = f.read(1)
+                f.seek(100)
+                f.write(bytes([b[0] ^ 1]))
+            self.new_key()   # the key it's sealed with is now an older one, still in the key file
+        self.damaged_slot(flip_then_rotate)
 
     def test_a_watch_db_sealed_with_a_key_the_key_file_doesnt_have_still_stops_the_receiver(self):
         self.two_profiles()
@@ -417,22 +455,35 @@ class DamagedFirstProfile(Base):
     def test_set_aside_it_doesnt_keep_an_older_key_from_going(self):
         from unittest import mock
         from server import atrest, config
-        key_file = os.environ["SANGUITY_KEY_FILE"]
-        with open(key_file, encoding="ascii") as f:
-            keys = f.read()
-
-        def put_back():
-            with open(key_file, "w", encoding="ascii") as f:
-                f.write(keys)
-            crypto.keyring.reset()
-        self.addCleanup(put_back)
         crypto.write_file(os.path.join(self.dir, "watch.db"), b"not a database " * 300)
         rx.Store("").save()
-        crypto.add_key(key_file)   # a new key; the receiver re-encrypts what it keeps as it starts
-        crypto.keyring.reset()
+        self.new_key()   # the receiver re-encrypts what it keeps as it starts
         rx.migrate()
         with mock.patch.object(config, "WATCH_STORE", self.dir):
             self.assertEqual(atrest.receiver_on_older_keys(), 0, "it can't be read anyway: no reason to keep the key")
+
+
+class NotSetAside(Base):
+    """(#596) What isn't damage leaves watch.db where it is."""
+    def test_a_key_the_key_file_doesnt_have(self):
+        db = os.path.join(rx.slot_dir("4"), "watch.db")
+        rx.Store("4").save()
+        with open(db, "rb") as f:
+            sealed = f.read()
+        with open(db, "wb") as f:
+            f.write(crypto.MAGIC + b"\0\0\0\0" + sealed[8:])
+        with self.assertRaises(crypto.KeyError_):
+            rx.Store("4")
+        self.assertEqual(os.listdir(rx.slot_dir("4")), ["watch.db"])
+
+    def test_a_readable_database_the_tables_cant_be_made_in(self):
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE samples(type TEXT, uuid TEXT)")   # no day: its index can't be made
+        os.makedirs(rx.slot_dir("5"))
+        crypto.write_file(os.path.join(rx.slot_dir("5"), "watch.db"), con.serialize())
+        with self.assertRaises(sqlite3.OperationalError):
+            rx.Store("5")
+        self.assertEqual(os.listdir(rx.slot_dir("5")), ["watch.db"])
 
 
 class CycleSweep(Base):
