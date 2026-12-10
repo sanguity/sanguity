@@ -769,11 +769,14 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   name the provider gives shows once it's first used. Unlinking ends the
   account's other sessions (an admin's, all of them).
 - The client secret is encrypted with the data key (meta `oidc.secret`, resealed by a key rotation) and never sent to a
-  page; `OIDC_CLIENT_SECRET` in the environment wins. Each follows its issuer's scheme and host (#1553): a saved one is
-  removed when the issuer moves to another, to be typed again; the environment's goes only to the issuer it was first
-  sent to (meta `oidc.secret_env`, with a hash of it), as `OUTBOUND_PROXY_PASSWORD` goes only to the first proxy it was
-  sent to (meta `outside.proxy_password_env`), until the environment's is changed. Each change to the provider asks for the fresh check and is in
-  the install's log (the secret by name only). Contact goes through the gateway to the issuer's host and the hosts its
+  page; `OIDC_CLIENT_SECRET` in the environment wins. Each follows its issuer's origin, scheme, host and port (#1553):
+  a saved one is removed when the issuer moves to another, to be typed again (logged, under the environment's too);
+  the environment's goes only to the issuer it was first sent to (meta `oidc.secret_env`), as `OUTBOUND_PROXY_PASSWORD`
+  goes only to the first proxy it was sent to (meta `outside.proxy_password_env`). The binding follows the origin, not
+  the value: a changed value stays bound there, one that can't be read is sent nowhere (said once in the log), and only
+  the server's command line, `python -m server.manage secrets-rebind`, clears both (said, and in Install activity), so
+  each binds to the one in force at its next use. An admin's change of issuer or proxy binds the one in force first.
+  Each change to the provider asks for the fresh check and is in the install's log (the secret by name only). Contact goes through the gateway to the issuer's host and the hosts its
   discovery names for the token endpoint and JWKS, none while no provider is set up, each listed under Outside
   connections for admins.
 - Sign in with OIDC only refuses a password sign-in and a passkey on its own; it's refused until the admin's own

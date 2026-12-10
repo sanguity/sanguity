@@ -72,10 +72,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   saved, said once in the log, so a provider sign-in ends in the provider's plain refusal instead of a 500, and an
   issuer with an unclosed `[` bracket gets the field's own message instead of a 500 (#1529).
 - The outbound proxy's password from the environment (`OUTBOUND_PROXY_PASSWORD`) now goes only to the proxy it was
-  first sent to, and the sign-in provider's client secret follows its issuer: a saved one is removed when the issuer
-  moves to another host, and the environment's `OIDC_CLIENT_SECRET` goes only to the issuer it was first sent to, so an
-  admin who points either at another host no longer receives the secret; the page says when the environment's isn't
-  sent (#1553).
+  first sent to, and the sign-in provider's client secret follows its issuer's origin (scheme, host and port): a saved
+  one is removed when the issuer moves to another origin, and the environment's `OIDC_CLIENT_SECRET` goes only to the
+  issuer it was first sent to, so an admin who points either elsewhere no longer receives the secret, even after the
+  environment's value changes; the page says when it isn't sent, and `python -m server.manage secrets-rebind` binds
+  both again to the ones in force (#1553).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).

@@ -43,7 +43,7 @@ Only the host is kept: never the path, query, token, key or passcode.
   recent(db, pid, limit=100) -> [{"at", "host", "purpose", "actor"}]   from the activity log
   view(db, s) -> what the Admin page's "Outside connections" section shows (GET /api/outside)
 """
-import hashlib, json, logging
+import json, logging, sqlite3
 
 from . import accounts, activity, config, crypto, db as dbm, net, settings
 
@@ -228,9 +228,10 @@ def view(db, s):
 # ---------------------------------------------------------------- (#1159) the outbound proxy
 
 PROXY_PASSWORD_META, PROXY_PASSWORD_ENV = "outside.proxy_password", "OUTBOUND_PROXY_PASSWORD"
-PROXY_ENV_META = "outside.proxy_password_env"   # (#1553) the proxy the environment's password was first sent to
+PROXY_ENV_META = "outside.proxy_password_env"   # (#1553) the proxy the environment's password is bound to (first sent to)
+UNREADABLE = "(a binding this install's keys can't read)"
 _password = {}   # the saved password, read once: {"proxy": the proxy's address it's for, "password"}
-_env_kept = {}   # PROXY_ENV_META, read once for a password: {"proxy", "hash"}
+_warned = set()
 
 
 def proxy_password_source(db=None, address=None):
@@ -259,46 +260,59 @@ def _saved_password(db=None, address=None):
     return _password.get("password") if address and _password.get("proxy") == address else None
 
 
-def _env_proxy(password, address=None, claim=False, db=None):
-    """(#1553, as notify's token) The proxy address the environment's password is kept for; with claim, address, when
-    it's kept for none yet (or for an earlier password): it goes to no other proxy."""
-    h = hashlib.sha256(password.encode()).hexdigest()
-    if _env_kept.get("hash") == h:
-        return _env_kept.get("proxy")
+def _env_proxy(address=None, claim=False, db=None):
+    """(#1553) The proxy address the environment's password is bound to: None while it's bound to none, or UNREADABLE.
+    With claim, unbound, it's bound to address. The binding follows the proxy, not the value: a changed password stays
+    bound where the first went, until `python -m server.manage secrets-rebind` clears it. Read at each use (that
+    command runs in another process)."""
     own = db is None
     db = db or dbm.connect()
     try:
         stored = dbm.meta_get(db, PROXY_ENV_META)
+        if stored:
+            try:
+                return json.loads(crypto.dec(stored))["proxy"]
+            except (ValueError, KeyError, TypeError, crypto.KeyError_):   # sent nowhere, never taken for unbound
+                if PROXY_ENV_META not in _warned:
+                    _warned.add(PROXY_ENV_META)
+                    log.warning("Where %s was first sent can't be read with this install's keys, so it isn't sent: "
+                                "python -m server.manage secrets-rebind binds it to the proxy in force.", PROXY_PASSWORD_ENV)
+                return UNREADABLE
+        if not (claim and address):
+            return None
         try:
-            kept = json.loads(crypto.dec(stored)) if stored else {}
-        except (ValueError, crypto.KeyError_):   # (sealed with a key since removed: as none kept)
-            kept = {}
-        if kept.get("hash") != h and claim and address:
-            kept = {"proxy": address, "hash": h}
-            dbm.meta_set(db, PROXY_ENV_META, crypto.enc(json.dumps(kept)))
+            if own:   # (from inside an outbound connection: never wait on another connection's write, nor fail on it)
+                db.execute("PRAGMA busy_timeout=0")
+            dbm.meta_set(db, PROXY_ENV_META, crypto.enc(json.dumps({"proxy": address})))
+        except sqlite3.OperationalError:   # (locked: bound at a later use. Unbound, the proxy in force is the one it
+            pass                          # would be bound to, and an admin's change binds that first: keep_env_password)
+        return address
     finally:
         if own:
             db.close()
-    if kept.get("hash") != h:
-        return None
-    _env_kept.clear()
-    _env_kept.update(kept)
-    return kept.get("proxy")
 
 
 def keep_env_password(db):
-    """(#1553) As an admin changes the proxy: the environment's password is kept for the one in force, if it was sent
+    """(#1553) As an admin changes the proxy: the environment's password is bound to the one in force, if it was sent
     to none yet (an install just upgraded), so the next isn't the first it's sent to."""
     from . import server_settings
-    password, address = config.managed(PROXY_PASSWORD_ENV), server_settings.value("OUTBOUND_PROXY")
-    if password is not None and address:
-        _env_proxy(password, address, claim=True, db=db)
+    address = server_settings.value("OUTBOUND_PROXY")
+    if config.managed(PROXY_PASSWORD_ENV) is not None and address:
+        _env_proxy(address, claim=True, db=db)
+
+
+def rebind_env_password(db):
+    """(#1553) Clear where the environment's password is bound (secrets-rebind): it's bound to the proxy in force at its
+    next use. The address it was bound to, UNREADABLE, or None when it was bound to none."""
+    was = _env_proxy(db=db)
+    dbm.meta_set(db, PROXY_ENV_META, None)
+    _warned.discard(PROXY_ENV_META)
+    return was
 
 
 def proxy_password_elsewhere(address):
-    """Whether the environment's password was first sent to another proxy than address, so isn't sent to it."""
-    password = config.managed(PROXY_PASSWORD_ENV)
-    return password is not None and _env_proxy(password) not in (None, address)
+    """Whether the environment's password is bound to another proxy than address, so isn't sent to it."""
+    return bool(address) and config.managed(PROXY_PASSWORD_ENV) is not None and _env_proxy() not in (None, address)
 
 
 def set_proxy_password(db, value, for_proxy):
@@ -320,7 +334,7 @@ def proxy():
     host, port = rest.rsplit(":", 1)
     user = server_settings.value("OUTBOUND_PROXY_USER")
     password = config.managed(PROXY_PASSWORD_ENV)
-    if password is not None and user and _env_proxy(password, address, claim=True) != address:
+    if password is not None and user and _env_proxy(address, claim=True) != address:
         password = ""   # (#1553) the environment's goes only to the proxy it was first sent to
     elif password is None and user:
         password = _saved_password() or ""

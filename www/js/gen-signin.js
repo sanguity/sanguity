@@ -45,7 +45,7 @@ function drawSignin(d, note) {
     // that it's set), and with OIDC only on, all but the button's name
     if (d.managed?.[k])
       return envRow({key: "oidc." + k, label, env: d.managed[k], help: k !== "secret" ? hint : d.secret_elsewhere   // (#1553)
-          ? "It was first sent to another provider, so it isn't sent to this one. Change it there to send it here." : "The provider's secret, for a confidential client. Never shown."},
+          ? "It was first sent to another provider, so it isn't sent to this one: python -m server.manage secrets-rebind, on the server, sends it here." : "The provider's secret, for a confidential client. Never shown."},
         d.settings_at, {value: k === "secret" ? (d.secret_elsewhere ? "Set there (not sent to this provider)" : "Set there (never shown here)") : k === "issuer" ? el("code", {text: d[k]}) : d[k] || "None",
           head: ["p", {class: "set-row-name", id: id + "-lbl"}]});
     if (locked && k !== "label")
