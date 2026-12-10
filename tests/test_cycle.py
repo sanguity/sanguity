@@ -2106,6 +2106,39 @@ class Receiver(unittest.TestCase):
                                      "data": [{"date": "2026-01-14 06:00:00 -0600", "qty": 36.4, "source": "Fictional Phone"}]})
         self._upload_as_tracking_goes_off(h)
 
+    def test_the_sweeps_log_names_no_profile_and_no_count(self):   # #1543
+        """The container log is plain and kept: a line naming the slot whose cycle records went, or how many uploads
+        held them, says that profile tracked its cycle. The sweep says neither, says nothing when nothing was
+        rewritten (a profile that never tracked, at its first upload), and words the first-time check as a check."""
+        said = []
+        real, rx.log = rx.log, lambda *a: said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+        sealed_keys({"profiles": [], "cycle": []})
+        body = json.dumps({"source": "health_connect", "timezone": TZ, "sequence": 1, "timestamp": "2026-03-21T12:00:00Z",
+                           "steps": [{"start": utc("2026-03-20"), "end": utc("2026-03-20", 9), "count": 4000}]}).encode()
+        rx.archive(body, "7")   # never tracked: nothing of the kind in it
+        rx.cycle_sweep({"7": rx.Store("7")})
+        self.assertEqual(rx.Store("7").meta("cycle_clean"), "1", "checked")
+        self.assertEqual(said, [], "nothing rewritten: nothing said")
+        for n in (1, 2):   # an older version's uploads, archived whole: the first-time check rewrites them
+            b = json.dumps(ldc(seq=n)).encode()
+            rx.archive(b, "8")
+        rx.cycle_sweep({"8": rx.Store("8")})
+        self.assertFalse(any("menstru" in a for a in archived("8")))
+        sealed_keys({"profiles": [], "cycle": ["9"]})
+        store = rx.Store("9")
+        for n in (1, 2, 3):
+            b = json.dumps(ldc(seq=n)).encode()
+            rx.archive(b, "9")
+            store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        sealed_keys({"profiles": [], "cycle": [], "cycle_purge": {"9": "token-9"}})   # turned off: a deletion asked
+        rx.cycle_sweep({"9": store})
+        self.assertFalse(any("menstru" in a for a in archived("9")))
+        self.assertEqual(len(said), 2, said)
+        for line in said:
+            self.assertFalse(re.search(r"\d|first profile", line), f"no slot, no count: {line}")
+        self.assertIn("check", said[0], "the first-time check is said as a check")
+
     def test_reprocess_remembers_deletions_done(self):
         sealed_keys({"profiles": [], "cycle": [""], "cycle_purge": {"": "token-a"}})
         store = rx.Store("")
