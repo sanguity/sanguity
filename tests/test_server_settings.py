@@ -1239,6 +1239,45 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             db.close()
             ss.reset()
 
+    def test_d_an_admins_proxy_change_is_refused_when_the_binding_cant_be_written(self):   # #1553
+        """keep_env_password, on the admin's own request, binds the proxy in force before the change; a write it can't
+        make (the database locked) refuses the change, never skipped: else the next proxy would be the first it went to."""
+        import sqlite3
+        from server import outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            ss.promote(say=QUIET)
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "from the environment"}):
+                holder, mine = dbm.connect(), dbm.connect()
+                try:
+                    mine.execute("PRAGMA busy_timeout=0")
+                    with dbm.transaction(holder):
+                        with self.assertRaises(sqlite3.OperationalError):
+                            outside.keep_env_password(mine)
+                finally:
+                    holder.close()
+                    mine.close()
+                self.assertIsNone(dbm.meta_get(db, "outside.proxy_password_env"))
+                real = dbm.meta_set
+
+                def locked(con, k, v):
+                    if k == "outside.proxy_password_env":
+                        raise sqlite3.OperationalError("database is locked")
+                    return real(con, k, v)
+
+                with mock.patch.object(outside.dbm, "meta_set", locked), self.assertRaises(sqlite3.OperationalError):
+                    self.put({"OUTBOUND_PROXY": "http://other.lan:3128"})
+                self.assertEqual(ss.next_values().get("OUTBOUND_PROXY"), "socks5://proxy.lan:1080", "nothing saved")
+                self.assertIsNone(dbm.meta_get(db, "outside.proxy_password_env"))
+                self.assertEqual(outside.proxy().password, "from the environment", "bound to the one in force at its use")
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
+            db.close()
+            ss.reset()
+
     def test_e_the_proxy_password_through_a_key_rotation(self):
         """(#1177) A key rotation reseals the proxy's password with the new key, so it's read once the old one is
         removed; one sealed with a key no longer there reads as none saved (said in the log), never an error."""
