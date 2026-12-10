@@ -328,11 +328,13 @@ class TestInstallStepRetries(unittest.TestCase):
                 self.assertIn("sleep ", run, where)
                 self.assertNotIn("--with-deps", run, where)   # one retried call for apt, one for the download
                 self.assertNotIn("apt-get update", run, where)   # install-deps runs its own
-                self.assertRegex(run, r"sudo -E timeout -k 10 120 .*-m playwright install-deps chromium", where)   # the timeout inside sudo: it can't kill a root process from outside
+                self.assertRegex(run, r"sudo timeout -k 10 120 .*-m playwright install-deps chromium", where)   # the timeout inside sudo: it can't kill a root process from outside
                 self.assertIn("DPkg::Lock::Timeout", run, where)   # in apt's config: playwright runs apt-get itself
                 self.assertNotRegex(run, r"timeout \d+ sudo", where)
                 self.assertRegex(run, r"retry .*playwright install-deps", where)
                 self.assertRegex(run, r"retry .*playwright install chromium", where)
+                self.assertNotIn("sudo -E", run, where)   # the python path is absolute: no environment needed
+                self.assertIn("sudo dpkg --configure -a || true", run, where)   # a timeout mid-unpack leaves dpkg interrupted
                 self.assertIn("120", run, where)
                 self.assertRegex(run, r"\$\?|\$rc", where)   # the echo names the try's exit code
                 self.assertRegex(run, r'\[ "\$try" -lt 3 \] && sleep', where)   # no sleep after the last try
@@ -393,6 +395,23 @@ class TestSmokeRetry(unittest.TestCase):
     def test_wait_polls_the_apps_health_path(self):
         import inspect
         self.assertIn('"/api/healthz"', inspect.getsource(self.smoke()._wait_for))
+
+    def test_wait_keeps_polling_through_a_5xx(self):
+        import urllib.error
+        smoke = self.smoke()
+        answers = [urllib.error.HTTPError("u", 502, "bad gateway", {}, None), urllib.error.HTTPError("u", 503, "x", {}, None),
+                   urllib.error.URLError(ConnectionRefusedError()), mock.MagicMock()]
+
+        def urlopen(url, timeout):
+            a = answers.pop(0)
+            if isinstance(a, BaseException):
+                raise a
+            return a
+        with mock.patch.object(smoke.urllib.request, "urlopen", urlopen), mock.patch.object(smoke.time, "sleep"):
+            smoke._wait_for("http://x")
+        self.assertEqual(answers, [], "polled until the app answered, not at nginx's 502")
+        with mock.patch.object(smoke.urllib.request, "urlopen", side_effect=urllib.error.HTTPError("u", 404, "n", {}, None)):
+            smoke._wait_for("http://x")   # a 404 is an answer (the receiver has no /api/healthz)
 
     def test_workflow_waits_for_the_receiver_too(self):
         with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
