@@ -2253,6 +2253,38 @@ class Backups(unittest.TestCase):
             self.assertIn(f"The data folder {folder} can't be written by this user (Permission denied): nothing was changed.", said)
             self.assertEqual(sorted(os.listdir(folder)), before, today)
 
+    def test_21d_a_stop_just_before_the_guarded_step(self):   # #1089
+        """A stop (Ctrl-C) while the restore works out which of today's files are there to move aside, between its
+        setup and its guarded step, used to leave before-restore-<time>/ with the backup's database and the receiver's
+        data staged. Now nothing runs outside a guard: the stop stops the restore, no folder is left, nothing is staged
+        for the receiver, and today's database is as it was."""
+        path = backup.create(os.path.join(TMP, "backups-1089"))
+        folder = os.path.join(TMP, "restored-1089")
+        shutil.copytree(DATA, folder, ignore=shutil.ignore_patterns("sanguity.db*", "app.lock", "before-restore-*"))
+        src, dst = sqlite3.connect(os.path.join(DATA, "sanguity.db")), sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        src.backup(dst)
+        src.close()
+        dst.close()
+        live, keys = os.path.join(folder, "sanguity.db"), os.path.join(STORE, "keys")
+        real_lexists = os.path.lexists
+
+        def receivers():   # the receiver's keys folder: where a restore stages its data, an earlier restore's included
+            return {os.path.relpath(os.path.join(r, n), keys): read(os.path.join(r, n)) for r, _, ns in os.walk(keys) for n in ns}
+
+        def stopped(p):   # Ctrl-C as it asks whether today's database is there to move aside
+            if p == live:
+                raise KeyboardInterrupt
+            return real_lexists(p)
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=live):
+            before = live_state(), read(live), receivers()
+            with mock.patch.object(backup, "_app_is_running", return_value=False), \
+                    mock.patch.object(backup, "_other_slots", return_value=["5"]), \
+                    mock.patch.object(backup.os.path, "lexists", side_effect=stopped), self.assertRaises(KeyboardInterrupt):
+                backup.restore(path)
+            self.assertEqual([n for n in os.listdir(folder) if n.startswith("before-restore-")], [], "no folder left aside")
+            self.assertEqual(receivers(), before[2], "nothing staged for the receiver (an earlier restore's put back)")
+            self.assertEqual((live_state(), read(live)), before[:2], "today's data as it was")
+
     def test_21b_a_move_aside_cut_short_keeps_both_halves(self):   # #1055, its closing recheck
         """A move of profiles/ to another disk copies, then deletes: cut short between the two, part of today's profiles/
         is in each place. Nothing of it is removed, and the restore says where each is rather than \"Nothing was
