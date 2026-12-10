@@ -334,7 +334,7 @@ class Payments(Written):
 
     def test_columns_and_what_it_was_for(self):
         out = self.pays("Posted Date,Merchant,Debit Amount,Payment Method,Notes,Category,HSA/FSA\n"
-                        "2026-02-01,Corner Pharmacy,12.50,Visa,,,\n2026-02-03,Example Health,186.00,Checking,Monthly premium,,\n"
+                        "2026-02-01,Corner Pharmacy,12.50,Visa,,,\n2026-02-03,Example Health,186.00,Checking,Monthly insurance premium,,\n"
                         "2026-02-05,Bright Smile Dental,90.00,Card,,Dentist,FSA\n")["data"]["outOfPocket"]["payments"]
         self.assertEqual([(p["payee"], p["group"], p["account"], p.get("hsa")) for p in out],
                          [("Corner Pharmacy", "Pharmacy", "Visa", None), ("Example Health", "Health insurance premiums", "Checking", None),
@@ -447,6 +447,20 @@ class Payments(Written):
         self.assertEqual(out["signs"]["payments.csv"], {"out": "negative", "payments": 20, "refunds": 1, "chosen": False})
         self.assertIn("payments.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read "
                       "as payments and the one positive as a refund.", out["warnings"])
+
+    def test_premium_only_where_it_says_insurance(self):   # #1573
+        """A payee or memo with the word premium alone (Premium Eyewear Outlet, premium lens fitting) is medical
+        spending, not an insurance premium; the category column, or "insurance premium" in a memo or payee, still files one"""
+        out = self.pays("Date,Payee,Amount,Memo,Category\n"
+                        "2026-03-01,Premium Eyewear Outlet,120.00,Glasses frames,\n"
+                        "2026-03-02,Lakeside Optical,60.00,premium lens fitting,\n"
+                        "2026-03-03,Example Health Plan,186.00,Monthly insurance premium,\n"
+                        "2026-03-04,Example Health Plan,186.00,,Dental insurance premiums\n"
+                        "2026-03-05,Premium Medical Supply,30.00,,\n")["data"]["outOfPocket"]["payments"]
+        self.assertEqual([(p["payee"], p["group"]) for p in out],
+                         [("Premium Eyewear Outlet", "Vision"), ("Lakeside Optical", "Vision"),
+                          ("Example Health Plan", "Health insurance premiums"), ("Example Health Plan", "Dental insurance premiums"),
+                          ("Premium Medical Supply", "Equipment & supplies")])
 
     def test_a_money_in_column_that_isnt_money(self):   # #1199
         """A Refund column of Yes and No isn't money in: the amounts keep their signs, read by the file's; an HSA's

@@ -372,7 +372,7 @@ class Costs(unittest.TestCase):
         file you uploaded" (an HSA card tags HSA, a premium kept apart), the same file again adding only what's new,
         and undone like any import"""
         rows = ("Date,Paid to,Amount,Paid with,Memo\n2026-09-02,Harbor Physical Therapy (fictional),35.00,HSA card,Copay\n"
-                "2026-09-03,Example Health (fictional),186.00,Checking,Monthly premium\n")
+                "2026-09-03,Example Health (fictional),186.00,Checking,Monthly insurance premium\n")
         jid, j = self.job(self.upload("payments.csv", rows.encode()))
         self.assertEqual((j["state"], j["importer"], j["counts"]["payments"]), ("preview", "payments-csv", 2), j)
         self.assertEqual([s["title"] for s in j["samples"]["payments"]], ["Example Health (fictional) · $186.00", "Harbor Physical Therapy (fictional) · $35.00"])
