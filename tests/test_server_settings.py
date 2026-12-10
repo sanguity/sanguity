@@ -631,6 +631,46 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         for bad in ("/api", "/a b", "/../x", "x" * 101):
             self.assertEqual(self.put({"URL_BASE": bad}).status_code, 400, bad)
 
+    def test_b1_nginx_is_given_the_url_base_alone_in_a_folder_of_its_own(self):
+        """(#1548) The web container (nginx, docker/web.py) mounts only data/web, never the rest of the data folder: each
+        start writes there the URL base it runs with (the one tried, the good one after a fall back) and nothing else
+        of the settings, as server.manage config reset does, and docker/web.py reads it from there. Without the folder
+        (docker/setup.py makes it) none is made."""
+        spec = importlib.util.spec_from_file_location("sanguity_web", os.path.join(ROOT, "docker", "web.py"))
+        web = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(web)
+        folder = os.path.dirname(ss.web_path())
+        self.assertEqual(os.path.relpath(web.FILE, web.DATA), os.path.relpath(ss.web_path(), config.DATA_DIR),
+                         "the file the app writes is the one nginx reads")
+        self.assertEqual(os.path.relpath(folder, config.DATA_DIR), "web")
+        shutil.rmtree(folder, ignore_errors=True)
+        restart()
+        self.assertFalse(os.path.exists(folder), "no folder: none made")
+        os.makedirs(folder)
+        try:
+            restart()
+            self.assertEqual(web.read_base(), "")
+            r = self.put({"URL_BASE": "/sanguity", "HASH_PARALLEL": 4, "OUTBOUND_PROXY_USER": "fictional"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(web.read_base(), "", "saved, not yet in force")
+            restart()   # tried
+            self.assertEqual(web.read_base(), "/sanguity")
+            with open(ss.web_path(), encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"URL_BASE": "/sanguity"}, "the URL base alone")
+            self.assertEqual(stat.S_IMODE(os.stat(ss.web_path()).st_mode), 0o600)
+            restart()   # it stopped before it ran healthy: the good one again
+            self.assertEqual(web.read_base(), "")
+            self.put({"URL_BASE": "/sanguity"})
+            restart()
+            ss.promote(say=QUIET)
+            restart()
+            self.assertEqual(web.read_base(), "/sanguity", "kept once good")
+            ss.reset(["URL_BASE"])   # server.manage config reset, the way back in
+            self.assertEqual(web.read_base(), "")
+        finally:
+            ss.reset(["URL_BASE"])
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_b2_the_https_listener_believes_no_forwarded_header_and_keeps_nginxs_limits(self):
         """(#1159's review) Built-in HTTPS is reached by clients directly: a forwarded address is never believed (the
         peer is), and nginx.conf's caps apply: a body past a location's most refused before it's read, a method a
