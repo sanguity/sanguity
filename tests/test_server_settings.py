@@ -80,6 +80,13 @@ def make_certificate(name, days=90, names=("health.example.test",)):
     return f"tls/{name}.pem", f"tls/{name}-key.pem"
 
 
+def free_port():
+    import socket
+    with contextlib.closing(socket.socket()) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def restart(**kw):
     """The start-up path, as python -m server runs it: what this process uses from the file."""
     return ss.start(say=QUIET, **kw)
@@ -855,6 +862,77 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         r = TestClient(https_guard.https_app(doc), base_url="https://health.example.test").get("/fonts/x.woff2")
         self.assertEqual([r.headers.get_list(k.decode()) for k, _ in own], [[v.decode()] for _, v in own], "its own kept, once")
         self.assertEqual(r.headers.get("x-content-type-options"), "nosniff")
+
+    def test_b7_built_in_https_listens_only_once_start_up_is_done(self):
+        """(#1576) python -m server with built-in HTTPS on: its port doesn't listen while the app's start-up (schema
+        upgrade, key and pepper, re-encryption) is still running, here held at its database step, and answers once
+        it's done. Run as the image runs it, in a process of its own."""
+        import signal, socket, ssl, subprocess, time
+        data = tempfile.mkdtemp(prefix="sanguity-https-start-")
+        self.addCleanup(shutil.rmtree, data, True)
+        for d in ("records", "keys", "build", "tls"):
+            os.makedirs(os.path.join(data, d))
+        cert, key = make_certificate("start")
+        shutil.copy(os.path.join(TMP, cert), os.path.join(data, "tls", "cert.pem"))
+        shutil.copy(os.path.join(TMP, key), os.path.join(data, "tls", "key.pem"))
+        port, tls_port = free_port(), free_port()
+        env = {**os.environ, "SANGUITY_DATA": data, "SANGUITY_RECORDS": os.path.join(data, "records"),
+               "SANGUITY_BUILD": os.path.join(data, "build"), "SANGUITY_KEY_FILE": os.path.join(data, "keys", "data_key"),
+               "SANGUITY_LEGACY_WWW": os.path.join(data, "www"), "SANGUITY_WATCH_FILE": os.path.join(data, "watch", "daily.json"),
+               "SANGUITY_WATCH_KEYS": os.path.join(data, "watch-keys", "keys.json"), "HOST": "127.0.0.1", "PORT": str(port),
+               "HTTPS_CERT": "tls/cert.pem", "HTTPS_KEY": "tls/key.pem", "HTTPS_PORT": str(tls_port)}
+        flag = os.path.join(data, "start-up")
+        script = (   # the start-up's database step held until the test says go
+            "import os, runpy, sys, time\n"
+            "from server import db\n"
+            "init, flag = db.init, sys.argv[1]\n"
+            "def held():\n"
+            "    open(flag + '.reached', 'w').close()\n"
+            "    while not os.path.exists(flag + '.go'):\n"
+            "        time.sleep(0.05)\n"
+            "    init()\n"
+            "db.init = held\n"
+            "runpy.run_module('server', run_name='__main__', alter_sys=True)\n")
+        proc = subprocess.Popen([sys.executable, "-c", script, flag], cwd=ROOT, env=env, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+
+        def stop():
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGTERM)
+                try:
+                    proc.wait(20)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+        self.addCleanup(stop)
+
+        def listening():
+            with contextlib.closing(socket.socket()) as s:
+                s.settimeout(1)
+                return s.connect_ex(("127.0.0.1", tls_port)) == 0
+        until = time.monotonic() + 90
+        while not os.path.exists(flag + ".reached"):
+            self.assertIsNone(proc.poll(), "the server stopped before its start-up")
+            self.assertLess(time.monotonic(), until, "the start-up's database step never reached")
+            time.sleep(0.1)
+        for _ in range(15):   # held there: nothing on the HTTPS port
+            self.assertFalse(listening(), "the HTTPS port listens while the start-up is still running")
+            time.sleep(0.1)
+        open(flag + ".go", "w").close()
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        until = time.monotonic() + 90
+        while True:
+            self.assertIsNone(proc.poll(), "the server stopped")
+            try:
+                with socket.create_connection(("127.0.0.1", tls_port), timeout=5) as raw, ctx.wrap_socket(raw) as s:
+                    s.sendall(b"GET /api/healthz HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+                    got = s.recv(64)
+                    self.assertTrue(got.startswith(b"HTTP/1.1 204"), got)
+                    break
+            except OSError:
+                self.assertLess(time.monotonic(), until, "the HTTPS port never answered once the start-up was done")
+                time.sleep(0.2)
 
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
