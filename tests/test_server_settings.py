@@ -881,6 +881,23 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         for word in ("Marmalade", "elbow", "Quillfeather", "Wren", "wrong passphrase"):
             self.assertNotIn(word, text)
 
+    def test_c2_a_query_field_name_cant_forge_a_log_line(self):
+        """(#1578) At Trace, each query field's name is written escaped: one holding a line break (any caller can send
+        one, signed in or not) stays on its request's line and can't start a line of its own."""
+        out = io.StringIO()
+        h = logging.StreamHandler(out)
+        lg = logging.getLogger("sanguity")
+        lg.addHandler(h)
+        main.set_log_level("trace")
+        try:
+            TestClient(main.app).get("/api/healthz", params={"a\r\nsecurity {\"event\":\"forged\"}": "1", " b": "2"})
+        finally:
+            main.set_log_level("info")
+            lg.removeHandler(h)
+        lines = [ln for ln in out.getvalue().splitlines() if "/api/healthz" in ln or "forged" in ln]
+        self.assertEqual(len(lines), 1, out.getvalue())
+        self.assertIn("fields=a\\r\\nsecurity {\"event\":\"forged\"},\\u2028b", lines[0])
+
     def test_d_the_proxy_password_is_write_only_and_kept_for_its_proxy(self):
         from server import outside
         self.assertEqual(self.c.put("/api/outside/proxy-password", json={"value": "lantern"}, headers=H).status_code, 409,
