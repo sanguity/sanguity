@@ -99,16 +99,25 @@ def sign_out_everywhere(db, uid, feeds=True):
         calendar.drop_for(db, uid)
 
 
-def sign_out_others(db, s, keep_device=None):
-    """What a lost device leaves (#590, #597, #1194, #1566), ended from the device in hand (s, its session): every
-    other sign-in, every other known browser of the account, any in-flight sign-in tickets, the account's calendar
-    feeds, whose addresses that device's calendar app holds, and its notification topic, whose address its ntfy app
-    holds. Used by a password change, a passkey's removal and Sign out all other devices. -> (sessions ended, feeds
-    ended, whether the topic is new: the person subscribes to it again)"""
-    from . import notify
+def end_other_sign_ins(db, s, keep_device=None):
+    """Every other sign-in of s's account (s, the session in hand): its other sessions, its other known browsers
+    (forget_other_devices) and its in-flight sign-in tickets. Alone when a first second factor is turned on (#1568):
+    a session made with the password alone doesn't outlast it; nothing was lost, so feeds and topic stay. -> sessions
+    ended"""
     n = db.execute("DELETE FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).rowcount
     forget_other_devices(db, s, keep_device)
     drop_tickets(db, s["id"])
+    return n
+
+
+def sign_out_others(db, s, keep_device=None):
+    """What a lost device leaves (#590, #597, #1194, #1566), ended from the device in hand (s, its session): every
+    other sign-in (end_other_sign_ins), the account's calendar feeds, whose addresses that device's calendar app holds,
+    and its notification topic, whose address its ntfy app holds. Used by a password change, a passkey's removal and
+    Sign out all other devices. -> (sessions ended, feeds ended, whether the topic is new: the person subscribes to it
+    again)"""
+    from . import notify
+    n = end_other_sign_ins(db, s, keep_device)
     return n, calendar.drop_for(db, s["id"]), notify.renew(db, s["id"])
 
 

@@ -1307,8 +1307,10 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
                 raise HTTPException(409, "Two-factor sign-in is already on.")
             raise HTTPException(409, "A new QR code was made since this one, in another window. Scan the newest one and confirm its code.")
         codes = accounts.new_recovery_codes(db, s["id"])
+        # (#1568) a session made with the password alone, which someone who knows it may hold, doesn't outlast it
+        n = accounts.end_other_sign_ins(db, s)
         activity.log(db, "2fa.on", s, ip=_client_ip(request))
-    return {"recovery_codes": codes}
+    return {"recovery_codes": codes, "signed_out_elsewhere": n}
 
 
 @app.post("/api/me/2fa/recovery-codes")
@@ -1401,12 +1403,18 @@ def passkey_add_options(body: PasskeyAdd, request: Request, s=Depends(settled), 
 @app.post("/api/me/passkeys")
 def passkey_add(body: PasskeyRegister, request: Request, s=Depends(settled), db=Depends(get_db)):
     try:
-        pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
+        with dbm.transaction(db):
+            pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
+            # (#1568) the account's first second factor, counted with the insert: a session made with the password
+            # alone, which someone who knows it may hold, doesn't outlast it, as turning on the authenticator app
+            first = (passkeys.count(db, s["id"]) == 1
+                     and not db.execute("SELECT totp_secret FROM users WHERE id=?", (s["id"],)).fetchone()[0])
+            n = accounts.end_other_sign_ins(db, s) if first else 0
+            name = db.execute("SELECT name FROM passkeys WHERE id=?", (pk,)).fetchone()[0]
+            activity.log(db, "passkey.add", s, detail={"name": name}, ip=_client_ip(request))
     except passkeys.PasskeyError as e:
         raise _still_signed_in(e)
-    name = db.execute("SELECT name FROM passkeys WHERE id=?", (pk,)).fetchone()[0]
-    activity.log(db, "passkey.add", s, detail={"name": name}, ip=_client_ip(request))
-    return {"id": pk, "name": name}
+    return {"id": pk, "name": name, "signed_out_elsewhere": n}
 
 
 @app.patch("/api/me/passkeys/{pk}")
