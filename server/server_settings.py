@@ -28,7 +28,7 @@ these and put them back to their defaults from the command line.
 
 Only the standard library and config: security.py reads HASH_PARALLEL as it's imported, so start() runs before it
 (server/__main__.py), and nothing here may import it first."""
-import ipaddress, json, os, re, signal, tempfile, threading, time
+import ipaddress, json, math, os, re, signal, tempfile, threading, time
 
 from . import config
 
@@ -105,7 +105,7 @@ def whole(lo, hi, what):
     def check(v):
         if isinstance(v, str) and re.fullmatch(r"\s*\d+\s*", v):
             v = int(v)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v) or not lo <= v <= hi:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= hi:
             raise Refused(f"{what} must be a whole number from {lo:,} to {hi:,}.")
         return int(v)
     check.lo, check.hi = lo, hi
