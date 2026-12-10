@@ -1131,8 +1131,9 @@ class Backups(unittest.TestCase):
     def test_12b_a_command_run_as_root_runs_as_the_data_folders_owner(self):   # #1538
         """server.manage run as root (docker exec or docker run on the all-in-one image, which starts as root) with the
         data folder another user's: it becomes that user and group (no other groups), saying so in one line, before
-        anything else, so what a restore, backup or import writes is the app's to open, not root's. As another user,
-        or with a data folder root's own, it changes nothing; one that can't switch stops, saying how to run it."""
+        anything else, so what a restore, backup or import writes is the app's to open, not root's. As another user it
+        changes nothing; as root with a data folder root's own (or none yet: a container never started), it stays root
+        and says in one line that what it writes will be root's; one that can't switch stops, saying how to run it."""
         from server import config
         real_stat, done = os.stat, []
 
@@ -1140,6 +1141,8 @@ class Backups(unittest.TestCase):
             done.clear()
 
             def stat_(p, *a, **kw):   # the data folder as the all-in-one image's setup leaves it: PUID:PGID's
+                if p == config.DATA_DIR and owner == "none":
+                    raise FileNotFoundError(2, "No such file or directory", p)
                 st = real_stat(p, *a, **kw)
                 if p == config.DATA_DIR and owner:
                     st = os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, *owner) + tuple(st)[6:])
@@ -1166,9 +1169,14 @@ class Backups(unittest.TestCase):
         self.assertIn(config.DATA_DIR, said)
         said = run(0, (950, 0))   # PGID 0 with another user is an install's own choice (#1548)
         self.assertEqual(done[:3], [("setgroups", []), ("setgid", 0), ("setuid", 950)])
-        for euid, owner in ((1000, (99, 100)), (0, (0, 0))):
-            self.assertEqual(run(euid, owner), "")
-            self.assertEqual(done[:1], [("keep_private",)], (euid, owner))
+        self.assertEqual(run(1000, (99, 100)), "")
+        self.assertEqual(done[:1], [("keep_private",)])
+        for owner in ((0, 0), "none"):
+            said = run(0, owner)
+            self.assertEqual(done[:1], [("keep_private",)], owner)
+            self.assertEqual(len(said.splitlines()), 1, said)
+            self.assertIn("root", said)
+            self.assertIn("start the container once", said)
         with self.assertRaises(SystemExit) as stop:
             run(0, (99, 100), refuse="setuid")
         self.assertIn("-u 99:100", str(stop.exception.code))
