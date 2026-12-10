@@ -7606,6 +7606,28 @@ def main():
               body: JSON.stringify({value: v})}).then(r => r.status)""", {**nicks1335[0], **RENAMES1335})
             made289 = strict.evaluate("""() => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
           body: JSON.stringify({sections: ['visits', 'results', 'medications'], label: 'Clinician (browser check)', hours: 1})}).then(r => r.json())""")
+            # (#1555, review) two links opened in one tab, the second by changing the # (both addresses the page's alone
+            # once read): Back shows the first again and Forward the second, each with its own sections
+            SECS1555 = "[...document.querySelectorAll('#shareBody > section')].map(s => s.id.slice(6)).join(' ')"
+            def secs_now(pg, want):
+                for _ in range(50):
+                    got = pg.evaluate(SECS1555)
+                    if got == want:
+                        break
+                    pg.wait_for_timeout(100)
+                return [got, pg.evaluate("location.href")]
+            hp.goto("about:blank")
+            hp.goto(share_url)
+            hp.wait_for_selector("#share-visits", timeout=10000)
+            back1555 = [secs_now(hp, "visits results")]
+            hp.evaluate("t => { location.hash = t; }", made289["path"].split("#")[1])
+            back1555.append(secs_now(hp, "visits results medications"))
+            hp.go_back()
+            back1555.append(secs_now(hp, "visits results"))
+            hp.go_forward()
+            back1555.append(secs_now(hp, "visits results medications"))
+            check("share links: two links opened in one tab: Back shows the first again, Forward the second, the address holding neither token (#1555)",
+                  back1555 == [[w, base + "/share.html"] for w in ("visits results", "visits results medications") * 2], back1555)
             hp.set_viewport_size({"width": 1400, "height": 900})
             hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
             hp.goto(base + "/" + made289["path"])
