@@ -188,7 +188,9 @@ function signedIn(j) {
   const note = el("p", {id: "recoveryNote"}), go = el("button", {type: "button", class: "btn primary large", id: "recoveryGo", text: "Continue", onclick: next});
   f.replaceChildren(f.querySelector(".logo"), note, go);
   sayIn(note, `Signed in with a recovery code. You have ${j.recovery_codes_left} left, and every other device was signed out. ` +
-              "If you lost your phone, set up two-factor sign-in again under Settings, Sign-in and security.");
+              "If you lost your phone, set up two-factor sign-in again under Settings, Sign-in and security." +
+              // (#1558) its notification topic made new with them: the ntfy app is still on the old one
+              (j.notify_topic ? " Your notifications go to a new topic too: subscribe to it again under Settings, Notifications." : ""));
   go.focus();
 }
 pkBtn.addEventListener("click", async () => {

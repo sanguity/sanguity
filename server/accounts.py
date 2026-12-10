@@ -90,14 +90,15 @@ def sign_out_everywhere(db, uid, feeds=True):
     """End every session, forget every known browser and drop in-flight sign-in tickets of an account (disabled,
     given a new password, signed in with a recovery code, or its second factors reset). feeds: its calendar feeds
     go too (#590), whose addresses a lost phone's calendar app holds; not when the person turns off their own
-    authenticator app."""
+    authenticator app. -> whether their notification topic is new (#1558: said where they're there to read it)"""
     from . import notify
     db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
     db.execute("DELETE FROM devices WHERE user_id=?", (uid,))
-    notify.renew(db, uid)   # (#1130) their notification topic too, whose address a lost phone's ntfy app holds
+    renewed = notify.renew(db, uid)   # (#1130) their notification topic too, whose address a lost phone's ntfy app holds
     drop_tickets(db, uid)
     if feeds:
         calendar.drop_for(db, uid)
+    return renewed
 
 
 def end_other_sign_ins(db, s, keep_device=None):
@@ -200,13 +201,14 @@ def short_password_check(db, uid):
 def turn_off_2fa(db, uid, passkeys_too=False):
     """The authenticator app off (and with passkeys_too, every passkey: an admin's reset for a lost phone): secret
     and recovery codes gone, its count of wrong codes too (#928), signed out everywhere, and a password that was only
-    allowed because of a second factor has to be replaced at the next sign-in."""
+    allowed because of a second factor has to be replaced at the next sign-in. -> whether their notification topic is
+    new (sign_out_everywhere)"""
     db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
     db.execute("DELETE FROM recovery_codes WHERE user_id=?", (uid,))
     if passkeys_too:
         db.execute("DELETE FROM passkeys WHERE user_id=?", (uid,))
     short_password_check(db, uid)
-    sign_out_everywhere(db, uid, feeds=passkeys_too)   # an admin's reset may follow a lost phone; turning one's own off doesn't
+    return sign_out_everywhere(db, uid, feeds=passkeys_too)   # an admin's reset may follow a lost phone; turning one's own off doesn't
 
 
 # ---------------------------------------------------------------- wrong authenticator codes (#928)

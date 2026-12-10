@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 62**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 63**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -228,7 +228,9 @@ landing alongside.) **cost_plans** (schema version 51, #1127) and **cost_bills**
 `server/costplan.py`) are a profile's plan years and a provider's bills typed in on Costs: the body (a plan year's
 dates and amounts; a bill's date of service, provider, amount, due date and the claim and file it's lined up with) is
 encrypted, who typed or changed it and when plain, as `med_entries`'. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
-install's notification server (random, encrypted); **notify_optins** are each person's notifications turned on, per
+install's notification server (random, encrypted), with `renewed` (schema version 63, #1558): when it was made new
+without its person asking (a reset, a recovery code's sign-in, another server), for their Notifications card to say
+so until its address is copied or a test reaches it; **notify_optins** are each person's notifications turned on, per
 profile they can see and per kind (`results`, `doses`), deleted when they're no longer a member of the profile or their account is
 disabled, so sharing it again or enabling the account doesn't bring them back (#1571); **notify_sent** is each notification made, once per person,
 keyed by what it's for (an import, or the moment of a profile's dose: two lines at 08:00 in two time zones are two) and whose, with its state, tries and next try.

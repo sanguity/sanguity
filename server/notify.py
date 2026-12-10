@@ -16,9 +16,12 @@ keeps the one they were made for; the change is confirmed first, saying so: conf
 a host of their own learns no topic that's used afterwards; and a person's is made new when their account's password
 or second factors are reset, by an admin or themself, or they're signed out everywhere or out of every other device
 (renew, from accounts.sign_out_everywhere and accounts.sign_out_others: a password change, a passkey removed, Sign out
-all other devices, #1194), as their calendar feeds end then; the reply says so, and the page asks them to subscribe
-again. A profile's notification goes to the topic of each person who turned that kind on for it and can
-still see it (a membership, the account not disabled), once each: never to a topic someone without access reads.
+all other devices, #1194), as their calendar feeds end then; the reply says so where its person is there to read it,
+and the page asks them to subscribe again. Every topic made new so, not by its person's own Make a new topic, is
+marked (notify_topics.renewed, #1558) for their Notifications card to say "subscribe to it again" (their ntfy app is
+still subscribed to the old one) until its address is copied (seen) or a test reaches it. A profile's notification
+goes to the topic of each person who turned that kind on for it and can still see it (a membership, the account not
+disabled), once each: never to a topic someone without access reads.
 
 What is sent carries no health details, said in one place: message() makes the only words a notification may have,
 from its kind and the profile's name ("Sanguity: new results for Ben", "Sanguity: a dose is due for Ben"), and
@@ -193,8 +196,9 @@ def _follow(db):
         return
     was = dbm.meta_get(db, TOPICS_META)
     if was != now:
-        if was is not None:
-            db.execute("DELETE FROM notify_topics")
+        if was is not None:   # each made again now, marked (#1558): it was dropped, unsaid, to be made as next wanted
+            for (uid,) in db.execute("SELECT user_id FROM notify_topics").fetchall():
+                _put(db, uid, dbm.now())
         dbm.meta_set(db, TOPICS_META, now)
 
 
@@ -223,12 +227,24 @@ settings.get_def("notify.url").confirm = confirm_url
 
 def renew(db, uid):
     """This person's topic made new, if they have one (their password or second factors reset, signed out
-    everywhere, or out of every other device): whoever had the old address learns nothing more from it. -> whether
-    there was one (now new)"""
+    everywhere, or out of every other device): whoever had the old address learns nothing more from it; marked for
+    their Notifications card (#1558). -> whether there was one (now new)"""
     if db.execute("SELECT 1 FROM notify_topics WHERE user_id=?", (uid,)).fetchone():
-        new_topic(db, uid)
+        _follow(db)
+        _put(db, uid, dbm.now())
         return True
     return False
+
+
+def renewed(db, uid):
+    """Whether this person's topic was made new without their asking, and not copied or tested since (#1558)."""
+    r = db.execute("SELECT renewed FROM notify_topics WHERE user_id=?", (uid,)).fetchone()
+    return bool(r and r[0] is not None)
+
+
+def seen(db, uid):
+    """This person's topic's mark taken off (#1558): its address copied, or a test sent to it."""
+    db.execute("UPDATE notify_topics SET renewed=NULL WHERE user_id=? AND renewed IS NOT NULL", (uid,))
 
 
 def topic(db, uid, make=True):
@@ -243,10 +259,15 @@ def topic(db, uid, make=True):
 def new_topic(db, uid):
     """A new topic for this person, in place of the one they had: notifications stop reaching the old one."""
     _follow(db)
+    return _put(db, uid)
+
+
+def _put(db, uid, renewed=None):
+    """A new topic saved for this person (renewed: when it was made new without their asking, #1558) -> the topic"""
     t = TOPIC_PREFIX + secrets.token_urlsafe(18)
-    db.execute("""INSERT INTO notify_topics(user_id, topic, created) VALUES(?, ?, ?)
-                  ON CONFLICT(user_id) DO UPDATE SET topic=excluded.topic, created=excluded.created""",
-               (uid, crypto.enc(t), dbm.now()))
+    db.execute("""INSERT INTO notify_topics(user_id, topic, created, renewed) VALUES(?, ?, ?, ?)
+                  ON CONFLICT(user_id) DO UPDATE SET topic=excluded.topic, created=excluded.created, renewed=excluded.renewed""",
+               (uid, crypto.enc(t), dbm.now(), renewed))
     return t
 
 
@@ -339,6 +360,7 @@ def test(db, who, ip=None):
     except SendError as e:
         activity.log(db, "notify.test", who, None, {"ok": False, "why": str(e)}, ip)
         raise
+    seen(db, who["id"])   # it reached the topic: subscribed to, or about to be (#1558)
     activity.log(db, "notify.test", who, None, {"ok": True}, ip)
     return {"ok": True, "host": next(iter(hosts()), None)}
 
