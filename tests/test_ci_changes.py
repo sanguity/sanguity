@@ -310,5 +310,27 @@ class TestActionsPinned(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class TestInstallStepRetries(unittest.TestCase):
+    """The step that installs Playwright and Chromium (apt and a browser download) retries each network call with a
+    timeout, in every job that has it, so one failed or hung mirror isn't a failed run (#1645)."""
+
+    def test_install_step_retries(self):
+        found = 0
+        for jname, job in workflow()["jobs"].items():
+            for st in job.get("steps", []):
+                if "playwright install" not in st.get("run", ""):
+                    continue
+                found += 1
+                run, where = st["run"], f"{jname}: {st.get('name')}"
+                self.assertIn("Acquire::Retries", run, where)
+                self.assertRegex(run, r"for \w+ in 1 2 3", where)
+                self.assertIn("timeout ", run, where)
+                self.assertIn("sleep ", run, where)
+                self.assertNotIn("--with-deps", run, where)   # one retried call for apt, one for the download
+                self.assertRegex(run, r"retry .*playwright install-deps", where)
+                self.assertRegex(run, r"retry .*playwright install chromium", where)
+        self.assertGreaterEqual(found, 2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
