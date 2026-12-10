@@ -1128,6 +1128,52 @@ class Backups(unittest.TestCase):
             shutil.rmtree(made)
             shutil.rmtree(outside)
 
+    def test_12b_a_command_run_as_root_runs_as_the_data_folders_owner(self):   # #1538
+        """server.manage run as root (docker exec or docker run on the all-in-one image, which starts as root) with the
+        data folder another user's: it becomes that user and group (no other groups), saying so in one line, before
+        anything else, so what a restore, backup or import writes is the app's to open, not root's. As another user,
+        or with a data folder root's own, it changes nothing; one that can't switch stops, saying how to run it."""
+        from server import config
+        real_stat, done = os.stat, []
+
+        def run(euid, owner, refuse=None):
+            done.clear()
+
+            def stat_(p, *a, **kw):   # the data folder as the all-in-one image's setup leaves it: PUID:PGID's
+                st = real_stat(p, *a, **kw)
+                if p == config.DATA_DIR and owner:
+                    st = os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, *owner) + tuple(st)[6:])
+                return st
+
+            def call(name):
+                def f(*a):
+                    if name == refuse:
+                        raise PermissionError(1, "Operation not permitted")
+                    done.append((name, *a))
+                return f
+            err = io.StringIO()
+            with mock.patch("os.geteuid", return_value=euid), mock.patch("os.stat", stat_), \
+                    mock.patch("os.setgroups", call("setgroups")), mock.patch("os.setgid", call("setgid")), \
+                    mock.patch("os.setuid", call("setuid")), \
+                    mock.patch.object(atrest, "keep_private", lambda walk=True: done.append(("keep_private",))), \
+                    contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                manage.run(["list"])
+            return err.getvalue()
+
+        said = run(0, (99, 100))
+        self.assertEqual(done[:4], [("setgroups", []), ("setgid", 100), ("setuid", 99), ("keep_private",)])
+        self.assertEqual(len([l for l in said.splitlines() if "99:100" in l]), 1, said)
+        self.assertIn(config.DATA_DIR, said)
+        said = run(0, (950, 0))   # PGID 0 with another user is an install's own choice (#1548)
+        self.assertEqual(done[:3], [("setgroups", []), ("setgid", 0), ("setuid", 950)])
+        for euid, owner in ((1000, (99, 100)), (0, (0, 0))):
+            self.assertEqual(run(euid, owner), "")
+            self.assertEqual(done[:1], [("keep_private",)], (euid, owner))
+        with self.assertRaises(SystemExit) as stop:
+            run(0, (99, 100), refuse="setuid")
+        self.assertIn("-u 99:100", str(stop.exception.code))
+        self.assertNotIn(("keep_private",), done)
+
     # ---------------------------------------------------------------- a restore keeps today's access (#917)
 
     def restore_into(self, folder, path, today=None, change=None, damage=None):
