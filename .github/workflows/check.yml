@@ -675,6 +675,14 @@ jobs:
           docker run --rm sanguity-release:ci python3 -m server.ocr check   # (#1129) its Tesseract and English
           docker run --rm --user 1000:1000 --read-only --tmpfs /tmp --add-host app:127.0.0.1 sanguity-release:ci nginx -t -e stderr
 
+      - name: "The all-in-one container without its folders stops, naming what to mount (#1539)"
+        run: |
+          if said=$(docker run --rm -e PUID="$PUID" -e PGID="$PGID" sanguity-release:ci 2>&1); then
+            echo "it started without /data and /run/secrets/sanguity mounted"; exit 1
+          fi
+          echo "$said"
+          echo "$said" | grep -qF -- '-v <folder>:/data -v <folder>:/run/secrets/sanguity'
+
       - name: Start compose.release.yaml
         run: docker compose -f compose.release.yaml up -d
 
@@ -722,6 +730,12 @@ jobs:
           docker exec -u "$PUID:$PGID" sanguity-aio python3 -m server.manage list
           test -s "$d/key/data_key"
           [ "$(stat -c %u "$d/data/sanguity.db")" = "$PUID" ] || { echo "the database isn't owned by PUID"; exit 1; }
+          # (#1539) the image's health check: the app, nginx and the receiver all answer
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' sanguity-aio)" = healthy ] && break
+            sleep 3
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' sanguity-aio)" = healthy ] || { echo "it isn't healthy"; exit 1; }
 
       - name: The all-in-one container stops cleanly
         run: |
