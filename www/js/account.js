@@ -214,7 +214,8 @@ async function loadTwoFactor(focus = false) {
         if (r.must_change_pw) { location.replace(location.pathname + location.search + "#password"); location.reload(); return; }
         await Promise.all([loadTwoFactor(true), loadPasskeys(), loadSessions()]);
         // said, with the devices it signed out (#1198: nothing was), once the card is drawn again (which clears its line)
-        say("#tfMsg", "Two-factor sign-in is off." + (r.signed_out_elsewhere ? ` Signed out ${plural(r.signed_out_elsewhere, "other device")}.` : ""));
+        say("#tfMsg", "Two-factor sign-in is off." + (r.signed_out_elsewhere ? ` Signed out ${plural(r.signed_out_elsewhere, "other device")}.` : "") +
+          topicGone(r.notify_topic));   // (#1558)
       } catch (e) { if (!e.superseded) say("#tfMsg", e.message, true); } }},
       pwOff() ? null : pwField(pw).box, el("button", {class: "btn small", type: "submit", text: "Turn off"})));   // with Show (#492)
   if (focus) tfFocus($("#twofa h2"));

@@ -876,7 +876,8 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
             _audit("login.fail", request, u, step="recovery code")
             raise HTTPException(401, "That recovery code isn't right, or it was used already.")
         accounts.code_right(db, uid)   # the authenticator's codes work again (#928)
-        accounts.sign_out_everywhere(db, uid)   # a recovery code may mean a lost phone: end every other sign-in
+        # a recovery code may mean a lost phone: end every other sign-in; its new notification topic said (#1558)
+        out.update(_topic_new(accounts.sign_out_everywhere(db, uid)))
         out["recovery_codes_left"] = left = db.execute(
             "SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchone()[0]
         activity.log(db, "2fa.recovery", u, detail={"left": left}, ip=_client_ip(request))
@@ -1166,7 +1167,9 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
 
 
 def _topic_new(renewed):
-    """(#1194) A reply's word that the person's notification topic is new, for the page to say: subscribe again; only
+    """(#1194, #1558) A reply's word that the person's notification topic is new, for the page to say: subscribe again
+    (a password change, a passkey removed, Sign out all other devices, two-factor sign-in turned off, a recovery code's
+    sign-in; an admin's reset or unlinking only marks it, notify.renew, as its person isn't there to read it); only
     while a notification server is set, as the page's Notifications section is only then shown (renewed either way)."""
     from . import notify
     return {"notify_topic": True} if renewed and notify.configured() else {}
@@ -1382,11 +1385,11 @@ def two_factor_off(body: TwoFactorOff, request: Request, s=Depends(settled), db=
     with dbm.transaction(db):
         # how many other devices it signs out, for the page to say (#1198), as a password change's reply does
         n = db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).fetchone()[0]
-        accounts.turn_off_2fa(db, s["id"])
+        topic = accounts.turn_off_2fa(db, s["id"])
         activity.log(db, "2fa.off", s, ip=_client_ip(request))
     # turn_off_2fa ended every session, this one too: start a fresh one so the page keeps working
     after = db.execute("SELECT must_change_pw FROM users WHERE id=?", (s["id"],)).fetchone()
-    response = JSONResponse({"ok": True, "must_change_pw": must_change(db, after), "signed_out_elsewhere": n})
+    response = JSONResponse({"ok": True, "must_change_pw": must_change(db, after), "signed_out_elsewhere": n, **_topic_new(topic)})
     _start_session(request, response, db, s["id"])
     return response
 
