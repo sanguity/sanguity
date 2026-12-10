@@ -80,6 +80,7 @@ class OIDC(unittest.TestCase):
     def setUp(self):
         self.idp.person = {"sub": "kim-subject-1", "preferred_username": "kim (fictional)"}
         self.idp.token, self.idp.sign, self.idp.header, self.idp.discovery, self.idp.issuer_said = {}, "RS256", {}, {}, None
+        self.idp.down = False
         self.idp.secret = SECRET
         main.sec.throttle._fails.clear()   # (each test from the same address)
         db = dbm.connect()
@@ -308,6 +309,40 @@ class OIDC(unittest.TestCase):
         r = client().post("/api/login/oidc/start", headers=H)
         self.assertEqual(r.status_code, 502)
         self.assertIn("names its issuer as", r.json()["detail"])
+
+    def test_a_failed_discovery_is_remembered_for_a_while(self):   # #1551
+        """While the provider is down, starts within FAILED_SECONDS answer 502 from the first failure: one outbound
+        attempt and one Outside connections row per window, not one per start. Test connection still asks."""
+        ada = self.set_up()
+        self.idp.down = True
+        db = dbm.connect()
+
+        def tries():
+            return sum(1 for x in self.idp.requests if x[1].endswith("/.well-known/openid-configuration"))
+
+        def rows():
+            return db.execute("SELECT COUNT(*) FROM activity WHERE action='outside'").fetchone()[0]
+        before = (tries(), rows())
+        said = set()
+        for _ in range(5):
+            r = client().post("/api/login/oidc/start", headers=H)
+            self.assertEqual(r.status_code, 502, r.text)
+            said.add(r.json()["detail"])
+        self.assertEqual((tries(), rows()), (before[0] + 1, before[1] + 1), "one attempt and one row for five starts")
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("discovery document", said.pop())
+        r = ada.post("/api/settings/install/oidc/test", headers=H)   # an admin's Test connection asks again
+        self.assertEqual(r.status_code, 502, r.text)
+        self.assertEqual(tries(), before[0] + 2)
+        for issuer, (at, e) in list(oidc._cache.failed.items()):   # the window over
+            oidc._cache.failed[issuer] = (at - oidc.FAILED_SECONDS - 1, e)
+        self.assertEqual(client().post("/api/login/oidc/start", headers=H).status_code, 502)
+        self.assertEqual(tries(), before[0] + 3, "asked again once the window is over")
+        self.idp.down = False
+        for issuer, (at, e) in list(oidc._cache.failed.items()):
+            oidc._cache.failed[issuer] = (at - oidc.FAILED_SECONDS - 1, e)
+        self.assertEqual(client().post("/api/login/oidc/start", headers=H).status_code, 200, "back up: signs in again")
+        db.close()
 
     # ------------------------------------------------------------ two factors
     def test_the_providers_two_factors_count_otherwise_the_accounts_own_is_asked_for(self):
