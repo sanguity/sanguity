@@ -571,6 +571,27 @@ class Journal(unittest.TestCase):
                 journal_photos.strip(bad)
             self.assertIn(word, str(x.exception), bad[:12])
 
+    def test_photo_jfif_jfxx_thumbnails_taken_out(self):
+        # (#1559) a thumbnail in the JFIF header, or a JFXX block (which holds one), is the picture before a crop: the
+        # JFIF header is written back with a 0 x 0 thumbnail, a JFXX block dropped, and "other" says so
+        def seg(m, body):
+            return b"\xff" + bytes([m]) + struct.pack(">H", len(body) + 2) + body
+        thumb = bytes(range(48)) * 2   # a fictional 4 x 8 thumbnail, 3 bytes a pixel
+        head = b"JFIF\0\x01\x02\x00\x00\x48\x00\x48"
+        with_thumb = JPEG[:2] + seg(0xE0, head + b"\x04\x08" + thumb) + JPEG[20:]
+        clean, kind, removed = journal_photos.strip(with_thumb)
+        self.assertEqual((kind, removed), ("jpeg", ["other"]))
+        self.assertNotIn(thumb, clean)
+        self.assertEqual(clean[:20], JPEG[:2] + seg(0xE0, head + b"\x00\x00"), "the JFIF header, its thumbnail 0 x 0")
+        self.assertEqual(clean, journal_photos.strip(JPEG[:2] + seg(0xE0, head + b"\x00\x00") + JPEG[20:])[0])
+        jfxx = seg(0xE0, b"JFXX\0\x13" + b"\xff\xd8" + thumb + b"\xff\xd9")   # a JPEG thumbnail in a JFXX block
+        clean, kind, removed = journal_photos.strip(JPEG[:20] + jfxx + JPEG[20:])
+        self.assertEqual((kind, removed), ("jpeg", ["other"]))
+        self.assertNotIn(b"JFXX", clean)
+        self.assertNotIn(thumb, clean)
+        self.assertEqual(clean, journal_photos.strip(JPEG)[0], "the picture otherwise as sent")
+        self.assertEqual(journal_photos.strip(JPEG)[2], [], "a JFIF header with no thumbnail: nothing taken out")
+
     def test_photos(self):
         sent = self.photo(jpeg_with_metadata())
         self.assertEqual((sent["type"], sent["removed"][0]), ("jpeg", "where it was taken (GPS location)"))
