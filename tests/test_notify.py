@@ -291,6 +291,27 @@ class Notify(unittest.TestCase):
         finally:
             db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["lee"], self.pid))
 
+    def test_an_opt_in_ends_with_the_access_it_was_made_with(self):   # #1571
+        """kim removes lee from Ben: lee's opt-ins for Ben end for good (lee could no longer see or turn them off), so
+        sharing Ben with lee again doesn't send Ben's notifications to lee's topic before lee chooses them again. Lee's
+        opt-ins for another profile, and kim's for Ben, stay."""
+        self.set_server()
+        kim, lee = self.signed_in("kim"), self.signed_in("lee")
+        for c, pid, kind in ((lee, self.pid, "results"), (lee, self.pid, "doses"), (lee, self.other, "results"), (kim, self.pid, "results")):
+            self.assertEqual(c.put("/api/me/notify", json={"profile": pid, "kind": kind, "on": True}, headers=H).status_code, 200)
+        self.addCleanup(lambda: dbm.connect().execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
+                                                       (self.uid["lee"], self.pid)))
+        r = kim.delete(f"/api/profiles/{self.pid}/members/{self.uid['lee']}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = kim.put(f"/api/profiles/{self.pid}/members", json={"username": "lee", "role": "viewer"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db = self.db()
+        self.assertEqual(notify.wanting(db, self.pid, "results"), [self.uid["kim"]])
+        self.assertEqual(notify.wanting(db, self.pid, "doses"), [])
+        self.assertEqual(notify.wanting(db, self.other, "results"), [self.uid["lee"]])
+        self.assertEqual({p["id"]: (p["results"], p["doses"]) for p in lee.get("/api/me/notify").json()["profiles"]}[self.pid],
+                         (False, False), "back on Ben, lee chooses again")
+
     # ------------------------------------------------------------ each person's own topic (#1130's review)
     def test_each_person_has_their_own_topic_and_gets_one_each(self):
         self.set_server()
