@@ -41,7 +41,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import activity, costplan, db as dbm, edits, oop, records, settings, stale, taxreport
-from .main import _client_ip, get_db, need, user
+from .main import _client_ip, get_db, need, page_or_fetch, user
 
 router = APIRouter()
 
@@ -204,7 +204,7 @@ def change_bill(pid: int, eid: int, body: Bill, request: Request, response: Resp
     return _bill_reply(db, pid, body, response)
 
 
-@router.get("/api/profiles/{pid}/costs/tax-report")
+@router.get("/api/profiles/{pid}/costs/tax-report", dependencies=[Depends(page_or_fetch)])   # (#1484)
 def tax_report(pid: int, year: int, request: Request, preview: bool = False, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
     if not 1900 <= year <= 2200:

@@ -372,7 +372,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 5.2.7 | SVG scriptable content | Met | Uploaded SVG isn't served (not in `DOC_TYPES` or `PART_TYPES`). |
 | 5.2.8 | Template languages | N/A | None. |
 | 5.3.1 | Output encoded for its context | Met | The pages build the DOM with `textContent` and attributes (`el()` in `www/js/util.js`); no `innerHTML` in `www/js`. The calendar feed escapes and folds each value (RFC 5545, `calendar.escape`). The PDF writes text, not markup. |
-| 5.3.3 | Protection against reflected, stored and DOM XSS | Met; A8 fixed (#221) | As 5.3.1. Records are shown as text. Documents run under `script-src 'none'` (`main.DOC_CSP`), and an HTML record is sandboxed, in the app's panel and in a tab of its own (`main.HTML_SANDBOX`). A provider's logo is shown only if it's a `data:` image. |
+| 5.3.3 | Protection against reflected, stored and DOM XSS | Met; A8 fixed (#221) | As 5.3.1. Records are shown as text. Documents run under `script-src 'none'` (`main.DOC_CSP`), and an HTML record is sandboxed, in the app's panel and in a tab of its own (`main.HTML_SANDBOX`). A provider's logo is shown only if it's a `data:` image. An HTML record's pictures can't log an export in the name of whoever opens it: Export everything and the tax-year report, the GETs that log one, refuse a request the browser says is for anything but a page or a fetch (`Sec-Fetch-Dest`; `main.page_or_fetch`, #1484). |
 | 5.3.4 | Parameterized database queries | Met | Every value is a `?` parameter. The f-strings in SQL hold fixed table and column names only. |
 | 5.3.6–5.3.7, 5.3.10 | JSON, LDAP and XPath injection | N/A | None. |
 | 5.3.8 | OS command injection | Met | The app runs no commands. |
