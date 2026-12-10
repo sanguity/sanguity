@@ -67,7 +67,7 @@
 """
 import json, os, sys, zipfile
 
-from . import accounts, activity, atrest, backup, config, crypto, db as dbm, export, main, oidc, profiles as prof, server_settings, settings, uploads, watch_store
+from . import accounts, activity, atrest, backup, config, crypto, db as dbm, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
 
 
 APPLE_HEALTH_MAX_BYTES = 16 * 2**30   # export.xml, unzipped: far above a decade of a watch's records
@@ -454,11 +454,13 @@ def _command(db, argv):
             print(f"profile {p['id']:>3}  {p['name']}" + ("  [setup build]" if p["linked_build"] else "") + f"  {who or 'no members'}")
     elif cmd == "create-user" and args:
         name, claimed = args[0].strip(), []
+        temp = accounts.temp_password()
+        temp_hash = sec.hash_password(temp)   # (the slow hash before the write lock: the app's writers don't wait on it)
         # (#1575) one transaction: the account, whether it's the install's first (as first-run setup checks, inside its
         # own) and what it takes, so a setup or another create-user at the same moment can't make both "first"
         with dbm.transaction(db):
             try:
-                uid, pw = accounts.create(db, args[0], is_admin="--admin" in args)
+                uid, pw = accounts.create(db, args[0], is_admin="--admin" in args, temp=temp, pw_hash=temp_hash)
             except accounts.AccountError as e:
                 sys.exit(str(e))
             activity.log(db, "account.create", detail={"username": name, **({"admin": True} if "--admin" in args else {})},

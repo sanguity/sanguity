@@ -26,9 +26,10 @@ def temp_password():
     return "-".join("".join(secrets.choice(TEMP_ALPHABET) for _ in range(4)) for _ in range(4))
 
 
-def create(db, username, is_admin=False, password=None):
-    """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in.
-    Returns (user id, one-time password or None)."""
+def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None):
+    """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in: temp,
+    when the caller made it, with pw_hash its hash made before the caller's transaction (the slow hash outside the
+    write lock, as set_temp_password's). Returns (user id, one-time password or None)."""
     name = username.strip()
     if (p := sec.username_problem(name)):
         raise AccountError(p, field="username")
@@ -36,11 +37,11 @@ def create(db, username, is_admin=False, password=None):
         raise AccountError(p, field="password")
     if db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
         raise AccountError("That username is taken.", 409, "username")
-    temp = None if password is not None else temp_password()
+    temp = None if password is not None else temp if temp is not None else temp_password()
     try:
         uid = db.execute("""INSERT INTO users(username, pw_hash, is_admin, must_change_pw, temp_pw_expires, created)
                             VALUES(?, ?, ?, ?, ?, ?)""",
-                         (name, sec.hash_password(password if password is not None else temp), int(is_admin),
+                         (name, pw_hash or sec.hash_password(password if password is not None else temp), int(is_admin),
                           int(temp is not None), temp_expiry() if temp is not None else None, dbm.now())).lastrowid
     except sqlite3.IntegrityError:   # created by someone else since the check above (the UNIQUE index decides)
         raise AccountError("That username is taken.", 409, "username")
@@ -127,9 +128,9 @@ def end_lost_access(db):
     person can no longer view the profile are deleted (calendar.drop_without_access), so are their markers of what
     they've seen on Labs -> Latest (latest_seen.drop_without_access, #1259), and a phone upload secret whose
     maker can no longer change the profile is taken away (watch_keys.end_lost, #929), and notification opt-ins of
-    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571). Call it, inside the same
-    transaction, after a change that can take access away and before one that gives it (which also catches what an
-    older version left behind)."""
+    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571). Call it,
+    inside the same transaction, after a change that can take access away and before one that gives it (which also
+    catches what an older version left behind)."""
     from . import latest_seen, notify, share_links, watch_keys   # (they import much of the app)
     share_links.stop_unowned(db)
     calendar.drop_without_access(db)
