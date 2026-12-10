@@ -129,6 +129,10 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
             if origin == "build":   # (#1190) a lab re-filed under another test stays there after a rebuild
                 from . import labmap
                 labmap.follow_rebuild(db, pid, old, iid)
+                if old:   # (#1544) the name given to the build's import, and a records request's link to it, follow it
+                    db.execute("UPDATE imports SET name=(SELECT name FROM imports WHERE id=?) WHERE id=?", (old[-1], iid))
+                    db.execute("""UPDATE records_requests SET import_id=? WHERE profile_id=?
+                                  AND import_id IN (SELECT value FROM json_each(?))""", (iid, pid, json.dumps(old)))
             records.drop(db, pid, old)   # and, by cascade, the documents the new import no longer links to
             if before:   # a rebuild: edits on build events whose title changed follow them
                 edits.follow_rebuild(db, pid, before, data["events"])

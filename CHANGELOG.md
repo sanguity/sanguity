@@ -255,6 +255,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - The key file's new key, uploaded and other encrypted files, backups and the Docker setup's secrets are now flushed to
   disk before they're renamed into place, so a power cut seconds after one is written no longer leaves an empty upload,
   photo, key file or newest backup behind (#1523).
+- Rotating the key, and starting with a `sources.json` whose records haven't changed, no longer makes the app load
+  the setup build again: re-encrypting a build file keeps its times, and setup keeps its built `data.json`,
+  `settings.json` and `corrections.json` when what they hold is the same, so the build's records keep their ids.
+  A real rebuild now keeps the name given to the build's import and a records request's link to it (#1544).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds

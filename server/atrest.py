@@ -133,12 +133,16 @@ def seal_everything(db):
     for path in _files():
         with open(path, "rb") as f:
             head = f.read(8)
+            st = os.fstat(f.fileno())
         if crypto.file_is_current(head):
             continue
         if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
             crypto.reseal_stream(path)
         else:
             crypto.write_file(path, crypto.read_file(path))
+        # (#1544) its times as they were, as a restore puts them back (#1104): the setup build's are its version
+        # (profiles.build_version), which a key rotation doesn't change
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
         files += 1
     fields = 0
     for table, key, col in FIELDS:
