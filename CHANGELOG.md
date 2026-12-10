@@ -132,6 +132,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Import history: undoing an export loaded with `server.manage import` now also removes the uploads that export put
   back (the original portal files holding its records), from disk and from later exports, except one an import job is
   reading, another import was saved from, or a saved record's document is stored in (#1533).
+- Find your provider and Medications: a provider search and the directory entry opened are kept in the page's own
+  history entry, and Its claims on Costs links to Costs' claims without the drug's name (a new tab opened from it is
+  handed the drug once, in this browser, and that's cleared at sign-out), so neither stays in the browser's history or
+  address suggestions after Log out (#1524).
+- Share links: a shared page takes the link's token out of its address once read, so a printed page's header or footer
+  no longer carries a working link; a reload still shows the records, and the page's address alone says to open the
+  link again (#1555).
+- Share links: the shared page no longer registers the app's service worker in a visitor's browser; in a browser
+  Sanguity isn't otherwise used in, it removes one an earlier version registered there, with its copy of the app
+  (#1590).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
