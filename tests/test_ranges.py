@@ -454,12 +454,14 @@ class Api(unittest.TestCase):
         self.assertEqual((fe["value"], fe["flag"], fe["range"], fe["out"], fe["of"]), ("15", "Low", "20–200 (settings)", 2, 4))
         vd = oor["Vitamin D, 25-OH"]   # 12 low by the range from settings; 18 flagged L by its own lab, with no range
         self.assertEqual((vd["value"], vd["flag"], vd["range"], vd["out"]), ("18", "Low", "", 2))
-        # the ferritin in ug/L a row of its own after the one in ng/mL (the latest result's), not left out (#781)
-        self.assertEqual([(t["name"], t["unit"]) for t in s["trends"]][:2], [("Ferritin", "ng/mL"), ("Ferritin", "ug/L")])
-        self.assertEqual((s["trends"][1]["then"]["value"], s["trends"][1]["now"]), ("900", None))
+        # the ferritin in ug/L, the same unit as ng/mL (#1540: in the first series' unit), in its row, not left out
+        # (#781): its Then, before the visit, with no range (the one set is for ng/mL, as on the page: below)
+        self.assertEqual([(t["name"], t["unit"]) for t in s["trends"]][:2], [("Ferritin", "ng/mL"), ("Vitamin D, 25-OH", "ng/mL")])
+        self.assertEqual((s["trends"][0]["then"]["value"], s["trends"][0]["then"]["flag"]), ("900", None))
         tr = {t["name"]: t for t in s["trends"][::-1]}   # (a name's first row: Ferritin's in ng/mL)
-        self.assertEqual([x[2:6] for x in tr["Ferritin"]["spark"]], [["High", 20, 200, "settings"], [None, 20, 200, "settings"],
-                                                                    [None, 30, 400, None], ["Low", 20, 200, "settings"]],
+        self.assertEqual([x[2:6] for x in tr["Ferritin"]["spark"]], [[None, None, None, None], ["High", 20, 200, "settings"],
+                                                                    [None, 20, 200, "settings"], [None, 30, 400, None],
+                                                                    ["Low", 20, 200, "settings"]],
                          "each with its flag and its own range, from settings where its report gives none, and said so (#299, #649)")
         self.assertEqual(tr["Ferritin"]["now"]["range"], "20–200 (settings)")
         self.assertIn("range from settings", s["settings_note"])
@@ -558,9 +560,12 @@ class Api(unittest.TestCase):
             data = records.assemble(db, pid)
         finally:
             db.close()
-        page = {}   # the records page's series (same.js joinSeries: by name and unit), each result by the one rule
+        page = {}   # the records page's series (same.js joinSeries: by name and unit), each result by the one rule; one
+        # that joins its test's first series (#1540, units.js applyUnits) in that one's unit, its value and range converted
+        conv = lambda x, a: x if x is None else float(units.fmt(x * a, units.sig(repr(x))))
         for s in data["labs"]:
-            page.setdefault((s["name"], s["unit"]), []).extend(s["pts"])
+            to, a = s["join"] if s.get("join") else (s["unit"], None)
+            page.setdefault((s["name"], to), []).extend([p[0], p[1] * a, conv(p[2], a), conv(p[3], a), *p[4:]] if a else p for p in s["pts"])
         edge = lambda p: p[7] if len(p) > 7 and p[7] else ""   # (#780: a one-sided range's edge, pts[7])
         page = {k: [[ranges.judge(p[1], p[2], p[3], p[4], p[5], None, edge(p))[2], p[2], p[3], *filter(None, [edge(p)])]
                     for p in page_once(pts)] for k, pts in page.items()}
