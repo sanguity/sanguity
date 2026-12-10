@@ -4,7 +4,8 @@
    card per step, each value (the upload address, the secret, the header) with Copy, and with a new secret the address
    and it as one QR code (qr.js) for Life Dashboard's own scanner. The secret is shown once, when it's made; after
    that only its last characters. Above the steps, a live check: "Waiting for the first upload…", asking the server
-   every few seconds while this section is in sight, turns to "Received just now" when the phone's upload arrives.
+   every 5 seconds while this section is in sight and its setup steps are open (or while waiting for an upload), every
+   30 seconds with them closed, turns to "Received just now" when the phone's upload arrives.
    The Sources page signs in and chooses the profile (sources-page.js).
    Once the phone has sent something (#1309), the card is its status: the live check, then the days with data in the
    last 30 as a calendar (chartkit.js ckCalendar, from the profile's watch summary), and the steps behind "Set up
@@ -116,7 +117,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         sideFound();
       }
       poll();
-    }, now ? 0 : waiting() ? 5000 : 30000);
+    }, now ? 0 : waiting() || $("#watchSetup")?.open ? 5000 : 30000);
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(true); });
   document.addEventListener("sources:group", e => { if (e.detail === "phone") poll(true); });
