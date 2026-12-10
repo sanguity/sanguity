@@ -36,6 +36,7 @@ _TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
 _SLOT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 PHONE = {"taken": "taken", "skipped": "skipped"}   # Apple Health's dose statuses kept; the others aren't a dose logged
 WINDOW = 120   # minutes either side of a scheduled time in which a phone's dose is that one (#1095)
+SOON = 30      # (#1581, the owner's rule) a dose with no time is the time to come rather than the one come within this
 
 
 class DoseError(ValueError):
@@ -232,9 +233,10 @@ def match(sched, doses):
     doses of one or more days in order, [(time "YYYY-MM-DDTHH:MM", amount)] (#1581: so a dose matches across midnight);
     doses: of that medication on those days, {t, status, slot, asneeded?}: one with a slot takes the first of its time
     on its own day not yet taken; one without (the phone's, or typed with no time of the schedule) one not yet taken
-    within WINDOW minutes, either side of midnight: the nearest of those whose time had come when it was taken, else the
-    nearest still to come (a dose at 23:50 is the 22:30's, not the 00:30's, which would leave 22:30 open); one logged
-    As needed, and the rest, are the others."""
+    within WINDOW minutes, either side of midnight: the nearest of those whose time had come when it was taken (a dose
+    at 23:50 is the 22:30's, not the 00:30's, which would leave 22:30 open), unless one still to come is within SOON
+    minutes and nearer (with 09:00 and 11:00, 10:50 is the 11:00's: the owner's rule), or none has come; one logged As
+    needed, and the rest, are the others."""
     got, other, later, free = [None] * len(sched), [], [], {}
     for i, (at, _) in enumerate(sched):
         free.setdefault(at, []).append(i)
@@ -252,10 +254,14 @@ def match(sched, doses):
     for d in later:
         t = str(d.get("t") or "")
         x = _at(t) if not d.get("asneeded") and _TIME.match(t) else None
-        near = [] if x is None else [(m > x, abs(m - x), i) for m, i in times[bisect_left(keys, x - WINDOW):bisect_right(keys, x + WINDOW)]
+        near = [] if x is None else [(m - x, i) for m, i in times[bisect_left(keys, x - WINDOW):bisect_right(keys, x + WINDOW)]
                                      if got[i] is None]
-        if near:
-            got[min(near)[2]] = d
+        come = min(((-g, i) for g, i in near if g <= 0), default=None)   # (how long ago, which) of the nearest come
+        coming = min(((g, i) for g, i in near if g > 0), default=None)
+        if coming and (come is None or coming[0] <= SOON and coming[0] < come[0]):
+            got[coming[1]] = d
+        elif come:
+            got[come[1]] = d
         else:
             other.append(d)
     return got, other

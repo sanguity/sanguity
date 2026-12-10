@@ -58,10 +58,11 @@ const thisWeek = list => list.filter(d => weekOf(doseDay(d)) === weekOf(zToday()
 /* ---- against a schedule (#1095, server/med_log.match and schedule_counts): each scheduled dose with the dose logged
    for it. One logged against a time takes the first of that time on its own day not yet taken (two at 8:00 are two);
    one without (the phone's, or typed in the drawer) one not yet taken within DOSE_WINDOW minutes, either side of
-   midnight (#1581: a 23:30 dose taken at 00:10): the nearest of those whose time had come when it was taken, else the
-   nearest still to come (23:50 is the 22:30's, not the 00:30's, which would leave 22:30 open); one logged As needed,
-   and the rest, are others ("Also") */
-const DOSE_WINDOW = 120;
+   midnight (#1581: a 23:30 dose taken at 00:10): the nearest of those whose time had come when it was taken (23:50 is
+   the 22:30's, not the 00:30's, which would leave 22:30 open), unless one still to come is within DOSE_SOON minutes and
+   nearer (with 09:00 and 11:00, 10:50 is the 11:00's: the owner's rule), or none has come; one logged As needed, and
+   the rest, are others ("Also") */
+const DOSE_WINDOW = 120, DOSE_SOON = 30;
 const hmMin = hm => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
 const doseHM = d => { const z = zdate(d.ts); return `${String(z.getHours()).padStart(2, "0")}:${String(z.getMinutes()).padStart(2, "0")}`; };
 /* a wall-clock time's minutes: of a day ("YYYY-MM-DD") and its time */
@@ -78,9 +79,12 @@ function doseMatch(sched, ds) {
     let k = -1;
     if (!d.asneeded) {
       const x = doseMin(doseDay(d), doseHM(d)), to = i => doseMin(sched[i].day, sched[i].at) - x;
-      // (to come, how far): those come first, then the nearest
-      const before = (i, j) => (to(i) > 0) !== (to(j) > 0) ? to(i) <= 0 : Math.abs(to(i)) < Math.abs(to(j));
-      sched.forEach((s, i) => { if (!got[i] && Math.abs(to(i)) <= DOSE_WINDOW && (k < 0 || before(i, k))) k = i; });
+      let come = -1, coming = -1;   // the nearest whose time had come, and the nearest still to come
+      sched.forEach((s, i) => {
+        if (got[i] || Math.abs(to(i)) > DOSE_WINDOW) return;
+        if (to(i) <= 0) { if (come < 0 || -to(i) < -to(come)) come = i; } else if (coming < 0 || to(i) < to(coming)) coming = i;
+      });
+      k = coming >= 0 && (come < 0 || to(coming) <= DOSE_SOON && to(coming) < -to(come)) ? coming : come;
     }
     if (k < 0) other.push(d); else got[k] = d;
   }
@@ -314,7 +318,7 @@ const DOSE_NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seven
 function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication doses"}), few = 0} = {}) {
   const write = canEdit(), today = zToday();
   const cur = MEDS.filter(mrStarted);   // (#1359) one not started yet: not today's
-  const todays = DOSES.filter(d => doseDay(d) === today);
+  let shown = DOSES.some(d => doseDay(d) === today);   // something logged on the list (#1581: or the evening before, for today's)
   if (!cur.length) return null;
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   // offline (offline.js: the kept copy, read-only) the buttons stay, each saying why it does nothing, as Add's Log a dose does
@@ -342,12 +346,15 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   // Log a dose while the only ones logged were skipped
   const another = (m, row, ds) => { const t = ds.some(d => d.status !== "skipped") ? "Log another dose" : "Log a dose";
     return el("button", {class: "btn small dose-again", type: "button", text: t, "aria-label": `${t}: ${m.name}`, ...off, onclick: () => log(m, "taken", null, row, m.name)}); };
-  const logged = (d, s) => el("span", {class: "dose-done"}, doseIcon(d.status), [DOSE_LABEL[d.status], fmtTime(d.ts), doseAmt(d), s && doseFor(s, today)].filter(Boolean).join(" · ") + (d.phone ? ` · from ${d.app}` : ""));
+  // (#1581) one logged the evening before, for today's 00:30, says so: "Taken · yesterday 11:50 PM"
+  const logged = (d, s) => el("span", {class: "dose-done"}, doseIcon(d.status), [DOSE_LABEL[d.status], (doseDay(d) < today ? "yesterday " : "") + fmtTime(d.ts),
+    doseAmt(d), s && doseFor(s, today)].filter(Boolean).join(" · ") + (d.phone ? ` · from ${d.app}` : ""));
   const none = () => el("span", {class: "hint", text: "Nothing logged"});
   const rows = [];   // [its time, its row]
   for (const m of cur) {
     // (#1581) yesterday's and tomorrow's matched too: a dose logged today for one of theirs is listed under Also, saying which
     const {sched, got, other: rest, away: theirs} = doseMatchDays(m, [today]), need = mrAsNeeded(m, today);
+    shown ||= got.some(Boolean);
     const other = [...rest, ...theirs.map(x => x.d)], also = () => [...rest.map(d => logged(d)), ...theirs.map(x => logged(x.d, x.s))];
     const open = () => el("button", {class: "cell-btn dose-med", type: "button", text: m.name, "data-tip": "Its details and log", onclick: () => openMedication(m)});
     const nth = {}, at = {};
@@ -372,7 +379,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
       write || other.length ? el("span", {class: "dose-got"}, ...also(), !write ? null
         : sched.length || !other.length ? quick(m, null, m.key + " ", m.name) : another(m, m.key + " ", other)) : none())]);
   }
-  if (!write && !todays.length) rows.length = 0;   // a viewer's, with nothing logged: the hint says so
+  if (!write && !shown) rows.length = 0;   // a viewer's, with nothing logged: the hint says so
   // by time ("HH:MM"), its Also after its medication's last ("HH:MM~"), those with none last ("~"); stable, so a
   // medication's own keep their order
   rows.sort((a, b) => (a[0] > b[0]) - (a[0] < b[0]));
@@ -382,7 +389,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
     from = Math.min(came ? rows.findIndex(r => r[0] === came[0]) : 0, rows.length - few); n = few;
   }
   return el("div", {class: "card", id, "data-more": rows.length - n || null}, head,
-    el("p", {class: "hint", text: !write ? (todays.length ? "What was logged today." : "Nothing logged today.") : away ? "Logging a dose needs the server: you're offline."
+    el("p", {class: "hint", text: !write ? (shown ? "What was logged today." : "Nothing logged today.") : away ? "Logging a dose needs the server: you're offline."
       : "For your own record: taken, late or skipped."}),
     rows.length ? el("ul", {class: "doselist today" + (few ? " few" : "")}, ...rows.slice(from, from + n).map(r => r[1])) : null,
     el("p", {class: "dose-week", text: doseWeekSaid(cur)}),
