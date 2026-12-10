@@ -32,8 +32,9 @@ not the server, visits the authorization endpoint.
 The provider's settings are the install's (meta OIDC_META, plain: none is a secret), its client secret apart
 (SECRET_META, encrypted with the data key, never given to a page), or the server's environment's OIDC_CLIENT_SECRET,
 which wins (#999's rule). Each follows its issuer's scheme and host (#1553): a saved one is removed when the issuer moves
-to another; the environment's goes only to the issuer it was first sent to (SECRET_ENV_META), as notify.py's token. Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's
-sub), the account, when linked and last used, and the name the provider gave for it (encrypted), to show.
+to another; the environment's goes only to the issuer it was first sent to (SECRET_ENV_META), as notify.py's token.
+Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's sub), the account, when linked
+and last used, and the name the provider gave for it (encrypted), to show.
 """
 import base64, hashlib, hmac, json, logging, re, secrets, threading, time, urllib.parse
 
