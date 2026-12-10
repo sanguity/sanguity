@@ -21,8 +21,10 @@ Restart now (routes_settings.py) stops the app after answering; Docker's restart
 template: deploy/check.py checks) starts it again. The phone receiver runs in a container of its own without the app's
 data folder, so its four (TZ, SLOT_GRACE_DAYS, RECEIVER_TRUSTED_PROXIES, RESTORE_KEEP_DAYS) are copied into receiver-settings.json beside the
 receiver's secrets (config.WATCH_KEYS' folder) as the app is restarted, and on a fall back; the receiver reads it
-as it starts and restarts itself when it changes (watch/receiver.py). python -m server.manage config show and
-config reset (manage.py) show these and put them back to their defaults from the command line.
+as it starts and restarts itself when it changes (watch/receiver.py). Likewise nginx's container (docker/web.py)
+mounts only the data folder's web/ (#1548), not the rest of it: each start writes there the URL base it runs with
+(write_web), which nginx reads every few seconds. python -m server.manage config show and config reset (manage.py) show
+these and put them back to their defaults from the command line.
 
 Only the standard library and config: security.py reads HASH_PARALLEL as it's imported, so start() runs before it
 (server/__main__.py), and nothing here may import it first."""
@@ -32,6 +34,7 @@ from . import config
 
 FILE_NAME = "server-settings.json"
 RECEIVER_FILE = "receiver-settings.json"   # beside the receiver's secrets (config.WATCH_KEYS), for watch/receiver.py
+WEB_FILE = os.path.join("web", "web-settings.json")   # (#1548) in the data folder's web/, for nginx (docker/web.py)
 PROMOTE_SECONDS = 30   # answering /api/healthz this long with new values makes them the good ones
 GIVE_UP_SECONDS = 180   # not healthy by then: stopped, and the next start falls back
 _lock = threading.RLock()
@@ -476,6 +479,10 @@ def receiver_path():
     return os.path.join(os.path.dirname(config.WATCH_KEYS), RECEIVER_FILE)
 
 
+def web_path():
+    return os.path.join(config.DATA_DIR, WEB_FILE)
+
+
 def read_doc():
     """(the file's object, None) or ({}, why it couldn't be read): {} when there's none."""
     try:
@@ -603,6 +610,7 @@ def start(now=None, say=_say):
             _started = good
         if not _state["fell_back"]:   # (#1158) the receiver reads only its copy: the values this start uses
             write_receiver(_started, say)
+        write_web(_started, say)
         return dict(_started)
 
 
@@ -932,6 +940,7 @@ def reset(names=None):
                **({"taken": doc["taken"]} if "taken" in doc else {})}   # (#1158) never taken in again
         write_doc(doc)
         write_receiver(new)
+        write_web(new)
         forget()
         return had
 
@@ -958,4 +967,26 @@ def write_receiver(values, say=_say):
         return True
     except OSError as e:
         say(f"[settings] couldn't write the receiver's settings to {target}: {type(e).__name__}")
+        return False
+
+
+def write_web(values, say=_say):
+    """(#1548) The URL base of values, alone, into the data folder's web/, the one folder nginx's container is given
+    (docker/web.py reads it every few seconds and reloads on a change); only when it differs from what's there. False
+    when the folder isn't there (docker/setup.py makes it; none outside Docker) or can't be written."""
+    want = {"URL_BASE": values.get("URL_BASE", DEFS["URL_BASE"].default)}
+    target = web_path()
+    if not os.path.isdir(os.path.dirname(target)):
+        return False
+    try:
+        with open(target, encoding="utf-8") as f:
+            if json.load(f) == want:
+                return True
+    except (OSError, ValueError):
+        pass
+    try:
+        _write(target, want)
+        return True
+    except OSError as e:
+        say(f"[settings] couldn't write nginx's URL base to {target}: {type(e).__name__}")
         return False

@@ -64,7 +64,9 @@ def write(path, text, mode=0o600):
 
 
 def secrets_and_dirs():
-    for d in (AUTH, DATA, BUILD, BACKUPS, WATCH, os.path.join(WATCH, "public"), os.path.join(WATCH, "keys")):   # keys: per-profile secrets (#46)
+    # keys: per-profile secrets (#46); the data folder's web/, the one folder of it nginx's container mounts, where the
+    # app writes the URL base (#1548): made here, before the app and web start, so Docker doesn't make it as root
+    for d in (AUTH, DATA, BUILD, BACKUPS, WATCH, os.path.join(WATCH, "public"), os.path.join(WATCH, "keys"), os.path.join(DATA, "web")):
         os.makedirs(d, exist_ok=True)
         own(d)
     ws = os.path.join(AUTH, "watch_secret")

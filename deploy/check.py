@@ -426,7 +426,7 @@ def hardened(label, services):
         add = set(svc.get("cap_add") or [])
         check(f"{label}: {name} drops every capability and can't gain one (#1548)",
               list(svc.get("cap_drop") or []) == ["ALL"] and no_new_privileges(svc), (svc.get("cap_drop"), svc.get("security_opt")))
-        check(f"{label}: {name} adds back {'only what setup needs as root' if root else 'none'} (#1548)",
+        check(f"{label}: {name} adds back {'only ' + ', '.join(sorted(ROOT_CAPS)) + ', as root' if root else 'none'} (#1548)",
               add <= ROOT_CAPS if root else not add, sorted(add))
 
 
@@ -449,7 +449,7 @@ def release_shape():
         for v in svc.get("volumes", []):
             src = source(v)
             check(f"compose.release.yaml: {name} mounts nothing from a checkout ({src})",
-                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys")), src)
+                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys", "}/web")), src)
     s = shape(compose)
     key = "/run/secrets/sanguity"
     sources = {target(v): source(v) for svc in compose["services"].values() for v in svc.get("volumes", [])}

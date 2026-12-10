@@ -81,6 +81,18 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   and closes any pending check so confirming later can never carry out an earlier action (#1583).
 - CI: every action in the workflows is now pinned by its full commit SHA with the version in a comment, as the release
   workflow already was, so a moved tag cannot change what CI runs (#1589).
+- The web (nginx) container in `compose.release.yaml` and the CasaOS and TrueNAS templates no longer mounts the whole
+  data folder: the app writes the URL base to the data folder's `web/` as it starts, and nginx is given only that
+  folder, read-only, so it can no longer read the database, the profiles' files or anything else kept there. Every
+  service in the compose files and templates now also drops all Linux capabilities and can't gain new ones
+  (`no-new-privileges`); only setup, which runs as root, keeps `CHOWN`, `DAC_OVERRIDE` and `FOWNER` (#1548).
+
+### Upgrade notes
+- **With your own compose file** (one you keep by hand, not this release's `compose.release.yaml`): it keeps working
+  as it is, as nginx finds the URL base at the same place inside the whole data folder. To give the web container
+  only what it needs, change its data mount from `- ${DATA_DIR:-./data}:/data:ro` to
+  `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add `cap_drop: [ALL]` and `security_opt: ["no-new-privileges:true"]`
+  to each service, with `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
 
 ## [0.3.0] - 2026-12-07
 
