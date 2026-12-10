@@ -7237,8 +7237,9 @@ def main():
             note = strict.evaluate("document.getElementById('srcNote').textContent")
             check("…saying which lists aren't loaded, with no command: an admin gets a link to Settings → Provider directory (#167, #991)", "build_directory" not in note and "python" not in note
                   and strict.evaluate("document.querySelector('#srcNote a').getAttribute('href')") == "settings.html#directory", note)
-            check("…in the connect step of Sources → Portals and health plans (#166)", strict.evaluate("location.pathname + location.search + location.hash")
-                  in ("/sources.html?q=medicare#portals", "/sources.html?q=medicare&profile=1#portals")   # (with the profile shown, #415)
+            check("…in the connect step of Sources → Portals and health plans (#166), the old address's ?q= read and taken out of it (#1524)",
+                  strict.evaluate("location.pathname + location.search + location.hash")
+                  in ("/sources.html#portals", "/sources.html?profile=1#portals")   # (with the profile shown, #415)
                   and strict.evaluate("getComputedStyle(document.getElementById('mine')).display") != "none")
             strict.click(".dir-hit")
             strict.wait_for_selector("#detail h3", timeout=10000)
@@ -7247,6 +7248,26 @@ def main():
             check("…a provider not set up here sends an admin to set it up, with no copy of the vendor's steps",
                   "Not set up on this server yet" in detail and "Return address" not in detail and "Scopes" not in detail
                   and set_up.startswith("settings.html?vendor=insurer&issuer=https") and set_up.endswith("#admin"), (detail[:300], set_up))   # (#apps before #1153)
+            # (#1524) the search typed and the entry opened are kept in the page's own history entry (history.state, which
+            # a reload and Back keep), never in its address, which the browser keeps after Log out (its history, its
+            # suggestions): neither is in it, and a reload shows both again
+            strict.fill("#q", "epic sandbox")
+            for _ in range(50):
+                if strict.evaluate("(document.querySelector('.dir-hit')?.textContent || '').startsWith('E')"):
+                    break
+                strict.wait_for_timeout(100)
+            strict.wait_for_timeout(400)
+            typed1524 = strict.evaluate("[location.href, document.querySelector('#detail h3').textContent]")
+            strict.reload()
+            strict.wait_for_selector("#detail:not([hidden]) h3", timeout=10000)
+            for _ in range(50):
+                if strict.evaluate("(document.querySelector('.dir-hit')?.textContent || '').startsWith('E')"):
+                    break
+                strict.wait_for_timeout(100)
+            again1524 = strict.evaluate("[location.href, document.getElementById('q').value, document.querySelector('#detail h3').textContent]")
+            check("…(#1524) a search typed and the entry opened aren't in the page's address (kept in its history entry), and a reload shows them again",
+                  not any(w in typed1524[0].lower() for w in ("q=", "id=", "epic", "medicare", "bluebutton", "sandbox"))
+                  and again1524 == [typed1524[0], "epic sandbox", typed1524[1]] and "Medicare" in typed1524[1], [typed1524, again1524])
             strict.goto(base + "/" + set_up)
             strict.wait_for_selector("#guide ol li", timeout=10000)
             check("…where Settings → Connected sources' Set up a source has the steps (one copy), the form filled in with the provider",
@@ -15645,8 +15666,9 @@ def main():
                       "with them listed, its search focused (#439)",
                       links275[0] == links275[1] and (costs275 is None or costs275[0] == "costs" and costs275[2] and costs275[3]
                                                       and costs275[4] == "claims" and costs275[5] is False and costs275[6] == "Claims"), [links275, costs275])
-                # (#452) a Ctrl-click (a new tab) is the browser's, not prevented: the link's address names Costs' claims and
-                # the drug, and opens on them there, the row's drawer not opened here
+                # (#452) a Ctrl-click (a new tab) is the browser's, not prevented: the link's address is Costs' claims, and the
+                # new tab opens on the drug's there, the row's drawer not opened here. (#1524) The drug isn't in the address,
+                # which the browser keeps after Log out: it's handed to the new tab in this browser's storage, gone once read
                 ctrl452 = arrive456 = None
                 if links275[0]:
                     js("switchTab('medications')")
@@ -15658,32 +15680,32 @@ def main():
                     np452.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
                     ctrl452 = [js("[window.sg452, document.querySelector('#view-medications a.med-costs').getAttribute('href'), state.tab, drawer.classList.contains('open')]"),
                                np452.evaluate("""k => [location.hash, state.tab, costState.view, costState.q, costState.cat,
-                                 [...document.querySelectorAll('#costTable tbody tr')].length > 0 && [...document.querySelectorAll('#costTable tbody tr')].every(r => r.textContent.toLowerCase().includes(k))]""", key275)]
+                                 [...document.querySelectorAll('#costTable tbody tr')].length > 0 && [...document.querySelectorAll('#costTable tbody tr')].every(r => r.textContent.toLowerCase().includes(k)),
+                                 location.href.toLowerCase().includes(encodeURIComponent(k).toLowerCase()), localStorage.getItem('sg-med-claims')]""", key275)]
                     # (#456) as the click does: the claims in sight, the line saying their filter is on with them, focus in their search
                     np452.wait_for_timeout(400)
                     arrive456 = np452.evaluate("""(() => { const t = document.getElementById('costTable'), r = t.getBoundingClientRect(), f = t.querySelector('.fsum:not([hidden])');
                         return [document.activeElement.matches('#costTable input.search'), r.top >= 0 && r.top < innerHeight, !!f && f.getBoundingClientRect().bottom <= innerHeight]; })()""")
                     np452.close()
+                    ctrl452[0].append(js("localStorage.getItem('sg-med-claims')"))
                     js("save()")   # (this page's view saved again, over the new tab's)
-                check("…a Ctrl-click on Its claims on Costs isn't prevented: its address (#costs?drug=…) opens a new tab on the drug's claims (#452)",
-                      ctrl452 is None or ctrl452 == [[[False, True], js("k => '#costs?drug=' + encodeURIComponent(k)", key275), "medications", False], ["#costs-claims", "costs", "claims", key275, "Pharmacy", True]], ctrl452)
+                check("…a Ctrl-click on Its claims on Costs isn't prevented: its address (#costs-claims) opens a new tab on the drug's claims (#452), "
+                      "the drug not in any address and handed over once (#1524)",
+                      ctrl452 is None or ctrl452 == [[[False, True], "#costs-claims", "medications", False, None], ["#costs-claims", "costs", "claims", key275, "Pharmacy", True, False, None]], ctrl452)
                 check("…and that new tab shows them as the click does: the claims in sight, the line saying they're filtered with them, focus in their search (#456)",
                       ctrl452 is None or arrive456 == [True, True, True], arrive456)
                 # (#475) the period it widens, to show claims outside it, is for this visit: with 30 days saved (or a
-                # zoom), the link and the address show them on All, and the saved period is still the person's, on
-                # another tab and after a reload; it saved All
+                # zoom), the link shows them on All, and the saved period is still the person's, on another tab and after
+                # a reload; it saved All. (No address names a drug since #1524.)
                 keep475 = []
                 if links275[0]:
                     was475 = js("localStorage.getItem('ht-state:1')")
-                    for how, per in (("link", "30d"), ("address", "30d"), ("link", "custom")):
+                    for how, per in (("link", "30d"), ("link", "custom")):
                         js("switchTab('medications')")
                         js("p => { if (p === 'custom') setRange(state.max - 20 * DAY, state.max - 5 * DAY); else applyPreset(p); save(); }", per)
                         settle(300)
                         mine = js("(s => [s.preset, s.from, s.to])(JSON.parse(localStorage.getItem('ht-state:1')))")
-                        if how == "link":
-                            page.locator("#view-medications a.med-costs").first.click()
-                        else:
-                            js("k => { location.hash = '#costs?drug=' + encodeURIComponent(k); }", key275)
+                        page.locator("#view-medications a.med-costs").first.click()
                         page.wait_for_function("() => state.tab === 'costs'", timeout=10000)
                         settle(400)
                         shown = js("[state.preset, [...document.querySelectorAll('#costTable tbody tr')].length > 0]")
@@ -15695,9 +15717,9 @@ def main():
                     js("s => s === null ? localStorage.removeItem('ht-state:1') : localStorage.setItem('ht-state:1', s)", was475)
                     page.reload()
                     page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
-                check("…(#475) with 30 days saved, or a zoom, Its claims on Costs (the link and its address) shows them on All for this visit, "
+                check("…(#475) with 30 days saved, or a zoom, Its claims on Costs shows them on All for this visit, "
                       "and leaves the period saved as it was, on another tab and after a reload",
-                      [k[1][0] for k in keep475] in ([], ["30d", "30d", "custom"])
+                      [k[1][0] for k in keep475] in ([], ["30d", "custom"])
                       and all(k[2] == ["all", True] and k[3] == k[1] and k[4][0] == k[1][0] and (k[1][0] != "custom" or k[4] == k[1]) for k in keep475), keep475)
                 # ---- #1095: each scheduled dose its own row on Today, with its amount, logged one by one. On another current
                 # medication (none of its own today): every day 1 tablet and 5 ml at 8:00 (two at one time), 2 tablets at
