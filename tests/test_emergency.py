@@ -592,6 +592,26 @@ class Api(unittest.TestCase):
         acts = acts.get("entries", acts) if isinstance(acts, dict) else acts
         self.assertEqual(sorted(e["detail"].get("file", "") for e in acts if "file" in e["detail"])[-5:], ["pdf"] * 4 + ["png"], "each file made, logged")
 
+    def test_4b_control_characters_are_dropped_from_the_card(self):   # #1561
+        card = self.get()["card"]
+        card["name"] = "Robin\ud800 \x00Example\u202e\u200f"
+        card["sections"]["allergies"]["lines"] = [{"text": "Peanut\x07 \udfff\u2066\u2069 \u200d(ZWJ kept)"}]
+        card["qr"] = {"on": True, "lock": False}
+        r = self.c["lee"].put(self.url("/emergency"), content=json.dumps(card_body := {"card": card}).encode(),
+                              headers={**H, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()
+        self.assertEqual(got["card"]["name"], "Robin Example")
+        self.assertEqual(got["card"]["sections"]["allergies"]["lines"][0]["text"], "Peanut \u200d(ZWJ kept)")
+        for ch in "\ud800\x00\u202e\u200f\x07\udfff\u2066\u2069":
+            self.assertNotIn(ch, got["view"]["qr"]["text"])
+        self.assertIn("Peanut", got["view"]["qr"]["text"])
+
+    def test_4c_a_lone_surrogate_in_any_text_is_a_400_not_a_500(self):   # #1561
+        r = self.c["lee"].post(self.url("/journal"), content=b'{"kind": "note", "t": "2026-11-20", "note": "a\\ud800b"}',
+                               headers={**H, "Content-Type": "application/json"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "The text has a character that can't be saved."), r.text)
+
     def test_5_qr_code_reads_back_to_the_cards_text(self):
         card = self.get()["card"]
         card["qr"] = {"on": True, "lock": True}
