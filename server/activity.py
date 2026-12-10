@@ -105,7 +105,7 @@ Account events (no profile), readable by admins:
                 restoring a copy, failing, or the schedule changed (backup_jobs.py, #200)
   backup.restore {"name", "kept"}: a backup restored by actor COMMAND_LINE (server.manage restore; backup.restore,
                 #1522): the archive's name, and whether today's access was kept (not in a disaster recovery). Today's
-                entries made since the backup are kept with that access
+                entries made since the backup are kept with that access.
   backup.replaced {"name", ("days")}: what a restore replaced (DATA_DIR/before-restore-<time>/) deleted, by an admin's
                 Delete now, or by actor TIME_LIMIT days after the restore (backup_jobs.sweep_replaced, #595)
   directory.update {"origin", "read": {list: entries}, "failed": {list: why}}: the provider directory's lists read
