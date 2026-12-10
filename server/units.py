@@ -161,34 +161,37 @@ def annotate(data):
     """Add "conv" to each lab series that can be shown in another unit, "uk" to each, its unit's comparable form
     (common.unit_key: the page charts a test's series in one unit spelled two ways together, www/js/same.js joinSeries;
     #1102: "10³/µL" and "K/µL" platelets were two), "join" to each in another unit than its name's first series (the
-    one imported first) has, where it converts to that one exactly (lab_factor), and "unitConv" for the units the page
-    assumes itself (clinic weights, in lb). Returns data.
+    first imported with results and a unit) has, where it converts to that one exactly (lab_factor), and "unitConv" for
+    the units the page assumes itself (clinic weights, in lb). Returns data.
     join is [the first series' unit, a], the value in it being value x a (#1540: 131 g/L of hemoglobin typed in for a
     profile with it in g/dL was a second Hemoglobin chart); never between two that carry different LOINC codes, which
-    are two tests of one name (a urine creatinine in mmol/L beside a serum one in µmol/L): the page shows such a series in the first's unit, so it's
-    one chart, unless the person's own unit choice (conv) puts them in one already (www/js/units.js applyUnits). The
-    values stay as reported; a unit with no exact conversion is a series of its own, as before."""
-    first = {}   # name -> its first series' (unit, LOINC code)
-    for s in data.get("labs") or []:
-        if isinstance(s, dict):
-            s["uk"] = common.unit_key(s.get("unit"))
-            c = conversions(_canon(s), s.get("unit"))
-            if c:
-                s["conv"] = c
-            else:
-                s.pop("conv", None)
-            s.pop("join", None)
-            name, unit = s.get("name"), s.get("unit")
-            if s.get("watch") or not isinstance(name, str):
-                continue
-            to, code = first.setdefault(name, (unit, _loinc(s)))
-            if not isinstance(unit, str) or not isinstance(to, str) or s["uk"] == common.unit_key(to):
-                continue
-            if code and _loinc(s) and code != _loinc(s):   # another test of one name (a urine creatinine beside a serum one)
-                continue
-            f = lab_factor(_canon(s), unit, to)
-            if f is not None:
-                s["join"] = [to, _num(f)]
+    are two tests of one name (a urine creatinine in mmol/L beside a serum one in µmol/L): the page shows such a series
+    in the first's unit, so it's one chart, unless the person's own unit choice (conv) puts them in one already
+    (www/js/units.js applyUnits). The values stay as reported; a unit with no exact conversion is a series of its own,
+    as before."""
+    labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
+    for s in labs:
+        s["uk"] = common.unit_key(s.get("unit"))
+        c = conversions(_canon(s), s.get("unit"))
+        if c:
+            s["conv"] = c
+        else:
+            s.pop("conv", None)
+        s.pop("join", None)
+    named = lambda s: not s.get("watch") and isinstance(s.get("name"), str) and isinstance(s.get("unit"), str)
+    first = {}   # name -> its first series with results' (unit, LOINC code)
+    for s in labs:
+        if named(s) and isinstance(s.get("pts"), list) and s["pts"]:
+            first.setdefault(s["name"], (s["unit"], _loinc(s)))
+    for s in labs:
+        to, code = first.get(s["name"], (None, None)) if named(s) else (None, None)
+        if to is None or s["uk"] == common.unit_key(to):
+            continue
+        if code and _loinc(s) and code != _loinc(s):   # another test of one name (a urine creatinine beside a serum one)
+            continue
+        f = lab_factor(_canon(s), s["unit"], to)
+        if f is not None:
+            s["join"] = [to, _num(f)]
     data["unitConv"] = {"lb": conversions(None, "lb")}
     return data
 
