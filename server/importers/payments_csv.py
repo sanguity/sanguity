@@ -71,7 +71,7 @@ TEMPLATE = ("Date,Paid to,Amount,Paid with,Memo\r\n"
             "2026-03-21,Lakeside Clinic,40.00,HSA card,Office visit copay\r\n"
             "2026-04-03,Example Health Plan,186.00,Checking,Monthly insurance premium\r\n")
 
-GROUPS = (("Health insurance premiums", r"\binsurance premium"), ("Pharmacy", r"pharm|\brx\b|prescription|drug"),
+GROUPS = (("Health insurance premiums", r"\binsurance[\s-]+premium"), ("Pharmacy", r"pharm|\brx\b|prescription|drug"),
           ("Dental", r"dental|dentist|orthodont"), ("Vision", r"vision|optic|optometr|eye ?care|glasses|contact lens"),
           ("Equipment & supplies", r"equipment|supplies|supply|device"))
 _LOOKUP = {s: f for f, spellings in FIELDS.items() for s in spellings}

@@ -158,6 +158,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   label now says so (#1570).
 
 ### Upgrade notes
+- **Payments files**: a payee or memo that says only "premium" is now filed as medical spending, not a health insurance
+  premium. Use a category such as "Health insurance premiums" (or "insurance premium" in the memo), and import the file
+  again to re-file earlier rows (#1573).
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
   the URL base at the same place inside the whole data folder. To give the web container only what it needs, change
   its data mount from `- ${DATA_DIR:-./data}:/data:ro` to `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add
