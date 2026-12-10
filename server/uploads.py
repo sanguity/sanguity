@@ -393,19 +393,24 @@ def open_plain(db, pid, upload_id):
         yield files
 
 
-PLAIN = ("sanguity-upload-", "sanguity-unzip-", "sanguity-sync-")   # plain_folder's: open_plain's, _unzip's, sync's
+# plain_folder's: open_plain's, _unzip's, sync's, and server.manage import-apple-health's
+PLAIN = ("sanguity-upload-", "sanguity-unzip-", "sanguity-sync-", "sanguity-apple-health-")
 
 
 @contextlib.contextmanager
 def plain_folder(prefix):
     """A private temporary folder (mode 700, under tempfile.gettempdir()) for decrypted copies, removed when the block
     ends, also on an error. Held as in use until then (a shared lock on it), so another process of the app's user
-    starting (sweep_plain) leaves it alone; a hard stop lets it go, and the next start removes it (#1537)."""
-    tmp, fd = tempfile.mkdtemp(prefix=prefix), None
+    starting (sweep_plain) leaves it alone; a hard stop lets it go, and the next start removes it (#1537). Made under a
+    name the sweep doesn't look for, and given prefix's only once held, so a start never finds it in between."""
+    tmp, fd = tempfile.mkdtemp(prefix="." + prefix), None
     try:
         if fcntl:
             fd = os.open(tmp, os.O_RDONLY | os.O_DIRECTORY)
             fcntl.flock(fd, fcntl.LOCK_SH)
+        named = os.path.join(os.path.dirname(tmp), os.path.basename(tmp)[1:])
+        os.rename(tmp, named)
+        tmp = named
         yield tmp
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

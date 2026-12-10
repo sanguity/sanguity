@@ -64,9 +64,9 @@
                                          The phone and watch data in it goes to the receiver, which puts it back when
                                          it next starts (#227)
 """
-import json, os, shutil, sys, tempfile, zipfile
+import json, os, sys, zipfile
 
-from . import accounts, activity, atrest, backup, config, crypto, db as dbm, export, main, oidc, profiles as prof, server_settings, settings, watch_store
+from . import accounts, activity, atrest, backup, config, crypto, db as dbm, export, main, oidc, profiles as prof, server_settings, settings, uploads, watch_store
 
 
 APPLE_HEALTH_MAX_BYTES = 16 * 2**30   # export.xml, unzipped: far above a decade of a watch's records
@@ -105,11 +105,8 @@ def _apple_health_xml(path, tmp):
 def import_apple_health(db, pid, path):
     """Parse an Apple Health export and save it as the profile's watch summary. Returns (stored, warnings)."""
     from .importers import apple_health
-    tmp = tempfile.mkdtemp(prefix="sanguity-apple-health-")   # removed below: the plaintext copy lives only this long
-    try:
+    with uploads.plain_folder("sanguity-apple-health-") as tmp:   # the plaintext copy lives only this long (#1537)
         out = apple_health.parse({"apple_health_export/export.xml": _apple_health_xml(path, tmp)})
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     return watch_store.save_import(db, pid, out["data"]["watch"]), out["warnings"]
 
 
