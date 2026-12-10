@@ -677,7 +677,7 @@ jobs:
 
       - name: "The all-in-one container without its folders stops, naming what to mount (#1539)"
         run: |
-          if said=$(docker run --rm -e PUID="$PUID" -e PGID="$PGID" sanguity-release:ci 2>&1); then
+          if said=$(timeout 60 docker run --rm -e PUID="$PUID" -e PGID="$PGID" sanguity-release:ci 2>&1); then
             echo "it started without /data and /run/secrets/sanguity mounted"; exit 1
           fi
           echo "$said"
