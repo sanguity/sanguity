@@ -89,7 +89,7 @@ const wordsOthers = x => (x?.show_for || []).filter(p => p.id !== ME?.user?.id).
 const wordsNames = ns => ns.length < 2 ? ns.join("") : `${ns.slice(0, -1).join(", ")} and ${ns.at(-1)}`;
 const wordsFeed = (x, words, generic) => {
   const mine = wordsMine(x), others = wordsOthers(x);
-  return (mine ? `As “${words}” in your feed` : `As “${generic}”${others.length ? " in yours" : ""}`) +
+  return (mine ? `As “${words}” in your feed if it's set to Full` : `As “${generic}”${others.length ? " in yours" : ""}`) +
     (others.length ? `; its words in ${wordsNames(others)}'s, who chose them` : mine ? `; “${generic}” in other people's` : "");
 };
 function wordsBox(x, id, label, generic) {   // -> [what a save sends of it, its row, its hint, the owner's box for the others'?]
@@ -98,7 +98,7 @@ function wordsBox(x, id, label, generic) {   // -> [what a save sends of it, its
   const keep = others.length && PROFILE?.role === "owner" ? el("input", {type: "checkbox", id: id + "-others", checked: true}) : null;
   return [() => ({show: box.checked, ...(keep ? {show_others: keep.checked} : {})}),
     el("div", {class: "btns"}, el("label", {class: "toggle"}, box, label)),
-    el("p", {class: "hint", text: `Calendar apps keep the feed on their servers, so unless you tick this, it says only “${generic}” there. Ticked, it shows in your own feed alone, never in other people's.` +
+    el("p", {class: "hint", text: `Calendar apps keep the feed on their servers, so unless you tick this, it says only “${generic}” there. Ticked, it shows in your own feed alone, and only while that's set to Full; never in other people's.` +
       (others.length ? ` ${wordsNames(others)} chose to show it in their own feed${keep ? "" : "; only they or an owner can change that"}.` : "")}),
     keep && el("div", {class: "btns"}, el("label", {class: "toggle"}, keep, `Keep showing it in ${wordsNames(others)}'s feed, as they chose`))];
 }
@@ -160,7 +160,7 @@ function fuForm(f, e = null) {
   const onBox = row("Date", due), inBox = el("div", {class: "jwhen"}, row("How many", n), row("Of", unit));
   const shown = () => { onBox.hidden = when.value !== "on"; inBox.hidden = when.value !== "in"; };
   when.onchange = shown; shown();
-  const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my calendar", "Sanguity follow-up");
+  const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my own calendar feed, if set to Full", "Sanguity follow-up");
   const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), row("When", when), onBox, inBox, ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: f ? "Save" : "Add follow-up"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)

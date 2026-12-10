@@ -619,7 +619,8 @@ a lab panel has been drawn at a steady rhythm, the next expected draw as a tenta
 Events say only "Appointment" or "Labs expected" unless you choose full details (title, place, panels, source),
 since calendars often sync to a phone maker's or email provider's cloud; results and diagnoses are never included.
 A follow-up says only "Sanguity follow-up" and a records request "Sanguity records request" unless you tick Show its
-words (or who it went to) on it: then your own feed alone shows them, never another member's.
+words (or who it went to) on it: then your own feed alone shows them, and only while it has full details, never another
+member's.
 **Medication reminders** (#162) are set on a current medication's details on the Timeline (owners and editors): times
 of day, which days, from and until. The feed lists them as repeating events in the time zone they were set in, saying
 only "Medication" unless you choose full details; they end on their until day, or on the day the records say the

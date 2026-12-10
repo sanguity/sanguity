@@ -626,7 +626,7 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   month is a plain profile setting (`costs.taxStart`, 1–12).
 - Follow-ups from a visit (#1138, `followups`): the same again, the body (its words, date and the record it's about)
   encrypted; the activity log says only what was done. A calendar feed shows its words only for one set to show them
-  (unticked by default), whatever the feed's detail setting: calendar apps keep the feed on their servers; and only in
+  (unticked by default), and only in a feed set to full details (#1570): calendar apps keep the feed on their servers; and only in
   the feeds of the people who ticked it, each for their own (#1194, `calendar.words_for`), never another member's,
   whose own choice it isn't; a save carries only the saver's own choice, so one never passes to whoever saves next.
 - Records requests (#1133, `records_requests`): the same again, the body (who it went to, when, the rule, the records
