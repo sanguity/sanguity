@@ -19,11 +19,12 @@ It records what the person says happened. It never says a dose was due, or shoul
 logged ("12 of 14 logged doses taken"), or, for a medication with a schedule (#1094, med_reminders.py), of the doses
 its schedule gives ("9 of 14 scheduled doses taken", #1095), plain counts. Each dose of the schedule on a day is
 matched with the dose logged for it: one logged against its time (slot) takes the first of that time not yet taken
-(two at 8:00 are two, logged one by one); one with no slot (the phone's, or typed in the drawer) the nearest of that
-day within WINDOW minutes of it; one logged As needed (asneeded), and any left, is "also" (logged, but not one of the
-schedule's).
+(two at 8:00 are two, logged one by one); one with no slot (the phone's, or typed in the drawer) the nearest within
+WINDOW minutes of it, the day before's and the day after's too (#1581: a 23:30 dose taken at 00:10); one logged As
+needed (asneeded), and any left, is "also" (logged, but not one of the schedule's).
 """
 import json, re
+from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta
 
 from . import crypto
@@ -217,57 +218,79 @@ def scheduled(lines, day, stop=None, gaps=(), start=None):
     return sorted(out, key=lambda x: x[0])
 
 
+def _at(t):
+    """The minutes of a time from the calendar's start: "YYYY-MM-DDTHH:MM" (None for a day that doesn't exist), or of
+    a time of day alone, "HH:MM"."""
+    if len(t) == 5:
+        return _min(t)
+    try:
+        return date.fromisoformat(t[:10]).toordinal() * 1440 + _min(t[11:16])
+    except ValueError:
+        return None
+
+
 def match(sched, doses):
-    """Each of a day's scheduled doses with the dose logged for it: ([dose or None for each], [the others]). doses:
-    that day's, of that medication, {t, status, slot, asneeded?}: one with a slot takes the first of its time not yet
-    taken; one without (the phone's, or typed with no time of the schedule) the nearest within WINDOW minutes; one
-    logged As needed, and the rest, are the others."""
-    got, other, later = [None] * len(sched), [], []
+    """Each scheduled dose with the dose logged for it: ([dose or None for each], [the others]). sched: a day's
+    (scheduled()'s, each time "HH:MM"), or several days' in order, each time "YYYY-MM-DDTHH:MM" (#1581: so a dose
+    matches across midnight); doses: of that medication on those days, {t, status, slot, asneeded?}: one with a slot
+    takes the first of its time on its own day not yet taken; one without (the phone's, or typed with no time of the
+    schedule) the nearest not yet taken within WINDOW minutes, either side of midnight; one logged As needed, and the
+    rest, are the others."""
+    got, other, later, free = [None] * len(sched), [], [], {}
+    days = bool(sched) and len(sched[0][0]) > 5
+    for i, (at, _) in enumerate(sched):
+        free.setdefault(at, []).append(i)
     for d in sorted(doses, key=lambda d: str(d.get("t") or "")):
         if d.get("slot"):
-            i = next((i for i, (at, _) in enumerate(sched) if at == d["slot"] and got[i] is None), None)
-            if i is None:
-                other.append(d)
+            ks = free.get(f"{str(d.get('t') or '')[:10]}T{d['slot']}" if days else d["slot"])
+            if ks:
+                got[ks.pop(0)] = d
             else:
-                got[i] = d
+                other.append(d)
         else:
             later.append(d)
+    times = sorted((_at(at), i) for i, (at, _) in enumerate(sched))
+    keys = [x for x, _ in times]
     for d in later:
-        if not d.get("asneeded") and _TIME.match(str(d.get("t") or "")):
-            hm = _min(d["t"][11:16])
-            near = [(abs(_min(at) - hm), i) for i, (at, _) in enumerate(sched) if got[i] is None and abs(_min(at) - hm) <= WINDOW]
-            if near:
-                got[min(near)[1]] = d
-                continue
-        other.append(d)
+        t = str(d.get("t") or "")
+        x = _at(t if days else t[11:16]) if not d.get("asneeded") and _TIME.match(t) else None
+        near = [] if x is None else [(abs(m - x), i) for m, i in times[bisect_left(keys, x - WINDOW):bisect_right(keys, x + WINDOW)]
+                                     if got[i] is None]
+        if near:
+            got[min(near)[1]] = d
+        else:
+            other.append(d)
     return got, other
 
 
 def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None):
     """{"scheduled", "taken" (late ones included), "late", "skipped", "other"} of the doses a medication's schedule
-    gives on the days (dates), each counted once its time has come (now: the person's wall-clock datetime) or a dose
-    is logged for it; other: the doses logged on those days that aren't one of them. doses: the medication's, typed
-    and the phone's ({t, status, slot, phone?})."""
-    by = {}
-    for d in doses:
-        by.setdefault(str(d.get("t") or "")[:10], []).append(d)
+    gives on the days (dates) up to today, each counted once its time has come (now: the person's wall-clock datetime)
+    or a dose is logged for it; other: the doses logged on those days, up to today, that aren't one of them. doses: the
+    medication's, typed and the phone's ({t, status, slot, phone?}). (#1581) The day before the first and the day
+    after the last are matched too, so a dose taken across midnight is the one it's nearest."""
     n = {"scheduled": 0, "taken": 0, "late": 0, "skipped": 0, "other": 0}
-    today, hm = now.date(), now.strftime("%H:%M")
-    for day in days:
-        if day > today:
+    if not days:
+        return n
+    first = max(min(days), date.min + timedelta(days=1)) - timedelta(days=1)   # (a line kept from the year 1, #1217)
+    last = max(days) + timedelta(days=1)
+    sched = []
+    for i in range((last - first).days + 1):
+        day = first + timedelta(days=i)
+        sched += [(f"{day.isoformat()}T{at}", a) for at, a in scheduled(lines, day, stop, gaps, start)]
+    lo, hi = first.isoformat(), last.isoformat()
+    got, other = match(sched, [d for d in doses if lo <= str(d.get("t") or "")[:10] <= hi])
+    want, today, at_now = {d.isoformat() for d in days}, now.date().isoformat(), now.strftime("%Y-%m-%dT%H:%M")
+    n["other"] = sum(1 for d in other if str(d.get("t") or "")[:10] in want and str(d["t"])[:10] <= today)
+    for (at, _), d in zip(sched, got):
+        if at[:10] not in want or at[:10] > today or (d is None and at > at_now):
             continue
-        sched = scheduled(lines, day, stop, gaps, start)
-        got, other = match(sched, by.get(day.isoformat(), []))
-        n["other"] += len(other)
-        for (at, _), d in zip(sched, got):
-            if day == today and at > hm and d is None:
-                continue
-            n["scheduled"] += 1
-            st = d and d.get("status")
-            if st in ("taken", "late"):
-                n["taken"] += 1
-            n["late"] += st == "late"
-            n["skipped"] += st == "skipped"
+        n["scheduled"] += 1
+        st = d and d.get("status")
+        if st in ("taken", "late"):
+            n["taken"] += 1
+        n["late"] += st == "late"
+        n["skipped"] += st == "skipped"
     return n
 
 
