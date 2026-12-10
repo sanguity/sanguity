@@ -75,7 +75,7 @@ Each successful pull, new records or not, marks every import of the connection a
 (imports.synced, #100): the page shows it as "last synced" beside each record's source. The first pull's import gets
 it when its preview is saved.
 """
-import collections, contextlib, hashlib, io, json, logging, os, re, shutil, tempfile, threading, urllib.parse
+import collections, contextlib, hashlib, io, json, logging, os, re, threading, urllib.parse
 
 from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, importers as registry, jobs, labmap, medications
 from . import notify, outside, preview, profiles as prof, records, sandbox, smart, uploads
@@ -646,15 +646,11 @@ def _parse(files, reported=None):
 def _whole(c, store, files=None, reported=None):
     """The records the connection's whole set read so far (its store) makes, as the importer reads them, with the pull's
     files (files, its attachments) beside it; None where it holds nothing Sanguity shows."""
-    tmp = tempfile.mkdtemp(prefix="sanguity-sync-")
-    try:
-        os.chmod(tmp, 0o700)
+    with uploads.plain_folder("sanguity-sync-") as tmp:
         path = os.path.join(tmp, "connection.json")
         with open(path, "wb") as f:
             f.write(_bundle(c["fhir_base"], store["resources"].values()))
         return _with_ext(_parse({**{k: v for k, v in (files or {}).items() if k != "pull.json"}, "connection.json": path}, reported))
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _with_ext(data):

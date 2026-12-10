@@ -531,7 +531,9 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 ### Uploads, imports and their history (#19, #20, #24, #38)
 - Owners and editors only. Each file is streamed to disk sealed (`crypto.StreamWriter`) under a random name, its
   path kept encrypted; a zip is unpacked on the server under the limits in 12.1 (`server/uploads.py`).
-- An import runs in the background on a decrypted copy in a private temporary folder, removed when it ends; a
+- An import runs in the background on a decrypted copy in a private temporary folder, removed when it ends (one a
+  hard stop left, an unzip's and a connected source's too, at the next start, before jobs and syncs: only the app's
+  own user's folders, never through a link, never one another process holds as in use, `uploads.sweep_plain`, #1537); a
   failed one saves nothing and tells the person why, encrypted, and is logged by type and place only (#203).
 - Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups.
 

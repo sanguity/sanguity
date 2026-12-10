@@ -549,7 +549,7 @@ mounts its own copy over the image's, see [Changing nginx's settings on a releas
 than `UPLOAD_MAX_ZIP_RATIO` (200) times its compressed size (a zip bomb). A photo attached to a journal entry
 may be at most `JOURNAL_PHOTO_MAX_MB` (20; nginx lets one through up to 25 MB). An upload left unfinished for a day is
 removed when the app next starts. While an import reads an upload, a decrypted copy sits in the app container's
-`/tmp`, which is in memory, and is removed straight after. So `/tmp` needs room for the largest upload you import
+`/tmp`, which is in memory, and is removed straight after (or at the next start, if the app was stopped hard). So `/tmp` needs room for the largest upload you import
 (an Apple Health export unpacks to several times its zip): with compose it's Docker's default, up to half the
 machine's memory; in the TrueNAS app it's half the app's memory limit (1 GiB of the 2 GiB default), so raise
 **Memory** under Resources for a larger one. An upload that won't fit is refused, saying how much it needs, before
