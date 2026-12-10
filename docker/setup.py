@@ -90,12 +90,39 @@ def is_demo(path):
 
 
 def seal_build():
-    """Encrypt what the build scripts wrote in plaintext (the app reads either, but stores only sealed files)."""
+    """Encrypt what the build scripts wrote in plaintext (the app reads either, but stores only sealed files). Each file
+    keeps its times (#1544): they are the build's version (server/profiles.py build_version), which sealing doesn't change."""
     for root, dirs, files in os.walk(BUILD):
         for n in files:
             p = os.path.join(root, n)
-            if not n.endswith(".tmp") and crypto.needs_resealing(open(p, "rb").read(8)):
+            if n.endswith(".tmp"):
+                continue
+            with open(p, "rb") as f:
+                head, st = f.read(8), os.fstat(f.fileno())
+            if crypto.needs_resealing(head):
                 crypto.write_file(p, crypto.read_file(p))
+                os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+
+def holds(path, records=False):
+    """What a build file holds, in plaintext, or None when there's none or it can't be read. records: data.json's,
+    without the time it was built."""
+    try:
+        text = crypto.read_file(path)
+        if not records:
+            return text
+        data = json.loads(text)
+        if isinstance(data, dict):
+            data.pop("built", None)
+        return data
+    except (OSError, ValueError, RecursionError, crypto.KeyError_):   # (then written again, as before)
+        return None
+
+
+def put(path, text):
+    """(#1544) A build file written again only when what it holds changes, so its times, the build's version, stay."""
+    if holds(path) != text:
+        crypto.write_file(path, text)
 
 
 def run(cmd, env=None):
@@ -110,8 +137,12 @@ def build_data():
     if os.path.isfile(sources):
         run([sys.executable, "-I", os.path.join(APP, "build.py"), "--config", sources, "--out", data + ".tmp"],
             {"RECORDS_ROOT": RECORDS})
-        own(data + ".tmp")
-        os.replace(data + ".tmp", data)
+        new = holds(data + ".tmp", records=True)
+        if new is not None and new == holds(data, records=True):
+            os.remove(data + ".tmp")   # the same records (#1544): the build keeps its file, so the app doesn't load it again
+        else:
+            own(data + ".tmp")
+            os.replace(data + ".tmp", data)
     elif not os.path.exists(data) and os.path.isfile(legacy) and not is_demo(legacy):
         shutil.copyfile(legacy, data)
         print("Moved your existing www/data.json into the app's data folder. You can delete www/data.json.")
@@ -135,14 +166,14 @@ def build_data():
     if not is_demo(data):   # the demo writes its own
         src = next((p for p in (os.path.join(CONFIG, "settings.json"), os.path.join(WWW, "settings.json")) if os.path.isfile(p)), None)
         if src:
-            crypto.write_file(built, crypto.read_file(src))
+            put(built, crypto.read_file(src))
         elif os.path.isfile(built):
             os.remove(built)   # settings.json was removed (settings made in the app stay)
     # corrections.json next to compose.yaml, from before #33 and #39: the app moves its event corrections into edits
     # and its milestones into settings once, at start-up (server/edits.py, server/milestones.py)
     built = os.path.join(BUILD, "corrections.json")
     if os.path.isfile(os.path.join(CONFIG, "corrections.json")):
-        crypto.write_file(built, crypto.read_file(os.path.join(CONFIG, "corrections.json")))
+        put(built, crypto.read_file(os.path.join(CONFIG, "corrections.json")))
     elif os.path.isfile(built):
         os.remove(built)
     seal_build()
