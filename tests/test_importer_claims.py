@@ -462,6 +462,11 @@ class Payments(Written):
                           ("Example Health Plan", "Health insurance premiums"), ("Example Health Plan", "Dental insurance premiums"),
                           ("Premium Medical Supply", "Equipment & supplies")])
 
+    def test_insurance_premium_with_a_hyphen_or_extra_spaces(self):   # #1573
+        out = self.pays("Date,Payee,Amount,Memo\n2026-03-01,Example Health Plan,186.00,Health Insurance-Premium\n"
+                        "2026-03-02,Example Health Plan,186.00,insurance  premium\n")["data"]["outOfPocket"]["payments"]
+        self.assertEqual([p["group"] for p in out], ["Health insurance premiums"] * 2)
+
     def test_a_money_in_column_that_isnt_money(self):   # #1199
         """A Refund column of Yes and No isn't money in: the amounts keep their signs, read by the file's; an HSA's
         Deposit column is contributions, not refunds, and isn't read as payments at all"""
