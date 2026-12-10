@@ -2297,6 +2297,20 @@ def sniff_delimiter(text):
     return best
 
 
+def text_is_table(text, delim):
+    """Whether a .txt that sniff_delimiter read as a table is one: a tab, semicolon or pipe separates it, or (a comma
+    does) its first line looks like a header of three or more short columns. A letter whose lines each hold a comma
+    is not a table (#1528)."""
+    if delim in ("\t", ";", "|"):
+        return True
+    if delim != ",":
+        return False
+    first = next((ln for ln in text.splitlines() if ln.strip()), "")
+    cells = [c.strip().strip('"') for c in first.split(",")]
+    return len(cells) >= 3 and all(c and len(c) <= 40 and len(c.split()) <= 4 and not re.search(r"[.!?:]$", c)
+                                   for c in cells)
+
+
 def csv_columns(header):
     kinds = []
     for h in header:
@@ -2615,7 +2629,8 @@ class Run:
         elif kind in ("csv", "text"):
             text, enc, bom, newline = read_text(path)
             delim = "\t" if rel.lower().endswith((".tsv", ".tab")) else sniff_delimiter(text)
-            if kind == "csv" or (delim and not rel.lower().endswith((".html", ".htm", ".xhtml", ".md"))):
+            if kind == "csv" or (delim and not rel.lower().endswith((".html", ".htm", ".xhtml", ".md"))
+                                 and text_is_table(text, delim)):
                 csv_file(an, dst, text, enc, bom, newline, delim or ",")
             else:
                 text_file(an, dst, text, enc, bom)
