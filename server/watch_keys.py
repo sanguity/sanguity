@@ -28,7 +28,7 @@ watch_file is config.WATCH_FILE). That keeps working: the receiver accepts the o
 profile makes a secret of its own here ("legacy": false in the file), and that profile keeps slot "", so its watch
 history carries on. Every other profile gets a slot of its own, its id.
 """
-import json, math, os, secrets
+import json, math, os, secrets, time
 from urllib.parse import urlsplit
 
 from . import config, crypto, db as dbm, watch_store
@@ -254,8 +254,8 @@ MISMATCH_GRACE = 120     # seconds the receiver's time may run past the summary'
 def receiver_wrote(row, legacy):
     """(#1619) When the receiver last wrote the summary of this profile's slot, by its own word (receiver-status.json
     in the keys folder); None when it hasn't said, the profile has no phone set up, or the file isn't the receiver's
-    shape (too big, not JSON, a time that isn't a positive finite number). Later than the summary the app reads, or
-    with none there, means the two use different watch folders (status's mismatch)."""
+    shape (too big, not JSON, a time that isn't a positive finite number, or one more than a day ahead). Later than
+    the summary the app reads, or with none there, means the two use different watch folders (status's mismatch)."""
     if not row and not legacy:
         return None
     slot = row.get("slot", "") if row else ""
@@ -267,8 +267,8 @@ def receiver_wrote(row, legacy):
         return None
     slots = doc.get("slots") if isinstance(doc, dict) else None
     t = slots.get(slot) if isinstance(slots, dict) else None
-    if isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or t <= 0:
-        return None
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or t <= 0 or t > time.time() + 86400:
+        return None   # (past tomorrow: no time the receiver wrote, and a page can't show it)
     return int(t)
 
 

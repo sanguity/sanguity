@@ -1351,9 +1351,7 @@ def _delete_slot(stores, slot):
     paths = [p for p in slot_paths(slot) if os.path.lexists(p)]
     for p in paths:
         _remove(p)
-    said = _json(status_file()).get("slots")
-    if isinstance(said, dict) and slot in said:   # (#1619) when its summary was written goes with it
-        said_written((), drop=(slot,))
+    said_written({}, drop=(slot,))   # (#1619) when its summary was written goes with it
     return bool(paths)
 
 
@@ -1638,11 +1636,11 @@ def settle(stores, dirty):
         cycle_sweep(stores)
     except Exception as e:
         log("FAILED the cycle records' sweep", quiet(e))
-    written = []
+    written = {}
     for slot in sorted(dirty):
         try:
             stores[slot].save(); stores[slot].write_summary(); log("summary written:", slot or "first profile")
-            written.append(slot)
+            written[slot] = int(time.time())   # its own time, right after its own summary (#1619)
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
     if written:
@@ -1650,46 +1648,68 @@ def settle(stores, dirty):
 
 
 STATUS_NAME = "receiver-status.json"   # beside $KEYS_FILE: {"version": 1, "slots": {slot: when its summary was last written}}
+STATUS_MAX = 64 * 1024   # bytes, as the app reads it (server/watch_keys.py): a bigger file is taken for none
 
 
 def status_file():
     return os.path.join(os.path.dirname(KEYS_FILE), STATUS_NAME)
 
 
-def said_written(slots, now=None, drop=()):
-    """(#1619) When each slot's summary was last written, in the keys folder, the one the app and the receiver
-    necessarily share (the app writes the secrets there): written well after the summary the app sees, or with none
-    there, the app reads another watch folder than this one, and Phone and watch says so (server/watch_keys.py).
-    Merged with what's there, written whole (a temporary file renamed into place), once a settle. Only slots and times.
-    Failing to write it is logged, and never fails the upload: it's only for telling."""
-    path = status_file()
-    now = int(time.time() if now is None else now)
-    old = _json(path).get("slots")
-    kept = {s: t for s, t in old.items() if isinstance(s, str) and isinstance(t, int) and not isinstance(t, bool)} \
-        if isinstance(old, dict) else {}
-    kept.update({s: now for s in slots})
-    for s in drop:
-        kept.pop(s, None)
-    tmp = f"{path}.{os.getpid()}.tmp"
+def _said_slots():
+    """{slot: time} from the status file; {} when there's none or it can't be read (too big, not JSON, nested past the
+    parser's depth, the wrong shape), so the next write replaces it."""
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"version": 1, "slots": kept}, f, separators=(",", ":"))
-        os.replace(tmp, path)
-    except OSError as e:
-        log("couldn't say when it wrote the summaries, in", path, type(e).__name__)
+        with open(status_file(), "rb") as f:
+            raw = f.read(STATUS_MAX + 1)
+        doc = json.loads(raw) if len(raw) <= STATUS_MAX else None
+    except Exception:
+        return {}
+    said = doc.get("slots") if isinstance(doc, dict) else None
+    return {s: t for s, t in said.items() if isinstance(s, str) and isinstance(t, int) and not isinstance(t, bool)} \
+        if isinstance(said, dict) else {}
+
+
+def said_written(times, drop=()):
+    """(#1619) When each slot's summary was last written ({slot: time}, each taken right after its own), in the keys
+    folder, the one the app and the receiver necessarily share (the app writes the secrets there): written well after
+    the summary the app sees, or with none there, the app reads another watch folder than this one, and Phone and
+    watch says so (server/watch_keys.py). Merged with what's there, written whole (a temporary file renamed into
+    place), once a settle, and only when something changes; drop: slots that go. Only slots and times. Nothing here
+    escapes: a failure is logged (quietly) and never fails an upload, the worker or the start; it's only for telling."""
+    try:
+        path = status_file()
+        kept = _said_slots()
+        before = dict(kept)
+        kept.update(times)
+        for s in drop:
+            kept.pop(s, None)
+        if kept == before:
+            return
+        tmp = f"{path}.{os.getpid()}.tmp"
         try:
-            os.remove(tmp)
-        except OSError:
-            pass
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"version": 1, "slots": kept}, f, separators=(",", ":"))
+            os.replace(tmp, path)
+        except OSError as e:
+            log("couldn't say when it wrote the summaries, in", path, type(e).__name__)
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    except Exception as e:
+        log("FAILED to say when it wrote the summaries", quiet(e))
 
 
 def said_prune():
     """As it starts: a slot whose summary isn't here (a restore without its data, #227) leaves the status file, so the
-    app doesn't take it for one written where it can't see. Written only when something goes."""
-    said = _json(status_file()).get("slots")
-    gone = [s for s in said if not os.path.isfile(summary_file(str(s)))] if isinstance(said, dict) else []
+    app doesn't take it for one written where it can't see. Written only when something goes; nothing escapes."""
+    try:
+        gone = [s for s in _said_slots() if not os.path.isfile(summary_file(s))]
+    except Exception as e:
+        log("FAILED to check the slots it said it wrote", quiet(e))
+        return
     if gone:
-        said_written((), drop=gone)
+        said_written({}, drop=gone)
 
 
 class Server(ThreadingHTTPServer):
