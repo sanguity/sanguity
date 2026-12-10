@@ -3179,6 +3179,59 @@ class Api(unittest.TestCase):
         self.login("ben")
         db.close()
 
+    def test_encryption_key_rotation_keeps_the_setup_build(self):   # issue #1544
+        """A new key re-encrypts the setup build's files without changing it: the next start keeps its import, its
+        records' ids, the name given to it and a records request's link to it. A real rebuild keeps the name and link."""
+        import datetime
+        from server import atrest, config, crypto, profiles as prof, rec_requests, records as rec
+        db = dbm.connect()
+        try:
+            atrest.seal_everything(db)   # the build as the setup service leaves it, sealed (the tests above write it plain)
+            prof.sync_build(db)
+            [iid] = rec.imports(db, 1, "build")
+            who = dict(db.execute("SELECT id, username FROM users WHERE username='ben'").fetchone())
+            with dbm.transaction(db):
+                rec.rename_import(db, 1, iid, "Clinic exports")
+                rid = rec_requests.add(db, 1, who, rec_requests.check({"to": "Example Clinic"}, datetime.date(2026, 11, 1)))
+                self.assertTrue(rec_requests.link(db, 1, who, rid, iid))
+
+            def state():
+                [i] = rec.imports(db, 1, "build")
+                name = db.execute("SELECT name FROM imports WHERE id=?", (i,)).fetchone()[0]
+                return {"import": i, "name": name and crypto.dec(name),
+                        "ids": [r[0] for r in db.execute("SELECT id FROM events WHERE import_id=? ORDER BY id", (i,))],
+                        "request": db.execute("SELECT import_id FROM records_requests WHERE id=?", (rid,)).fetchone()[0]}
+            before, version = state(), prof.build_version()
+            self.assertEqual((before["import"], before["name"], before["request"]), (iid, "Clinic exports", iid))
+            self.assertTrue(before["ids"])
+            crypto.add_key(config.KEY_FILE)   # setup new-key, then the app's next start
+            crypto.keyring.reset()
+            self.assertGreater(atrest.seal_everything(db)["files"], 0)
+            path = os.path.join(TMP, "build", "data.json")
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id())
+            self.assertEqual(prof.build_version(), version)
+            prof.sync_build(db)
+            self.assertEqual(state(), before)
+            # a rebuild with changed records: a new import, with the old one's name and the request's link
+            was = crypto.read_file(path)
+            data = json.loads(was)
+            data["events"].append({"id": max(e["id"] for e in data["events"]) + 1, "t": "2026-11-14T09:00:00", "k": "visit",
+                                   "title": "Rebuild check", "sub": ""})
+            crypto.write_file(path, json.dumps(data).encode())
+            prof.sync_build(db)
+            after = state()
+            self.assertNotEqual(after["import"], iid)
+            self.assertEqual((after["name"], after["request"]), ("Clinic exports", after["import"]))
+            self.assertEqual(len(after["ids"]), len(before["ids"]) + 1)
+            with dbm.transaction(db):   # as it was for the tests after this one
+                rec_requests.remove(db, 1, rid)
+                rec.rename_import(db, 1, after["import"], None)
+            crypto.write_file(path, was)
+            prof.sync_build(db)
+        finally:
+            db.close()
+
     def test_records_are_rows(self):   # issue #17
         from server import crypto, profiles as prof, records as rec
         src = os.path.join(TMP, "rows-src")

@@ -263,6 +263,42 @@ class FirstRun(unittest.TestCase):
         from server import crypto
         self.assertNotEqual(json.loads(crypto.read_file(os.path.join(build, "data.json")))["built"][:10], "2026-01-15")
 
+    def test_4_a_start_with_the_same_sources_keeps_the_build(self):
+        """(#1544) With a sources.json, setup builds data.json again at every start: when its records are the same (only
+        its "built" time differs) the file it had stays, as do settings.json and corrections.json when theirs are, so
+        the build's times, and with them the app's build_version, don't change and the app doesn't load it again."""
+        top = os.path.join(TMP, "kept")
+        conf, build = os.path.join(top, "config"), os.path.join(top, "data", "build")
+        os.makedirs(conf)
+        shutil.copy(os.path.join(ROOT, "tests", "fixtures", "build", "sources.json"), conf)
+        for n, text in (("settings.json", '{"sync": {"staleDays": 5}}'), ("corrections.json", '{"events": {}}')):
+            with open(os.path.join(conf, n), "w", encoding="utf-8") as f:
+                f.write(text)
+        env = {"SANGUITY_DATA": os.path.join(top, "data"), "SANGUITY_WATCH": os.path.join(top, "watch"), "SANGUITY_CONFIG": conf,
+               "SANGUITY_RECORDS": os.path.join(ROOT, "tests", "fixtures", "build")}
+        times = lambda: {n: os.stat(os.path.join(build, n)).st_mtime_ns for n in ("data.json", "settings.json", "corrections.json")}
+        setup_py(env)
+        first = times()
+        setup_py(env)
+        self.assertEqual(times(), first)
+        self.assertEqual([n for n in os.listdir(build) if n.endswith(".tmp")], [])
+        # a changed settings.json is written again, the records kept; changed records are written again
+        with open(os.path.join(conf, "settings.json"), "w", encoding="utf-8") as f:
+            f.write('{"sync": {"staleDays": 6}}')
+        setup_py(env)
+        self.assertEqual(times()["data.json"], first["data.json"])
+        self.assertNotEqual(times()["settings.json"], first["settings.json"])
+        from server import crypto
+        self.assertEqual(json.loads(crypto.read_file(os.path.join(build, "settings.json"))), {"sync": {"staleDays": 6}})
+        with open(os.path.join(conf, "sources.json"), encoding="utf-8") as f:
+            sources = f.read()
+        with open(os.path.join(conf, "sources.json"), "w", encoding="utf-8") as f:
+            f.write(sources.replace("Example Health System", "Another Health System"))
+        setup_py(env)
+        self.assertNotEqual(times()["data.json"], first["data.json"])
+        self.assertIn("Another Health System", crypto.read_file(os.path.join(build, "data.json")).decode())
+        self.assertEqual([n for n in os.listdir(build) if n.endswith(".tmp")], [])
+
     def test_5_setup_refuses_root_for_puid_but_allows_group_0(self):
         """(#1548) Every service runs without capabilities, so one run as root couldn't hand its work to another user
         (nginx's workers among them): setup refuses PUID 0 in plain words before it makes or writes anything. PGID 0
