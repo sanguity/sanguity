@@ -15,6 +15,8 @@ NAME = "sanguity"
 LABEL = "Sanguity data or export"
 
 SIGNATURE = ('"events":', '"details":')
+DATA_FILE = "sanguity-data"   # an import of a data file loaded from the command line (records.FORMAT)
+SRC_FMT = "src_fmt"           # a lab's importer where it first came from (labmap.SRC_FMT, #1549)
 
 
 def _data_file(files):
@@ -70,6 +72,12 @@ def parse(files):
     for k, empty in (("details", {}), ("labs", []), ("costs", [])):
         data.setdefault(k, empty)
     data.pop("oop", None)   # an export's out-of-pocket working (#55, oop.py): worked out again once loaded
+    froms = data.get("imports") if isinstance(data.get("imports"), dict) else {}
+    for s in data["labs"] if isinstance(data["labs"], list) else []:   # (#1549) a lab's importer, for its name matches
+        of = froms.get(str(s.get("imp"))) if isinstance(s, dict) and s.get("imp") is not None else None
+        fmt = of.get("format") if isinstance(of, dict) else None
+        if isinstance(fmt, str) and fmt != DATA_FILE and SRC_FMT not in s:   # (one it came with first is kept)
+            s[SRC_FMT] = fmt   # (checked as it's saved: records.store)
     for x in data["events"] + (data["labs"] if isinstance(data["labs"], list) else []):
         if isinstance(x, dict):
             x.pop("imp", None)   # (#1190) the exporting install's import, which the record isn't: never compared or kept
