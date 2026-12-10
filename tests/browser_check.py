@@ -31938,9 +31938,14 @@ def main():
             db = dbm.connect()
             jpid = prof_r.create_profile(db, "Joined (fictional)", owner_id=owner)
             for labs1540, fmt1540 in (([{"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "n": 1, "txt": [],
-                                         "pts": [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]]}], "csv"),
+                                         "pts": [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]]},
+                                        {"name": "Albumin", "unit": "g/dL", "panel": "CMP", "n": 1, "txt": [],
+                                         "pts": [["2026-10-02T08:10:00", 4.1, None, None, "", "4.1"]]}], "csv"),
                                       ([{"name": "Hemoglobin", "unit": "g/L", "panel": "CBC", "n": 1, "txt": [],
-                                         "pts": [["2026-11-05T09:00:00", 131.0, 135, 175, "L", "131"]]}], "fhir")):
+                                         "pts": [["2026-11-05T09:00:00", 131.0, 135, 175, "L", "131"]]},
+                                        # (an export that gives no value as printed, epic_mychart's "": a number alone)
+                                        {"name": "Albumin", "unit": "g/L", "panel": "CMP", "n": 1, "txt": [],
+                                         "pts": [["2026-11-05T09:00:00", 38.0, None, None, "", ""]]}], "fhir")):
                 with dbm.transaction(db):
                     rec_r.store(db, jpid, {"events": [], "details": {}, "labs": labs1540}, "upload", fmt=fmt1540)
             db.close()
@@ -31953,6 +31958,21 @@ def main():
             check("#1540: Settings' preview of the key-lab tiles says a latest result joined to its test's first series in that series' unit "
                   "(131 g/L typed in beside g/dL: 13.1 g/dL ▼ Low), as the Overview's tile does, never “131 g/dL”",
                   tile1540 == [["Hemoglobin", "▼ Low", "13.1g/dL"]], tile1540)
+            keys1540 = """async ([pid, value]) => fetch(`api/profiles/${pid}/settings/overview.keyLabs`, {method: 'PUT',
+              headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value})}).then(r => r.status)"""
+            js(keys1540, [jpid, ["Albumin"]])
+            errs1540 = []
+            seen1540 = lambda e: errs1540.append(e)   # (one function, to take off again)
+            page.on("pageerror", seen1540)
+            page.reload()
+            page.wait_for_selector(".set-preview .tile[data-lab='Albumin']", timeout=15000)
+            alb1540 = js("document.querySelector(\".set-preview .tile[data-lab='Albumin'] .val\").textContent")
+            page.wait_for_selector("#aboutBody .seg", state="attached", timeout=15000)
+            page.remove_listener("pageerror", seen1540)
+            js(keys1540, [jpid, ["Hemoglobin"]])
+            check("#1540: …and one whose report gave a number alone (no value as printed, as a MyChart export's), 38 g/L beside g/dL, "
+                  "as 3.8 g/dL, the page drawn without an error (fmtNum, which units.js uses, is on every page that loads it)",
+                  alb1540 == "3.8g/dL" and not errs1540, [alb1540, [str(e) for e in errs1540]])
             # and the visit summary's preview and a share link's page say what was reported beside it, as Labs does
             page.goto(base + f"/sharing.html?profile={jpid}#summary")
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) #prevBody h3", timeout=15000)
@@ -31962,7 +31982,7 @@ def main():
               return (await r.json()).path.split('#')[1]; }""", jpid)
             page.goto(base + f"/share.html#{tok1540}")
             page.wait_for_selector("#share-results .share-latest", timeout=10000)
-            js("document.querySelector('#share-results .share-open').click()")   # (its history: one lab, no "Open every")
+            js("[...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent.includes('Hemoglobin')).click()")   # (its history)
             settle(200)
             share1540 = js("[...document.querySelectorAll('#share-results td, #share-results .orig')].map(c => c.textContent).filter(t => t.includes('131'))")
             check("#1540: the visit summary's preview and a share link's page say what was reported beside a result shown in its series' unit "
