@@ -4,7 +4,8 @@
    The token is in the link's address after the #, which the browser never sends to any server: it's posted to
    api/share/view in the request body. Once read it goes from the address (#1555: a printed page's header or footer
    has the address, so each sheet carried a working link), kept for the page's own requests and, for a reload, in its
-   history entry (history.state). The answer holds only what the link shows; nothing here can change anything,
+   history entry (history.state). The browser's own history and address suggestions still hold the address first
+   opened, token and all: taking it out of the address can't reach those. The answer holds only what the link shows; nothing here can change anything,
    sign anyone in or reach any other page's data. No cookie is used or set, and nothing is kept in this browser: the
    page doesn't load pwa.js, so no service worker (#1590), and one an earlier version registered here is removed.
    Dates are shown in this browser's own zone and format (dates.js, without anyone's settings).
@@ -428,7 +429,12 @@ async function shLoad() {
   shSpy();
 }
 shLoad();
-addEventListener("hashchange", shLoad);
+/* a # changed to another link, and Back or Forward between links opened in this tab (#1555: the address is the page's
+   alone, each entry's token in its state, so only popstate says so): one load for a step that fires both */
+let shNav = 0;
+const shAgain = () => { if (!shNav) shNav = setTimeout(() => { shNav = 0; shLoad(); }); };
+addEventListener("hashchange", shAgain);
+addEventListener("popstate", shAgain);
 // (#1590) no service worker for a share link's visitor: one the app registered here before (when this page loaded
 // pwa.js) is removed
 navigator.serviceWorker?.getRegistration().then(r => r?.unregister()).catch(() => {});
