@@ -401,6 +401,13 @@ class Ids(unittest.TestCase):
         db.close()
         return [tuple(r) for r in rows]
 
+    def test_an_id_too_large_for_the_database_is_not_found_not_a_500(self):   # #1478
+        viewer = self.login("kim")
+        big = "9" * 30
+        for path in (f"/api/profiles/{big}/journal", f"/api/profiles/{self.pid}/insurance/{big}/front"):
+            r = viewer.get(path)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "Not found."), (path, r.text))
+
     def test_the_next_sign_in_after_a_sign_out_has_its_views_logged(self):
         kim = self.login("kim")
         self.ok(kim.get(f"/api/profiles/{self.pid}/data"))
