@@ -291,7 +291,7 @@ button.tile{cursor:pointer}
 .copy-val-name{display:block;font-size:var(--fs-2);color:var(--muted)}
 .copy-val-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
 .copy-val-row>.btn{margin:0}
-.notify-new{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);font-weight:var(--fw-medium)}   /* Notifications' topic made new without asking (#1558) */
+.notify-new{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);font-weight:var(--fw-medium)}   /* Notifications' topic made new along with another change (#1558) */
 .copy-val-row code{min-width:0;background:color-mix(in srgb,var(--ink) 5%,var(--raised));padding:1px var(--sp-1);border-radius:var(--r-sm);user-select:all}   /* the row's, a name over it or not (Notifications' topic, #1197) */
 /* ---- the danger zone (#287, dangerZone() in util.js): what can't be undone (deleting a profile, removing an account)
    in one red-edged box of its own, last, apart from the settings: a setting row, its title in red; opened, what goes,

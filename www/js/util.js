@@ -331,7 +331,7 @@ const emptyState = (what, next, {tag = "div", cls = "card"} = {}) => el(tag, {cl
    field or the element showing it) and says so, "Selected" on itself and "Selected: press Ctrl+C or ⌘C to copy it."
    aloud. text: the value, or a function giving it when pressed. Its size: small beside a value shown as text, a
    field's height beside a field (sel an input, #352). -> the button */
-function copyBtn(text, {what = "it", sel = null} = {}) {
+function copyBtn(text, {what = "it", sel = null, copied = null} = {}) {   // copied: called once it's on the clipboard
   const b = el("button", {class: `btn${sel?.tagName === "INPUT" ? "" : " small"} copy-btn`, type: "button", text: "Copy", "aria-label": `Copy ${what}`});
   let back = null;
   b.onclick = async () => {
@@ -340,6 +340,7 @@ function copyBtn(text, {what = "it", sel = null} = {}) {
       if (!navigator.clipboard) throw new Error("no clipboard here");
       await navigator.clipboard.writeText(typeof text === "function" ? text() : text);
       b.textContent = "Copied";
+      copied?.();
     } catch (e) {
       if (sel && typeof sel.select === "function") { sel.focus(); sel.select(); } else if (sel) getSelection().selectAllChildren(sel);
       b.textContent = "Selected"; said = "Selected: press Ctrl+C or ⌘C to copy it.";

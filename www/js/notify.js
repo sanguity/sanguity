@@ -6,8 +6,8 @@
      beside them Test (to the admin's own topic), and the only words a notification says. admin.js starts it
      (adminStart: loadNotifyServer).
    - Settings → You → Notifications (#notify, everyone): shown once the server is set; this person's own topic's
-     address to subscribe to (Copy, Send a test, Make a new topic), marked when it was made new without their asking
-     until it's copied or a test reaches it (#1558), and each profile they can see, with New results and Dose
+     address to subscribe to (Copy, Send a test, Make a new topic), marked when it was made new along with another
+     change until it's copied or a test reaches it (#1558), and each profile they can see, with New results and Dose
      reminders, each turned on or off at once. account.js starts it (acctStart).
    call() and plural() are settings.js's. */
 "use strict";   // $, el, setRow, helpNodes, present, toast and sayIn come from util.js
@@ -120,7 +120,7 @@ async function loadNotify() {
   const msg = el("p", {class: "msg", id: "notifyMsg", role: "status"});
   const addr = el("code", {id: "notifyTopic", text: d.topic});
   const tmsg = el("span", {class: "msg", role: "status"});
-  /* (#1558) the topic made new without their asking (a reset, a recovery code's sign-in, another server): marked until
+  /* (#1558) the topic made new along with another change (a reset, a recovery code's sign-in, another server): marked until
      its address is copied or a test reaches it, as their ntfy app is still on the old one */
   const mark = d.renewed ? el("p", {class: "notify-new", id: "notifyNew",
     text: "Your notification topic is new: subscribe to it again in the ntfy app on each device. Its old address gets nothing more."}) : null;
@@ -129,8 +129,7 @@ async function loadNotify() {
     mark.dataset.going = "1";
     try { await call("me/notify/renewed", "DELETE"); mark.remove(); } catch (e) { delete mark.dataset.going; }
   };
-  const copy = copyBtn(() => addr.textContent, {what: "your topic's address", sel: addr});
-  copy.addEventListener("click", seen);
+  const copy = copyBtn(() => addr.textContent, {what: "your topic's address", sel: addr, copied: seen});   // (only selected: kept)
   const test = el("button", {type: "button", class: "btn small", text: "Send a test", onclick: async () => {
     test.disabled = true; sayIn(tmsg, "Sending…");
     try { await call("me/notify/test", "POST"); sayIn(tmsg, "Sent: check that it arrived."); mark?.remove(); }

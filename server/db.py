@@ -1466,10 +1466,11 @@ SCHEMA = [
     """
     UPDATE activity SET action = 'settings' WHERE action = 'cycle';
     """,
-    # version 63: a notification topic made new without its person asking (#1558; notify.renew: a password or second
-    # factor reset, a recovery code's sign-in, signing out other devices, another notification server) is marked, when,
-    # in renewed, for their Notifications card to say so (their ntfy app is still subscribed to the old one) until its
-    # address is copied or a test reaches it. NULL: not made new so, or since copied or tested.
+    # version 63: a notification topic made new along with another change, not by its person's Make a new topic (#1558;
+    # notify.renew: a password change or reset, a second factor reset or turned off, a recovery code's sign-in, signing
+    # out other devices, a passkey removed; or another notification server) is marked, when, in renewed, for their
+    # Notifications card to say so (their ntfy app is still subscribed to the old one) until its address is copied or a
+    # test reaches it. NULL: not made new so, or since copied or tested.
     """
     ALTER TABLE notify_topics ADD COLUMN renewed INTEGER;
     """,

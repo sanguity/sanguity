@@ -229,7 +229,8 @@ landing alongside.) **cost_plans** (schema version 51, #1127) and **cost_bills**
 dates and amounts; a bill's date of service, provider, amount, due date and the claim and file it's lined up with) is
 encrypted, who typed or changed it and when plain, as `med_entries`'. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
 install's notification server (random, encrypted), with `renewed` (schema version 63, #1558): when it was made new
-without its person asking (a reset, a recovery code's sign-in, another server), for their Notifications card to say
+along with another change rather than by Make a new topic (a password change or reset, a recovery code's sign-in,
+signing out other devices, another server), for their Notifications card to say
 so until its address is copied or a test reaches it; **notify_optins** are each person's notifications turned on, per
 profile they can see and per kind (`results`, `doses`), deleted when they're no longer a member of the profile or their account is
 disabled, so sharing it again or enabling the account doesn't bring them back (#1571); **notify_sent** is each notification made, once per person,
