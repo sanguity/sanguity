@@ -1567,6 +1567,67 @@ class Backups(unittest.TestCase):
         db.execute("DELETE FROM summary_drafts WHERE profile_id=?", (pid,))
         db.close()
 
+    def test_13g_a_restore_keeps_todays_activity_and_logs_itself(self):   # #1522
+        """A restore that keeps today's access keeps the activity log's entries made since the backup (a viewer removed,
+        the records opened, an account event), each with its actor, but not those of a profile made since (it isn't in
+        the backup); and it logs itself, by the command line, naming the backup. Disaster recovery logs itself too."""
+        from server import activity
+        pw = "wes's fictional passphrase, long enough"
+        db = dbm.connect()
+        wes = accounts.create(db, "wes", password=pw)[0]
+        db.close()
+        pid, robin, ada = self.pid, self.uids["robin"], self.uids["ada"]
+        self.assertEqual(self.robin.put(f"/api/profiles/{pid}/members", json={"username": "wes", "role": "viewer"}, headers=H).status_code, 200)
+        viewer = client()
+        self.assertEqual(viewer.post("/api/login", json={"username": "wes", "password": pw}, headers=H).status_code, 200)
+        path = backup.create(os.path.join(TMP, "backups-1522"))
+        db = dbm.connect()
+        last = db.execute("SELECT MAX(id) FROM activity").fetchone()[0]
+        db.close()
+
+        # since the backup: the viewer opens the records, then is removed; an account event; a profile made, and logged
+        self.assertEqual(viewer.get(f"/api/profiles/{pid}/data").status_code, 200)
+        self.assertEqual(self.robin.delete(f"/api/profiles/{pid}/members/{wes}", headers=H).status_code, 200)
+        db = dbm.connect()
+        new_pid = prof.create_profile(db, "Made after 1522 (fictional)", owner_id=robin)
+        activity.log(db, "rename", {"id": robin, "username": "robin"}, new_pid, {"from": "a", "to": "b"})
+        activity.log(db, "settings.install", {"id": ada, "username": "ada"}, None, {"setting": "x", "label": "X"})
+        uma = accounts.create(db, "uma", password="uma's fictional passphrase, long enough")[0]   # an account made since
+        activity.log(db, "password", {"id": uma, "username": "uma"})
+        since = [tuple(r) for r in db.execute("SELECT id, profile_id, actor_id, actor, action FROM activity WHERE id > ? "
+                                              "AND (profile_id IS NULL OR profile_id = ?) ORDER BY id", (last, pid))]
+        db.close()
+        for row in ((pid, wes, "wes", "view"), (pid, robin, "robin", "unshare"), (None, ada, "ada", "settings.install"),
+                    (None, uma, "uma", "password")):
+            self.assertIn(row, [r[1:] for r in since])
+
+        def dangling(con):   # an entry whose account isn't one of today's (written with foreign keys off)
+            con.execute("INSERT INTO activity(at, actor_id, actor, action) VALUES(0, 999999, 'gone (fictional)', 'password')")
+        said, con = self.restore_into(os.path.join(TMP, "restored-1522"), path, today=True, change=dangling)
+        rows = [tuple(r) for r in con.execute("SELECT id, profile_id, actor_id, actor, action FROM activity WHERE id > ? "
+                                              "ORDER BY id", (last,))]
+        self.assertEqual(rows[:-2], since, "today's entries since the backup, with their actors (an account made since "
+                                           "included, as it's one of today's); none of the profile made since")
+        self.assertEqual(rows[-2][1:], (None, None, "gone (fictional)", "password"), "no account: none, the name kept")
+        name = os.path.basename(path)
+        self.assertEqual(rows[-1][1:], (None, None, "command line", "backup.restore"))
+        detail = con.execute("SELECT detail FROM activity WHERE id=?", (rows[-1][0],)).fetchone()[0]
+        self.assertEqual(json.loads(crypto.dec(detail)), {"name": name, "kept": True})
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM activity WHERE profile_id=?", (new_pid,)).fetchone()[0], 0)
+        self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+        # disaster recovery: nothing of today's to keep, and the restore logged all the same
+        said, con = self.restore_into(os.path.join(TMP, "restored-1522-none"), path)
+        got = con.execute("SELECT actor, action, detail FROM activity ORDER BY id DESC LIMIT 1").fetchone()
+        self.assertEqual(got[:2], ("command line", "backup.restore"))
+        self.assertEqual(json.loads(crypto.dec(got[2])), {"name": name, "kept": False})
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM activity WHERE id > ?", (last,)).fetchone()[0], 1)
+        db = dbm.connect()
+        prof.delete_profile(db, new_pid)
+        for u in (wes, uma):
+            accounts.remove(db, u)
+        db.close()
+
     def test_14_a_restore_keeps_todays_connected_sources(self):
         """A connected source's sign-in is access too (#917): a restore takes the connections and the vendors' apps as
         they are now. One disconnected since stays so, its refresh token not brought back and what it read (its store)
