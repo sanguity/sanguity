@@ -439,6 +439,14 @@ their account disabled), so their phone stops uploading; Sharing's Remove says s
 profile makes a new one. An install from before kept working: `auth/watch_secret` stays the first profile's secret until that
 profile makes one here. The app hands the secrets to the receiver, encrypted, in `WATCH_DIR/keys/`.
 
+**"The receiver got an upload, but this app can't see it."** The receiver notes in `WATCH_DIR/keys/` when it last
+wrote each profile's summary (`receiver-status.json`: only the profile's number and a time). When it wrote one more
+recently than the summary the app reads, or the app has none, **Phone and watch** says so, with when, in place of
+*Waiting for the first upload* or an old time: the app and the receiver use different watch folders, so the phone's
+uploads are taken but never shown. Give both the same `WATCH_DIR`: with compose, the app's watch volumes
+(`WATCH_DIR/public`, `WATCH_DIR/keys`, and `WATCH_DIR` itself) and the receiver's (`WATCH_DIR`) must come from the one
+folder; on TrueNAS, Unraid or CasaOS, the same Watch Data folder. Then restart them.
+
 **What the receiver keeps, and how long.** A profile's phone data (its database, every upload, its summary and ECG
 samples) stays in `WATCH_DIR` while the profile is there, and goes when the profile is deleted. Phone data no profile
 reads and no secret uploads to (left behind by a profile deleted with an older version) is deleted a week after the
@@ -1108,7 +1116,9 @@ sudo bash dev-stack.sh --dir /mnt/POOL/apps/sanguity-dev --records /path/to/expo
 ```
 
 `--watch-key` is the real install's key file: the watch summary is encrypted with it, so the test copy adds it to
-its own key file, after its own key, only to read the summary. With `--records`, put your `sources.json` (and `corrections.json` / `settings.json` if you use them) in the
+its own key file, after its own key, only to read the summary. With `--watch-public`, the test copy's own receiver
+writes where its app doesn't read, so a phone set up with the copy's own secret isn't shown: Phone and watch says the
+receiver got an upload this app can't see. With `--records`, put your `sources.json` (and `corrections.json` / `settings.json` if you use them) in the
 test copy's `config/` folder. `--down` stops it, `--logs` follows its logs, `--reset` starts it over; `--help`
 lists everything.
 
@@ -1122,6 +1132,9 @@ to start when a link in the code points outside `src/` (Docker follows links whe
 
 On TrueNAS the script works without sudo: when Docker isn't reachable it deploys the test copy as a custom app
 (it appears on the Apps page and starts with the server), and the setup code is in its `data/setup-code.txt`.
+Each run writes the app's definition again, from `--compose`'s file (or the branch's `compose.yaml`) and the
+script's options, so a change made in the TrueNAS app editor (such as a different watch folder for one service) is
+replaced at the next run: make it in that file instead.
 Keep `--dir` private (for example mode 750) when it holds a copy of your records.
 
 ## Development

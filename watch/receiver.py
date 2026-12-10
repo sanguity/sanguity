@@ -42,7 +42,9 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
 - A workout's heart rate (#197, server/hrzones.py): Health Auto Export's readings during it (or only its average and
   maximum), Health Connect's heart rate samples in the session's time; kept as seconds at each bpm, so the app works
   out the zones for whatever maximum heart rate applies.
-- Writes per-day summaries for Sanguity: $DATA/public/daily.json, or public/profiles/<slot>/daily.json.
+- Writes per-day summaries for Sanguity: $DATA/public/daily.json, or public/profiles/<slot>/daily.json; and, beside
+  $KEYS_FILE (the one folder the app necessarily shares), when it last wrote each slot's (receiver-status.json, #1619:
+  slots and times only), so the app can say when it reads another watch folder than this one.
 - Menstrual cycle records (#183, server/cycle.py) only for a profile whose owner turned cycle tracking on ("cycle" in
   $KEYS_FILE): for any other they are taken out of the upload before it is archived, so they are never kept at all.
   Sexual activity is taken out of every upload. A profile's cycle records are in public/.../cycle.json, never in
@@ -1349,6 +1351,9 @@ def _delete_slot(stores, slot):
     paths = [p for p in slot_paths(slot) if os.path.lexists(p)]
     for p in paths:
         _remove(p)
+    said = _json(status_file()).get("slots")
+    if isinstance(said, dict) and slot in said:   # (#1619) when its summary was written goes with it
+        said_written((), drop=(slot,))
     return bool(paths)
 
 
@@ -1633,11 +1638,58 @@ def settle(stores, dirty):
         cycle_sweep(stores)
     except Exception as e:
         log("FAILED the cycle records' sweep", quiet(e))
+    written = []
     for slot in sorted(dirty):
         try:
             stores[slot].save(); stores[slot].write_summary(); log("summary written:", slot or "first profile")
+            written.append(slot)
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
+    if written:
+        said_written(written)
+
+
+STATUS_NAME = "receiver-status.json"   # beside $KEYS_FILE: {"version": 1, "slots": {slot: when its summary was last written}}
+
+
+def status_file():
+    return os.path.join(os.path.dirname(KEYS_FILE), STATUS_NAME)
+
+
+def said_written(slots, now=None, drop=()):
+    """(#1619) When each slot's summary was last written, in the keys folder, the one the app and the receiver
+    necessarily share (the app writes the secrets there): written well after the summary the app sees, or with none
+    there, the app reads another watch folder than this one, and Phone and watch says so (server/watch_keys.py).
+    Merged with what's there, written whole (a temporary file renamed into place), once a settle. Only slots and times.
+    Failing to write it is logged, and never fails the upload: it's only for telling."""
+    path = status_file()
+    now = int(time.time() if now is None else now)
+    old = _json(path).get("slots")
+    kept = {s: t for s, t in old.items() if isinstance(s, str) and isinstance(t, int) and not isinstance(t, bool)} \
+        if isinstance(old, dict) else {}
+    kept.update({s: now for s in slots})
+    for s in drop:
+        kept.pop(s, None)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"version": 1, "slots": kept}, f, separators=(",", ":"))
+        os.replace(tmp, path)
+    except OSError as e:
+        log("couldn't say when it wrote the summaries, in", path, type(e).__name__)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def said_prune():
+    """As it starts: a slot whose summary isn't here (a restore without its data, #227) leaves the status file, so the
+    app doesn't take it for one written where it can't see. Written only when something goes."""
+    said = _json(status_file()).get("slots")
+    gone = [s for s in said if not os.path.isfile(summary_file(str(s)))] if isinstance(said, dict) else []
+    if gone:
+        said_written((), drop=gone)
 
 
 class Server(ThreadingHTTPServer):
@@ -1869,6 +1921,7 @@ if __name__ == "__main__":
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
     cycle_sweep(stores)   # cycle records of profiles that haven't turned tracking on: none kept, not even archived (#183)
+    said_prune()   # (#1619) only slots with a summary here
     log(f"taking uploads signed with {len(keys())} secret(s)")
     threading.Thread(target=worker, args=(stores,), daemon=True).start()
     log(f"listening on :{PORT}")

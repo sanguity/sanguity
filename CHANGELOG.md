@@ -21,6 +21,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   Life Dashboard's own scanner reads for both.
 - Sources → Phone and watch: the live check for an upload now runs every 5 seconds whenever the setup steps are open,
   even for a secret that has already sent something, and every 30 seconds with them closed (#1620).
+- Sources → Phone and watch: when the app's watch folder isn't the one the receiver writes to, so uploads were taken
+  but the card stayed on "Waiting for the first upload" or an old time, it now says the receiver got an upload the
+  app can't see, when, and to check that the app and the receiver use the same `WATCH_DIR` (#1619).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).

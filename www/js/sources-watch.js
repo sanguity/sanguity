@@ -73,6 +73,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   /* the group's state, under its title (sidebar.js o.found): only what the receiver and the summary said; null till then */
   window.watchFound = () => {
     if (!ST) return null;
+    if (lost()) return [`The receiver got an upload ${ago(ST.receiver_wrote)}, but this app can't see it: check the watch folders.`];
     if (!(ST.has_secret || ST.legacy)) return ["The phone isn't set up yet: make a secret, then set up the phone app with it."];
     if (waiting()) return [ST.last ? "Waiting for the phone's first upload with the new secret." : "Set up: waiting for the phone's first upload."];
     return [`The phone sent readings ${ago(ST.last)}` + (DAYS ? `; ${nDays(DAYS.size)} with data in the last ${SPAN}.` : ".")];
@@ -84,15 +85,29 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
       : d < 7 * 86400 ? `${Math.floor(d / 86400)} day${d < 2 * 86400 ? "" : "s"} ago` : "on " + fmtD(s * 1000); };
   // waiting: a secret and nothing received with it yet (the receiver takes nothing signed with an old one)
   const waiting = () => (ST.has_secret || ST.legacy) && (!ST.last || (ST.created && ST.last < ST.created));
+  /* (#1619) the receiver wrote an upload (receiver_wrote, by its own word, beside the secrets) that the summary this
+     app reads doesn't have, or there's none: the two read and write different watch folders */
+  const lost = () => !!(ST.mismatch && ST.receiver_wrote);
   function liveLine() {
     const line = $("#watchLive");
     if (!line) return;
-    const wait = waiting(), got = !wait && ST.last;
-    line.className = "w-live" + (wait ? " wait" : got ? " got" : "");
-    line.replaceChildren(...present(got ? icon("check") : null, el("span", {id: "watchLast", title: got ? fmtWhen(ST.last) : null,
-      text: wait ? (ST.last ? "Waiting for the first upload with the new secret…" : "Waiting for the first upload…")
-        : got ? `Received ${ago(ST.last)}` : "Nothing received yet: make a secret below, then set up the phone app."})));
+    const bad = lost(), wait = !bad && waiting(), got = !bad && !wait && ST.last;
+    line.className = "w-live" + (bad ? " bad" : wait ? " wait" : got ? " got" : "");
+    line.replaceChildren(...present(bad ? icon("triangle-alert", {label: "Warning:"}) : got ? icon("check") : null,
+      el("span", {id: "watchLast", title: bad ? fmtWhen(ST.receiver_wrote) : got ? fmtWhen(ST.last) : null,
+        text: bad ? `The receiver got an upload ${ago(ST.receiver_wrote)}, but this app can't see it.`
+          : wait ? (ST.last ? "Waiting for the first upload with the new secret…" : "Waiting for the first upload…")
+          : got ? `Received ${ago(ST.last)}` : "Nothing received yet: make a secret below, then set up the phone app."})));
+    const was = $("#watchMismatch"), now = bad ? mismatch() : null;
+    if (was && now) was.replaceWith(now); else if (was) was.remove(); else if (now) line.after(now);
   }
+  /* what's likely wrong and what to check: the app's watch folder (compose: WATCH_DIR/public, read-only) and the
+     receiver's (WATCH_DIR) come from different folders on the server */
+  const mismatch = () => el("p", {class: "msg bad", id: "watchMismatch"},
+    "The app reads uploads from its watch folder and the receiver writes them to its own; here they aren't the same folder, so what the phone sends doesn't show. ",
+    ...(ME.user.is_admin ? ["Check that the app and the receiver are given the same watch folder (", el("code", {text: "WATCH_DIR"}),
+      " in compose's .env, or the same Watch Data storage in the TrueNAS, Unraid or CasaOS app), then restart them; ", ...guide(".")]
+      : ["Ask your admin to check that the app and the receiver use the same watch folder (", el("code", {text: "WATCH_DIR"}), ")."]));
   const inSight = () => document.visibilityState === "visible" && ($("#watch").checkVisibility?.() ?? !!$("#watch").offsetParent);
   function poll(now = false) {
     clearTimeout(timer);
@@ -105,7 +120,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
           const st = await call(`profiles/${PID}/watch/receiver`, "GET", undefined, background());   // (#1063: not use)
           if (mine !== gen) return;
           const before = ST.last;
-          ST = {...ST, last: st.last, ready: st.ready};
+          ST = {...ST, last: st.last, ready: st.ready, receiver_wrote: st.receiver_wrote, mismatch: st.mismatch};
           if (st.last && st.last !== before) {
             announce("The phone's upload arrived: received just now.");
             const d = await days(background());   // its days again, and the picture with them (#1309)
