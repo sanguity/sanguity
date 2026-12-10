@@ -434,6 +434,9 @@ document.addEventListener("submit", ev => {
    only the date together, never "03 since 2026". A comma right after a date stays with it (#515: Chrome broke the
    line before it, ", 8:37 AM", where a date and its time are one). A time keeps its AM or PM as dates.js writes it
    (#517: a no-break space, on every page, keepDates or not) */
+/* a number as the pages write one: whole from 100, one place from 10, else two, trailing zeros dropped ("13.1", "0.04");
+   in core.js before #1540, here so units.js has it on every page that loads it (Settings, Sharing, a share link's) */
+const fmtNum = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? (+v.toFixed(1)).toString() : (+v.toFixed(2)).toString();
 const keepDates = s => String(s).split(/((?<!\p{L})as of(?!\p{L})|(?:(?<![\d.])\d{4}-\d{2}-\d{2}(?![-\d])|(?<![\d.])\d{1,2}\.? \p{L}{2,}\.? \d{4}(?![-\d])|(?<!\p{L})\p{L}{2,}\.? \d{1,2}, \d{4}(?![-\d])),?)/u)
   .map((t, i) => i % 2 ? el("span", {class: "nw", text: t}) : t).filter(t => t !== "");
 /* a tile's change in words (#298, #623): "↑ 5.3 lb", "↓ 0.2", or "no change" where its size is written as nothing (m,

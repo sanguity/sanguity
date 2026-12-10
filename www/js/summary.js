@@ -109,7 +109,7 @@ async function summaryLoad() {
 }
 
 /* ---------------------------------------------------------------- preview */
-const cell = (text, cls) => el("td", {class: cls}, ...keepDates(text ?? ""));   // each date kept whole as the cells wrap in the pane (#288)
+const cell = (text, cls, ...more) => el("td", {class: cls}, ...keepDates(text ?? ""), ...more);   // each date kept whole as the cells wrap in the pane (#288); more: after it
 /* a trend's value and its day, "14.3 · Aug 18, 2026"; in the narrow pane the day goes under the value, without the dot
    (#492: "14.3 ·" was left over its date) */
 const atCell = (value, day, cls) => el("td", {class: cls}, value,
@@ -216,7 +216,7 @@ function renderPreview(s) {
     if (id === "out_of_range") {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(s.out_of_range.map(r => r.flag), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
-        cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), el("td", {}, `${r.value} ${r.unit}`.trim(), sumReported(r)), cell(r.flag, "flag"),
+        cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
         rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none("No results since then are outside the reference range on their own report."), said("out_of_range"));
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));

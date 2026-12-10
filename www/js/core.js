@@ -27,7 +27,7 @@ const srcName = tag => CFG.sources[tag] || tag;
 const DAY = 864e5;
 
 // fmtD, fmtDT, fmtMonth, isoDay, dayTs, zParse, zdate: dates.js, in this person's own time zone and date format (#42)
-const fmtNum = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? (+v.toFixed(1)).toString() : (+v.toFixed(2)).toString();
+// fmtNum: util.js (#1540: units.js uses it on Settings and Sharing too, which don't load this file)
 
 /* ---------------------------------------------------------------- the account and profile being viewed (api() is in util.js) */
 let ME = null, PROFILE = null;   // the signed-in account and the profile being viewed

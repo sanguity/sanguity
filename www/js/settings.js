@@ -390,7 +390,7 @@ function tilesEditor(value, changed, ro, setting) {
       return el("div", {class: "tile", "data-lab": n},
         el("span", {class: "lbl"}, el("span", {text: nick(n), "data-tip": labRenamed(n, NICK, LAB_SHOWN) ? n : null}), labRenamed(n, NICK, LAB_SHOWN) ? el("span", {class: "vh", text: ` (${n})`}) : null,   // #358 (a rename's alone, #1335)
           ...(st && st.cls !== "ok" ? [el("span", {class: "st " + st.cls, "data-tip": st.title}, st.text), st.title ? el("span", {class: "vh", text: `, ${st.title.toLowerCase()}`}) : null] : [])),
-        el("span", {class: "val"}, last[5] || String(last[1]), el("small", {text: unitSaid(s.unit) || ""})));
+        el("span", {class: "val"}, last[5] || fmtNum(last[1]), el("small", {text: unitSaid(s.unit) || ""})));
     })]).filter(Boolean));
     if (!names.length) preview.append(el("p", {class: "hint", text: LABS.length ? "None of these labs has results in this profile yet." : "This profile has no lab results yet."}));
     else if (isDefault(ol.get()) && names.some(n => !ol.get().includes(n)))
