@@ -39,23 +39,42 @@ function medReminds(m) {
 /* the drug's pharmacy claims, on Costs (#55): its claims listed there, in a period that has them. Its link's address is
    Costs' claims alone, never the drug (#1524: an address stays in the browser's history and suggestions after Log
    out). One opened in a new window or tab (Ctrl, ⌘, Shift or the middle button) is the browser's (#452), the drug
-   handed to it in this browser's storage (MED_CLAIMS), read once as the page opens (medCostsArrive) and gone at
+   handed to it in this browser's storage (medHandOver), read once as the page opens (medCostsArrive) and gone at
    sign-out too (pwa.js forgetWaiting) */
 const medClaims = m => (DATA.costs || []).filter(c => c.kind === "pharmacy" && c.d && medKeyOf(c.title) === m.key);
-const MED_CLAIMS = "sg-med-claims";
+const MED_CLAIMS = "sg-med-claims:";   // + the hand-over's own name
 function medCostsSet(m) {
   const ds = medClaims(m).map(c => dayTs(c.d));
   if (state.preset !== "all" && !ds.some(t => t >= state.from && t <= state.to)) periodVisit("all");   // for this visit: theirs stays saved (#475)
   // on Claims, whichever view Costs was left on (What you paid has no search), with only the filters that find the drug's
   if (typeof costState === "object") Object.assign(costState, {view: "claims", q: m.key, cat: "Pharmacy", deniedOnly: false});
 }
-/* as the page opens (app.js): the drug a link opened in a new tab was for, handed over by this profile's page within
-   the last minute, taken from the storage whether or not it's used. onCosts: the page opens on Costs, which is then set
-   to show its claims; -> whether it was, so that once Costs is drawn they're shown as a click shows them (medCostsShow,
-   #456) */
+/* a hand-over for the new tab this click opens: a random name, in the link's address for this click alone (put back
+   after it) and the drug stored under it, so each tab takes only its own: two opened before either loads get theirs */
+function medHandOver(m, a) {
+  const h = [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(16).padStart(2, "0")).join("");
+  try { localStorage.setItem(MED_CLAIMS + h, JSON.stringify({key: m.key, pid: PROFILE.id, at: Date.now()})); } catch (e) { return; }
+  a.setAttribute("href", "#costs-claims?h=" + h);
+  setTimeout(() => a.setAttribute("href", "#costs-claims"));
+}
+/* as the page opens (app.js): the drug its address's hand-over (?h=) was for, handed over by this profile's page within
+   the last minute, taken from the storage whether or not it's used; any other past its minute (a tab that never opened)
+   goes too. onCosts: the page opens on Costs, which is then set to show its claims; -> whether it was, so that once
+   Costs is drawn they're shown as a click shows them (medCostsShow, #456) */
 function medCostsArrive(onCosts) {
+  const h = new URLSearchParams(location.hash.split("?")[1] || "").get("h");
   let w = null;
-  try { w = JSON.parse(localStorage.getItem(MED_CLAIMS) || "null"); localStorage.removeItem(MED_CLAIMS); } catch (e) {}
+  try {
+    if (h && /^[0-9a-f]{18}$/.test(h)) { w = JSON.parse(localStorage.getItem(MED_CLAIMS + h) || "null"); localStorage.removeItem(MED_CLAIMS + h); }
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(MED_CLAIMS)) continue;
+      let at = 0; try { at = JSON.parse(localStorage.getItem(k)).at; } catch (e) {}
+      if (!(Date.now() - at < 60000)) old.push(k);
+    }
+    old.forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
   const m = onCosts && w && PROFILE && w.pid === PROFILE.id && Date.now() - w.at < 60000 && MEDS.find(x => x.key === w.key);
   if (!m) return false;
   if (state.preset !== "custom") setPeriod(state.preset);   // (its dates, before they're looked at)
@@ -70,7 +89,7 @@ function medCostsShow() {
 function medOnCosts(m, ev) {
   ev.stopPropagation();   // not the row's drawer
   if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) {   // another window's or tab's: the browser's (#452)
-    if (!ev.altKey) try { localStorage.setItem(MED_CLAIMS, JSON.stringify({key: m.key, pid: PROFILE.id, at: Date.now()})); } catch (e) {}   // (Alt: a download)
+    if (!ev.altKey) medHandOver(m, ev.currentTarget);   // (Alt: a download)
     return;
   }
   ev.preventDefault();
