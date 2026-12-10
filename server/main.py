@@ -1033,6 +1033,8 @@ def logout(request: Request, response: Response, db=Depends(get_db)):
     if _secure(request):
         name, path = config.session_cookie(True)
         response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=True)
+    from . import routes_oidc   # (#1526) the sign-in provider asks who it is next time
+    routes_oidc.signed_out(request, response, db)
     return {"ok": True}
 
 

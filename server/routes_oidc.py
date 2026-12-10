@@ -47,20 +47,32 @@ def _page_origin(request):
     return f"{request.url.scheme}://{_request_host(request)}" + config.url_base()
 
 
-def _cookie(request):
+def _cookie(request, base=oidc.BROWSER_COOKIE):
     """(name, path) of the browser cookie: over HTTPS __Host-sanguity_oidc at /, which no other name or plain-HTTP
     page can set (#1109's review: one planted for /api/login/oidc would bind a sign-in to someone else's), as the
-    session cookie's (config.session_cookie); over plain HTTP, sanguity_oidc for /api/login/oidc only."""
+    session cookie's (config.session_cookie); over plain HTTP, sanguity_oidc for /api/login/oidc only. base
+    oidc.SIGNED_OUT_COOKIE: Log out's mark (#1526), named and placed the same way."""
     s = config.cookie_suffix()   # (#1159's re-review) named for the URL base, as the session's
     if _secure(request):   # (#1159's review) __Host- at /, under a URL base too, as the session's
-        return "__Host-" + oidc.BROWSER_COOKIE + s, "/"
-    return oidc.BROWSER_COOKIE + s, config.url_base() + oidc.COOKIE_PATH
+        return "__Host-" + base + s, "/"
+    return base + s, config.url_base() + oidc.COOKIE_PATH
+
+
+def signed_out(request, response, db):
+    """(#1526) Log out: where a provider is set up, mark this browser so its next sign-ins there send prompt=login
+    until one comes back signed in. Logging out here doesn't log out at the provider, which on a shared browser would
+    otherwise send the next person straight back as the last one. Only the browser holds the mark."""
+    if oidc.configured(oidc.load(db)):
+        name, path = _cookie(request, oidc.SIGNED_OUT_COOKIE)
+        response.set_cookie(name, "1", max_age=oidc.SIGNED_OUT_DAYS * 86400, path=path, httponly=True, samesite="strict",
+                            secure=_secure(request))
 
 
 def _begin(db, request, response, purpose, s=None):
+    out = purpose == "login" and bool(request.cookies.get(_cookie(request, oidc.SIGNED_OUT_COOKIE)[0]))
     try:
         url, browser = oidc.start(db, purpose, _page_origin(request), uid=s and s["id"], sid=s and s["sid"],
-                                  who=s, ip=_client_ip(request))
+                                  who=s, ip=_client_ip(request), signed_out=out)
     except oidc.OidcError as e:
         raise _refused(e) from None
     name, path = _cookie(request)
@@ -106,6 +118,8 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
         _audit("login.fail", request, step="oidc", reason=str(e)[:200])
         raise _refused(e) from None
     issuer, sub, label = entry["issuer"], claims["sub"], oidc.load(db)["label"]
+    name, path = _cookie(request, oidc.SIGNED_OUT_COOKIE)   # (#1526) signed in at the provider since Log out: not asked again
+    response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=_secure(request))
     if entry["purpose"] == "link":
         return _linked(db, request, entry, issuer, sub, claims)
     if entry["purpose"] == "reauth":
