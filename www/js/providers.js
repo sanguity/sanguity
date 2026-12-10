@@ -111,6 +111,17 @@
   const setUp = e => (window.SgConnect ? SgConnect.sources : []).filter(s => base(s.issuer) === base(e.fhir_base));
   /* Settings → Connected sources' (Set up a source) vendor for a directory vendor, to open its setup with this entry filled in */
   const ADMIN_VENDOR = {epic: "epic", oracle: "oracle", "cms-bluebutton": "insurer"};
+  /* (#1644) the entry Set up opens Settings with, handed over in this browser's storage under a random name, never in
+     the address, which the browser keeps after Log out (its history, its suggestions): the provider's name, and its
+     FHIR base, which names the provider too. The name is in the link's address for this click alone (put back after
+     it), so a tab opened with it takes its own; Settings (admin-sources.js prefill) reads it once and removes it, and
+     sign-out removes any left (pwa.js forgetWaiting) */
+  function setupHandOver(set, a) {
+    const h = [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("sg-setup-source:" + h, JSON.stringify({...set, at: Date.now()})); } catch (e) { return; }
+    a.setAttribute("href", `settings.html?h=${h}#admin`);
+    setTimeout(() => a.setAttribute("href", "settings.html#admin"));
+  }
   function connecting(e, v) {
     const all = setUp(e), here = all.filter(s => !s.waiting);
     if (all.length && !here.length) return [   // waiting for the vendor's review (#165): upload the portal's export meanwhile
@@ -122,9 +133,11 @@
         onclick: () => SgConnect.connect(s.id)})))];
     if (here.length) return [el("p", {}, el("b", {text: "Set up on this server. "}), "This profile's owners and editors can connect it.")];
     if (ADMIN) {
-      const q = new URLSearchParams({vendor: ADMIN_VENDOR[e.vendor] || "other", issuer: e.fhir_base, name: e.name});
+      const set = {vendor: ADMIN_VENDOR[e.vendor] || "other", issuer: e.fhir_base, name: e.name};
       return [el("p", {}, el("b", {text: "Not set up on this server yet. "}), "As an admin, you set it up under ",
-        el("a", {href: `settings.html?${q}#admin`, text: "Settings → Connected sources"}),
+        el("a", {href: "settings.html#admin", text: "Settings → Connected sources",
+          onclick: ev => { if (!ev.altKey) setupHandOver(set, ev.currentTarget); },   // (Alt: a download)
+          onauxclick: ev => { if (ev.button === 1) setupHandOver(set, ev.currentTarget); }}),
         `, which has ${v.name}'s steps, with this FHIR base filled in. Then each profile connects it by signing in.`),
         copyBox(e.fhir_base, "FHIR base URL")];
     }

@@ -112,8 +112,9 @@ function forgetProfiles(gone) {
 /* (#429) what the sign-in left waiting on the device, for the account or for the next page, goes too, so the next
    person to sign in here doesn't get it: a theme picked offline, to be saved for the account once online (nav.js,
    sg-theme-later), with this browser's stand-in for it meanwhile (ht-theme, while it's the same), and what the
-   command palette left the records page to do (palette.js, sg-palette in this tab), and the drug whose claims a new tab
-   was to open (medications.js, sg-med-claims:<its name>, #1524); and the account's theme as this
+   command palette left the records page to do (palette.js, sg-palette in this tab), the drug whose claims a new tab
+   was to open (medications.js, sg-med-claims:<its name>, #1524) and the provider Settings was to open set up
+   (providers.js, sg-setup-source:<its name>, #1644); and the account's theme as this
    browser keeps it for the first frame (ht-theme-default, util.js applyTheme), as the next account's isn't it (#433),
    with the account's In-range results (ht-inrange, #1108) and tone (ht-tone, #1316) */
 function forgetWaiting() {
@@ -121,7 +122,7 @@ function forgetWaiting() {
     const t = localStorage.getItem("sg-theme-later");
     if (t) { localStorage.removeItem("sg-theme-later"); if (localStorage.getItem("ht-theme") === t) localStorage.removeItem("ht-theme"); }
     localStorage.removeItem("ht-theme-default"); localStorage.removeItem("ht-inrange"); localStorage.removeItem("ht-tone");
-    for (const k of Object.keys(localStorage)) if (k.startsWith("sg-med-claims")) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith("sg-med-claims") || k.startsWith("sg-setup-source")) localStorage.removeItem(k);
   } catch (e) {}
   try { sessionStorage.removeItem("sg-palette"); } catch (e) {}
 }

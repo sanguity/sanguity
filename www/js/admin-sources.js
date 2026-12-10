@@ -212,16 +212,37 @@ async function loadSetup({walk = true} = {}) {
   }
   prefill();
 }
-/* Sources' Find your provider (#166) sends an admin here to set a provider up: settings.html?vendor=…&issuer=…&name=…#admin (#apps before #1153)
-   fills the form in with it, once */
+/* Sources' Find your provider (#166) sends an admin here to set a provider up, settings.html?h=…#admin (#apps before
+   #1153): its vendor, FHIR base and name handed over in this browser's storage under the name h (providers.js
+   setupHandOver, #1644: never in the address, which the browser keeps), filling the form in with it, once. The hand-over
+   is taken from the storage whether or not it's used, and h out of the address; any other past its minute (a tab that
+   never opened) goes too */
+const SETUP_HANDOVER = "sg-setup-source:";   // + the hand-over's own name
 let prefilled = false;
 function prefill() {
-  const p = new URLSearchParams(location.search);
-  if (prefilled || !p.get("issuer")) return;
+  if (prefilled) return;
   prefilled = true;
-  if (SETUP.guides[p.get("vendor")]) { $("#fVendor").value = p.get("vendor"); $("#fVendor").onchange(); }
-  $("#fIssuer").value = p.get("issuer");
-  $("#fName").value = p.get("name") || "";
+  const p = new URLSearchParams(location.search), h = p.get("h");
+  let w = null;
+  try {
+    if (h && /^[0-9a-f]{18}$/.test(h)) { w = JSON.parse(localStorage.getItem(SETUP_HANDOVER + h) || "null"); localStorage.removeItem(SETUP_HANDOVER + h); }
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(SETUP_HANDOVER)) continue;
+      let at = 0; try { at = JSON.parse(localStorage.getItem(k)).at; } catch (e) {}
+      if (!(Date.now() - at < 60000)) old.push(k);
+    }
+    old.forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+  if (p.has("h")) {
+    p.delete("h");
+    try { history.replaceState(history.state, "", location.pathname + (String(p) ? "?" + p : "") + location.hash); } catch (e) {}
+  }
+  if (!w || typeof w !== "object" || typeof w.issuer !== "string" || !w.issuer) return;
+  if (typeof w.vendor === "string" && Object.prototype.hasOwnProperty.call(SETUP.guides, w.vendor)) { $("#fVendor").value = w.vendor; $("#fVendor").onchange(); }
+  $("#fIssuer").value = w.issuer;
+  $("#fName").value = typeof w.name === "string" ? w.name : "";
 }
 
 {   // the return address's Copy at the top, the app's one (#495: it copied silently, and a refusal went unhandled)
