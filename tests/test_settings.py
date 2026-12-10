@@ -156,6 +156,13 @@ class Settings(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
+    def test_a_value_that_is_not_a_finite_number_is_refused_not_a_500(self):   # #1579
+        for word in ("NaN", "Infinity", "-Infinity"):
+            r = self.c["robin"].put("/api/profiles/1/settings/costs.taxStart", content=b'{"value": %s}' % word.encode(),
+                                    headers={**H, "Content-Type": "application/json"})
+            self.assertEqual(r.status_code, 400, (word, r.text))
+            self.assertEqual(r.json()["detail"], "The tax year's first month must be a whole number from 1 to 12.")
+
     def fresh_profile(self, name="Fresh (fictional)"):
         db = dbm.connect()
         pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
