@@ -247,7 +247,9 @@ class Joins(unittest.TestCase):
 
     def test_never_two_tests_with_different_codes(self):
         """A urine creatinine named "Creatinine" (LOINC 14683-7, mmol/L) beside a serum one (2160-0, µmol/L) is another
-        test: it never joins the serum chart x 1000. The same code, or one without a code, joins."""
+        test: it never joins the serum chart x 1000. Two join only where their codes are the same or neither has one, a
+        series without a code taking the one lab-aliases.json gives its name ("Creatinine" is 2160-0), so a code-less
+        first series never takes in a coded one of another test."""
         pt = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
         serum = lambda unit, **kw: {"name": "Creatinine", "unit": unit, "pts": pt, "txt": [], **kw}
         joins = lambda *labs: [s.get("join") for s in units.annotate({"labs": list(labs)})["labs"]]
@@ -255,7 +257,12 @@ class Joins(unittest.TestCase):
         self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L", key="loinc:14683-7|mmol/L")), [None, None])
         self.assertEqual(joins(serum("umol/L", key="loinc:2160-0"), serum("mmol/L", loinc="2160-0")), [None, ["umol/L", 1000.0]])
         self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L")), [None, ["umol/L", 1000.0]])
-        self.assertEqual(joins(serum("umol/L"), serum("mmol/L", loinc="14683-7")), [None, ["umol/L", 1000.0]])
+        self.assertEqual(joins(serum("umol/L"), serum("mmol/L", loinc="14683-7")), [None, None])
+        self.assertEqual(joins(serum("umol/L"), serum("mmol/L", loinc="2160-0")), [None, ["umol/L", 1000.0]])
+        self.assertEqual(joins(serum("umol/L"), serum("mmol/L")), [None, ["umol/L", 1000.0]])
+        marker = lambda unit, **kw: {"name": "Fictional Marker", "unit": unit, "pts": pt, "txt": [], **kw}   # (a name lab-aliases.json doesn't know)
+        self.assertEqual(joins(marker("mg/dL"), marker("mg/L", loinc="99999-9")), [None, None])
+        self.assertEqual(joins(marker("mg/dL"), marker("mg/L")), [None, ["mg/dL", 0.1]])
 
 
     def test_the_series_joined_is_the_first_with_results(self):
