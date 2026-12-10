@@ -1262,7 +1262,9 @@ def restore(archive):
     except OSError as e:
         raise BackupError(_unwritable(e)) from None
     live, ready = os.path.join(config.DATA_DIR, "sanguity.db"), os.path.join(aside, ".restoring.db")
-    earlier = None
+    earlier = watch = None
+    # (#1055) for the guarded step below; (#1089) set here, so nothing runs between the two guards
+    moved, step, moving = [], "moving today's data aside", None
     try:   # the backup's database, brought up to date and given today's access, before anything is replaced
         with tarfile.open(archive, "r:gz") as tar:
             _extract(tar, tar.getmember("sanguity.db"), ready)
@@ -1280,14 +1282,15 @@ def restore(archive):
         if earlier:   # (#1189) the slots an earlier restore asked the receiver to set aside, not taken yet: still asked
             others = _slot_order(set(others) | set(_earlier_aside(earlier)))
         watch, staged = _stage_watch(archive, manifest, stamp, aside=others)
+        existed = [n for n in REPLACES if os.path.lexists(os.path.join(config.DATA_DIR, n))]   # today's, as the move starts
     except BaseException:
+        if watch:   # (#1089) the receiver's data staged for this restore, as below
+            shutil.rmtree(watch, ignore_errors=True)
         shutil.rmtree(aside, ignore_errors=True)
         _put_earlier_back(earlier)
         raise
     # (#1055) today's files moved aside, the backup's extracted and its database put in place: one guarded step. On any
     # failure (the disk filling while profiles/ is extracted, say) what was extracted goes and today's files are put back
-    moved, step, moving = [], "moving today's data aside", None
-    existed = [n for n in REPLACES if os.path.lexists(os.path.join(config.DATA_DIR, n))]   # today's, as the move starts
     try:
         for n in existed:
             moving = n
