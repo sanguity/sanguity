@@ -144,12 +144,17 @@ def conversions(canon, unit, change=False):
     return out
 
 
-def _canon(s):
-    name = str(s.get("name") or "").strip()
+def _loinc(s):
+    """A series' LOINC code: its own, else its key's ("loinc:<code>|..."), else None."""
     code = str(s.get("loinc") or "").strip() or None
     if not code and isinstance(s.get("key"), str) and s["key"].startswith("loinc:"):
         code = s["key"][6:].split("|", 1)[0].strip() or None
-    return common.canonical_lab(name, code) or name
+    return code
+
+
+def _canon(s):
+    name = str(s.get("name") or "").strip()
+    return common.canonical_lab(name, _loinc(s)) or name
 
 
 def annotate(data):
@@ -159,10 +164,11 @@ def annotate(data):
     one imported first) has, where it converts to that one exactly (lab_factor), and "unitConv" for the units the page
     assumes itself (clinic weights, in lb). Returns data.
     join is [the first series' unit, a], the value in it being value x a (#1540: 131 g/L of hemoglobin typed in for a
-    profile with it in g/dL was a second Hemoglobin chart): the page shows such a series in the first's unit, so it's
+    profile with it in g/dL was a second Hemoglobin chart); never between two that carry different LOINC codes, which
+    are two tests of one name (a urine creatinine in mmol/L beside a serum one in µmol/L): the page shows such a series in the first's unit, so it's
     one chart, unless the person's own unit choice (conv) puts them in one already (www/js/units.js applyUnits). The
     values stay as reported; a unit with no exact conversion is a series of its own, as before."""
-    first = {}   # name -> its first series' unit
+    first = {}   # name -> its first series' (unit, LOINC code)
     for s in data.get("labs") or []:
         if isinstance(s, dict):
             s["uk"] = common.unit_key(s.get("unit"))
@@ -175,8 +181,10 @@ def annotate(data):
             name, unit = s.get("name"), s.get("unit")
             if s.get("watch") or not isinstance(name, str):
                 continue
-            to = first.setdefault(name, unit)
+            to, code = first.setdefault(name, (unit, _loinc(s)))
             if not isinstance(unit, str) or not isinstance(to, str) or s["uk"] == common.unit_key(to):
+                continue
+            if code and _loinc(s) and code != _loinc(s):   # another test of one name (a urine creatinine beside a serum one)
                 continue
             f = lab_factor(_canon(s), unit, to)
             if f is not None:
