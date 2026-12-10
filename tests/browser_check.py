@@ -15686,6 +15686,19 @@ def main():
                     check("…Taken on an “Any time” row: the row offers “Log another dose” alone, named for it, on the Overview too (no ⋯), focus on it, a "
                           "hidden Overview's button of the same name passed over (#455, #1547); pressed, it logs another, focus kept there",
                           [f[:6] for f in f455] == [[*again1547, True, "Any time", [again1547], [again1547]]] * 2 and [f[6] for f in f455] == [1, 2], f455)
+                    # …and with the only dose logged today Skipped, "Log a dose" alone (none taken: not "another"), focus on it
+                    js("""async ids => { for (const d of DATA.doses.filter(d => !ids.includes(d.id))) {
+                        const r = await api(`profiles/${PROFILE.id}/medications/doses/${d.id}`, {method: 'DELETE'}); storePut('doses', await r.json()); } }""", ids275)
+                    settle(300)
+                    n1547 = js("(DATA.doses || []).length")
+                    page.locator(f'#medToday .dose-today[data-dose-row="{row455}"] .dose-quick > button:text-is("Skipped")').focus()
+                    page.keyboard.press("Enter")
+                    page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=n1547, timeout=20000)
+                    settle(300)
+                    skip1547 = js(SEEN1547, row455)
+                    one1547 = ["Log a dose", f"Log a dose: {name455}"]
+                    check("…with the only dose logged today Skipped, the row offers “Log a dose” alone, on the Overview too, focus on it (#1547)",
+                          skip1547 == [*one1547, True, "Any time", [one1547], [one1547], 1], skip1547)
                 else:
                     check("…an “Any time” row on Today, to press Taken on (#455)", False, js("document.getElementById('medToday').innerText"))
                 js("""async ids => { for (const d of DATA.doses.filter(d => !ids.includes(d.id))) {
