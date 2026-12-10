@@ -324,11 +324,12 @@ async def guard(request: Request, call_next):
         resp = await once.handle(request, call_next, token)
     else:
         resp = await call_next(request)
-    if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value
+    if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value; at
+        # Trace the query's field names, escaped (#1578: a line break in one can't start a line of its own)
         route = getattr(request.scope.get("route"), "path", None) or "(no route)"
         fields = sorted(request.query_params.keys())[:20] if log.isEnabledFor(TRACE) else None
         log.debug("request %s %s %d %dms%s", request.method, route, resp.status_code, (time.monotonic() - began) * 1000,
-                  f" fields={','.join(f[:40] for f in fields)}" if fields else "")
+                  f" fields={','.join(f[:40].encode('unicode_escape').decode('ascii') for f in fields)}" if fields else "")
     if request.url.path.startswith("/api/"):
         # a calendar feed (routes_calendar.py) may be kept by the calendar app itself, never by a shared cache
         if not resp.headers.get("Cache-Control", "").startswith("private"):
