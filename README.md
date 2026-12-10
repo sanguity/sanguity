@@ -197,7 +197,7 @@ it brings them in (an upload, or typed in) and, if you like, connects a phone; e
 one can be skipped, and the guide stays in your menu. To look around first, tick **Also add a demo profile** as you
 create the account (or, any time, **Settings → Install → General → Demo profile**): a separate profile, **Demo
 (fictional)**, with two years of made-up records, beside yours and never in it, named so in the profile menu and
-under its records; **Remove demo** there deletes it and everything in it, and no other profile. Add accounts for
+under its records; **Remove demo** there (for its owner) deletes it and everything in it, and no other profile. Add accounts for
 other people under **Settings → Install → Accounts and sign-in** (for admins), then share profiles with them under **Profile → Sharing → People**.
 
 **Your records:** put each export in its own folder under `RECORDS_DIR` (default `./records`), copy

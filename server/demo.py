@@ -117,13 +117,15 @@ def add(db, owner_id):
         return pid
 
 
-def remove(db):
+def remove(db, expected=None):
     """Remove the demo profile whole (profiles.delete_profile), never any other. Returns what delete_profile
-    returns, or None when there's no demo profile."""
+    returns, or None when there's no demo profile (or, given expected, the one its caller checked isn't it any more)."""
     with _lock:
         pid = profile_id(db)
         if pid is None:
             dbm.meta_set(db, META, None)
+            return None
+        if expected is not None and pid != expected:
             return None
         gone = prof.delete_profile(db, pid)
         dbm.meta_set(db, META, None)
