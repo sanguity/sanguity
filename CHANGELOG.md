@@ -168,6 +168,17 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Visit summary: with no lab results since the chosen day, the preview and the PDF now say "No results since <date>."
   (or "No results in the records yet.") first and leave out the empty out-of-range and trends sections, instead of
   saying nothing is outside its reference range, which read like a clean result (#1567).
+- Medications: **Put back as listed** on a medication of the records that was stopped, started again and stopped again
+  now also takes away the times it was started again, so it is current as the records list it, on the Medications tab
+  and the visit summary, and its Undo brings both back; a stop changed to a day after the medication was first started
+  again, or to none, is refused with the day to give instead, as are times started again sent back by an Undo that
+  begin before the stop or on a medication not stopped (#1531).
+- Medications → Today and the Overview: once a dose is logged on an "Any time" row (a medication with no schedule), the
+  row offers **Log another dose** alone (**Log a dose** when the only one logged was Skipped), with focus on it, instead
+  of Taken, Taken late and Skipped again, which read as if the tap hadn't registered, so a second tap logged a second
+  dose (#1547).
+- A follow-up or medication saved on a profile whose records weren't shown yet now keeps its form busy until they are
+  drawn, so a second press of Save while they were no longer saves it twice (#1584).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
