@@ -256,7 +256,7 @@ def imported(db, pid):
     return out
 
 
-def strip_uploads(db, pid, upload_id=None, on=False, upto=None):
+def strip_uploads(db, pid, upload_id=None, on=False, upto=None, skip=()):
     """Write a profile's uploaded Apple Health exports again without what isn't kept (#555): sexual activity always,
     and while tracking is off (on False) every cycle record, basal body temperature and the other reproductive
     records (#1239.5), as the receiver leaves them out of a phone's upload (cycle.strip): each Apple Health export
@@ -270,16 +270,17 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None):
     head is written again (an upload of thousands of a portal's .xml files isn't read through rewrite each, #1205).
     The rewrite runs in a child process (_stripped, #1186), within its memory and time limit: one refused there (past
     its limit, or its child killed by the system under memory pressure) is a failure too, named in NotRewritten
-    (#1545: it was passed over as one that can't be read, keeping its records unsaid)."""
+    (#1545: it was passed over as one that can't be read, keeping its records unsaid); NotRewritten.refused names
+    those uploads. skip: upload ids passed over (given up at start, drop_imported)."""
     from . import sandbox
     types = _left_out(on)
-    failed = []
+    failed, refused = [], []
     q = "SELECT id FROM uploads WHERE profile_id=? AND state='ready'" + (" AND id=?" if upload_id is not None else "") + \
         (" AND id<=?" if upto is not None else "") + " ORDER BY id"
     n = 0
     args = (pid,) + ((upload_id,) if upload_id is not None else ()) + ((upto,) if upto is not None else ())
     for (uid,) in db.execute(q, args).fetchall():
-        for e in uploads.ready_entries(db, pid, uid):
+        for e in uploads.ready_entries(db, pid, uid) if uid not in skip else ():
             rel = e["p"]
             if not rel.lower().endswith(".xml"):   # any name (#1205: an iPhone in another language names it so, as
                 continue   # "eksport.xml"; or "export (1).xml"), as the importer reads it: <HealthData in its head
@@ -289,12 +290,13 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None):
                 n += uploads.rewrite(db, pid, uid, rel, "server.cycle_tracking:_stripped", sorted(types))
             except sandbox.Refused:   # (#1545) past the child's limit, or killed: not passed over (a ValueError too)
                 failed.append(REFUSED)
+                refused.append(uid)
             except ValueError:   # not Apple Health's or not readable: its import refuses it (#547)
                 continue
             except (uploads.UploadError, crypto.KeyError_, OSError) as e:
                 failed.append(getattr(e, "child_type", None) or type(e).__name__)
     if failed:
-        raise NotRewritten(failed)
+        raise NotRewritten(failed, refused)
     return n
 
 
@@ -304,14 +306,66 @@ REFUSED = "Refused"   # (#1545) NotRewritten's name for a rewrite the child was 
 class NotRewritten(uploads.UploadError):
     """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept: most often no
     room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
-    def __init__(self, failed):
+    def __init__(self, failed, refused=()):
         why = (["most often there isn't room on the server's disk for the copy"] if set(failed) - {REFUSED} else []) + \
             (["the file needed more time or memory than this server allows"] if REFUSED in failed else [])
         self.said = (f"{len(failed)} uploaded Apple Health export(s) couldn't be written again without the records "
                      f"they mustn't keep ({', '.join(sorted(set(failed)))}): "
                      f"{', or '.join(why)}.")   # (its words are the app's own: only the failures' types)
         super().__init__(self.said, 507 if set(failed) - {REFUSED} else 422)
-        self.failed = failed
+        self.failed, self.refused = failed, list(refused)
+
+
+REFUSALS = "cycle_refused"   # meta, sealed (#1545): {what was refused at start: how many starts refused it}
+TRIES = 3   # ... and how many starts try it before it's given up at start
+
+
+def _refusals(db):
+    """(#1545) What a start's rewrite was refused, by key ("s<upload id>": strip_old's; "d<upload id>": a deletion's;
+    "a<path in DATA_DIR>": a file a restore set aside, _drop_aside's), and how many starts refused it. Sealed, as _owed
+    is: a deletion's says which profile tracked its cycle (#935)."""
+    v = dbm.meta_get(db, REFUSALS)
+    try:
+        got = json.loads(crypto.dec(v)) if v else {}
+        return {str(k): int(n) for k, n in got.items()} if isinstance(got, dict) else {}
+    except (ValueError, TypeError, AttributeError, crypto.KeyError_):
+        return {}
+
+
+def _set_refusals(db, v):
+    dbm.meta_set(db, REFUSALS, crypto.enc(json.dumps(v, sort_keys=True)) if v else None)
+
+
+def _given_up(db, kind):
+    """(#1545) The keys of one kind ("s", "d", "a") refused at TRIES starts: not tried at start again."""
+    return {k[1:] for k, n in _refusals(db).items() if k[0] == kind and n >= TRIES}
+
+
+def _refused_again(db, keys):
+    """(#1545) One more start refused each key: said once for those given up now (no profile, upload or path named:
+    #935). Returns how many were."""
+    v = _refusals(db)
+    for k in keys:
+        v[k] = v.get(k, 0) + 1
+    _set_refusals(db, v)
+    now = sum(1 for k in set(keys) if v[k] == TRIES)
+    if now:
+        print(f"{now} uploaded Apple Health export(s) couldn't be written again without the records they mustn't keep: "
+              f"the file needed more time or memory than this server allows, at {TRIES} starts. It isn't tried again at "
+              "start; removing the upload, or deleting the cycle data again, tries it once more.", flush=True)
+    return now
+
+
+def _tidy_refusals(db, drop=()):
+    """(#1545) The refusals noted, less those keys (drop: done since) and those of an upload or a file that's gone."""
+    v = _refusals(db)
+    ids = [int(k[1:]) for k in v if k[0] in "sd" and k[1:].isdigit()]
+    ready = {str(r[0]) for r in db.execute("SELECT id FROM uploads WHERE state='ready' AND id IN (SELECT value FROM json_each(?))",
+                                           (json.dumps(ids),))}
+    keep = {k: n for k, n in v.items() if k not in drop and
+            (k[1:] in ready if k[0] in "sd" else os.path.isfile(os.path.join(config.DATA_DIR, k[1:])))}
+    if keep != v:
+        _set_refusals(db, keep)
 
 
 STRIPPED = "uploads_health_stripped_3"   # meta: how far strip_old has got, "<the highest upload id then>:<done to>"
@@ -341,14 +395,25 @@ def strip_old(db):
         upto, done = db.execute("SELECT COALESCE(MAX(id), 0) FROM uploads").fetchone()[0], 0
         dbm.meta_set(db, STRIPPED, f"{upto}:0")
     n = 0
-    for r in db.execute("SELECT id, profile_id, created FROM uploads WHERE state='ready' AND id>? AND id<=? ORDER BY id",
-                        (done, upto)).fetchall():
+    _tidy_refusals(db)
+    given_up = {int(x) for x in _given_up(db, "s")}
+    again = [int(k[1:]) for k in _refusals(db) if k[0] == "s" and int(k[1:]) not in given_up]   # (#1545) refused before
+    for r in db.execute("SELECT id, profile_id, created FROM uploads WHERE state='ready' AND (id>? AND id<=? OR id IN "
+                        "(SELECT value FROM json_each(?))) ORDER BY id", (done, upto, json.dumps(again))).fetchall():
         try:
-            n += strip_uploads(db, r["profile_id"], r["id"], on=_kept_on(db, r["profile_id"], r["created"]))
-        except NotRewritten as e:   # (#1205) not passed over: said, and the next start goes on from this one
-            print(f"{e.said} It's tried again at the next start.", flush=True)
-            return n
-        dbm.meta_set(db, STRIPPED, f"{upto}:{r['id']}")
+            if r["id"] not in given_up:
+                n += strip_uploads(db, r["profile_id"], r["id"], on=_kept_on(db, r["profile_id"], r["created"]))
+                if r["id"] in again:   # (written at last)
+                    _tidy_refusals(db, {f"s{r['id']}"})
+        except NotRewritten as e:
+            if set(e.failed) != {REFUSED}:   # (#1205) not passed over: said, and the next start goes on from this one
+                print(f"{e.said} It's tried again at the next start.", flush=True)
+                return n
+            # (#1545) refused alone: noted, and the next upload goes on; tried again at the next start, TRIES in all
+            if not _refused_again(db, [f"s{r['id']}"]):
+                print(f"{e.said} It's tried again at the next start.", flush=True)
+        if done < r["id"] <= upto:
+            dbm.meta_set(db, STRIPPED, f"{upto}:{r['id']}")
     if done < upto:
         dbm.meta_set(db, STRIPPED, f"{upto}:{upto}")
     return n
@@ -434,7 +499,7 @@ def _cut(pieces):
         return
 
 
-def drop_imported(db, pid, who=None, ip=None):
+def drop_imported(db, pid, who=None, ip=None, start=False):
     """Delete every cycle record uploaded exports brought this profile: the imports' own, and those in an import's
     preview still waiting to be confirmed (its sealed file is written again without them; one that held nothing else
     is cancelled, its upload removed, as who would with Cancel, #539). Called once the change has committed
@@ -446,7 +511,10 @@ def drop_imported(db, pid, who=None, ip=None):
     the profile's part owed taken off (_owe, #1205): returns whether it was, False when a rewrite failed (kept owed, so
     the page says so and each start tries again). Owed, it does only what there was when the deletion was asked (the
     ids _owe noted): a start's retry leaves alone what was uploaded, imported or read for review since. (#1591) Its
-    job rows count them no more (_uncount), and the profile's data a restore set aside is done as well (_drop_aside)."""
+    job rows count them no more (_uncount), and the profile's data a restore set aside is done as well (_drop_aside).
+    start (restored: at start, or a restore): a file the child was refused is noted, and one refused at TRIES starts
+    isn't tried at start again (#1545: each could take the child's whole time while start-up holds the app's lock);
+    the deletion stays owed (not done, on the page) until it's written, by a deletion asked again, or gone."""
     from . import export, jobs
     lim = _owed(db).get(int(pid))
     up_to, imp_to, job_to = lim or (None, None, None)
@@ -473,19 +541,36 @@ def drop_imported(db, pid, who=None, ip=None):
                     db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (crypto.enc(json.dumps({**report, "stamp": None})), jid))
                     jobs.freshen_held(db, pid, jid)
     _uncount(db, pid, job_to)
-    said = []
-    for strip in (lambda: strip_uploads(db, pid, upto=up_to), lambda: _drop_aside(db, pid, lim)):   # and the exports
-        try:   # uploaded, written again without them (#555); and what a restore set aside (#1591)
-            strip()
-        except NotRewritten as e:
-            said.append(e.said)
-    if said:
-        print(f"Deleting cycle records: {' '.join(said)} It's tried again at the next start.", flush=True)   # (no profile named, #935)
+    if start:
+        _tidy_refusals(db)
+    skip = {int(x) for x in _given_up(db, "d")} if start else set()
+    skip_aside = _given_up(db, "a") if start else set()
+    errs, keys, passed = [], [], 0
+    try:   # the exports uploaded, written again without them (#555)
+        strip_uploads(db, pid, upto=up_to, skip=skip)
+    except NotRewritten as e:
+        errs.append(e)
+        keys += [f"d{u}" for u in e.refused]
+    try:   # and what a restore set aside (#1591)
+        passed = _drop_aside(db, pid, lim, skip_aside)
+    except NotRewritten as e:
+        errs.append(e)
+        keys += e.refused
+    gave = _refused_again(db, keys) if start and keys else 0   # (#1545)
+    if sum(len(e.failed) for e in errs) > gave:
+        print(f"Deleting cycle records: {' '.join(e.said for e in errs)} It's tried again at the next start.", flush=True)   # (no profile named, #935)
+    held = passed or skip and db.execute(   # (#1545) given up at start: not done yet
+        "SELECT 1 FROM uploads WHERE profile_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))"
+        + ("" if up_to is None else " AND id<=?"), (pid, json.dumps(sorted(skip))) + (() if up_to is None else (up_to,))).fetchone()
+    if errs or held:
         with dbm.transaction(db):   # owed still, whatever another deletion's run did meanwhile
             owed = _owed(db)
             if int(pid) not in owed:
                 _set_owed(db, {**owed, int(pid): lim or _limits(db, pid)})
         return False
+    mine = {str(r[0]) for r in db.execute("SELECT id FROM uploads WHERE profile_id=?", (pid,))}
+    _tidy_refusals(db, {k for k in _refusals(db) if k[0] == "d" and k[1:] in mine or
+                        k[0] == "a" and k[1:].split(os.sep)[1:3] == ["profiles", str(int(pid))]})   # (#1545) done
     _paid(db, pid, lim)
     return True
 
@@ -524,19 +609,21 @@ def _uncount(db, pid, job_to):
 EXPORTED = b'"note": "Menstrual cycle records'   # (_drop_aside) the head of an export's cycle/cycle.json (for_export's)
 
 
-def _drop_aside(db, pid, lim):
+def _drop_aside(db, pid, lim, skip=()):
     """(#1591) The profile's data a restore set aside in the data folder (before-restore-<time>/profiles/<id>/,
     backup.replaced(), kept RESTORE_KEEP_DAYS), where it's this profile's (_same_profile: a backup from another copy
     of the install can give its number to another person, #1189), done as drop_imported does the live data, up to
     the ids the deletion covers (lim, _owe's; None: all): the imports' own cycle files deleted, each Apple Health
     export among its uploads written again without them, and sexual activity (as strip_uploads, in a child), an
     uploaded Sanguity export's cycle/cycle.json deleted (no row says which file it is there: found by its head), and
-    a waiting preview's taken out. NotRewritten when one couldn't be, as strip_uploads. The phone and watch data a
+    a waiting preview's taken out. NotRewritten when one couldn't be, as strip_uploads (refused: the keys,
+    "a<path in DATA_DIR>", _refusals'); skip: those keys passed over (given up at start, #1545). Returns how many
+    were passed over. The phone and watch data a
     restore left (watch-restored-<time>/, the receiver's own before-restore-<time>/) isn't reached: the receiver
     deletes it as it takes it in, or it goes with its folder."""
     from . import backup, sandbox
     up_to, imp_to, job_to = lim or (None, None, None)
-    types, failed = sorted(_left_out(False)), []
+    types, failed, refused, passed = sorted(_left_out(False)), [], [], 0
     for r in backup.replaced():
         aside = os.path.join(config.DATA_DIR, r["name"])
         base = os.path.join(aside, "profiles", str(int(pid)))
@@ -556,7 +643,11 @@ def _drop_aside(db, pid, lim):
         for folder in _numbered(os.path.join(base, "uploads"), up_to):
             for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
                 path = os.path.join(folder, n)
+                key = "a" + os.path.relpath(path, config.DATA_DIR)
                 if n.endswith(".tmp") or not os.path.isfile(path):
+                    continue
+                if key[1:] in skip:
+                    passed += 1
                     continue
                 try:
                     kind = _head_kind(path)
@@ -567,12 +658,14 @@ def _drop_aside(db, pid, lim):
                         os.remove(path)
                 except sandbox.Refused:
                     failed.append(REFUSED)
+                    refused.append(key)
                 except ValueError:   # (not readable: as strip_uploads leaves one)
                     continue
                 except (crypto.KeyError_, OSError) as e:
                     failed.append(getattr(e, "child_type", None) or type(e).__name__)
     if failed:
-        raise NotRewritten(failed)
+        raise NotRewritten(failed, refused)
+    return passed
 
 
 def _same_profile(db, pid, aside):
@@ -611,14 +704,14 @@ def _head_kind(path):
 RESTORED = "cycle_restored"   # meta, sealed: the profiles a restore brought back cycle records of that it doesn't keep (#964)
 
 
-def restored(db):
+def restored(db, start=True):
     """(#964) A restore keeps each profile's tracking as it is today (backup._keep_access), and notes, sealed (nothing
     plain may say which profiles track their cycle, #935), the profiles whose cycle records the backup holds that
     today's tracking doesn't keep: off now, or a deletion asked for since. Those records go here as turning tracking
     off deletes them (drop_imported: an uploaded export's, every upload's, a review's): the note becomes the app's part
     owed (_owe, #1205), as turning it off notes it, and every profile owed is done, those a stop cut short or whose
-    rewrite failed too. Run by the restore once its files are back, and at each start. Returns how many profiles
-    are done."""
+    rewrite failed too. Run by the restore once its files are back, and at each start (start: drop_imported's, #1545).
+    Returns how many profiles are done."""
     v = dbm.meta_get(db, RESTORED)
     if v:
         try:
@@ -634,7 +727,7 @@ def restored(db):
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():   # deleted since: nothing of it left
             with dbm.transaction(db):
                 _set_owed(db, {p: lim for p, lim in _owed(db).items() if p != pid})
-        elif drop_imported(db, pid):
+        elif drop_imported(db, pid, start=start):
             done += 1
     return done
 
