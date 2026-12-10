@@ -39,6 +39,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Settings → Install → Accounts and sign-in: the "Confirm it's you" fresh check now names the pending action (such as
   resetting an account's password) across Settings, and starting another action or switching Settings groups cancels
   and closes any pending check so confirming later can never carry out an earlier action (#1583).
+- CI: every action in the workflows is now pinned by its full commit SHA with the version in a comment, as the release
+  workflow already was, so a moved tag cannot change what CI runs (#1589).
 
 ## [0.3.0] - 2026-12-07
 
