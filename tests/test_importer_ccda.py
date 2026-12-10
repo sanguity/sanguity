@@ -313,6 +313,31 @@ class Keys(unittest.TestCase):
             got.append([wbc[4], row[4]])
         self.assertEqual(got, [["A", "A"], ["A", "A"], ["H", "H"], ["L", "L"], ["", ""]])
 
+    def test_positive_and_detected_are_a_text_results_text(self):
+        """#842: HL7's interpretation codes POS (positive) and DET (detected) on a result with no value of its own were
+        dropped (report_flag doesn't read them), so the result had no text at all. They're kept as its text, "Positive"
+        or "Detected", in the row and the series' text results, and set no flag (a positive pregnancy test isn't
+        abnormal): only the report's own H, L or A flag does. A result's own text is kept as it is."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        old = '<value xsi:type="PQ" value="7.1" unit="10*3/uL"/>\n                  <interpretationCode code="N" codeSystem="2.16.840.1.113883.5.83"/>'
+        self.assertIn(old, s)
+        code = lambda c: f'<interpretationCode code="{c}" codeSystem="2.16.840.1.113883.5.83"/>'
+        got = []
+        for new in (code("POS"), code("DET"), code("POS") + code("A"), '<value xsi:type="ST">Reactive</value>' + code("POS"),
+                    '<value xsi:type="PQ" value="7.1" unit="10*3/uL"/>' + code("POS"), code("N"), code("pos")):
+            p = os.path.join(tmp, "x.xml")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(s.replace(old, new))
+            d = ccda.parse({"x.xml": p})["data"]
+            wbc = next((x for x in d["labs"] if x["name"] == "WBC"), {"pts": [], "txt": []})
+            row = next(r for e in d["details"].values() if isinstance(e, dict) for r in e.get("rows") or [] if r[0] == "WBC")
+            got.append([row[1], row[4], [t for _, t in wbc["txt"]], [p[4] for p in wbc["pts"]]])
+        self.assertEqual(got, [["Positive", "", ["Positive"], []], ["Detected", "", ["Detected"], []], ["Positive", "A", ["Positive"], []],
+                               ["Reactive", "", ["Reactive"], []], ["7.1", "", [], [""]], ["", "", [], []], ["Positive", "", ["Positive"], []]])
+
     def test_a_range_given_as_text_alone(self):
         """#827: a referenceRange with no IVL, its text alone, is read through the one range parser (common.range_text),
         its edge kept: only "a - b" was read, so "<11.0" was dropped (no range and no flag on Labs, while the drawer
