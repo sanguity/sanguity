@@ -3204,6 +3204,11 @@ class Api(unittest.TestCase):
             before, version = state(), prof.build_version()
             self.assertEqual((before["import"], before["name"], before["request"]), (iid, "Clinic exports", iid))
             self.assertTrue(before["ids"])
+            # a profile's own file, unlike the build's, gets a new time when it's re-encrypted: a mirror that skips
+            # files by size and time (rsync's default) would otherwise keep its copy on the old key
+            mine = os.path.join(prof.profile_dir(1), "rotation-check.bin")
+            crypto.write_file(mine, b"profile file")
+            os.utime(mine, ns=(10**18, 10**18))
             crypto.add_key(config.KEY_FILE)   # setup new-key, then the app's next start
             crypto.keyring.reset()
             self.assertGreater(atrest.seal_everything(db)["files"], 0)
@@ -3211,6 +3216,10 @@ class Api(unittest.TestCase):
             with open(path, "rb") as f:
                 self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id())
             self.assertEqual(prof.build_version(), version)
+            self.assertNotEqual(os.stat(mine).st_mtime_ns, 10**18)
+            with open(mine, "rb") as f:
+                self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id())
+            os.remove(mine)
             prof.sync_build(db)
             self.assertEqual(state(), before)
             # a rebuild with changed records: a new import, with the old one's name and the request's link

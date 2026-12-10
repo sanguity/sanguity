@@ -297,6 +297,14 @@ class FirstRun(unittest.TestCase):
         setup_py(env)
         self.assertNotEqual(times()["data.json"], first["data.json"])
         self.assertIn("Another Health System", crypto.read_file(os.path.join(build, "data.json")).decode())
+        # a value whose JSON type differs (1 and 1.0, or 1 and true, are equal in Python) is a change too
+        kept = json.loads(crypto.read_file(os.path.join(build, "data.json")))
+        kept["events"][0]["id"] = float(kept["events"][0]["id"])
+        crypto.write_file(os.path.join(build, "data.json"), json.dumps(kept).encode())
+        os.utime(os.path.join(build, "data.json"), ns=(10**18, 10**18))
+        setup_py(env)
+        self.assertNotEqual(times()["data.json"], 10**18)
+        self.assertIsInstance(json.loads(crypto.read_file(os.path.join(build, "data.json")))["events"][0]["id"], int)
         self.assertEqual([n for n in os.listdir(build) if n.endswith(".tmp")], [])
 
     def test_5_setup_refuses_root_for_puid_but_allows_group_0(self):
