@@ -1712,6 +1712,8 @@ class Anonymiser:
                 continue   # the content changed
             elif k == "size":
                 out[k] = v   # set below when the data changed
+            elif k in ("title", "data", "url") and not isinstance(v, str):
+                continue   # (#1530) not text: dropped, not written as it was
             elif k == "title":
                 out[k] = self.text(v, flag=False)
             elif k == "creation":
@@ -2211,6 +2213,7 @@ class XmlFile:
             heads = table.setdefault("heads", {})
             heads[cell["col"]] = heads.get(cell["col"], "") + " " + core
         head = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None and cell["l"] == "td" else None
+        head_all = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None else None
         if l in ("given", "family", "prefix", "suffix") and self._parent(1) == "name":
             new = core if l in ("prefix", "suffix") else an.person(core, role=l)
         elif l == "name":
@@ -2220,11 +2223,12 @@ class XmlFile:
             new = {"streetAddressLine": an.street, "city": an.city, "county": an.city, "postalCode": an.postal,
                    "state": lambda s: s, "country": lambda s: s, "addr": an.address_text,
                    "houseNumber": an.ident}.get(l, an.street)(core)
-        elif self.an.jitter and cell is not None and cell["l"] == "td" and not NOT_VALUE_CTX.search(
-                (head or "") + " " + str(cell["a"].get("ID", "")).replace("rng", "range")) and (nv := self._cell_value(core)) is not None:
-            new = nv   # (#1594) a narrative table's measurement moves as the entry's coded value does
         elif head and CSV_ID.search(head) and not re.search(r"(?i)code|phone|type|status", head) and re.search(r"\d", core):
             new = an.ident(core)   # (#1240.2) a cell under "Member ID", "Policy number": an identifier, however short
+        elif self.an.jitter and cell is not None and not NOT_VALUE_CTX.search(
+                (head_all or "") + " " + str(cell["a"].get("ID", "")).replace("rng", "range")) \
+                and (nv := self._cell_values(core)) is not None:
+            new = nv   # (#1594) a narrative table's measurements move as the entries' coded values do
         elif l == "text" and e["a"].get("representation") == "B64":
             new = an._data(core, media_kind(e["a"].get("mediaType")), (self.where(),))
         elif self._has("text") and self._has("section", "nonXMLBody", "act", "observation", "substanceAdministration",
@@ -2242,17 +2246,16 @@ class XmlFile:
             new = an.date_value(core) or an.text(core, self.where())
         return lead + new + trail
 
-    NARRATIVE_VALUE = re.compile(r"^((?:[<>]=?\s*)?\d{1,6}(?:[.,]\d{1,4})?)(?:/(\d{1,3}(?:[.,]\d{1,4})?))?(\s+[^\d\s].*)?$", re.S)
+    NARRATIVE_NUMBER = re.compile(r"(?<![\w.,-])[<>]?=?\d+(?:[.,]\d+)?(?![\w-]|[.,]\d)")
+    NARRATIVE_DATE = re.compile(r"(?i)\d{1,4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,4}|\b(?:jan|feb|mar|apr|may|jun|jul|aug|"
+                                r"sep|oct|nov|dec)[a-z]*\b")
 
-    def _cell_value(self, core):
-        """A narrative cell that is one measurement ("11.2 g/dL", "148/92 mmHg") with each number jittered, else None.
-        A range ("13.5 - 17.5") and a date are not one. Its unit text is cleaned like any other text."""
-        m = self.NARRATIVE_VALUE.match(core)
-        if not m or self.an.date_value(core) is not None:
+    def _cell_values(self, core):
+        """A narrative cell's text with every number jittered (and the rest cleaned as text), or None when it has no
+        number or holds a date, which is moved as one. (#1594)"""
+        if not re.search(r"\d", core) or self.an.date_value(core) is not None or self.NARRATIVE_DATE.search(core):
             return None
-        first, second, unit = m.groups()
-        out = self.an.jitter_value(first) + ("/" + self.an.jitter_value(second) if second else "")
-        return out + (self.an.text(unit, flag=False) if unit else "")
+        return self.NARRATIVE_NUMBER.sub(lambda m: self.an.jitter_value(m.group()), self.an.text(core, flag=False))
 
     def where(self):
         return "/".join(e["l"] for e in self.stack[-4:])
@@ -2312,17 +2315,21 @@ def sniff_delimiter(text):
 
 
 def text_is_table(text, delim):
-    """Whether a .txt that sniff_delimiter read as a table is one: a tab, semicolon or pipe separates it, or (a comma
-    does) its first line looks like a header of three or more short columns. A letter whose lines each hold a comma
-    is not a table (#1528)."""
-    if delim in ("\t", ";", "|"):
-        return True
-    if delim != ",":
+    """Whether a .txt that sniff_delimiter read as a table is one (#1528): its lines have a consistent column count
+    (most within one of the first line's) and short cells (none over six words or ending in a full stop), and, with
+    a comma, its first line is a header of three or more columns. Anything else, a letter, is removed."""
+    if not delim:
         return False
-    first = next((ln for ln in text.splitlines() if ln.strip()), "")
-    cells = [c.strip().strip('"') for c in first.split(",")]
-    return len(cells) >= 3 and all(c and len(c) <= 40 and len(c.split()) <= 4 and not re.search(r"[.!?:]$", c)
-                                   for c in cells)
+    lines = [ln for ln in text.splitlines()[:40] if ln.strip()]
+    rows = [[c.strip().strip('"') for c in ln.split(delim)] for ln in lines]
+    if not rows or any(len(c.split()) > 6 or c.endswith(".") for r in rows for c in r):
+        return False
+    if sum(abs(len(r) - len(rows[0])) <= 1 for r in rows) * 2 <= len(rows):
+        return False
+    if delim == ",":
+        return len(rows[0]) >= 3 and all(c and len(c) <= 40 and len(c.split()) <= 4 and not re.search(r"[!?:]$", c)
+                                         for c in rows[0])
+    return True
 
 
 def csv_columns(header):
