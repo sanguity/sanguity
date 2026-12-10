@@ -16,6 +16,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   page says **Updated to** the new version once, with a link to its notes (#1597).
 
 ### Fixed
+- Setup no longer refuses PGID 0 with a non-root PUID, which stopped installs whose records are readable only through
+  group root from starting; only PUID 0 is refused (#1548).
 - Sources → Phone and watch: the QR codes of the upload address and the secret, which Life Dashboard's scanner didn't
   take and a phone's camera opened in the browser, are replaced by one pairing code, shown with a new secret, that
   Life Dashboard's own scanner reads for both.
@@ -161,8 +163,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   its data mount from `- ${DATA_DIR:-./data}:/data:ro` to `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add
   `cap_drop: [ALL]` and `security_opt: ["no-new-privileges:true"]` to each service, with
   `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
-- **PUID or PGID set to 0 (root)** is now refused by setup, which says so in its log: set both to a user and group
-  other than root (#1548).
+- **PUID 0 (root)** is refused by setup, which says so in its log; PGID 0 still works (#1548).
 
 ## [0.3.0] - 2026-12-07
 

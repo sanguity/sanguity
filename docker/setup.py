@@ -156,8 +156,8 @@ def build_data():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "start"
-    if UID == 0 or GID == 0:   # (#1548) the services run without capabilities: as root they couldn't hand work on (nginx)
-        sys.exit("Set PUID and PGID to a user and group other than root (in .env, for example 1000 and 1000).")
+    if UID == 0:   # (#1548) the services run without capabilities: as root they couldn't hand work on (nginx)
+        sys.exit("Set PUID to a user other than root (in .env, for example 1000).")
     if cmd == "password":
         sys.exit("Logins are accounts in the app now. To reset one:\n"
                  "  docker compose exec app python -m server.manage reset-password USERNAME")
