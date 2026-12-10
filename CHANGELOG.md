@@ -36,9 +36,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
-- Turning on two-factor sign-in, or adding your first passkey when the authenticator app is off, now signs out your
-  other devices, forgets their known browsers and cancels in-flight sign-in tickets (keeping calendar feeds and the
-  notification topic), so a session someone opened with your password alone doesn't outlast the second factor; the
+- Turning on your first second factor (the authenticator app with no passkey, or a first passkey with the app off) now
+  signs out your other devices, forgets their known browsers and cancels in-flight sign-in tickets (keeping calendar
+  feeds and the notification topic), so a session someone opened with your password alone doesn't outlast it; the
   page says how many devices were signed out (#1568).
 - Settings → Install → Accounts and sign-in: the "Confirm it's you" fresh check now names the pending action (such as
   resetting an account's password) across Settings, and starting another action or switching Settings groups cancels
