@@ -52,8 +52,8 @@ AUTH_TIME_META = "oidc.auth_time"   # (#1187's review) the provider as set up wh
 SECRET_ENV = "OIDC_CLIENT_SECRET"
 PURPOSE = "Sign-in provider"
 BROWSER_COOKIE = "sanguity_oidc"
-SIGNED_OUT_COOKIE = "sanguity_oidc_out"   # (#1526) set by Log out: this browser's next sign-ins here send prompt=login
-SIGNED_OUT_DAYS = 30                       # until one comes back signed in, or this long
+SIGNED_OUT_COOKIE = "sanguity_oidc_out"   # (#1526, #1641) set by Log out and at a session's start: this browser's
+SIGNED_OUT_DAYS = 30                       # sign-ins here send prompt=login, this long after (the session's end)
 COOKIE_PATH = "/api/login/oidc"
 RETURN_PATH = "/login.html"
 SCOPES = "openid email profile"
@@ -642,8 +642,8 @@ pending = _Pending()
 
 def start(db, purpose, page_origin, uid=None, sid=None, who=None, ip=None, signed_out=False):
     """(the provider's authorization address, the browser token to set as BROWSER_COOKIE). signed_out: this browser
-    logged out here since its last sign-in at the provider (SIGNED_OUT_COOKIE), so the provider is asked to sign its
-    person in rather than send back whoever it remembers (#1526: logging out here doesn't log out there)."""
+    had a session here or logged out here (SIGNED_OUT_COOKIE, #1641), so the provider is asked to sign its person in
+    rather than send back whoever it remembers (#1526: logging out here doesn't log out there)."""
     cfg = load(db)
     if not configured(cfg):
         raise OidcError("No sign-in provider is set up on this server.", 404)
