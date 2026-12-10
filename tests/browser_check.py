@@ -6461,9 +6461,15 @@ def main():
             def me1597(route):
                 got = route.fetch()
                 route.fulfill(response=got, json={**got.json(), "updated": {"version": "9.9.0", "url": tag1597}})
-            def bk1597r(route):   # (the first Back up now taken, the next refused: no backup runs)
+            def bk1597r(route):   # (the first Back up now taken and done at once, the next refused: no backup runs)
                 if route.request.method != "POST":
-                    return route.fallback()
+                    if not bk1597:
+                        return route.fallback()
+                    got = route.fetch()
+                    j = got.json()
+                    j.update(running=None, runs=[{"id": 987654, "kind": "backup", "state": "done", "file": "sanguity-backup-1597.tar",
+                                                  "size": 2048, "result": {}}] + j.get("runs", []))
+                    return route.fulfill(response=got, json=j)
                 bk1597.append(route.request.method)
                 if len(bk1597) == 1:
                     return route.fulfill(status=202, json={"id": 987654})
@@ -6504,11 +6510,7 @@ def main():
                 p1597.set_viewport_size({"width": 1400, "height": 900})
                 p1597.evaluate("() => { BK = null; }")   # (pressed before Backups' state is in)
                 p1597.click("#giUpdBk")
-                p1597.locator("#giUpdBkMsg", has_text="Backing up").wait_for(timeout=10000)
-                for _ in range(50):   # (the poll's GET has drawn Backups again)
-                    if p1597.evaluate("() => BK !== null"):
-                        break
-                    p1597.wait_for_timeout(200)
+                p1597.locator("#giUpdBkMsg", has_text="Backed up: sanguity-backup-1597.tar").wait_for(timeout=10000)   # (done before the first poll)
                 p1597.click("#giUpdBk")
                 p1597.locator("#giUpdBkMsg", has_text="Another backup or check is running").wait_for(timeout=10000)
                 p1597.click("#updatedNotice button")
