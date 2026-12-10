@@ -1017,6 +1017,54 @@ class Api(unittest.TestCase):
         # (a range from Settings stays out of the export, as out of a share link)
         self.assertEqual(flags.get("Calcium"), [f for f, *_ in M.share_judged("Calcium")], "the FHIR export's Calcium, read back")
 
+    def test_2_one_sided_ranges_imported_before_780(self):   # #812
+        """A result imported before #780 keeps its one-sided range's edge once upgraded: its point carries no edge (an
+        importer since keeps it, pts[7]), so 5 against "<5" read in range. Start-up, once, gives each such point the edge
+        its lab event's row printed (common.range_edge, as the importers read it now), so 5 is High, and 60 against
+        ">60" Low; "<=5" keeps its edge, and a point with an edge already, or whose row prints no range, is left as it
+        is. It says how many in one line."""
+        from contextlib import redirect_stdout
+        t, db = day(-3), dbm.connect()
+        rows = [["Serum Amyloid A", "5", "mg/L", "<5", ""], ["C-Reactive Protein", "5", "mg/L", "<=5", ""],
+                ["Ferritin", "4", "ng/mL", "", ""], ["Lipase", "60", "U/L", ">60", ""], ["Amylase", "110", "U/L", "<=110", ""],
+                ["Platelet Count", "1250", "10*3/uL", "<1,250", ""], ["Glucose", "1,5", "mmol/L", ">1,5", ""]]
+        data = {"events": [{"id": 1, "t": t, "k": "lab", "title": "7 lab results", "key": "x:labday:812"},
+                           {"id": 2, "t": t, "k": "labitem", "title": "Lab results", "hidden": True, "key": "x:report:812"}],
+                "details": {"1": {"type": "labday", "ids": [2]}, "2": {"type": "result", "order": "Lab results", "rows": rows}},
+                "labs": [{"name": "Serum Amyloid A", "unit": "mg/L", "pts": [[t, 5, None, 5, "", "5"]]},
+                         {"name": "C-Reactive Protein", "unit": "mg/L", "pts": [[t, 5, None, 5, "", "5"]]},
+                         {"name": "Ferritin", "unit": "ng/mL", "pts": [[t, 4, None, 5, "", "4"]]},
+                         {"name": "Lipase", "unit": "U/L", "pts": [[t, 60, 60, None, "", "60", None, ""]]},
+                         {"name": "Amylase", "unit": "U/L", "pts": [[t, 110, None, 110, "", "110", None, "<"]]},
+                         # read by its file's decimal commas, not kept (a comma-delimited spreadsheet's "1,250" is 1250, a
+                         # semicolon-delimited one's "1,5" 1.5): as the point's own limit says it
+                         {"name": "Platelet Count", "unit": "10*3/uL", "pts": [[t, 1250, None, 1250, "", "1250"]]},
+                         {"name": "Glucose", "unit": "mmol/L", "pts": [[t, 1.5, 1.5, None, "", "1,5"]]}], "costs": []}
+        try:
+            pid = prof.create_profile(db, "Imported before 780 (fictional)")
+            dbm.meta_set(db, records.EDGES, None)
+            with redirect_stdout(io.StringIO()):
+                records.backfill_edges(db)   # (every other profile's here first: this one's counted alone below)
+            with dbm.transaction(db):
+                records.store(db, pid, data, "upload", fmt="csv")
+            said = lambda: {n: [summary.out_of_range(p) for p in s["pts"]] for n, s in summary._series(records.assemble(db, pid)).items()}   # noqa: E731
+            edges = lambda: {s["name"]: [p[7] if len(p) > 7 else None for p in s["pts"]] for s in records.assemble(db, pid)["labs"]}   # noqa: E731
+            self.assertEqual(said()["Serum Amyloid A"], [None], "as it read before")
+            dbm.meta_set(db, records.EDGES, None)   # (an install upgraded to this version: not run yet)
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(records.backfill_edges(db), 4)
+            self.assertEqual(edges(), {"Serum Amyloid A": ["<"], "C-Reactive Protein": [None], "Ferritin": [None], "Lipase": [">"], "Amylase": ["<"],
+                                       "Platelet Count": ["<"], "Glucose": [">"]})
+            self.assertEqual(said(), {"Serum Amyloid A": ["High"], "C-Reactive Protein": [None], "Ferritin": [None], "Lipase": ["Low"], "Amylase": ["High"],
+                                      "Platelet Count": ["High"], "Glucose": ["Low"]})
+            self.assertRegex(out.getvalue(), r"^Kept the edge of 4 lab result\(s\)")
+            self.assertEqual(len(out.getvalue().splitlines()), 1, "one line")
+            self.assertIsNone(records.backfill_edges(db), "once")
+        finally:
+            db.close()
+        with open(main.__file__, encoding="utf-8") as f:
+            self.assertIn("records.backfill_edges(db)", f.read(), "at start-up")
+
     def test_2_text_ranges(self):
         """#827, #836: a range given as text alone, no low and high of a source's own (ranges_matrix RANGE_TEXT: AST's
         "10 - 40", "<40", "<=40", "≤ 40", "<40 U/L", "less than 40"), through each importer that reads one: a C-CDA
