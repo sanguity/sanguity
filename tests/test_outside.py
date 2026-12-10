@@ -85,6 +85,17 @@ class Static(unittest.TestCase):
                         found.append(f"{rel} imports {m.group(1)} by name")
         self.assertEqual(found, [], "Outbound requests go through server/net.py only")
 
+    def test_the_proxys_help_and_the_readme_say_a_health_links_host_is_looked_up_here(self):   # #1552
+        """With a proxy, a Health Link's host is still looked up by the server (shl._addresses), so a private or local
+        address is refused before anything is fetched: the proxy's help and the README say so."""
+        from server import server_settings
+        said = ("Health Links are the exception: the server looks up a link's host itself, to check it's a public "
+                "address, then connects to that address through the proxy")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        for where, text in (("OUTBOUND_PROXY's help", server_settings.DEFS["OUTBOUND_PROXY"].help), ("README.md", readme)):
+            self.assertIn(said, " ".join(text.split()), where)
+
     def test_the_gateway_is_where_the_network_is(self):
         with open(os.path.join(ROOT, GATEWAY), encoding="utf-8") as fh:
             src = fh.read()
