@@ -763,6 +763,81 @@ class InTheRecords(unittest.TestCase):
         finally:
             db.close()
 
+    def test_put_back_as_listed_after_started_again(self):   # #1531
+        """Stopped taking, Started again and stopped again on a medication of the records, then Put back as listed: the
+        times it was started again go with the change, so it's current as the records list it (Current, the visit
+        summary), the reply's "was" keeping them; Undo (the fields as they were, and those times) brings both back. A
+        stop changed to a day after it was first started again, or to none, is refused in a sentence, on one of the
+        records and on one of your own; a day on or before it is kept."""
+        from server import profiles, summary
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Put back as listed (fictional)", owner_id=uid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("a", "2026-03-01T08:00:00", "Fictorin 5 mg tablet", instructions="Once daily", status="Active",
+                                                  src="Fictional clinic")), "connection:9", fmt="fhir")
+        db.close()
+        p = f"/api/profiles/{pid}"
+
+        def meds():
+            return {m["name"]: m for m in self.c.get(p + "/data").json()["medications"]}
+
+        def spans(name):
+            return [(s["from"], s["to"]) for s in meds()[name]["spans"]]
+
+        def current():
+            return [x["name"] for x in summary._medications(self.c.get(p + "/data").json(), "2026-11-29")]
+
+        def edit(m, **fields):   # what Edit shows of it, fields changed
+            shown = {k: v for k, v in m["listed"].items() if k in medications.FIELDS} if "listed" in m else {k: m["own"].get(k, "") for k in medications.FIELDS}
+            shown.update({k: m["change"][k] for k in medications.FIELDS if k in m.get("change", {})}, **fields)
+            return self.c.put(f"{p}/medications/own/{m['own']['id']}" if "own" in m else p + "/medications/listed", headers=H,
+                              json={**shown, **({} if "own" in m else {"key": m["key"]})})
+
+        key = meds()["Fictorin 5 mg tablet"]["key"]
+        for path, body in (("stopped", {"day": "2026-09-01", "reason": "rash"}), ("again", {"day": "2026-10-01"}), ("stopped", {"day": "2026-11-01"})):
+            r = self.c.post(f"{p}/medications/{path}", headers=H, json={"key": key, **body})
+            self.assertEqual(r.status_code, 200, r.text)
+        stopped = [("2026-03-01", "2026-09-01"), ("2026-10-01", "2026-11-01")]
+        self.assertEqual((spans("Fictorin 5 mg tablet"), current()), (stopped, []))
+        m = meds()["Fictorin 5 mg tablet"]
+        was = {**{k: v for k, v in m["listed"].items() if k in medications.FIELDS}, **{k: m["change"][k] for k in medications.FIELDS if k in m["change"]}}
+        r = self.c.put(p + "/medications/listed", headers=H, json={"key": key, **{k: v for k, v in m["listed"].items() if k in medications.FIELDS}})
+        self.assertEqual(r.status_code, 200, r.text)
+        again = r.json()["was"].get("again")
+        self.assertEqual(again, [{"from": "2026-10-01", "to": "2026-11-01", "reason": ""}], "kept in was, for Undo")
+        m = meds()["Fictorin 5 mg tablet"]
+        self.assertEqual(("change" in m, spans("Fictorin 5 mg tablet"), current()), (False, [("2026-03-01", None)], ["Fictorin 5 mg tablet"]),
+                         "Put back as listed: current, as the records list it, and on the visit summary")
+        r = self.c.put(p + "/medications/listed", headers=H, json={"key": key, **was, "again": again})   # Undo
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((spans("Fictorin 5 mg tablet"), current()), (stopped, []), "Undo: the stop and the time it was started again, both back")
+
+        # a stop later than the first time it was started again, or none, refused; on or before it, kept
+        r = self.c.post(p + "/medications/own", headers=H, json={"name": "Calmora", "dose": "1 tablet", "start": "2026-01-01", "status": "Active"})
+        self.assertEqual(r.status_code, 201, r.text)
+        own = r.json()["key"]
+        for path, day in (("stopped", "2026-06-01"), ("again", "2026-07-01"), ("stopped", "2026-08-01")):
+            self.assertEqual(self.c.post(f"{p}/medications/{path}", headers=H, json={"key": own, "day": day}).status_code, 200)
+        for name, first in (("Fictorin 5 mg tablet", "2026-10-01"), ("Calmora", "2026-07-01")):
+            before = spans(name)
+            for stop in ("2026-12-01", first[:8] + "02", ""):
+                r = edit(meds()[name], stop=stop)
+                self.assertEqual(r.status_code, 400, (name, stop, r.text))
+                detail = r.json()["detail"]
+                self.assertTrue(first in detail and detail.endswith(".") and detail[0].isupper(), detail)
+                self.assertEqual(spans(name), before, "nothing saved")
+            r = edit(meds()[name], stop=first)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(spans(name)[0][1], first)
+            r = edit(meds()[name], note="Only the note")
+            self.assertEqual(r.status_code, 200, "an edit that leaves the stop as it is is kept")
+        db = dbm.connect()
+        try:
+            profiles.delete_profile(db, pid)
+        finally:
+            db.close()
+
     def test_marks_kept_by_a_key_from_before_keyed_again(self):   # #1191
         """A reminder, a dose and Stopped taking saved when Vitamin B12 and B6 shared the key "vitamin b" (B6 its newest
         listing, its name), and a change kept by a name starting with a form word ("potassium chloride er 20 meq
