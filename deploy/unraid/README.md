@@ -29,6 +29,19 @@ Commands from the README run with `docker exec` as the app's user, for example
 `docker exec Sanguity python3 -I /app/docker/setup.py rebuild`. The setup code is in the container's log, and in
 `data/setup-code.txt`.
 
+A command run as root (`docker exec Sanguity python3 -m server.manage ...` without `-u`) becomes the data folder's
+owner first, and says so, so what it writes stays the app's to open (#1538). To restore a backup, stop the container,
+run the restore in one of its own with the same folders (the backup must be readable by the app's user, as its own
+backups are), and start it again:
+
+```sh
+docker stop Sanguity
+docker run --rm -it -v /mnt/user/appdata/sanguity/data:/data -v /mnt/user/appdata/sanguity-key:/run/secrets/sanguity \
+  -v /mnt/user/appdata/sanguity/backups:/backups -v /mnt/user/appdata/sanguity/watch:/watch ghcr.io/sanguity/sanguity \
+  python3 -m server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz
+docker start Sanguity
+```
+
 ## Before CA: install it from the template
 
 Copy `sanguity.xml` to `/boot/config/plugins/dockerMan/templates-user/my-Sanguity.xml` on the server. Then go to

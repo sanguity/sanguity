@@ -1066,7 +1066,20 @@ The phone and watch data goes to `WATCH_DIR/keys/restore/` (the one folder of th
 the receiver puts it back when it starts, moving what it had to `WATCH_DIR/before-restore-<time>/`, which it deletes
 30 days later (`RESTORE_KEEP_DAYS` on the receiver; it may hold a profile deleted since); if the receiver
 was left running, `docker compose restart receiver`. On the all-in-one container (Unraid), stop it, run the restore
-with the same folders, and start it again. A backup from before #227 has no phone and watch data, and the receiver's
+in a container of its own with the same folders, and start it again (Unraid's default folders here; the backup must be
+readable by the app's user, as its own backups are):
+
+```sh
+docker stop Sanguity
+docker run --rm -it -v /mnt/user/appdata/sanguity/data:/data -v /mnt/user/appdata/sanguity-key:/run/secrets/sanguity \
+  -v /mnt/user/appdata/sanguity/backups:/backups -v /mnt/user/appdata/sanguity/watch:/watch ghcr.io/sanguity/sanguity \
+  python3 -m server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz
+docker start Sanguity
+```
+
+The image starts as root; a `server.manage` command run as root becomes the data folder's owner (`PUID:PGID`) first,
+and says so, so what it writes is the app's to open (#1538).
+A backup from before #227 has no phone and watch data, and the receiver's
 is left as it is, but for a profile today's data and the backup give the same number to while they are two people: the
 receiver moves today's one's phone and watch data to `before-restore-<time>/` as it starts (a second restore before
 then still asks it to). Where the app can't write `WATCH_DIR/keys/`, the restore leaves the phone and watch data in
