@@ -768,6 +768,20 @@ class DateShift(unittest.TestCase):
         for k in ("title", "data", "url"):
             self.assertNotIn(k, att)
 
+    def test_jitter_moves_the_number_beside_a_date_in_a_narrative_cell_and_the_date_too(self):   # #1594
+        cells = ["7.7 mmol/L on 2026-09-14", "141 mmol/L, 3 Oct", "13.2 g/dL (2026-09-14)"]
+        rows = "".join(f"<tr><td>Test</td><td>{c}</td></tr>" for c in cells)
+        self.write("ccd.xml", self.CCD_TABLE.replace("</tbody>", rows + "</tbody>"))
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"), jitter=20)
+        with open(os.path.join(self.work, "out", "ccd.xml"), encoding="utf-8") as f:
+            out = f.read()
+        for real in ("7.7 mmol", "141 mmol", "13.2 g/dL", "2026-09-14", "3 Oct"):
+            self.assertNotIn(real, out)
+        self.assertRegex(out, r"<td>[\d.]+ mmol/L on \d{4}-\d\d-\d\d</td>")
+        self.assertRegex(out, r"<td>\d+ mmol/L, \d{1,2} [A-Z][a-z]{2}</td>")
+        self.assertRegex(out, r"<td>[\d.]+ g/dL \(\d{4}-\d\d-\d\d\)</td>")
+
     def test_file_names_and_times_move_with_the_records(self):
         self.write("Bank4471_Activity_20261128.CSV", "Posting Date,Description,Amount\n11/03/2026,PHARMACY,-12.50\n")
         self.write("CCD_20261128.xml", '<?xml version="1.0"?><?generator made="2026-11-28T09:30:12"?>'
