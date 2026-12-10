@@ -263,11 +263,15 @@ class Connections(unittest.TestCase):
         self.assertIsNone(db.execute("SELECT 1 FROM connect_pending WHERE profile_id=?", (self.pid,)).fetchone())
         db.close()
 
-    def test_get_start_redirects_to_the_vendor(self):
+    def test_no_get_start(self):
+        """(#1485) A sign-in starts only by the page's POST: no GET opened by a link, whose refusal sent its words back
+        to Sources as ?problem=, shown there as the app's warning."""
         sid = self.source()
         r = self.robin.get(f"/api/profiles/{self.pid}/connect/start?source={sid}", follow_redirects=False)
-        self.assertEqual(r.status_code, 303)
-        self.assertTrue(r.headers["location"].startswith(self.fake.authorize_url + "?"))
+        self.assertEqual(r.status_code, 405)
+        db = dbm.connect()
+        self.assertIsNone(db.execute("SELECT 1 FROM connect_pending WHERE profile_id=?", (self.pid,)).fetchone())
+        db.close()
 
     def test_pkce_mismatch_is_refused(self):
         sid = self.source()
@@ -359,7 +363,6 @@ class Connections(unittest.TestCase):
         cid = self.connect(sid)
         r = self.kim.post(f"/api/profiles/{self.pid}/connect/start", json={"source": sid}, headers=H)
         self.assertEqual(r.status_code, 403)
-        self.assertEqual(self.kim.get(f"/api/profiles/{self.pid}/connect/start?source={sid}", follow_redirects=False).status_code, 403)
         listed = self.kim.get(f"/api/profiles/{self.pid}/connections")
         self.assertEqual(listed.status_code, 200)
         self.assertFalse(listed.json()["can_connect"])

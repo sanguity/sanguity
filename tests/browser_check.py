@@ -7442,6 +7442,14 @@ def main():
                 group_said[path] = [strict.title(), said(strict), want]
             check("…a group picked in a sidebar becomes the title, and is said through the status line (a link says nothing of what it shows)",
                   all(t == w + " · Sanguity" and s == w for t, s, w in group_said.values()), group_said)
+            # (#1485) a link's ?problem= is no warning of the app's: Sources shows none of its words
+            strict.goto(base + "/sources.html?profile=1&problem=Your%20account%20is%20locked%2C%20call%20555-0100#portals")
+            strict.wait_for_load_state("load")
+            strict.wait_for_timeout(500)
+            warned1485 = strict.evaluate("""[document.body.innerText.includes('account is locked'),
+              [...document.querySelectorAll('[role=alert], .card.warn')].filter(e => e.checkVisibility()).map(e => e.textContent.trim()).filter(Boolean)]""")
+            check("Sources opened with ?problem=Your account is locked… shows no warning card and none of its words (#1485)",
+                  warned1485 == [False, []], warned1485)
             strict.goto(base + "/providers.html?q=medicare")   # find your provider (#93): the bundled list, searched
             strict.wait_for_selector(".dir-hit", timeout=10000)
             check("under the CSP: providers.js searches the directory", "Medicare" in strict.evaluate("document.querySelector('.dir-hit').textContent"))

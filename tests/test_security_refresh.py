@@ -189,7 +189,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/cycle"): (USER, "editor"),           # cycle tracking, opt-in (#183): not viewers
     ("POST", "/api/profiles/{pid}/watch/receiver/rotate"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/shl/inspect"): (USER, "editor"), ("POST", "/api/profiles/{pid}/shl/import"): (USER, "editor"),
-    ("GET", "/api/profiles/{pid}/connect/start"): (USER, "editor"), ("POST", "/api/profiles/{pid}/connect/start"): (USER, "editor"),
+    ("POST", "/api/profiles/{pid}/connect/start"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/connections/{cid}/sync"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/connections/{cid}/reconnect"): (USER, "editor"),
     ("PATCH", "/api/profiles/{pid}/connections/{cid}"): (USER, "editor"),
