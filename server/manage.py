@@ -1,7 +1,8 @@
 """Command-line administration, for recovery and scripting. In Docker:  docker compose exec app python -m server.manage ...
 
   list                                   accounts, profiles and who has which role
-  create-user USERNAME [--admin]         new account with a one-time password (changed at first sign-in)
+  create-user USERNAME [--admin]         new account with a one-time password (changed at first sign-in); the
+                                         install's first, with --admin, owns the profiles nobody has access to
   reset-password USERNAME [--enable]     new one-time password; signs the account out everywhere
                                          (--enable also turns a disabled account back on)
   share PROFILE_ID USERNAME ROLE         give an account owner, editor or viewer access (or change it)
@@ -458,9 +459,26 @@ def _command(db, argv):
             sys.exit(str(e))
         activity.log(db, "account.create", detail={"username": args[0].strip(), **({"admin": True} if "--admin" in args else {})},
                      actor=activity.COMMAND_LINE)
+        name, claimed = args[0].strip(), []
         if "--admin" in args:   # an admin created here also finishes first-time setup
-            accounts.claim_unowned(db, uid)
-        print(f"Created {args[0].strip()}. One-time password: {pw}  (they choose their own at first sign-in, within {config.setting('TEMP_PASSWORD_DAYS')} days)")
+            if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1:
+                # (#1575) only the install's first account takes the profiles nobody has access to (the records already
+                # here), as first-run setup's does: a later admin gets no records by being one
+                claimed = accounts.claim_unowned(db, uid)
+                for pid in claimed:
+                    activity.log(db, "share", profile_id=pid, detail={"username": name, "role": "owner", "claimed": True},
+                                 actor=activity.COMMAND_LINE)
+            else:
+                accounts.forget_setup_code(db)
+        print(f"Created {name}. One-time password: {pw}  (they choose their own at first sign-in, within {config.setting('TEMP_PASSWORD_DAYS')} days)")
+        for pid in claimed:
+            pname = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+            print(f"{name} is now owner of profile {pid} ({pname}), which nobody had access to: the install's first account takes those.")
+        if "--admin" in args and not claimed and (n := db.execute("SELECT COUNT(*) FROM profiles WHERE id NOT IN (SELECT profile_id FROM memberships)").fetchone()[0]):
+            print(f"Note: {n} profile{'s' if n != 1 else ''} nobody has access to {'stay' if n != 1 else 'stays'} that way, as an "
+                  f"admin gets no records by being one: an admin gives {'each' if n != 1 else 'it'} an owner under Settings → "
+                  "Install → Accounts and sign-in (Profiles without an owner), or with python -m server.manage share "
+                  "PROFILE_ID USERNAME owner.")
     elif cmd == "reset-password" and args:
         u, enable = _user(db, args[0]), "--enable" in args
         pw = accounts.set_temp_password(db, u["id"])

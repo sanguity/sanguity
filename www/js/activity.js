@@ -13,6 +13,7 @@ const WHAT = {
   create: () => "created the profile",
   rename: d => `renamed the profile from “${d.from}” to “${d.to}”`,
   share: d => d.repair ? `made ${d.username} an owner, as an admin (the profile had no active owner)` :
+    d.claimed ? `made ${d.username}, the install's first account, its owner (nobody had access to it)` :   // (#1575) manage create-user
     d.from ? `changed ${d.username}’s role from ${d.from} to ${d.role}` : `shared it with ${d.username} as ${d.role}`,
   unshare: (d, e) => d.username === e.actor ? "left the profile" : `removed ${d.username}’s access`,
   import: d => d.counts ? `imported an upload${d.skipped && (d.skipped.events || d.skipped.results)
