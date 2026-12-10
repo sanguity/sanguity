@@ -258,6 +258,23 @@ class Joins(unittest.TestCase):
         self.assertEqual(joins(serum("umol/L"), serum("mmol/L", loinc="14683-7")), [None, ["umol/L", 1000.0]])
 
 
+    def test_the_series_joined_is_the_first_with_results(self):
+        """The series the others join is the first of the name with results and a unit: not one of text results alone
+        (no number to chart), nor one with no unit. The page picks the same one (www/js/units.js applyUnits)."""
+        pt = lambda day, x: [[f"2026-{day}T08:10:00", x, None, None, "", str(x)]]
+        hb = lambda unit, pts, txt=(): {"name": "Hemoglobin", "unit": unit, "pts": pts, "txt": list(txt), "imp": 1}
+        labs = [hb("g/dL", [], [["2026-09-01T08:00:00", "See note"]]), hb("g/L", pt("10-02", 131.0)), hb("g/dL", pt("11-05", 14.1))]
+        self.assertEqual([s.get("join") for s in units.annotate({"labs": labs})["labs"]], [["g/L", 10.0], None, ["g/L", 10.0]])   # (its text results too)
+        nounit = [hb(None, pt("09-01", 13.0)), hb("g/dL", pt("10-02", 14.1)), hb("g/L", pt("11-05", 131.0))]
+        self.assertEqual([s.get("join") for s in units.annotate({"labs": nounit})["labs"]], [None, None, ["g/dL", 0.1]])
+        if not (__import__("shutil").which("node") or os.environ.get("CI")):
+            self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
+        show = ("(L => { for (const s of L) for (const p of s.pts) p.ts = Date.parse(p[0]); applyUnits(L);"
+                " return joinSeries(L).filter(s => s.pts.length).map(s => [s.unit, s.pts.map(p => +p[1].toFixed(9))]); })(%s)")
+        self.assertEqual(page_js(show % json.dumps(labs), also=("same.js",)), [["g/L", [131.0, 141.0]]])
+        self.assertEqual(page_js(show % json.dumps(nounit), also=("same.js",)), [[None, [13.0]], ["g/dL", [14.1, 13.1]]])
+
+
 class Served(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
