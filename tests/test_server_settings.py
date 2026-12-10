@@ -813,6 +813,43 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         TestClient(https_guard.https_app(probe), base_url="https://health.example.test").get("/api/x", headers=evil)
         self.assertFalse(seen[0] & {b"x-forwarded-host", b"x-forwarded-proto", b"x-forwarded-for"}, seen)
 
+    def test_b6_every_https_answer_has_nginxs_headers(self):
+        """(#1587) Every built-in HTTPS answer carries the headers nginx.conf sets on the whole server: the pages' and
+        an address with nothing there, and the refusals (the host guard's 400, the cross-site 403, a method's 405);
+        an answer that sets its own (a font's cache, a document's framing) keeps it."""
+        from server import https_guard, settings
+        with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+            conf = f.read()
+        server_level = conf[conf.index("server {"):re.search(r"^\s*location ", conf, re.M).start()]
+        nginx = {k.lower(): v for k, v in re.findall(r'add_header (\S+) "([^"]*)" always;', server_level)}
+        self.assertEqual(set(nginx), {"cache-control", "x-robots-tag", "x-content-type-options", "referrer-policy",
+                                      "x-frame-options", "content-security-policy"})
+        c = TestClient(https_guard.https_app(main.app), base_url="https://health.example.test")
+        has = lambda r: {k: r.headers.get(k) for k in nginx}   # noqa: E731
+        for what, r in (("a page (not served in this process: its 404)", c.get("/index.html")), ("nothing there", c.get("/nowhere")),
+                        ("cross-site", c.post("/api/logout", headers={**H, "Origin": "https://evil.example"})),
+                        ("a method", c.post("/index.html", content=b"", headers=H))):
+            self.assertEqual(has(r), nginx, (what, r.status_code))
+        with contextlib.closing(dbm.connect()) as db:
+            settings.put(db, "host.publicOrigins", ["https://health.example.test"])
+        settings.forget_saved()
+        try:
+            r = c.get("/index.html", headers={"Host": "rebind.example.net"})
+            self.assertEqual((r.status_code, has(r)), (400, nginx), "the host guard's refusal")
+        finally:
+            with contextlib.closing(dbm.connect()) as db:
+                settings.clear(db, ["host.publicOrigins"], "install")
+            settings.forget_saved()
+        own = [(b"cache-control", b"public, max-age=31536000, immutable"), (b"x-frame-options", b"SAMEORIGIN"),
+               (b"content-security-policy", b"default-src 'none'; frame-ancestors 'self'")]
+
+        async def doc(scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": own})
+            await send({"type": "http.response.body", "body": b""})
+        r = TestClient(https_guard.https_app(doc), base_url="https://health.example.test").get("/fonts/x.woff2")
+        self.assertEqual([r.headers.get_list(k.decode()) for k, _ in own], [[v.decode()] for _, v in own], "its own kept, once")
+        self.assertEqual(r.headers.get("x-content-type-options"), "nosniff")
+
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
         profile's name, a value typed in or a password."""
