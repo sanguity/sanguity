@@ -1820,6 +1820,60 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         st = self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()
         self.assertFalse(st["deletion"]["uploads_left"], "the app's part done")
 
+    def test_9l2_a_set_aside_database_without_uid_or_that_cant_be_read(self):   # #1591
+        """The profile a restore set aside is told by backup._same_profiles' identity: profiles.uid, or 'p<id>.<created>'
+        in a database from before the column (schema version 59). Another person's there is left, this one's done; a
+        database set aside that can't be read can't tell whose it is: left, and the deletion is said and stays owed
+        (the next start tries again) until it can be told or the folder goes."""
+        import contextlib, shutil, sqlite3
+        flow = ('<Record type="HKCategoryTypeIdentifierMenstrualFlow" sourceName="Test Phone" startDate="2026-11-09 00:00:00 -0500" '
+                'endDate="2026-11-09 00:00:00 -0500" value="HKCategoryValueMenstrualFlowMedium"/>\n')
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n' + flow + "</HealthData>\n").encode()
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Tove (fictional)", owner_id=self.uid["robin"])
+            db.execute("UPDATE profiles SET uid='p' || id || '.' || created WHERE id=?", (pid,))   # (made before version 59)
+            created = db.execute("SELECT created FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        finally:
+            db.close()
+        self.addCleanup(self._drop_uploads, pid)
+        self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": True}, headers=H).status_code, 200)
+        self._upload(pid, {"apple_health_export/export.xml": xml})
+        asides = {}
+        for name, made in (("same", created), ("other", created + 1), ("unreadable", None)):
+            where = asides[name] = os.path.join(TMP, f"before-restore-2026120{len(asides) + 3}-120000")
+            self.addCleanup(shutil.rmtree, where, True)
+            shutil.copytree(prof.profile_dir(pid), os.path.join(where, "profiles", str(pid)))
+            if made is None:
+                with open(os.path.join(where, "sanguity.db"), "wb") as f:
+                    f.write(b"not a database " * 100)
+                continue
+            con = sqlite3.connect(os.path.join(where, "sanguity.db"))   # without the uid column
+            con.execute("CREATE TABLE profiles(id INTEGER PRIMARY KEY, name TEXT, created INTEGER)")
+            con.execute("INSERT INTO profiles(id, name, created) VALUES(?, 'x', ?)", (pid, made))
+            con.commit()
+            con.close()
+
+        def holds(where):
+            return any(any(w in crypto.read_file(p).lower() for w in HK_CYCLE)
+                       for p in glob.glob(os.path.join(where, "profiles", str(pid), "uploads", "*", "*")))
+        self.assertTrue(all(holds(w) for w in asides.values()))
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": False}, headers=H).status_code, 200)
+        self.assertFalse(holds(asides["same"]), "this profile's ('p<id>.<created>'): done")
+        self.assertTrue(holds(asides["other"]), "another person's with its number: left")
+        self.assertTrue(holds(asides["unreadable"]), "whose it is can't be told: left")
+        self.assertIn("Deleting cycle records", said.getvalue(), "said")
+        self.assertTrue(self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()["deletion"]["uploads_left"], "still owed")
+        shutil.rmtree(asides["unreadable"])   # (the folder gone: the next start finishes it)
+        db = dbm.connect()
+        try:
+            cycle_tracking.restored(db)
+            self.assertFalse(cycle_tracking.owed(db, pid))
+        finally:
+            db.close()
+
     def test_9k_only_an_apple_health_export_is_written_again(self):   # #1205
         """Every .xml of an upload went through uploads.rewrite, which reads the manifest each time: finishing an
         upload of thousands of a portal's .xml files took minutes. Now the manifest is read once, and only an .xml with
