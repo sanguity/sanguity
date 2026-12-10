@@ -647,6 +647,35 @@ class Uploads(unittest.TestCase):
         self.assertFalse(os.path.exists(uploads.folder(self.pid, left)))
         self.assertTrue(os.path.isdir(uploads.folder(moved, put_back)))
 
+    def test_undoing_a_command_line_import_discards_its_put_back_uploads(self):   # #1533
+        """Undoing an export loaded with server.manage import removed its records, but the uploads it put back, the
+        original portal files holding them, stayed on disk and in every later export. Now they go with it, but one
+        holding a document saved since (a letter typed in with its file there), which stays with that record."""
+        pdf = b"%PDF-1.4\n% a fictional letter\n%%EOF\n"
+        db = self.db
+        pid = prof.create_profile(db, "Undone (fictional)", owner_id=self.uid["edna"])
+        src = os.path.join(TMP, "export-1533.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("data.json", json.dumps({"events": [{"id": 1, "t": "2026-01-05T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                                "details": {}, "labs": [], "costs": []}))
+            z.writestr("uploads/4/portal/labs.csv", LAB_CSV)
+            z.writestr("uploads/5/portal/letter.pdf", pdf)
+        export.import_archive(db, pid, src)
+        free, held = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 ORDER BY id", (pid,))]
+        (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
+        r = self.c["edna"].post(f"/api/profiles/{pid}/manual", headers=H, json={"save": True, "items": [
+            {"kind": "document", "date": "2026-07-02", "title": "Letter (fictional)", "doctype": "letter",
+             "upload": str(held), "file": "portal/letter.pdf"}]})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.c["edna"].post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE id IN (?, ?)", (free, held)).fetchall())
+        self.assertEqual(state, {free: "discarded", held: "ready"})
+        self.assertFalse(os.path.exists(uploads.folder(pid, free)), "gone from disk")
+        self.assertTrue(os.path.isdir(uploads.folder(pid, held)), "the letter's file stays with it")
+        names = zipfile.ZipFile(io.BytesIO(self.c["edna"].get(f"/api/profiles/{pid}/export").content)).namelist()
+        self.assertEqual(sorted(n for n in names if n.startswith("uploads/")), [f"uploads/{held}/portal/letter.pdf"])
+
     def test_an_import_whose_upload_cant_be_kept(self):   # #1056
         """server.manage import with an upload this server can't keep: the records were replaced first, the error read
         as if nothing had changed, and linked_build was set back, so the next rebuild overwrote them. Now an upload
