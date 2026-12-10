@@ -444,6 +444,10 @@ addEventListener("popstate", shAgain);
   let used = true;
   try { used = Object.keys(localStorage).some(k => k === "ht-profile" || k === "sg-offline-records" || k.startsWith("ht-state:")); } catch (e) {}
   if (used) return;
-  navigator.serviceWorker?.getRegistration().then(r => r?.unregister()).catch(() => {});
-  if ("caches" in window) caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("sanguity-shell")).map(k => caches.delete(k)))).catch(() => {});
+  const drop = () => { if ("caches" in window) caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("sanguity-shell")).map(k => caches.delete(k)))).catch(() => {}); };
+  Promise.resolve(navigator.serviceWorker?.getRegistration()).then(r => r && r.unregister()).catch(() => {}).then(drop);
+  // the worker still serves this page until it's left, keeping what it fetches (sw.js): its copy goes again once the
+  // page has loaded, and as it's left
+  addEventListener("load", () => setTimeout(drop, 500));
+  addEventListener("pagehide", drop);
 })();
