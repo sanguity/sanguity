@@ -525,6 +525,47 @@ class Log(unittest.TestCase):
         self.assertIn(f"for yesterday's {got['t2330']}", got["yesterday"], "00:10's dose, yesterday's 23:30's, on Today")
         self.assertIn(f"for {got['t0030']} tomorrow", got["tomorrow"], "23:50's dose, tomorrow's 00:30's, on Today")
 
+    def test_a_dose_goes_to_a_time_to_come_only_when_its_close(self):   # #1581, the owner's rule
+        """A dose with no time fills the time that has come, unless one to come is within 30 minutes of it and nearer:
+        09:00 and 11:00, a dose at 10:50 is the 11:00's (09:00 left not logged), at 10:20 the 09:00's; 22:30 and 00:30,
+        a dose at 23:50 the 22:30's (00:30 is 40 minutes on)"""
+        from server import med_reminders as mr
+        tu = date(2026, 11, 3)
+
+        def which(times, t):
+            lines = [{"times": times, "amounts": [None] * len(times), "days": list(mr.DAYS), "from": "2026-11-01", "until": None, "asneeded": False}]
+            sched = [(f"{d.isoformat()}T{at}", a) for d in (tu, tu + timedelta(days=1)) for at, a in med_log.scheduled(lines, d)]
+            got, _ = med_log.match(sched, [{"t": t, "status": "taken"}])
+            return [s[0] for s, g in zip(sched, got) if g]
+        self.assertEqual(which(["09:00", "11:00"], "2026-11-03T10:50"), ["2026-11-03T11:00"], "11:00 ten minutes on")
+        self.assertEqual(which(["09:00", "11:00"], "2026-11-03T10:20"), ["2026-11-03T09:00"], "11:00 forty minutes on")
+        self.assertEqual(which(["09:00", "11:00"], "2026-11-03T10:30"), ["2026-11-03T11:00"], "11:00 thirty minutes on, nearer")
+        self.assertEqual(which(["22:30", "00:30"], "2026-11-03T23:50"), ["2026-11-03T22:30"])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_goes_to_a_time_to_come_only_when_its_close_and_says_yesterday(self):   # #1581, the owner's rule
+        """The page's doseMatch as the server's: 10:50 to 11:00, 10:20 to 09:00, 23:50 to 22:30. On Today the morning
+        after, the 00:30 filled by a dose at 23:50 the evening before says it was yesterday"""
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          const m = {key: "x", name: "Calmora", spans: [{from: "2026-10-01", open: true}], fills: [], stop: null, start: "2026-10-01"};
+          const line = times => ({id: 1, med: "x", times, amounts: times.map(() => ({amount: 1, unit: "tablet"})),
+            days: ["mo", "tu", "we", "th", "fr", "sa", "su"], from: "2026-11-01", until: null, asneeded: false, on: true, paused: false});
+          const dose = t => ({id: 1, key: "x", name: "Calmora", t, ts: zParse(t), status: "taken", slot: null, phone: false});
+          const text = x => x == null || x === false ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).join(" ");
+          const which = (times, t) => { DATA = {reminders: [line(times)]}; DOSES = [dose(t)];
+            const x = doseMatchDays(m, ["2026-11-03"]); return x.sched.filter((s, i) => x.got[i]).map(s => s.at); };
+          const out = [which(["09:00", "11:00"], "2026-11-03T10:50"), which(["09:00", "11:00"], "2026-11-03T10:20"),
+            which(["09:00", "11:00"], "2026-11-03T10:30"), which(["22:30", "00:30"], "2026-11-03T23:50")];
+          Date.now = () => zParse("2026-11-04T08:00"); DATA = {reminders: [line(["00:30"])]}; DOSES = [dose("2026-11-03T23:50")]; MEDS = [m];
+          return {out, today: text(todayDoses()), t: fmtTime(zParse("2026-11-03T23:50"))};
+        })()"""
+        pre = ("var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity)});"
+               "var canEdit = () => false, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY)
+        got = page_js(expr, ("dates.js", "meds.js", "medlog.js"), pre)
+        self.assertEqual(got["out"], [["11:00"], ["09:00"], ["11:00"], ["22:30"]], "as the server's")
+        self.assertIn(f"Taken · yesterday {got['t']}", got["today"], "the 00:30 row, the morning after")
+
     def test_summary_groups_by_the_doses_medication(self):
         """#1200: the summary grouped doses by the grouping key of the name each was logged under, so your own
         medication's schedule (key "own:...") was never found and a renamed one's new doses made a second line, counted
