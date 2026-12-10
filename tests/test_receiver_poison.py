@@ -2,7 +2,8 @@
 from an upload (readings, hourly buckets, a day's totals, sleep and its stages, a workout's length; Health Auto
 Export's the same), and a summary is written from a store an older version filled with such values. A profile whose
 summary can't be written doesn't stop the receiver at its start, nor the cycle sweep for the other profiles; and a
-cycle deletion says it's done in cycle.json even when that profile's summary fails. All data here is fictional.
+cycle deletion says it's done in cycle.json even when that profile's summary fails. An upload that fails part-way
+leaves nothing behind, nor does reading it again at each restart (#1577). All data here is fictional.
 
   python tests/test_receiver_poison.py
 """
@@ -193,6 +194,34 @@ class Ingest(Base):
         self.ingest(store, POISON["Health Auto Export's workout length past the largest number"])
         self.assertEqual(sorted(s for (s,) in store.db.execute("SELECT stage FROM hae_sleep")), ["rem"], "the stage that is a number kept")
         self.assertEqual(sorted(d for (d,) in store.db.execute("SELECT duration FROM exercise")), [1800, 1800], "from start and end")
+
+
+class FailedUpload(Base):
+    """(#1577) An upload that fails part-way leaves nothing behind: not in the store that took it, and not after each
+    restart that reads it again from raw/."""
+    def state(self, store):
+        q = store.db.execute
+        return (q("SELECT * FROM buckets ORDER BY type, start").fetchall(),
+                q("SELECT seq, digest FROM processed ORDER BY digest").fetchall())
+
+    def test_an_upload_that_fails_part_way_leaves_nothing(self):
+        self.sealed_keys(slots=["1"], profiles=[{"slot": "1", "secret": "fictional-secret-1"}])
+        bucket = lambda avg, n: {"bucket_start": T, "bucket_end": "2026-12-01T11:00:00Z", "avg": avg, "min": avg,
+                                 "max": avg, "sample_count": n}
+        store = rx.Store("1")
+        self.ingest(store, hc(heart_rate=[bucket(60, 10)]))
+        store.save()
+        before = self.state(store)
+        bad = json.dumps(hc(heart_rate=[bucket(120, 30)], sleep=[{"uuid": "s1", "duration_seconds": 100}])).encode()
+        digest, _ = rx._archive(bad, "1")   # archived as the receiver does, then folded in
+        self.assertFalse(rx.fold({"1": store}, ("1", bad, digest)))
+        self.assertEqual(self.state(store), before, "the bucket before the bad record isn't kept")
+        store.save()   # as the next good upload's snapshot would
+        for restart in (1, 2):
+            again = rx.Store("1")
+            self.assertEqual(again.catch_up(), 0)
+            self.assertEqual(self.state(again), before, f"restart {restart} adds nothing")
+            again.save()
 
 
 class PoisonedStore(Base):
