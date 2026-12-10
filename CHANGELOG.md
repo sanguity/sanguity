@@ -66,7 +66,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   provider (#1526).
 - Sign in with OIDC: while the provider is down or its discovery document is wrong, a failed discovery is remembered
   for 30 seconds and sign-in starts answer 502 from it, without contacting the provider or adding an Outside connections
-  row each time; **Test connection** still asks (#1551).
+  row each time, and starts arriving while it's being asked wait for that answer; **Test connection** still asks
+  (#1551).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
