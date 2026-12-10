@@ -491,6 +491,11 @@ def _merge_lab_copies(db, imps, pids):
             copies.sort(key=lambda c: (c[0], c[1]))
             _, rid0, e0, r0, q0 = copies[0]
             for imp, rid, eid, r, q in copies[1:]:   # each later pull: what it found, then what it says
+                if (eid, r) == (e0, r0):   # (#1516) a copy in the kept copy's own row: its result goes, never the row
+                    db.execute("DELETE FROM results WHERE id=?", (rid,))
+                    emptied.add(of[rid])
+                    n += 1
+                    continue
                 row = db.execute("SELECT body, cost FROM events WHERE id=?", (e0,)).fetchone()
                 db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
                            (imp, e0, _enc({"body": _dec(row["body"]), "detail": copy.deepcopy(items[e0]["detail"]),
