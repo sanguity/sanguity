@@ -19,7 +19,7 @@ from uvicorn.protocols.http.h11_impl import H11Protocol
 from . import server_settings
 
 HEAD_SECONDS = 60   # (#1519) nginx's client_header_timeout (its default, as nginx.conf leaves it)
-MOST_CONNECTIONS = 1024   # docker/nginx-main.conf's worker_connections
+MOST_CONNECTIONS = 1024   # a documented cap: docker/nginx-main.conf's worker_connections, which nginx allows per worker
 
 
 class HeadInTime(H11Protocol):
@@ -81,7 +81,7 @@ def refuse_newer_database():
 def https_server(app, files, port):
     """(#1159's review) The built-in HTTPS listener: reached by clients directly, so no forwarded header believed, and
     nginx's limits: nginx.conf's (https_guard), and (#1519) a request head in time and a cap on connections (past it,
-    a 503)."""
+    uvicorn's own plain 503, which doesn't pass through the app or https_guard, so it carries none of their headers)."""
     return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, ssl_certfile=files[0], ssl_keyfile=files[1],
                                          proxy_headers=False, server_header=False, access_log=False, lifespan="off",
                                          http=HeadInTime, limit_concurrency=MOST_CONNECTIONS))
