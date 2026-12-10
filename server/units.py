@@ -155,8 +155,14 @@ def _canon(s):
 def annotate(data):
     """Add "conv" to each lab series that can be shown in another unit, "uk" to each, its unit's comparable form
     (common.unit_key: the page charts a test's series in one unit spelled two ways together, www/js/same.js joinSeries;
-    #1102: "10³/µL" and "K/µL" platelets were two), and "unitConv" for the units the page assumes itself (clinic weights,
-    in lb). Returns data."""
+    #1102: "10³/µL" and "K/µL" platelets were two), "join" to each in another unit than its name's first series (the
+    one imported first) has, where it converts to that one exactly (lab_factor), and "unitConv" for the units the page
+    assumes itself (clinic weights, in lb). Returns data.
+    join is [the first series' unit, a], the value in it being value x a (#1540: 131 g/L of hemoglobin typed in for a
+    profile with it in g/dL was a second Hemoglobin chart): the page shows such a series in the first's unit, so it's
+    one chart, unless the person's own unit choice (conv) puts them in one already (www/js/units.js applyUnits). The
+    values stay as reported; a unit with no exact conversion is a series of its own, as before."""
+    first = {}   # name -> its first series' unit
     for s in data.get("labs") or []:
         if isinstance(s, dict):
             s["uk"] = common.unit_key(s.get("unit"))
@@ -165,6 +171,16 @@ def annotate(data):
                 s["conv"] = c
             else:
                 s.pop("conv", None)
+            s.pop("join", None)
+            name, unit = s.get("name"), s.get("unit")
+            if s.get("watch") or not isinstance(name, str):
+                continue
+            to = first.setdefault(name, unit)
+            if not isinstance(unit, str) or not isinstance(to, str) or s["uk"] == common.unit_key(to):
+                continue
+            f = lab_factor(_canon(s), unit, to)
+            if f is not None:
+                s["join"] = [to, _num(f)]
     data["unitConv"] = {"lb": conversions(None, "lb")}
     return data
 
