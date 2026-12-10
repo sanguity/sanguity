@@ -311,6 +311,24 @@ class Notify(unittest.TestCase):
         self.assertEqual(notify.wanting(db, self.other, "results"), [self.uid["lee"]])
         self.assertEqual({p["id"]: (p["results"], p["doses"]) for p in lee.get("/api/me/notify").json()["profiles"]}[self.pid],
                          (False, False), "back on Ben, lee chooses again")
+        # an admin disables lee's account, then enables it: lee's opt-ins ended with the access, as the calendar feeds do
+        for c, pid in ((lee, self.pid), (kim, self.pid)):
+            self.assertEqual(c.put("/api/me/notify", json={"profile": pid, "kind": "results", "on": True}, headers=H).status_code, 200)
+        ada = self.signed_in("ada")
+        self.addCleanup(self._run, "UPDATE users SET disabled=0 WHERE id=?", self.uid["lee"])
+        for off in (True, False):
+            r = ada.patch(f"/api/users/{self.uid['lee']}", json={"disabled": off, "force": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(notify.wanting(db, self.pid, "results"), [self.uid["kim"]])
+        self.assertEqual(notify.wanting(db, self.other, "results"), [], "every profile's: the account was disabled")
+        self.assertFalse(db.execute("SELECT 1 FROM notify_optins WHERE user_id=?", (self.uid["lee"],)).fetchone())
+
+    def _run(self, q, *args):
+        db = dbm.connect()
+        try:
+            db.execute(q, args)
+        finally:
+            db.close()
 
     # ------------------------------------------------------------ each person's own topic (#1130's review)
     def test_each_person_has_their_own_topic_and_gets_one_each(self):
