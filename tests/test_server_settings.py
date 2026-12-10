@@ -1168,8 +1168,17 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                 restart()
                 ss.promote(say=QUIET)
                 self.assertEqual(outside.proxy().password, "")
+            # the binding follows the proxy, not the value (the lead's ruling): a changed password isn't sent to the
+            # proxy an admin set either, until the server's command line binds it again to the one in force
             with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "a new one"}):   # changed there after the move
-                self.assertEqual(outside.proxy().password, "a new one", "a new password: kept for where it goes next")
+                self.assertEqual(outside.proxy().password, "", "a new password: still bound to the first proxy")
+                from server import manage
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    manage.run(["secrets-rebind"])
+                self.assertIn("OUTBOUND_PROXY_PASSWORD", out.getvalue())
+                self.assertIn("socks5://proxy.lan:1080", out.getvalue(), "says what it cleared")
+                self.assertEqual(outside.proxy().password, "a new one", "bound to the one in force")
+                self.assertFalse(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
         finally:
             dbm.meta_set(db, "outside.proxy_password_env", None)
             db.close()
@@ -1181,7 +1190,6 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         from server import outside
         db = dbm.connect()
         dbm.meta_set(db, "outside.proxy_password_env", None)
-        outside._env_kept.clear()
         try:
             self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
             restart()
@@ -1194,7 +1202,40 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                 self.assertEqual(outside.proxy().password, "", "not for the new proxy")
         finally:
             dbm.meta_set(db, "outside.proxy_password_env", None)
-            outside._env_kept.clear()
+            db.close()
+            ss.reset()
+
+    def test_d_the_environments_proxy_password_first_bound_beside_a_write_and_unreadable(self):   # #1553
+        """Its first use from an outbound connection made while another connection holds the write lock doesn't wait
+        on it or fail ("database is locked"); a binding the keys can't open is said once in the log and the password
+        sent nowhere, the binding left as it is."""
+        import base64, time as tm
+        from server import crypto, outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            ss.promote(say=QUIET)
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "from the environment"}):
+                holder = dbm.connect()
+                try:
+                    with dbm.transaction(holder):
+                        t = tm.monotonic()
+                        self.assertEqual(outside.proxy().password, "from the environment")
+                        self.assertLess(tm.monotonic() - t, 3, "didn't wait on the other connection's write")
+                finally:
+                    holder.close()
+                bad = crypto.FIELD + base64.b64encode(b"\0\0\0\0" + b"x" * 40).decode()
+                dbm.meta_set(db, "outside.proxy_password_env", bad)
+                with self.assertLogs("sanguity.outside", "WARNING") as logs:
+                    self.assertEqual(outside.proxy().password, "")
+                    self.assertEqual(outside.proxy().password, "")
+                self.assertEqual(len(logs.output), 1, "said once")
+                self.assertNotIn("from the environment", logs.output[0])
+                self.assertEqual(dbm.meta_get(db, "outside.proxy_password_env"), bad, "not bound again unasked")
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
             db.close()
             ss.reset()
 
