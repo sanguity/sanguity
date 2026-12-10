@@ -981,6 +981,55 @@ class View(unittest.TestCase):
         db.close()
         self.assertEqual((entry["action"], entry["detail"]), ("outside.cleared", {"contacts": n}))
 
+    def test_a_notification_server_on_the_carrier_grade_range_goes_around_the_proxy(self):   # #1554
+        """100.64.0.0/10 (Tailscale, carrier-grade NAT) is the local network to the outbound proxy as to http:// for
+        the notification server: with a proxy set, a server there, written as an address or as a name that resolves
+        there, is reached directly, never through the proxy (its token sent in the clear); a public one still goes
+        through it."""
+        import socket
+        from server import notify
+        fp = FakeProxy("http", self.srv.port).start()
+        self.addCleanup(fp.stop)
+
+        def server(url):   # each person's topic is made new for another server: confirmed as the page would
+            r = self.robin.put("/api/settings/install/notify.url", json={"value": url}, headers=H)
+            if r.status_code == 409:
+                r = self.robin.put("/api/settings/install/notify.url", headers=H,
+                                   json={"value": url, "confirm": r.json()["detail"]["confirm"]["type"]})
+            self.assertEqual(r.status_code, 200, r.text)
+        self.addCleanup(server, "")
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM notify_topics")   # robin's, made by the sends: no later change asks
+        look = socket.getaddrinfo
+
+        def there(name, port, *a, **k):   # ntfy resolves to 100.64.1.2
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("100.64.1.2", port))] if name == "ntfy" else look(name, port, *a, **k)
+        netguard.take()
+        with mock.patch.object(net, "PROXY", lambda: net.Proxy("http", "127.0.0.1", fp.port)):
+            for url in ("http://100.64.1.2:8090", "http://ntfy:8090"):
+                server(url)
+                with mock.patch.object(net.socket, "getaddrinfo", there), self.assertRaises(notify.SendError, msg=url):
+                    notify.send(db, "test", self.uids["robin"])
+                self.assertEqual(netguard.take(), ["100.64.1.2:8090"], f"{url}: straight to the address")
+            p = net.Permit("A test's own purpose", {"ntfy.example.org:8090"})
+            for ip in ("100.64.1.2", "::ffff:100.64.1.2", "100.127.255.254"):
+                with self.assertRaises(ConnectionRefusedError, msg=ip):
+                    net.connection(p, "http://ntfy.example.org:8090/x", ip=ip, timeout=2).connect()
+                self.assertEqual(netguard.take(), [f"{ip}:8090"], ip)
+            self.assertEqual(fp.asked, [], "nothing went through the proxy")
+            server("https://ntfy.example.org")
+            with self.assertRaises(notify.SendError):
+                notify.send(db, "test", self.uids["robin"])
+            c = net.connection(p, "http://ntfy.example.org:8090/x", ip="100.128.0.1", timeout=2)
+            with self.assertRaises(OSError):
+                c.request("GET", "/x")
+                c.getresponse()
+            c.close()
+        self.assertEqual(fp.asked, ["ntfy.example.org:443", "100.128.0.1:8090"], "a public one through the proxy")
+        self.assertEqual(netguard.take(), [], "never looked up or connected to here")
+        self.assertTrue(all(net.Proxy("http", "127.0.0.1", 9).bypasses(h) for h in ("100.64.1.2", "[::ffff:100.64.1.2]")))
+
     def test_clearing_the_history_leaves_each_profile_a_trace(self):   # #1556
         """An admin's clear takes each profile's own "outside" entries, which its owners read: the prompt says so, and
         each profile that had some keeps one entry saying its outside contacts were cleared, how many and by whom,
