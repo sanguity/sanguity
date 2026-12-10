@@ -43,7 +43,7 @@ Only the host is kept: never the path, query, token, key or passcode.
   recent(db, pid, limit=100) -> [{"at", "host", "purpose", "actor"}]   from the activity log
   view(db, s) -> what the Admin page's "Outside connections" section shows (GET /api/outside)
 """
-import json, logging
+import hashlib, json, logging
 
 from . import accounts, activity, config, crypto, db as dbm, net, settings
 
@@ -228,7 +228,9 @@ def view(db, s):
 # ---------------------------------------------------------------- (#1159) the outbound proxy
 
 PROXY_PASSWORD_META, PROXY_PASSWORD_ENV = "outside.proxy_password", "OUTBOUND_PROXY_PASSWORD"
+PROXY_ENV_META = "outside.proxy_password_env"   # (#1553) the proxy the environment's password was first sent to
 _password = {}   # the saved password, read once: {"proxy": the proxy's address it's for, "password"}
+_env_kept = {}   # PROXY_ENV_META, read once for a password: {"proxy", "hash"}
 
 
 def proxy_password_source(db=None, address=None):
@@ -257,6 +259,39 @@ def _saved_password(db=None, address=None):
     return _password.get("password") if address and _password.get("proxy") == address else None
 
 
+def _env_proxy(password, address=None, claim=False, db=None):
+    """(#1553, as notify's token) The proxy address the environment's password is kept for; with claim, address, when
+    it's kept for none yet (or for an earlier password): it goes to no other proxy."""
+    h = hashlib.sha256(password.encode()).hexdigest()
+    if _env_kept.get("hash") == h:
+        return _env_kept.get("proxy")
+    own = db is None
+    db = db or dbm.connect()
+    try:
+        stored = dbm.meta_get(db, PROXY_ENV_META)
+        try:
+            kept = json.loads(crypto.dec(stored)) if stored else {}
+        except (ValueError, crypto.KeyError_):   # (sealed with a key since removed: as none kept)
+            kept = {}
+        if kept.get("hash") != h and claim and address:
+            kept = {"proxy": address, "hash": h}
+            dbm.meta_set(db, PROXY_ENV_META, crypto.enc(json.dumps(kept)))
+    finally:
+        if own:
+            db.close()
+    if kept.get("hash") != h:
+        return None
+    _env_kept.clear()
+    _env_kept.update(kept)
+    return kept.get("proxy")
+
+
+def proxy_password_elsewhere(address):
+    """Whether the environment's password was first sent to another proxy than address, so isn't sent to it."""
+    password = config.managed(PROXY_PASSWORD_ENV)
+    return password is not None and _env_proxy(password) not in (None, address)
+
+
 def set_proxy_password(db, value, for_proxy):
     """A password for the proxy for_proxy (the address it's kept for: sent to no other); "" removes it."""
     value = (value or "").strip()
@@ -276,7 +311,9 @@ def proxy():
     host, port = rest.rsplit(":", 1)
     user = server_settings.value("OUTBOUND_PROXY_USER")
     password = config.managed(PROXY_PASSWORD_ENV)
-    if password is None and user:
+    if password is not None and user and _env_proxy(password, address, claim=True) != address:
+        password = ""   # (#1553) the environment's goes only to the proxy it was first sent to
+    elif password is None and user:
         password = _saved_password() or ""
     return net.Proxy(scheme, host.strip("[]"), int(port), user, password or "",
                      [b.strip() for b in server_settings.value("OUTBOUND_PROXY_BYPASS").split(",")])

@@ -904,6 +904,7 @@ CYCLE = "_cycle"   # a profile's cycle tracking (cycle_tracking.KEY, #964)
 ACCESS_SETTINGS = ("_watch.receiver", CYCLE)   # a profile's phone upload secret (watch_keys.KEY), its cycle tracking
 ACCESS_META = ("require_2fa", "setup_code",   # the install's two-factor rule; first-time setup's code, while there's no account
                "oidc", "oidc.secret",   # (#1109) the sign-in provider and its client secret: how people get in
+               "oidc.secret_env",   # (#1553) the issuer the environment's client secret was first sent to
                "oidc.auth_time")   # (#1187) whether that provider says when it signed its person in, with it
 # (#1005, as #917 keeps today's access) the install's own settings are today's too: every value saved for the whole
 # install (settings.INSTALL_ROWS: General's, the sync defaults, any install setting the registry gets later, whatever
@@ -911,7 +912,8 @@ ACCESS_META = ("require_2fa", "setup_code",   # the install's two-factor rule; f
 # database of this install's to keep them from) takes the backup's, and the restore names them (_install_settings).
 INSTALL_META = ("backup.schedule", "backup.keep",
                 "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
-                "outside.proxy_password")   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
+                "outside.proxy_password",   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
+                "outside.proxy_password_env")   # (#1553) the proxy the environment's password was first sent to
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
 
 
@@ -1089,7 +1091,7 @@ def _install_settings(con):
     meta = dict(con.execute(f"SELECT k, v FROM main.meta WHERE k IN ({', '.join('?' * len(INSTALL_META))})", INSTALL_META))
     if meta.get("outside.proxy_password"):
         out.append("the outbound proxy's password")
-    if meta.keys() - {"outside.proxy_password"}:
+    if meta.keys() - {"outside.proxy_password", "outside.proxy_password_env"}:
         sched, keep = meta.get("backup.schedule"), meta.get("backup.keep")
         out.append(f"the backup schedule ({sched if sched in backup_jobs.SCHEDULES else 'off'}, keeping "
                    f"{keep if keep and keep.isdigit() else backup_jobs.KEEP_DEFAULT})")

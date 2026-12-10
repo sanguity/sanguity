@@ -44,8 +44,9 @@ function drawSignin(d, note) {
     // (#1119) what can't be changed here is text, never a field: what the environment manages (#1158: the secret only
     // that it's set), and with OIDC only on, all but the button's name
     if (d.managed?.[k])
-      return envRow({key: "oidc." + k, label, env: d.managed[k], help: k === "secret" ? "The provider's secret, for a confidential client. Never shown." : hint},
-        d.settings_at, {value: k === "secret" ? "Set there (never shown here)" : k === "issuer" ? el("code", {text: d[k]}) : d[k] || "None",
+      return envRow({key: "oidc." + k, label, env: d.managed[k], help: k !== "secret" ? hint : d.secret_elsewhere   // (#1553)
+          ? "It was first sent to another provider, so it isn't sent to this one. Change it there to send it here." : "The provider's secret, for a confidential client. Never shown."},
+        d.settings_at, {value: k === "secret" ? (d.secret_elsewhere ? "Set there (not sent to this provider)" : "Set there (never shown here)") : k === "issuer" ? el("code", {text: d[k]}) : d[k] || "None",
           head: ["p", {class: "set-row-name", id: id + "-lbl"}]});
     if (locked && k !== "label")
       return setRow([el("p", {class: "set-row-name", id: id + "-lbl"}, label), el("p", {class: "hint", text: (k === "secret" ? "" : hint + " ") + "Turn off Sign in with OIDC only, below, to change it."})],
