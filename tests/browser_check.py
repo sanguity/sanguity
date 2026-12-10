@@ -30590,6 +30590,27 @@ def main():
                   and js("[...document.querySelectorAll('#watchSteps button[aria-label^=Copy]')].map(b => b.getAttribute('aria-label'))") == ["Copy the upload address"]
                   and sorted(js("[...document.querySelectorAll('#watchHae button[aria-label^=Copy]')].map(b => b.getAttribute('aria-label'))"))
                   == ["Copy the header key", "Copy the upload address"])
+            # #1620: the live check asks every 5 s while the setup steps are open, whatever the secret's history (this one
+            # had an upload), and every 30 s with them closed: the delays the page schedules, read by wrapping setTimeout
+            def delays1620():
+                return js("""new Promise(res => {
+                    const real = window.setTimeout, seen = [];
+                    window.setTimeout = (f, ms, ...a) => { seen.push(ms); return real(f, ms, ...a); };
+                    document.dispatchEvent(new Event('visibilitychange'));
+                    const t0 = Date.now(), wait = () => {
+                        if (seen.some(m => m >= 5000 && m !== 3600000) || Date.now() - t0 > 10000) { window.setTimeout = real; res(seen); }
+                        else real(wait, 50);
+                    };
+                    wait();
+                })""")
+            js("document.getElementById('watchSetup').open = true")
+            open1620 = delays1620()
+            js("document.getElementById('watchSetup').open = false")
+            shut1620 = delays1620()
+            check("Phone and watch checks every 5 s while its setup steps are open, even after an upload, and every 30 s with them closed (#1620)",
+                  5000 in open1620 and 30000 not in open1620 and 30000 in shut1620 and 5000 not in shut1620,
+                  [open1620, shut1620])
+            js("document.getElementById('watchSetup').open = true")
             # #1063: Phone and watch polls every 30 s, and every request counted as use, so a sign-in left open there outlived
             # idle sign-out. Idle at 5 minutes (the setting), a sign-in of its own on the page, its last use 4 minutes
             # ago (the page's clock run on, the server's time stood in for by moving that last use back): a poll isn't
