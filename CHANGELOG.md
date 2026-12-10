@@ -159,6 +159,15 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Importing payments: a payee or memo with the word premium alone ("Premium Eyewear Outlet", "premium lens fitting") is
   no longer filed as a health insurance premium and left out of out of pocket; only the category column or "insurance
   premium" does that (#1573).
+- Emergency card: the lock-screen image never cuts a section below its first line, so a person's only allergy and
+  blood type stay on it; when the sections still don't fit, the image leaves its QR code off first (the page says
+  so), then uses smaller type. A blood type cut short says "and N more blood types", not "more lines" (#1580).
+- Growth charts: a child's age beside each measurement now counts completed calendar months from the birth date (and,
+  corrected, from the due date), so a measurement on the first birthday reads "12 months" and on the second "2 years",
+  not a month short (#1525).
+- Visit summary: with no lab results since the chosen day, the preview and the PDF now say "No results since <date>."
+  (or "No results in the records yet.") first and leave out the empty out-of-range and trends sections, instead of
+  saying nothing is outside its reference range, which read like a clean result (#1567).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
