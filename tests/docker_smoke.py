@@ -9,7 +9,7 @@ Options: --base URL (default http://127.0.0.1:8730), --receiver URL (also check 
 an install whose .env sets none of the server's settings (.env.example's commented-out ones), as CI's.
 Exits non-zero, listing what failed, if anything did.
 """
-import argparse, datetime, http.cookiejar, json, sys, urllib.error, urllib.request
+import argparse, datetime, http.cookiejar, json, sys, time, urllib.error, urllib.request
 
 USER, PW = "smoke", "a long smoke test passphrase"
 
@@ -37,11 +37,19 @@ def main():
         if body is not None or method not in (None, "GET"):
             h = {"X-Sanguity": "1", "Origin": base, "Content-Type": "application/json"}
         r = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), headers=h, method=method)
-        try:
-            with (opener if signed_in else urllib.request.build_opener()).open(r, timeout=30) as resp:
-                return resp.status, resp.headers, resp.read()
-        except urllib.error.HTTPError as e:
-            return e.code, e.headers, e.read()
+        # A restarting app (or the proxy in front of it) resets or refuses one connection: wait for the page to answer
+        # again and send the call once more (#1645). Any other failure, and any status, is returned as before.
+        for attempt in (1, 2):
+            try:
+                with (opener if signed_in else urllib.request.build_opener()).open(r, timeout=30) as resp:
+                    return resp.status, resp.headers, resp.read()
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers, e.read()
+            except (ConnectionResetError, ConnectionRefusedError, urllib.error.URLError) as e:
+                reason = e.reason if isinstance(e, urllib.error.URLError) else e
+                if attempt == 2 or not isinstance(reason, (ConnectionResetError, ConnectionRefusedError)):
+                    raise
+                _wait_for(base)
 
     try:
         # ---- pages and headers (nginx)
@@ -193,6 +201,19 @@ def main():
         print("FAIL  ", x)
     print(f"\n{len(passed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)
+
+
+def _wait_for(base, seconds=60):
+    """Wait until the app's page answers (any status) after a connection was reset or refused."""
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(base + "/", timeout=5).close()
+            return
+        except urllib.error.HTTPError:
+            return
+        except OSError:
+            time.sleep(1)
 
 
 def _cross_site(base):

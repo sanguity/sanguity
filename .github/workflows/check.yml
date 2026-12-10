@@ -159,7 +159,12 @@ jobs:
       - name: Install dependencies, Playwright and Chromium
         run: |
           python -m pip install --require-hashes -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
+          # A mirror that fails or hangs is tried again (3 tries, each cut off after 4 minutes), not a failed run (#1645)
+          retry() { for try in 1 2 3; do timeout 240 "$@" && return 0; echo "try $try of $* failed"; sleep 15; done; return 1; }
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          retry sudo apt-get update -o Acquire::Retries=3
+          retry python -m playwright install-deps chromium
+          retry python -m playwright install chromium
 
       # after the install: it reads this file with PyYAML (requirements-dev.in)
       - name: Which jobs a pull request runs (docs only, templates only, tests only, CI itself)
@@ -458,7 +463,12 @@ jobs:
       - name: Install dependencies, Playwright and Chromium
         run: |
           python -m pip install --require-hashes -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
+          # A mirror that fails or hangs is tried again (3 tries, each cut off after 4 minutes), not a failed run (#1645)
+          retry() { for try in 1 2 3; do timeout 240 "$@" && return 0; echo "try $try of $* failed"; sleep 15; done; return 1; }
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          retry sudo apt-get update -o Acquire::Retries=3
+          retry python -m playwright install-deps chromium
+          retry python -m playwright install chromium
 
       - name: Browser check, part ${{ matrix.part }}
         run: python tests/browser_check.py --part ${{ matrix.part }}
