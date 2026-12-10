@@ -301,14 +301,16 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None, skip=()):
 
 
 REFUSED = "Refused"   # (#1545) NotRewritten's name for a rewrite the child was refused (sandbox.Refused)
+UNTOLD = "UnreadableDatabase"   # (#1591) ... and for data a restore set aside whose database can't be read (_drop_aside)
 
 
 class NotRewritten(uploads.UploadError):
     """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept: most often no
     room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
     def __init__(self, failed, refused=()):
-        why = (["most often there isn't room on the server's disk for the copy"] if set(failed) - {REFUSED} else []) + \
-            (["the file needed more time or memory than this server allows"] if REFUSED in failed else [])
+        why = (["most often there isn't room on the server's disk for the copy"] if set(failed) - {REFUSED, UNTOLD} else []) + \
+            (["the file needed more time or memory than this server allows"] if REFUSED in failed else []) + \
+            (["the database a restore set aside with them can't be read, so whose they are can't be told"] if UNTOLD in failed else [])
         self.said = (f"{len(failed)} uploaded Apple Health export(s) couldn't be written again without the records "
                      f"they mustn't keep ({', '.join(sorted(set(failed)))}): "
                      f"{', or '.join(why)}.")   # (its words are the app's own: only the failures' types)
@@ -616,7 +618,8 @@ def _drop_aside(db, pid, lim, skip=()):
     the ids the deletion covers (lim, _owe's; None: all): the imports' own cycle files deleted, each Apple Health
     export among its uploads written again without them, and sexual activity (as strip_uploads, in a child), an
     uploaded Sanguity export's cycle/cycle.json deleted (no row says which file it is there: found by its head), and
-    a waiting preview's taken out. NotRewritten when one couldn't be, as strip_uploads (refused: the keys,
+    a waiting preview's taken out. A folder whose database can't be read (whose profile it is can't be told) is left
+    and is a failure too (UNTOLD). NotRewritten when one couldn't be, as strip_uploads (refused: the keys,
     "a<path in DATA_DIR>", _refusals'); skip: those keys passed over (given up at start, #1545). Returns how many
     were passed over. The phone and watch data a
     restore left (watch-restored-<time>/, the receiver's own before-restore-<time>/) isn't reached: the receiver
@@ -627,7 +630,12 @@ def _drop_aside(db, pid, lim, skip=()):
     for r in backup.replaced():
         aside = os.path.join(config.DATA_DIR, r["name"])
         base = os.path.join(aside, "profiles", str(int(pid)))
-        if r["kind"] != "data" or not os.path.isdir(base) or not _same_profile(db, pid, aside):
+        if r["kind"] != "data" or not os.path.isdir(base):
+            continue
+        same = _same_profile(db, pid, aside)
+        if same is None:   # whose it is can't be told: left, and said (owed until it can be, or the folder goes)
+            failed.append(UNTOLD)
+        if not same:
             continue
         _drop_files(os.path.join(base, "watch", "cycle"), imp_to)
         for path in _numbered(os.path.join(base, "previews"), job_to):
@@ -669,19 +677,22 @@ def _drop_aside(db, pid, lim, skip=()):
 
 
 def _same_profile(db, pid, aside):
-    """(_drop_aside) Whether the profile a restore set aside under this number is this one: the same profiles.uid in
-    the database set aside with it (backup._same_profiles' identity). One that can't be told (no database there, none
-    readable, a row gone) is taken as this one: its cycle records go."""
+    """(_drop_aside) Whether the profile a restore set aside under this number is this one: the same identity in the
+    database set aside with it (backup.identity, as backup._same_profiles tells them: its uid, or 'p<id>.<created>'
+    from before the column); False where it has no such profile; None where that can't be read (none there, or not a
+    database), so whose it is can't be told."""
+    from . import backup
     try:
         con = sqlite3.connect(f"file:{urllib.request.pathname2url(os.path.join(aside, 'sanguity.db'))}?mode=ro", uri=True)
         try:
-            then = con.execute("SELECT uid FROM profiles WHERE id=?", (int(pid),)).fetchone()
+            cols = {r[1] for r in con.execute("PRAGMA table_info(profiles)")}
+            then = con.execute(f"SELECT {backup.identity(cols)} FROM profiles WHERE id=?", (int(pid),)).fetchone()
         finally:
             con.close()
     except sqlite3.Error:
-        return True
+        return None
     now = db.execute("SELECT uid FROM profiles WHERE id=?", (int(pid),)).fetchone()
-    return not then or not now or then[0] == now[0]
+    return bool(then and now and then[0] == now[0])
 
 
 def _numbered(d, upto):

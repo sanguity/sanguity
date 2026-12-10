@@ -30,7 +30,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   and the next three starts try it again without holding up the uploads after it, then say so once and leave it
   (#1545).
 - Cycle tracking: turning it off or deleting its data now also takes the cycle records out of the profile's data a
-  restore set aside (`before-restore-<time>/`, kept 30 days), and its import jobs no longer count them; Sources → What
+  restore set aside (`before-restore-<time>/`, kept 30 days; only where it's the same profile, and a deletion whose
+  set-aside database can't be read stays not done), and its import jobs no longer count them; Sources → What
   deleting reaches names the phone and watch data a restore set aside as not reached (#1591).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
