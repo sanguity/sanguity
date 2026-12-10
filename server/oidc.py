@@ -691,8 +691,9 @@ def brief(db):
     if not configured(cfg):
         return None
     # (#1167) switched off under Outside connections (or every outside connection, or its issuer blocked): no button,
-    # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in
-    why = outside.refusal(PURPOSE, net.host_of(cfg["issuer"]))
+    # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in, never naming its host
+    # (#1592: the sign-in page's is anyone's)
+    why = outside.refusal(PURPOSE, net.host_of(cfg["issuer"]), said="the sign-in provider")
     return {"label": cfg["label"], "only": bool(cfg["only"]),
             **({"off": why + " An admin turns it back on from the server's command line: python -m server.manage config "
                 "set outside.signIn true (and outside.none false, or unblocks its host), or python -m server.manage "
