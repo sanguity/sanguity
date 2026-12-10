@@ -71,6 +71,14 @@ function drawBackups(st) {
   if (st.running) poll();
   else if (was) finished(st.runs.find(r => r.id === was.id));
 }
+/* (#1597) the update notice's backup line (gen-instance.js), where it's drawn: when the last was taken; its Back up
+   now held while one runs */
+function bkLastSay() {
+  const at = document.getElementById("giUpdBkLast");
+  if (!at || !BK) return;
+  at.textContent = BK.newest ? `The last backup was ${bkAgo(Date.now() / 1000 - BK.newest.at)} (${when(BK.newest.at)}).` : "No backups yet.";
+  document.getElementById("giUpdBk").disabled = !!BK.running;
+}
 
 /* what the next backup takes of the watch receiver's data (#227, backup.watch_status) */
 function bkWatchSays(w) {
@@ -84,13 +92,17 @@ function bkWatchSays(w) {
 }
 
 /* ---------------------------------------------------------------- Back up now, and following a run */
-$("#bkNow").onclick = async () => {
-  try { const r = await call("backups", "POST"); say("#bkNowMsg", "Backing up…"); BK.running = {id: r.id, kind: "backup", state: "queued"}; drawRunning(BK.running); poll(); }
-  catch (e) { say("#bkNowMsg", e.message, true); }
-};
+let bkSayAt = "#bkNowMsg";   // where the Back up now pressed says how it went: Backups', or the update notice's (#1597)
+async function bkBackUpNow(at) {
+  bkSayAt = at;
+  try { const r = await call("backups", "POST"); say(at, "Backing up…"); BK.running = {id: r.id, kind: "backup", state: "queued"}; drawRunning(BK.running); poll(); }
+  catch (e) { say(at, e.message, true); }
+}
+$("#bkNow").onclick = () => bkBackUpNow("#bkNowMsg");
 function drawRunning(run) {
   const box = $("#bkProgress");
   $("#bkNow").disabled = !!run;
+  bkLastSay();
   for (const b of document.querySelectorAll("#bkList button")) b.disabled = !!run;
   box.hidden = !run;
   if (!run) { box.replaceChildren(); return; }
@@ -109,10 +121,12 @@ function poll() {
 }
 function finished(run) {
   if (!run) return;
+  if (!$(bkSayAt)) bkSayAt = "#bkNowMsg";   // (the update notice gone meanwhile)
   if (run.kind === "backup") {
-    if (run.state === "done") say("#bkNowMsg", `Backed up: ${run.file}, ${bkSize(run.size)}` +
+    if (run.state === "done") say(bkSayAt, `Backed up: ${run.file}, ${bkSize(run.size)}` +
       (run.result && run.result.removed && run.result.removed.length ? `. Removed ${plural(run.result.removed.length, "older backup")}.` : "."));
-    else say("#bkNowMsg", `The backup failed: ${run.message}`, true);
+    else say(bkSayAt, `The backup failed: ${run.message}`, true);
+    bkSayAt = "#bkNowMsg";
   } else drawResult(run);
 }
 

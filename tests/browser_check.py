@@ -6476,7 +6476,7 @@ def main():
                 got1597["notice"] = p1597.evaluate("""() => {
                   const u = document.getElementById('giUpdate'), t = s => [...u.querySelectorAll(s)].map(e => e.textContent);
                   return {items: t('#giUpdNotes li'), paras: t('#giUpdNotes p'), img: !!u.querySelector('img'), hit: !!window.hit1597,
-                    links: [...u.querySelectorAll('a')].map(a => a.href), between: u.querySelector('#giUpdBetween')?.textContent,
+                    links: [...document.querySelectorAll('#giUpdSaid a, #giUpdate a')].map(a => a.href), between: u.querySelector('#giUpdBetween')?.textContent,
                     button: document.getElementById('giUpdBk')?.textContent, last: document.getElementById('giUpdBkLast').textContent,
                     ways: t('#giUpdHow .upd-way-name'), commands: t('#giUpdHow code')};
                 }""")

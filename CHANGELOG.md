@@ -9,6 +9,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Added
+- Settings → Install → General → This server: with checking for new versions on, a newer release now comes with its
+  Upgrade notes (read from the same check, shown as plain text), **Back up now** with when the last backup was taken,
+  and how to update the way this server runs (all the ways where it can't tell); after an update, an admin's next
+  page says **Updated to** the new version once, with a link to its notes (#1597).
+
 ### Fixed
 - Sources → Phone and watch: the QR codes of the upload address and the secret, which Life Dashboard's scanner didn't
   take and a phone's camera opened in the browser, are replaced by one pairing code, shown with a new secret, that

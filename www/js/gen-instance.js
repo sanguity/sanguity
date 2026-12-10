@@ -2,7 +2,10 @@
    bar, to tell installs apart), checking for new versions (off by default; GitHub's releases only, listed under
    Outside connections; "A new version is available" here, for admins), and the defaults new people start with (their
    time zone, date format and units, which each can still change). Each saved as it's changed, after the fresh check
-   (admin.js fresh, in the card). call(), sayIn() and toast() are the page's. */
+   (admin.js fresh, in the card). call(), sayIn() and toast() are the page's.
+   (#1597) A newer release is something to act on (giUpdate): its Upgrade notes, as words (untrusted text from GitHub:
+   textContent only, never a link; "- " lines a list), the releases page for any between, Back up now (Backups' own,
+   admin-backups.js bkBackUpNow) with when the last was taken, and how to update for the way this server runs. */
 "use strict";
 let GI = null;   // GET settings/install/instance: {name, updates, defaults, set, date_formats, units}
 const giMsg = (text, bad) => sayIn($("#genInstMsg"), text, bad);
@@ -34,6 +37,7 @@ function giDraw(note) {
         el("a", {href: u.url, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
         : el("p", {class: "hint", id: "giUpdSaid", text: said})],
       [el("label", {class: "check switch"}, upd), u.on ? el("button", {type: "button", class: "btn", id: "giUpdNow", text: "Check now", onclick: giCheck}) : null]),
+    u.newer ? giUpdate(u) : null,
     el("h3", {class: "sub", text: "Defaults for new people"}),
     el("p", {class: "hint", text: "What someone starts with when they first sign in."}),   // (#494: one line; the rest behind its ⓘ)
     aboutWords("Each person can still change their own, under Settings → Display → Dates and times and Units; nobody who has chosen already is changed."),
@@ -46,8 +50,42 @@ function giDraw(note) {
         el("label", {}, ({lab: "Lab tests", weight: "Weights", temperature: "Temperatures", height: "Heights"}[part] || part) + " ",
           sel("giUnit-" + part, Object.entries(choices), unit[part] || "reported", null,
             ev => giDefault("units", {...unit, [part]: ev.target.value}, ev.target)))))));
+  bkLastSay();   // (#1597) the last backup, once Backups' state is in (admin-backups.js)
   if (note) giMsg(note);
   if (back) document.getElementById(back)?.focus({preventScroll: true});
+}
+/* (#1597) before updating to u.latest: its Upgrade notes, a backup, then this install's steps */
+function giUpdate(u) {
+  const ways = u.how || [];
+  return el("div", {class: "upd", id: "giUpdate"},
+    el("h3", {class: "sub", text: `Updating to Sanguity ${u.latest}`}),
+    el("h4", {text: "Upgrade notes"}),
+    el("div", {id: "giUpdNotes", class: "upd-notes"}, ...(u.notes ? giNotes(u.notes) : [el("p", {class: "hint", text: "Its release notes have no upgrade notes."})])),
+    el("p", {class: "hint", id: "giUpdBetween"}, `If releases came out between ${u.current || "this server's version"} and ${u.latest}, read their upgrade notes too, on `,
+      el("a", {href: u.releases, rel: "noopener", target: "_blank", text: "the releases page"}), "."),
+    el("h4", {text: "1. Back up"}),
+    el("div", {class: "form inline"}, el("button", {type: "button", class: "btn", id: "giUpdBk", text: "Back up now", onclick: () => bkBackUpNow("#giUpdBkMsg")}),
+      el("span", {class: "hint", id: "giUpdBkLast"})),
+    el("span", {class: "msg", id: "giUpdBkMsg", role: "status"}),
+    el("h4", {text: "2. Update"}),
+    ways.length > 1 ? el("p", {class: "hint", text: "This server doesn't say how it was installed, so here is each way."}) : null,
+    el("div", {id: "giUpdHow"}, ...ways.map(w => el("div", {class: "upd-way"},
+      el("p", {}, el("b", {class: "upd-way-name", text: w.title}), `: ${w.say}`),
+      ...w.commands.map(c => el("div", {class: "copy-val-row"}, el("code", {text: c}), copyBtn(c, {what: "the command"})))))));
+}
+/* the notes as words: a "- " line an item of a list (a line under it, indented, more of it), any other line as it is */
+function giNotes(text) {
+  const out = [];
+  let list = null, item = null;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) { list = item = null; continue; }
+    if (line.startsWith("- ")) {
+      if (!list) out.push(list = el("ul"));
+      list.append(item = el("li", {text: line.slice(2).trim()}));
+    } else if (item && /^\s/.test(line)) item.append(" " + line.trim());
+    else { list = item = null; out.push(el("p", {text: line})); }
+  }
+  return out;
 }
 async function giName(value) {
   try {

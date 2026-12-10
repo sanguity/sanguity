@@ -758,8 +758,25 @@ const SgNav = (() => {
       }
       if (me && me.user && me.user.is_admin && me.backups_late && !locked)
         document.getElementById("settingsLink").append(" ", el("span", {class: "badge bk-late"}, icon("triangle-alert"), " backups late"));
+      if (me?.updated && !locked) updated(me.updated);
     }).catch(() => meSaid(null));
   });
+  /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" over the page, with its release notes, until
+     an admin dismisses it (the server keeps that) */
+  function updated(u) {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("updatedNotice")) return;
+    const close = el("button", {type: "button", class: "btn small", text: "Dismiss", "aria-label": `Dismiss: updated to ${u.version}`, onclick: async () => {
+      try { if (!(await api("settings/install/updates/seen", {method: "POST"})).ok) return; } catch (e) { return; }
+      const back = b.contains(document.activeElement);
+      b.remove();
+      if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
+    }});
+    const b = el("div", {class: "card sg-updated", id: "updatedNotice", role: "status"},
+      el("p", {}, el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
+        el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})), close);
+    main.before(b);
+  }
   /* nothing to go to but Log out (a password to change or a second factor to set up first, account.js) */
   function lock() {
     locked = true;
