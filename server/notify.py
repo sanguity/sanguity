@@ -449,8 +449,8 @@ def due_doses(db, now=None):
             continue
         meds = med_reminders.current(db, pid)
         for r, day, hm, at in due:   # of a medication still in the records, and not ended by the day they say it stopped
-            m = meds.get(r["med"])   # (#1161: nor on a day between the times it was taken)
-            if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m))}:
+            m = meds.get(r["med"])   # (#1161: nor on a day between the times it was taken; #1412: nor before it starts)
+            if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"))}:
                 continue
             for uid, created in people.items():
                 if at >= created and _make(db, f"doses:{pid}:{day.isoformat()}:{hm}:{uid}", uid, pid, "doses"):
