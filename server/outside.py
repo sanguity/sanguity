@@ -368,18 +368,20 @@ def address_refusal(ip):
     return None
 
 
-def refusal(purpose, host):
+def refusal(purpose, host, said=None):
     """Why Sanguity won't contact host for purpose, whatever the permit says (net.py asks before anything is sent), or
-    None: "No outside connections at all" is on, host is blocked, or its kind is switched off."""
+    None: "No outside connections at all" is on, host is blocked, or its kind is switched off. said: what the reason
+    calls it instead of its host (#1592: the sign-in page's, for anyone signed out)."""
     host = net.norm(host)
+    who = said or host
     if settings.install_value("outside.none"):
-        return f"Sanguity won't contact {host}: “No outside connections at all” is on, under Outside connections."
+        return f"Sanguity won't contact {who}: “No outside connections at all” is on, under Outside connections."
     a = _address(_name(host))
     if _name(host) in blocked_names() or (a is not None and a in blocked_addresses()):   # whatever the port
-        return f"Sanguity won't contact {host}: it's blocked under Outside connections."
+        return f"Sanguity won't contact {who}: it's blocked under Outside connections."
     kind = kind_of(purpose)
     if kind and not kind_on(kind):
-        return f"Sanguity won't contact {host}: {KINDS[kind][0]} is off under Outside connections."
+        return f"Sanguity won't contact {who}: {KINDS[kind][0]} is off under Outside connections."
     return None
 
 

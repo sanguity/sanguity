@@ -311,8 +311,8 @@ async def guard(request: Request, call_next):
     names (_foreign_host, #1064); the security log gets the name and path, nothing else the request carried."""
     if (name := _foreign_host(request)):
         _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
-        return JSONResponse({"detail": f"This address isn't one of this server's. Use {config.public_address()}."},
-                            status_code=400)
+        # (#1592) its public address not named: the refused name may be anyone's page
+        return JSONResponse({"detail": "This address isn't one of this server's."}, status_code=400)
     if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
         if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request)):
