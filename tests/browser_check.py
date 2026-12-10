@@ -16157,6 +16157,47 @@ def main():
                 db1091 = dbm1091.connect()
                 prof1091.delete_profile(db1091, pid1091)
                 db1091.close()
+                # (#1584) a double press on an empty profile's Save, its first follow-up's and its first medication's, saves
+                # one: the form stays busy until the first records are drawn, not only until they've come (a press while
+                # they were drawn, slowed here at the watch data's read, saved a second). The records not drawn before
+                # (their first read refused: "Couldn't load the records"), so the save's reply draws them (recordsFirst)
+                got1584, before1584 = [], len(problems)
+
+                def wait1584(r):
+                    page.wait_for_timeout(1500)
+                    try:
+                        r.continue_()
+                    except Exception:   # (answered as the route was taken off)
+                        pass
+                for link1584, typed1584 in (("#fuAddLink", "Book the scan (fictional)"), ("#medAddLink", "Pressed twice (fictional)")):
+                    pid1584 = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Pressed twice (fictional)'})}).then(r => r.json()).then(j => j.id)")
+                    refuse1584, slow1584 = f"**/api/profiles/{pid1584}/data", f"**/api/profiles/{pid1584}/watch"
+                    no1584 = lambda r: r.fulfill(status=503, content_type="application/json", body='{"detail": "Not now (a fictional outage)."}')
+                    page.route(refuse1584, no1584)
+                    page.goto(base + f"/?profile={pid1584}")
+                    page.wait_for_function(f"typeof PROFILE !== 'undefined' && PROFILE?.id === {pid1584} && !!document.querySelector('main > .empty')", timeout=20000)
+                    page.unroute(refuse1584, no1584)
+                    menu_click(page, link1584)
+                    page.wait_for_selector("#dbody form button[type=submit]", timeout=10000)
+                    settle(200)
+                    page.keyboard.type(typed1584)
+                    page.route(slow1584, wait1584)
+                    with page.expect_response(lambda q: q.request.method == "POST" and f"/api/profiles/{pid1584}/" in q.url, timeout=20000):
+                        page.click("#dbody form button[type=submit]")
+                    try:
+                        page.click("#dbody form button[type=submit]", timeout=1000)   # its records on their way to being drawn
+                    except Exception as x:   # (gone already: nothing to press twice, which the check can't tell from one saved)
+                        got1584.append(f"no second press: {x}"[:200])
+                    page.wait_for_function("!!DATA && !document.querySelector('main > .empty')", timeout=20000)
+                    settle(2000)
+                    page.unroute(slow1584, wait1584)
+                    got1584.append(js(f"api('profiles/{pid1584}/data').then(r => r.json()).then(d => [(d.followups || []).length, (d.medications || []).length])"))
+                    db1584 = dbm1091.connect()
+                    prof1091.delete_profile(db1584, pid1584)
+                    db1584.close()
+                problems[before1584:] = [x for x in problems[before1584:] if "503" not in x]   # (the records' first read, refused on purpose)
+                check("a double press on an empty profile's Save saves one: its first follow-up, and its first medication (#1584)",
+                      got1584 == [[1, 0], [0, 1]], got1584)
                 # (#1092's check) from another page, Add → Add a medication lands on Medications with the form open (it
                 # was the Overview, the tab left on), the address the tab's
                 page.goto(base + "/?profile=1#overview")
