@@ -2337,6 +2337,24 @@ class Backups(unittest.TestCase):
                 self.assertEqual(events[i - 1] if i else None, ("fsync", "file", (st.st_dev, st.st_ino)), "the file, before its rename")
                 self.assertEqual(events[i + 1:i + 2], [("fsync", "folder", (up.st_dev, up.st_ino))], "its folder, after")
 
+    def test_24b_a_new_key_file_reaches_the_disk(self):   # #1523, its review
+        """The first key, made at first start, is on disk (and the folder's record of it) before anything is sealed
+        with it: a power cut seconds later doesn't leave an empty key file beside data it can't read."""
+        key = os.path.join(TMP, "durable-1523b", "data_key")
+        events, real_fsync = [], os.fsync
+
+        def fsync(fd):
+            st = os.fstat(fd)
+            events.append(("folder" if stat.S_ISDIR(st.st_mode) else "file", (st.st_dev, st.st_ino)))
+            real_fsync(fd)
+        with mock.patch.object(os, "fsync", fsync):
+            self.assertTrue(crypto.make_key_file(key))
+        st, up = os.stat(key), os.stat(os.path.dirname(key))
+        self.assertEqual(events, [("file", (st.st_dev, st.st_ino)), ("folder", (up.st_dev, up.st_ino))])
+        self.assertEqual(stat.S_IMODE(st.st_mode), 0o600)
+        self.assertEqual(len(crypto.Keyring(key).load()[1]), 1, "one whole key")
+        self.assertFalse(crypto.make_key_file(key), "one there already is kept")
+
     def test_21b_a_move_aside_cut_short_keeps_both_halves(self):   # #1055, its closing recheck
         """A move of profiles/ to another disk copies, then deletes: cut short between the two, part of today's profiles/
         is in each place. Nothing of it is removed, and the restore says where each is rather than \"Nothing was
