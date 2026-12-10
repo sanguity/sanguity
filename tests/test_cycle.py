@@ -2221,5 +2221,44 @@ class Upgrade(unittest.TestCase):
         con.close()
 
 
+class Leftovers(unittest.TestCase):
+    def test_freed_space_keeps_no_bytes(self):   # #1546
+        """The app's connections zero what they free (secure_delete), so a re-labelled entry or a deleted setting
+        leaves no plain bytes in the file's free space, whatever SQLite's build defaults to."""
+        from unittest import mock
+        real = sqlite3.connect
+
+        def off_by_default(*a, **k):   # a build whose default is off (this one's may be on)
+            con = real(*a, **k)
+            con.execute("PRAGMA secure_delete=OFF")
+            return con
+        with mock.patch.object(dbm.sqlite3, "connect", off_by_default):
+            db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("PRAGMA secure_delete").fetchone()[0], 1)
+        finally:
+            db.close()
+
+    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    def test_the_activity_page_tells_cycle_entries_from_other_settings(self):   # #1546
+        """A cycle entry, new (its kind sealed) or re-labelled by schema step 62 ({"change"} alone), reads as cycle
+        tracking; any other setting's entry never does, one with a "change" of its own (a height typed in on the
+        import page, routes_manual.py) included."""
+        import subprocess
+        entries = [{"kind": "cycle", "change": "on"}, {"change": "delete"}, {"kind": "cycle", "change": "off"},
+                   {"setting": "heights", "label": "Height", "change": "add", "typed": True},
+                   {"setting": "units", "label": "Units"}, {"section": "labs", "label": "Labs", "reset": True}]
+        js = ("const vm = require('vm'), fs = require('fs'); const ctx = vm.createContext({});"
+              "vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);"
+              "ctx.entries = JSON.parse(process.argv[2]);"
+              "console.log(JSON.stringify(vm.runInContext('entries.map(d => describe({action: \"settings\", detail: d}))', ctx)));")
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "activity.js"), json.dumps(entries)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [
+            "turned cycle tracking on", "deleted the cycle records kept", "turned cycle tracking off, deleting what was kept",
+            "changed the setting “Height”", "changed the setting “Units”", "reset the Labs settings to their defaults"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
