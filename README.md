@@ -251,7 +251,9 @@ with a warning in the app's log naming it; take those lines out at your leisure.
 (`NOTIFY_TOKEN`) and the outbound proxy's password (`OUTBOUND_PROXY_PASSWORD`) may be kept in the environment on purpose, as an install that manages its identity provider as code
 or rotates secrets in a secret manager would. While one is set it wins and the app shows its row locked, **Managed by
 the environment**; each may instead be `NAME_FILE`, the path of a file holding it (a Docker secret), read at each use.
-Take it out and the app's own value is used again. See `.env.example`.
+Take it out and the app's own value is used again. See `.env.example`. The environment's client secret, proxy password
+and notification token go only to the issuer, proxy or server they were first sent to: to point one at another, change
+its value in the environment too.
 
 **A URL base, built-in HTTPS and an outbound proxy** (#1159; Settings → Install → General → Host, and Outside
 connections for the proxy) are tried at the next start and kept once the server runs healthy with them. With a URL base (Sanguity at

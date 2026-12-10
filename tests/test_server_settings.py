@@ -1150,20 +1150,24 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         try:
             self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
             restart()
+            ss.promote(say=QUIET)
             with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "from the environment"}):
                 self.assertEqual(outside.proxy().password, "from the environment")
                 self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
                 pw = self.c.get("/api/settings/install/restart").json()["proxy_password"]
                 self.assertEqual((pw["source"], pw["elsewhere"]), ("environment", True), "said before the restart")
                 restart()
+                ss.promote(say=QUIET)
                 self.assertEqual(outside.proxy().password, "", "never sent to another proxy")
                 self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080"}).status_code, 200)
                 restart()
+                ss.promote(say=QUIET)
                 self.assertEqual(outside.proxy().password, "from the environment", "its own proxy again")
                 self.assertFalse(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
             with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "a new one"}):
                 self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
                 restart()
+                ss.promote(say=QUIET)
                 self.assertEqual(outside.proxy().password, "a new one", "a new password: kept for where it goes next")
         finally:
             dbm.meta_set(db, "outside.proxy_password_env", None)

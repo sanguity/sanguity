@@ -31,7 +31,8 @@ not the server, visits the authorization endpoint.
 
 The provider's settings are the install's (meta OIDC_META, plain: none is a secret), its client secret apart
 (SECRET_META, encrypted with the data key, never given to a page), or the server's environment's OIDC_CLIENT_SECRET,
-which wins (#999's rule). Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's
+which wins (#999's rule). Each follows its issuer's scheme and host (#1553): a saved one is removed when the issuer moves
+to another; the environment's goes only to the issuer it was first sent to (SECRET_ENV_META), as notify.py's token. Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's
 sub), the account, when linked and last used, and the name the provider gave for it (encrypted), to show.
 """
 import base64, hashlib, hmac, json, logging, re, secrets, threading, time, urllib.parse
@@ -44,6 +45,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from . import config, crypto, db as dbm, net, outside, security as sec, smart
 
 OIDC_META, SECRET_META = "oidc", "oidc.secret"
+SECRET_ENV_META = "oidc.secret_env"   # (#1553) the issuer the environment's client secret was first sent to (and a hash of it)
 AUTH_TIME_META = "oidc.auth_time"   # (#1187's review) the provider as set up when its last ID token said when (says_when)
 SECRET_ENV = "OIDC_CLIENT_SECRET"
 PURPOSE = "Sign-in provider"
@@ -217,10 +219,48 @@ def _saved_secret(db):
         return ""
 
 
+def _origin(issuer):
+    """An issuer's scheme and host (with its port): what its client secret is kept for (#1553)."""
+    u = urllib.parse.urlsplit(issuer or "")
+    return f"{u.scheme}://{u.netloc}".lower() if u.netloc else ""
+
+
+def _env_origin(db, v, claim=False):
+    """(#1553, as notify's token) The issuer (origin) the environment's secret v is kept for; with claim, the one set up
+    now, when it's kept for none yet (or for an earlier secret)."""
+    h = hashlib.sha256(v.encode()).hexdigest()
+    stored = dbm.meta_get(db, SECRET_ENV_META)
+    try:
+        kept = json.loads(crypto.dec(stored)) if stored else {}
+    except (ValueError, crypto.KeyError_):   # (sealed with a key since removed: as none kept)
+        kept = {}
+    if kept.get("hash") == h:
+        return kept.get("origin")
+    if claim and (now := _origin(load(db)["issuer"])):
+        dbm.meta_set(db, SECRET_ENV_META, crypto.enc(json.dumps({"origin": now, "hash": h})))
+        return now
+    return None
+
+
+def secret_elsewhere(db):
+    """Whether the environment's client secret was first sent to another issuer, so isn't sent to this one (the page
+    says so)."""
+    v = config.managed(SECRET_ENV)
+    return v is not None and _env_origin(db, v) not in (None, _origin(load(db)["issuer"]))
+
+
 def client_secret(db):
+    """The client secret to send to the provider set up now, or "". The environment's goes only to the issuer (scheme
+    and host) it was first sent to, kept for it from then on (#1553); a new one there goes to the next it's sent to."""
     if (v := config.managed(SECRET_ENV)) is not None:   # (read at each use: a rotated secret applies)
-        return v
+        return v if _env_origin(db, v, claim=True) == _origin(load(db)["issuer"]) else ""
     return _saved_secret(db)
+
+
+def moved(before, after):
+    """(#1553) The issuer moved to another scheme and host (or was taken away): a client secret saved for it isn't
+    sent there, but typed again."""
+    return bool(before["issuer"]) and _origin(after["issuer"]) != _origin(before["issuer"])
 
 
 def clean(cfg, changes):
@@ -233,8 +273,11 @@ def clean(cfg, changes):
 
 
 def save(db, cfg, secret=None):
-    """Store the provider (cfg as clean made it); secret: a new client secret, "" to remove it, None to keep it."""
+    """Store the provider (cfg as clean made it); secret: a new client secret, "" to remove it, None to keep it (but
+    removed when the issuer moves to another scheme and host: moved, #1553)."""
     before = load(db)
+    if secret is None and moved(before, cfg):
+        secret = ""
     if any(cfg[k] != before[k] for k in ("issuer", "client_id")) or secret is not None:
         cfg = {**cfg, "changed": dbm.now()}   # its identities' sign-ins before this don't show it works (may_go_only)
     if not configured(cfg):

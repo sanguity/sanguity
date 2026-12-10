@@ -592,7 +592,8 @@ def _restart_state():
     st["https"] = _https_state()
     nxt = server_settings.next_values().get("OUTBOUND_PROXY", "")   # (#1159) its password: write-only, or the environment's
     st["proxy_password"] = {"source": outside.proxy_password_source(address=nxt),
-                            "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV}
+                            "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV,
+                            "elsewhere": outside.proxy_password_elsewhere(nxt)}   # (#1553) the environment's, kept for another
     if not settings.connected_sources():   # (#1096) none of theirs while they're off, as About's limits
         st["settings"] = [r for r in st["settings"] if r["section"] not in CS_SECTIONS]
     kind = general.deployment()

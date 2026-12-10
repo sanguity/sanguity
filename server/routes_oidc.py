@@ -253,6 +253,7 @@ def _install(db, request):
     origin = _page_origin(request)
     return {**{k: cfg[k] for k in oidc.FIELDS}, "only": bool(cfg["only"]) and oidc.configured(cfg),
             "configured": oidc.configured(cfg), "secret": oidc.secret_source(db), "secret_env": config.managed_by(oidc.SECRET_ENV) or oidc.SECRET_ENV,
+            "secret_elsewhere": oidc.secret_elsewhere(db),   # (#1553) the environment's, first sent to another issuer
             "managed": oidc.managed_vars(),
             "redirect_uri": oidc.redirect_uri(origin), "from_public_address": bool(config.public_address()),
             "hosts": oidc.hosts(db), "linked": db.execute("SELECT COUNT(*) FROM oidc_identities WHERE issuer=?",
@@ -299,6 +300,8 @@ def install_put(body: Provider, request: Request, s=Depends(admin), db=Depends(g
         if k in oidc.FIELDS and getattr(body, k) is not None and after[k] != before[k] or k == "only" and body.only is not None and body.only != bool(before["only"]):
             raise HTTPException(409, f"The {NAMES.get(k, 'sign in with OIDC only')} is managed by the server's environment ({name}), so "
                                      f"it can't be changed here. Change it there, or take {name} out to change it here.")
+    if secret is None and oidc.moved(before, after) and oidc.secret_source(db) == "install":
+        secret = ""   # (#1553) one saved for the issuer's old host isn't sent to its new one (oidc.save): logged as removed
     changed = [k for k in oidc.FIELDS if after[k] != before[k]]
     if secret is not None and (secret or oidc.secret_source(db)):
         changed.append("secret")

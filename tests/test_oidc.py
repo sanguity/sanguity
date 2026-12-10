@@ -1047,7 +1047,7 @@ class OIDC(unittest.TestCase):
     def test_restoring_keeps_todays_provider_and_identities(self):   # (the access tables, test_backups has the restore)
         from server import backup
         self.assertIn("oidc_identities", backup.ACCESS_TABLES)
-        self.assertTrue({"oidc", "oidc.secret"} <= set(backup.ACCESS_META))
+        self.assertTrue({"oidc", "oidc.secret", oidc.SECRET_ENV_META} <= set(backup.ACCESS_META))
 
 
     def test_the_environment_may_manage_the_provider_opt_in(self):
