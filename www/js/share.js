@@ -5,7 +5,8 @@
    api/share/view in the request body. Once read it goes from the address (#1555: a printed page's header or footer
    has the address, so each sheet carried a working link), kept for the page's own requests and, for a reload, in its
    history entry (history.state). The answer holds only what the link shows; nothing here can change anything,
-   sign anyone in or reach any other page's data. No cookie is used or set, and nothing is kept in this browser.
+   sign anyone in or reach any other page's data. No cookie is used or set, and nothing is kept in this browser: the
+   page doesn't load pwa.js, so no service worker (#1590), and one an earlier version registered here is removed.
    Dates are shown in this browser's own zone and format (dates.js, without anyone's settings).
    For a clinician (#289): a bar of the sections that stays in view, lab results as one table of the latest ones that
    open their histories, labs by the names the profile gives them, and Print (app.css's print rules: the records, not the controls).
@@ -428,3 +429,6 @@ async function shLoad() {
 }
 shLoad();
 addEventListener("hashchange", shLoad);
+// (#1590) no service worker for a share link's visitor: one the app registered here before (when this page loaded
+// pwa.js) is removed
+navigator.serviceWorker?.getRegistration().then(r => r?.unregister()).catch(() => {});
