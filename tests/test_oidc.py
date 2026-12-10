@@ -972,6 +972,32 @@ class OIDC(unittest.TestCase):
         self.assertEqual(oidc.client_secret(db), SECRET)
         db.close()
 
+    def test_a_secret_the_keys_cant_open_or_an_unclosed_bracket_answers_no_500(self):   # #1529
+        """A saved client secret this install's keys can't open is as none saved (said once in the log, never its value):
+        the sign-in ends in the provider's refusal, said plainly, and the page shows none saved. An issuer whose address
+        can't be parsed (an unclosed IPv6 bracket) gets the field's own message."""
+        import base64
+        ada = self.set_up()
+        self.link("kim", "kim-subject-1")
+        db = dbm.connect()
+        dbm.meta_set(db, oidc.SECRET_META, crypto.FIELD + base64.b64encode(b"\0\0\0\0" + b"x" * 40).decode())   # a removed key's
+        oidc._said.clear()
+        with self.assertLogs("sanguity.oidc", "WARNING") as logs:
+            self.assertEqual(oidc.client_secret(db), "")
+            self.assertEqual(oidc.client_secret(db), "")
+        self.assertEqual(len(logs.output), 1, "said once")
+        dbm.meta_set(db, oidc.SECRET_META, crypto.FIELD + "not base64 at all!")
+        self.assertEqual(oidc.client_secret(db), "")
+        db.close()
+        self.assertIsNone(ada.get("/api/settings/install/oidc").json()["secret"], "as none saved: set it again")
+        c, r = self.oidc_sign_in()
+        self.assertEqual(r.status_code, 502, r.text)
+        self.assertIn("refused Sanguity's client ID or secret", r.json()["detail"])
+        for issuer in ("https://[::1", "https://[not-an-address]/realm"):
+            r = ada.put("/api/settings/install/oidc", json={"issuer": issuer}, headers=H)
+            self.assertEqual(r.status_code, 400, r.text)
+            self.assertIn("full https:// address", r.json()["detail"])
+
     def test_restoring_keeps_todays_provider_and_identities(self):   # (the access tables, test_backups has the restore)
         from server import backup
         self.assertIn("oidc_identities", backup.ACCESS_TABLES)
