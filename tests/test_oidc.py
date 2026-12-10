@@ -322,7 +322,14 @@ class OIDC(unittest.TestCase):
         c, url = self.start()
         self.assertNotIn("prompt", q(url), "no Log out in this browser: not asked")
         self.assertEqual(self.come_back(c, url).status_code, 200)
-        self.assertEqual(c.post("/api/logout", headers=H).status_code, 200)
+        r = c.post("/api/logout", headers=H)
+        self.assertEqual(r.status_code, 200)
+        mark = [v for v in r.headers.get_list("set-cookie") if "oidc" in v]
+        self.assertEqual(len(mark), 1, mark)
+        self.assertTrue(mark[0].startswith("sanguity_oidc_out="), mark)
+        self.assertIn("path=/api/login/oidc", mark[0].lower(), "over plain HTTP, sent only to the provider's routes")
+        self.assertIn("httponly", mark[0].lower())
+        self.assertIn("samesite=strict", mark[0].lower())
         c, url = self.start(c)
         self.assertEqual(q(url).get("prompt"), "login", "the next sign-in after Log out asks who it is")
         self.assertNotIn("prompt", q(self.start()[1]), "another browser isn't asked")
@@ -337,6 +344,8 @@ class OIDC(unittest.TestCase):
             self.assertTrue(mark[0].startswith("__Host-sanguity_oidc_out="), mark)
             self.assertIn("Path=/;", mark[0])
             self.assertIn("Secure", mark[0])
+            self.assertIn("httponly", mark[0].lower())
+            self.assertIn("samesite=strict", mark[0].lower())
             c = client()
             c.cookies.set("__Host-sanguity_oidc_out", mark[0].split(";")[0].split("=", 1)[1])
             self.assertEqual(q(self.start(c)[1]).get("prompt"), "login", "over HTTPS, as over plain HTTP")
@@ -370,8 +379,10 @@ class OIDC(unittest.TestCase):
         self.assertEqual(tries(), before[0] + 2)
         for issuer, (at, e) in list(oidc._cache.failed.items()):   # the window over
             oidc._cache.failed[issuer] = (at - oidc.FAILED_SECONDS - 1, e)
-        self.assertEqual(client().post("/api/login/oidc/start", headers=H).status_code, 502)
-        self.assertEqual(tries(), before[0] + 3, "asked again once the window is over")
+        for _ in range(3):
+            self.assertEqual(client().post("/api/login/oidc/start", headers=H).status_code, 502)
+        self.assertEqual((tries(), rows()), (before[0] + 3, before[1] + 3),
+                         "asked again once the window is over: one attempt and one row in the next window too")
         self.idp.down = False
         for issuer, (at, e) in list(oidc._cache.failed.items()):
             oidc._cache.failed[issuer] = (at - oidc.FAILED_SECONDS - 1, e)
