@@ -1018,9 +1018,10 @@ class HowToUpdate(unittest.TestCase):
         from server import general
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
             part = re.search(r"^### Updating\n(.*?)^### ", f.read(), re.M | re.S).group(1)
-        flat = " ".join(part.split())
+        flat = " ".join(part.replace("`", "").split())   # (the app's words are plain: README's code marks aside)
         self.assertEqual(list(general.UPDATE), ["release", "compose", "truenas", "unraid", "casaos", "allinone"])
         self.assertTrue(set(general.UPDATE) <= set(general.KINDS))
+        self.assertIn("SANGUITY_VERSION", general.UPDATE["release"][1], "README's note: a version .env picks is changed too")
         for kind, (title, say, commands) in general.UPDATE.items():
             self.assertIn(f"**{title}:** {say}", flat, kind)
             for c in commands:

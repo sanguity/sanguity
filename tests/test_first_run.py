@@ -48,7 +48,8 @@ def client():
 class FirstRun(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ctx = client().__enter__()   # start-up: the database; no build, so no profile
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.1"}):   # (#1597) as a released image runs
+            cls.ctx = client().__enter__()   # start-up: the database; no build, so no profile
         db = dbm.connect()
         dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
         db.close()
@@ -68,6 +69,15 @@ class FirstRun(unittest.TestCase):
         st = client().get("/api/setup").json()
         self.assertTrue(st["needed"])
         self.assertFalse(st["records"])   # nothing here for the first account to own
+        # (#1597) a start with no account yet marks the version it starts on, so an admin made on the command line
+        # (server.manage create-user --admin) isn't told it was updated to it
+        from server import updates
+        db = dbm.connect()
+        try:
+            self.assertEqual(dbm.meta_get(db, updates.SEEN), "9.9.1")
+            db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,))   # (test_2: first-run setup marks it too)
+        finally:
+            db.close()
 
     def test_2_setup_with_the_demo(self):
         # the receiver writes an empty summary for its own slot as it starts (watch/receiver.py): it isn't the first
