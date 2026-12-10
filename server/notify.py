@@ -192,14 +192,23 @@ def _follow(db):
     """Every topic made new (dropped, to be made again as each is next wanted) when the server's origin isn't the one
     they were made for."""
     now = origin()
-    if not now:
+    if not now or dbm.meta_get(db, TOPICS_META) == now:
         return
-    was = dbm.meta_get(db, TOPICS_META)
-    if was != now:
-        if was is not None:   # each made again now, marked (#1558): it was dropped, unsaid, to be made as next wanted
-            for (uid,) in db.execute("SELECT user_id FROM notify_topics").fetchall():
-                _put(db, uid, dbm.now())
-        dbm.meta_set(db, TOPICS_META, now)
+    if db.in_transaction:   # (a caller's, already holding the write lock)
+        _follow_now(db, now)
+    else:
+        with dbm.transaction(db):   # one caller re-makes them: the next finds the origin saved
+            _follow_now(db, now)
+
+
+def _follow_now(db, now):
+    was = dbm.meta_get(db, TOPICS_META)   # (again, under the write lock)
+    if was == now:
+        return
+    if was is not None:   # each made again now, marked (#1558): it was dropped, unsaid, to be made as next wanted
+        for (uid,) in db.execute("SELECT user_id FROM notify_topics").fetchall():
+            _put(db, uid, dbm.now())
+    dbm.meta_set(db, TOPICS_META, now)
 
 
 def topics_made_new(db, value):
@@ -237,7 +246,7 @@ def renew(db, uid):
 
 
 def renewed(db, uid):
-    """Whether this person's topic was made new without their asking, and not copied or tested since (#1558)."""
+    """Whether this person's topic was made new along with another change (not by Make a new topic), and not copied or tested since (#1558)."""
     r = db.execute("SELECT renewed FROM notify_topics WHERE user_id=?", (uid,)).fetchone()
     return bool(r and r[0] is not None)
 
@@ -263,7 +272,7 @@ def new_topic(db, uid):
 
 
 def _put(db, uid, renewed=None):
-    """A new topic saved for this person (renewed: when it was made new without their asking, #1558) -> the topic"""
+    """A new topic saved for this person (renewed: when, if made new along with another change, #1558) -> the topic"""
     t = TOPIC_PREFIX + secrets.token_urlsafe(18)
     db.execute("""INSERT INTO notify_topics(user_id, topic, created, renewed) VALUES(?, ?, ?, ?)
                   ON CONFLICT(user_id) DO UPDATE SET topic=excluded.topic, created=excluded.created, renewed=excluded.renewed""",

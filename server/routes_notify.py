@@ -9,8 +9,8 @@
                                            (logged: notify.test)
   GET  /api/me/notify                      whether this server sends any, to which host, this person's own topic's
                                            address (made the first time, once a server is set: theirs alone to
-                                           subscribe to), whether it was made new without their asking and not
-                                           copied or tested since (renewed, #1558: the card's mark), and their
+                                           subscribe to), whether it was made new along with another change
+                                           (not Make a new topic) and not copied or tested since (renewed, #1558: the card's mark), and their
                                            choices for each profile they can see
   PUT  /api/me/notify                      {profile, kind, on}: one turned on or off (in the profile's activity: notify)
   POST /api/me/notify/topic                Make a new topic: this person's replaced, the old one sent nothing more
