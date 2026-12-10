@@ -934,6 +934,79 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                 self.assertLess(time.monotonic(), until, "the HTTPS port never answered once the start-up was done")
                 time.sleep(0.2)
 
+    def test_b6_built_in_https_closes_an_unfinished_request_head_and_caps_connections(self):
+        """(#1519) The built-in HTTPS listener, as python -m server builds it, closes a connection whose request head
+        hasn't all arrived within a minute (nginx's client_header_timeout; a second here), the first request's or a
+        later one's on a kept-alive connection, and caps its connections at nginx's worker_connections. A head that
+        arrives in parts in time is answered, and so is a request its app takes longer than that to answer."""
+        import asyncio, socket, ssl, threading, time
+        from server import __main__ as entry
+
+        async def app(scope, receive, send):
+            if scope["type"] != "http":
+                return
+            if scope["path"] == "/slow":
+                await asyncio.sleep(1.5)
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"2")]})
+            await send({"type": "http.response.body", "body": b"ok"})
+        cert, key = make_certificate("head")
+        port = free_port()
+        https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+        with mock.patch.object(entry, "HEAD_SECONDS", 1, create=True):
+            t = threading.Thread(target=https.run, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+                self.addCleanup(s.close)
+                return s
+
+            def closed_after(s):   # seconds until the server closed it (TimeoutError if it never does)
+                began = time.monotonic()
+                try:
+                    while s.recv(1024):
+                        pass
+                except (ConnectionError, ssl.SSLError):
+                    pass
+                return time.monotonic() - began
+
+            def answer(s):
+                got = b""
+                while b"ok" not in got:
+                    chunk = s.recv(1024)
+                    self.assertTrue(chunk, got)
+                    got += chunk
+                return got
+            s = connect()
+            s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n")   # no blank line: never finished
+            self.assertLess(closed_after(s), 4, "an unfinished head closed after the timeout")
+            s = connect()
+            s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"))
+            s.sendall(b"GET / HTTP/1.1\r\n")   # kept alive, then a second head that never finishes
+            self.assertLess(closed_after(s), 4, "a later head on a kept-alive connection too")
+            s = connect()
+            s.sendall(b"GET / HTTP/1.1\r\n")
+            time.sleep(0.4)
+            s.sendall(b"Host: health.example.test\r\n\r\n")
+            self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"), "a head in parts, all in time")
+            s = connect()
+            s.sendall(b"GET /slow HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"), "the head arrived: the app may take its time")
+        self.assertEqual(entry.HEAD_SECONDS, 60, "nginx's client_header_timeout")
+        self.assertEqual(https.config.limit_concurrency, 1024, "docker/nginx-main.conf's worker_connections")
+        with open(os.path.join(ROOT, "docker", "nginx-main.conf"), encoding="utf-8") as f:
+            self.assertIn("worker_connections 1024;", f.read())
+
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
         profile's name, a value typed in or a password."""
