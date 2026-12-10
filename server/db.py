@@ -1319,9 +1319,10 @@ SCHEMA = [
     # notify_optins: a person's opt-in, per profile they can see and per kind ("results": a connected source's pull
     # brought new records; "doses": a dose of a schedule line with Remind me on is due). notify_sent: each
     # notification, made once for each person who wants it (key: what it's for and whose, "results:<import id>:<user>"
-    # or "doses:<profile id>:<day>:<HH:MM>:<user>", so a restart never makes it again), then sent in the background to
-    # that person's topic and retried: its state, tries and next try. It holds no message: the words are made as it's
-    # sent (notify.message), from its kind and the profile's name alone.
+    # or "doses:<profile id>:<the dose's moment, Unix seconds>:<user>", #1572; before it "doses:<profile id>:<day>:
+    # <HH:MM>:<user>", so a restart never makes it again), then sent in the background to that person's topic and
+    # retried: its state, tries and next try. It holds no message: the words are made as it's sent (notify.message),
+    # from its kind and the profile's name alone.
     """
     CREATE TABLE notify_topics(
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
