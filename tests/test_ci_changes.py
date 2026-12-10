@@ -328,8 +328,8 @@ class TestInstallStepRetries(unittest.TestCase):
                 self.assertIn("sleep ", run, where)
                 self.assertNotIn("--with-deps", run, where)   # one retried call for apt, one for the download
                 self.assertNotIn("apt-get update", run, where)   # install-deps runs its own
-                self.assertIn("sudo -E timeout -k 10 120 python -m playwright install-deps chromium", run, where)   # the timeout inside sudo: it can't kill a root process from outside
-                self.assertIn("DPkg::Lock::Timeout=60", run, where)
+                self.assertRegex(run, r"sudo -E timeout -k 10 120 .*-m playwright install-deps chromium", where)   # the timeout inside sudo: it can't kill a root process from outside
+                self.assertIn("DPkg::Lock::Timeout", run, where)   # in apt's config: playwright runs apt-get itself
                 self.assertNotRegex(run, r"timeout \d+ sudo", where)
                 self.assertRegex(run, r"retry .*playwright install-deps", where)
                 self.assertRegex(run, r"retry .*playwright install chromium", where)
