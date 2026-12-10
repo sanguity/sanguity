@@ -33,9 +33,10 @@ async function ownSend(method, path, body, msg) {
   catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
   if (!r.ok) { free(); say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
   if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
-  free();
-  if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records
-  else storeRecords(j.records);
+  try {
+    if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records
+    else storeRecords(j.records);
+  } finally { free(); }   // (#1584) its form busy till they're drawn: a second press while they were saved a second
   return j;
 }
 const fuById = id => fuAll().find(f => f.id === id);
