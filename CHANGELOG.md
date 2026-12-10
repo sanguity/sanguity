@@ -120,6 +120,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
 - **PUID or PGID set to 0 (root)** is now refused by setup, which says so in its log: set both to a user and group
   other than root (#1548).
+- Settings → Install → Accounts: an account's menu now lists every linked sign-in, including one linked at an earlier
+  sign-in provider (marked "earlier provider"), each with Unlink, so an identity that would sign in again if that
+  provider were set back can be seen and removed (#1588).
 
 ## [0.3.0] - 2026-12-07
 
