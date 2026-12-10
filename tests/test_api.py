@@ -1521,6 +1521,12 @@ class Api(unittest.TestCase):
         r = jem.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "Key"}, headers=O)
         self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 0), r.text)
         self.assertEqual(jem_again.get("/api/me").status_code, 200)
+        # (c) the authenticator app beside a passkey ends nothing: the sessions made since passed a second step
+        secret = jem.post("/api/me/2fa/start", json={"password": "jem1568 keeps a long passphrase"}, headers=H).json()["secret"]
+        r = jem.post("/api/me/2fa/confirm", json={"code": code(secret), "password": "jem1568 keeps a long passphrase"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 0), r.text)
+        self.assertEqual(jem_again.get("/api/me").status_code, 200)
+        self.assertEqual(known("jem1568"), 2)
         # (d) the other account's session through all of it
         self.assertEqual(ola.get("/api/me").status_code, 200)
         self.assertEqual(known("ola1568"), 1)
