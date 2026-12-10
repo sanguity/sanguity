@@ -29,9 +29,9 @@ receiver rewrites its archived uploads, and as it's uploaded while tracking is o
 cycle records only while tracking is on, and sexual activity never. One an older version kept as it came, or a backup
 made by one brings back, is written so once at start-up (strip_old).
 """
-import itertools, json, os, secrets, shutil
+import itertools, json, os, secrets, shutil, sqlite3, urllib.request
 
-from . import crypto, cycle, db as dbm, uploads
+from . import config, crypto, cycle, db as dbm, uploads
 
 KEY = "_cycle"
 
@@ -445,18 +445,12 @@ def drop_imported(db, pid, who=None, ip=None):
     Apple Health export the profile's uploads hold is written again without them (strip_uploads, #555). Only then is
     the profile's part owed taken off (_owe, #1205): returns whether it was, False when a rewrite failed (kept owed, so
     the page says so and each start tries again). Owed, it does only what there was when the deletion was asked (the
-    ids _owe noted): a start's retry leaves alone what was uploaded, imported or read for review since."""
+    ids _owe noted): a start's retry leaves alone what was uploaded, imported or read for review since. (#1591) Its
+    job rows count them no more (_uncount), and the profile's data a restore set aside is done as well (_drop_aside)."""
     from . import export, jobs
     lim = _owed(db).get(int(pid))
     up_to, imp_to, job_to = lim or (None, None, None)
-    if imp_to is None:
-        shutil.rmtree(imported_dir(pid), ignore_errors=True)
-    elif os.path.isdir(imported_dir(pid)):
-        for n in os.listdir(imported_dir(pid)):
-            if n.endswith(".json") and n[:-5].isdigit() and int(n[:-5]) <= imp_to:
-                os.remove(os.path.join(imported_dir(pid), n))
-        if not os.listdir(imported_dir(pid)):
-            os.rmdir(imported_dir(pid))
+    _drop_files(imported_dir(pid), imp_to)
     export.strip_uploads(db, pid, cycle=False, upto=up_to)   # and an export of Sanguity's uploaded here, its cycle/cycle.json (#918)
     q = "SELECT id FROM jobs WHERE profile_id=? AND (state='preview' OR state='running' AND stage IS NOT 'saving')"
     for (jid,) in db.execute(q + ("" if job_to is None else " AND id<=?"), (pid,) + (() if job_to is None else (job_to,))).fetchall():
@@ -478,10 +472,15 @@ def drop_imported(db, pid, who=None, ip=None):
                     # and read again without them (#534): what's new then
                     db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (crypto.enc(json.dumps({**report, "stamp": None})), jid))
                     jobs.freshen_held(db, pid, jid)
-    try:
-        strip_uploads(db, pid, upto=up_to)   # and the exports uploaded, written again without them (#555)
-    except NotRewritten as e:
-        print(f"Deleting cycle records: {e.said} It's tried again at the next start.", flush=True)   # (no profile named, #935)
+    _uncount(db, pid, job_to)
+    said = []
+    for strip in (lambda: strip_uploads(db, pid, upto=up_to), lambda: _drop_aside(db, pid, lim)):   # and the exports
+        try:   # uploaded, written again without them (#555); and what a restore set aside (#1591)
+            strip()
+        except NotRewritten as e:
+            said.append(e.said)
+    if said:
+        print(f"Deleting cycle records: {' '.join(said)} It's tried again at the next start.", flush=True)   # (no profile named, #935)
         with dbm.transaction(db):   # owed still, whatever another deletion's run did meanwhile
             owed = _owed(db)
             if int(pid) not in owed:
@@ -489,6 +488,124 @@ def drop_imported(db, pid, who=None, ip=None):
         return False
     _paid(db, pid, lim)
     return True
+
+
+def _drop_files(d, upto):
+    """(drop_imported) The imports' own cycle records in d (imported_dir's), up to import id upto (None: all), and d
+    once it's empty."""
+    if upto is None:
+        shutil.rmtree(d, ignore_errors=True)
+    elif os.path.isdir(d):
+        for n in os.listdir(d):
+            if n.endswith(".json") and n[:-5].isdigit() and int(n[:-5]) <= upto:
+                os.remove(os.path.join(d, n))
+        if not os.listdir(d):
+            os.rmdir(d)
+
+
+def _uncount(db, pid, job_to):
+    """(#1591, drop_imported) The profile's saved, failed and cancelled jobs, up to job id job_to (None: all), count no
+    cycle records: a saved import's "cycle" (#534) and a cancelled preview's counts kept them in the sealed summary, in
+    every backup after, once the setting itself was forgotten (#935)."""
+    q = "SELECT id, summary FROM jobs WHERE profile_id=? AND state IN ('done', 'failed', 'discarded') AND summary IS NOT NULL"
+    with dbm.transaction(db):
+        for r in db.execute(q + ("" if job_to is None else " AND id<=?"), (pid,) + (() if job_to is None else (job_to,))).fetchall():
+            try:
+                v = json.loads(crypto.dec(r["summary"]))
+            except (ValueError, TypeError, crypto.KeyError_):
+                continue
+            if not isinstance(v, dict):
+                continue
+            counts = v["counts"] if isinstance(v.get("counts"), dict) else {}
+            if [x for x in (v.pop("cycle", None), counts.pop("cycle", None)) if x is not None]:
+                db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(v)), r["id"]))
+
+
+EXPORTED = b'"note": "Menstrual cycle records'   # (_drop_aside) the head of an export's cycle/cycle.json (for_export's)
+
+
+def _drop_aside(db, pid, lim):
+    """(#1591) The profile's data a restore set aside in the data folder (before-restore-<time>/profiles/<id>/,
+    backup.replaced(), kept RESTORE_KEEP_DAYS), where it's this profile's (_same_profile: a backup from another copy
+    of the install can give its number to another person, #1189), done as drop_imported does the live data, up to
+    the ids the deletion covers (lim, _owe's; None: all): the imports' own cycle files deleted, each Apple Health
+    export among its uploads written again without them, and sexual activity (as strip_uploads, in a child), an
+    uploaded Sanguity export's cycle/cycle.json deleted (no row says which file it is there: found by its head), and
+    a waiting preview's taken out. NotRewritten when one couldn't be, as strip_uploads. The phone and watch data a
+    restore left (watch-restored-<time>/, the receiver's own before-restore-<time>/) isn't reached: the receiver
+    deletes it as it takes it in, or it goes with its folder."""
+    from . import backup, sandbox
+    up_to, imp_to, job_to = lim or (None, None, None)
+    types, failed = sorted(_left_out(False)), []
+    for r in backup.replaced():
+        aside = os.path.join(config.DATA_DIR, r["name"])
+        base = os.path.join(aside, "profiles", str(int(pid)))
+        if r["kind"] != "data" or not os.path.isdir(base) or not _same_profile(db, pid, aside):
+            continue
+        _drop_files(os.path.join(base, "watch", "cycle"), imp_to)
+        for path in _numbered(os.path.join(base, "previews"), job_to):
+            try:
+                held = json.loads(crypto.read_file(path))
+            except (OSError, ValueError, crypto.KeyError_):   # (as drop_imported passes one over)
+                continue
+            if isinstance(held, dict) and isinstance(held.get("watch"), dict) and held["watch"].pop("cycle", None) is not None:
+                try:
+                    crypto.write_file(path, json.dumps(held, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+                except OSError as e:
+                    failed.append(type(e).__name__)
+        for folder in _numbered(os.path.join(base, "uploads"), up_to):
+            for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                path = os.path.join(folder, n)
+                if n.endswith(".tmp") or not os.path.isfile(path):
+                    continue
+                try:
+                    kind = _head_kind(path)
+                    if kind == "health":
+                        with uploads._rewrite_lock(pid):
+                            uploads.rewrite_file(path, "server.cycle_tracking:_stripped", types)
+                    elif kind == "exported":
+                        os.remove(path)
+                except sandbox.Refused:
+                    failed.append(REFUSED)
+                except ValueError:   # (not readable: as strip_uploads leaves one)
+                    continue
+                except (crypto.KeyError_, OSError) as e:
+                    failed.append(getattr(e, "child_type", None) or type(e).__name__)
+    if failed:
+        raise NotRewritten(failed)
+
+
+def _same_profile(db, pid, aside):
+    """(_drop_aside) Whether the profile a restore set aside under this number is this one: the same profiles.uid in
+    the database set aside with it (backup._same_profiles' identity). One that can't be told (no database there, none
+    readable, a row gone) is taken as this one: its cycle records go."""
+    try:
+        con = sqlite3.connect(f"file:{urllib.request.pathname2url(os.path.join(aside, 'sanguity.db'))}?mode=ro", uri=True)
+        try:
+            then = con.execute("SELECT uid FROM profiles WHERE id=?", (int(pid),)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return True
+    now = db.execute("SELECT uid FROM profiles WHERE id=?", (int(pid),)).fetchone()
+    return not then or not now or then[0] == now[0]
+
+
+def _numbered(d, upto):
+    """(_drop_aside) The paths of d's entries named by a number, up to upto (None: all), in order."""
+    names = [n for n in os.listdir(d) if n.isdigit()] if os.path.isdir(d) else []
+    return [os.path.join(d, n) for n in sorted(names, key=int) if upto is None or int(n) <= upto]
+
+
+def _head_kind(path):
+    """(_drop_aside) "health" for an Apple Health export (<HealthData in its head), "exported" for a Sanguity export's
+    cycle/cycle.json, else None: a sealed file's head, read alone."""
+    pieces = crypto.iter_file(path)
+    try:
+        health, rest = _peek(pieces)
+        return "health" if health else "exported" if EXPORTED in next(rest, b"")[:200] else None
+    finally:
+        pieces.close()
 
 
 RESTORED = "cycle_restored"   # meta, sealed: the profiles a restore brought back cycle records of that it doesn't keep (#964)
