@@ -6,7 +6,7 @@ backups, deleting the profile and start-up tidying. Fictional data only, in a te
   pip install -r requirements-dev.txt
   python3 tests/test_uploads.py
 """
-import atexit, io, json, os, shutil, stat, sys, tempfile, time, unittest, zipfile
+import atexit, fcntl, io, json, os, shutil, stat, sys, tempfile, time, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, export, main, profiles as prof, uploads   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, export, jobs, main, profiles as prof, sync, uploads   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -41,10 +41,55 @@ def zip_bytes(entries, method=zipfile.ZIP_DEFLATED):
     return buf.getvalue()
 
 
+PLAIN = ("sanguity-upload-", "sanguity-unzip-", "sanguity-sync-")
+
+
+def in_use(folder):
+    """Whether a process holds folder as in use (#1537): start-up's tidying can't take it to remove it."""
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(fd)   # closing lets it go
+    return False
+
+
 class Uploads(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ctx = TestClient(main.app).__enter__()   # start-up: database, key, pepper
+        # (#1537) the decrypted copies a hard stop (out of memory, a power cut) left in the temporary folder, one of
+        # each kind; one another process of the app's user still reads (held as in use); and a symbolic link named
+        # like one, to a folder that isn't the app's to remove. Start-up removes the first before jobs and syncs start.
+        cls.tmpdir = os.path.join(TMP, "tmp")
+        cls.outside = os.path.join(TMP, "outside")
+        os.makedirs(os.path.join(cls.outside, "kept"))
+        open(os.path.join(cls.outside, "kept", "labs.csv"), "wb").write(LAB_CSV)
+        os.makedirs(cls.tmpdir)
+        cls.left = []
+        for prefix in PLAIN:
+            d = tempfile.mkdtemp(prefix=prefix, dir=cls.tmpdir)
+            os.makedirs(os.path.join(d, "a"))
+            open(os.path.join(d, "a", "labs.csv"), "wb").write(LAB_CSV)
+            cls.left.append(d)
+        cls.live = tempfile.mkdtemp(prefix="sanguity-upload-", dir=cls.tmpdir)
+        open(os.path.join(cls.live, "labs.csv"), "wb").write(LAB_CSV)
+        cls.live_fd = os.open(cls.live, os.O_RDONLY)
+        fcntl.flock(cls.live_fd, fcntl.LOCK_SH)
+        cls.link = os.path.join(cls.tmpdir, "sanguity-sync-link")
+        os.symlink(cls.outside, cls.link)
+        cls.at_start = {}
+
+        def noting(name, real):
+            def start():
+                cls.at_start[name] = [d for d in cls.left if os.path.lexists(d)]
+                return real()
+            return start
+        with mock.patch.object(tempfile, "tempdir", cls.tmpdir), \
+                mock.patch.object(jobs, "start", noting("jobs", jobs.start)), \
+                mock.patch.object(sync, "start", noting("sync", sync.start)):
+            cls.ctx = TestClient(main.app).__enter__()   # start-up: database, key, pepper
         db = dbm.connect()
         cls.uid = {}
         for name in PW:
@@ -59,6 +104,7 @@ class Uploads(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.ctx.__exit__(None, None, None)
+        os.close(cls.live_fd)
 
     @classmethod
     def login(cls, name):
@@ -355,6 +401,30 @@ class Uploads(unittest.TestCase):
                     pass
         self.assertEqual(e.exception.status, 507)
         self.assertFalse({n for n in set(os.listdir(tempfile.gettempdir())) - before if n.startswith("sanguity-upload-")})
+
+    def test_plain_copies_a_stop_left_go_at_start(self):   # #1537
+        for d in self.left:
+            self.assertFalse(os.path.lexists(d), os.path.basename(d))
+        self.assertEqual(self.at_start, {"jobs": [], "sync": []}, "gone before jobs and syncs start")
+        self.assertTrue(os.path.isfile(os.path.join(self.live, "labs.csv")), "one another process still reads stays")
+        self.assertTrue(os.path.islink(self.link), "a symbolic link is never followed")
+        self.assertTrue(os.path.isfile(os.path.join(self.outside, "kept", "labs.csv")))
+
+    def test_plain_copies_are_held_while_read(self):   # #1537: so another process's start-up leaves them alone
+        def held(path):   # whether the decrypted copy's own temporary folder, path's or above it, is held as in use
+            while not os.path.basename(path).startswith(PLAIN):
+                path = os.path.dirname(path)
+            return next(p for p in PLAIN if os.path.basename(path).startswith(p)), in_use(path)
+        seen, real = [], crypto.decrypt_to
+        with mock.patch.object(crypto, "decrypt_to", lambda src, dst: (real(src, dst), seen.append(held(dst)))):
+            u, r = self.upload({"records.zip": zip_bytes({"labs.csv": LAB_CSV})})   # unpacked in a sanguity-unzip-
+            self.assertEqual(r.status_code, 200, r.text)
+            with uploads.open_plain(self.db, self.pid, u):
+                pass
+        self.assertEqual(seen, [("sanguity-unzip-", True), ("sanguity-upload-", True)])
+        with mock.patch.object(sync, "_parse", lambda files, reported: seen.append(held(files["connection.json"]))):
+            sync._whole({"fhir_base": "https://fhir.example.test/r4"}, {"resources": {}})
+        self.assertEqual(seen[-1], ("sanguity-sync-", True), "a connection's records as the importer reads them")
 
     def test_interface_for_imports(self):   # what #20 calls, without the API
         u = uploads.create(self.db, self.pid, self.uid["edna"])
