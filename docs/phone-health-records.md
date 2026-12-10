@@ -246,7 +246,7 @@ Health Connect doesn't fetch from hospitals. Apps have to write records into it,
 - **Precedent:** Health.md, an app on Play, reads all 12 categories and exports exact FHIR JSON to the person's own
   endpoint ([repo](https://github.com/CodyBontecou/health-md-android)). So the use is allowed. Whether its scheduled
   uploads include medical records is *(unverified)*.
-- **Life Dashboard** (formerly Life Dashboard Companion), which Sanguity's Android guide uses, has no medical permissions
+- **Life Dashboard** (formerly Life Dashboard Companion), which Sanguity's Android guide uses (on Google Play and F-Droid), has no medical permissions
   ([repo](https://github.com/owen282000/life-dashboard-companion-app)).
 
 ### What would make it worth building

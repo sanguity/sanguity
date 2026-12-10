@@ -463,7 +463,9 @@ The section's live check asks the server for a new upload every 5 seconds while 
 waits for the first upload with a secret), every 30 seconds with them closed, and only while the section is in view
 and the tab is visible.
 
-- **Android:** Life Dashboard, [from F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/), reads
+- **Android:** Life Dashboard, on [Google Play](https://play.google.com/store/apps/details?id=com.owen282000.lifedashboard)
+  as **Health Data for Home Assistant** (a one-time fee) or free from
+  [F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/) (Home Assistant isn't needed), reads
   Health Connect.
 - **iPhone:** Life Dashboard for iPhone, listed on the [App Store](https://apps.apple.com/app/id6824075761) as
   **Health Data for Home Assistant** (US$5.99 once; Home Assistant isn't needed: add a webhook destination), reads
