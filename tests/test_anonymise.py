@@ -698,6 +698,7 @@ class DateShift(unittest.TestCase):
                  '<title>Results</title><text><table><thead><tr><th>Test</th><th>Value</th><th>Range</th></tr></thead><tbody>'
                  '<tr><td ID="res-ldl">LDL cholesterol</td><td>131.5 mg/dL</td><td ID="rng-ldl">&lt; 100 mg/dL</td></tr>'
                  '<tr><td ID="res-bp">Blood pressure</td><td>148/92 mmHg</td><td ID="rng-bp">90/60 - 120/80</td></tr>'
+                 '<tr><td>Troponin</td><td>0.8 ng/mL</td><td ID="rng-t">&lt;0.4 ng/mL</td></tr>'
                  '</tbody></table></text><entry><observation classCode="OBS" moodCode="EVN">'
                  '<code code="2089-1"/><value xsi:type="PQ" value="131.5" unit="mg/dL"/></observation></entry>'
                  '</section></component></structuredBody></component></ClinicalDocument>')
@@ -717,6 +718,7 @@ class DateShift(unittest.TestCase):
         coded = re.search(r'<value xsi:type="PQ" value="([\d.]+)" unit="mg/dL"', out).group(1)
         self.assertIn(f"<td>{coded} mg/dL</td>", out, "the narrative shows the value the entry holds")
         self.assertIn("&lt; 100 mg/dL", out, "a reference range is kept")
+        self.assertIn("&lt;0.4 ng/mL", out, "a one-sided range under an id of its own is kept")
         self.assertIn("90/60 - 120/80", out)
         bp = re.search(r"<td>(\d+)/(\d+) mmHg</td>", out)
         self.assertTrue(bp and 148 * 0.8 <= int(bp.group(1)) <= 148 * 1.2 and 92 * 0.8 <= int(bp.group(2)) <= 92 * 1.2, out)

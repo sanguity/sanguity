@@ -100,6 +100,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   instead of being kept, signature and all (#1528).
 - The anonymiser (`tools/anonymise.py`) uses a FHIR attachment's `contentType` only when it is a string, so an object
   there no longer ends the run in a traceback with no copy (#1530).
+- The anonymiser's `--jitter` now also moves the measurements in a C-CDA's narrative table ("11.2 g/dL", "148/92 mmHg"),
+  to the same value as the entry's, instead of leaving the real ones; and Settings → Install → Logging's Log level
+  help no longer says no name is ever logged, as the security lines name the account's username (#1594).
 
 ## [0.3.0] - 2026-12-07
 
