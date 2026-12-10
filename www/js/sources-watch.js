@@ -119,8 +119,9 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         try {
           const st = await call(`profiles/${PID}/watch/receiver`, "GET", undefined, background());   // (#1063: not use)
           if (mine !== gen) return;
-          const before = ST.last;
+          const before = ST.last, wasLost = lost();
           ST = {...ST, last: st.last, ready: st.ready, receiver_wrote: st.receiver_wrote, mismatch: st.mismatch};
+          if (lost() && !wasLost) announce(`The receiver got an upload ${ago(ST.receiver_wrote)}, but this app can't see it: check the watch folders.`);   // (#1619)
           if (st.last && st.last !== before) {
             announce("The phone's upload arrived: received just now.");
             const d = await days(background());   // its days again, and the picture with them (#1309)
