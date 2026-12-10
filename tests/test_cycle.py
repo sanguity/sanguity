@@ -2203,7 +2203,7 @@ class Upgrade(unittest.TestCase):
         path = os.path.join(tempfile.mkdtemp(prefix="upgrade-", dir=TMP), "sanguity.db")
         con = sqlite3.connect(path, isolation_level=None)
         con.row_factory = sqlite3.Row
-        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:61]):
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:61]):   # weakened: builds a version-61 database to test step 62 on; SCHEMA itself is not what is tested
             dbm.upgrade(con)
         self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 61)
         con.execute("INSERT INTO users(id, username, pw_hash, created) VALUES(1, 'robin', 'x', 0)")
@@ -2239,7 +2239,7 @@ class Leftovers(unittest.TestCase):
         finally:
             db.close()
 
-    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails; weakened: skips only where node is absent outside CI, CI fails without it
     def test_the_activity_page_tells_cycle_entries_from_other_settings(self):   # #1546
         """A cycle entry, new (its kind sealed) or re-labelled by schema step 62 ({"change"} alone), reads as cycle
         tracking; any other setting's entry never does, one with a "change" of its own (a height typed in on the
