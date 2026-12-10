@@ -419,7 +419,10 @@ receiver first finds it so (`SLOT_GRACE_DAYS` on the receiver, 7); what a restor
 
 One phone app, Life Dashboard, uploads to that address from either phone; give it the upload address and the secret,
 and it signs each upload with the secret. Right after a secret is made, the **Phone and watch** section also shows a
-pairing code to scan with Life Dashboard's own QR scanner, which takes both:
+pairing code to scan with Life Dashboard's own QR scanner, which takes both.
+The section's live check asks the server for a new upload every 5 seconds while its setup steps are open (and while it
+waits for the first upload with a secret), every 30 seconds with them closed, and only while the section is in view
+and the tab is visible.
 
 - **Android:** Life Dashboard, [from F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/), reads
   Health Connect.

@@ -13,6 +13,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Sources → Phone and watch: the QR codes of the upload address and the secret, which Life Dashboard's scanner didn't
   take and a phone's camera opened in the browser, are replaced by one pairing code, shown with a new secret, that
   Life Dashboard's own scanner reads for both.
+- Sources → Phone and watch: the live check for an upload now runs every 5 seconds whenever the setup steps are open,
+  even for a secret that has already sent something, and every 30 seconds with them closed (#1620).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
