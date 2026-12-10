@@ -222,6 +222,7 @@ ROUTES = {
     ("GET", "/api/outside/log"): (USER, None),   # (#1167) recent contacts: each person's own profiles' entries, as /api/outside
     ("GET", "/api/settings/install/instance"): (ADMIN, None), ("PUT", "/api/settings/install/defaults/{key}"): (ADMIN, None),   # General → This server (#1159)
     ("POST", "/api/settings/install/updates/check"): (ADMIN, None),
+    ("POST", "/api/settings/install/updates/seen"): (ADMIN, None),   # (#1597) "Updated to X.Y.Z" read: not shown again until the next version
     ("POST", "/api/settings/install/taken/seen"): (ADMIN, None),   # General's word on what was taken from the environment (#1158)
     # General -> Text recognition (#1129): the pass, a language imported, downloaded or removed; and a document's text and
     # the search of documents' text, as the records are

@@ -8,6 +8,7 @@ General adds one and Remove demo deletes it whole, and nothing of any other prof
   python3 tests/test_first_run.py
 """
 import atexit, json, os, shutil, subprocess, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-first-run-")
@@ -75,9 +76,12 @@ class FirstRun(unittest.TestCase):
         with open(os.path.join(WATCH, "public", "daily.json"), "w") as f:
             json.dump({"metrics": [], "exercise": []}, f)
         c = client()
-        r = c.post("/api/setup", json={"code": CODE, "username": "ada", "password": PW, "profile_name": "Ada", "demo": True}, headers=H)
-        self.assertEqual(r.status_code, 200, r.text)
-        profiles = c.get("/api/me").json()["profiles"]
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.1"}):
+            r = c.post("/api/setup", json={"code": CODE, "username": "ada", "password": PW, "profile_name": "Ada", "demo": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            me = c.get("/api/me").json()
+        self.assertIsNone(me["updated"], "(#1597) a fresh install has nothing to say it was updated to")
+        profiles = me["profiles"]
         # the person's own first (shown first, so the guide opens there), then the demo, labelled
         self.assertEqual([(p["name"], p["role"], p["demo"]) for p in profiles],
                          [("Ada", "owner", False), ("Demo (fictional)", "owner", True)])
