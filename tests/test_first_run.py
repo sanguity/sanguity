@@ -164,7 +164,8 @@ class FirstRun(unittest.TestCase):
         for p in kept:
             with open(p, "rb") as f:
                 self.assertEqual(f.read(4), b"SGE1", p)
-        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], {"id": shown, "name": "Demo (fictional)"})
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": shown, "name": "Demo (fictional)", "role": "owner"})
         # asked again, the one there is
         r = c.post("/api/settings/install/demo", headers=H)
         self.assertEqual(r.json()["id"], shown)
@@ -231,7 +232,8 @@ class FirstRun(unittest.TestCase):
             db.close()
         r = c.delete("/api/settings/install/demo", headers=H)
         self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"), r.text)
-        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], {"id": shown, "name": "Demo (fictional)"})
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": shown, "name": "Demo (fictional)", "role": "owner"})
         self.assertEqual(c.post("/api/me/reauth", json={"secret": PW}, headers=H).status_code, 200)
         r = c.delete("/api/settings/install/demo", headers=H)
         self.assertEqual(r.status_code, 200, r.text)
@@ -274,6 +276,108 @@ class FirstRun(unittest.TestCase):
         self.assertEqual(bo.delete("/api/settings/install/demo", headers=H).status_code, 403)
         self.assertEqual(bo.post("/api/settings/install/demo", headers=H).status_code, 403)
         self.assertEqual(bo.get("/api/settings/install/demo").status_code, 403)
+
+    def test_3b_only_its_members_see_the_demo_and_only_its_owner_removes_it(self):   # #1474
+        """The demo profile is a profile like any other: an admin it isn't shared with is told there is one, never its
+        id or name, can't add another nor remove it (404, as any profile not shared with them reads); a member who isn't
+        its owner sees it and can't remove it; its owner removes it."""
+        c = client()
+        self.assertEqual(c.post("/api/login", json={"username": "ada", "password": PW}, headers=H).status_code, 200)
+        db = dbm.connect()
+        try:
+            cy = accounts.create(db, "cy", password=PW, is_admin=True)[0]
+        finally:
+            db.close()
+        other = client()
+        self.assertEqual(other.post("/api/login", json={"username": "cy", "password": PW}, headers=H).status_code, 200)
+        db = dbm.connect()
+        try:   # admins with a second factor of their own, as an install with more than one account needs (main.admin)
+            from server import crypto, twofactor
+            db.execute("UPDATE users SET totp_secret=? WHERE username IN ('ada', 'cy')", (crypto.enc(twofactor.new_secret()),))
+        finally:
+            db.close()
+        if c.get("/api/settings/install/demo").json()["profile"] is None:
+            self.assertEqual(c.post("/api/settings/install/demo", headers=H).status_code, 200)
+        pid = c.get("/api/settings/install/demo").json()["profile"]["id"]
+        self.assertEqual(c.patch(f"/api/profiles/{pid}", json={"name": "Ada's try-out (fictional)"}, headers=H).status_code, 200)
+        r = other.get("/api/settings/install/demo")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"available": True, "name": demo.NAME, "profile": {"shared": False}})
+        self.assertNotIn("try-out", r.text)
+        r = other.post("/api/settings/install/demo", headers=H)   # nor its id or name by asking for one
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertNotIn(str(pid), r.text)
+        self.assertNotIn("try-out", r.text)
+        r = other.delete("/api/settings/install/demo", headers=H)
+        self.assertEqual(r.status_code, 404, r.text)
+        self.assertNotIn("try-out", r.text)
+        db = dbm.connect()
+        try:
+            self.assertEqual(demo.profile_id(db), pid, "kept")
+            self.assertEqual(db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0], "Ada's try-out (fictional)")
+            self.assertFalse(db.execute("SELECT 1 FROM activity WHERE action='profile.delete' AND actor='cy'").fetchone())
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (cy, pid))
+        finally:
+            db.close()
+        # shared with them as an editor: they see it, and still can't remove it
+        self.assertEqual(other.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": pid, "name": "Ada's try-out (fictional)", "role": "editor"})
+        self.assertEqual(other.delete("/api/settings/install/demo", headers=H).status_code, 403)
+        db = dbm.connect()
+        try:
+            self.assertEqual(demo.profile_id(db), pid, "kept")
+        finally:
+            db.close()
+        # its owner removes it
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": pid, "name": "Ada's try-out (fictional)", "role": "owner"})
+        r = c.delete("/api/settings/install/demo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], None)
+        self.assertEqual(other.get("/api/settings/install/demo").json()["profile"], None)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    def test_3c_the_demo_card_says_what_it_may(self):   # #1474
+        """Settings → Install → General's Demo profile card (www/js/gen-demo.js), drawn from each answer: not shared
+        with you, a line saying there's one and nothing of it, no Open or Remove; a member's, its name and Open, and
+        Remove demo for its owner alone."""
+        js = r"""
+const vm = require('vm'), fs = require('fs');
+const node = (tag, attrs, kids) => ({tag, attrs: attrs || {}, kids: kids.flat().filter(k => k != null)});
+const text = n => n == null ? "" : typeof n === "string" ? n : (n.attrs && n.attrs.text || "") + (n.kids || []).map(text).join("");
+const ids = n => n && typeof n === "object" ? [n.attrs && n.attrs.id, ...(n.kids || []).flatMap(ids)].filter(Boolean) : [];
+const out = {};
+(async () => {
+  for (const [k, profile] of Object.entries(JSON.parse(process.argv[2]))) {
+    const box = {replaceChildren(...k) { this.kids = k; }, kids: []}, msg = {kids: []};
+    const ctx = vm.createContext({
+      $: s => s === "#genDemo" ? box : s === "#genDemoMsg" ? msg : {},
+      el: (tag, attrs, ...kids) => node(tag, attrs, kids),
+      setRow: (...kids) => node("row", {}, kids),
+      call: async () => ({available: true, name: "Demo (fictional)", profile}),
+      sayIn: () => {}, ask: async () => false, fresh: async () => {}, forgetProfiles: () => {},
+    });
+    vm.runInContext(fs.readFileSync(process.argv[1], "utf8") + ";globalThis.loadGenDemo = loadGenDemo;", ctx);
+    await ctx.loadGenDemo();
+    out[k] = {text: box.kids.map(text).join(" "), ids: box.kids.flatMap(ids)};
+  }
+  console.log(JSON.stringify(out));
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+        cases = {"none": {"shared": False},
+                 "editor": {"shared": True, "id": 7, "name": "Ada's try-out (fictional)", "role": "editor"},
+                 "owner": {"shared": True, "id": 7, "name": "Ada's try-out (fictional)", "role": "owner"}}
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "gen-demo.js"), json.dumps(cases)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertIn("There's a demo profile, not shared with you", got["none"]["text"])
+        self.assertNotIn("undefined", got["none"]["text"])
+        self.assertEqual(got["none"]["ids"], [])
+        self.assertIn("Ada's try-out (fictional)", got["editor"]["text"])
+        self.assertEqual(got["editor"]["ids"], ["demoOpen"])
+        self.assertIn("Ada's try-out (fictional)", got["owner"]["text"])
+        self.assertEqual(got["owner"]["ids"], ["demoOpen", "demoRemove"])
 
     def test_5_every_install_has_the_generator(self):
         """A checkout's compose.yaml runs the app on the image's Python with only some of the checkout mounted: the demo
