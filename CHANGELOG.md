@@ -68,19 +68,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   for 30 seconds and sign-in starts answer 502 from it, without contacting the provider or adding an Outside connections
   row each time, and starts arriving while it's being asked wait for that answer; **Test connection** still asks
   (#1551).
-- Journal and insurance photos: a JPEG's JFIF thumbnail and any JFXX block, which can hold the picture as it was before a
-  crop, are now taken out (the JFIF header kept with a 0 x 0 thumbnail), and the reply says other details were removed
-  (#1559).
-- Journal and insurance photos: a JPEG's JFIF thumbnail and any JFXX block, which can hold the picture as it was
-  before a crop, are now taken out (the JFIF header kept with a 0 x 0 thumbnail), and the reply says other details
-  were removed (#1559).
-- Imports and connected sources: the decrypted copy of an upload, an unpacked zip, a source's records or a command-line
-  Apple Health export that a hard stop (out of memory, a power cut) left in the temporary folder is now removed at the
-  next start, before jobs and syncs start; only the app's own user's folders, never through a symbolic link, and never
-  one another process is still reading (#1537).
-- Import history: undoing an export loaded with `server.manage import` now also removes the uploads that export put
-  back (the original portal files holding its records), from disk and from later exports, except one an import job is
-  reading, another import was saved from, or a saved record's document is stored in (#1533).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
@@ -135,6 +122,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Watch receiver: its log lines for a cycle records' deletion, and for an upload it skipped or a failure there, no
   longer name the profile or how many archived uploads were rewritten; it says nothing when nothing was, and words the
   first check of a profile's archive as a check (#1543).
+- Journal and insurance photos: a JPEG's JFIF thumbnail and any JFXX block, which can hold the picture as it was
+  before a crop, are now taken out (the JFIF header kept with a 0 x 0 thumbnail), and the reply says other details
+  were removed (#1559).
+- Imports and connected sources: the decrypted copy of an upload, an unpacked zip, a source's records or a command-line
+  Apple Health export that a hard stop (out of memory, a power cut) left in the temporary folder is now removed at the
+  next start, before jobs and syncs start; only the app's own user's folders, never through a symbolic link, and never
+  one another process is still reading (#1537).
+- Import history: undoing an export loaded with `server.manage import` now also removes the uploads that export put
+  back (the original portal files holding its records), from disk and from later exports, except one an import job is
+  reading, another import was saved from, or a saved record's document is stored in (#1533).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
