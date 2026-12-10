@@ -1433,9 +1433,13 @@ def install_moved_check(browser, base, cookies, check):
             pg.goto(base + f"/admin.html?profile=1#{h}")
             pg.wait_for_function(f"location.pathname.endsWith('/settings.html') && location.hash === '#{to}' && document.getElementById('{to}')?.checkVisibility()", timeout=20000)
             got["admin.html#" + h] = pg.evaluate("location.search") == "?profile=1"
-        pg.goto(base + "/settings.html?profile=1&vendor=epic&issuer=https%3A%2F%2Ffhir.example.test%2Fapi%2FFHIR%2FR4&name=Fictional#apps")   # Find your provider's, #166
+        # Find your provider's (#166), its entry handed over in this browser's storage since #1644, never in the address
+        pg.evaluate("localStorage.setItem('sg-setup-source:0123456789abcdef01', JSON.stringify({vendor: 'epic', "
+                    "issuer: 'https://fhir.example.test/api/FHIR/R4', name: 'Fictional', at: Date.now()}))")
+        pg.goto(base + "/settings.html?profile=1&h=0123456789abcdef01#apps")
         pg.wait_for_function("location.hash === '#admin' && document.getElementById('fIssuer')?.value", timeout=20000)
-        got["prefill"] = pg.evaluate("[document.getElementById('fIssuer').value, document.getElementById('fName').value]")
+        got["prefill"] = pg.evaluate("[document.getElementById('fIssuer').value, document.getElementById('fName').value, location.search, "
+                                     "localStorage.getItem('sg-setup-source:0123456789abcdef01')]")
         found = {}
         for q, want, grp in (("backups and logging", "Folder and key", "Backups"), ("encryption key", "Folder and key", "Backups"),
                              ("activity kept days", "Logging", "Logs and activity"), ("logs and activity", "Logs and activity", None),
@@ -1474,7 +1478,7 @@ def install_moved_check(browser, base, cookies, check):
           "each part in its group, the query kept (Find your provider's filled in)",
           ok and all(got[h] for h in [*("gen-backups", "gen-experimental", "gen-about", "apps", "directory", "installLog"),
                                       *("admin.html#" + h for h in ("gen-backups", "apps", "directory", "installLog"))])
-          and got["prefill"] == ["https://fhir.example.test/api/FHIR/R4", "Fictional"], got)
+          and got["prefill"] == ["https://fhir.example.test/api/FHIR/R4", "Fictional", "?profile=1", None], got)
     check("…the palette finds each by its old words and its new title, among the first three, Enter opening it",
           ok and all(v[0] for v in found.values()) and got["opened"][:2] == ["#bk-files", "backups"], [found, got.get("opened")])
     return errs
@@ -7452,10 +7456,11 @@ def main():
             strict.click(".dir-hit")
             strict.wait_for_selector("#detail h3", timeout=10000)
             detail = strict.inner_text("#detail")
-            set_up = strict.evaluate("document.querySelector('#detail a[href^=\"settings.html?\"]').getAttribute('href')")
-            check("…a provider not set up here sends an admin to set it up, with no copy of the vendor's steps",
+            set_up = strict.evaluate("document.querySelector('#detail a[href^=\"settings.html\"]').getAttribute('href')")
+            check("…a provider not set up here sends an admin to set it up, with no copy of the vendor's steps; the link's address "
+                  "names neither the provider nor its FHIR base (#1644)",
                   "Not set up on this server yet" in detail and "Return address" not in detail and "Scopes" not in detail
-                  and set_up.startswith("settings.html?vendor=insurer&issuer=https") and set_up.endswith("#admin"), (detail[:300], set_up))   # (#apps before #1153)
+                  and set_up == "settings.html#admin", (detail[:300], set_up))   # (#apps before #1153)
             # (#1524) the search typed and the entry opened are kept in the page's own history entry (history.state, which
             # a reload and Back keep), never in its address, which the browser keeps after Log out (its history, its
             # suggestions): neither is in it, and a reload shows both again
@@ -7476,12 +7481,32 @@ def main():
             check("…(#1524) a search typed and the entry opened aren't in the page's address (kept in its history entry), and a reload shows them again",
                   not any(w in typed1524[0].lower() for w in ("q=", "id=", "epic", "medicare", "bluebutton", "sandbox"))
                   and again1524 == [typed1524[0], "epic sandbox", typed1524[1]] and "Medicare" in typed1524[1], [typed1524, again1524])
-            strict.goto(base + "/" + set_up)
+            # (#1644) Set up hands the entry to Settings in this browser's storage, under a name of its own: the address
+            # the browser keeps (its history, its suggestions, after Log out too) never holds the provider or its FHIR base
+            strict.fill("#q", "medicare")
+            for _ in range(50):
+                if strict.evaluate("(document.querySelector('.dir-hit')?.textContent || '').startsWith('Medicare')"):
+                    break
+                strict.wait_for_timeout(100)
+            strict.click(".dir-hit")
+            strict.wait_for_selector("#detail h3:has-text('Medicare')", timeout=10000)
+            issuer1644 = strict.evaluate("document.querySelector('#detail input.dir-copy-v')?.value || ''")
+            strict.click("#detail a[href^=\"settings.html\"]")
             strict.wait_for_selector("#guide ol li", timeout=10000)
-            check("…where Settings → Connected sources' Set up a source has the steps (one copy), the form filled in with the provider",
+            for _ in range(50):
+                if strict.evaluate("document.getElementById('fIssuer').value"):
+                    break
+                strict.wait_for_timeout(100)
+            kept1644 = strict.evaluate("[location.href, JSON.stringify(history.state), history.length, "
+                                       "Object.keys(localStorage).filter(k => k.startsWith('sg-setup-source'))]")
+            said1644 = [w for w in ("medicare", "blue button", "bluebutton", "issuer", "vendor", "name=", "fhir", "cms.gov", "h=")
+                        + ((issuer1644.lower(),) if issuer1644 else ()) if w in (kept1644[0] + kept1644[1]).lower()]
+            check("…where Settings → Connected sources' Set up a source has the steps (one copy), the form filled in with the provider; "
+                  "its address and history entry name neither the provider nor its FHIR base, and the hand-over is gone from storage (#1644)",
                   strict.evaluate("[document.getElementById('fVendor').value, document.getElementById('fIssuer').value.startsWith('https://'), "
                                   "document.getElementById('fName').value]") == ["insurer", True, "Medicare (Blue Button 2.0)"]
-                  and "Blue Button" in strict.inner_text("#guide"), strict.evaluate("document.getElementById('fName').value"))
+                  and "Blue Button" in strict.inner_text("#guide") and issuer1644.startswith("https://") and not said1644 and kept1644[3] == [],
+                  [strict.evaluate("document.getElementById('fName').value"), issuer1644, kept1644, said1644])
             # ---- share links (#47), under the CSP: an owner makes one on the Sharing page, saying what a holder sees; a
             # browser with no session opens it (at 1400 and 375 px) and sees only the chosen sections and lab, with no
             # cookie set; the view is in the profile's activity; once revoked, the link says it doesn't work
