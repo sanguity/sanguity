@@ -16,7 +16,7 @@ const bkSize = n => n == null ? "unknown" : n >= 2 ** 30 ? (n / 2 ** 30).toFixed
   : n >= 1024 ? Math.round(n / 1024) + " KB" : `${n} bytes`;
 const bkAgo = s => s < 3600 ? "less than an hour ago" : s < 2 * 86400 ? plural(Math.floor(s / 3600), "hour") + " ago" : plural(Math.floor(s / 86400), "day") + " ago";
 const bkRemoves = (n, sched, keep) => sched === "off" ? 0 : Math.max(0, n + 1 - keep);   // as backup_jobs.removes
-let BK = null, bkPolling = null, bkShowAll = false;
+let BK = null, bkPolling = null, bkShowAll = false, bkSent = null;
 
 /* "late" beside Backups in the sidebar while they are, put back each time the sidebar's links are drawn again (another
    profile's groups: settings-nav.js) */
@@ -38,7 +38,8 @@ async function loadBackups() {
 }
 
 function drawBackups(st) {
-  const was = BK && BK.running;
+  const was = (BK && BK.running) || bkSent;   // (bkSent: Back up now's run, pressed before Backups' state was in, #1597)
+  bkSent = null;
   BK = st;
   const now = Date.now() / 1000;
   $("#bkKeyFile").replaceChildren("On this server the key file is ", el("code", {text: st.key_file}), ".");
@@ -98,7 +99,9 @@ async function bkBackUpNow(at) {
   try {
     const r = await call("backups", "POST");
     say(at, "Backing up…");
-    if (BK) { BK.running = {id: r.id, kind: "backup", state: "queued"}; drawRunning(BK.running); }   // (else Backups' state comes with the poll)
+    const run = {id: r.id, kind: "backup", state: "queued"};
+    if (BK) { BK.running = run; drawRunning(run); }
+    else bkSent = run;   // (Backups' state comes with the poll, which says how it went, even if it's done by then)
     poll();
   }
   catch (e) { say(at, e.message, true); }
