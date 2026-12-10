@@ -29,7 +29,7 @@ receiver rewrites its archived uploads, and as it's uploaded while tracking is o
 cycle records only while tracking is on, and sexual activity never. One an older version kept as it came, or a backup
 made by one brings back, is written so once at start-up (strip_old).
 """
-import itertools, json, os, secrets, shutil, sqlite3, urllib.request
+import itertools, json, os, pathlib, secrets, shutil, sqlite3
 
 from . import config, crypto, cycle, db as dbm, uploads
 
@@ -686,7 +686,7 @@ def _same_profile(db, pid, aside):
     database), so whose it is can't be told."""
     from . import backup
     try:
-        con = sqlite3.connect(f"file:{urllib.request.pathname2url(os.path.join(aside, 'sanguity.db'))}?mode=ro", uri=True)
+        con = sqlite3.connect(pathlib.Path(os.path.abspath(os.path.join(aside, "sanguity.db"))).as_uri() + "?mode=ro", uri=True)
         try:
             cols = {r[1] for r in con.execute("PRAGMA table_info(profiles)")}
             then = con.execute(f"SELECT {backup.identity(cols)} FROM profiles WHERE id=?", (int(pid),)).fetchone()
