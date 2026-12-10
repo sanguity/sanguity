@@ -1174,6 +1174,29 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             db.close()
             ss.reset()
 
+    def test_d_the_environments_proxy_password_is_kept_for_the_proxy_in_force_when_its_changed(self):   # #1553
+        """Changing the proxy before the environment's password was ever sent (an install just upgraded): it's kept for
+        the proxy in force then, not for the one an admin points it at."""
+        from server import outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        outside._env_kept.clear()
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            ss.promote(say=QUIET)
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "never sent yet"}):
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
+                self.assertTrue(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
+                restart()
+                ss.promote(say=QUIET)
+                self.assertEqual(outside.proxy().password, "", "not for the new proxy")
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
+            outside._env_kept.clear()
+            db.close()
+            ss.reset()
+
     def test_e_the_proxy_password_through_a_key_rotation(self):
         """(#1177) A key rotation reseals the proxy's password with the new key, so it's read once the old one is
         removed; one sealed with a key no longer there reads as none saved (said in the log), never an error."""
