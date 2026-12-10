@@ -162,7 +162,8 @@ async def lifespan(app):
             if (gone := uploads.cleanup(db)):
                 print(f"Removed {gone} upload(s) left unfinished for over a day.", flush=True)
             if (gone := uploads.sweep_plain()):   # (#1537) before jobs and syncs start, below
-                print(f"Removed {gone} folder(s) of decrypted copies a hard stop left in the temporary folder.", flush=True)
+                print(f"Removed {gone} folder(s) of decrypted copies a hard stop left in the temporary folder.",
+                      flush=True)
             if (gone := export.strip_all(db)):   # what an uploaded export kept that its profile doesn't import (#918)
                 print(f"Took {gone} file(s) out of uploaded exports: an activity log, or cycle records while cycle tracking "
                       "is off.", flush=True)
