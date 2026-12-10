@@ -308,12 +308,15 @@ class NotRewritten(uploads.UploadError):
     """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept: most often no
     room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
     def __init__(self, failed, refused=()):
-        why = (["most often there isn't room on the server's disk for the copy"] if set(failed) - {REFUSED, UNTOLD} else []) + \
-            (["the file needed more time or memory than this server allows"] if REFUSED in failed else []) + \
-            (["the database a restore set aside with them can't be read, so whose they are can't be told"] if UNTOLD in failed else [])
-        self.said = (f"{len(failed)} uploaded Apple Health export(s) couldn't be written again without the records "
-                     f"they mustn't keep ({', '.join(sorted(set(failed)))}): "
-                     f"{', or '.join(why)}.")   # (its words are the app's own: only the failures' types)
+        files, untold = [f for f in failed if f != UNTOLD], failed.count(UNTOLD)
+        why = (["most often there isn't room on the server's disk for the copy"] if set(files) - {REFUSED} else []) + \
+            (["the file needed more time or memory than this server allows"] if REFUSED in files else [])
+        said = [f"{len(files)} uploaded Apple Health export(s) couldn't be written again without the records they "
+                f"mustn't keep ({', '.join(sorted(set(files)))}): {', or '.join(why)}."] if files else []
+        if untold:   # (#1591) (its words are the app's own: only the failures' types)
+            said.append(f"The data a restore set aside in {untold} folder(s) wasn't reached: the database set aside with "
+                        "it can't be read, so whose it is can't be told.")
+        self.said = " ".join(said)
         super().__init__(self.said, 507 if set(failed) - {REFUSED} else 422)
         self.failed, self.refused = failed, list(refused)
 
@@ -344,15 +347,15 @@ def _given_up(db, kind):
 
 
 def _refused_again(db, keys):
-    """(#1545) One more start refused each key: said once for those given up now (no profile, upload or path named:
-    #935). Returns how many were."""
-    v = _refusals(db)
+    """(#1545) One more start refused each key, once however many of its files were: said once for those given up
+    now (no profile, upload or path named: #935). Returns the keys given up now."""
+    v, keys = _refusals(db), set(keys)
     for k in keys:
         v[k] = v.get(k, 0) + 1
     _set_refusals(db, v)
-    now = sum(1 for k in set(keys) if v[k] == TRIES)
+    now = {k for k in keys if v[k] >= TRIES}
     if now:
-        print(f"{now} uploaded Apple Health export(s) couldn't be written again without the records they mustn't keep: "
+        print(f"{len(now)} uploaded Apple Health export(s) couldn't be written again without the records they mustn't keep: "
               f"the file needed more time or memory than this server allows, at {TRIES} starts. It isn't tried again at "
               "start; removing the upload, or deleting the cycle data again, tries it once more.", flush=True)
     return now
@@ -558,8 +561,8 @@ def drop_imported(db, pid, who=None, ip=None, start=False):
     except NotRewritten as e:
         errs.append(e)
         keys += e.refused
-    gave = _refused_again(db, keys) if start and keys else 0   # (#1545)
-    if sum(len(e.failed) for e in errs) > gave:
+    gave = _refused_again(db, keys) if start and keys else set()   # (#1545)
+    if any(f != REFUSED for e in errs for f in e.failed) or set(keys) - gave:   # (what's still tried)
         print(f"Deleting cycle records: {' '.join(e.said for e in errs)} It's tried again at the next start.", flush=True)   # (no profile named, #935)
     held = passed or skip and db.execute(   # (#1545) given up at start: not done yet
         "SELECT 1 FROM uploads WHERE profile_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))"
