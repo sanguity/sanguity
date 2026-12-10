@@ -251,9 +251,10 @@ with a warning in the app's log naming it; take those lines out at your leisure.
 (`NOTIFY_TOKEN`) and the outbound proxy's password (`OUTBOUND_PROXY_PASSWORD`) may be kept in the environment on purpose, as an install that manages its identity provider as code
 or rotates secrets in a secret manager would. While one is set it wins and the app shows its row locked, **Managed by
 the environment**; each may instead be `NAME_FILE`, the path of a file holding it (a Docker secret), read at each use.
-Take it out and the app's own value is used again. See `.env.example`. The environment's client secret, proxy password
-and notification token go only to the issuer, proxy or server they were first sent to: to point one at another, change
-its value in the environment too.
+Take it out and the app's own value is used again. See `.env.example`. The environment's client secret and proxy
+password go only to the issuer or proxy (its scheme, host and port) they were first sent to, whatever their value later,
+so an admin who points the app elsewhere doesn't receive them: after moving the provider or the proxy on purpose, run
+`python -m server.manage secrets-rebind`, which clears both, and each goes to the one in force at its next use.
 
 **A URL base, built-in HTTPS and an outbound proxy** (#1159; Settings → Install → General → Host, and Outside
 connections for the proxy) are tried at the next start and kept once the server runs healthy with them. With a URL base (Sanguity at

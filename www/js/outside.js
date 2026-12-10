@@ -124,7 +124,7 @@ const SgOutside = (() => {
     return [sub("Outbound proxy"),
       waits ? el("p", {class: "warn", text: "Saved, and waiting for a restart: Restart now is at the top of Install."}) : null,
       ...rows.map((st, i) => setRow([el("label", {for: inputs[i].id}, st.label, rsTag()), el("p", {class: "hint", id: `outPx-${st.name}-h`, text: st.help})], inputs[i])),
-      setRow([el("label", {for: "outPxPw", text: "Proxy password"}), el("p", {class: "hint", id: "outPxPwH", text: env ? `Managed by the environment (${pw.env}): change it there.` + (pw.elsewhere ? " It was first sent to another proxy, so it isn't sent to this one." : "")   // (#1553)
+      setRow([el("label", {for: "outPxPw", text: "Proxy password"}), el("p", {class: "hint", id: "outPxPwH", text: env ? `Managed by the environment (${pw.env}): change it there.` + (pw.elsewhere ? " It was first sent to another proxy, so it isn't sent to this one: python -m server.manage secrets-rebind, on the server, sends it here." : "")   // (#1553)
         : pw.source ? "Set, and never shown. Type a new one to replace it, or Remove it." : "None set. Only if the proxy asks for one; kept for this proxy alone, never shown."})],
         env ? null : el("div", {class: "form inline"}, box, btn("Set password", () => setPw(box.value), {class: "btn"}),   // (#352: a field's height)
           pw.source ? btn("Remove", () => setPw(""), {class: "btn"}) : null)),

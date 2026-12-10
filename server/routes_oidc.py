@@ -300,10 +300,11 @@ def install_put(body: Provider, request: Request, s=Depends(admin), db=Depends(g
         if k in oidc.FIELDS and getattr(body, k) is not None and after[k] != before[k] or k == "only" and body.only is not None and body.only != bool(before["only"]):
             raise HTTPException(409, f"The {NAMES.get(k, 'sign in with OIDC only')} is managed by the server's environment ({name}), so "
                                      f"it can't be changed here. Change it there, or take {name} out to change it here.")
-    if secret is None and oidc.moved(before, after) and oidc.secret_source(db) == "install":
-        secret = ""   # (#1553) one saved for the issuer's old host isn't sent to its new one (oidc.save): logged as removed
+    # (#1553) one saved for the issuer's old origin isn't sent to its new one: oidc.save removes it, even under the
+    # environment's, and it's logged as removed
+    dropped = secret is None and oidc.moved(before, after) and bool(dbm.meta_get(db, oidc.SECRET_META))
     changed = [k for k in oidc.FIELDS if after[k] != before[k]]
-    if secret is not None and (secret or oidc.secret_source(db)):
+    if dropped or secret is not None and (secret or oidc.secret_source(db)):
         changed.append("secret")
     if body.only is not None and body.only != bool(before["only"]):
         changed.append("only")

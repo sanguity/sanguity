@@ -38,6 +38,10 @@
                                          while the app runs: the live data isn't touched
   oidc-only off                          turn off Settings → Install → Accounts and sign-in → Sign-in provider's "Sign in with OIDC
                                          only", so passwords and passkeys sign in again (a provider that keeps everyone out)
+  secrets-rebind                         (#1553) the environment's OIDC_CLIENT_SECRET and OUTBOUND_PROXY_PASSWORD each go
+                                         only to the issuer or proxy they were first sent to, whatever their value: this
+                                         clears both, so each goes to the one in force at its next use (after moving the
+                                         provider or the proxy on purpose); says what it cleared, in Install activity too
   config show                            the server's settings: each one's value, and whether an admin saved it
                                          in the app (or in Settings → Install, applied at start: data/server-settings.json,
                                          #1121) or it's the default (#1006); the settings file is their one source of
@@ -580,6 +584,18 @@ def _command(db, argv):
             activity.log(db, "settings.install", detail={"setting": "oidc.only", "label": "Sign-in provider: sign in with OIDC only",
                                                          "from": True, "to": False}, actor=activity.COMMAND_LINE)
             print("Sign in with OIDC only is off: passwords and passkeys sign in again, in the running app at once.")
+    elif cmd == "secrets-rebind" and not args:   # (#1553) the way to point the environment's secrets somewhere new
+        from . import outside
+        for name, what, was in ((oidc.SECRET_ENV, "sign-in provider set up", oidc.rebind(db)),
+                                (outside.PROXY_PASSWORD_ENV, "outbound proxy in force",
+                                 outside.rebind_env_password(db))):
+            if was is None:
+                print(f"{name}: bound to no issuer or proxy yet; nothing to clear.")
+                continue
+            activity.log(db, "settings.install", detail={"setting": name, "label": f"Where {name} is sent",
+                                                         "from": was, "to": f"the {what} at its next use"},
+                         actor=activity.COMMAND_LINE)
+            print(f"{name}: no longer bound to {was}. It goes to the {what} at its next use, in the running app too.")
     elif cmd == "sync":
         failed = prof.sync_build(db)
         if failed:

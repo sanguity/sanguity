@@ -32,7 +32,8 @@ not the server, visits the authorization endpoint.
 The provider's settings are the install's (meta OIDC_META, plain: none is a secret), its client secret apart
 (SECRET_META, encrypted with the data key, never given to a page), or the server's environment's OIDC_CLIENT_SECRET,
 which wins (#999's rule). Each follows its issuer's scheme and host (#1553): a saved one is removed when the issuer moves
-to another; the environment's goes only to the issuer it was first sent to (SECRET_ENV_META), as notify.py's token.
+to another; the environment's goes only to the issuer it was first sent to (SECRET_ENV_META), whatever its value, until
+python -m server.manage secrets-rebind clears that.
 Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's sub), the account, when linked
 and last used, and the name the provider gave for it (encrypted), to show.
 """
@@ -46,7 +47,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from . import config, crypto, db as dbm, net, outside, security as sec, smart
 
 OIDC_META, SECRET_META = "oidc", "oidc.secret"
-SECRET_ENV_META = "oidc.secret_env"   # (#1553) the issuer the environment's client secret was first sent to (and a hash of it)
+SECRET_ENV_META = "oidc.secret_env"   # (#1553) the issuer the environment's client secret is bound to (first sent to)
 AUTH_TIME_META = "oidc.auth_time"   # (#1187's review) the provider as set up when its last ID token said when (says_when)
 SECRET_ENV = "OIDC_CLIENT_SECRET"
 PURPOSE = "Sign-in provider"
@@ -226,35 +227,49 @@ def _origin(issuer):
     return f"{u.scheme}://{u.netloc}".lower() if u.netloc else ""
 
 
-def _env_origin(db, v, claim=False):
-    """(#1553, as notify's token) The issuer (origin) the environment's secret v is kept for; with claim, the one set up
-    now, when it's kept for none yet (or for an earlier secret)."""
-    h = hashlib.sha256(v.encode()).hexdigest()
+UNREADABLE = "(a binding this install's keys can't read)"
+
+
+def _env_origin(db, claim=False):
+    """(#1553) The issuer (origin) the environment's client secret is bound to: None while it's bound to none, or
+    UNREADABLE. With claim, unbound, it's bound to the one set up now. The binding follows the issuer, not the value:
+    a changed secret stays bound where the first went, until `python -m server.manage secrets-rebind` clears it."""
     stored = dbm.meta_get(db, SECRET_ENV_META)
-    try:
-        kept = json.loads(crypto.dec(stored)) if stored else {}
-    except (ValueError, crypto.KeyError_):   # (sealed with a key since removed: as none kept)
-        kept = {}
-    if kept.get("hash") == h:
-        return kept.get("origin")
+    if stored:
+        try:
+            return json.loads(crypto.dec(stored))["origin"]
+        except (ValueError, KeyError, TypeError, crypto.KeyError_):   # sent nowhere, never taken for unbound
+            if SECRET_ENV_META not in _said:
+                _said.add(SECRET_ENV_META)
+                log.warning("Where %s was first sent can't be read with this install's keys, so it isn't sent: "
+                            "python -m server.manage secrets-rebind binds it to the provider set up now.", SECRET_ENV)
+            return UNREADABLE
     if claim and (now := _origin(load(db)["issuer"])):
-        dbm.meta_set(db, SECRET_ENV_META, crypto.enc(json.dumps({"origin": now, "hash": h})))
+        dbm.meta_set(db, SECRET_ENV_META, crypto.enc(json.dumps({"origin": now})))
         return now
     return None
 
 
+def rebind(db):
+    """(#1553) Clear where the environment's client secret is bound (secrets-rebind): it's bound to the provider set up
+    at its next use. The origin it was bound to, UNREADABLE, or None when it was bound to none."""
+    was = _env_origin(db) if dbm.meta_get(db, SECRET_ENV_META) else None
+    dbm.meta_set(db, SECRET_ENV_META, None)
+    _said.discard(SECRET_ENV_META)
+    return was
+
+
 def secret_elsewhere(db):
-    """Whether the environment's client secret was first sent to another issuer, so isn't sent to this one (the page
-    says so)."""
-    v = config.managed(SECRET_ENV)
-    return v is not None and _env_origin(db, v) not in (None, _origin(load(db)["issuer"]))
+    """Whether the environment's client secret is bound to another issuer, so isn't sent to this one (the page says
+    so)."""
+    return config.managed(SECRET_ENV) is not None and _env_origin(db) not in (None, _origin(load(db)["issuer"]))
 
 
 def client_secret(db):
-    """The client secret to send to the provider set up now, or "". The environment's goes only to the issuer (scheme
-    and host) it was first sent to, kept for it from then on (#1553); a new one there goes to the next it's sent to."""
+    """The client secret to send to the provider set up now, or "". The environment's goes only to the issuer (scheme,
+    host and port) it was first sent to (#1553)."""
     if (v := config.managed(SECRET_ENV)) is not None:   # (read at each use: a rotated secret applies)
-        return v if _env_origin(db, v, claim=True) == _origin(load(db)["issuer"]) else ""
+        return v if _env_origin(db, claim=True) == _origin(load(db)["issuer"]) else ""
     return _saved_secret(db)
 
 
@@ -279,8 +294,8 @@ def save(db, cfg, secret=None):
     before = load(db)
     if secret is None and moved(before, cfg):
         secret = ""
-    if (v := config.managed(SECRET_ENV)) is not None and moved(before, cfg):
-        _env_origin(db, v, claim=True)   # the environment's: kept for the issuer until now, if it was sent to none yet
+    if config.managed(SECRET_ENV) is not None and moved(before, cfg):
+        _env_origin(db, claim=True)   # the environment's: bound to the issuer until now, if it was sent to none yet
     if any(cfg[k] != before[k] for k in ("issuer", "client_id")) or secret is not None:
         cfg = {**cfg, "changed": dbm.now()}   # its identities' sign-ins before this don't show it works (may_go_only)
     if not configured(cfg):
