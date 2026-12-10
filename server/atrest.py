@@ -173,7 +173,8 @@ def receiver_on_older_keys():
     and the rest, seen read-only by the app) are sealed with a key that isn't the current one: those only the receiver
     re-encrypts, as it starts (watch/receiver.py migrate), so an older key can't go until it has. None when the app
     can't see the receiver's folder (no SANGUITY_WATCH_STORE): it can't tell. What a restore set aside there is left
-    out: like a backup, it stays as it was (reencrypt says those need the older keys)."""
+    out: like a backup, it stays as it was (reencrypt says those need the older keys); so is a database the receiver
+    set aside as unreadable (#596)."""
     top = config.WATCH_STORE
     if not top or not os.path.isdir(top):
         return None
@@ -182,6 +183,8 @@ def receiver_on_older_keys():
         if root == top:   # what a restore set aside there (before-restore-<time>/, kept 30 days): as old as a backup
             dirs[:] = [d for d in dirs if not d.startswith("before-restore-")]
         for name in files:
+            if name.startswith("watch.db.unreadable-"):   # (#596) a database the receiver set aside as unreadable:
+                continue   # never read again, so it keeps no key from going
             try:
                 with open(os.path.join(root, name), "rb") as f:
                     head = f.read(8)
