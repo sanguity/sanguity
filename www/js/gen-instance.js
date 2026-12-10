@@ -34,7 +34,7 @@ function giDraw(note) {
     setRow([el("p", {class: "set-row-name", id: "giUpdLbl", text: "Check for new versions"}),
       el("p", {class: "hint", id: "giUpdH", text: `Off: nobody is asked. On: once a day this server asks GitHub's releases (${u.host}, listed under Outside connections) for Sanguity's latest release; nothing about this server or anyone is sent.`}),
       u.newer ? el("p", {class: "warn", id: "giUpdSaid"}, el("b", {text: "A new version is available: "}), `Sanguity ${u.latest}. `,
-        el("a", {href: u.url, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
+        el("a", {href: u.url || u.releases, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
         : el("p", {class: "hint", id: "giUpdSaid", text: said})],
       [el("label", {class: "check switch"}, upd), u.on ? el("button", {type: "button", class: "btn", id: "giUpdNow", text: "Check now", onclick: giCheck}) : null]),
     u.newer ? giUpdate(u) : null,
@@ -61,7 +61,7 @@ function giUpdate(u) {
     el("h3", {class: "sub", text: `Updating to Sanguity ${u.latest}`}),
     el("h4", {text: "Upgrade notes"}),
     el("div", {id: "giUpdNotes", class: "upd-notes"}, ...(u.notes ? giNotes(u.notes)   // (none: a check from before #1597, or a release without them)
-      : [el("p", {class: "hint"}, "Not shown here: see ", el("a", {href: u.url, rel: "noopener", target: "_blank", text: "its release notes"}), ".")])),
+      : [el("p", {class: "hint"}, "Not shown here: see ", el("a", {href: u.url || u.releases, rel: "noopener", target: "_blank", text: "its release notes"}), ".")])),
     el("p", {class: "hint", id: "giUpdBetween"}, `If releases came out between ${u.current || "this server's version"} and ${u.latest}, read their upgrade notes too, on `,
       el("a", {href: u.releases, rel: "noopener", target: "_blank", text: "the releases page"}), "."),
     el("h4", {text: "1. Back up"}),
