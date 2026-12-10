@@ -268,7 +268,8 @@ var("SYNC_MAX_ATTACHMENT_MB", 50, about="a bigger attachment is left out, with a
 var("CONNECT_TIMEOUT", 30, about="seconds to wait for a vendor's answer")
 # SMART Health Links (shl.py): the one fetch a pasted link makes, after the person confirms. Everything it brings
 # (the manifest and every file in it) counts toward SHL_MAX_MB; each request gives up when its server sends nothing
-# for SHL_TIMEOUT seconds, or after four times that in all, redirects included (#1550).
+# for SHL_TIMEOUT seconds, or after four times that in all, redirects included; the whole link after eight times
+# that (shl.LINK_WAITS, #1550).
 var("SHL_MAX_MB", 64)
 var("SHL_MAX_FILES", 50)
 var("SHL_TIMEOUT", 20)
