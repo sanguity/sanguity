@@ -19,7 +19,7 @@ check(v) gives the value cleaned (raising ValueError, said plainly); empty() a c
 the saved card's version, which a page sends back with a save or a file made from what it read (#1192): refused with
 409 when the card saved is another by then.
 """
-import hashlib, json, re
+import hashlib, json, re, unicodedata
 
 # id, heading, on the printed card and the lock screen at first (the owner's decision: the lock screen has the name,
 # critical alerts, allergies, blood type and contacts), and what its lines are ("and 2 more allergies")
@@ -39,6 +39,7 @@ HEADING = {s[0]: s[1] for s in SECTIONS}
 DETAILS = (("dob", "Date of birth"), ("language", "Preferred language"), ("hospital", "Preferred hospital"),
            ("donor", "Organ donor"), ("weight", "Weight"))
 MOST_LINES, MOST_TEXT, MOST_NAME, MOST_SEEN = 40, 300, 120, 600
+_BIDI = frozenset("\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 _DAY = re.compile(r"^(\d{4}-\d{2}-\d{2})?$")
 
 
@@ -54,6 +55,7 @@ def _text(v, most, what):
     if not isinstance(v, str):
         raise ValueError(f"The card's {what} must be text.")
     v = " ".join(v.split())
+    v = "".join(c for c in v if unicodedata.category(c) not in ("Cc", "Cs") and c not in _BIDI)   # (#1561) ZWJ/ZWNJ kept
     if len(v) > most:
         raise ValueError(f"The card's {what} is at most {most} characters.")
     return v
