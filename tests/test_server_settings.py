@@ -249,6 +249,13 @@ class RestartSettings(unittest.TestCase):
         self.assertEqual(ss.clean({"HASH_PARALLEL": 64, "TZ": "Mars/Olympus_Mons", "SHL_TIMEOUT": 30}), {"SHL_TIMEOUT": 30},
                          "a value no longer taken, read from the file, is left at its default")
 
+    def test_d_a_number_that_is_not_finite_is_refused_not_a_500(self):   # #1579
+        for word in ("NaN", "Infinity", "-Infinity"):
+            r = self.c.put("/api/settings/install/restart/values", content=b'{"values": {"HASH_PARALLEL": %s}, "confirm": null}' % word.encode(),
+                           headers={**H, "Content-Type": "application/json"})
+            self.assertEqual(r.status_code, 400, (word, r.text))
+            self.assertIn("must be a whole number from", r.json()["detail"])
+
     def test_e_a_pending_value_that_fails_falls_back(self):
         """Tried at start, a value that never runs healthy (the server stopped before PROMOTE_SECONDS, a crash) is
         dropped at the next start, the good ones used, and why said on General and in the install log."""
