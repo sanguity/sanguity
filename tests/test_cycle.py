@@ -1076,13 +1076,87 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
                 self.assertIn("more time or memory than this server allows", caught.exception.said)
                 self.assertNotIn("room", caught.exception.said, "not a disk that's full")
                 self.assertEqual(kept(), body, "as it came")
-                # at a start: said, and not marked done
+                # at a start: said, and noted to be tried again (9d8: the uploads after it go on meanwhile)
                 dbm.meta_set(db, cycle_tracking.STRIPPED, f"{up}:{up - 1}")
                 self.assertEqual(cycle_tracking.strip_old(db), 0)
-                self.assertEqual(dbm.meta_get(db, cycle_tracking.STRIPPED), f"{up}:{up - 1}", "tried again at the next start")
+                self.assertEqual(cycle_tracking._refusals(db), {f"s{up}": 1}, "tried again at the next start")
             self.assertEqual(cycle_tracking.strip_old(db), 2, "the next start: both left out")
             self.assertEqual(dbm.meta_get(db, cycle_tracking.STRIPPED), f"{up}:{up}")
+            self.assertEqual(cycle_tracking._refusals(db), {}, "done: not tried again")
             self.assertFalse([w for w in HK_CYCLE + HK_NEVER if w in kept().lower()])
+        finally:
+            db.close()
+
+    def test_9d8_an_export_always_refused_holds_up_no_other_and_is_given_up_after_three_starts(self):   # #1545
+        """A rewrite refused at every start (a file past the child's limits) stopped strip_old there, so every upload
+        after it waited, and each start spent up to the child's whole time on it again, start-up holding the app lock;
+        a deletion's retry at start (restored) the same. Now a refusal alone carries on to the next upload, and after
+        three starts that one is said once (no profile, no upload named) and not tried at start again: the deletion it
+        holds up is still not done on the page."""
+        import contextlib
+        from unittest import mock
+        from server import sandbox, uploads
+        body = (b'<?xml version="1.0"?>\n<HealthData>\n <Record type="HKCategoryTypeIdentifierSexualActivity"/>\n'
+                b' <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowLight"/>\n</HealthData>\n')
+        db = dbm.connect()
+        try:
+            old, deleting = (prof.create_profile(db, f"{n} (fictional)", owner_id=self.uid["robin"]) for n in ("Pia", "Rae"))
+        finally:
+            db.close()
+        self.addCleanup(self._drop_uploads, old, deleting)
+        real, ran, refuse = sandbox.run, [], set()
+
+        def run(target, *a, **k):
+            if target == "server.uploads:rewritten" and a[1] in refuse:
+                ran.append(a[1])
+                raise sandbox.Refused()
+            return real(target, *a, **k)
+        db = dbm.connect()
+        try:
+            def put(pid):
+                up = uploads.create(db, pid, self.uid["robin"])
+                uploads.add_file(db, pid, up, "apple_health_export/export.xml", io.BytesIO(body))
+                uploads.finish(db, pid, up, unzip=False)
+                return up, next(p for u, rel, p in uploads.stored_files(db, pid) if u == up)
+
+            def holds(path):
+                return any(w in crypto.read_file(path).lower() for w in HK_CYCLE + HK_NEVER)
+            (bad, bad_path), (good, good_path) = put(old), put(old)
+            refuse.add(bad_path)
+            dbm.meta_set(db, cycle_tracking.STRIPPED, f"{good}:{bad - 1}")   # (as an older version kept them)
+            said = io.StringIO()
+            with mock.patch.object(sandbox, "run", side_effect=run), contextlib.redirect_stdout(said):
+                for start in range(1, 5):
+                    cycle_tracking.strip_old(db)
+                    self.assertFalse(holds(good_path), "the one after it written again, at the first start")
+                    self.assertTrue(holds(bad_path))
+                    self.assertEqual(len(ran), min(start, 3), f"start {start}: tried three times, then not at start")
+            self.assertEqual(dbm.meta_get(db, cycle_tracking.STRIPPED), f"{good}:{good}")
+            self.assertEqual(said.getvalue().count("isn't tried again at start"), 1, said.getvalue())
+            self.assertFalse(re.findall(r"\d", re.sub(r"^\d+ |at \d+ starts", "", said.getvalue(), flags=re.M)), "no upload named")
+            # a deletion's retry at start (restored): the same, and the deletion is still not done
+            ran.clear()
+            with dbm.transaction(db):
+                cycle_tracking.turn(db, deleting, True, self.uid["robin"])
+            (bad2, bad2_path), (good2, good2_path) = put(deleting), put(deleting)
+            refuse.add(bad2_path)
+            with dbm.transaction(db):   # everything deleted, and a stop before the app's part was done
+                cycle_tracking.delete_all(db, deleting, self.uid["robin"])
+            said = io.StringIO()
+            with mock.patch.object(sandbox, "run", side_effect=run), contextlib.redirect_stdout(said):
+                for start in range(1, 5):
+                    cycle_tracking.restored(db)
+                    self.assertFalse(holds(good2_path), "the other upload written again, at the first start")
+                    self.assertTrue(holds(bad2_path))
+                    self.assertEqual(ran.count(bad2_path), min(start, 3), f"start {start}")
+                    self.assertTrue(cycle_tracking.owed(db, deleting), "still owed")
+            self.assertEqual(said.getvalue().count("isn't tried again at start"), 1, said.getvalue())
+            self.assertFalse(re.findall(r"\d", re.sub(r"^(Deleting cycle records: )?\d+ |at \d+ starts", "", said.getvalue(), flags=re.M)),
+                             "no profile or upload named")
+            self.assertIsNone(cycle_tracking.status(db, deleting, "owner")["deletion"]["done"], "not done, on the page")
+            uploads.discard(db, deleting, bad2)   # once it's gone, the deletion is done
+            self.assertEqual(cycle_tracking.restored(db), 1)
+            self.assertFalse(cycle_tracking.owed(db, deleting))
         finally:
             db.close()
 
@@ -1318,8 +1392,9 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         body = b'<?xml version="1.0"?>\n<HealthData>' + b"<a>" * (8 * 1024 ** 2 // 3)
         from server.importers import apple_health
         here = AssertionError("an uploaded export read in the server's own process")   # (the child has its own)
-        up = self._upload(pid, {"apple_health_export/export.xml": body})   # (kept: its finish's rewrite isn't refused at the
-        with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2), mock.patch.object(apple_health, "stripped", side_effect=here):   # full limit, #1545)
+        with mock.patch.object(apple_health, "without", side_effect=here), mock.patch.object(apple_health, "stripped", side_effect=here):
+            up = self._upload(pid, {"apple_health_export/export.xml": body})   # (kept: its finish's rewrite, in the child, isn't
+        with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2), mock.patch.object(apple_health, "stripped", side_effect=here):   # refused at the full limit, #1545)
             self.assertEqual(self._kept(pid, up)[(up, "apple_health_export/export.xml")], body, "left as it came")
             before = rss()
             r = c.get(f"/api/profiles/{pid}/export")
