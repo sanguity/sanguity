@@ -514,6 +514,28 @@ class Export(unittest.TestCase):
         finally:
             db.close()
 
+    def test_an_export_loaded_as_a_picture_is_refused(self):   # #1484
+        """An imported HTML record's <img src="…/export"> loaded the export as a picture, and so logged an export in
+        the activity of whoever opened it: a request the browser says is for anything but a page or a fetch
+        (Sec-Fetch-Dest) is refused, and nothing is logged; a page's, a fetch's and one that doesn't say are as before."""
+        def exports():
+            db = dbm.connect()
+            try:
+                return db.execute("SELECT COUNT(*) FROM activity WHERE action='export' AND profile_id=?", (self.pid,)).fetchone()[0]
+            finally:
+                db.close()
+        before = exports()
+        for dest in ("image", "iframe", "style", "script", "font", "video", "object", "embed"):
+            for q in ("", "?cycle=1", "?format=fhir"):
+                r = self.robin.get(f"/api/profiles/{self.pid}/export{q}", headers={"Sec-Fetch-Dest": dest})
+                self.assertEqual(r.status_code, 403, (dest, q))
+                self.assertNotIn(b"PK", r.content[:2])
+        self.assertEqual(exports(), before, "a refused export logs nothing")
+        for dest in ("document", "empty", None):
+            r = self.robin.get(f"/api/profiles/{self.pid}/export", headers={"Sec-Fetch-Dest": dest} if dest else {})
+            self.assertEqual((r.status_code, r.content[:2]), (200, b"PK"), dest)
+        self.assertEqual(exports(), before + 3)
+
     def test_activity_log_only_in_an_owners_export(self):
         self.assertEqual(self.lee.get(f"/api/profiles/{self.pid}/activity").status_code, 403)
         mine = zipfile.ZipFile(io.BytesIO(self.export("robin")))
