@@ -681,6 +681,41 @@ class SaysWhenItWrote(Base):
         rx._delete_slot({"7": other}, "7")
         self.assertEqual(self.said()["slots"], {})
 
+    def test_each_slot_its_own_time(self):
+        """(review) Each slot's time is taken when its own summary is written, not once after all of them: a slow
+        settle with many slots would otherwise date the first ones later than their summaries."""
+        from unittest import mock
+        other = rx.Store("7")
+        b = body(hae_payload())
+        other.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        self.ingest(hae_payload())
+        clock = iter(range(1800000000, 1900000000, 1000))
+        with mock.patch.object(rx.time, "time", lambda: next(clock)):
+            rx.settle({"": self.store, "7": other}, {"", "7"})
+        said = self.said()["slots"]
+        self.assertLess(said[""], said["7"], said)
+
+    def test_a_status_file_it_cant_read_doesnt_stop_uploads(self):
+        """(review) A status file nested past the parser's depth (or too big to read) is logged, quietly, and never
+        escapes: not from settle (it would end the worker thread, and no upload after it would be folded in), not
+        from a deleted slot's sweep, and not as the receiver starts (said_prune: a restart loop)."""
+        import contextlib, io
+        with open(self.status, "w") as f:
+            f.write("[" * 200000)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.ingest(hae_payload())
+            rx.settle({"": self.store}, {""})
+            rx.said_prune()
+            other = rx.Store("7")
+            b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+            other.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+            rx.settle({"": self.store, "7": other}, {"7"})   # the next upload is still folded in and written
+            rx._delete_slot({"7": other}, "7")
+        self.assertTrue(os.path.isfile(rx.summary_file("")))
+        self.assertNotIn("Traceback", out.getvalue())
+        self.assertIn("summary written: 7", out.getvalue())
+
     def test_at_start_only_slots_with_a_summary_here(self):
         """A slot whose summary isn't here any more (a restore without it, #227) leaves the file as the receiver
         starts, so the app doesn't take it for one written elsewhere; one with its summary stays."""

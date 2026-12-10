@@ -30535,6 +30535,16 @@ def main():
                 st = route.fetch().json()
                 route.fulfill(json={**st, "receiver_wrote": wrote1619, "mismatch": True})
             page.route("**/watch/receiver", split1619)
+            # first seen while the card polls: said to a screen reader too (the page's announce, #sgStatus)
+            js("document.getElementById('sgStatus').textContent = ''")
+            js("document.dispatchEvent(new CustomEvent('sources:group', {detail: 'phone'}))")
+            try:
+                page.wait_for_function("!!document.getElementById('watchMismatch') && document.getElementById('sgStatus').textContent !== ''", timeout=15000)
+                polled1619 = js("document.getElementById('sgStatus').textContent")
+            except Exception as e:
+                polled1619 = str(e)[:200]
+            check("…and when it first appears as the card polls, it's said to a screen reader (#1619)",
+                  "can't see it" in polled1619, polled1619)
             page.reload()
             page.wait_for_selector("#watch #watchMismatch", timeout=10000)
             seen1619 += [js("[document.getElementById('watchLast').textContent, document.getElementById('watchLive').className]"),

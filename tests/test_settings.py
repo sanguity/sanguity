@@ -1895,7 +1895,8 @@ class Settings(unittest.TestCase):
             self.assertEqual(got(), (None, False))   # only another slot's
             s = slot.encode()
             for bad in (b"not json", b"[]", b'{"slots": []}', {"slots": {slot: "soon"}}, {"slots": {slot: True}},
-                        {"slots": {slot: -5}}, b'{"slots": {"%s": Infinity}}' % s, b'{"slots": {"%s": NaN}}' % s,
+                        {"slots": {slot: -5}}, {"slots": {slot: now + 2 * 86400}}, {"slots": {slot: 10 ** 20}},   # past tomorrow
+                        b'{"slots": {"%s": Infinity}}' % s, b'{"slots": {"%s": NaN}}' % s,
                         b'{"slots": {"%s": %d}, "pad": "%s"}' % (s, now, b"x" * 70000),   # past the size cap
                         b"[" * 60000, b"\xff\xfe"):
                 says(bad)
