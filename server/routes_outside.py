@@ -65,8 +65,8 @@ def clear_log(body: Confirm, request: Request, s=Depends(admin), db=Depends(get_
     if str(body.confirm or "").strip() != str(n):
         goes = {"count": n, "type": str(n), "title": f"Clear {n:,} contact{'' if n == 1 else 's'}?", "action": "Clear history",
                 "message": f"The history of outside contacts goes: {n:,} recorded contact{'' if n == 1 else 's'}, and when each host "
-                           "was last contacted, and each profile's own activity loses its entries of them, which its owners "
-                           "read (each such profile's log says you cleared them). It can't be brought back; the clearing "
+                           "was last contacted, and each profile's own activity loses its entries of them, which its owners and "
+                           "editors read (each such profile's log says you cleared them). It can't be brought back; the clearing "
                            "itself is kept in Install activity."}
         raise HTTPException(409, {"code": "confirm", "message": f"{goes['message']} Type {n} to confirm.", "confirm": goes})
     fresh(request, s, "clear the history of outside contacts")

@@ -49,8 +49,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
   second factor (#1542).
 - Outside connections: clearing the history of outside contacts now says beforehand that each profile's own activity
-  loses its entries of them, and leaves each such profile one entry saying who cleared how many of its, so its owners
-  can still see it happened (#1556).
+  loses its entries of them, which its owners and editors read, and leaves each such profile one entry saying who
+  cleared how many of its (listed under its log's Outside connections filter too), so its owners can still see it
+  happened (#1556).
 - Accounts: removing any account for good (not only when handing profiles over), taking an admin's role away, and
   enabling a disabled account now require a fresh identity check (#1564).
 - Accounts: two admins demoting, disabling or removing each other at the same moment can no longer both succeed and
