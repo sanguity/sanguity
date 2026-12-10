@@ -956,7 +956,7 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         cert, key = make_certificate("head")
         port = free_port()
         https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
-        with mock.patch.object(entry, "HEAD_SECONDS", 1, create=True):
+        with mock.patch.object(entry, "HEAD_SECONDS", 1, create=True):   # weakened: a 1 s head timeout instead of 60 s so the test runs fast; the timer logic is what is tested
             t = threading.Thread(target=https.run, daemon=True)
             t.start()
             self.addCleanup(t.join, 10)
