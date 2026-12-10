@@ -57,6 +57,7 @@ SKEW = 120             # seconds of clock difference allowed for exp, iat and nb
 IAT_MOST = 600         # an ID token issued longer ago than this (beyond SKEW) is refused: it was just asked for
 CACHE_SECONDS = 600    # the discovery document and JWKS are read again after this
 REFETCH_SECONDS = 30   # an unknown key id reads the JWKS again, at most this often
+FAILED_SECONDS = 30    # (#1551) a failed discovery is answered from memory this long: no contact, no activity row
 MAX_BODY = 2**20
 # RFC 8176's authentication methods by the factor each is: an amr naming methods of two factors (or "mfa") says more
 # than one factor was used; methods of one factor (pwd and pin; or an emailed code's otp alone) are one. The rest (user,
@@ -243,11 +244,11 @@ def redirect_uri(page_origin=None):
 
 class _Cache:
     def __init__(self):
-        self.lock, self.disc, self.jwks, self.fetched = threading.Lock(), {}, {}, {}
+        self.lock, self.disc, self.jwks, self.fetched, self.failed = threading.Lock(), {}, {}, {}, {}
 
     def clear(self):
         with self.lock:
-            self.disc.clear(); self.jwks.clear(); self.fetched.clear()
+            self.disc.clear(); self.jwks.clear(); self.fetched.clear(); self.failed.clear()
 
 
 _cache = _Cache()
@@ -291,12 +292,29 @@ def _get_json(c, url, what):
 def discover(db, c, force=False):
     """The provider's .well-known/openid-configuration, checked: its issuer is the one set up (a trailing slash aside),
     an authorization endpoint, a token endpoint and a JWKS, each https; the code flow; PKCE with S256 where it lists
-    its methods; RS256 or ES256 among its ID token algorithms where it lists them."""
+    its methods; RS256 or ES256 among its ID token algorithms where it lists them. A failure is said again for
+    FAILED_SECONDS without asking (#1551: anyone may start a sign-in, and each ask holds a worker and adds an activity
+    row); force (Test connection) asks."""
     issuer = load(db)["issuer"]
     with _cache.lock:
-        got = _cache.disc.get(issuer)
+        got, failed = _cache.disc.get(issuer), _cache.failed.get(issuer)
     if got and not force and time.monotonic() - got[0] < CACHE_SECONDS:
         return got[1]
+    if failed and not force and time.monotonic() - failed[0] < FAILED_SECONDS:
+        raise OidcError(*failed[1])
+    try:
+        conf = _checked(c, issuer)
+    except OidcError as e:
+        with _cache.lock:
+            _cache.failed[issuer] = (time.monotonic(), (str(e), e.status, e.counted))
+        raise
+    with _cache.lock:
+        _cache.disc[issuer] = (time.monotonic(), conf)
+        _cache.failed.pop(issuer, None)
+    return conf
+
+
+def _checked(c, issuer):
     conf = _get_json(c, issuer.rstrip("/") + "/.well-known/openid-configuration", "discovery document")
     said = conf.get("issuer")
     if not isinstance(said, str) or issuer_key(said) != issuer_key(issuer):
@@ -314,8 +332,6 @@ def discover(db, c, force=False):
     algs = conf.get("id_token_signing_alg_values_supported")
     if isinstance(algs, list) and not set(algs) & set(ALGS):
         raise OidcError("The provider doesn't sign ID tokens with RS256 or ES256, the ones Sanguity accepts.", 502)
-    with _cache.lock:
-        _cache.disc[issuer] = (time.monotonic(), conf)
     return conf
 
 
