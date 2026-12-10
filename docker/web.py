@@ -1,13 +1,14 @@
 """nginx for the released image (the "web" service, and the all-in-one container's), under the URL base (#1159).
 
 The site is the repo's nginx.conf (in the image at /etc/sanguity/nginx.d/default.conf), written to /tmp/nginx with the
-URL base the app runs with, read from the settings file (DATA/server-settings.json, mounted read-only here): the
-pending values while the app is trying them, else the good ones, as server_settings.start() decides. It's read again
-every few seconds, and nginx reloads (SIGHUP) when the base changes: the app's Restart now restarts the app's container,
-not this one, and a start that falls back puts the base back. Like Sonarr and Radarr, the outer proxy forwards the base
-as it is: <base>/… is served as /… (rewritten inside nginx; the app routes either), the base alone and / redirect to
-<base>/, unless a proxy in front already took the base off (it sent X-Forwarded-For or X-Forwarded-Prefix): then /
-is the app's root, as before.
+URL base the app runs with, which the app writes, alone, to the data folder's web/ as it starts (server_settings.write_web:
+the pending base while it tries it, else the good one). That folder is all of the data folder this container mounts
+(#1548), read-only: an install's compose file from before mounted the whole of it there, and finds the file at the same
+path. It's read again every few seconds, and nginx reloads (SIGHUP) when the base changes: the app's Restart now
+restarts the app's container, not this one, and a start that falls back puts the base back. Like Sonarr and Radarr, the
+outer proxy forwards the base as it is: <base>/… is served as /… (rewritten inside nginx; the app routes either), the
+base alone and / redirect to <base>/, unless a proxy in front already took the base off (it sent X-Forwarded-For or
+X-Forwarded-Prefix): then / is the app's root, as before.
 
   python3 -I /app/docker/web.py [--backend http://127.0.0.1:8000]   (the all-in-one container's app is on loopback)
 
@@ -18,6 +19,7 @@ SITE = "/etc/sanguity/nginx.d/default.conf"
 MAIN = "/etc/nginx/nginx.conf"
 OUT = "/tmp/nginx"
 DATA = os.environ.get("SANGUITY_DATA", "/data")
+FILE = os.path.join(DATA, "web", "web-settings.json")   # (#1548) server_settings.WEB_FILE, written by the app
 POLL = 3
 BASE = re.compile(r"(/[A-Za-z0-9._~-]+)+")   # server_settings.url_base's, checked again: it's written into nginx's config
 ROOT = "    location = / { try_files /index.html =404; }"
@@ -25,10 +27,9 @@ ANCHOR = "    server_tokens off;\n"
 
 
 def url_base(doc):
-    """The URL base the app runs with: the pending values' while it tries them ("trying"), else the good ones'; "" for
-    none, or for anything that isn't a base (never written into the config)."""
-    values = doc.get("pending") if doc.get("trying") and isinstance(doc.get("pending"), dict) else doc.get("good")
-    v = values.get("URL_BASE", "") if isinstance(values, dict) else ""
+    """The URL base of the app's file; "" for none, or for anything that isn't a base (never written into the config:
+    checked again here, as server_settings.url_base checks it)."""
+    v = doc.get("URL_BASE", "")
     v = "/" + v.strip("/") if isinstance(v, str) and v.strip("/") else ""
     if (not v or not BASE.fullmatch(v) or any(p in (".", "..") for p in v.split("/")[1:])
             or v.split("/")[1].lower() in ("api", "js", "css", "fonts", "icons", "connect")):   # (as url_base refuses them)
@@ -38,7 +39,7 @@ def url_base(doc):
 
 def read_base(path=None):
     try:
-        with open(path or os.path.join(DATA, "server-settings.json"), encoding="utf-8") as f:
+        with open(path or FILE, encoding="utf-8") as f:
             doc = json.load(f)
     except (OSError, ValueError):
         return ""
@@ -56,7 +57,7 @@ def site(text, base, backend=None):
     if not BASE.fullmatch(base) or ANCHOR not in text or ROOT not in text or "\nserver {" not in text:
         raise ValueError("nginx.conf isn't as docker/web.py expects it (server_tokens, the root location): update both")
     rx = base.replace(".", r"\.")
-    maps = (f"# (#1159) under the URL base {base}, written by docker/web.py from the settings file\n"
+    maps = (f"# (#1159) under the URL base {base}, written by docker/web.py from the app's file\n"
             f"map $request_uri $sg_based {{ ~^{rx}(/|\\?|$) 1; default 0; }}\n"
             "map \"$http_x_forwarded_prefix$http_x_forwarded_for\" $sg_proxied { \"\" 0; default 1; }\n"
             "map \"$sg_based$sg_proxied\" $sg_to_base { \"00\" 1; default 0; }\n")
