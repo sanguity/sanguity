@@ -601,6 +601,32 @@ class Costs(unittest.TestCase):
         self.assertEqual((_claims.money(1e308), _claims.money("2000000000000"), _claims.money(-1e13), _claims.money(12.5)),
                          (None, None, None, 12.5))
 
+    def test_96_a_tax_report_loaded_as_a_picture_is_refused(self):   # #1484
+        """An imported HTML record's <img src="…/costs/tax-report?year=…"> loaded the report as a picture, and so
+        logged an export in the activity of whoever opened it: a request the browser says is for anything but a page
+        or a fetch (Sec-Fetch-Dest) is refused, and nothing is logged; a page's, a fetch's and one that doesn't say are
+        as before."""
+        def exports():
+            db = dbm.connect()
+            try:
+                return db.execute("SELECT COUNT(*) FROM activity WHERE action='export' AND profile_id=?", (self.pid,)).fetchone()[0]
+            finally:
+                db.close()
+        url = f"/api/profiles/{self.pid}/costs/tax-report"
+        before = exports()
+        for dest in ("image", "iframe", "style", "script", "font", "video", "object", "embed"):
+            r = self.robin.get(url, params={"year": 2026}, headers={"Sec-Fetch-Dest": dest})
+            self.assertEqual(r.status_code, 403, dest)
+            self.assertNotIn(b"PK", r.content[:2])
+        self.assertEqual(exports(), before, "a refused report logs nothing")
+        for dest in ("document", "empty", None):
+            r = self.robin.get(url, params={"year": 2026}, headers={"Sec-Fetch-Dest": dest} if dest else {})
+            self.assertEqual((r.status_code, r.content[:2]), (200, b"PK"), dest)
+        self.assertEqual(exports(), before + 3)
+        r = self.robin.get(url, params={"year": 2026, "preview": 1}, headers={"Sec-Fetch-Dest": "empty"})   # the page's preview
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(exports(), before + 3)
+
     def test_9b_a_payments_spreadsheet_with_both_signs(self):
         """#1199: a budgeting app's export (money out negative) saved, then one overlapping it with a refund row: only
         the new payment and the refund are new, the rest already here; the review says how it read the signs, and
