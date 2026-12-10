@@ -1760,6 +1760,7 @@ dialog.ins-desk:not([open]){display:none}
    the iPhone | Android switch; its steps are step cards (the components layer) */
 .w-live{display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-3) 0;font-weight:var(--fw-semibold)}
 .w-live.got{color:var(--good-text)}
+.w-live.bad{color:var(--crit)}   /* (#1619) an upload the receiver wrote where the app can't see it */
 .w-live.wait::before{content:"";flex:none;width:.6em;height:.6em;border-radius:var(--r-pill);background:var(--accent);animation:sg-pulse calc(var(--dur-2) * 4) var(--ease-out) infinite alternate}
 .w-pick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-3)}
 .w-more{margin:0 0 var(--sp-2);padding-left:var(--sp-4)}

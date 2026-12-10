@@ -15,6 +15,9 @@
 #                                                                 settings.json (copied into src/ on each run)
 # Record exports given with --records and the watch summary given with --watch-public are mounted read-only,
 # so the real install's files are never changed.
+# Each run writes the app's definition again, from --compose's file (or the branch's compose.yaml) and the options
+# here: a change made in the TrueNAS app editor (Apps, the app, Edit) is replaced at the next run. Make it in the
+# --compose file instead (#1619: a watch folder changed there alone left the app and the receiver on different ones).
 #
 # Options
 #   --branch NAME          branch or tag to run (default: main)
@@ -23,7 +26,9 @@
 #   --records DIR          folder holding your record exports (read-only); without it the copy starts empty, as an
 #                          install does (setup and Settings → Install → General add the demo profile; a copy set up
 #                          before #1101 keeps the demo it started with)
-#   --watch-public DIR     a real install's watch summary folder (WATCH_DIR/public) to show, read-only
+#   --watch-public DIR     a real install's watch summary folder (WATCH_DIR/public) to show, read-only. The copy's
+#                          own receiver then writes where the app doesn't read: phone uploads to it aren't shown,
+#                          and Phone and watch says the app can't see them (#1619)
 #   --watch-key FILE       that install's key file (auth/data_key): the summary is encrypted with it. Added after
 #                          the test copy's own key in its key file, so it is used only to read the summary
 #   --puid N --pgid N      user and group the containers run as; use the owner of --records (default: 568:568)
@@ -60,7 +65,7 @@ while [ $# -gt 0 ]; do
     --reset) ACTION=reset ;;
     --remove) ACTION=remove ;;
     --compose) COMPOSE=$2; shift ;;
-    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,43p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift

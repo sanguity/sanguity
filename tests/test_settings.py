@@ -1896,7 +1896,8 @@ class Settings(unittest.TestCase):
             s = slot.encode()
             for bad in (b"not json", b"[]", b'{"slots": []}', {"slots": {slot: "soon"}}, {"slots": {slot: True}},
                         {"slots": {slot: -5}}, b'{"slots": {"%s": Infinity}}' % s, b'{"slots": {"%s": NaN}}' % s,
-                        b'{"slots": {"%s": %d}, "pad": "%s"}' % (s, now, b"x" * 70000)):   # past the size cap
+                        b'{"slots": {"%s": %d}, "pad": "%s"}' % (s, now, b"x" * 70000),   # past the size cap
+                        b"[" * 60000, b"\xff\xfe"):
                 says(bad)
                 self.assertEqual(got(), (None, False), bad[:40] if isinstance(bad, bytes) else bad)
             os.remove(status)

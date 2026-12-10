@@ -19,13 +19,16 @@ Where things are kept:
       receiver deletes what each kept (forget, #588); a profile's id, and so its slot, never comes again
   in the file as "slots": every slot a profile reads (read_slots, #593); the receiver deletes, after a grace period,
       a slot it keeps that none names and no secret uploads to (one a profile deleted before #588 left behind)
+  receiver-status.json, beside the secrets file, written by the receiver (#1619): when it last wrote each slot's
+      summary ({"version": 1, "slots": {slot: unix time}}); the keys folder is the one the app and the receiver
+      necessarily share, so it tells when the summary the app reads isn't the one the receiver wrote (mismatch)
 
 Installs from before #46 had one secret (auth/watch_secret) and one summary, read by the first profile (the one whose
 watch_file is config.WATCH_FILE). That keeps working: the receiver accepts the old secret for slot "" until the first
 profile makes a secret of its own here ("legacy": false in the file), and that profile keeps slot "", so its watch
 history carries on. Every other profile gets a slot of its own, its id.
 """
-import json, os, secrets
+import json, math, os, secrets
 from urllib.parse import urlsplit
 
 from . import config, crypto, db as dbm, watch_store
@@ -217,19 +220,56 @@ def status(db, pid, request_host=""):
     install's old single secret, the upload addresses, and whether the receiver can be told about secrets."""
     row = _row(db, pid)
     legacy = row is None and first_profile(db) == pid and legacy_in_use(db)
+    wrote = receiver_wrote(row, legacy)
+    path = _upload_path(row, legacy)
+    try:
+        seen = os.path.getmtime(path) if path else None
+    except OSError:
+        seen = None
     return {"has_secret": row is not None, "masked": mask(row["secret"]) if row else None,
             "created": row.get("created") if row else None, "legacy": legacy, "addresses": addresses(request_host),
-            "ready": ready(), "last": last_upload(row, legacy)}
+            "ready": ready(), "last": None if seen is None else int(seen),
+            "receiver_wrote": wrote, "mismatch": wrote is not None and (seen is None or wrote > seen + MISMATCH_GRACE)}
+
+
+def _upload_path(row, legacy):
+    return summary_path(row.get("slot", "")) if row else config.WATCH_FILE if legacy else None
 
 
 def last_upload(row, legacy):
     """When the phone last sent this profile something (the receiver rewrites the slot's summary on each upload),
     for the Sources page's overview (#166); None before its first upload."""
-    path = summary_path(row.get("slot", "")) if row else config.WATCH_FILE if legacy else None
+    path = _upload_path(row, legacy)
     try:
         return int(os.path.getmtime(path)) if path else None
     except OSError:
         return None
+
+
+STATUS_NAME = "receiver-status.json"   # beside config.WATCH_KEYS, written by the receiver (watch/receiver.py said_written)
+STATUS_MAX = 64 * 1024   # bytes: a slot and a time each, for every profile; anything bigger isn't the receiver's
+MISMATCH_GRACE = 120     # seconds the receiver's time may run past the summary's (the write itself, clocks a little apart)
+
+
+def receiver_wrote(row, legacy):
+    """(#1619) When the receiver last wrote the summary of this profile's slot, by its own word (receiver-status.json
+    in the keys folder); None when it hasn't said, the profile has no phone set up, or the file isn't the receiver's
+    shape (too big, not JSON, a time that isn't a positive finite number). Later than the summary the app reads, or
+    with none there, means the two use different watch folders (status's mismatch)."""
+    if not row and not legacy:
+        return None
+    slot = row.get("slot", "") if row else ""
+    try:
+        with open(os.path.join(os.path.dirname(config.WATCH_KEYS), STATUS_NAME), "rb") as f:
+            raw = f.read(STATUS_MAX + 1)
+        doc = json.loads(raw) if len(raw) <= STATUS_MAX else None
+    except (OSError, ValueError, RecursionError):   # (nested past the parser's depth: not the receiver's either)
+        return None
+    slots = doc.get("slots") if isinstance(doc, dict) else None
+    t = slots.get(slot) if isinstance(slots, dict) else None
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or t <= 0:
+        return None
+    return int(t)
 
 
 def maker(db, pid):
