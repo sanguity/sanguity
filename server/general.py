@@ -75,7 +75,8 @@ KINDS = {
 # commands), README's words and commands as they are there (tests/test_outside.py compares them), shown by the
 # update notice (Install → General → This server); an install that isn't named gets every one
 UPDATE = {
-    "release": ("A release install", "back up, then pick the new version and start it:",
+    "release": ("A release install", "back up, then pick the new version and start it (if .env sets SANGUITY_VERSION, "
+                "change it to the new version, or the old one is pulled again):",
                 ["curl -fsSL -o compose.yaml https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml",
                  "docker compose pull && docker compose up -d"]),
     "compose": ("A checkout install", "back up, then run the update command in the checkout's folder:",

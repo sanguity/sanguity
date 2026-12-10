@@ -6451,7 +6451,7 @@ def main():
             tag1597 = "https://github.com/sanguity/sanguity/releases/tag/v9.9.0"
             notes1597 = ("- **Take a backup first.** It can't go back.\n  Restore it instead.\n- <img src=x onerror=\"window.hit1597=1\"> stays words\n"
                          "- Run `docker compose up -d`, see [the README](https://example.org/readme).\n"
-                         "- Hostile: **`nested`** and **unclosed `tick and [x](javascript:alert(1)\n\n"
+                         "- Hostile: **`nested`** and **unclosed `tick and [x](javascript:void\n\n"
                          "From an install made before accounts:\n- A setup code.")
             def inst1597(route):
                 got = route.fetch()
@@ -6480,7 +6480,7 @@ def main():
             try:
                 p1597.goto(base + "/settings.html?profile=1#gen-instance")
                 p1597.wait_for_selector("#giUpdate", timeout=20000)
-                p1597.wait_for_function("document.getElementById('giUpdBkLast')?.textContent.trim()", timeout=20000)
+                p1597.locator("#giUpdBkLast", has_text=re.compile(r"\S")).wait_for(timeout=20000)   # (no wait_for_function: the page's CSP)
                 p1597.wait_for_selector("#updatedNotice", timeout=20000)
                 got1597["notice"] = p1597.evaluate("""() => {
                   const u = document.getElementById('giUpdate'), t = s => [...u.querySelectorAll(s)].map(e => e.textContent);
@@ -6502,10 +6502,13 @@ def main():
                 got1597["fits"].append(p1597.evaluate("[...document.querySelectorAll('#giUpdate *, #updatedNotice *')].every(e => e.getBoundingClientRect().right <= innerWidth + 1)"))
                 p1597.evaluate(ADOPT_CSS_JS, "")
                 p1597.set_viewport_size({"width": 1400, "height": 900})
-                p1597.evaluate("BK = null")   # (pressed before Backups' state is in)
+                p1597.evaluate("() => { BK = null; }")   # (pressed before Backups' state is in)
                 p1597.click("#giUpdBk")
                 p1597.locator("#giUpdBkMsg", has_text="Backing up").wait_for(timeout=10000)
-                p1597.wait_for_function("BK !== null", timeout=10000)
+                for _ in range(50):   # (the poll's GET has drawn Backups again)
+                    if p1597.evaluate("() => BK !== null"):
+                        break
+                    p1597.wait_for_timeout(200)
                 p1597.click("#giUpdBk")
                 p1597.locator("#giUpdBkMsg", has_text="Another backup or check is running").wait_for(timeout=10000)
                 p1597.click("#updatedNotice button")
@@ -6523,7 +6526,7 @@ def main():
                   "at 1400 and 412 px, and at 412 with text at 200%",
                   "stopped" not in got1597 and not errs1597
                   and n1597["items"] == ["Take a backup first. It can't go back. Restore it instead.", "<img src=x onerror=\"window.hit1597=1\"> stays words",
-                                         "Run docker compose up -d, see the README.", "Hostile: `nested` and **unclosed `tick and [x](javascript:alert(1)", "A setup code."]
+                                         "Run docker compose up -d, see the README.", "Hostile: `nested` and **unclosed `tick and [x](javascript:void", "A setup code."]
                   and n1597["bold"] == ["Take a backup first.", "`nested`"] and n1597["code"] == ["docker compose up -d"] and n1597["anchors"] == 0
                   and n1597["paras"] == ["From an install made before accounts:"] and not n1597["img"] and not n1597["hit"]
                   and tag1597 in n1597["links"] and "https://github.com/sanguity/sanguity/releases/" in n1597["links"]

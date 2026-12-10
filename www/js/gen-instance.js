@@ -60,7 +60,8 @@ function giUpdate(u) {
   return el("div", {class: "upd", id: "giUpdate"},
     el("h3", {class: "sub", text: `Updating to Sanguity ${u.latest}`}),
     el("h4", {text: "Upgrade notes"}),
-    el("div", {id: "giUpdNotes", class: "upd-notes"}, ...(u.notes ? giNotes(u.notes) : [el("p", {class: "hint", text: "Its release notes have no upgrade notes."})])),
+    el("div", {id: "giUpdNotes", class: "upd-notes"}, ...(u.notes ? giNotes(u.notes)   // (none: a check from before #1597, or a release without them)
+      : [el("p", {class: "hint"}, "Not shown here: see ", el("a", {href: u.url, rel: "noopener", target: "_blank", text: "its release notes"}), ".")])),
     el("p", {class: "hint", id: "giUpdBetween"}, `If releases came out between ${u.current || "this server's version"} and ${u.latest}, read their upgrade notes too, on `,
       el("a", {href: u.releases, rel: "noopener", target: "_blank", text: "the releases page"}), "."),
     el("h4", {text: "1. Back up"}),
@@ -73,7 +74,8 @@ function giUpdate(u) {
       el("p", {}, el("b", {class: "upd-way-name", text: w.title}), `: ${w.say}`),
       ...w.commands.map(c => el("div", {class: "copy-val-row"}, el("code", {text: c}), copyBtn(c, {what: "the command"})))))));
 }
-/* the notes as words: a "- " line an item of a list (a line under it, indented, more of it), any other line as it is */
+/* the notes as words: a "- " line an item of a list (a line under it, indented, more of it), any other line as it is;
+   in each, **bold** and `code` as such and a link's words alone (giMarks) */
 function giNotes(text) {
   const out = [];
   let list = null, item = null;
@@ -81,10 +83,24 @@ function giNotes(text) {
     if (!line.trim()) { list = item = null; continue; }
     if (line.startsWith("- ")) {
       if (!list) out.push(list = el("ul"));
-      list.append(item = el("li", {text: line.slice(2).trim()}));
-    } else if (item && /^\s/.test(line)) item.append(" " + line.trim());
-    else { list = item = null; out.push(el("p", {text: line})); }
+      list.append(item = el("li", {}, ...giMarks(line.slice(2).trim())));
+    } else if (item && /^\s/.test(line)) item.append(" ", ...giMarks(line.trim()));
+    else { list = item = null; out.push(el("p", {}, ...giMarks(line))); }
   }
+  return out;
+}
+/* (#1597) a line of the notes: **x** in bold, `x` as code, [words](address) as its words alone (no link: the address is
+   GitHub's text); text nodes only, a mark inside another, or one not closed, left as it's written */
+const GI_MARKS = /\*\*([^*\n]+?)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\([^)\s]*\)/g;
+function giMarks(line) {
+  const out = [];
+  let at = 0;
+  for (const m of line.matchAll(GI_MARKS)) {
+    if (m.index > at) out.push(line.slice(at, m.index));
+    out.push(m[1] != null ? el("b", {text: m[1]}) : m[2] != null ? el("code", {text: m[2]}) : m[3]);
+    at = m.index + m[0].length;
+  }
+  if (at < line.length) out.push(line.slice(at));
   return out;
 }
 async function giName(value) {

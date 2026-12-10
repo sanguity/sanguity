@@ -766,15 +766,21 @@ const SgNav = (() => {
   function updated(u) {
     const main = document.querySelector("main");
     if (!main || document.getElementById("updatedNotice")) return;
+    const msg = el("span", {class: "msg"});
     const close = el("button", {type: "button", class: "btn small", text: "Dismiss", "aria-label": `Dismiss: updated to ${u.version}`, onclick: async () => {
-      try { if (!(await api("settings/install/updates/seen", {method: "POST"})).ok) return; } catch (e) { return; }
+      let why = null;
+      try {
+        const r = await api("settings/install/updates/seen", {method: "POST"});
+        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+      } catch (e) { why = "the server couldn't be reached"; }
+      if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
       const back = b.contains(document.activeElement);
       b.remove();
       if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
     }});
-    const b = el("div", {class: "card sg-updated", id: "updatedNotice", role: "status"},
-      el("p", {}, el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
-        el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})), close);
+    const b = el("div", {class: "card sg-updated", id: "updatedNotice"},
+      el("p", {role: "status"}, el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
+        el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})), close, msg);
     main.before(b);
   }
   /* nothing to go to but Log out (a password to change or a second factor to set up first, account.js) */

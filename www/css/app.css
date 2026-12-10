@@ -2079,8 +2079,10 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
    release's upgrade notes as words, each command whole and wrapping */
 .sg-updated{max-width:1500px;margin:var(--sp-3) auto 0;box-sizing:border-box;width:calc(100% - 40px);display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4)}
 .sg-updated p{margin:0;flex:1 1 16rem}
+.sg-updated .msg{margin:0;flex-basis:100%}.sg-updated .msg:empty{display:none}   /* a Dismiss that failed, said under it */
 @media (max-width:700px){.sg-updated{width:calc(100% - 24px)}}
 .upd{padding:var(--sp-3) 0;border-top:1px solid var(--grid)}
+.card .upd>h3.sub{font-size:var(--fs-4);color:var(--ink)}   /* above its parts' h4s, not lighter than them */
 .upd h4{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:var(--sp-3) 0 var(--sp-1)}
 .upd-notes ul{margin:0 0 var(--sp-2);padding-left:var(--sp-5)}
 .upd-notes p{margin:0 0 var(--sp-1)}
