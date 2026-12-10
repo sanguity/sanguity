@@ -65,7 +65,7 @@ import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
 from . import costplan, crossmatch, crypto, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
-from .importers import common
+from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
 ROWS = ("events", "details", "labs", "costs")   # the parts kept as rows; the rest of the object is the meta
@@ -129,11 +129,15 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
                      None if d is None else _enc(d), None if c is None else _enc({**c, "id": n}), seq, _hash(secret, e.get("key"))))
     db.executemany("INSERT INTO events(id, profile_id, import_id, body, detail, cost, cost_seq, key_hash) VALUES(?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
+    froms = data.get("imports") if fmt == FORMAT and isinstance(data.get("imports"), dict) else {}
     for s in data.get("labs") or []:
         if not isinstance(s, dict):
             continue
+        body = {k: v for k, v in s.items() if k not in ("pts", "imp", labmap.SRC_FMT, *SERIES_WORKED_OUT)}
+        if fmt == FORMAT and (src := _src_fmt(froms, s)):   # (#1549) an export's series: the importer it came from
+            body[labmap.SRC_FMT] = src
         sid = db.execute("INSERT INTO series(profile_id, import_id, body, key_hash) VALUES(?, ?, ?, ?)",
-                         (pid, iid, _enc({k: v for k, v in s.items() if k not in ("pts", "imp", *SERIES_WORKED_OUT)}), _hash(secret, s.get("key")))).lastrowid
+                         (pid, iid, _enc(body), _hash(secret, s.get("key")))).lastrowid
         db.executemany("INSERT INTO results(profile_id, import_id, series_id, body) VALUES(?, ?, ?, ?)",
                        [(pid, iid, sid, _enc(p)) for p in s.get("pts") or []])
     _bump(db, pid)
@@ -142,6 +146,17 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
 
 SERIES_WORKED_OUT = labmap.WORKED_OUT   # never kept from a file: worked out as the records are put together
 _series_body = labmap.series_body       # a stored series' body as it's read (0.3.0 security pass)
+
+
+def _src_fmt(froms, s):
+    """(#1549) The importer a series of a data file (an export, data.json's "imports" map and the series' "imp") came
+    from, or None: the format of its import in the file, else (its import there a data file's too: an export of
+    records loaded from one) the one it was loaded with; only a name an importer could have."""
+    of = froms.get(str(s.get("imp"))) if s.get("imp") is not None else None
+    for f in (of.get("format") if isinstance(of, dict) else None, s.get(labmap.SRC_FMT)):
+        if isinstance(f, str) and len(f) <= 80 and f != FORMAT and NAME_RE.fullmatch(f):
+            return f
+    return None
 
 
 # ---------------------------------------------------------------- source keys, found without decrypting (#22, #89)
@@ -794,7 +809,8 @@ def _assemble(db, pid, raw=False):
     for r in db.execute("SELECT series_id, body FROM results WHERE profile_id=? ORDER BY id", (pid,)):
         pts.setdefault(r["series_id"], []).append(_dec(r["body"]))
     shown = {} if raw else labmap.charted(db, pid)   # (#1097) a series re-filed under another test, charted there
-    labs = [{**b, "imp": r["import_id"], "pts": pts.get(r["id"], []), **({"name": shown[r["id"]]} if r["id"] in shown else {})}
+    labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": r["import_id"], "pts": pts.get(r["id"], []),
+             **({"name": shown[r["id"]]} if r["id"] in shown else {})}
             for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=? ORDER BY id", (pid,))
             if (b := _series_body(_dec(r["body"]))) is not None]
     if raw:   # #589: the rows as stored, for an export to load again exactly
