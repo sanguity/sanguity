@@ -310,6 +310,40 @@ class OIDC(unittest.TestCase):
         self.assertEqual(r.status_code, 502)
         self.assertIn("names its issuer as", r.json()["detail"])
 
+    def test_after_log_out_the_next_sign_in_at_the_provider_asks_who_it_is(self):   # #1526
+        """Log out here doesn't log out of the provider, so on a shared browser the next Sign in with... would land in
+        the last person's account: after a Log out in this browser, its sign-ins at the provider send prompt=login until
+        one comes back signed in. Without a Log out, or in another browser, none does. Nothing is kept on the server."""
+        from server import routes_oidc
+        r = client().post("/api/logout", headers=H)
+        self.assertFalse([v for v in r.headers.get_list("set-cookie") if "oidc" in v], "no provider set up: no mark")
+        self.set_up()
+        self.link("kim", "kim-subject-1")
+        c, url = self.start()
+        self.assertNotIn("prompt", q(url), "no Log out in this browser: not asked")
+        self.assertEqual(self.come_back(c, url).status_code, 200)
+        self.assertEqual(c.post("/api/logout", headers=H).status_code, 200)
+        c, url = self.start(c)
+        self.assertEqual(q(url).get("prompt"), "login", "the next sign-in after Log out asks who it is")
+        self.assertNotIn("prompt", q(self.start()[1]), "another browser isn't asked")
+        c, url = self.start(c)
+        self.assertEqual(q(url).get("prompt"), "login", "a sign-in left at the provider: the next one is asked too")
+        self.assertEqual(self.come_back(c, url).status_code, 200)
+        self.assertNotIn("prompt", q(self.start(c)[1]), "signed in at the provider since: not asked again")
+        with mock.patch.object(main, "_secure", lambda request: True), mock.patch.object(routes_oidc, "_secure", lambda request: True):
+            r = client().post("/api/logout", headers=H)
+            mark = [v for v in r.headers.get_list("set-cookie") if "oidc" in v]
+            self.assertEqual(len(mark), 1, mark)
+            self.assertTrue(mark[0].startswith("__Host-sanguity_oidc_out="), mark)
+            self.assertIn("Path=/;", mark[0])
+            self.assertIn("Secure", mark[0])
+            c = client()
+            c.cookies.set("__Host-sanguity_oidc_out", mark[0].split(";")[0].split("=", 1)[1])
+            self.assertEqual(q(self.start(c)[1]).get("prompt"), "login", "over HTTPS, as over plain HTTP")
+            c = client()
+            c.cookies.set("sanguity_oidc_out", "1", path="/api/login/oidc")
+            self.assertNotIn("prompt", q(self.start(c)[1]), "over HTTPS only the __Host- one is read")
+
     def test_a_failed_discovery_is_remembered_for_a_while(self):   # #1551
         """While the provider is down, starts within FAILED_SECONDS answer 502 from the first failure: one outbound
         attempt and one Outside connections row per window, not one per start. Test connection still asks."""
