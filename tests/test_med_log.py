@@ -40,16 +40,18 @@ def client():
     return TestClient(main.app, base_url="http://testserver")
 
 
-def page_js(expr, files):
+def page_js(expr, files, pre=""):
     """expr evaluated in node with www/js's files loaded as the page loads them (one scope), the page's other globals
-    they need at load stubbed, as JSON."""
+    they need at load stubbed, as JSON; pre: code run before them (more of the page's globals, stubbed)."""
     import subprocess
     js = ("const vm = require('vm'), fs = require('fs');"
           "const ctx = vm.createContext({setInterval: () => 0, document: {addEventListener() {}}, CHART_LAYERS: [], TL_LANES: {},"
           " $: () => null, storeOn: () => {}, DATA: {}});"
+          "vm.runInContext(process.env.PAGE_PRE || '', ctx);"
           "for (const f of process.argv.slice(1, -1)) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: f});"
           "console.log(JSON.stringify(vm.runInContext(process.argv.at(-1), ctx)));")
-    r = subprocess.run(["node", "-e", js, *(os.path.join(ROOT, "www", "js", f) for f in files), expr], capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["node", "-e", js, *(os.path.join(ROOT, "www", "js", f) for f in files), expr], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "PAGE_PRE": pre})
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
@@ -394,25 +396,26 @@ class Log(unittest.TestCase):
         self.assertEqual(med_log.said_scheduled({"scheduled": 1, "taken": 1, "late": 0, "skipped": 0}), "1 of 1 scheduled dose taken")
         self.assertEqual(med_log.said_scheduled({"scheduled": 0, "taken": 0, "late": 0, "skipped": 0}), "No scheduled doses in this period")
         self.assertEqual(med_log.said_scheduled({"scheduled": 0, "taken": 0, "late": 0, "skipped": 0, "other": 1}), "No scheduled doses in this period; 1 other dose logged")
+        on = lambda day, sched: [(f"{day.isoformat()}T{at}", a) for at, a in sched]   # a day's, each time on its day
         # two at one time: two, each taken by a dose logged against that time
         two = [line(["08:00", "08:00"], list(mr.DAYS), mo)]
-        got, other = med_log.match(med_log.scheduled(two, mo), [{"t": t(mo, "08:01"), "status": "taken", "slot": "08:00"}])
+        got, other = med_log.match(on(mo, med_log.scheduled(two, mo)), [{"t": t(mo, "08:01"), "status": "taken", "slot": "08:00"}])
         self.assertEqual([bool(g) for g in got], [True, False])
-        got, other = med_log.match(med_log.scheduled(two, mo), [{"t": t(mo, "08:01"), "status": "taken", "slot": "08:00"},
+        got, other = med_log.match(on(mo, med_log.scheduled(two, mo)), [{"t": t(mo, "08:01"), "status": "taken", "slot": "08:00"},
                                                                 {"t": t(mo, "08:03"), "status": "taken", "slot": "08:00"}])
         self.assertEqual(([bool(g) for g in got], other), ([True, True], []))
         # a dose with no time of the schedule, typed in the drawer as the phone's are: the nearest within two hours
         # (one rule for both); one tied to a time keeps it; one logged As needed is never one of the schedule's
         day = [line(["08:00", "20:00"], list(mr.DAYS), mo)]
         typed = {"t": t(mo, "09:10"), "status": "taken", "slot": None}
-        got, other = med_log.match(med_log.scheduled(day, mo), [typed])
+        got, other = med_log.match(on(mo, med_log.scheduled(day, mo)), [typed])
         self.assertEqual((got, other), ([typed, None], []), "typed at 9:10: the 8:00 one")
         tied = {"t": t(mo, "09:10"), "status": "taken", "slot": "20:00"}
-        got, other = med_log.match(med_log.scheduled(day, mo), [tied])
+        got, other = med_log.match(on(mo, med_log.scheduled(day, mo)), [tied])
         self.assertEqual((got, other), ([None, tied], []), "tied to 20:00: that one, whenever it was logged")
         far = {"t": t(mo, "14:00"), "status": "taken"}
         need = {"t": t(mo, "08:00"), "status": "taken", "asneeded": True}
-        got, other = med_log.match(med_log.scheduled(day, mo), [far, need])
+        got, other = med_log.match(on(mo, med_log.scheduled(day, mo)), [far, need])
         self.assertEqual((got, other), ([None, None], [need, far]), "14:00 near none; As needed never one")
         n = med_log.schedule_counts(day, [typed, far, need], [mo], datetime(2026, 11, 2, 23, 0))
         self.assertEqual(n, {"scheduled": 2, "taken": 1, "late": 0, "skipped": 0, "other": 2}, "the drawer's dose counted, not undercounted")
@@ -477,6 +480,50 @@ class Log(unittest.TestCase):
         })()"""
         got = page_js(expr, ("dates.js", "meds.js", "medlog.js"))
         self.assertEqual(got, [{"scheduled": 7, "taken": 1, "late": 0, "skipped": 0, "other": 0}] * 2)
+
+    def test_a_dose_goes_to_the_time_that_has_come(self):   # #1581, review
+        """Lines at 22:30 and 00:30, a dose with no time at 23:50: tonight's 22:30, whose time has come, not tomorrow's
+        00:30, nearer but still to come (tonight's left open, with its Taken, asks for a second dose). The nearest of
+        those that have come, else the nearest to come"""
+        from server import med_reminders as mr
+        tu = date(2026, 11, 3)
+        lines = [{"times": ["22:30", "00:30"], "amounts": [None, None], "days": list(mr.DAYS), "from": "2026-11-01", "until": None, "asneeded": False}]
+        sched = [(f"{d.isoformat()}T{at}", a) for d in (tu, tu + timedelta(days=1)) for at, a in med_log.scheduled(lines, d)]
+        late = {"t": "2026-11-03T23:50", "status": "taken"}
+        got, other = med_log.match(sched, [late])
+        self.assertEqual(([s[0] for s, g in zip(sched, got) if g], other), (["2026-11-03T22:30"], []))
+        n = med_log.schedule_counts(lines, [late], [tu], datetime(2026, 11, 3, 23, 55))
+        self.assertEqual((n["scheduled"], n["taken"], n["other"]), (2, 1, 0), "tonight's 22:30 taken")
+        got, _ = med_log.match(sched, [{"t": "2026-11-03T22:20", "status": "taken"}])
+        self.assertEqual([s[0] for s, g in zip(sched, got) if g], ["2026-11-03T22:30"], "none come yet: the nearest to come")
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_matches_as_the_server_and_says_on_today_whose_dose_it_was(self):   # #1581, review
+        """The page's doseMatchDays as the server's match: 23:50 to tonight's 22:30. On Today (todayDoses, a viewer's),
+        a dose logged today for yesterday's 23:30 or tomorrow's 00:30 is listed under Also, saying which, not left out"""
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          const m = {key: "x", name: "Calmora", spans: [{from: "2026-10-01", open: true}], fills: [], stop: null, start: "2026-10-01"};
+          const line = times => ({id: 1, med: "x", times, amounts: times.map(() => ({amount: 1, unit: "tablet"})),
+            days: ["mo", "tu", "we", "th", "fr", "sa", "su"], from: "2026-11-01", until: null, asneeded: false, on: true, paused: false});
+          const dose = t => ({id: 1, key: "x", name: "Calmora", t, ts: zParse(t), status: "taken", slot: null, phone: false});
+          const text = x => x == null || x === false ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).join(" ");
+          const today = (now, times, t) => {
+            Date.now = () => zParse(now); DATA = {reminders: [line(times)]}; DOSES = [dose(t)]; MEDS = [m];
+            return text(todayDoses());
+          };
+          DATA = {reminders: [line(["22:30", "00:30"])]}; DOSES = [dose("2026-11-03T23:50")];
+          const x = doseMatchDays(m, ["2026-11-03"]);
+          return {got: x.sched.map((s, i) => [s.at, !!x.got[i]]), t2330: mrTime("23:30"), t0030: mrTime("00:30"),
+            yesterday: today("2026-11-03T12:00", ["23:30"], "2026-11-03T00:10"), tomorrow: today("2026-11-03T23:55", ["00:30"], "2026-11-03T23:50")};
+        })()"""
+        pre = ("var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity)});"
+               "var canEdit = () => false, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY)
+        got = page_js(expr, ("dates.js", "meds.js", "medlog.js"), pre)
+        self.assertEqual(got["got"], [["00:30", False], ["22:30", True]], "tonight's 22:30, as the server's")
+        self.assertIn(f"Also", got["yesterday"])
+        self.assertIn(f"for yesterday's {got['t2330']}", got["yesterday"], "00:10's dose, yesterday's 23:30's, on Today")
+        self.assertIn(f"for {got['t0030']} tomorrow", got["tomorrow"], "23:50's dose, tomorrow's 00:30's, on Today")
 
     def test_summary_groups_by_the_doses_medication(self):
         """#1200: the summary grouped doses by the grouping key of the name each was logged under, so your own
