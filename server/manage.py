@@ -421,12 +421,20 @@ def _backup_command(cmd, args):
 def _as_data_owner():
     """(#1538) Run as root (docker exec or docker run on the all-in-one image, which starts as root) with the data folder
     another user's: become that user and group, with no other groups, as the app runs, so what this writes (a restore's
-    database, a backup, an import, the WAL files of any command) is the app's to open, not root's alone."""
+    database, a backup, an import, the WAL files of any command) is the app's to open, not root's alone. With the
+    folder root's own, or none yet (a container never started, whose setup hands it to PUID:PGID), it stays root, and
+    says so."""
+    if os.geteuid() != 0:
+        return
     try:
         st = os.stat(config.DATA_DIR)
-    except OSError:   # none yet: nobody to become
-        return
-    if os.geteuid() != 0 or st.st_uid == 0:
+    except OSError:
+        st = None
+    if st is None or st.st_uid == 0:
+        state = "is root's own" if st else "isn't there yet"
+        print(f"Running as root: {config.DATA_DIR} {state}, so what this writes will be root's and the app may not open "
+              "it. On the all-in-one container, start the container once first (its setup hands the folder to PUID:PGID), "
+              "stop it, then run this again.", file=sys.stderr, flush=True)
         return
     try:
         os.setgroups([])
