@@ -7,7 +7,7 @@ General adds one and Remove demo deletes it whole, and nothing of any other prof
   pip install -r requirements-dev.txt
   python3 tests/test_first_run.py
 """
-import atexit, contextlib, io, json, os, shutil, subprocess, sys, tempfile, unittest
+import atexit, contextlib, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,7 +35,7 @@ SETUP_SAID = setup_py()   # before the app starts: a fresh install's folders, ke
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
+from server import accounts, activity, config, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 CODE, PW = "ABCD-EFGH-JKLM", "a long first run passphrase"
@@ -288,8 +288,21 @@ class FirstRun(unittest.TestCase):
 
         def create(name):
             out = io.StringIO()
-            with contextlib.redirect_stdout(out):
+            locked = []
+
+            def hashing(pw, real=sec.hash_password):   # the slow hash, with the write lock free for the app's writers
+                con = sqlite3.connect(config.DB_PATH, timeout=0, isolation_level=None)
+                try:
+                    con.execute("BEGIN IMMEDIATE")
+                    con.execute("ROLLBACK")
+                except sqlite3.OperationalError as e:
+                    locked.append(str(e))
+                finally:
+                    con.close()
+                return real(pw)
+            with contextlib.redirect_stdout(out), mock.patch.object(sec, "hash_password", hashing):
                 manage.run(["create-user", name, "--admin"])
+            self.assertEqual(locked, [], "the password hashed outside the transaction (#1575)")
             db = dbm.connect()
             try:
                 uid = db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
