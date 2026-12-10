@@ -34,6 +34,7 @@ import contextlib, datetime, json, math, os, re, sqlite3, threading, time, urlli
 
 from . import config, crypto, db as dbm, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
+from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
 
 SCOPES = ("install", "profile", "user")   # broadest first: the order values are layered in
 
@@ -519,14 +520,6 @@ def local_host(host):
         return local_address(ipaddress.ip_address(host.split("%")[0]))
     except ValueError:
         return bool(host) and ("." not in host or host == "localhost" or host.endswith(LOCAL_SUFFIXES))
-
-
-def local_address(ip):
-    """An address of the local network: private, loopback, link-local or the carrier-grade range (Tailscale's)."""
-    import ipaddress
-    if getattr(ip, "ipv4_mapped", None):
-        ip = ip.ipv4_mapped
-    return ip.is_private or ip.is_loopback or ip.is_link_local or (ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10"))
 
 
 def notify_url(v):

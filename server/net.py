@@ -218,7 +218,7 @@ class Proxy:
             except ValueError:
                 a = None
             if a is not None:
-                if a.is_private or a.is_loopback or a.is_link_local:
+                if local_address(a):
                     return True
                 for b in self.bypass:
                     try:
@@ -235,6 +235,15 @@ class Proxy:
         return any(name == b or (b.startswith(".") and (name.endswith(b) or name == b[1:])) for b in self.bypass)
 
 
+def local_address(ip):
+    """An address of the local network: private, loopback, link-local or the carrier-grade range (Tailscale's). The
+    one rule for what the outbound proxy skips and where http:// may send notifications (settings.local_host, #1554)."""
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return ip.is_private or ip.is_loopback or ip.is_link_local or (ip.version == 4 and ip in CARRIER_GRADE)
+
+
+CARRIER_GRADE = ipaddress.ip_network("100.64.0.0/10")
 LOCAL_SUFFIXES = (".localhost", ".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
 PROXY = None   # outside.py sets it: () -> the Proxy in force, or None; read before each connection
 
