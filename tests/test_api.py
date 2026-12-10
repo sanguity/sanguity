@@ -1532,6 +1532,69 @@ class Api(unittest.TestCase):
         self.assertEqual(known("ola1568"), 1)
         db.close()
 
+    def test_password_sign_in_racing_a_first_second_factor_asks_for_the_second_step(self):   # #1568's review
+        """A sign-in that read the account before the authenticator app was turned on, and finishes its slow password
+        check after, asks for the second step: it starts no session the sign-out of other devices never ended."""
+        import time
+        from server import accounts, crypto, twofactor
+        PWR = "rae1568 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='rae1568'").fetchone():
+            accounts.create(db, "rae1568", password=PWR)
+        uid = db.execute("SELECT id FROM users WHERE username='rae1568'").fetchone()[0]
+        secret, real = twofactor.new_secret(), main._password_right
+
+        def meanwhile(*a, **k):   # the authenticator turned on (from another session) during the password's hash
+            ok = real(*a, **k)
+            x = dbm.connect()
+            x.execute("UPDATE users SET totp_secret=?, totp_last_step=0 WHERE id=?", (crypto.enc(secret), uid))
+            x.close()
+            return ok
+        c = client()
+        with mock.patch.object(main, "_password_right", meanwhile):
+            r = c.post("/api/login", json={"username": "rae1568", "password": PWR}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("two_factor")), (200, True), r.text)
+        self.assertEqual(c.get("/api/me").status_code, 401)
+        r = c.post("/api/login/code", json={"ticket": r.json()["ticket"],
+                                            "code": twofactor._code(secret, int(time.time() // twofactor.PERIOD))}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)   # the second step, then signed in
+        db.close()
+
+    def test_first_second_factor_drops_in_flight_sign_in_tickets(self):   # #1568's review
+        """A ticket made by a password step before the authenticator app or a first passkey was turned on (from
+        another session) no longer finishes its sign-in; a new one, after, does."""
+        import time
+        from server import accounts, twofactor
+        code = lambda secret: twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        db = dbm.connect()
+        for name in ("sol1568", "tam1568"):
+            if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+                accounts.create(db, name, password=f"{name} keeps a long passphrase")
+        uid = lambda name: db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+        # the authenticator app: a ticket from before it, refused with a right code; one made after takes it
+        sol = self.login("sol1568", "sol1568 keeps a long passphrase")
+        old = main._tickets.issue(uid("sol1568"))   # (a password step made it as the app was being turned on)
+        secret = sol.post("/api/me/2fa/start", json={"password": "sol1568 keeps a long passphrase"}, headers=H).json()["secret"]
+        r = sol.post("/api/me/2fa/confirm", json={"code": code(secret), "password": "sol1568 keeps a long passphrase"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid("sol1568"),))   # (each code once)
+        c = client()
+        self.assertEqual(c.post("/api/login/code", json={"ticket": old, "code": code(secret)}, headers=H).status_code, 401)
+        self.assertEqual(c.get("/api/me").status_code, 401)
+        t = c.post("/api/login", json={"username": "sol1568", "password": "sol1568 keeps a long passphrase"}, headers=H).json()["ticket"]
+        self.assertEqual(c.post("/api/login/code", json={"ticket": t, "code": code(secret)}, headers=H).status_code, 200)
+        # a first passkey: a ticket from before it can't start its passkey step; one made after can
+        tam, key = self.login("tam1568", "tam1568 keeps a long passphrase"), SoftKey()
+        old = main._tickets.issue(uid("tam1568"))
+        self.add_passkey(tam, "tam1568 keeps a long passphrase", key)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": old}, headers=O).status_code, 401)
+        KEYS["tam1568"] = key
+        try:
+            self.assertEqual(self.login("tam1568", "tam1568 keeps a long passphrase").get("/api/me").status_code, 200)
+        finally:
+            KEYS.pop("tam1568")
+        db.close()
+
     def test_wrong_codes_since_the_last_right_one_stop_code_sign_in(self):   # #928
         """Someone who knows the password guesses the authenticator code, a new ticket every five codes: each wrong
         code counts towards the account's own limit, since its last right one (a right one starts it again), and at
