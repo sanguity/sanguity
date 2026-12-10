@@ -15793,8 +15793,9 @@ def main():
                     hrefs1524 = js(HAND1524, pair1524)
                     got1524 = []
                     for h in hrefs1524:
-                        np1524 = page.context.new_page()
-                        np1524.goto(page.url.split("#")[0] + h)
+                        with page.context.expect_page() as got_page1524:   # (a tab of this page's own context: browser.new_page's has no other)
+                            js("u => { window.open(u, '_blank', 'noopener'); }", page.url.split("#")[0] + h)
+                        np1524 = got_page1524.value
                         np1524.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
                         np1524.wait_for_timeout(300)
                         got1524.append(np1524.evaluate("k => [costState.q, location.href.toLowerCase().includes(encodeURIComponent(k).toLowerCase())]", pair1524[len(got1524)]))
