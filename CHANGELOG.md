@@ -179,6 +179,19 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   dose (#1547).
 - A follow-up or medication saved on a profile whose records weren't shown yet now keeps its form busy until they are
   drawn, so a second press of Save while they were no longer saves it twice (#1584).
+- Import: a lab draw already here ticked to add anyway under **Already here** is now saved with its text results
+  (such as a urine colour) and those its source changed since, each with its row; only its unchanged numbers were
+  added, leaving the other rows with no result of their own. A result its source changed is then added as a second
+  copy rather than updating the one here, so both are kept and charted, as with any draw added anyway (#1534).
+- Start-up merging of a connected source's doubled lab results (#1082) no longer removes the row of the result it keeps
+  when two copies of it sit in that row, which left that result with no row and its lab event gone (#1516).
+- Lab name matches: after loading an Export everything file (from the command line or uploaded on the import page), a
+  match covers the loaded results it filed, so its count is right and **Change** and **Keep as its own test** move
+  them; each loaded lab keeps the importer it first came from, and an export of that profile keeps it again (#1549).
+- Lab results imported before 0.2.0 now keep whether their one-sided range leaves its limit out, as imports have since
+  then (#780): at the first start of this version, each such result whose lab event printed the range ("<5", ">60")
+  gets it from there, so a value exactly at the limit (5 against "<5") is flagged High; the app's log says how many
+  (#812).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
