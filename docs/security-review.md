@@ -100,6 +100,7 @@ check changes without updating the list, and it exercises this table against a l
 | Who has access: share, change roles, remove someone | Leave only | Leave only | Yes | Repairs a profile with no active owner only | No | No |
 | The profile's activity log | No | No | Yes | No | No | No |
 | Rename or delete the profile | No | No | Yes | No | No | No |
+| The demo profile on Settings → Install → General (#1101, an admin's page): its name, Open it; Remove demo, which deletes it whole (after a fresh check, #1208) | Its name, if an admin | Its name, if an admin | Its name and Remove demo, if an admin | Told there's one, nothing of it; Remove answers 404 (#1474) | No | No |
 | Outside connections (Settings → Install) | Empty list | Their profiles' entries | Their profiles' entries | The whole install | No | No |
 | Notifications (#1130): turn on new results and dose reminders for the profile, for themself, sent to their own unguessable topic (`/api/me/notify`; a new topic, a test, the mark of one made new along with another change taken off, #1558); the notification server, its write-only access token and Test (`/api/settings/install/notify`) | Yes, for themself | Yes, for themself | Yes, for themself | The server, the token (after a fresh check) and Test | No | No |
 | Accounts, require two-factor, sign-in notices, account activity | No | No | No | Yes (with their own second factor) | No | No |

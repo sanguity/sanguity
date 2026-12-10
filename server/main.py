@@ -1604,30 +1604,40 @@ def _add_demo(db, s, request):
 
 @app.get("/api/settings/install/demo")
 def demo_state(s=Depends(admin), db=Depends(get_db)):
-    """(#1101) Settings → Install → General → Demo profile: the demo profile there is (its id and name), or none, and
-    whether this install can make one."""
+    """(#1101) Settings → Install → General → Demo profile: the demo profile there is, or none, and whether this
+    install can make one. (#1474) It's a profile like any other: its id, name and the caller's role only for those it's
+    shared with; an admin it isn't shared with is told there is one ({"shared": false}), nothing of it."""
     pid = demo.profile_id(db)
     row = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone() if pid else None
-    return {"available": demo.available(), "name": demo.NAME, "profile": {"id": pid, "name": row["name"]} if row else None}
+    role = role_of(db, s["id"], pid) if row else None
+    return {"available": demo.available(), "name": demo.NAME,
+            "profile": None if not row else {"shared": True, "id": pid, "name": row["name"], "role": role} if role else {"shared": False}}
 
 
 @app.post("/api/settings/install/demo")
 def demo_add(request: Request, s=Depends(admin), db=Depends(get_db)):
     """(#1101) Add a demo profile, owned by the admin who asks: a profile of its own, "Demo (fictional)". One at a
-    time: asked again, the one there is is returned."""
+    time: asked again, the one there is is returned, to those it's shared with (#1474)."""
     try:
         pid = _add_demo(db, s, request)
     except demo.DemoError as e:
         raise HTTPException(409, str(e))
+    if not role_of(db, s["id"], pid):
+        raise HTTPException(409, "There's a demo profile on this server already, not shared with you.")
     return {"id": pid, "name": db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]}
 
 
 @app.delete("/api/settings/install/demo")
 def demo_remove(request: Request, s=Depends(admin), db=Depends(get_db)):
     """(#1101) Remove demo: the demo profile and everything in it, in one step, and no other profile. A whole profile
-    goes, for everyone it's shared with, so after the fresh check (#1208)."""
+    goes, for everyone it's shared with, so by its owner, as deleting any profile (#1474: an admin it isn't shared with
+    is answered as for any profile, not found), and after the fresh check (#1208)."""
+    pid = demo.profile_id(db)
+    if pid is None:
+        raise HTTPException(404, "There's no demo profile on this server.")
+    need(db, s, pid, "owner")
     fresh(request, s, "remove the demo profile")
-    gone = demo.remove(db)
+    gone = demo.remove(db, pid)
     if gone is None:
         raise HTTPException(404, "There's no demo profile on this server.")
     watch_keys.publish(db)   # its watch secret stops working
