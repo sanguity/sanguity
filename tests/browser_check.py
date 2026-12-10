@@ -16224,7 +16224,7 @@ def main():
                 settle(300)
                 form1194 = js("[...document.querySelectorAll('#dbody .jform .toggle')].map(l => [l.textContent, l.querySelector('input').checked, l.querySelector('input').disabled])")
                 check("…Mark done sends no show, so no one's choice moves (#1194); the form's box is the owner's own, another's ended by its own box",
-                      "show" not in sent1194 and form1194 == [["Show its words in my calendar", False, False],
+                      "show" not in sent1194 and form1194 == [["Show its words in my own calendar feed, if set to Full", False, False],
                                                               ["Keep showing it in eddie (fictional)'s feed, as they chose", True, False]], [sent1194, form1194])
                 page.click("#dbody button:text-is('Cancel')")
                 settle(200)

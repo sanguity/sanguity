@@ -1368,7 +1368,7 @@ class FollowUps(unittest.TestCase):
         ended by an owner; one ticked before who ticked was kept is its author's while nobody else has saved it since"""
         uid, url = Calendar.uid, f"/api/profiles/{self.pid}/followups"
         words = "biopsy"
-        mine = lambda who: words in self.feed(who, "minimal")[0]
+        mine = lambda who: words in self.feed(who, "full")[0]
 
         def put(who, f, want=200, **more):
             r = self.c[who].put(f"{url}/{f['id']}", json={**f, **more}, headers=H)
@@ -1387,7 +1387,11 @@ class FollowUps(unittest.TestCase):
         f = next(x for x in j["records"]["followups"] if x["id"] == j["id"])
         self.assertEqual(f["show_for"], [{"id": uid["lee"], "name": "lee"}])
         self.assertNotIn("show", f, "listed is whose feeds show it; a save's show is the saver's own")
-        self.assertTrue(mine("lee"), "the chooser's own feed, whatever its detail setting")
+        self.assertTrue(mine("lee"), "the chooser's own Full feed")
+        # (#1570) a Minimal feed keeps the generic line, the chooser's own included: a calendar may sync to a cloud
+        text, evs = self.feed("lee", "minimal")
+        self.assertNotIn(words, text, "the chooser's own Minimal feed")
+        self.assertEqual([unescape(e["SUMMARY"][1]) for e in evs], ["Sanguity follow-up"])
         for who, details in (("kim", "minimal"), ("robin", "minimal"), ("robin", "full")):
             text, evs = self.feed(who, details)
             self.assertNotIn(words, text, f"{who}'s {details} feed")
@@ -1665,7 +1669,10 @@ class RecordsRequests(unittest.TestCase):
         j = self.add(rule="other", sent=D(0), days=20, show=True, to="Riverbend Cancer Center (fictional)")
         r = self.one(j)
         self.assertEqual(r["show_for"], [{"id": uid["lee"], "name": "lee"}])
-        self.assertIn("Riverbend", self.feed("lee", "minimal"))
+        self.assertIn("Riverbend", self.feed("lee", "full"))
+        # (#1570) the chooser's own Minimal feed keeps the generic line
+        self.assertNotIn("Riverbend", self.feed("lee", "minimal"))
+        self.assertIn("Sanguity records request", self.feed("lee", "minimal"))
         for who, details in (("kim", "minimal"), ("robin", "full")):
             text = self.feed(who, details)
             self.assertNotIn("Riverbend", text, f"{who}'s {details} feed")
