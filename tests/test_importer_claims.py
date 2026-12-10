@@ -437,6 +437,17 @@ class Payments(Written):
         self.assertEqual([a for _, a in self.amounts(part)], [40.0, 12.5, -10.0])
         self.assertEqual(part["signs"]["payments.csv"]["refunds"], 1)
 
+    def test_twenty_copays_and_one_refund(self):   # #1574
+        """A bank export filtered to medical payees, no Transaction Type: twenty negative copays and one positive refund.
+        The negatives are payments, the positive one a refund, and the preview says so"""
+        rows = "".join(f"2026-03-{d:02d},Lakeside Clinic,-40.00,Checking\n" for d in range(1, 21))
+        out = self.pays("Date,Description,Amount,Account\n" + rows + "2026-03-25,Lakeside Clinic,25.00,Checking\n")
+        amounts = [a for _, a in self.amounts(out)]
+        self.assertEqual(sorted(amounts), [-25.0] + [40.0] * 20, "the copays are payments, the positive one a refund")
+        self.assertEqual(out["signs"]["payments.csv"], {"out": "negative", "payments": 20, "refunds": 1, "chosen": False})
+        self.assertIn("payments.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read "
+                      "as payments and the one positive as a refund.", out["warnings"])
+
     def test_a_money_in_column_that_isnt_money(self):   # #1199
         """A Refund column of Yes and No isn't money in: the amounts keep their signs, read by the file's; an HSA's
         Deposit column is contributions, not refunds, and isn't read as payments at all"""
