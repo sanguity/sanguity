@@ -633,6 +633,81 @@ class Upload(unittest.TestCase):
         self.assertEqual([g and g[0] for g in got], ["closed"] * len(got), "each stalled body cut off by the receiver")
 
 
+class SaysWhenItWrote(Base):
+    """(#1619) Once it writes a slot's summary, the receiver says when, in receiver-status.json beside the secrets (the
+    folder the app and it necessarily share), so the app can tell when it reads another watch folder than the one
+    written. Only slots and times; merged with what's there; a folder it can't write doesn't fail the upload."""
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        keys = os.path.join(self.dir, "keys", "receiver-secrets.json")
+        os.makedirs(os.path.dirname(keys))
+        p = mock.patch.object(rx, "KEYS_FILE", keys)
+        p.start()
+        self.addCleanup(p.stop)
+        self.status = os.path.join(self.dir, "keys", "receiver-status.json")
+
+    def said(self):
+        with open(self.status, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_written_after_the_summary(self):
+        import time
+        self.ingest(hae_payload())
+        before = time.time()
+        rx.settle({"": self.store}, {""})
+        self.assertTrue(os.path.isfile(rx.summary_file("")))
+        said = self.said()
+        self.assertEqual(set(said), {"version", "slots"})
+        self.assertEqual((said["version"], list(said["slots"])), (1, [""]))
+        self.assertIsInstance(said["slots"][""], int)
+        self.assertGreaterEqual(said["slots"][""], int(before))
+        self.assertGreaterEqual(said["slots"][""], int(os.path.getmtime(rx.summary_file(""))))
+        # another slot: merged with what's there, the first slot's time kept
+        other = rx.Store("7")
+        b = body(hae_payload())
+        other.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        rx.settle({"": self.store, "7": other}, {"7"})
+        self.assertEqual(sorted(self.said()["slots"]), ["", "7"])
+        self.assertEqual(self.said()["slots"][""], said["slots"][""])
+        self.assertEqual([n for n in os.listdir(os.path.dirname(self.status)) if n.endswith(".tmp")], [])   # renamed into place
+        # a file that isn't the receiver's shape: written again with what it knows
+        with open(self.status, "w") as f:
+            f.write("not json")
+        rx.settle({"7": other}, {"7"})
+        self.assertEqual(list(self.said()["slots"]), ["7"])
+        # its slot deleted (the profile deleted in the app, #588): its time goes too
+        rx._delete_slot({"7": other}, "7")
+        self.assertEqual(self.said()["slots"], {})
+
+    def test_a_folder_it_cant_write_doesnt_fail_the_upload(self):
+        import contextlib, io
+        from unittest import mock
+        os.makedirs(self.status)   # where the file goes, a folder: it can't be written there
+        self.ingest(hae_payload())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            rx.settle({"": self.store}, {""})
+        self.assertTrue(os.path.isfile(rx.summary_file("")), "the summary is written all the same")
+        self.assertIn("summary written: first profile", out.getvalue())
+        self.assertIn("couldn't say when it wrote", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.status))), ["receiver-status.json"])   # no temporary file left
+        # and a write that fails part way (a full disk) leaves none behind either
+        os.rmdir(self.status)
+        real = os.replace
+
+        def full(src, dst):
+            if dst == self.status:
+                raise OSError(28, "No space left on device")
+            return real(src, dst)
+        with mock.patch.object(rx.os, "replace", full), contextlib.redirect_stdout(io.StringIO()) as out:
+            rx.settle({"": self.store}, {""})
+        self.assertIn("couldn't say when it wrote", out.getvalue())
+        self.assertEqual(os.listdir(os.path.dirname(self.status)), [])
+
+
 class QuietLog(Base):
     """An upload that doesn't fold in, a snapshot that can't be saved and an earlier upload that can't be read are
     logged without a traceback or the exception's message, which can quote what the upload held (#592)."""
