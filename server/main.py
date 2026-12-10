@@ -178,6 +178,9 @@ async def lifespan(app):
             with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
                 accounts.end_lost_access(db)
             _setup_code(db)
+            if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
+                from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
+                updates.seen(db)
             restart_settings.log_start(db)   # (#1121) a start that fell back to the settings before, in the install log
         finally:
             db.close()

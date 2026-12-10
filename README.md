@@ -321,7 +321,8 @@ separate migrate command. Going back to an older version isn't supported, and on
 upgrading instead. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changes and anything to do when
 upgrading to it. CI checks every change by upgrading the previous release's data with it.
 
-**A release install:** back up, then pick the new version and start it:
+**A release install:** back up, then pick the new version and start it (if `.env` sets `SANGUITY_VERSION`, change it
+to the new version, or the old one is pulled again):
 
 ```sh
 docker compose exec app python -m server.manage backup

@@ -95,7 +95,12 @@ function bkWatchSays(w) {
 let bkSayAt = "#bkNowMsg";   // where the Back up now pressed says how it went: Backups', or the update notice's (#1597)
 async function bkBackUpNow(at) {
   bkSayAt = at;
-  try { const r = await call("backups", "POST"); say(at, "Backing up…"); BK.running = {id: r.id, kind: "backup", state: "queued"}; drawRunning(BK.running); poll(); }
+  try {
+    const r = await call("backups", "POST");
+    say(at, "Backing up…");
+    if (BK) { BK.running = {id: r.id, kind: "backup", state: "queued"}; drawRunning(BK.running); }   // (else Backups' state comes with the poll)
+    poll();
+  }
   catch (e) { say(at, e.message, true); }
 }
 $("#bkNow").onclick = () => bkBackUpNow("#bkNowMsg");
