@@ -63,17 +63,18 @@ function saidApart(list) {
   }
 }
 /* convert series in place (lab series from DATA.labs, or watch series), each with its own conv; then a lab series
-   still in another unit than its name's first series, which it converts to exactly (s.join, server/units.py annotate:
-   #1540, 131 g/L of hemoglobin typed in beside a clinic's g/dL was a chart of its own), in that one's unit, so the
-   test is one chart (same.js joinSeries). Not where the person's choice converted the first: then the rest that can be
-   are in its unit already */
+   still in another unit than its name's first series (with results and a unit), which it converts to exactly
+   (s.join, server/units.py annotate: #1540, 131 g/L of hemoglobin typed in beside a clinic's g/dL was a chart of its
+   own), in that one's unit, so the test is one chart (same.js joinSeries). Not where the person's choice converted
+   the first: then the rest that can be are in its unit already */
 function applyUnits(list) {
   for (const s of list) {
     const uc = s && !s.uc && ucChoose(s.conv);
     if (uc) ucSeries(s, uc);
   }
   const first = new Map();
-  for (const s of list) if (s && !s.watch && !first.has(s.name)) first.set(s.name, s);
+  for (const s of list)   // the first with results and a unit, as the server's
+    if (s && !s.watch && typeof s.unit === "string" && s.pts.length && !first.has(s.name)) first.set(s.name, s);
   for (const s of list) {
     const to = s && !s.uc && Array.isArray(s.join) && first.get(s.name), a = to && +s.join[1];
     if (to && to !== s && !to.uc && to.unit === s.join[0] && isFinite(a) && a > 0) ucSeries(s, {to: to.unit, a, b: 0});
