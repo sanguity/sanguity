@@ -119,6 +119,7 @@ class NginxHeaders:
     referrer and robots rules) on every answer of this listener: the pages', an address with nothing there, the host
     guard's and the cross-site check's refusals and this listener's own. One an answer sets itself is kept (a font's
     year in the cache, a document's framing by the app, the API's own set)."""
+    # an /api/ answer meant to be framed sets its own CSP and X-Frame-Options: here it'd get the pages' (nginx adds only X-Robots-Tag there)
     def __init__(self, app, headers):
         self.app, self.headers = app, [(k.lower().encode(), v.encode()) for k, v in headers.items()]
 

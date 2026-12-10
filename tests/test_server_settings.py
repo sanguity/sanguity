@@ -826,7 +826,13 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                                       "x-frame-options", "content-security-policy"})
         c = TestClient(https_guard.https_app(main.app), base_url="https://health.example.test")
         has = lambda r: {k: r.headers.get(k) for k in nginx}   # noqa: E731
-        for what, r in (("a page (not served in this process: its 404)", c.get("/index.html")), ("nothing there", c.get("/nowhere")),
+        # a real page, served without a header of its own (this process doesn't mount www/): nginx.conf's all the same
+        from starlette.responses import FileResponse
+        page = lambda scope, receive, send: FileResponse(os.path.join(ROOT, "www", "index.html"), media_type="text/html")(scope, receive, send)   # noqa: E731
+        r = TestClient(https_guard.https_app(page), base_url="https://health.example.test").get("/index.html")
+        self.assertEqual((r.status_code, r.headers.get("content-type", "").split(";")[0], has(r)), (200, "text/html", nginx), "a page")
+        self.assertIn(b"<html", r.content)
+        for what, r in (("a 404: a page's address this process doesn't serve", c.get("/index.html")), ("a 404: nothing there", c.get("/nowhere")),
                         ("cross-site", c.post("/api/logout", headers={**H, "Origin": "https://evil.example"})),
                         ("a method", c.post("/index.html", content=b"", headers=H))):
             self.assertEqual(has(r), nginx, (what, r.status_code))
