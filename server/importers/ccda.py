@@ -495,6 +495,8 @@ def _results(doc, out):
                     and code.get("codeSystem") and code.get("code") else None
                 t = _own_time(obs, t_org)
                 x, raw, unit = _value(obs)
+                if x is None and not raw:   # (#842) no value of its own: HL7's POS or DET is its text, never a flag
+                    raw = common.interpretation_text([ic.get("code") for ic in _all(obs, "h:interpretationCode")])
                 lo, hi, rng, edge = _range(doc, obs)
                 if not unit and x is not None:      # a string value: the unit may only be written in the range
                     shown, rest = common.range_part(rng)   # "3.5-5.1 mmol/L", "<5 mg/L": by the one parser (#850, #870)
