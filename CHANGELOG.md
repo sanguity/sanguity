@@ -61,6 +61,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   its person in again (`prompt=login`) until a sign-in comes back, so on a shared browser the next person no longer lands
   in the last person's account; the sign-in page and README say that logging out of Sanguity doesn't log out of the
   provider (#1526).
+- Sign in with OIDC: while the provider is down or its discovery document is wrong, a failed discovery is remembered
+  for 30 seconds and sign-in starts answer 502 from it, without contacting the provider or adding an Outside connections
+  row each time; **Test connection** still asks (#1551).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
