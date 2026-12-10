@@ -271,6 +271,40 @@ class Uploads(unittest.TestCase):
         u, r = self.upload({"summary.xml": CCDA, "attachments.zip": zip_bytes({})})
         self.assertEqual((r.status_code, sorted(uploads.manifest(self.db, self.pid, u))), (200, ["summary.xml"]), r.text)
 
+    def test_a_zip_that_doesnt_fit_the_temporary_folder(self):   # #1536
+        """Finishing a zip with no room in the temporary folder for its decrypted copy (the TrueNAS app's tmpfs) is
+        refused saying how much room it needs, not a bare 500; so is one that fills it as it's decrypted, or a data
+        folder that fills as it's unpacked. The upload stays receiving, with nothing unpacked kept."""
+        z = zip_bytes({"export/summary.xml": CCDA, "export/labs.csv": LAB_CSV})
+        u = self.new()
+        self.assertEqual(self.put(u, "portal-export.zip", z).status_code, 200)
+        with mock.patch.object(uploads.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(10**9, 10**9 - 100, 100)):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertIn(f"it needs about {uploads._size(len(z))} of temporary space", r.json()["detail"])
+        self.assertIn("has 100 bytes free", r.json()["detail"])
+        self.assertIn("Nothing was saved", r.json()["detail"])
+        full, filled = OSError(28, "No space left on device"), []   # (ENOSPC)
+
+        def decrypt_to(*a):   # something else fills the temporary folder once the room was checked
+            filled.append(True)
+            raise full
+        room = lambda p: shutil._ntuple_diskusage(10**9, 10**9 - (100 if filled else 10**8), 100 if filled else 10**8)
+        with mock.patch.object(uploads.crypto, "decrypt_to", decrypt_to), mock.patch.object(uploads.shutil, "disk_usage", room):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertIn(f"it needs about {uploads._size(len(z))} of temporary space", r.json()["detail"])
+        self.assertIn("has 100 bytes free", r.json()["detail"], "the room as it is once full, not as it was checked")
+        with mock.patch.object(uploads.crypto.StreamWriter, "write", side_effect=full):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertEqual(r.json()["detail"], "There isn't room in the data folder to unpack this upload. Nothing was "
+                                             "saved: free some space there, then finish the upload again.")
+        info = self.c["edna"].get(f"/api/profiles/{self.pid}/uploads/{u}").json()
+        self.assertEqual((info["state"], info["files"]), ("receiving", 1))
+        self.assertEqual(len(self.folder_files(u)), 1, "only the zip itself: nothing unpacked was kept")
+        self.assertEqual(self.finish(u).status_code, 200)   # with room, it finishes
+
     def test_hostile_zips_are_refused(self):
         link = zipfile.ZipInfo("export/link")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
