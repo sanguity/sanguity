@@ -18,7 +18,12 @@ Profile events (profile_id set), readable by the profile's owners:
                 "same" / "not_same": two lab results from different sources linked as one, or marked apart
                 (crossmatch.py, title: the test)
   settings      {"setting", "label"} a profile setting changed, {"setting", "label", "reset": true} put back to its
-                default, or {"section", "label", "settings", "reset": true} a section reset (settings.py; never values)
+                default, or {"section", "label", "settings", "reset": true} a section reset (settings.py; never values);
+                {"kind": "cycle", "change": "on" | "off" | "delete"}: an owner turned menstrual cycle tracking on or
+                off (off deletes what was kept), or deleted what was kept (routes_cycle.py, #183; never a record).
+                Logged as a setting, the kind sealed, so nothing plain says the profile tracked its cycle once its
+                deletion is done (#1546); an older version's "cycle" entries are re-labelled so ({"change"} alone,
+                schema version 62)
   outside       {"host", "purpose"}: Sanguity contacted another server for this profile (outside.py, through net.py):
                 a SMART Health Link and a Health Card issuer's keys after the person confirmed (shl.py), or a
                 connected source's hosts ("Connected source: sign-in", "sync", "disconnect"; connections.py, sync.py)
@@ -40,8 +45,6 @@ Profile events (profile_id set), readable by the profile's owners:
   watch.secret  {"ended", "maker"} (actor ACCESS_ENDED): the secret its maker made went with their access (#929)
   watch.secret  {"rotated"}: made the profile's watch receiver secret, or a new one in place of the old (#46; never
                 the secret)
-  cycle         {"change": "on" | "off" | "delete"}: an owner turned menstrual cycle tracking on or off (off deletes
-                what was kept), or deleted what was kept (cycle_tracking.py, #183; never a record)
   source       {"import", "label", "named"}: an import given its own name, or its name taken away (named false;
                 records.rename_import, #38; never the name)
   medication    {"change": "reminder.add" | "reminder.change" | "reminder.on" | "reminder.off" | "reminder.pause" |
@@ -120,7 +123,7 @@ import json
 from . import config, crypto, db as dbm
 
 PROFILE_ACTIONS = ("view", "document", "create", "rename", "share", "unshare", "import", "reload", "export", "upload", "discard", "undo", "edit", "outside",
-                   "settings", "connect", "disconnect", "calendar", "journal", "summary", "emergency", "watch.secret", "source", "link", "cycle",
+                   "settings", "connect", "disconnect", "calendar", "journal", "summary", "emergency", "watch.secret", "source", "link",
                    "medication", "labmap", "family", "notify", "insurance", "followup", "request")
 ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "account.enable", "account.admin",
                    "account.unadmin", "account.reset", "2fa.on", "2fa.off", "2fa.codes", "2fa.recovery", "2fa.reset", "2fa.stopped",

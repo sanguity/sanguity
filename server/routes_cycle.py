@@ -6,8 +6,9 @@
   POST /api/profiles/{pid}/cycle/delete   owners: delete everything kept, leaving it on
 
 Viewers get 403 from all three, and the page asks only for owners and editors. Each change goes in the profile's
-activity log (on, off, delete: never a record), and the receiver is told at once (watch_keys.publish). The CSRF check
-in main.guard covers the PUT and POST like every other change.
+activity log as a setting changed, the kind and the change sealed in its detail (on, off, delete: never a record; #1546:
+a plain "cycle" entry said the profile tracked its cycle after its deletion was done), and the receiver is told at once
+(watch_keys.publish). The CSRF check in main.guard covers the PUT and POST like every other change.
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -40,7 +41,7 @@ def turn(pid: int, body: Turn, request: Request, s=Depends(user), db=Depends(get
     with dbm.transaction(db):
         changed = ct.turn(db, pid, body.on, s["id"])
         if changed:
-            activity.log(db, "cycle", s, pid, {"change": "on" if body.on else "off"}, _client_ip(request))
+            activity.log(db, "settings", s, pid, {"kind": "cycle", "change": "on" if body.on else "off"}, _client_ip(request))
     if changed and not body.on:
         ct.drop_imported(db, pid, s, _client_ip(request))   # what uploaded exports brought (#223), once it's off (#526)
     watch_keys.publish(db)
@@ -52,7 +53,7 @@ def delete_all(pid: int, request: Request, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "owner")
     with dbm.transaction(db):
         ct.delete_all(db, pid, s["id"])
-        activity.log(db, "cycle", s, pid, {"change": "delete"}, _client_ip(request))
+        activity.log(db, "settings", s, pid, {"kind": "cycle", "change": "delete"}, _client_ip(request))
     ct.drop_imported(db, pid, s, _client_ip(request))   # (#223, #526; a preview left with nothing cancelled as s, #539)
     watch_keys.publish(db)
     return ct.status(db, pid, role)
