@@ -260,10 +260,21 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
     written, not the size its header claims (common.unpacks_too_far, the one rule for every zip). Zips inside are kept as
     files: an importer that opens one holds it to the same rule (common.read_member, #1186)."""
     zname = entry["p"]
+    # room for its decrypted copy first (#1536), as open_plain checks: the TrueNAS app's /tmp is a small tmpfs
+    need = entry.get("n") or _size_of(os.path.join(dest, entry["f"]))
+    free = shutil.disk_usage(tempfile.gettempdir()).free
+    if need > free:
+        raise UploadError(no_room(need, free), 507)
     with plain_folder("sanguity-unzip-") as work:   # the zip's plaintext, never kept
         try:
             plain = os.path.join(work, "upload.zip")
-            crypto.decrypt_to(os.path.join(dest, entry["f"]), plain)
+            try:
+                crypto.decrypt_to(os.path.join(dest, entry["f"]), plain)
+            except OSError as x:
+                if x.errno != errno.ENOSPC:
+                    raise
+                free = shutil.disk_usage(tempfile.gettempdir()).free   # (something else filled it meanwhile)
+                raise UploadError(no_room(need, free), 507) from None
             zsize = os.path.getsize(plain)
             with zipfile.ZipFile(plain) as zf:
                 infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
@@ -297,6 +308,11 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
                     bytes_left -= w.size
         except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
             raise UploadError(f"{zname} can't be unpacked ({e}).") from None
+        except OSError as x:   # what it holds is written into the data folder, sealed (finish removes any of it)
+            if x.errno != errno.ENOSPC:
+                raise
+            raise UploadError("There isn't room in the data folder to unpack this upload. Nothing was saved: free "
+                              "some space there, then finish the upload again.", 507) from None
         return bytes_left
 
 
