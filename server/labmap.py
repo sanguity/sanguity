@@ -170,6 +170,7 @@ def as_reported(db, pid):
 
 WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk")   # a series' marks worked out each time its profile's
 # records are put together (crossmatch.apply, copies and unlisted; units.annotate), never kept from a file
+SRC_FMT = "src_fmt"   # (#1549) a loaded export's series: the importer it came from (records.store), for its matches
 
 
 def _as_text(v):
@@ -745,8 +746,8 @@ def _series(db, pid):
             b = json.loads(crypto.dec(r["body"]))
         except (ValueError, TypeError):
             continue
-        if (b := series_body(b)) is not None:
-            out.append((r["id"], r["import_id"], r["format"], b))
+        if (b := series_body(b)) is not None:   # (#1549) an export's series: the importer it came from (records.store)
+            out.append((r["id"], r["import_id"], b.get(SRC_FMT) or r["format"], b))
     return out
 
 
