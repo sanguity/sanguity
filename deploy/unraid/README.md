@@ -32,7 +32,9 @@ Commands from the README run with `docker exec` as the app's user, for example
 A command run as root (`docker exec Sanguity python3 -m server.manage ...` without `-u`) becomes the data folder's
 owner first, and says so, so what it writes stays the app's to open (#1538). To restore a backup, stop the container,
 run the restore in one of its own with the same folders (the backup must be readable by the app's user, as its own
-backups are), and start it again:
+backups are), and start it again. On a new server, start the container once first, so its setup makes the folders
+and hands them to `PUID:PGID`: with a data folder that's root's or not there yet, the restore runs as root, says so,
+and leaves files the app can't open.
 
 ```sh
 docker stop Sanguity

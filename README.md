@@ -1078,7 +1078,9 @@ docker start Sanguity
 ```
 
 The image starts as root; a `server.manage` command run as root becomes the data folder's owner (`PUID:PGID`) first,
-and says so, so what it writes is the app's to open (#1538).
+and says so, so what it writes is the app's to open (#1538). On a new machine, start the container once before the
+restore (its setup makes the folders and hands them to `PUID:PGID`), then stop it: with a data folder that's root's or
+not there yet, the restore runs as root, says so, and leaves files the app can't open.
 A backup from before #227 has no phone and watch data, and the receiver's
 is left as it is, but for a profile today's data and the backup give the same number to while they are two people: the
 receiver moves today's one's phone and watch data to `before-restore-<time>/` as it starts (a second restore before
