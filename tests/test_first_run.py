@@ -7,7 +7,7 @@ General adds one and Remove demo deletes it whole, and nothing of any other prof
   pip install -r requirements-dev.txt
   python3 tests/test_first_run.py
 """
-import atexit, json, os, shutil, subprocess, sys, tempfile, unittest
+import atexit, contextlib, io, json, os, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,7 +35,7 @@ SETUP_SAID = setup_py()   # before the app starts: a fresh install's folders, ke
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, demo, main, profiles as prof, records, security as sec   # noqa: E402
+from server import accounts, activity, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 CODE, PW = "ABCD-EFGH-JKLM", "a long first run passphrase"
@@ -275,6 +275,47 @@ class FirstRun(unittest.TestCase):
             self.assertIn("Set PUID and PGID to a user and group other than root", r.stderr, ids)
             self.assertNotIn("Traceback", r.stderr, ids)
             self.assertFalse(os.path.exists(data), ids)
+    def test_6_only_the_first_account_made_on_the_command_line_takes_the_profiles_nobody_has(self):   # #1575
+        """manage create-user --admin finishes first-time setup: the install's first account owns the profiles nobody has
+        access to (the records already here), said as it's made and in each one's activity. A later admin made there
+        owns none: admin gives no access to records, so a profile kept with no members is left to Profiles without an
+        owner or `share`."""
+        db = dbm.connect()
+        try:
+            kept = prof.create_profile(db, "Kept (fictional)")   # a relative's, kept with nobody on it
+        finally:
+            db.close()
+
+        def create(name):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["create-user", name, "--admin"])
+            db = dbm.connect()
+            try:
+                uid = db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+                owns = [r[0] for r in db.execute("SELECT profile_id FROM memberships WHERE user_id=? ORDER BY profile_id", (uid,))]
+                log = [(e["actor"], e["detail"]) for e in activity.for_profile(db, kept, action="share")]
+            finally:
+                db.close()
+            return out.getvalue(), owns, log
+
+        said, owns, log = create("eve")
+        self.assertEqual((owns, log), ([], []), "a second admin owns nothing it wasn't given")
+        self.assertNotIn("Kept (fictional)", said)
+        self.assertIn("Profiles without an owner", said, "where an admin gives such a profile an owner")
+        # an install whose accounts are all gone (as one a restore brought back with nobody on its profiles): the first
+        # account made here takes them, and says so
+        db = dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            unowned = [r[0] for r in db.execute("SELECT id FROM profiles ORDER BY id")]
+        finally:
+            db.close()
+        said, owns, log = create("first")
+        self.assertEqual(owns, unowned)
+        self.assertIn(kept, owns)
+        self.assertIn(f"profile {kept} (Kept (fictional))", said)
+        self.assertEqual(log, [(activity.COMMAND_LINE, {"username": "first", "role": "owner", "claimed": True})])
 
 
 if __name__ == "__main__":
