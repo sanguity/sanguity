@@ -337,7 +337,7 @@ class TestInstallStepRetries(unittest.TestCase):
                 self.assertIn("sudo dpkg --configure -a || true", run, where)   # a timeout mid-unpack leaves dpkg interrupted
                 self.assertIn("120", run, where)
                 self.assertRegex(run, r"\$\?|\$rc", where)   # the echo names the try's exit code
-                self.assertRegex(run, r'\[ "\$try" -lt 3 \] && sleep', where)   # no sleep after the last try
+                self.assertRegex(run, r'\[ "\$try" -lt 3 \] && \{.*sleep 15', where)   # no sleep after the last try
         self.assertGreaterEqual(found, 2)
 
 
