@@ -310,6 +310,14 @@ async def busy(request: Request, exc: sec.Busy):
                         status_code=503, headers={"Retry-After": "2"})
 
 
+@app.exception_handler(OverflowError)
+async def too_large(request: Request, exc: OverflowError):
+    """(#1478) An id past SQLite's integer (path, query or body) is no row: 404. Any other OverflowError is a bug."""
+    if "too large to convert to SQLite INTEGER" not in str(exc):
+        raise exc
+    return JSONResponse({"detail": "Not found."}, status_code=404)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
