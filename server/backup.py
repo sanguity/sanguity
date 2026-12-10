@@ -1325,13 +1325,6 @@ def restore(archive):
     # backup's, where there are none
     manifest["server"] = _put_server_files(archive) if manifest["access"].get("why") == "none" else None
     dbm.init()
-    from . import activity   # (#1522) the restore in Install activity: which backup, whether today's access was kept
-    db = dbm.connect()
-    try:
-        activity.log(db, "backup.restore", actor=activity.COMMAND_LINE,
-                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"]})
-    finally:
-        db.close()
     if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
         from . import cycle_tracking
         db = dbm.connect()
@@ -1352,6 +1345,14 @@ def restore(archive):
     if not any(names for _, _, names in os.walk(aside)):   # (#1104) nothing was replaced (disaster recovery): no folder
         shutil.rmtree(aside, ignore_errors=True)
         aside = None
+    # (#1522) the restore in Install activity, last: a failure to write it (said, as an error) leaves nothing undone
+    from . import activity
+    db = dbm.connect()
+    try:
+        activity.log(db, "backup.restore", actor=activity.COMMAND_LINE,
+                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"]})
+    finally:
+        db.close()
     return manifest, aside
 
 
