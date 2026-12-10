@@ -683,6 +683,13 @@ class OIDC(unittest.TestCase):
             ada = self.set_up()
             r = ada.put("/api/settings/install/oidc", json={"issuer": self.idp.issuer + "/another"}, headers=H)
             self.assertEqual(r.json()["secret"], "install", "the same scheme and host: kept")
+            u = urllib.parse.urlsplit(self.idp.issuer)
+            for moved in (f"http://{u.hostname}:1{u.path}", f"https://{u.netloc}{u.path}"):   # another port; another scheme
+                ada.put("/api/settings/install/oidc", json={"issuer": self.idp.issuer, "secret": SECRET}, headers=H)
+                r = ada.put("/api/settings/install/oidc", json={"issuer": moved}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertIsNone(r.json()["secret"], f"the same host, another origin: dropped ({moved})")
+            ada.put("/api/settings/install/oidc", json={"issuer": self.idp.issuer, "secret": SECRET}, headers=H)
             r = ada.put("/api/settings/install/oidc", json={"issuer": other.issuer}, headers=H)
             self.assertEqual(r.status_code, 200, r.text)
             self.assertIsNone(r.json()["secret"], "another host: dropped")
@@ -711,11 +718,68 @@ class OIDC(unittest.TestCase):
                 token = next(x for x in reversed(other.requests) if x[1].endswith("/token"))[2]
                 self.assertNotIn("client_secret", token)
                 self.assertNotIn(SECRET, json.dumps(other.requests))
+                # set back: its own issuer again, the secret sent there
+                r = ada.put("/api/settings/install/oidc", json={"issuer": self.idp.issuer}, headers=H)
+                self.assertFalse(r.json()["secret_elsewhere"])
+                c, r = self.oidc_sign_in()
+                self.assertEqual(r.status_code, 200, "the secret sent to its own issuer again, which takes it")
+                ada.put("/api/settings/install/oidc", json={"issuer": other.issuer}, headers=H)
+            # the binding follows the issuer, not the value (the lead's ruling): a changed secret isn't sent to the
+            # issuer an admin set either, until the server's command line binds it again to the one set up then
             with mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": "a new one (fictional)"}):
                 db = dbm.connect()
-                self.assertEqual(oidc.client_secret(db), "a new one (fictional)", "a new secret: kept for where it goes next")
-                db.close()
+                self.assertEqual(oidc.client_secret(db), "", "a new secret: still bound to the first issuer")
+                self.assertTrue(ada.get("/api/settings/install/oidc").json()["secret_elsewhere"])
+                with redirect_stdout(io.StringIO()) as out:
+                    manage.run(["secrets-rebind"])
+                self.assertIn("OIDC_CLIENT_SECRET", out.getvalue())
+                self.assertIn(urllib.parse.urlsplit(self.idp.issuer).netloc, out.getvalue(), "says what it cleared")
+                self.assertEqual(oidc.client_secret(db), "a new one (fictional)", "bound to the one set up now")
                 self.assertFalse(ada.get("/api/settings/install/oidc").json()["secret_elsewhere"])
+                said = [json.loads(crypto.dec(r["detail"])) for r in db.execute(
+                    "SELECT detail FROM activity WHERE actor='command line' AND action='settings.install' AND detail IS NOT NULL")]
+                self.assertTrue(any(d.get("setting") == "OIDC_CLIENT_SECRET" for d in said), said)
+                db.close()
+        finally:
+            other.stop()
+
+    def test_an_environments_secret_bound_where_the_keys_cant_read_isnt_sent(self):   # #1553
+        """A binding this install's keys can't open: said once in the log, the secret sent nowhere and the binding left
+        as it is (never taken for unbound), until the command line binds it again."""
+        import base64
+        self.set_up()
+        db = dbm.connect()
+        bad = crypto.FIELD + base64.b64encode(b"\0\0\0\0" + b"x" * 40).decode()
+        dbm.meta_set(db, oidc.SECRET_ENV_META, bad)
+        oidc._said.clear()
+        with mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": SECRET}):
+            with self.assertLogs("sanguity.oidc", "WARNING") as logs:
+                self.assertEqual(oidc.client_secret(db), "")
+                self.assertEqual(oidc.client_secret(db), "")
+                self.assertTrue(oidc.secret_elsewhere(db))
+            self.assertEqual(len(logs.output), 1, "said once")
+            self.assertNotIn(SECRET, logs.output[0])
+            self.assertEqual(dbm.meta_get(db, oidc.SECRET_ENV_META), bad, "not bound again unasked")
+            with redirect_stdout(io.StringIO()):
+                manage.run(["secrets-rebind"])
+            self.assertEqual(oidc.client_secret(db), SECRET)
+        db.close()
+
+    def test_a_saved_secret_dropped_under_the_environments_is_logged(self):   # #1553
+        """The page's saved secret, under the environment's, removed as the issuer moves: in Install activity."""
+        other = FakeOIDC(client_id="sanguity-test").start()
+        try:
+            ada = self.set_up()
+            db = dbm.connect()
+            last = db.execute("SELECT MAX(id) FROM activity").fetchone()[0]
+            with mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": SECRET}):
+                r = ada.put("/api/settings/install/oidc", json={"issuer": other.issuer}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+            self.assertIsNone(dbm.meta_get(db, oidc.SECRET_META))
+            said = [json.loads(crypto.dec(r["detail"])) for r in db.execute(
+                "SELECT detail FROM activity WHERE action='settings.install' AND detail IS NOT NULL AND id>?", (last,))]
+            db.close()
+            self.assertTrue(any(d.get("setting") == "oidc.secret" for d in said), said)
         finally:
             other.stop()
 
