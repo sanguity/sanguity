@@ -967,9 +967,16 @@ def _same_profiles(con, now_tables):
     con.execute(f"DROP TABLE IF EXISTS {KEPT}")
     con.execute(f"CREATE TEMP TABLE {KEPT.split('.')[1]}(id INTEGER PRIMARY KEY)")
     if "profiles" in now_tables:
-        theirs = "n.uid" if "uid" in _columns(con, "now", "profiles") else "'p' || n.id || '.' || n.created"
+        theirs = identity(_columns(con, "now", "profiles"), "n.")
         con.execute(f"INSERT INTO {KEPT}(id) SELECT p.id FROM main.profiles p JOIN now.profiles n ON n.id = p.id "
                     f"AND {theirs} = p.uid")
+
+
+def identity(columns, alias=""):
+    """(#1189) A profile's identity in SQL, given its table's columns: profiles.uid, or 'p<id>.<created>' for a database
+    from before the column (schema version 59), as its migration gave every profile then. Also cycle_tracking's, for
+    the database a restore set aside (#1591)."""
+    return f"{alias}uid" if "uid" in columns else f"'p' || {alias}id || '.' || {alias}created"
 
 
 def _keep_sources(con, now_tables):
