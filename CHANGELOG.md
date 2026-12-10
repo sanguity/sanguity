@@ -88,11 +88,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (`no-new-privileges`); only setup, which runs as root, keeps `CHOWN`, `DAC_OVERRIDE` and `FOWNER` (#1548).
 
 ### Upgrade notes
-- **With your own compose file** (one you keep by hand, not this release's `compose.release.yaml`): it keeps working
-  as it is, as nginx finds the URL base at the same place inside the whole data folder. To give the web container
-  only what it needs, change its data mount from `- ${DATA_DIR:-./data}:/data:ro` to
-  `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add `cap_drop: [ALL]` and `security_opt: ["no-new-privileges:true"]`
-  to each service, with `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
+- **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
+  the URL base at the same place inside the whole data folder. To give the web container only what it needs, change
+  its data mount from `- ${DATA_DIR:-./data}:/data:ro` to `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add
+  `cap_drop: [ALL]` and `security_opt: ["no-new-privileges:true"]` to each service, with
+  `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
+- **PUID or PGID set to 0 (root)** is now refused by setup, which says so in its log: set both to a user and group
+  other than root (#1548).
 
 ## [0.3.0] - 2026-12-07
 
