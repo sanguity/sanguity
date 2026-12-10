@@ -473,9 +473,9 @@ class Notify(unittest.TestCase):
         self.assertTrue(renewed(lambda: kim.post("/api/me/password", json={"current": PW["kim"], "new": "another fictional long passphrase"},
                                                  headers=H)), "a password changed")
         db.execute("UPDATE users SET pw_hash=? WHERE id=?", (main.sec.hash_password(PW["kim"]), self.uid["kim"]))
-        # the page says it, for each of the three: subscribe again
+        # the page says it, for each of the three (and two-factor sign-in turned off, #1558): subscribe again
         page = open(os.path.join(ROOT, "www", "js", "account.js"), encoding="utf-8").read()
-        self.assertEqual(page.count("topicGone(r.notify_topic)"), 3)
+        self.assertEqual(page.count("topicGone(r.notify_topic)"), 4)
         # with the server since unset, the topic is still made new, but the reply doesn't say so: the page's
         # Notifications section isn't shown, so it couldn't be subscribed to there
         settings.clear(db, ["notify.url"], "install")
@@ -488,6 +488,104 @@ class Notify(unittest.TestCase):
         r = kim.post("/api/sessions/revoke-others", headers=H)
         self.assertNotIn("notify_topic", r.json())
         self.assertIsNone(notify.topic(db, self.uid["kim"], make=False))
+
+    def test_every_renewal_is_said_or_marked_until_copied_or_tested(self):
+        """(#1558) Each way the topic is made new without the person asking for it marks their Notifications card
+        (GET /api/me/notify's renewed: "Your notification topic is new: subscribe to it again"): an admin's password
+        or two-factor reset (whose reply says nothing of it: it isn't the admin's topic), their own two-factor sign-in
+        turned off and a recovery code's sign-in (whose replies say it too, for the page to), a password change, Sign
+        out all other devices, and another notification server. The mark is the person's alone, and goes once the
+        address is copied (DELETE /api/me/notify/renewed), a test is sent to it, or they make a new topic themselves."""
+        self.set_server()
+        db = self.db()
+        for n in ("kim", "lee"):
+            notify.topic(db, self.uid[n])
+        marked = lambda n: db.execute("SELECT renewed FROM notify_topics WHERE user_id=?", (self.uid[n],)).fetchone()[0] is not None
+        unmark = lambda: db.execute("UPDATE notify_topics SET renewed=NULL")
+        kim_back = lambda: db.execute("UPDATE users SET pw_hash=?, must_change_pw=0, temp_pw_expires=NULL, totp_secret=NULL WHERE id=?",
+                                      (main.sec.hash_password(PW["kim"]), self.uid["kim"]))
+        self.addCleanup(kim_back)
+        kim = self.signed_in("kim")
+        self.assertIs(kim.get("/api/me/notify").json()["renewed"], False, "none before")
+        # an admin's resets: marked, and the admin's reply says nothing of a topic
+        ada = self.signed_in("ada")
+        for change in ({"reset_password": True}, {"disable_2fa": True}):
+            r = ada.patch(f"/api/users/{self.uid['kim']}", json=change, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("notify_topic", r.json())
+            self.assertEqual((marked("kim"), marked("lee")), (True, False), change)
+            unmark(); kim_back()
+        # one's own two-factor sign-in turned off: said and marked
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), self.uid["kim"]))
+        kim = self.signed_in("kim")
+        r = kim.post("/api/me/2fa/off", json={"password": PW["kim"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(r.json().get("notify_topic"), True)
+        self.assertTrue(marked("kim"))
+        unmark()
+        # a recovery code's sign-in: said and marked, and the page that signs in says it
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), self.uid["kim"]))
+        code = accounts.new_recovery_codes(db, self.uid["kim"])[0]
+        kim = client()
+        r = kim.post("/api/login", json={"username": "kim", "password": PW["kim"]}, headers=H)
+        r = kim.post("/api/login/code", json={"ticket": r.json()["ticket"], "code": code}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(r.json().get("notify_topic"), True)
+        self.assertTrue(marked("kim"))
+        self.assertIs(kim.get("/api/me/notify").json()["renewed"], True, "the card's mark")
+        login = open(os.path.join(ROOT, "www", "js", "login.js"), encoding="utf-8").read()
+        self.assertIn("j.notify_topic", login)
+        self.assertIn("subscribe to it again", login)
+        # copied: the mark goes, and only the person's own
+        notify.renew(db, self.uid["lee"])
+        r = kim.delete("/api/me/notify/renewed", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(r.json()["renewed"], False)
+        self.assertEqual((marked("kim"), marked("lee")), (False, True))
+        self.assertEqual(client().delete("/api/me/notify/renewed", headers=H).status_code, 401)
+        kim_back(); unmark()
+        # a password change and Sign out all other devices: said (test_signing_out_other_devices_…) and marked
+        kim = self.signed_in("kim")
+        self.assertEqual(kim.post("/api/me/password", json={"current": PW["kim"], "new": "another fictional long passphrase"},
+                                  headers=H).status_code, 200)
+        self.assertTrue(marked("kim"))
+        kim_back()
+        # a test sent to it: the mark goes; not when the test doesn't go through
+        kim = self.signed_in("kim")
+        self.ntfy.status = 500
+        self.assertEqual(kim.post("/api/me/notify/test", headers=H).status_code, 502)
+        self.assertTrue(marked("kim"), "a test that didn't arrive")
+        notify._tested.clear()
+        self.ntfy.status = 200
+        self.assertEqual(kim.post("/api/me/notify/test", headers=H).status_code, 200)
+        self.assertFalse(marked("kim"))
+        self.assertEqual(kim.post("/api/sessions/revoke-others", headers=H).status_code, 200)
+        self.assertTrue(marked("kim"))
+        # making a new topic oneself: nothing to mark, as the card says it there and then
+        self.assertIs(kim.post("/api/me/notify/topic", headers=H).json()["renewed"], False)
+        self.assertFalse(marked("kim"))
+        # another notification server makes every topic new: each marked
+        unmark()
+        self.set_server("https://ntfy.elsewhere.example.test")
+        self.assertIs(kim.get("/api/me/notify").json()["renewed"], True)
+        self.assertEqual((marked("kim"), marked("lee")), (True, True))
+
+    def test_the_renewed_mark_comes_with_an_upgrade(self):
+        """(#1558) The schema step that adds notify_topics.renewed: a topic made before it is unmarked."""
+        import shutil, sqlite3
+        step = next(i for i, sql in enumerate(dbm.SCHEMA) if "notify_topics ADD COLUMN renewed" in sql)
+        path = os.path.join(tempfile.mkdtemp(prefix="sanguity-notify-upgrade-"), "upgrade.db")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
+        con = sqlite3.connect(path, isolation_level=None)
+        self.addCleanup(con.close)
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:step]):
+            dbm.upgrade(con)
+        con.execute("INSERT INTO users(username, pw_hash, created) VALUES('fictional', 'x', 0)")
+        con.execute("INSERT INTO notify_topics(user_id, topic, created) VALUES(1, 'sealed', 0)")
+        dbm.upgrade(con)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertIn("renewed", [r[1] for r in con.execute("PRAGMA table_info(notify_topics)")])
+        self.assertEqual(con.execute("SELECT renewed FROM notify_topics").fetchall(), [(None,)])
 
     def test_a_restore_keeps_todays_topics_choices_and_token(self):
         from server import backup
