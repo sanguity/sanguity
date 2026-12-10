@@ -88,7 +88,7 @@ class Uploads(unittest.TestCase):
             return start
         with mock.patch.object(tempfile, "tempdir", cls.tmpdir), \
                 mock.patch.object(jobs, "start", noting("jobs", jobs.start)), \
-                mock.patch.object(sync, "start", noting("sync", sync.start)):
+                mock.patch.object(sync, "start", noting("sync", sync.start)):   # weakened: records when sync starts, to check the sweep runs before it; sync itself still runs
             cls.ctx = TestClient(main.app).__enter__()   # start-up: database, key, pepper
         db = dbm.connect()
         cls.uid = {}
@@ -422,7 +422,7 @@ class Uploads(unittest.TestCase):
             with uploads.open_plain(self.db, self.pid, u):
                 pass
         self.assertEqual(seen, [("sanguity-unzip-", True), ("sanguity-upload-", True)])
-        with mock.patch.object(sync, "_parse", lambda files, reported: seen.append(held(files["connection.json"]))):
+        with mock.patch.object(sync, "_parse", lambda files, reported: seen.append(held(files["connection.json"]))):   # weakened: notes whether the folder is held while read; what is parsed is not under test here
             sync._whole({"fhir_base": "https://fhir.example.test/r4"}, {"resources": {}})
         self.assertEqual(seen[-1], ("sanguity-sync-", True), "a connection's records as the importer reads them")
 
