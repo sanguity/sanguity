@@ -271,7 +271,8 @@ that has seen it then uses only HTTPS for the whole host name for a year, whatev
 `WEB_PORT` on that name (and anything else served over plain http on it) stops working there, and turning it off
 doesn't undo that. Only the built-in HTTPS port sends it, never the plain-http one. With an
 outbound proxy, Outside connections' host blocks still apply to names, but a block of an address can't apply to a
-name the proxy looks up for itself.
+name the proxy looks up for itself. Health Links are the exception: the server looks up a link's host itself, to check
+it's a public address, then connects to that address through the proxy, so that name reaches the server's own DNS.
 
 Every change to one in the app asks the admin to confirm it's them (the password, a code or a passkey, unless they did
 within the last few minutes), and goes in the install's activity log with who made it and its old and new value.
