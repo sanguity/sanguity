@@ -219,10 +219,8 @@ def scheduled(lines, day, stop=None, gaps=(), start=None):
 
 
 def _at(t):
-    """The minutes of a time from the calendar's start: "YYYY-MM-DDTHH:MM" (None for a day that doesn't exist), or of
-    a time of day alone, "HH:MM"."""
-    if len(t) == 5:
-        return _min(t)
+    """The minutes of a wall-clock time "YYYY-MM-DDTHH:MM" from the calendar's start, or None for a day that doesn't
+    exist."""
     try:
         return date.fromisoformat(t[:10]).toordinal() * 1440 + _min(t[11:16])
     except ValueError:
@@ -230,19 +228,19 @@ def _at(t):
 
 
 def match(sched, doses):
-    """Each scheduled dose with the dose logged for it: ([dose or None for each], [the others]). sched: a day's
-    (scheduled()'s, each time "HH:MM"), or several days' in order, each time "YYYY-MM-DDTHH:MM" (#1581: so a dose
-    matches across midnight); doses: of that medication on those days, {t, status, slot, asneeded?}: one with a slot
-    takes the first of its time on its own day not yet taken; one without (the phone's, or typed with no time of the
-    schedule) the nearest not yet taken within WINDOW minutes, either side of midnight; one logged As needed, and the
-    rest, are the others."""
+    """Each scheduled dose with the dose logged for it: ([dose or None for each], [the others]). sched: the scheduled
+    doses of one or more days in order, [(time "YYYY-MM-DDTHH:MM", amount)] (#1581: so a dose matches across midnight);
+    doses: of that medication on those days, {t, status, slot, asneeded?}: one with a slot takes the first of its time
+    on its own day not yet taken; one without (the phone's, or typed with no time of the schedule) one not yet taken
+    within WINDOW minutes, either side of midnight: the nearest of those whose time had come when it was taken, else the
+    nearest still to come (a dose at 23:50 is the 22:30's, not the 00:30's, which would leave 22:30 open); one logged
+    As needed, and the rest, are the others."""
     got, other, later, free = [None] * len(sched), [], [], {}
-    days = bool(sched) and len(sched[0][0]) > 5
     for i, (at, _) in enumerate(sched):
         free.setdefault(at, []).append(i)
     for d in sorted(doses, key=lambda d: str(d.get("t") or "")):
         if d.get("slot"):
-            ks = free.get(f"{str(d.get('t') or '')[:10]}T{d['slot']}" if days else d["slot"])
+            ks = free.get(f"{str(d.get('t') or '')[:10]}T{d['slot']}")
             if ks:
                 got[ks.pop(0)] = d
             else:
@@ -253,11 +251,11 @@ def match(sched, doses):
     keys = [x for x, _ in times]
     for d in later:
         t = str(d.get("t") or "")
-        x = _at(t if days else t[11:16]) if not d.get("asneeded") and _TIME.match(t) else None
-        near = [] if x is None else [(abs(m - x), i) for m, i in times[bisect_left(keys, x - WINDOW):bisect_right(keys, x + WINDOW)]
+        x = _at(t) if not d.get("asneeded") and _TIME.match(t) else None
+        near = [] if x is None else [(m > x, abs(m - x), i) for m, i in times[bisect_left(keys, x - WINDOW):bisect_right(keys, x + WINDOW)]
                                      if got[i] is None]
         if near:
-            got[min(near)[1]] = d
+            got[min(near)[2]] = d
         else:
             other.append(d)
     return got, other
