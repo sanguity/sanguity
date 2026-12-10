@@ -2255,9 +2255,9 @@ class XmlFile:
 
     def _cell_values(self, core):
         """A narrative cell's text with its dates moved, every other number jittered and the rest cleaned as text, or
-        None when it has no number or is only a date (the date path moves that). (#1594)"""
-        if not re.search(r"\d", core) or self.an.date_value(core) is not None:
-            return None
+        None when it has no number outside a date. (#1594)"""
+        if not any(m.group("num") for m in self.NARRATIVE_TOKEN.finditer(core)):
+            return None   # no number outside a date
         cleaned = self.an.text(core, flag=False)   # the dates move first; their text is then left alone
         return self.NARRATIVE_TOKEN.sub(lambda m: m.group() if m.group("date") else self.an.jitter_value(m.group()), cleaned)
 
