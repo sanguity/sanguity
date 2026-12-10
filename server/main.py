@@ -116,6 +116,7 @@ async def lifespan(app):
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "
                       "are now, so a change at the source updates them in place.", flush=True)
             records.merge_copies(db)   # the copies #1022's bug made, which the keying left sharing one key (#1068)
+            records.backfill_edges(db)   # (#812) once: a one-sided range's edge for results imported before #780
             if (rekeyed := medications.rekey_old(db)):   # (#1191) medication marks kept by a key from before
                 print(f"Keyed the medication reminders, doses and changes of {rekeyed} profile(s) as their medications are "
                       "grouped now (Vitamin B12 apart from B6, a combination apart from its first drug).", flush=True)
