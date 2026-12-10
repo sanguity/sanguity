@@ -36,21 +36,27 @@ function medReminds(m) {
   const rs = mrAll(m).filter(r => mrState(r, m).cls !== "ended");
   return rs.length ? rs.map(r => mrWhat(r) + (r.paused ? " (paused)" : "")).join("; ") + (rs.some(r => r.on && !r.asneeded && !r.paused) ? "" : " · no reminders") : "None";
 }
-/* the drug's pharmacy claims, on Costs (#55): its claims listed there, in a period that has them. Its link's address
-   names them (#452: #costs?drug=metformin, Costs' claims, the drug's), so one opened in a new window or tab (Ctrl, ⌘
-   or Shift) is the browser's, and opens on them too (medCostsArrive) */
+/* the drug's pharmacy claims, on Costs (#55): its claims listed there, in a period that has them. Its link's address is
+   Costs' claims alone, never the drug (#1524: an address stays in the browser's history and suggestions after Log
+   out). One opened in a new window or tab (Ctrl, ⌘, Shift or the middle button) is the browser's (#452), the drug
+   handed to it in this browser's storage (MED_CLAIMS), read once as the page opens (medCostsArrive) and gone at
+   sign-out too (pwa.js forgetWaiting) */
 const medClaims = m => (DATA.costs || []).filter(c => c.kind === "pharmacy" && c.d && medKeyOf(c.title) === m.key);
-const medCostsHref = m => "#costs?drug=" + encodeURIComponent(m.key);
+const MED_CLAIMS = "sg-med-claims";
 function medCostsSet(m) {
   const ds = medClaims(m).map(c => dayTs(c.d));
   if (state.preset !== "all" && !ds.some(t => t >= state.from && t <= state.to)) periodVisit("all");   // for this visit: theirs stays saved (#475)
   // on Claims, whichever view Costs was left on (What you paid has no search), with only the filters that find the drug's
   if (typeof costState === "object") Object.assign(costState, {view: "claims", q: m.key, cat: "Pharmacy", deniedOnly: false});
 }
-/* the address naming a drug's claims, as the page opens or the address changes (app.js): Costs set to show them,
-   -> whether it named one, so that once Costs is drawn they're shown as a click shows them (medCostsShow, #456) */
-function medCostsArrive() {
-  const k = new URLSearchParams(location.hash.split("?")[1] || "").get("drug"), m = k && MEDS.find(x => x.key === k);
+/* as the page opens (app.js): the drug a link opened in a new tab was for, handed over by this profile's page within
+   the last minute, taken from the storage whether or not it's used. onCosts: the page opens on Costs, which is then set
+   to show its claims; -> whether it was, so that once Costs is drawn they're shown as a click shows them (medCostsShow,
+   #456) */
+function medCostsArrive(onCosts) {
+  let w = null;
+  try { w = JSON.parse(localStorage.getItem(MED_CLAIMS) || "null"); localStorage.removeItem(MED_CLAIMS); } catch (e) {}
+  const m = onCosts && w && PROFILE && w.pid === PROFILE.id && Date.now() - w.at < 60000 && MEDS.find(x => x.key === w.key);
   if (!m) return false;
   if (state.preset !== "custom") setPeriod(state.preset);   // (its dates, before they're looked at)
   medCostsSet(m);
@@ -63,7 +69,10 @@ function medCostsShow() {
 }
 function medOnCosts(m, ev) {
   ev.stopPropagation();   // not the row's drawer
-  if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) return;   // another window's or tab's: the browser's (#452)
+  if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) {   // another window's or tab's: the browser's (#452)
+    if (!ev.altKey) try { localStorage.setItem(MED_CLAIMS, JSON.stringify({key: m.key, pid: PROFILE.id, at: Date.now()})); } catch (e) {}   // (Alt: a download)
+    return;
+  }
   ev.preventDefault();
   medCostsSet(m);
   pickTab("costs");
@@ -172,7 +181,8 @@ function renderMedications() {
         // its last fill's date said here, seen in the badge: "Since Mar 4, 2026 · last fill (Nov 2, 2026) for 30 days"
         r: [`${medStarts(m)} · `, ...(f ? ["last fill", el("span", {class: "vh", text: " " + fmtD(f.ts)}), f.supply ? ` for ${f.supply} days` : ""]
           : [m.own ? "no fill" : "no fill in the records"])],   // (your own: no records)
-        costs: f && costs && medClaims(m).length ? el("a", {href: medCostsHref(m), class: "med-costs", onclick: ev => medOnCosts(m, ev)}, "Its claims on Costs") : null,
+        costs: f && costs && medClaims(m).length ? el("a", {href: "#costs-claims", class: "med-costs", onclick: ev => medOnCosts(m, ev),
+          onauxclick: ev => ev.button === 1 && medOnCosts(m, ev)}, "Its claims on Costs") : null,
         sched: sched === "None" ? "" : sched};
     }) : null);
   const before = past.length ? el("details", {class: "card ov-card med-past", open: medPastOpen || null, ontoggle: e => { medPastOpen = e.target.open; }},
