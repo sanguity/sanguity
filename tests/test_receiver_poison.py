@@ -225,6 +225,23 @@ class FailedUpload(Base):
             self.assertEqual(self.state(again), before, f"restart {restart} adds nothing")
             again.save()
 
+    def test_a_new_stores_first_upload_that_fails_leaves_nothing_after_a_restart(self):
+        """What a new store notes as it's made (its ECGs, doses and workouts' heart rate are folded in as they come)
+        isn't taken back with the upload: else the next start reads them all from raw/ again, the failed one's too."""
+        self.sealed_keys(slots=["1"], profiles=[{"slot": "1", "secret": "fictional-secret-1"}])
+        store = rx.Store("1")
+        dose = {"displayText": "Fictional Tablet", "start": f"2026-12-01 08:00:00 {Z}", "status": "Taken"}
+        bad = json.dumps({"data": {"metrics": [], "workouts": 5, "medications": [dose]}}).encode()   # workouts not a list
+        digest, _ = rx._archive(bad, "1")
+        self.assertFalse(rx.fold({"1": store}, ("1", bad, digest)))
+        store.save()   # as the next good upload's snapshot, or the cycle sweep, would
+        for restart in (1, 2):
+            again = rx.Store("1")
+            again.catch_up()
+            self.assertEqual(again.db.execute("SELECT count(*) FROM hae_doses").fetchone()[0], 0, f"restart {restart}")
+            self.assertEqual(again.db.execute("SELECT count(*) FROM processed").fetchone()[0], 0)
+            again.save()
+
 
 class PoisonedStore(Base):
     def test_a_store_an_older_version_filled_is_summarised(self):
