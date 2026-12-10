@@ -229,7 +229,8 @@ landing alongside.) **cost_plans** (schema version 51, #1127) and **cost_bills**
 dates and amounts; a bill's date of service, provider, amount, due date and the claim and file it's lined up with) is
 encrypted, who typed or changed it and when plain, as `med_entries`'. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
 install's notification server (random, encrypted); **notify_optins** are each person's notifications turned on, per
-profile they can see and per kind (`results`, `doses`); **notify_sent** is each notification made, once per person,
+profile they can see and per kind (`results`, `doses`), deleted when they're no longer a member of the profile, so
+sharing it again doesn't bring them back (#1571); **notify_sent** is each notification made, once per person,
 keyed by what it's for (an import, or a profile's dose time on a day) and whose, with its state, tries and next try.
 None holds a message: what's sent is made as it's sent, from the kind and the profile's name alone. **latest_seen** (schema version 60, #1259, `server/latest_seen.py`) is each person's marker on each profile they can see: the newest
 import they'd been shown when they last left Labs → Latest, and when. A lab result is new to them when its import is newer

@@ -52,6 +52,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   enabling a disabled account now require a fresh identity check (#1564).
 - Accounts: two admins demoting, disabling or removing each other at the same moment can no longer both succeed and
   leave the install without an active admin; account edits now run atomically in one transaction (#1565).
+- Sharing: removing someone from a profile now also ends their notifications for it, so sharing it with them again
+  doesn't send to their topic before they turn them back on (#1571).
 - Open sign-in routes, first-run setup (`profile_name`) and passkey rename no longer answer 500 on lone UTF-16
   surrogates (such as `\ud800`, now refused with 4xx and still counted by the sign-in throttle) or on malformed passkey
   answers whose `response` isn't an object (now refused as a stale passkey); `POST /api/login/passkey/options` is now
