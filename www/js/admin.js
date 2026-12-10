@@ -290,12 +290,11 @@ function userMenu(u) {
     {text: "Remove account…", danger: true, run: () => { cancelReauth(); $("#rmUser").value = u.id; USERZONE.show(n); }}].filter(e => e !== false), "user", "user-more");
 }
 /* (#1109) an account's identities at the install's sign-in provider: one linked by its subject (the provider's ID for
-   the person, its ID tokens' sub), each unlinked, which signs the account out everywhere; after the fresh check */
+   the person, its ID tokens' sub), each unlinked (an earlier provider's too, #1588), which signs the account out
+   everywhere; after the fresh check */
 function oidcItems(u) {
   const p = ME.sign_in_provider, n = u.username;
-  if (!p) return [];
-  const mine = u.oidc.filter(i => i.current);
-  return [...(mine.length ? [] : [{text: `Link a ${p.label} identity…`, run: async () => {
+  return [...(!p || u.oidc.some(i => i.current) ? [] : [{text: `Link a ${p.label} identity…`, run: async () => {
       cancelReauth();
       const field = el("input", {autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true});
       if (!await ask({title: `Link a ${p.label} identity to ${n}?`, action: "Link", field, message: [
@@ -305,8 +304,10 @@ function oidcItems(u) {
       changeUser(u, () => call(`users/${u.id}/oidc`, "POST", {subject: field.value}), null, `Linked ${field.value.trim()} to ${n}.`,
         `link a ${p.label} identity to ${n}`);
     }}]),
-    ...mine.map(i => ({text: `Unlink ${i.name || i.subject}…`, run: () => changeUser(u, () => call(`users/${u.id}/oidc/${i.id}`, "DELETE"),
-      {title: `Unlink “${i.name || i.subject}” from ${n}?`, message: [`${n} no longer signs in with it, and is signed out everywhere.`],
+    // (#1588) every identity, an earlier provider's too, marked: it would sign in again were that provider set back
+    ...u.oidc.map(i => ({text: `Unlink ${i.name || i.subject}${i.current ? "" : " (earlier provider)"}…`, run: () => changeUser(u, () => call(`users/${u.id}/oidc/${i.id}`, "DELETE"),
+      {title: `Unlink “${i.name || i.subject}” from ${n}?`, message: [...i.current ? [] : ["It was linked at an earlier sign-in provider, and would sign in again were that provider set back."],
+        `${n} no longer signs in with it, and is signed out everywhere.`],
        action: "Unlink", danger: true}, `Unlinked it from ${n}: they're signed out everywhere.`,
        `unlink “${i.name || i.subject}” from ${n}`)}))];
 }
