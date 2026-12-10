@@ -228,9 +228,11 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
     ],
     // Life Dashboard: Health Connect's data, each upload signed with the secret
     android: () => [
-      step("Get Life Dashboard", para("Life Dashboard (formerly Life Dashboard Companion), on the Android phone, from ",   // (#1103) where it's found: F-Droid, not Google Play
-        el("a", {href: "https://f-droid.org/packages/com.owen282000.lifedashboard/", target: "_blank", rel: "noopener", id: "watchStore"}, "F-Droid"),
-        ", a free app store for Android (install F-Droid first, from f-droid.org, then find Life Dashboard in it). It reads Health Connect: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose.")),
+      step("Get Life Dashboard", para("Life Dashboard (formerly Life Dashboard Companion), on the Android phone, from ",
+        el("a", {href: "https://play.google.com/store/apps/details?id=com.owen282000.lifedashboard", target: "_blank", rel: "noopener", id: "watchStore"}, "Google Play"),
+        ", listed as ", b("Health Data for Home Assistant"), ", for a one-time fee, or free from ",
+        el("a", {href: "https://f-droid.org/packages/com.owen282000.lifedashboard/", target: "_blank", rel: "noopener", id: "watchStoreFdroid"}, "F-Droid"),
+        ", an app store for Android (install F-Droid first, from f-droid.org, then find Life Dashboard in it). It reads Health Connect: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose. It's named for Home Assistant, but you don't need that: where the app asks where your data should go, set the upload address.")),
       secretStep(),
       step("Give it the address and the secret", para("In the app, set the upload address below and the secret from step 2. It signs each upload with the secret, so only this profile takes it."),
         para(pairWords()), ...pairing(), address()),
@@ -240,7 +242,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   /* the chosen phone's steps; on an iPhone, Health Auto Export after them, folded, for ECG recordings and doses */
   function steps() {
     return el("div", {id: "watchHow"},
-      el("p", {class: "hint", id: "watchNeeds", text: `You'll need the Life Dashboard app (${os === "iphone" ? "US$5.99 once from the App Store" : "free from F-Droid"}), `
+      el("p", {class: "hint", id: "watchNeeds", text: `You'll need the Life Dashboard app (${os === "iphone" ? "US$5.99 once from the App Store" : "from Google Play for a one-time fee, or free from F-Droid"}), `
         + "this server's upload address and a secret, both below, and about 10 minutes. Each step says where to tap."}),   // (#1429) before starting
       el("ol", {class: "steps", id: "watchSteps", role: "list", "aria-label": `Setting up an ${OS[os]}`}, ...STEPS[os]()),
       os === "iphone" ? el("details", {class: "more", id: "watchHae"},
