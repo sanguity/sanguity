@@ -31894,7 +31894,9 @@ def main():
                 want = [[f"{M752.SHOWN.get(n, n)} ({u})", cell(th, "none before"), cell(nw, "no new result"), r] for (n, u), (th, nw, r) in trends.items()]
                 if s["trends"] != want:
                     bad.append(f"{when}: the summary's trends {s['trends']} not {want}")
-                want = sorted([M752.SHOWN.get(n, n) + (f" ({o} of {of})" if of > 1 else ""), f"{v} {u}", f, r or "not given"]
+                said = M752.reported(when == "before")   # (#1540: a result joined to its series, what was reported beside it)
+                want = sorted([M752.SHOWN.get(n, n) + (f" ({o} of {of})" if of > 1 else ""),
+                               f"{v} {u}" + (f" (reported {said[(n, u, v)]})" if (n, u, v) in said else ""), f, r or "not given"]
                               for (n, u), (v, f, r, o, of) in out.items())
                 if sorted(s["out"]) != want:
                     bad.append(f"{when}: the summary's out of range {s['out']} not {want}")
@@ -31902,7 +31904,8 @@ def main():
                     pdf = " ".join("\n".join(p_.extract_text() for p_ in PdfReader(io.BytesIO(base64.b64decode(s["pdf"]))).pages).split())
                 except Exception as e:
                     pdf = f"no PDF: {e}"
-                bad += [f"{when}: the PDF's {w}" for w in [f"{v} {u} {f} {r or 'not given'}" for (n, u), (v, f, r, *_) in out.items()]
+                bad += [f"{when}: the PDF's {w}" for w in [f"{v} {u}" + (f" (reported {said[(n, u, v)]})" if (n, u, v) in said else "")
+                                                           + f" {f} {r or 'not given'}" for (n, u), (v, f, r, *_) in out.items()]
                         + [f"{M752.SHOWN.get(n, n)} ({u})" for n, u in trends] if w not in pdf]
                 bad += [f"{when}: the PDF's {v} {u}, linked to another" for (n, u), (v, *_) in every.items() if (n, u) not in out and f"{v} {u}" in pdf]
                 if pid == cpid:   # the copies profile's cases (#845's check runs on M752.COPIES; COPIES3's uploads have their own)
@@ -31950,6 +31953,22 @@ def main():
             check("#1540: Settings' preview of the key-lab tiles says a latest result joined to its test's first series in that series' unit "
                   "(131 g/L typed in beside g/dL: 13.1 g/dL ▼ Low), as the Overview's tile does, never “131 g/dL”",
                   tile1540 == [["Hemoglobin", "▼ Low", "13.1g/dL"]], tile1540)
+            # and the visit summary's preview and a share link's page say what was reported beside it, as Labs does
+            page.goto(base + f"/sharing.html?profile={jpid}#summary")
+            page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) #prevBody h3", timeout=15000)
+            prev1540 = js("[...document.querySelectorAll('#prevBody td')].map(c => c.textContent).filter(t => t.includes('13.1'))")
+            tok1540 = js("""async pid => { const r = await fetch(`api/profiles/${pid}/links`, {method: 'POST',
+              headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({sections: ['results']})});
+              return (await r.json()).path.split('#')[1]; }""", jpid)
+            page.goto(base + f"/share.html#{tok1540}")
+            page.wait_for_selector("#share-results .share-latest", timeout=10000)
+            js("document.querySelector('#share-results .share-open').click()")   # (its history: one lab, no "Open every")
+            settle(200)
+            share1540 = js("[...document.querySelectorAll('#share-results td, #share-results .orig')].map(c => c.textContent).filter(t => t.includes('131'))")
+            check("#1540: the visit summary's preview and a share link's page say what was reported beside a result shown in its series' unit "
+                  "(13.1 g/dL, reported 131 g/L), as Labs and the lab-day PDF do",
+                  prev1540 and all("reported 131 g/L" in t for t in prev1540) and any("eported 131 g/L" in t for t in share1540)
+                  and any(t.startswith("13.1") and "reported 131 g/L" in t for t in share1540), [prev1540, share1540])
             page.goto(base + "/?profile=1")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             db = dbm.connect()

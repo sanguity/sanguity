@@ -592,8 +592,10 @@ class Api(unittest.TestCase):
         r = c.post(f"/api/profiles/{pid}/summary/pdf", headers=H, json=body)
         self.assertEqual(r.status_code, 200, r.text[:200])
         text = " ".join("\n".join(p.extract_text() for p in PdfReader(io.BytesIO(r.content)).pages).split())
+        said = M.reported(when == "before")   # (#1540: a result shown in its series' unit, what was reported beside it)
         for (n, u), (v, f, rg, *_) in out.items():
-            self.assertIn(f"{v} {units.said(u)} {f} {rg}", text, f"{when}: the PDF's out-of-range {n}")   # its unit as people write it (#1103)
+            told = f" (reported {said[(n, u, v)]})" if (n, u, v) in said else ""
+            self.assertIn(f"{v} {units.said(u)}{told} {f} {rg}", text, f"{when}: the PDF's out-of-range {n}")   # its unit as people write it (#1103)
         for n, u in trends:
             self.assertIn(f"{M.SHOWN.get(n, n)} ({units.said(u)})", text, f"{when}: the PDF's trend of {n} in {u}")
         view = TestClient(main.app, base_url="http://testserver").post("/api/share/view", json={"token": token}, headers=H).json()

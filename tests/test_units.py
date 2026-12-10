@@ -410,6 +410,39 @@ class Served(unittest.TestCase):
         si = page_js(show % labs, also=("same.js",), pre="CFG.units = {lab: 'si'};")
         self.assertEqual([(u, [p[0] for p in pts]) for u, pts in si], [("g/L", [141.0, 131.0]), ("mmol/L", [8.4])])
 
+    def test_a_joined_result_says_what_was_reported(self):   # #1540
+        """A result shown in its test's first series' unit (131 g/L as 13.1 g/dL) says what was reported beside it in the
+        visit summary's preview and PDF and on a share link, as Labs and the lab-day PDF do: a clinician reading 13.1 g/dL
+        can see the lab said 131 g/L. One shown as reported says nothing more."""
+        import io
+        from pypdf import PdfReader
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Reported (fictional)", owner_id=self.uids["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "labs": [
+                lab("Hemoglobin", "g/dL", [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]])]}, "upload")
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "labs": [
+                lab("Hemoglobin", "g/L", [["2026-11-05T09:00:00", 131.0, 135, 175, "L", "131"]])]}, "upload", fmt="fhir")
+        db.close()
+        body = {"appointment": None, "since": "2026-10-15", "sections": ["out_of_range", "trends"], "labs": ["Hemoglobin"]}
+        s = self.robin.post(f"/api/profiles/{pid}/summary/preview", json=body, headers=H).json()
+        oor = next(r for r in s["out_of_range"] if r["name"] == "Hemoglobin")
+        self.assertEqual((oor["value"], oor["unit"], oor.get("reported")), ("13.1", "g/dL", "131 g/L"))
+        tr = next(r for r in s["trends"] if r["name"] == "Hemoglobin")
+        self.assertEqual((tr["then"]["value"], tr["then"].get("reported"), tr["now"]["value"], tr["now"].get("reported")),
+                         ("14.1", None, "13.1", "131 g/L"))
+        r = self.robin.post(f"/api/profiles/{pid}/summary/pdf", json=body, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        text = " ".join(" ".join(p.extract_text() for p in PdfReader(io.BytesIO(r.content)).pages).split())
+        self.assertEqual(text.count("reported 131 g/L"), 2, "in the out-of-range table and the trend's Now")
+        r = self.robin.post(f"/api/profiles/{pid}/links", json={"sections": ["results"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        view = TestClient(main.app, base_url="http://testserver").post("/api/share/view", json={"token": r.json()["path"].split("#", 1)[1]},
+                                                                        headers=H).json()
+        hb = next(x for x in view["results"] if x["name"] == "Hemoglobin")
+        self.assertEqual((hb["unit"], [(q["value"], q.get("reported")) for q in hb["results"]]), ("g/dL", [("13.1", "131 g/L"), ("14.1", None)]))
+
     def test_watch_weights_but_never_a_temperature_change(self):
         summary = {"metrics": [{"key": "weight", "name": "Weight", "unit": "lb", "group": "Body", "pts": [["2026-10-01", 176.0]]},
                                {"key": "skin_temp", "name": "Skin temperature change", "unit": "°C", "group": "Other",
