@@ -662,6 +662,83 @@ class View(unittest.TestCase):
         self.assertEqual(sent, [("GET", "/repos/sanguity/sanguity/releases/latest", ["Accept", "User-Agent"])], "nothing about the server")
         self.assertEqual([c["host"] for c in self.view(self.robin)["updates"]["contacts"]], ["api.github.com"])
 
+    def test_update_notice_has_the_releases_upgrade_notes_and_how_to_update(self):   # #1597
+        """The same one request brings the new release's Upgrade notes, kept with what it found; the notice has them, the
+        releases page for those in between, and the steps for the way this server runs (all of them where it can't tell);
+        a check that fails keeps the last notes."""
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.setting("updates.check", True)
+        self.addCleanup(lambda: self.setting("updates.check", False))
+        body = ("## What's new\n\nMore.\n\n### Upgrade notes\n- **Take a backup first.** It can't go back.\n  Restore it instead.\n"
+                "- <img src=x onerror=alert(1)> stays words\n\n### Fixed\n- Not this.\n")
+        answers = [json.dumps({"tag_name": "v9.9.0", "html_url": updates.RELEASES_PAGE + "tag/v9.9.0", "body": body}).encode()]
+
+        class Answer:
+            status = 200
+
+            def read(self, n):
+                return answers[0]
+
+        class Conn:
+            def request(self, method, path, headers):
+                pass
+
+            def getresponse(self):
+                return Answer()
+
+            def close(self):
+                pass
+
+        def fake(permit, url, **kw):
+            permit.contact(net.host_of(url))
+            return Conn()
+        with mock.patch.object(updates.net, "connection", fake), mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "0.3.0", "SANGUITY_DEPLOYMENT": "truenas"}):
+            st = self.robin.post("/api/settings/install/updates/check", headers=H).json()["updates"]
+            self.assertEqual(st["notes"], "- **Take a backup first.** It can't go back.\n  Restore it instead.\n- <img src=x onerror=alert(1)> stays words")
+            self.assertEqual(st["releases"], updates.RELEASES_PAGE)
+            self.assertEqual([w["kind"] for w in st["how"]], ["truenas"], "the way it runs, alone")
+            self.assertEqual(st["how"][0]["title"], "The TrueNAS app")
+            answers[0] = b"not json"
+            st = self.robin.post("/api/settings/install/updates/check", headers=H).json()["updates"]
+            self.assertTrue(st["problem"])
+            self.assertTrue(st["notes"].startswith("- **Take a backup first.**"), "a failed check keeps the last notes")
+        with mock.patch.dict(os.environ, {"SANGUITY_DEPLOYMENT": ""}):
+            self.assertEqual([w["kind"] for w in updates.state(db)["how"]],
+                             ["release", "compose", "truenas", "unraid", "casaos", "allinone"], "it can't tell: every way")
+
+    def test_updated_to_once_after_an_update(self):   # #1597
+        """After an update an admin's next page says "Updated to X.Y.Z" with its release page, until an admin dismisses
+        it (a POST, an admin's alone), then not again until the next version; with the check off too, contacting nobody.
+        A checkout (no version) says nothing."""
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(lambda: db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,)))
+        db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,))   # an install from before it: told once
+        nobody = mock.patch.object(updates.net, "connection", side_effect=AssertionError("contacted"))
+        nobody.start()
+        self.addCleanup(nobody.stop)
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.1"}):
+            self.assertEqual(self.robin.get("/api/me").json()["updated"],
+                             {"version": "9.9.1", "url": "https://github.com/sanguity/sanguity/releases/tag/v9.9.1"})
+            self.assertIsNone(self.kim.get("/api/me").json()["updated"], "admins only")
+            self.assertEqual(self.kim.post("/api/settings/install/updates/seen", headers=H).status_code, 403)
+            self.assertEqual(self.robin.get("/api/me").json()["updated"]["version"], "9.9.1", "shown until it's dismissed")
+            r = self.robin.post("/api/settings/install/updates/seen", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertIsNone(self.robin.get("/api/me").json()["updated"], "once")
+            self.assertEqual(dbm.meta_get(db, updates.SEEN), "9.9.1")
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.0"}):
+            self.assertIsNone(self.robin.get("/api/me").json()["updated"], "an older version: nothing")
+            self.robin.post("/api/settings/install/updates/seen", headers=H)
+            self.assertEqual(dbm.meta_get(db, updates.SEEN), "9.9.1", "going back doesn't lower it")
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.10.0"}):
+            self.assertEqual(self.robin.get("/api/me").json()["updated"]["version"], "9.10.0", "the next version: told again")
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": ""}):
+            self.assertIsNone(self.robin.get("/api/me").json()["updated"], "a checkout: no version to tell")
+
     def test_instance_name_and_defaults_for_new_people(self):   # #1159
         r = self.robin.put("/api/settings/install/instance.name", json={"value": "  Home   lab "}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
@@ -906,6 +983,50 @@ class View(unittest.TestCase):
 
     def test_signed_out_gets_nothing(self):
         self.assertEqual(client().get("/api/outside").status_code, 401)
+
+
+class UpgradeNotes(unittest.TestCase):
+    """(#1597) A release's Upgrade notes, from its body (untrusted text from GitHub): CHANGELOG.md's section as the
+    release workflow writes it (### in a section as it is, ## under an overview, then a rule), as text."""
+
+    def test_present(self):
+        from server import updates
+        self.assertEqual(updates.upgrade_notes("## [1.2.0]\n### Added\n- a\n\n### Upgrade notes\n- Back up.\n  Wrapped.\n\nFrom before:\n- x\n\n### Fixed\n- b\n"),
+                         "- Back up.\n  Wrapped.\n\nFrom before:\n- x")
+        self.assertEqual(updates.upgrade_notes("Overview.\r\n\r\n## Upgrade notes\r\n\r\nNothing to do.\r\n\r\n---\r\nEvery change: [CHANGELOG.md](x).\r\n"),
+                         "Nothing to do.")
+
+    def test_missing(self):
+        from server import updates
+        for body in ("## [1.2.0]\n### Added\n- a\n", "", None, 7, ["### Upgrade notes"], "### Upgrade notes\n\n### Fixed\n- a"):
+            self.assertIsNone(updates.upgrade_notes(body), body)
+
+    def test_oversized(self):
+        from server import updates
+        notes = updates.upgrade_notes("### Upgrade notes\n" + "- é a long line of notes\n" * 2000)
+        self.assertLessEqual(len(notes.encode()), updates.NOTES_MOST)
+        self.assertTrue(notes.endswith("\n…"), notes[-40:])
+        self.assertEqual(notes.splitlines()[-2], "- é a long line of notes", "cut at a line")
+
+    def test_hostile_text(self):
+        from server import updates
+        notes = updates.upgrade_notes("### Upgrade notes\n- <script>alert(1)</script> [x](javascript:alert(1))\x1b[31m\x00‮gnp.exe⁦\n")
+        self.assertEqual(notes, "- <script>alert(1)</script> [x](javascript:alert(1))[31mgnp.exe", "words, without control or direction characters")
+
+
+class HowToUpdate(unittest.TestCase):
+    def test_every_ways_steps_are_the_readmes(self):   # #1597
+        """The steps the update notice gives, for each way the server runs, are README.md#updating's words and commands."""
+        from server import general
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            part = re.search(r"^### Updating\n(.*?)^### ", f.read(), re.M | re.S).group(1)
+        flat = " ".join(part.split())
+        self.assertEqual(list(general.UPDATE), ["release", "compose", "truenas", "unraid", "casaos", "allinone"])
+        self.assertTrue(set(general.UPDATE) <= set(general.KINDS))
+        for kind, (title, say, commands) in general.UPDATE.items():
+            self.assertIn(f"**{title}:** {say}", flat, kind)
+            for c in commands:
+                self.assertIn(c, part, kind)
 
 
 if __name__ == "__main__":
