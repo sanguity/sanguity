@@ -83,6 +83,18 @@ def sealed_keys(doc):
     rx._keys.update(sig=False, doc=None)
 
 
+def plain_cycle(con):
+    """(#1546) Every plain value in a sanguity.db that says cycle: [(table, column, value)]. Sealed fields aside."""
+    out = []
+    for (t,) in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall():
+        cur = con.execute(f'SELECT * FROM "{t}"')
+        cols = [d[0] for d in cur.description]
+        for row in cur:
+            out += [(t, c, v) for c, v in zip(cols, row)
+                    if isinstance(v, str) and not v.startswith(crypto.FIELD) and "cycle" in v.replace(TMP, "").lower()]   # (TMP: this test's own)
+    return out
+
+
 def archived(slot):
     """Every archived upload of a slot, as text."""
     return [rx.read_raw(p).decode() for _, p in rx.raw_files(slot)]
@@ -421,7 +433,9 @@ class App(unittest.TestCase):
         try:
             self.assertIsNone(db.execute("SELECT 1 FROM settings WHERE key=? AND profile_id=?", (cycle_tracking.KEY, self.pid)).fetchone())
             log = [json.loads(crypto.dec(r["detail"])) for r in db.execute(
-                "SELECT detail FROM activity WHERE profile_id=? AND action='cycle' ORDER BY id", (self.pid,))]
+                "SELECT detail FROM activity WHERE profile_id=? AND action='settings' ORDER BY id", (self.pid,))]
+            # (#1546) nor anything else plain in sanguity.db: each change is logged as a setting, its kind sealed
+            self.assertEqual(plain_cycle(db), [], "nothing outside sealed fields says it was ever on")
         finally:
             db.close()
         doc = json.loads(crypto.read_file(rx.KEYS_FILE))
@@ -435,6 +449,7 @@ class App(unittest.TestCase):
                     f.write(tar.extractfile("sanguity.db").read())
             con = sqlite3.connect(os.path.join(t, "db"))
             self.assertEqual(con.execute("SELECT COUNT(*) FROM settings WHERE key=?", (cycle_tracking.KEY,)).fetchone()[0], 0)
+            self.assertEqual(plain_cycle(con), [], "nor in a backup made then (#1546)")
             con.close()
         rx.cycle_sweep(self.stores)
         # (#946) and the receiver's cycle.json and its own note of the deletion go, as the app has seen it done
@@ -443,7 +458,7 @@ class App(unittest.TestCase):
         self.post(ldc(seq=4))
         self.assertFalse(any("menstru" in t for t in archived(self.slot)), "off again: left out again")
         self.assertEqual(self.stores[self.slot].db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0)
-        self.assertEqual(log, [{"change": "on"}, {"change": "delete"}, {"change": "off"}], "logged, never a record")
+        self.assertEqual(log, [{"kind": "cycle", "change": c} for c in ("on", "delete", "off")], "logged, never a record")
         self.assertNotIn("_cycle", json.dumps(self.c["robin"].get(f"/api/profiles/{self.pid}/settings").json()))
 
     # ---- uploaded Apple Health exports (#223): read only while tracking is on, kept apart, deleted with the rest
@@ -2097,6 +2112,32 @@ class Receiver(unittest.TestCase):
         store.cycle_purge("token-a")
         rx.reprocess()
         self.assertEqual(rx.Store("").meta("cycle_purged"), "token-a", "a rebuild doesn't delete again what came after")
+
+
+class Upgrade(unittest.TestCase):
+    def test_older_cycle_entries_are_logged_as_settings(self):   # #1546
+        """Schema step 62 re-labels the activity entries an older version logged as "cycle": a setting changed, like
+        any other, the change sealed in its detail as it was; every other entry stays as it was."""
+        from unittest import mock
+        path = os.path.join(tempfile.mkdtemp(prefix="upgrade-", dir=TMP), "sanguity.db")
+        con = sqlite3.connect(path, isolation_level=None)
+        con.row_factory = sqlite3.Row
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:61]):
+            dbm.upgrade(con)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 61)
+        con.execute("INSERT INTO users(id, username, pw_hash, created) VALUES(1, 'robin', 'x', 0)")
+        con.execute("INSERT INTO profiles(id, name, created) VALUES(1, 'Robin (fictional)', 0)")
+        sealed = {c: f"{crypto.FIELD}fictional-sealed-{c}" for c in ("on", "delete", "off")}   # copied as it is, never opened
+        for c in ("on", "delete", "off"):
+            con.execute("INSERT INTO activity(at, profile_id, actor_id, actor, action, detail, ip) VALUES(5, 1, 1, 'robin', 'cycle', ?, '127.0.0.1')",
+                        (sealed[c],))
+        con.execute("INSERT INTO activity(at, profile_id, actor_id, actor, action, detail, ip) VALUES(6, 1, 1, 'robin', 'view', NULL, '127.0.0.1')")
+        dbm.upgrade(con)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        got = [(r["action"], r["detail"]) for r in con.execute("SELECT action, detail FROM activity ORDER BY id")]
+        self.assertEqual(got, [("settings", sealed["on"]), ("settings", sealed["delete"]), ("settings", sealed["off"]), ("view", None)])
+        self.assertEqual(plain_cycle(con), [])
+        con.close()
 
 
 if __name__ == "__main__":
