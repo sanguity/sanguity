@@ -13,7 +13,7 @@ columns cut to fit. The output is bytes, built in memory: nothing is written to 
 
 Coordinates are PDF points (1/72 inch) from the bottom-left corner of the page.
 """
-import functools, re, unicodedata, zlib
+import re, unicodedata, zlib
 
 WIDTH, HEIGHT = 612, 792   # US Letter
 
@@ -141,10 +141,9 @@ def _broken(word, size, room, bold):
     return pieces
 
 
-@functools.lru_cache(maxsize=4096)
 def wrap(text, size, room, bold=False):
     """text broken into lines that fit room points (a word longer than a line is broken across lines, never cut).
-    A tuple, kept by (text, size, room, bold): a caller that changes the lines copies them."""
+    A tuple."""
     lines = []
     for para in str(text).split("\n"):
         if width(para, size, bold) <= room:   # kept as it is, spaces and all ("11.8 Low  Nov 3")
