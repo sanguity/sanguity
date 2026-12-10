@@ -681,6 +681,19 @@ class SaysWhenItWrote(Base):
         rx._delete_slot({"7": other}, "7")
         self.assertEqual(self.said()["slots"], {})
 
+    def test_at_start_only_slots_with_a_summary_here(self):
+        """A slot whose summary isn't here any more (a restore without it, #227) leaves the file as the receiver
+        starts, so the app doesn't take it for one written elsewhere; one with its summary stays."""
+        self.ingest(hae_payload())
+        rx.settle({"": self.store}, {""})
+        with open(self.status, "w") as f:
+            json.dump({"version": 1, "slots": {"": 1700000000, "9": 1700000000}}, f)
+        rx.said_prune()
+        self.assertEqual(self.said()["slots"], {"": 1700000000})
+        before = os.path.getmtime(self.status)
+        rx.said_prune()   # nothing to drop: not written again
+        self.assertEqual(os.path.getmtime(self.status), before)
+
     def test_a_folder_it_cant_write_doesnt_fail_the_upload(self):
         import contextlib, io
         from unittest import mock
