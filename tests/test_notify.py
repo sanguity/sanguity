@@ -490,9 +490,9 @@ class Notify(unittest.TestCase):
         self.assertIsNone(notify.topic(db, self.uid["kim"], make=False))
 
     def test_every_renewal_is_said_or_marked_until_copied_or_tested(self):
-        """(#1558) Each way the topic is made new without the person asking for it marks their Notifications card
-        (GET /api/me/notify's renewed: "Your notification topic is new: subscribe to it again"): an admin's password
-        or two-factor reset (whose reply says nothing of it: it isn't the admin's topic), their own two-factor sign-in
+        """(#1558) Each way the topic is made new along with another change (not Make a new topic) marks their
+        Notifications card (GET /api/me/notify's renewed: "Your notification topic is new: subscribe to it again"): an
+        admin's password or two-factor reset (whose reply says nothing of it: it isn't the admin's topic), their own two-factor sign-in
         turned off and a recovery code's sign-in (whose replies say it too, for the page to), a password change, Sign
         out all other devices, and another notification server. The mark is the person's alone, and goes once the
         address is copied (DELETE /api/me/notify/renewed), a test is sent to it, or they make a new topic themselves."""

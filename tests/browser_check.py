@@ -5740,7 +5740,7 @@ def notify_check(check, browser, base, cookies):
         now = js("[document.getElementById('notifyTopic').textContent, document.activeElement.id]")
         check("…its own topic shown to subscribe to (with Copy), and Make a new topic, asked first, replaces it, focus kept on the button",
               was == ntfy.url + mine and now[0] != was and now[0].startswith(ntfy.url + "/sanguity-") and now[1] == "notifyAgain", [was, now])
-        # (#1558) a topic made new without asking (a reset, a recovery code's sign-in): the card marked until it's copied
+        # (#1558) a topic made new along with another change (a reset, a recovery code's sign-in): the card marked until it's copied
         db = dbm1130.connect()
         notify1130.renew(db, uid)
         db.close()
@@ -5749,6 +5749,13 @@ def notify_check(check, browser, base, cookies):
         page.wait_for_selector("#notifyNew", timeout=20000)
         said1558 = js("document.getElementById('notifyNew').textContent")
         fits += looks("You → Notifications", "#notify")
+        # only selected (the browser kept the clipboard from the page): not copied, so still marked
+        js("() => { if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.reject(new Error('kept')); }")
+        page.click("#notify button.copy-btn")
+        page.wait_for_function("document.querySelector('#notify button.copy-btn').textContent === 'Selected'", timeout=10000)
+        page.wait_for_timeout(300)
+        kept1558 = js("!!document.getElementById('notifyNew')")
+        js("() => { if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.resolve(); }")
         page.click("#notify button.copy-btn")
         page.wait_for_selector("#notifyNew", state="detached", timeout=10000)
         db = dbm1130.connect()
@@ -5758,9 +5765,10 @@ def notify_check(check, browser, base, cookies):
         page.goto(base + "/settings.html?profile=1#notify")
         page.wait_for_selector("#notifyTopic", timeout=20000)
         gone1558 = js("!document.getElementById('notifyNew')")
-        check("…a topic made new without asking marks the card (“Your notification topic is new: subscribe to it again”) until "
-              "its address is copied, and not again after", said1558.startswith("Your notification topic is new: subscribe to it again")
-              and left1558 is None and gone1558, [said1558, left1558, gone1558])
+        check("…a topic made new along with another change marks the card (“Your notification topic is new: subscribe to it again”) "
+              "until its address is copied (only selected keeps it), and not again after",
+              said1558.startswith("Your notification topic is new: subscribe to it again") and kept1558
+              and left1558 is None and gone1558, [said1558, kept1558, left1558, gone1558])
         # ---- Outside connections lists it
         page.goto(base + "/settings.html?profile=1#outside")
         page.wait_for_function("document.getElementById('outsideBody')?.textContent.includes('Notification server')", timeout=20000)
