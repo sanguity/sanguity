@@ -389,7 +389,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
     from = Math.min(came ? rows.findIndex(r => r[0] === came[0]) : 0, rows.length - few); n = few;
   }
   return el("div", {class: "card", id, "data-more": rows.length - n || null}, head,
-    el("p", {class: "hint", text: !write ? (shown ? "What was logged today." : "Nothing logged today.") : away ? "Logging a dose needs the server: you're offline."
+    el("p", {class: "hint", text: !write ? (shown ? "What was logged for today." : "Nothing logged today.") : away ? "Logging a dose needs the server: you're offline."
       : "For your own record: taken, late or skipped."}),
     rows.length ? el("ul", {class: "doselist today" + (few ? " few" : "")}, ...rows.slice(from, from + n).map(r => r[1])) : null,
     el("p", {class: "dose-week", text: doseWeekSaid(cur)}),
