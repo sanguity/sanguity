@@ -48,19 +48,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
   settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
   second factor (#1542).
-- Outside connections: clearing the history of outside contacts now says beforehand that each profile's own activity
-  loses its entries of them, which its owners and editors read, and leaves each such profile one entry saying who
-  cleared how many of its (listed under its log's Outside connections filter too), so its owners can still see it
-  happened (#1556).
 - Accounts: removing any account for good (not only when handing profiles over), taking an admin's role away, and
   enabling a disabled account now require a fresh identity check (#1564).
 - Accounts: two admins demoting, disabling or removing each other at the same moment can no longer both succeed and
   leave the install without an active admin; account edits now run atomically in one transaction (#1565).
-- Sharing: removing someone from a profile, or disabling their account, now also ends their notifications for it, so
-  sharing it with them again or enabling the account doesn't send to their topic before they turn them back on (#1571).
-- `manage create-user --admin` now makes the new admin owner of the profiles nobody has access to only when it's the
-  install's first account, and then says which in its output and in each profile's activity; a later admin made there
-  owns none (#1575).
 - Open sign-in routes, first-run setup (`profile_name`) and passkey rename no longer answer 500 on lone UTF-16
   surrogates (such as `\ud800`, now refused with 4xx and still counted by the sign-in throttle) or on malformed passkey
   answers whose `response` isn't an object (now refused as a stale passkey); `POST /api/login/passkey/options` is now
@@ -88,9 +79,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Settings → Install → Accounts and sign-in: the "Confirm it's you" fresh check now names the pending action (such as
   resetting an account's password) across Settings, and starting another action or switching Settings groups cancels
   and closes any pending check so confirming later can never carry out an earlier action (#1583).
-- Calendar feed: a follow-up's words and who a records request went to now show only in a feed set to full details;
-  a minimal feed says "Sanguity follow-up" or "Sanguity records request" even when its person ticked the box, whose
-  label now says so (#1570).
 - CI: every action in the workflows is now pinned by its full commit SHA with the version in a comment, as the release
   workflow already was, so a moved tag cannot change what CI runs (#1589).
 - The web (nginx) container in `compose.release.yaml` and the CasaOS and TrueNAS templates no longer mounts the whole
@@ -154,6 +142,18 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Share links: the shared page no longer registers the app's service worker in a visitor's browser; in a browser
   Sanguity isn't otherwise used in, it removes one an earlier version registered there, with its copy of the app
   (#1590).
+- Outside connections: clearing the history of outside contacts now says beforehand that each profile's own activity
+  loses its entries of them, which its owners and editors read, and leaves each such profile one entry saying who
+  cleared how many of its (listed under its log's Outside connections filter too), so its owners can still see it
+  happened (#1556).
+- Sharing: removing someone from a profile, or disabling their account, now also ends their notifications for it, so
+  sharing it with them again or enabling the account doesn't send to their topic before they turn them back on (#1571).
+- `manage create-user --admin` now makes the new admin owner of the profiles nobody has access to only when it's the
+  install's first account, and then says which in its output and in each profile's activity; a later admin made there
+  owns none (#1575).
+- Calendar feed: a follow-up's words and who a records request went to now show only in a feed set to full details;
+  a minimal feed says "Sanguity follow-up" or "Sanguity records request" even when its person ticked the box, whose
+  label now says so (#1570).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
