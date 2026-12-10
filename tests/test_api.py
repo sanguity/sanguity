@@ -1551,7 +1551,7 @@ class Api(unittest.TestCase):
             x.close()
             return ok
         c = client()
-        with mock.patch.object(main, "_password_right", meanwhile):
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the second factor lands mid-sign-in; the second-step decision is what is tested
             r = c.post("/api/login", json={"username": "rae1568", "password": PWR}, headers=H)
         self.assertEqual((r.status_code, r.json().get("two_factor")), (200, True), r.text)
         self.assertEqual(c.get("/api/me").status_code, 401)
