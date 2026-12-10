@@ -490,16 +490,42 @@ def _migrate(slot):
     return n
 
 
+def _known_key(path):
+    """Whether a file is sealed with a key the key file has (so a seal that fails its check is damage, not a lost key)."""
+    with open(path, "rb") as f:
+        head = f.read(8)
+    return head[:4] in (crypto.MAGIC, crypto.STREAM) and head[4:8] in crypto.keyring.load()[1]
+
+
+def unreadable(slot):
+    """A slot's watch.db files set aside as unreadable (#596)."""
+    d = slot_dir(slot)
+    return sorted(os.path.join(d, n) for n in (os.listdir(d) if os.path.isdir(d) else ()) if n.startswith("watch.db.unreadable-"))
+
+
 class Store:
     """One slot's database, in memory; save() writes it to its watch.db sealed, and a new Store loads it from there."""
     def __init__(self, slot=""):
         self.slot = slot
         os.makedirs(slot_dir(slot), exist_ok=True)
-        self.path = path = os.path.join(slot_dir(slot), "watch.db")
+        self.path = os.path.join(slot_dir(slot), "watch.db")
+        try:
+            self._open()
+        except (sqlite3.DatabaseError, crypto.KeyError_) as e:   # (#596) one damaged slot doesn't stop the others
+            if isinstance(e, crypto.KeyError_) and not _known_key(self.path):
+                raise   # a key the key file lacks: every slot's would fail
+            self.db.close()
+            aside = f"{self.path}.unreadable-{datetime.now(timezone.utc).strftime(STAMP)}"
+            os.replace(self.path, aside)
+            log(f"set aside the watch.db of {f'profile {slot}' if slot else 'the first profile'}, which can't be read "
+                f"({type(e).__name__}), as {aside}: starting it again from its archived uploads")
+            self._open()   # empty: catch_up folds in all of raw/
+
+    def _open(self):
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
-        self.loaded = os.path.isfile(path)
+        self.loaded = os.path.isfile(self.path)
         if self.loaded:
-            self.db.deserialize(crypto.read_file(path))
+            self.db.deserialize(crypto.read_file(self.path))
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS processed(seq INTEGER, digest TEXT PRIMARY KEY, at TEXT);
         CREATE TABLE IF NOT EXISTS samples(type TEXT, uuid TEXT, t INTEGER, day TEXT, v REAL, v2 REAL, src TEXT,
@@ -524,6 +550,11 @@ class Store:
         self._ecg_init()   # ECG recordings and irregular rhythm notifications (#182)
         self._workout_hr_init()   # a workout's heart rate (#197)
         self._meds_init()   # medication doses (#235)
+
+    def own(self):
+        """Whether the slot has anything of its own: its watch.db, an archived upload, or an upload folded in since."""
+        return self.loaded or bool(raw_files(self.slot)) or \
+            self.db.execute("SELECT 1 FROM processed LIMIT 1").fetchone() is not None
 
     def meta(self, k, v=None):
         if v is None:
@@ -1008,6 +1039,7 @@ class Store:
         free pages) and each archived upload's, rewritten without them. token: the deletion the app asked for, said
         back in cycle.json. Returns how many archived uploads were rewritten."""
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        own = self.own()
         self.db.execute("DELETE FROM cycle")
         n = 0
         for _, path in raw_files(self.slot):
@@ -1028,9 +1060,11 @@ class Store:
             self.meta("cycle_purged_at", now)
         self.db.commit()
         self.db.execute("VACUUM")
-        self.save()
+        if own or token:   # (#596) a store with nothing of its own (demo data's slot at a first start) keeps no
+            self.save()   # watch.db for it, and doesn't write its empty summary over one it didn't make
         self._cycle_write()   # said done at once: a summary that fails below doesn't leave cycle.json showing them
-        self.write_summary()
+        if own or not os.path.exists(summary_file(self.slot)):
+            self.write_summary()
         if n:   # (#1543) never which profile nor how many: the log is plain, and that would say it tracked its cycle
             log("deleted the cycle records asked for, rewriting the archived uploads that held them" if token else
                 "checked the archived uploads for cycle records, rewriting those that held them")
@@ -1305,7 +1339,7 @@ def slot_paths(slot):
     if slot != "":
         return [slot_dir(slot), os.path.dirname(summary_file(slot))]
     pub = os.path.dirname(summary_file(""))
-    return [os.path.join(DATA, n) for n in ("watch.db", "watch.db-wal", "watch.db-shm", "raw")] + \
+    return [os.path.join(DATA, n) for n in ("watch.db", "watch.db-wal", "watch.db-shm", "raw")] + unreadable("") + \
            [summary_file(""), os.path.join(pub, "ecg"), cycle_file("")]
 
 

@@ -958,6 +958,11 @@ after uploads; `raw/` beside it keeps every upload, sealed too, and `--reprocess
 It has no numbered steps: each table is made if missing (`CREATE TABLE IF NOT EXISTS`) when the receiver starts, and
 what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table). The app reads the
 daily summary it writes (`daily.json`), and, for backups (#227), the receiver's folder read-only (`config.WATCH_STORE`).
+An upload is folded in whole or not at all (#1577). A `watch.db` that can't be read (SQLite can't open it, or its seal
+fails its check with a key the key file has) is moved aside in its folder as `watch.db.unreadable-<time>`, logged, and
+the slot starts empty, folding in all of its `raw/` again; the other slots start as they are (#596). The file set aside
+isn't backed up, goes with the slot when its profile is deleted, and keeps no older key from being removed. A key the
+key file lacks still stops the receiver: every slot would fail the same way.
 
 **In backups (#227).** Each `watch.db` is copied byte for byte, still sealed: the receiver replaces the file whole
 (`os.replace`) when it saves, so the file is always one consistent snapshot and there's nothing to lock. Then every
