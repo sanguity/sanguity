@@ -68,6 +68,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   for 30 seconds and sign-in starts answer 502 from it, without contacting the provider or adding an Outside connections
   row each time, and starts arriving while it's being asked wait for that answer; **Test connection** still asks
   (#1551).
+- Sign in with OIDC: a saved client secret this install's keys can't open (after a key was removed) is treated as none
+  saved, said once in the log, so a provider sign-in ends in the provider's plain refusal instead of a 500, and an
+  issuer with an unclosed `[` bracket gets the field's own message instead of a 500 (#1529).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).

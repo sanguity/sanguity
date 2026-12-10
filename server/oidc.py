@@ -34,7 +34,7 @@ The provider's settings are the install's (meta OIDC_META, plain: none is a secr
 which wins (#999's rule). Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's
 sub), the account, when linked and last used, and the name the provider gave for it (encrypted), to show.
 """
-import base64, hashlib, hmac, json, re, secrets, threading, time, urllib.parse
+import base64, hashlib, hmac, json, logging, re, secrets, threading, time, urllib.parse
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -72,6 +72,8 @@ PURPOSES = ("login", "link", "reauth")   # reauth: the fresh check at the provid
 STARTS_MOST = 30   # links and fresh checks at the provider started by one account in STATE_TTL seconds, at most
 FIELDS = ("issuer", "client_id", "label", "scopes", "acr")
 
+log = logging.getLogger("sanguity.oidc")
+
 
 class OidcError(Exception):
     """A refusal, said plainly: its HTTP status and words."""
@@ -91,9 +93,13 @@ def _check_issuer(v):
         raise OidcError("The issuer must be an address.")
     if not v:
         return ""
-    u = urllib.parse.urlsplit(v)
-    if (len(v) > 300 or u.scheme not in ("https", "http") or not u.hostname or u.username or u.password or u.query
-            or u.fragment or " " in v):
+    try:   # (#1529) an unclosed or bad [IPv6] bracket: urlsplit's ValueError, the field's message
+        u = urllib.parse.urlsplit(v)
+        bad = (len(v) > 300 or u.scheme not in ("https", "http") or not u.hostname or u.username or u.password
+               or u.query or u.fragment or " " in v)
+    except ValueError:
+        bad = True
+    if bad:
         raise OidcError("The issuer must be a full https:// address with no ?… or #…, like https://auth.example.com/realms/home.")
     if u.scheme == "http" and not config.CONNECT_ALLOW_HTTP:
         raise OidcError("The issuer must use https://.")
@@ -194,17 +200,27 @@ def only(db):
 
 def secret_source(db):
     """Where the client secret comes from: "environment" (OIDC_CLIENT_SECRET or OIDC_CLIENT_SECRET_FILE, which wins:
-    #1158's opt-in), "install" or None (a public client: PKCE alone)."""
+    #1158's opt-in), "install" or None (a public client: PKCE alone; or one saved that can't be read, #1529)."""
     if config.managed(SECRET_ENV) is not None:
         return "environment"
-    return "install" if dbm.meta_get(db, SECRET_META) else None
+    return "install" if _saved_secret(db) else None
+
+
+def _saved_secret(db):
+    stored = dbm.meta_get(db, SECRET_META)
+    try:
+        return crypto.dec(stored) if stored else ""
+    except (ValueError, crypto.KeyError_):   # (#1529) sealed with a key since removed: as none saved, set again
+        if SECRET_META not in _said:
+            _said.add(SECRET_META)
+            log.warning("The sign-in provider's saved client secret can't be read with this install's keys; set it again.")
+        return ""
 
 
 def client_secret(db):
     if (v := config.managed(SECRET_ENV)) is not None:   # (read at each use: a rotated secret applies)
         return v
-    stored = dbm.meta_get(db, SECRET_META)
-    return crypto.dec(stored) if stored else ""
+    return _saved_secret(db)
 
 
 def clean(cfg, changes):
@@ -228,6 +244,7 @@ def save(db, cfg, secret=None):
     dbm.meta_set(db, OIDC_META, json.dumps({k: cfg[k] for k in DEFAULTS}, separators=(",", ":")))
     if secret is not None:
         dbm.meta_set(db, SECRET_META, crypto.enc(secret) if secret else None)
+        _said.discard(SECRET_META)
     _cache.clear()
 
 
