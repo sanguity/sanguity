@@ -7510,6 +7510,14 @@ def main():
                   "My records" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))
             check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
             check("share links: no cookie is set for the holder", holder.cookies() == [], holder.cookies())
+            # (#1555) the token goes from the address once read (a printed page's header or footer has the address), kept for
+            # the page's own requests in memory and in its history entry, so a reload still shows the records
+            addr1555 = hp.evaluate("location.href")
+            hp.reload()
+            hp.wait_for_selector("#share-visits", timeout=10000)
+            again1555 = hp.evaluate("[location.href, document.querySelectorAll('#shareBody > section').length]")
+            check("share links: the token isn't left in the page's address once read, and a reload still shows the records (#1555)",
+                  addr1555 == base + "/share.html" and again1555 == [addr1555, 2], [addr1555, again1555])
             sh_wraps = [["share.html, 1400 px"] + w for w in hp.evaluate(SCROLL_TABLES_JS, ".share-scroll")]
             hp.set_viewport_size({"width": 375, "height": 800})
             hp.wait_for_timeout(200)
@@ -7638,7 +7646,7 @@ def main():
           return {chips: [...b.querySelectorAll('.chip')].map(c => c.textContent), sticky: getComputedStyle(b).position, top: parseFloat(getComputedStyle(b).top),
             head: document.querySelector('body>header').offsetHeight, current: b.querySelector('[aria-current=true]')?.textContent || '',
             focus: h.tagName + ' ' + h.textContent, in: h.closest('section')?.id || '', bottom: b.getBoundingClientRect().bottom,
-            h2: document.querySelector('#share-results h2').getBoundingClientRect().top, hash: location.hash.length, marked: getComputedStyle(b.querySelector('[aria-current]')).backgroundColor !== getComputedStyle(b.querySelector('.chip:not([aria-current])')).backgroundColor}; }"""
+            h2: document.querySelector('#share-results h2').getBoundingClientRect().top, hash: location.href.length, marked: getComputedStyle(b.querySelector('[aria-current]')).backgroundColor !== getComputedStyle(b.querySelector('.chip:not([aria-current])')).backgroundColor}; }"""
             bar_at = hp.evaluate(BAR289)
             hp.locator("#shareBar .chip", has_text="Lab results").click()
             hp.wait_for_timeout(1200)
@@ -7647,14 +7655,14 @@ def main():
             bar_forced = hp.evaluate(BAR289)["marked"]
             hp.emulate_media(forced_colors="none")
             check("…the sections' bar: a chip each, sticky under the header, the first marked; Lab results scrolls there, its heading "
-                  "just under the bar with focus, marked (pressed, in forced colours too), the token kept",
+                  "just under the bar with focus, marked (pressed, in forced colours too), the address as it was (no token in it, #1555)",
                   bar_at["chips"] == ["Visits and hospital stays", "Lab results", "Medications"] and bar_at["sticky"] == "sticky"
                   and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Visits and hospital stays"
                   and bar_went["focus"] == "H2 Lab results" and bar_went["in"] == "share-results" and bar_went["bottom"] <= bar_went["h2"] < bar_went["bottom"] + 60
-                  and bar_went["current"] == "Lab results" and bar_went["hash"] == bar_at["hash"] == 44 and bar_went["marked"] and bar_forced is True, [bar_at, bar_went, bar_forced])
+                  and bar_went["current"] == "Lab results" and bar_went["hash"] == bar_at["hash"] == len(base + "/share.html") and bar_went["marked"] and bar_forced is True, [bar_at, bar_went, bar_forced])
             hp.set_viewport_size({"width": 760, "height": 1000})   # about a letter page's width
             hp.emulate_media(media="print", color_scheme="dark")
-            printed = hp.evaluate("""() => ({gone: ['#shareBar', '#theme', '#shareHead .btn', '#share-results .share-tools .btn', '#share-results .share-open .icon']
+            printed = hp.evaluate("""() => ({addr: location.href, gone: ['#shareBar', '#theme', '#shareHead .btn', '#share-results .share-tools .btn', '#share-results .share-open .icon']
             .map(s => getComputedStyle(document.querySelector(s)).display), header: getComputedStyle(document.querySelector('body>header')).position,
           ink: getComputedStyle(document.querySelector('#share-results h2')).color, fits: document.documentElement.scrollWidth <= innerWidth,
           hist: document.querySelector('#share-results .share-hist').checkVisibility(),
@@ -7664,7 +7672,8 @@ def main():
             check("…printed (in a dark theme too): light ink, the header not sticky, no bar or buttons, the open histories printed with their charts "
                   "(#302, the line the light theme's blue), nothing wider than the page",
                   printed["gone"] == ["none"] * 5 and printed["header"] == "static" and printed["ink"] == "rgb(21, 18, 19)" and printed["fits"] and printed["hist"]
-                  and printed["line"] == "rgb(42, 120, 214)" and printed["charts"] >= len(l289["tests"]) - 2, printed)
+                  and printed["line"] == "rgb(42, 120, 214)" and printed["charts"] >= len(l289["tests"]) - 2
+                  and printed["addr"] == base + "/share.html", printed)   # (#1555: the address a browser prints holds no token)
             a289, f289 = [], []
             for width in (1400, 375, 320):
                 hp.set_viewport_size({"width": width, "height": 900 if width > 400 else 740})
@@ -8311,6 +8320,17 @@ def main():
             hp.goto(base + "/share.html#not-a-real-token-at-all-0000000000000000000")
             sl_until(hp, "document.querySelector('#shareHead h1').textContent === \"This link doesn't work\"")
             check("share links: a made-up link says it doesn't work", True)
+            # (#1555) the page's address alone (as copied or bookmarked once the token's gone from it) says plainly to open
+            # the link again
+            hp.goto("about:blank")
+            hp.goto(base + "/share.html")
+            for _ in range(50):
+                bare1555 = hp.evaluate("[document.querySelector('#shareHead h1').textContent, document.querySelector('#shareHead .hint').textContent]")
+                if bare1555[0] != "Shared records":
+                    break
+                hp.wait_for_timeout(100)
+            check("share links: …the page's address without its token says to open the link again (#1555)",
+                  bare1555[0] == "Open the link again" and "open the link you were sent again" in bare1555[1].lower(), bare1555)
             holder.close()
             # #352, #374: a button in a row of fields is the fields' height (the default button, not .small), on every group of
             # Sharing, Settings (with You and Install, Account and Admin before #991) and Sources, at 1400 and 320 px (with the share link's Copy, above): those
