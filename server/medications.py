@@ -660,6 +660,8 @@ def add_own(db, pid, who, fields, key=None, again=()):
             raise EntryError("That isn't an entry of your own to put back.")
         if any(b.get("key") == key for _, b in _rows(db, pid)):
             raise EntryError("That entry is here already.")
+        if again:
+            check_stop(fields.get("stop", ""), again)   # (#1531)
     return _save(db, pid, who, {"key": key or OWN + secrets.token_hex(8), "own": True, **fields,
                                 **({"again": list(again)} if key is not None and again else {})})
 
@@ -696,7 +698,8 @@ def set_change(db, pid, who, key, was, fields=None, hidden=None, again=None):
     showed: those the records say are dropped), and/or hidden or shown again. A change left with nothing is removed.
     (#1531) Put back as listed (fields as the records say them, where the change had a stop of the person's) takes
     the times it was started again with it, as they follow that stop; again (check_again()'d, with fields): those
-    times as they were, its Undo. A stop changed to a day after the first of them, or to none, is refused (EntryError).
+    times as they were, its Undo. Those given, or a stop changed, with the stop after the first of them or none at all,
+    are refused (EntryError).
     -> (what it was, or None; the row's id, or None once removed)"""
     eid, body = of_key(db, pid, key)
     before = dict(body) if body else None
@@ -709,7 +712,7 @@ def set_change(db, pid, who, key, was, fields=None, hidden=None, again=None):
             body.update({"again": again} if again else {})
         elif "stop" in (before or {}) and not any(k in body for k in FIELDS):
             body.pop("again", None)
-        if body.get("again") and body.get("stop") != (before or {}).get("stop"):
+        if body.get("again") and (again is not None or body.get("stop") != (before or {}).get("stop")):
             check_stop(body.get("stop", was.get("stop") or ""), body["again"])
     if hidden is not None:
         body.pop("hidden", None)
@@ -896,6 +899,8 @@ def put_taking(db, pid, who, key, was):
     body.update(fields)
     if periods:
         body["again"] = periods
+        # (#1531) after the stop they come with, or the records' where they come with none (own entries have their own)
+        check_stop(body["stop"] if "stop" in body else "" if is_own(key) else (record_listed(db, pid, key) or {}).get("stop") or "", periods)
     _keep(db, pid, who, key, eid, body)
 
 
