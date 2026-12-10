@@ -6,8 +6,11 @@ anything reads a setting (security.py reads HASH_PARALLEL as it's imported), so 
 
 (#1159) With built-in HTTPS set (a certificate and key in the data folder), the same app is also served over HTTPS on
 HTTPS_PORT, pages included, by a second uvicorn server in a thread of its own (the first runs the app's start-up and
-handles the signals); healthy then means both are serving, and, with an outbound proxy set, that it answers."""
+handles the signals); healthy then means both are serving, and, with an outbound proxy set, that it answers. (#1576)
+It's started once the first reports started, its start-up done (schema upgrade, key and pepper, re-encryption), as
+nothing reaches the app behind nginx before then."""
 import threading
+import time
 
 import uvicorn
 
@@ -35,6 +38,26 @@ def refuse_newer_database():
         sys.exit("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
 
 
+def https_server(app, files, port):
+    """(#1159's review) The built-in HTTPS listener: reached by clients directly, so no forwarded header believed, and
+    nginx.conf's limits (https_guard)."""
+    return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, ssl_certfile=files[0], ssl_keyfile=files[1],
+                                         proxy_headers=False, server_header=False, access_log=False, lifespan="off"))
+
+
+def serve_once_started(server, https, poll=0.1):
+    """(#1576) https run in a thread of its own once server has started (its lifespan's start-up done and listening);
+    never if server stops first."""
+    def run():
+        while not (server.started or server.should_exit):
+            time.sleep(poll)
+        if not server.should_exit:
+            https.run()
+    t = threading.Thread(target=run, name="https", daemon=True)
+    t.start()
+    return t
+
+
 if __name__ == "__main__":
     refuse_newer_database()
     server_settings.start()
@@ -49,12 +72,9 @@ if __name__ == "__main__":
                                            server_header=False, access_log=False))
     https = None
     if (files := server_settings.https_files()):
-        # (#1159's review) reached by clients directly: no forwarded header believed, and nginx.conf's limits
         from . import https_guard
-        https = uvicorn.Server(uvicorn.Config(https_guard.https_app(main.app), host="0.0.0.0", port=server_settings.value("HTTPS_PORT"),
-                                              ssl_certfile=files[0], ssl_keyfile=files[1], proxy_headers=False,
-                                              server_header=False, access_log=False, lifespan="off"))
-        threading.Thread(target=https.run, name="https", daemon=True).start()
+        https = https_server(https_guard.https_app(main.app), files, server_settings.value("HTTPS_PORT"))
+        serve_once_started(server, https)
     proxy_seen = []   # the outbound proxy answered once, as these settings are tried (net.proxy_answers)
 
     def healthy():

@@ -30,6 +30,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   policy, referrer and robots rules), keeping any an answer sets itself (#1587).
 - A request sent to a name that isn't one of this server's is refused without naming its public address, and the
   sign-in page says the sign-in provider is off without naming the provider's host (#1592).
+- Built-in HTTPS now starts listening only once the app's start-up (database upgrade, keys, re-encryption after a key
+  rotation) is done, as nothing reaches the app behind nginx before then; it used to answer during it, signed-in
+  requests reaching a database mid-upgrade and sign-ins answering 500 (#1576).
 - An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
   settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
   second factor (#1542).
