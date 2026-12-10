@@ -27,8 +27,9 @@ public address (tapping opens Sanguity, where its person signs in to see what it
 goes to this server, as Authorization: Bearer. Nothing else: no result, no medication, no amount, no time.
 
 Each notification is made once per person, a row of notify_sent keyed by what it's for and whose
-("results:<import id>:<user>", "doses:<profile id>:<day>:<HH:MM>:<user>"), so a restart never makes it again; a dose
-whose time had passed WINDOW before it was noticed (the server was stopped) isn't made at all. One thread
+("results:<import id>:<user>", "doses:<profile id>:<the dose's moment, Unix seconds>:<user>": #1572, two lines at
+08:00 in two time zones are two doses), so a restart never makes it again; a dose whose time had passed WINDOW before
+it was noticed (the server was stopped) isn't made at all. One thread
 ("sanguity-notify", beside backup_jobs.py's and sync.py's) looks every TICK seconds for doses due, then sends what's
 queued, each tried TRIES times in all, BACKOFF apart; one that never goes through is logged in Install activity
 (notify.fail: its kind, the tries and why, never its words or its topic). One no longer wanted (the opt-in withdrawn,
@@ -453,9 +454,18 @@ def due_doses(db, now=None):
             if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"))}:
                 continue
             for uid, created in people.items():
-                if at >= created and _make(db, f"doses:{pid}:{day.isoformat()}:{hm}:{uid}", uid, pid, "doses"):
+                if at >= created and not _made_before(db, pid, day, hm, uid, at) \
+                        and _make(db, f"doses:{pid}:{int(at)}:{uid}", uid, pid, "doses"):
                     made += 1
     return made
+
+
+def _made_before(db, pid, day, hm, uid, at):
+    """(#1572) Whether this dose was made before 0.3.4, under its key of then (its day and clock time), after its
+    moment: within WINDOW of an upgrade, so not made again under the new key. One made for another zone's line at the
+    same clock time was made before this one's moment."""
+    old = f"doses:{pid}:{day.isoformat()}:{hm}:{uid}"
+    return db.execute("SELECT 1 FROM notify_sent WHERE key=? AND created>=?", (old, int(at))).fetchone() is not None
 
 
 # ---------------------------------------------------------------- sending them
