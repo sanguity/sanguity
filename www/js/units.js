@@ -72,8 +72,13 @@ function applyUnits(list) {
     const uc = s && !s.uc && ucChoose(s.conv);
     if (uc) ucSeries(s, uc);
   }
+  ucJoin(list);
+}
+/* (#1540) each lab series with a join to its name's first series (with results and a unit, as the server's), that one not
+   converted itself, converted into its unit (ucSeries); Settings' preview of the key-lab tiles too (settings.js labsRead) */
+function ucJoin(list) {
   const first = new Map();
-  for (const s of list)   // the first with results and a unit, as the server's
+  for (const s of list)
     if (s && !s.watch && typeof s.unit === "string" && s.pts.length && !first.has(s.name)) first.set(s.name, s);
   for (const s of list) {
     const to = s && !s.uc && Array.isArray(s.join) && first.get(s.name), a = to && +s.join[1];
