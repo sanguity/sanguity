@@ -235,15 +235,19 @@ async function startTwoFactor(password) {
       el("div", {class: "copy-val"}, el("span", {class: "copy-val-name", text: "Key"}),
         el("div", {class: "copy-val-row"}, key, copyBtn(s.secret, {what: "the key", sel: key})))),
     el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
-      try { showRecoveryCodes((await proved(() => call("me/2fa/confirm", "POST", {code: code.value, password}), $("#twofa"), "turn on two-factor sign-in")).recovery_codes, true); } catch (e) { if (!e.superseded) say("#tfMsg", e.message, true); } }},
+      try { const r = await proved(() => call("me/2fa/confirm", "POST", {code: code.value, password}), $("#twofa"), "turn on two-factor sign-in");
+            showRecoveryCodes(r.recovery_codes, true, r.signed_out_elsewhere); } catch (e) { if (!e.superseded) say("#tfMsg", e.message, true); } }},
       code, el("button", {class: "btn primary small", type: "submit", text: "Confirm"}),
       el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => loadTwoFactor(true)})));
   code.focus();
 }
-function showRecoveryCodes(codes, justTurnedOn) {
+/* signedOut: the other devices turning it on signed out (#1568), said as turning it off says them */
+function showRecoveryCodes(codes, justTurnedOn, signedOut = 0) {
   const text = "Sanguity recovery codes for " + ME.user.username + "\nEach works once, in place of a code from your app.\n\n" + codes.join("\n") + "\n";
-  say("#tfMsg", "");   // (#502: a wrong code's "doesn't match" stayed under them)
-  // the headline says it's on as the codes show, not once they're saved (#1311); turning it on signs nobody out
+  // (#502: a wrong code's "doesn't match" stayed under them)
+  say("#tfMsg", signedOut ? `Signed out ${plural(signedOut, "other device")}.` : "");
+  if (signedOut) loadSessions();
+  // the headline says it's on as the codes show, not once they're saved (#1311)
   if (justTurnedOn) acctNow({app: true});
   tfHint((justTurnedOn ? "Two-factor sign-in is on. " : "") +
     "Save these recovery codes somewhere safe, away from your phone. Each one signs you in once if you lose your phone. " +
@@ -365,7 +369,10 @@ function pkAdd() {
       try { credential = await passkeyCreate(o.options); } catch (e) { throw new Error(passkeyProblem(e)); }
       const r = await call("me/passkeys", "POST", {state: o.state, credential, name: nm.value});
       if (ME.user.needs_two_factor) { location.replace("./"); return; }
-      await loadPasskeys(); pkSay(r.id, `Added “${r.name}”.`, false, true); loadTwoFactor(); adminAgain("#pkRowMsg");
+      // the other devices a first passkey signed out (#1568), said as Remove says them
+      await Promise.all([loadPasskeys(), r.signed_out_elsewhere && loadSessions()]);
+      pkSay(r.id, `Added “${r.name}”.` + (r.signed_out_elsewhere ? ` Signed out ${plural(r.signed_out_elsewhere, "other device")}.` : ""), false, true);
+      loadTwoFactor(); adminAgain("#pkRowMsg");
     } catch (e) { if (!e.superseded) say("#pkMsg", e.message, true); } }},
     nm, pwOff() ? null : pwField(pw).box, el("button", {class: "btn primary small", type: "submit", text: "Add a passkey"})));   // with Show (#492)
 }
