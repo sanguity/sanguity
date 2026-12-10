@@ -546,9 +546,17 @@ def forget_dataset(db, pid, iid):
     export.import_archive unpacked into its own folder in imported/ (its data.json holds every record, beside its
     documents, settings and watch data; #945), and whatever else is there, as no other import is loaded from it (a
     dataset import replaces every import: left_behind, which leaves a folder a document of another import is stored
-    in and lets go of a watch file in it); and a records file from before schema version 10 an older version kept.
-    Returns the paths to remove once the undo has committed."""
+    in and lets go of a watch file in it); a records file from before schema version 10 an older version kept; and
+    (#1533) the uploads an export loaded that way put back (put_back), the original files holding those records, but
+    one a document of the profile is stored in, or an import job reads (uploads.in_use). Returns the paths to remove
+    once the undo has committed."""
+    from . import uploads   # (it imports this module)
     out = [p for p in (os.path.join(profile_dir(pid), MIGRATED),) if os.path.isfile(p)]
+    for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 AND state != 'discarded'", (pid,)).fetchall():
+        if not uploads.in_use(db, pid, u):
+            db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (u,))
+            db.execute("DELETE FROM upload_files WHERE upload_id=?", (u,))
+            out.append(uploads.folder(pid, u))
     return out + left_behind(db, pid)
 
 

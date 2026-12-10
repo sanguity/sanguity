@@ -30,7 +30,8 @@ By origin:
   dataset   undone, but it replaced the profile's records when it was loaded, and those can't be brought back. What
             it was loaded from and kept in the profile's folder goes too once the undo commits (#934,
             profiles.forget_dataset): an export server.manage import unpacked there (imported/), the watch data in it
-            among them, and a records file from before schema version 10 an older version kept.
+            among them, the uploads it put back but one a document is stored in (#1533), and a records file from before
+            schema version 10 an older version kept.
   build     refused: the profile is kept in step with the setup build, so the next rebuild would bring it back.
 """
 import collections, json, os

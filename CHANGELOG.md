@@ -75,6 +75,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (out of memory, a power cut) left in the temporary folder is now removed at the next start, before jobs and syncs
   start; only the app's own user's folders, never through a symbolic link, and never one another process is still
   reading (#1537).
+- Import history: undoing an export loaded with `server.manage import` now also removes the uploads that export put
+  back (the original portal files holding its records), from disk and from later exports, except one a saved record's
+  document is stored in (#1533).
 - Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
   known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
   and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
