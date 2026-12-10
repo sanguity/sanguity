@@ -31,8 +31,8 @@
   const params = new URLSearchParams(location.search);
   let ME, PID = null, followed = new Set(), timer = null, hashShown = false;
 
-  if (params.get("problem")) { $("#problem").textContent = params.get("problem"); $("#problem").hidden = false; }
-  if (params.has("problem") || params.has("connected")) try { history.replaceState(null, "", location.pathname + (params.get("profile") ? "?profile=" + encodeURIComponent(params.get("profile")) : "") + location.hash); } catch (e) {}
+  // (#1485) a ?problem= in the address isn't read: shown as the app's warning, any link's words would read as the app's own
+  if (params.has("connected")) try { history.replaceState(null, "", location.pathname + (params.get("profile") ? "?profile=" + encodeURIComponent(params.get("profile")) : "") + location.hash); } catch (e) {}
 
   /* ---------------------------------------------------------------- a profile's connections */
   const PHASE = {
@@ -250,7 +250,6 @@
       const go = act("Disconnect", async () => {
         const remove = form.querySelector("input[value=remove]").checked;
         const r = await call(`profiles/${PID}/connections/${c.id}/disconnect`, "POST", {remove_records: remove});
-        $("#problem").hidden = true;
         load(r.revoked === false ? "Disconnected. The vendor didn't confirm the revocation; you can also end access in your portal." : null);
       }, true);
       form.append(el("div", {class: "row"}, go, el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => form.remove()})));
