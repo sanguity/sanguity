@@ -7531,6 +7531,30 @@ def main():
             ctx1590.close()
             check("share links: the page registers no service worker and doesn't load pwa.js, and one registered before is removed (#1590)",
                   sw1590 == [0, False, False] and [had1590, left1590] == [1, 0], [sw1590, had1590, left1590])
+            # (#1590, review) in a visitor's browser the worker's copy of the app goes with it; in one the app is used in
+            # (a profile picked here, ht-profile), the worker and its copy are left, so the app still starts offline
+            SHELLS1590 = "caches.keys().then(ks => ks.filter(k => k.startsWith('sanguity-shell')).length)"
+            kept1590 = {}
+            for who, trace in (("visitor", None), ("app user", "ht-profile")):
+                ctx1590 = browser.new_context()
+                p1590 = ctx1590.new_page()
+                p1590.goto(base + "/share.html")
+                if trace:
+                    p1590.evaluate("k => localStorage.setItem(k, '1')", trace)
+                p1590.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)")
+                before = [p1590.evaluate("navigator.serviceWorker.getRegistrations().then(rs => rs.length)"), p1590.evaluate(SHELLS1590)]
+                p1590.goto("about:blank")
+                p1590.goto(share_url)
+                p1590.wait_for_selector("#share-visits", timeout=10000)
+                for _ in range(30):
+                    after = [p1590.evaluate("navigator.serviceWorker.getRegistrations().then(rs => rs.length)"), p1590.evaluate(SHELLS1590)]
+                    if after == [0, 0]:
+                        break
+                    p1590.wait_for_timeout(100)
+                kept1590[who] = [before, after]
+                ctx1590.close()
+            check("share links: …a visitor's browser loses the worker's copy of the app too; one the app is used in keeps both (#1590)",
+                  kept1590 == {"visitor": [[1, 1], [0, 0]], "app user": [[1, 1], [1, 1]]}, kept1590)
             # (#1555) the token goes from the address once read (a printed page's header or footer has the address), kept for
             # the page's own requests in memory and in its history entry, so a reload still shows the records
             addr1555 = hp.evaluate("location.href")
