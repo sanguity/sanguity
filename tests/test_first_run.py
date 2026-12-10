@@ -263,6 +263,19 @@ class FirstRun(unittest.TestCase):
         from server import crypto
         self.assertNotEqual(json.loads(crypto.read_file(os.path.join(build, "data.json")))["built"][:10], "2026-01-15")
 
+    def test_5_setup_refuses_root_for_puid_or_pgid(self):
+        """(#1548) Every service runs without capabilities, so one run as root couldn't hand its work to another user
+        (nginx's workers among them): setup refuses PUID or PGID 0 in plain words, as the all-in-one container does,
+        before it makes or writes anything."""
+        for ids in ({"PUID": "0"}, {"PGID": "0"}):
+            data = os.path.join(TMP, "as-root-" + next(iter(ids)), "data")
+            r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")],
+                               env={**SETUP_ENV, "SANGUITY_DATA": data, **ids}, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, ids)
+            self.assertIn("Set PUID and PGID to a user and group other than root", r.stderr, ids)
+            self.assertNotIn("Traceback", r.stderr, ids)
+            self.assertFalse(os.path.exists(data), ids)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
