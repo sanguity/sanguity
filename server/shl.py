@@ -325,13 +325,23 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
     host (none: nothing is allowed)."""
     limit = limit or max_bytes()
     permit = permit or net.NOTHING
+    # (#1550) SHL_TIMEOUT is each read's wait; the whole request, redirects included, gets four times it, so a server
+    # sending a byte now and then can't hold a worker for as long as it likes
+    wait = config.setting("SHL_TIMEOUT")
+    deadline = time.monotonic() + 4 * wait
+
+    def late(host):
+        return Refused(f"{host} took too long to send it. Try again later.", 502)
     for _ in range(4):   # the request and up to three redirects on the same host
         host, port, path = check_url(url)
         ips = _addresses(permit, url, host)
         conn, err = None, None
         for ip in ips:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise late(host)
             try:   # net records the host once the address is allowed, before anything is sent
-                conn = net.connection(permit, url, purpose, ip, config.setting("SHL_TIMEOUT"), _context())
+                conn = net.connection(permit, url, purpose, ip, min(wait, left), _context(), deadline)
             except net.Refused as e:
                 raise Refused(str(e)) from None
             try:
@@ -344,6 +354,8 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
                 raise Refused(f"{host}'s certificate couldn't be verified, so nothing was fetched.", 502) from None
             except net.Errors as e:
                 conn.close()
+                if time.monotonic() >= deadline:
+                    raise late(host) from None
                 conn, err = None, e
         if conn is None:
             timed_out = isinstance(err, TimeoutError)
@@ -360,6 +372,8 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
                 continue
             data = b""
             while len(data) <= limit:
+                if time.monotonic() >= deadline:
+                    raise late(host)
                 piece = resp.read(min(65536, limit + 1 - len(data)))
                 if not piece:
                     break
@@ -368,6 +382,8 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
                 raise Refused(f"{host} sent more than Sanguity takes from a link ({limit // config.MB} MB).", 413)
             return resp.status, (resp.getheader("Content-Type") or "").split(";")[0].strip().lower(), data
         except net.Errors:
+            if time.monotonic() >= deadline:
+                raise late(host) from None
             raise Refused(f"The connection to {host} broke off. Try again later.", 502) from None
         finally:
             conn.close()
