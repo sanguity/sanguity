@@ -1467,6 +1467,65 @@ class Api(unittest.TestCase):
         self.assertTrue(gus.get("/api/me/2fa").json()["on"])
         db.close()
 
+    def test_turning_on_a_second_factor_signs_out_other_password_only_sessions(self):   # #1568
+        """Turning on the authenticator app, or adding the account's first passkey, ends its other sessions and forgets
+        its other known browsers: someone holding a session made with the password alone doesn't keep it, nor on a
+        server requiring two-factor pass without a second step. This one stays; other accounts' sessions stay; a
+        second factor added beside one already there ends nothing."""
+        import time
+        from server import accounts, twofactor
+        code = lambda secret: twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        db = dbm.connect()
+        for name in ("ivy1568", "jem1568", "ola1568"):
+            if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+                accounts.create(db, name, password=f"{name} keeps a long passphrase")
+        uid = lambda name: db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+        known = lambda name: db.execute("SELECT COUNT(*) FROM devices WHERE user_id=?", (uid(name),)).fetchone()[0]
+        ola = self.login("ola1568", "ola1568 keeps a long passphrase")   # another account's session
+        # (a) the authenticator app: the other device signed out and forgotten, this one kept
+        ivy = self.login("ivy1568", "ivy1568 keeps a long passphrase")
+        ivy_other = self.login("ivy1568", "ivy1568 keeps a long passphrase")
+        self.assertEqual(known("ivy1568"), 2)
+        secret = ivy.post("/api/me/2fa/start", json={"password": "ivy1568 keeps a long passphrase"}, headers=H).json()["secret"]
+        r = ivy.post("/api/me/2fa/confirm", json={"code": code(secret), "password": "ivy1568 keeps a long passphrase"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 1), r.text)
+        self.assertEqual(ivy_other.get("/api/me").status_code, 401)
+        self.assertEqual(ivy.get("/api/me").status_code, 200)
+        self.assertEqual(known("ivy1568"), 1)
+        # (c) a passkey beside the authenticator app ends nothing
+        db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid("ivy1568"),))   # (each code once)
+        c = client()
+        t = c.post("/api/login", json={"username": "ivy1568", "password": "ivy1568 keeps a long passphrase"}, headers=H).json()["ticket"]
+        self.assertEqual(c.post("/api/login/code", json={"ticket": t, "code": code(secret)}, headers=H).status_code, 200)
+        o = ivy.post("/api/me/passkeys/options", json={"password": "ivy1568 keeps a long passphrase"}, headers=O).json()
+        r = ivy.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "Phone"}, headers=O)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 0), r.text)
+        self.assertEqual(c.get("/api/me").status_code, 200)
+        # (b) the account's first passkey: the other device signed out and forgotten, this one kept
+        jem = self.login("jem1568", "jem1568 keeps a long passphrase")
+        jem_other = self.login("jem1568", "jem1568 keeps a long passphrase")
+        key = SoftKey()
+        o = jem.post("/api/me/passkeys/options", json={"password": "jem1568 keeps a long passphrase"}, headers=O).json()
+        r = jem.post("/api/me/passkeys", json={"state": o["state"], "credential": key.create(o["options"]), "name": "Phone"}, headers=O)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 1), r.text)
+        self.assertEqual(jem_other.get("/api/me").status_code, 401)
+        self.assertEqual(jem.get("/api/me").status_code, 200)
+        self.assertEqual(known("jem1568"), 1)
+        # (c) a second passkey ends nothing
+        KEYS["jem1568"] = key
+        try:
+            jem_again = self.login("jem1568", "jem1568 keeps a long passphrase")   # (its second step with the first passkey)
+        finally:
+            KEYS.pop("jem1568")
+        o = jem.post("/api/me/passkeys/options", json={"password": "jem1568 keeps a long passphrase"}, headers=O).json()
+        r = jem.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "Key"}, headers=O)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 0), r.text)
+        self.assertEqual(jem_again.get("/api/me").status_code, 200)
+        # (d) the other account's session through all of it
+        self.assertEqual(ola.get("/api/me").status_code, 200)
+        self.assertEqual(known("ola1568"), 1)
+        db.close()
+
     def test_wrong_codes_since_the_last_right_one_stop_code_sign_in(self):   # #928
         """Someone who knows the password guesses the authenticator code, a new ticket every five codes: each wrong
         code counts towards the account's own limit, since its last right one (a right one starts it again), and at
@@ -1561,8 +1620,13 @@ class Api(unittest.TestCase):
         if not db.execute("SELECT 1 FROM users WHERE username='hal'").fetchone():
             accounts.create(db, "hal", password="hal keeps a long passphrase")
         hal = self.login("hal", "hal keeps a long passphrase")
-        other = self.login("hal", "hal keeps a long passphrase")   # another device
-        pk = self.add_passkey(hal, "hal keeps a long passphrase", SoftKey())
+        key = SoftKey()
+        pk = self.add_passkey(hal, "hal keeps a long passphrase", key)
+        KEYS["hal"] = key   # another device, signed in after the passkey (a first passkey signs out the others: #1568)
+        try:
+            other = self.login("hal", "hal keeps a long passphrase")
+        finally:
+            KEYS.pop("hal")
         gone = lambda: db.execute("SELECT COUNT(*) FROM passkeys WHERE id=?", (pk,)).fetchone()[0] == 0
         self.assertEqual(hal.delete(f"/api/me/passkeys/{pk}", headers=H).status_code, 422)
         with self.assertLogs("sanguity.security", "WARNING") as logged:
