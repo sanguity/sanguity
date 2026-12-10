@@ -242,6 +242,22 @@ class UnitSaid(unittest.TestCase):
         self.assertEqual([pdfdoc.plain(u) for u in ("10³/µL", "10⁹/L", "10¹²/L", "10⁻³/L", "kg/m²")], ["10³/µL", "10^9/L", "10¹²/L", "10^-3/L", "kg/m²"])
 
 
+class Joins(unittest.TestCase):
+    """#1540: which series of a test join its first one ("join", units.annotate), converted exactly."""
+
+    def test_never_two_tests_with_different_codes(self):
+        """A urine creatinine named "Creatinine" (LOINC 14683-7, mmol/L) beside a serum one (2160-0, µmol/L) is another
+        test: it never joins the serum chart x 1000. The same code, or one without a code, joins."""
+        pt = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
+        serum = lambda unit, **kw: {"name": "Creatinine", "unit": unit, "pts": pt, "txt": [], **kw}
+        joins = lambda *labs: [s.get("join") for s in units.annotate({"labs": list(labs)})["labs"]]
+        self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L", loinc="14683-7")), [None, None])
+        self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L", key="loinc:14683-7|mmol/L")), [None, None])
+        self.assertEqual(joins(serum("umol/L", key="loinc:2160-0"), serum("mmol/L", loinc="2160-0")), [None, ["umol/L", 1000.0]])
+        self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L")), [None, ["umol/L", 1000.0]])
+        self.assertEqual(joins(serum("umol/L"), serum("mmol/L", loinc="14683-7")), [None, ["umol/L", 1000.0]])
+
+
 class Served(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
