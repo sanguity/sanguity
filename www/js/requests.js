@@ -154,7 +154,7 @@ function rqForm(r) {
   const date = v => el("input", {type: "date", value: v || ""});
   const num = v => el("input", {type: "number", min: 0, max: 365, step: 1, inputmode: "numeric", value: v ?? ""});
   const f = r || {rule: "hipaa", status: "waiting", how: "", format: "any", sent: zToday(), name: PROFILE.name};
-  const [shows, ...showRows] = wordsBox(r, id("show"), "Show who it went to in my calendar", "Sanguity records request");
+  const [shows, ...showRows] = wordsBox(r, id("show"), "Show who it went to in my own calendar feed, if set to Full", "Sanguity records request");
   const ext = el("input", {type: "checkbox", id: id("ext"), checked: f.extended || null});
   const own = el("div", {class: "jwhen"}, row("days", "Days to respond", num(f.days)), row("ext_days", "Extension, in days (optional)", num(f.ext_days || "")));
   const form = el("form", {class: "jform", novalidate: true},
