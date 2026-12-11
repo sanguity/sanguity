@@ -10592,6 +10592,57 @@ def main():
                   and [sum1163[1400][1], sum1163[412][1], sum1163[320][1], big1163[412][1]] == [1, 2, 4, 4] and big1163[1400][1] in (1, 2)
                   and all(v[7] <= w for w, v in big1163.items()), [sum1163, big1163, y1163])
             check("…on a phone (412×915) its figures and the plan card's heading (Deductible and out-of-pocket max) on the first screen, clear of the bottom bar", sum1163[412][5] and sum1163[412][6], sum1163[412])
+            # #1692: a six-figure amount in each tile never runs out of its tile or the card, four a row only where the figures fit
+            FIT1692 = """() => { const c = document.getElementById('sumCard'), g = c.querySelector('.stats.four'), r = e => Math.round(e.getBoundingClientRect().right * 10) / 10,
+                ts = [...g.querySelectorAll('.tile')];
+                return {cls: g.className.replace('stats four', '').trim(), rows: new Set(ts.map(t => Math.round(t.getBoundingClientRect().top))).size, card: c.scrollWidth <= c.clientWidth, doc: document.documentElement.scrollWidth <= innerWidth,
+                  out: ts.flatMap(t => [...t.querySelectorAll('.val, svg')].filter(e => r(e) > r(t) + 0.5 || e.scrollWidth > e.clientWidth + 1 && e.tagName !== 'svg')
+                    .map(e => [t.querySelector('.lbl').textContent, e.className.baseVal ?? e.className, r(e), r(t)])), }; }"""
+            save1692 = js("(y => [y.share, y.paid, y.notPaid, y.insurancePaid])(summaryYears()[1])")
+            fit1692 = {}
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; }", theme)
+                for big in (False, True):
+                    js(set_big, big)
+                    for w in (1000, 1250, 1400):
+                        page.set_viewport_size({"width": w, "height": 900})
+                        js("(y => { [y.share, y.paid, y.notPaid, y.insurancePaid] = [654321.5, 765432.1, 876543.2, 987654.3]; renderCosts(); scrollTo(0, 0); })(summaryYears()[1])")
+                        settle(300)
+                        fit1692[f"{theme} {w}{' 200%' if big else ''}"] = js(FIT1692)
+            # the layout chosen is pinned: the rows by width (four a row only where four fit, the grid's own two a row or one,
+            # or .two / .one where a figure is wider than its quarter), light and dark alike
+            lay1692 = lambda v: v["cls"] == "" or {"two": 2, "two one": 4, "one": 4}[v["cls"]] == v["rows"]
+            want1692 = {"1000": (1, ""), "1250": (2, ""), "1400": (2, "two"), "1000 200%": (2, ""), "1250 200%": (4, ""), "1400 200%": (4, "two one")}
+            js("(y => { [y.share, y.paid, y.notPaid, y.insurancePaid] = [654321.5, 765432.1, 876543.2, 987654.3]; renderCosts(); scrollTo(0, 0); })(summaryYears()[1])")
+            js("document.documentElement.dataset.theme = 'light'; document.documentElement.style.fontSize = ''")
+            grow1692 = {}
+            for k, w in (("wide", 1400), ("narrow", 500), ("wide again", 1400)):   # shrink, then grow: back to what it was
+                page.set_viewport_size({"width": w, "height": 900})
+                settle(300)
+                grow1692[k] = js(FIT1692)
+            # a text-size change at a fixed width (no resize): refit by the figures, and back again
+            js("(y => { [y.share, y.paid, y.notPaid, y.insurancePaid] = [654321.5, 765432.1, 876543.2, 987654.3]; renderCosts(); scrollTo(0, 0); })(summaryYears()[1])")
+            page.set_viewport_size({"width": 1400, "height": 900})
+            settle(300)
+            text1692 = {"normal": js(FIT1692)}
+            js("document.documentElement.style.fontSize = '200%'")
+            settle(500)
+            text1692["200%"] = js(FIT1692)
+            js("document.documentElement.style.fontSize = ''")
+            settle(500)
+            text1692["back"] = js(FIT1692)
+            js("v => { const y = summaryYears()[1]; [y.share, y.paid, y.notPaid, y.insurancePaid] = v; document.documentElement.style.fontSize = ''; delete document.documentElement.dataset.theme; renderCosts(); }", save1692)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            settle(300)
+            check("Costs' Summary (#1692): with a six-figure amount in each tile, at 1000, 1250 and 1400 px and at 200% text, light and dark, every figure and sparkline sits inside its tile "
+                  "and the card, nothing scrolls sideways; the tiles are one row, two or one by their figures' widths, never cut",
+                  all(v["card"] and v["doc"] and not v["out"] and lay1692(v) for v in fit1692.values())
+                  and all((v["rows"], v["cls"]) == want1692[k.split(" ", 1)[1]] for k, v in fit1692.items()), fit1692)
+            check("…shrunk and grown again, the layout follows the figures' widths (the same at 1400 px after 500 px, narrow never four a row), and a text-size change at a fixed width refits and back",
+                  grow1692["wide"]["cls"] == grow1692["wide again"]["cls"] and grow1692["narrow"]["cls"] == "" and grow1692["narrow"]["rows"] == 2 and all(lay1692(v) and not v["out"] for v in grow1692.values())
+                  and text1692["normal"]["cls"] == "two" and text1692["200%"]["cls"] == "two one" and text1692["200%"]["rows"] == 4 and text1692["back"]["cls"] == "two" and text1692["back"]["rows"] == 2
+                  and not text1692["200%"]["out"], [grow1692, text1692])
+            check("…four a row still where four figures fit (1400 px, the year's own amounts)", sum1163[1400][1] == 1, sum1163[1400])
             other1163 = js("() => { const ys = DATA.oop.years, y = ys.find(x => x.start !== summaryYears()[1].start && x.claimCount); return y && y.start; }")
             page.focus("#sumYear")
             page.select_option("#sumYear", other1163)
