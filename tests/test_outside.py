@@ -883,6 +883,53 @@ class View(unittest.TestCase):
         self.assertIsNone(outside.address_refusal("10.0.0.6"))
         self.assertIn("it's blocked", outside.refusal("A test's own purpose", "[2001:db8:0::1]") or "")
 
+    def test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch(self):   # #1718
+        """While the saved settings can't be read (the database busy past its timeout), "No outside connections at all"
+        and Blocked hosts never fall back to their defaults (off, none blocked): the values last read stay; with none
+        read yet, no outside connection is made at all, and the refusal, the log (once) and Outside connections say
+        why. Once they can be read again, the values saved apply again."""
+        import io
+        import sqlite3
+        from contextlib import redirect_stdout
+        settings = outside.settings
+        host, other = "records.example.org", "clinic.example.org"
+        p = net.Permit("A test's own purpose", {host, other})
+        self.setting("outside.blocked", [host])
+        self.addCleanup(self.setting, "outside.blocked", [])
+        real = sqlite3.connect
+
+        def busy(target, *a, **kw):   # the saved settings' own read-only read alone fails: the app's requests still work
+            if "mode=ro" in str(target):
+                raise sqlite3.OperationalError("database is locked")
+            return real(target, *a, **kw)
+        settings.forget_saved()
+        self.addCleanup(settings.forget_saved)
+        netguard.take()
+        with mock.patch.object(settings, "SAVED_SECONDS", 0):
+            self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "")
+            with mock.patch.object(sqlite3, "connect", busy):
+                self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "", "the values last read")
+                self.assertIsNone(outside.refusal(p.purpose, other))
+                with mock.patch.dict(settings._saved, good=None), redirect_stdout(io.StringIO()) as out:   # none read yet
+                    for h in (host, other):
+                        with self.assertRaisesRegex(net.Refused, "the saved settings can't be read"):
+                            net.connection(p, f"https://{h}/x")
+                    self.assertIn("the saved settings can't be read", outside.address_refusal("10.0.0.6") or "")
+                    sw = self.view(self.robin)["switches"]
+                    self.assertTrue(sw["none"])
+                    self.assertIn("can't be read", sw.get("unreadable") or "")
+                    self.assertIn("no outside connections are made", sw["unreadable"])
+                said = out.getvalue()
+                self.assertEqual(said.count("saved settings can't be read"), 1, f"said once in the log: {said!r}")
+                self.assertIn("OperationalError", said)
+                self.assertNotIn(host, said)
+            self.assertIsNone(outside.refusal(p.purpose, other), "readable again: as saved")
+            self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "")
+            self.assertIsNone(self.view(self.robin)["switches"].get("unreadable"))
+        self.assertEqual(netguard.take(), [], "nothing looked up or sent")
+        with open(os.path.join(ROOT, "www", "js", "outside.js"), encoding="utf-8") as f:
+            self.assertIn("sw.unreadable", f.read(), "Outside connections shows it")
+
     def test_a_host_written_another_way_is_the_same_host_or_refused(self):   # #1188
         """Python looks up, connects to and sends a name's IDNA form: a fullwidth letter or dot, a soft hyphen or a
         trailing dot is another spelling of a blocked (or proxied) host. Refused before any lookup or socket; the
