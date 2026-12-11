@@ -365,6 +365,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   `PUID:PGID`, run the rest as that user and stop them, as the compose and CasaOS services do (#1643).
 - A restore stopped during its key check no longer leaves a copy of the backup's database in the data folder: the app
   removes it when it next starts (#1473).
+- CI: the project's firm rules are now tests (`tests/test_firm_rules.py`): no markup built from a string in the pages'
+  scripts, XML parsed only by the importers' hardened readers, pickles read only by the sandbox's restricted
+  unpickler, and no shell, `eval`, `exec` or YAML in the server; in the tests, a connection the server's code makes
+  around `server/net.py` is refused even to a test server; and the tests of Costs' plan years and tax-year report,
+  notifications and Sign in with OIDC, which CI never ran, now run there (#1341).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
