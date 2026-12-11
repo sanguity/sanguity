@@ -634,7 +634,7 @@ class Settings(unittest.TestCase):
                 self.assertEqual(settings.install_value("outside.blocked"), ["records.example.org", "10.0.0.5:8443"])
             said = out.getvalue()
             for key in rows:
-                self.assertEqual(said.count(key), 1, f"{key} said once: {said!r}")
+                self.assertEqual(said.count(f"The saved {key} "), 1, f"{key} said once: {said!r}")
             self.assertIn("1 host", said)
             self.assertNotIn("not a host", said)
             self.assertNotIn("records.example.org", said)
