@@ -153,19 +153,40 @@ _said = set()
 
 def managed():
     """{field: value} of the fields the environment manages now, each checked as the page checks it: one that doesn't
-    pass is left out (the page's, as if unset), said once without its value."""
+    pass is left out (the page's, as if unset), said once without its value; but OIDC_ONLY is on then (#1714: never a
+    typo that lets passwords sign in again). (#1714) An issuer or client ID whose file can't be read and was never read
+    in this process is none, never the page's: signing in with the provider is off (and only() still on)."""
     out = {}
     for k, name in ENV.items():
-        text = config.managed(name)
+        text, unreadable = config.managed_state(name)
         if text is None:
+            if unreadable and k in NEEDED:
+                out[k] = ""
             continue
         try:
             out[k] = config._yes(text) if k == "only" else CHECKS[k](text)
         except (OidcError, ValueError) as e:
+            if k == "only":
+                out[k] = True
             if (name, text) not in _said:
                 _said.add((name, text))
-                print(f"{name} in the environment isn't one Sanguity takes ({type(e).__name__}): it's left out, and "
-                      "the page's is used.", flush=True)
+                print(f"{name} in the environment isn't one Sanguity takes ({type(e).__name__}): "
+                      + ("Sign in with OIDC only stays on until it's one it takes (on or off)." if k == "only"
+                         else "it's left out, and the page's is used."), flush=True)
+    return out
+
+
+NEEDED = ("issuer", "client_id")   # (#1714) without which there's no provider to sign in with
+
+
+def unreadable_files():
+    """(#1714) The variables (OIDC_ISSUER_FILE, OIDC_CLIENT_ID_FILE) naming a file that can't be read now, with no value
+    read from it before: signing in with the provider is off meanwhile."""
+    out = []
+    for k in NEEDED:
+        text, bad = config.managed_state(ENV[k])
+        if bad and text is None:
+            out.append(ENV[k] + "_FILE")
     return out
 
 
@@ -197,9 +218,10 @@ def configured(cfg):
 
 
 def only(db):
-    """Sign in with OIDC only: on, and a provider set up."""
+    """Sign in with OIDC only: on, and a provider set up, or (#1714) one the environment names in a file that can't be
+    read (signing in with it is off meanwhile, but passwords aren't let back in)."""
     cfg = load(db)
-    return configured(cfg) and bool(cfg["only"])
+    return bool(cfg["only"]) and (configured(cfg) or bool(unreadable_files()))
 
 
 def secret_source(db):
@@ -802,6 +824,11 @@ def brief(db):
     while no provider is set up."""
     cfg = load(db)
     if not configured(cfg):
+        if cfg["only"] and (gone := unreadable_files()):   # (#1714) said, by the variable's name alone (never its path)
+            return {"label": cfg["label"], "only": True,
+                    "off": f"The sign-in provider can't be used: the file {' and '.join(gone)} names on the server can't "
+                           "be read. An admin makes it readable again, or turns Sign in with OIDC only off from the "
+                           "server's command line: python -m server.manage oidc-only off."}
         return None
     # (#1167) switched off under Outside connections (or every outside connection, or its issuer blocked): no button,
     # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in, never naming its host

@@ -255,7 +255,7 @@ def unlink(iid: int, request: Request, s=Depends(settled), db=Depends(get_db)):
 def _install(db, request):
     cfg = oidc.load(db)
     origin = _page_origin(request)
-    return {**{k: cfg[k] for k in oidc.FIELDS}, "only": bool(cfg["only"]) and oidc.configured(cfg),
+    return {**{k: cfg[k] for k in oidc.FIELDS}, "only": oidc.only(db),   # (#1714: on, too, with the provider's file unreadable)
             "configured": oidc.configured(cfg), "secret": oidc.secret_source(db), "secret_env": config.managed_by(oidc.SECRET_ENV) or oidc.SECRET_ENV,
             "secret_elsewhere": oidc.secret_elsewhere(db),   # (#1553) the environment's, first sent to another issuer
             "managed": oidc.managed_vars(),

@@ -137,33 +137,66 @@ MANAGED = {
                                "OUTBOUND_PROXY_PASSWORD_FILE, a Docker secret)",
 }
 _managed_warned = set()
+# (#1714) the ones that fail closed when the file NAME_FILE names can't be read, never as if unset (which would let
+# passwords sign in again): OIDC_ONLY stays on; the provider's issuer and client ID keep the value last read from the
+# file in this process, else have none, so signing in with the provider is off while Sign in with OIDC only, if on,
+# still refuses passwords (oidc.only)
+FAIL_CLOSED = {"OIDC_ONLY", "OIDC_ISSUER", "OIDC_CLIENT_ID"}
+_managed_last = {}   # (name, path) -> the text last read from it, for FAIL_CLOSED
 
 
 def managed(name):
     """(#1158) The value the environment manages for name (one of MANAGED), or None: NAME's text, else the contents of
     the file NAME_FILE names (a Docker secret), read at each use; stripped. A file that can't be read is None, said once
-    (its path, never its contents)."""
+    (its path, never its contents), except for FAIL_CLOSED's (#1714): see managed_state."""
+    return managed_state(name)[0]
+
+
+def managed_state(name):
+    """(value, unreadable) of managed(name): unreadable is true where name is one of FAIL_CLOSED and NAME_FILE names a
+    file that can't be read now; then OIDC_ONLY's value is "1" (on), the others' the text last read from the file in
+    this process, or None."""
     text = os.environ.get(name, "").strip()
     if text:
-        return text
+        return text, False
     path = os.environ.get(name + "_FILE", "").strip()
     if not path:
-        return None
+        return None, False
     try:
         with open(path, encoding="utf-8") as f:
-            return f.read().strip() or None
+            text = f.read().strip() or None
     except (OSError, ValueError) as e:
+        closed = name in FAIL_CLOSED
+        kept = ("1" if name == "OIDC_ONLY" else _managed_last.get((name, path))) if closed else None
         if (name, path) not in _managed_warned:
             _managed_warned.add((name, path))
-            print(f"{name}_FILE names {path}, which can't be read ({type(e).__name__}): it's as if unset.", flush=True)
-        return None
+            print(f"{name}_FILE names {path}, which can't be read ({type(e).__name__}): {_unreadable_says(name, kept)}.",
+                  flush=True)
+        return kept, closed
+    _managed_warned.discard((name, path))   # (said again should it fail again)
+    if name in FAIL_CLOSED:
+        _managed_last[(name, path)] = text
+    return text, False
+
+
+def _unreadable_says(name, kept):
+    if name not in FAIL_CLOSED:
+        return "it's as if unset"
+    if name == "OIDC_ONLY":
+        return ("Sign in with OIDC only stays on (passwords and passkeys on their own don't sign in) until it can be "
+                "read")
+    if kept is not None:
+        return "the value last read from it is kept until it can be read"
+    return ("signing in with the provider is off until it can be read, and with Sign in with OIDC only on, passwords "
+            "and passkeys on their own still don't sign in")
 
 
 def managed_by(name):
     """The variable that manages name now (NAME or NAME_FILE), or None."""
     if os.environ.get(name, "").strip():
         return name
-    return name + "_FILE" if managed(name) is not None else None
+    value, unreadable = managed_state(name)
+    return name + "_FILE" if value is not None or unreadable else None
 
 
 # ---------------------------------------------------------------- the settings that tune the server (#999, #1158)
