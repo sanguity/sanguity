@@ -224,6 +224,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   result with no value may show that panel a second time, as the result's text is part of how the panel is recognised.
 - Sources → Phone and watch: Android's Life Dashboard step now links Google Play (listed as Health Data for Home Assistant,
   a one-time fee) as well as F-Droid, Play first (#1654).
+- Settings: a number that isn't a finite number (NaN or Infinity) sent to a whole-number setting, a profile's or the
+  install's, is refused with the usual sentence instead of failing with a server error (#1579).
+- An id too large for the database (a path, query or body id of 30 digits) now answers Not found instead of a server
+  error (#1478).
+- Emergency card: control characters, lone surrogates and bidirectional controls are dropped from its text, which a
+  lone surrogate made fail with a server error; any other text saved with a lone surrogate (a journal entry) is
+  refused with "The text has a character that can't be saved." instead of a server error (#1561).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
