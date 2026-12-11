@@ -743,6 +743,29 @@ class Settings(unittest.TestCase):
                 settings.forget_saved()
                 self.assertEqual((settings.install_value("outside.signIn"), settings.install_value("instance.name")), (True, ""))
 
+    def test_every_saved_row_that_doesnt_read_back_is_said_once(self):   # #1735's review
+        """A saved row of any install setting that doesn't read back (not JSON, or not passing its check) is said in the
+        log once, by the setting's name and never its value, so an admin learns their choice isn't in force; read well
+        again, said again should it fail again."""
+        rows = {"instance.name": "{not json", "activity.days": "5", "sync.staleDays": json.dumps("a fictional word")}
+        for key in rows:
+            self.addCleanup(self.put_install_row, key, None)
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for key, text in rows.items():
+                self.put_install_row(key, text)
+            for _ in range(2):
+                self.assertEqual(settings.install_value("instance.name"), "")
+            said = out.getvalue()
+            for key in rows:
+                self.assertEqual(said.count(f"The saved {key} can't be read back"), 1, f"{key} said once: {said!r}")
+            self.assertNotIn("not json", said)
+            self.assertNotIn("a fictional word", said)
+            self.put_install_row("instance.name", json.dumps("Home (fictional)"))
+            self.assertEqual(settings.install_value("instance.name"), "Home (fictional)")
+            self.put_install_row("instance.name", "{not json")
+            settings.install_value("instance.name")
+            self.assertEqual(out.getvalue().count("The saved instance.name can't be read back"), 2, "failed again: said again")
+
     def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
         """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
         were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
