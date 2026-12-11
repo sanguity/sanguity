@@ -357,6 +357,14 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Visits counted as workouts: the server now matches the workout rules and the page only asks it which visits count,
   so the same engine that checks a regular expression runs it and a rule can no longer freeze Body and activity. The
   matching has a time limit: a rule that takes too long is left out, and the Steps and workouts card names it (#1468).
+- Built-in HTTPS now closes a connection whose request body stops arriving for 60 seconds, as nginx does, and closes
+  a connection past its 1024 at once, without an answer, instead of holding it for a 503 without the app's headers; a
+  client could hold connections open by sending headers and then never finishing the body (#1640).
+- The Unraid template's container now drops every capability and can't gain one (`--cap-drop ALL`,
+  `--security-opt no-new-privileges`), adding back only what its root start-up needs to hand setup's files to
+  `PUID:PGID`, run the rest as that user and stop them, as the compose and CasaOS services do (#1643).
+- A restore stopped during its key check no longer leaves a copy of the backup's database in the data folder: the app
+  removes it when it next starts (#1473).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
