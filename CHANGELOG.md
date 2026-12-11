@@ -241,6 +241,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   a Health Link's server (`SHL_TIMEOUT`) for one request, redirects included, and eight times it for the whole link
   (its manifest and every file), with "took too long to send it", instead of holding one of the server's workers for
   as long as it keeps sending (#1550).
+- Restore: a restore that keeps today's access now also keeps the activity log's entries made since the backup (an
+  account's, and those of the profiles the backup has), each with who did it, so a viewer removed or a link revoked
+  since keeps its record; and every restore, disaster recovery included, now logs itself in Install activity as
+  "restored the backup <name>" by the command line (#1522).
+- Restore: a stop (Ctrl-C) just before today's files are moved aside no longer leaves a `before-restore-<time>/`
+  folder holding the backup's database, nor the receiver's data staged; the restore is stopped and nothing is left
+  (#1089).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
