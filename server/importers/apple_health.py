@@ -784,7 +784,8 @@ def home_summary(bp, temp):
     days, out = {}, {}
 
     def put(key, d, v):
-        days.setdefault(key, {})[d] = round(v, 2)
+        if math.isfinite(v):   # (#1479) two readings past half the largest number average to Infinity, which isn't JSON
+            days.setdefault(key, {})[d] = round(v, 2)
     bp = [r for r in bp if r[3] is not None]
     by = {}
     for _, d, s, di, *_ in bp:
