@@ -2815,6 +2815,20 @@ def legend_marks_apart(page, sel):
     return apart
 
 
+def legend_key_gaps(page, sel):
+    """#1734: each shape key (a span holding its svg and its word, #301) in the legend at sel, as [its word, the space in
+    px between its shape and its word], its Legend popover opened for this and closed again. 0.3.0 had --sp-2 (8 px)."""
+    return page.evaluate(r"""sel => {
+      const box = document.querySelector(sel), shut = box.closest('[popover]'), open = shut && !shut.matches(':popover-open');
+      if (open) shut.showPopover();
+      const out = [...box.querySelectorAll(':scope > span:has(> svg)')].map(k => {
+        const t = [...k.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()), r = document.createRange(); r.selectNodeContents(t);
+        return [t.textContent.trim(), Math.round(r.getClientRects()[0].left - k.querySelector(':scope > svg').getBoundingClientRect().right)]; });
+      if (open) shut.hidePopover();
+      return out;
+    }""", sel)
+
+
 # what icon each place shows on the page, as [place, icon, where] (#399): the top bar and its menus, a phone's tab
 # bar, the sidebar, and with palette true the command palette, opened and searched for every page, group and part by
 # name. A place is a records tab ("labs"), the bar's own ("add", "dose"), a page ("sources") or a group or part of one
@@ -13532,6 +13546,8 @@ def main():
             check("…ticked, the event track over the charts gets a row of them, once (#294), with a legend", n_marks[0] > 0 and n_marks[1] == 0 and js("!document.getElementById('cycleLegend').hidden"), n_marks)
             apart = legend_marks_apart(page, "#cycleLegend")
             check("…at 320 px each of its marks (a ring, a cross and a drop since #301) on the same line as its words (#355)", not apart, apart)
+            gaps = legend_key_gaps(page, "#cycleLegend")
+            check("…and each of its shapes has the legend's gap before its word, as in 0.3.0 (#1734: “▬period” ran together)", len(gaps) == 4 and all(g >= 6 for _, g in gaps), gaps)
             page.focus("#evTrack svg .cymark")
             page.keyboard.press("Enter")
             settle(300)
@@ -14709,6 +14725,8 @@ def main():
             check("the Trends legend says what the marker sizes mean", "bigger = more severe" in page.inner_text("#view-labs .legend"))
             apart = legend_marks_apart(page, "#view-labs .legend .jlegend")
             check("…and at 320 px each of its marks (a star, a hexagon and a bar since #301, each with its word) is on the same line as its words (#355)", not apart, apart)
+            gaps = legend_key_gaps(page, "#view-labs .legend .jlegend.keys")
+            check("…and each of its shapes has the legend's gap before its word, as in 0.3.0 (#1734: “▬note ★symptom” ran together)", len(gaps) >= 3 and all(g >= 6 for _, g in gaps), gaps)
             page.focus("#charts .jmark")
             page.keyboard.press("Enter")
             settle(200)
