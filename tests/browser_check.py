@@ -33141,9 +33141,9 @@ def main():
             # #1694: the day a result was taken goes with the result, under its value in the Latest cell (not under the change, where it
             # read as the change's day), and is that result's own day (the chart's table's newest row); the Change cell says what it is
             # measured from ("since <the day of the result before>", the chart's table's next row's day), none with no result before it;
-            # the row's words read value, unit, day, then the range and trend words, then the change; at 375 and 1400 px the day is
+            # the row's words read value, unit, day, then the range and trend words, then the change; at 375 and 1400 px the day1694 is
             # under the value, light and dark, axe-core clean
-            day1694, theme1694 = {}, js("document.documentElement.dataset.theme || null")
+            bad1694, theme1694 = {}, js("document.documentElement.dataset.theme || null")
             for w1694, mode1694 in ((1400, "light"), (375, "dark"), (1400, "dark"), (375, "light")):
                 page.set_viewport_size({"width": w1694, "height": 900})
                 js("t => { document.documentElement.dataset.theme = t; }", mode1694)
@@ -33152,29 +33152,26 @@ def main():
                     dr = d && d.getBoundingClientRect(), c = a.querySelector('.c'), cr = c.getBoundingClientRect(), lt = a.querySelector('.lt-v'), first = lt.querySelector('.val');
                   return [a.id, a.dataset.lab, a.dataset.unit, !!d && !!d.closest('.v') && !c.contains(d), d ? d.textContent : null, c.querySelector('.s')?.textContent || null,
                     d ? [dr.left >= v.left - 1 && dr.right <= v.right + 1, dr.top >= first.getBoundingClientRect().bottom - 1, dr.bottom <= cr.top + 1 || dr.right <= cr.left + 1 || dr.left >= cr.right - 1] : null,
-                    (x => x && x.textContent.replace(/^, /, ''))(a.querySelector('svg')?.nextElementSibling), first.textContent.trim().split(/\\s+/)[0]]; })""")
-                for id1694, lab1694, unit1694, in_v, day, since, geo, trend, val in rows1694:
-                    said = (ax_said(page, "#" + id1694) or [""])[0]
-                    at1694 = [said.find(x) for x in (val, day, trend, since or "")] if day and trend else [-1]
-                    if not in_v or not day or not geo or not all(geo) or min(at1694) < 0 and since is not None or at1694 != sorted(at1694) and since is not None:
-                        day1694[f"{w1694} {mode1694} {lab1694}"] = [in_v, day, since, geo, said]
-                    elif since is None and at1694[:3] != sorted(at1694[:3]):
-                        day1694[f"{w1694} {mode1694} {lab1694}"] = [in_v, day, since, geo, said]
-                    elif since is not None and not since.startswith("since "):
-                        day1694[f"{w1694} {mode1694} {lab1694}"] = [since, said]
+                    (x => x && x.textContent.replace(/^[ ,]+|[ ,]+$/g, ''))(a.querySelector(':scope > svg')?.nextElementSibling), first.textContent.trim().split(/\\s+/)[0]]; })""")
+                for id1694, lab1694, unit1694, in_v1694, dy1694, sn1694, geo1694, tr1694, vl1694 in rows1694:
+                    sd1694 = (ax_said(page, "#" + id1694) or [""])[0]
+                    at1694 = [sd1694.find(x) for x in (vl1694, dy1694 or "", tr1694 or "", sn1694 or "")]
+                    want1694 = at1694 if sn1694 else at1694[:3]
+                    if not in_v1694 or not dy1694 or not geo1694 or not all(geo1694) or min(want1694) < 0 or want1694 != sorted(want1694) or (sn1694 and not sn1694.startswith("since ")):
+                        bad1694[f"{w1694} {mode1694} {lab1694}"] = [in_v1694, dy1694, sn1694, geo1694, tr1694, vl1694, at1694]
                 if w1694 == 1400 and mode1694 == "light":
                     own1694 = js("""() => [...document.querySelectorAll('#ltRows .lt-row')].map(a => { const s = SERIES.find(x => x.name === a.dataset.lab && x.unit === a.dataset.unit);
                       const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to), last = pts.at(-1), prev = pts.findLast(p => p.ts < last.ts);
                       return [a.dataset.lab, a.querySelector('.lt-day .nw').textContent, fmtD(last.ts), a.querySelector('.c .s')?.textContent || null, prev ? 'since ' + fmtD(prev.ts) : null]; })""")
-                    day1694.update({f"own {r[0]}": r for r in own1694 if r[1] != r[2] or r[3] != r[4]})
+                    bad1694.update({f"own {r[0]}": r for r in own1694 if r[1] != r[2] or r[3] != r[4]})
                     if not own1694:
-                        day1694["no rows"] = True
-                day1694.update({f"axe {x}": 1 for x in axe_check(page, f"Labs' Latest with each day under its value, {w1694} px, {mode1694}")[0]})
+                        bad1694["no rows"] = True
+                bad1694.update({f"axe {x}": 1 for x in axe_check(page, f"Labs' Latest with each day under its value, {w1694} px, {mode1694}")[0]})
             js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme1694)
             page.set_viewport_size({"width": 1400, "height": 900})
             check("Latest's day (#1694): each row's day sits in the Latest cell under its value, not the Change cell, and is that result's own day; Change says "
                   "since the day of the result before; the row reads value, unit, day, range and trend words, change; 375 and 1400 px, light and dark; axe-core clean",
-                  not day1694, dict(list(day1694.items())[:4]))
+                  not bad1694, dict(list(bad1694.items())[:4]))
             js("applyPreset('6m'); renderLabs()")
             settle(300)
             bad993 += latest993(js(LATEST993_JS))
