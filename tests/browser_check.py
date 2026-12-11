@@ -6087,8 +6087,8 @@ def main():
 
         def ask_seen(c):   # (#1352) its requests for a profile, in asking1352 until answered or failed (drop_profile)
             c.on("request", lambda r: asking1352.add(r) if profile_api1352.search(r.url) else None)
-            c.on("requestfinished", asking1352.discard)
-            c.on("requestfailed", asking1352.discard)
+            c.on("requestfinished", lambda r: asking1352.discard(r))   # (a function Playwright can mark: not a set's own method)
+            c.on("requestfailed", lambda r: asking1352.discard(r))
         def watched_page(*a, **k):
             pg = new_page(*a, **k)
             pg.on("dialog", native_dialog)
