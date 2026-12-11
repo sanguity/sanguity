@@ -507,8 +507,10 @@ class Unreadable(SystemExit):
 def _unreadable_at_start(err):
     return Unreadable(f"{err}, so the server won't start: without it, its settings would be the defaults, which could "
                       "drop the outbound proxy and raise the upload limits an admin lowered. Make the file readable by "
-                      "the app's user again or restore it from a backup; or, to start with the defaults, move it aside "
-                      "and set the settings again on Settings → Install.")
+                      "the app's user again (with Docker, chown it to the PUID:PGID the app runs as) or restore it from "
+                      "a backup. Or start with the defaults: move it aside, or run docker compose run --rm app python -m "
+                      "server.manage config reset --all (which also puts back the defaults of the settings saved in the "
+                      "app), and set them again on Settings → Install.")
 
 
 def _refuse_unreadable(err):
