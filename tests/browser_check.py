@@ -28470,6 +28470,28 @@ def main():
             check("pick one on Settings: every group of radios is one control with exactly one checked (theme, tone, In-range results, units, sex for ranges)",
                   len(got) == 7 and all(n == 1 and k > 1 for _, n, k, _ in got), got)
             check("…and the one picked looks selected", [x[3] for x in got if x[0] in ("sec-units lab", "sec-units weight")] == ["si", "kg"], got)
+            # ---- #1327: a touch screen's pick-one choices (.seg buttons and labels) are 44 px tall at least, 390 and 320 px (a phone)
+            # and 1000 px (a tablet: touch, not a phone's width); Settings' groups (Appearance's theme and tone, units, sex for
+            # ranges), the records page (the Overview's period, the Timeline's sort) and Sources' groups
+            SEG1327 = """() => [...document.querySelectorAll('.seg')].filter(s => s.checkVisibility()).flatMap(s => [...s.querySelectorAll(':scope > button, :scope > label')]
+              .filter(b => b.checkVisibility()).map(b => [(b.textContent || '').trim().slice(0, 20), Math.round(b.getBoundingClientRect().height * 10) / 10]))"""
+            small1327, seen1327 = {}, {}
+            for w1327, mobile1327 in ((390, True), (320, True), (1000, False)):
+                c1327 = browser.new_context(viewport={"width": w1327, "height": 800}, bypass_csp=True, has_touch=True, is_mobile=mobile1327)
+                c1327.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
+                p1327 = c1327.new_page()
+                for path1327 in ("settings.html?profile=1#display", "settings.html?profile=1#backups", "?profile=1", "?profile=1#timeline",
+                                 "sources.html?profile=1#overview", "sources.html?profile=1#upload", "sources.html?profile=1#history"):
+                    p1327.goto(base + "/" + path1327)
+                    p1327.wait_for_load_state("networkidle")
+                    p1327.wait_for_timeout(500)
+                    got1327 = p1327.evaluate(SEG1327)
+                    seen1327[f"{w1327} {path1327}"] = len(got1327)
+                    if any(h < 44 for _, h in got1327):
+                        small1327[f"{w1327} {path1327}"] = [x for x in got1327 if x[1] < 44][:4]
+                c1327.close()
+            check("On a touch screen at 390, 320 and 1000 px every pick-one choice (.seg button or label) on Settings, the records page and Sources is 44 px tall at least (#1327)",
+                  not small1327 and seen1327["390 settings.html?profile=1#display"] >= 10 and seen1327["390 ?profile=1"] >= 1, [small1327, seen1327])
             # each saved as it's picked (#272)
             page.wait_for_function("SET_ITEMS.units.st.value.lab === 'si' && SET_ITEMS.units.st.value.weight === 'kg'", timeout=10000)
             # #550: …as a pick-one's chosen option does everywhere (the records pages' period, Sort): the ink at 600, and in
