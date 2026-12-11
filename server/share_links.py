@@ -46,7 +46,7 @@ label and scope are encrypted at rest (atrest.FIELDS): lab names and a clinician
 import json, re
 from datetime import date
 
-from . import activity, crypto, db as dbm, insurance, journal, journal_photos, measures, medications, person, records, security as sec, settings, summary
+from . import activity, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary
 from .importers import common
 
 SECTIONS = [   # #576: each line names everything its page shows, and _build sends nothing more (test_share_links.py ties them)
@@ -360,6 +360,11 @@ def _build(db, link, today, section):
 
     if "results" in want:   # (#289) each lab by the profile's name for it (Settings → Names, else Sanguity's: #1332), with its panel; v: the number, lo and hi its range's, for a sparkline (#299)
         pick, nick, shown = set(scope["labs"]), owners().get("labNicknames") or {}, data.get("labNames") or {}
+        if any(isinstance(n, str) and " ".join(n.split()).lower() in common.learned_alias() for n in pick):
+            # (#1695) a test picked by a name charted as its lab since ("ALT (SGPT)", now ALT's): that lab, so the link keeps
+            # showing the test it picked (its results only; one picked of its own name is in already)
+            joined = labmap.joined_names(db, pid)
+            pick |= {joined[n] for n in pick if n in joined}
         panel = {}
         for s in data.get("labs") or []:
             if isinstance(s, dict) and s.get("name") and s.get("panel") and not s.get("watch"):

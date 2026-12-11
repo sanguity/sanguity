@@ -30,7 +30,7 @@ table once at start-up (migrate_files), then deleted (#934). A setup build's set
 only seeds a linked profile's settings the first time the build is loaded into it, filling what isn't set; after
 that a rebuild never changes settings, and says so in the log when the build's settings.json differs from them.
 """
-import contextlib, datetime, json, math, os, re, sqlite3, threading, time, urllib.parse
+import contextlib, copy, datetime, json, math, os, re, sqlite3, threading, time, urllib.parse
 
 from . import config, crypto, db as dbm, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
@@ -1464,7 +1464,61 @@ def shown_to(key, is_admin):
 def merged(db, pid, uid, is_admin=True):
     """What GET /api/profiles/{pid}/settings returns: the object settings.json used to be, every key filled in (for
     someone who isn't an admin, the install's only where shown_to)."""
-    return nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)})
+    return carried(db, pid, nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)}))
+
+
+def _lab_lists(cfg):
+    """The lists of lab names in merged settings (key labs, Labs' first labs, each saved view's), as (holder, key)."""
+    out = [(cfg.get("overview") or {}, "keyLabs"), (cfg.get("trends") or {}, "defaultLabs")]
+    views = (cfg.get("trends") or {}).get("views")
+    out += [(v, "labs") for v in views if isinstance(v, dict)] if isinstance(views, list) else []
+    return [(h, k) for h, k in out if isinstance(h, dict) and isinstance(h.get(k), list)]
+
+
+def carried(db, pid, cfg):
+    """(#1695) Merged settings with those saved under a name profile pid's labs are charted under no more, as a
+    spelling lab-aliases.json learned since ("ALT (SGPT)", charted as ALT: labmap.joined_names), applied to the lab
+    where it has none of its own (its own wins): a name (labNicknames), a range for results without one (each row
+    copied to it, where it has no row), and its place in the key labs, Labs' first labs and each saved view (taken by
+    it, or left out where the lab is listed itself). So nothing set under the old name disappears. Worked out as
+    they're read, never saved: what's stored keeps what was typed. The profile's records are read only where a
+    setting names a learned spelling."""
+    from .importers import common
+    learned = common.learned_alias()
+    nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
+    rows = (cfg.get("ranges") or {}).get("overrides") if isinstance(cfg.get("ranges"), dict) else None
+    rows = rows if isinstance(rows, list) else []
+    names = [*nick, *(x for h, k in _lab_lists(cfg) for x in h[k]), *(r.get("lab") for r in rows if isinstance(r, dict))]
+    if pid is None or not any(isinstance(n, str) and " ".join(n.split()).lower() in learned for n in names):
+        return cfg
+    from . import labmap
+    joined = labmap.joined_names(db, pid)
+    if not joined:
+        return cfg
+    cfg = copy.deepcopy(cfg)   # (its values are the registry's defaults and what's stored: never changed in place)
+    nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
+    rows = (cfg.get("ranges") or {}).get("overrides") if isinstance(cfg.get("ranges"), dict) else None
+    rows = rows if isinstance(rows, list) else []
+    for old, new in joined.items():
+        if old in nick and new not in nick:
+            nick[new] = nick[old]
+    for h, k in _lab_lists(cfg):
+        out = []
+        for x in h[k]:
+            new = joined.get(x) if isinstance(x, str) else None
+            if new is None:
+                out.append(x)
+            elif new not in h[k] and new not in out:
+                out.append(new)
+        h[k] = out
+    if rows:
+        from . import ranges
+        own = {ranges.norm_name(r.get("lab")) for r in rows if isinstance(r, dict)}
+        by = {ranges.norm_name(old): new for old, new in joined.items()}
+        more = [{**r, "lab": by[ranges.norm_name(r.get("lab"))]} for r in rows
+                if isinstance(r, dict) and ranges.norm_name(r.get("lab")) in by and ranges.norm_name(by[ranges.norm_name(r.get("lab"))]) not in own]
+        rows.extend(more)
+    return cfg
 
 
 def may_change(scope, role, is_admin):

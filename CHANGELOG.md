@@ -321,6 +321,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - **Payments files**: a payee or memo that says only "premium" is now filed as medical spending, not a health insurance
   premium. Use a category such as "Health insurance premiums" (or "insurance premium" in the memo), and import the file
   again to re-file earlier rows (#1573).
+- **Lab names Sanguity learned**: results saved under "ALT (SGPT)", "AST (SGOT)" or another spelling Sanguity's list of
+  tests now knows are shown under their test's name (ALT, AST) where the profile has that test from another source too.
+  A name, a range, a key-lab or Labs choice or a share link's pick saved under the old spelling is used for the test,
+  unless the test has its own; nothing saved is changed (#1695).
 
 ## [0.3.0] - 2026-12-07
 
