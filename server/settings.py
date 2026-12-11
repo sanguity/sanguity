@@ -148,17 +148,18 @@ def name_map(most=500):
 
 # ---------------------------------------------------------------- #43 visits counted as workouts: rule checks
 # A rule matches visit titles either as plain text (anywhere in the title, ignoring case: the default) or, as an
-# advanced option, as a regular expression. Both the server and the page (www/js/health.js) run the pattern, so a
-# regular expression is held to a small, safe subset that means the same in Python and JavaScript, and that can't
-# backtrack catastrophically: short; few quantifiers, and at most two that repeat more than once (*, +, {2,}...),
-# since even side by side, as in a*a*a*b, each one more multiplies the work on a title that doesn't match; no
-# quantifier that repeats more than once around something that is itself repeated, optional or has alternatives (the
-# "(a+)+" shape, and #1221.11's "(a?){26}"); no more than REGEX_WAYS ways through its alternatives and optional
-# parts together, since each choice side by side multiplies the work on a title that doesn't match ("(.|)" * 24
-# took seconds), and no more than REGEX_WAYS_WIDE with two repeats that match more than once, whose work each way runs
-# again ("(.|)" * 8 + ".*.*!" took a second); all counted as written, as the page's JavaScript runs it, not as Python
-# simplifies it (_as_written); no backreferences, lookarounds or inline flags. And only a title's first TITLE_MAX characters are
-# matched, which bounds what's left.
+# advanced option, as a regular expression. Only the server runs the pattern (visit_workouts, #1468: the page asks it
+# which visits count). A regular expression is held to a small, safe subset (one that, until #1468, the page ran too,
+# so it means the same in Python and JavaScript) that can't backtrack catastrophically: short; few quantifiers, and
+# at most two that repeat more than once (*, +, {2,}...), since even side by side, as in a*a*a*b, each one more
+# multiplies the work on a title that doesn't match; no quantifier that repeats more than once around something that
+# is itself repeated, optional or has alternatives (the "(a+)+" shape, and #1221.11's "(a?){26}"); no more than
+# REGEX_WAYS ways through its alternatives and optional parts together, since each choice side by side multiplies the
+# work on a title that doesn't match ("(.|)" * 24 took seconds), and no more than REGEX_WAYS_WIDE with two repeats
+# that match more than once, whose work each way runs again ("(.|)" * 8 + ".*.*!" took a second); all counted as
+# written, as JavaScript ran it, not as Python simplifies it (_as_written); no backreferences, lookarounds or inline
+# flags. And only a title's first TITLE_MAX characters are matched, which bounds what's left, with a time limit on
+# them all together (MATCH_SECONDS).
 
 PATTERN_MAX, REGEX_MAX, REGEX_REPEATS, REGEX_WIDE, REGEX_BOUND, TITLE_MAX = 200, 100, 8, 2, 100, 200
 REGEX_WAYS = 2 ** REGEX_REPEATS   # as many as eight optional parts side by side make, as before
@@ -364,12 +365,52 @@ def some_of(choices, what):
     return check
 
 
+def _head(title):
+    """What of a visit's title a rule is matched against: its first TITLE_MAX characters, its spaces made single."""
+    return " ".join((title or "").split())[:TITLE_MAX]
+
+
 def rule_matches(rule, title):
-    """Whether a visit title (its first TITLE_MAX characters) matches a rule, as www/js/health.js does it."""
-    title = " ".join((title or "").split())[:TITLE_MAX]
+    """Whether a visit title (its first TITLE_MAX characters) matches a rule."""
+    title = _head(title)
     if rule.get("regex"):
         return re.search(rule["match"], title, re.I) is not None
     return rule["match"].casefold() in title.casefold()
+
+
+# (#1468) Each of the safe subset's patterns runs in milliseconds at most on a title's first TITLE_MAX characters, but
+# fifty of them over hundreds of visits would take minutes: the regular expressions share MATCH_SECONDS, each its
+# share of what's left as it starts, and one still running at the end of its share is left out (and named, so the
+# page can say so). Plain-text rules can't be slow, so they're all matched first.
+MATCH_SECONDS = 0.5
+
+
+def visit_workouts(rules, visits, seconds=MATCH_SECONDS):
+    """(matches [[visit id, rule index], ...], slow [rule index, ...]: the rules left out as too slow) for the workout
+    rules (visitWorkouts) over visits [(id, title)], each title matched as rule_matches does."""
+    heads = {}   # each title once: visits of a series share theirs
+    for vid, title in visits:
+        heads.setdefault(_head(title), []).append(vid)
+    folded = [(h.casefold(), ids) for h, ids in heads.items()]
+    got, slow = {}, []
+    for i, r in enumerate(rules):
+        if not r.get("regex"):
+            want = r["match"].casefold()
+            got[i] = [vid for h, ids in folded if want in h for vid in ids]
+    regex = [(i, re.compile(r["match"], re.I)) for i, r in enumerate(rules) if r.get("regex")]
+    end = time.monotonic() + seconds
+    for n, (i, rx) in enumerate(regex):
+        now = time.monotonic()
+        stop, found = now + (end - now) / (len(regex) - n), []
+        for h, ids in heads.items():
+            if time.monotonic() > stop:
+                slow.append(i)
+                break
+            if rx.search(h):
+                found += ids
+        else:
+            got[i] = found
+    return [[vid, i] for i in sorted(got) for vid in sorted(got[i])], slow
 
 
 # ---------------------------------------------------------------- the registry: every key of settings.example.json

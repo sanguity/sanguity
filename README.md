@@ -751,7 +751,8 @@ too. With none set, every name works, as before.
   form, the drawer (each result named by its chart, the report's own name beside it), the command palette when a
   search matched it, and the lab suggestions of Settings' "Find or add a lab" and of the visit summary (#1335). A workout rule says "visits titled X count as workouts of N
   minutes": X is plain text found anywhere in the title, or, as an advanced option, a regular expression, which is
-  checked before it's saved and refused if it could make matching slow. Milestones are named dates, one of them
+  checked before it's saved and refused if it could make matching slow. The server matches the rules, within a time
+  limit: a rule that still takes too long is left out, and Body and activity says so (#1468). Milestones are named dates, one of them
   primary (the one the Overview counts from); they are encrypted like the records. They live in the database (backed up and exported with the profile); a
   `settings.json` from before is moved in once at the upgrade, then deleted (a `settings-before-v18.json` an earlier
   version kept is deleted too).
