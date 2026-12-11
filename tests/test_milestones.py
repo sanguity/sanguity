@@ -320,7 +320,7 @@ class Milestones(unittest.TestCase):
         visit = lambda i, title: {"id": i, "t": f"2026-0{i}-10T09:15:00", "k": "visit", "title": title, "sub": ""}
         pid = self.profile_of("Kept answer (fictional)", [visit(1, "Physical therapy Kappa"), visit(2, "Dentist")])
         self.put("visitWorkouts", [{"match": "physical therapy", "name": "PT", "minutes": 45}], pid=pid)
-        with mock.patch.object(settings, "visit_workouts", wraps=settings.visit_workouts) as run:
+        with mock.patch.object(settings, "visit_workouts", wraps=settings.visit_workouts) as run:   # weakened: counts the calls only; the real matching runs
             first = self.matched(pid).json()
             self.assertEqual((self.matched(pid).json(), self.matched(pid, "kim").json()), (first, first))
             self.assertEqual(run.call_count, 1)
@@ -339,7 +339,7 @@ class Milestones(unittest.TestCase):
              "title": f"Visit {i} " + "b" * 190, "sub": ""} for i in range(1, 301)])
         self.put("visitWorkouts", [{"match": worst, "regex": True, "name": f"Slow {n}", "minutes": 30} for n in range(20)], pid=pid)
         got = {}
-        with mock.patch.object(settings, "visit_workouts", wraps=settings.visit_workouts) as run:
+        with mock.patch.object(settings, "visit_workouts", wraps=settings.visit_workouts) as run:   # weakened: counts the calls only; the real matching runs
             ask = [threading.Thread(target=lambda who=who: got.__setitem__(who, self.matched(pid, who).json())) for who in ("robin", "kim")]
             for t in ask:
                 t.start()
@@ -353,8 +353,9 @@ class Milestones(unittest.TestCase):
         """(#1468) The page uses an answer only for the rules it has (health.js rulesPrint): its fingerprint of them is
         the server's, for any text, in a browser's JavaScript (node)."""
         node = shutil.which("node")
-        if not node:
-            self.skipTest("node isn't installed")
+        if not node and not os.environ.get("CI"):
+            self.skipTest("node isn't installed")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing
+        self.assertTrue(node, "node is needed in CI")
         with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:
             js = f.read()
         code = "\n".join(js[js.index(f"function {fn}("):].split("\n}\n")[0] + "\n}" for fn in ("sha256Hex", "rulesPrint"))
