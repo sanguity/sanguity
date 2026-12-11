@@ -170,16 +170,26 @@ class Value(BaseModel):
     # (#923) the value as the page read it, its version: sent with a whole value (a list, a map) that the page made
     # from it, so a change made since, in another tab or by someone else, isn't lost under it
     was: Any = None
+    # (#1730) a change sent as the page is left while the one before it is still on its way ("was" that one's value):
+    # the value that one was made from. Either may reach the server first; this one first, it's saved (that one's
+    # change is in it), and that one, after, is refused as changed since
+    was_before: Any = None
     confirm: Any = None   # (#998) what's typed to confirm a change that's asked first (_confirmed)
 
 
 def _unchanged(body, now, d, shown=None):
     """(#923) Refuse (409) a change sent with the value it was read at ("was") when the setting holds another now: the
     page shows it as it is (it reads it again) and the change is made again on that. Call inside the transaction.
-    shown: (#1695) the value as the pages read it (settings.carried_one), which a page's "was" may be instead."""
-    if "was" in body.model_fields_set and body.was != now and (shown is None or body.was != shown):
-        raise HTTPException(409, f"“{d.label}” was changed since this page read it, in another tab or by someone else. "
-                                 "It's shown as it is now: make your change again.")
+    shown: (#1695) the value as the pages read it (settings.carried_one), which a page's "was" may be instead.
+    was_before (#1730): the value the save still on its way was made from, which the setting may hold instead.
+    Gives back the value read that the setting holds (now, without a "was")."""
+    if "was" not in body.model_fields_set:
+        return now
+    for read in [body.was] + ([body.was_before] if "was_before" in body.model_fields_set else []):
+        if read == now or (shown is not None and read == shown):
+            return read
+    raise HTTPException(409, f"“{d.label}” was changed since this page read it, in another tab or by someone else. "
+                             "It's shown as it is now: make your change again.")
 
 
 @router.put("/api/profiles/{pid}/settings/{key}")
@@ -197,9 +207,9 @@ def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), d
         with dbm.transaction(db):
             now = settings.effective(db, pid, s["id"])[key][0]
             shown = settings.carried_one(db, pid, key, now)   # (#1695) a setting carried over to a lab, as the pages read it
-            _unchanged(body, now, d, shown)
+            read = _unchanged(body, now, d, shown)
             # (#1695) made from the value as read (carried) or as stored: saved as the lab's own either way
-            as_read = "was" in body.model_fields_set and body.was == shown and shown != now
+            as_read = read == shown and shown != now
             settings.put(db, key, settings.settled(db, pid, key, body.value, as_read), pid=pid, uid=s["id"], by=s["id"])
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
