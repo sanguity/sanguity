@@ -7714,6 +7714,13 @@ def main():
             labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
           .map(r => r.textContent)""")   # #289: its row, and its history (under the profile's name for it, the report's in the history)
             check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
+            # (#1532) the table's "Within its range" and "Trend" cells hold words in the accessibility tree (their strip and
+            # sparkline are drawn, aria-hidden), for every row
+            cells1532 = [hp.locator(sel).nth(i).aria_snapshot() for sel in ("#share-results .share-latest td.share-pos", "#share-results .share-latest td.share-tr")
+                         for i in range(hp.locator(sel).count())]
+            check("share links: every row's range and trend cells say their words to a screen reader (#1532)",
+                  len(cells1532) >= 2 and all(re.search(r'cell "[^"]+"', c) for c in cells1532)
+                  and not any(re.search(r"range \d|\d to \d", c) and "trend" not in c for c in cells1532), cells1532)   # (a range's figures stay in the visible "Range 150–400", not said twice)
             check("share links: the page says whose records, until when, and not medical advice",
                   "My records" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))
             check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
@@ -26637,6 +26644,17 @@ def main():
                 want279, ov441 = js(PANELS279_JS), [None, js("(s => [s.fontSize, s.fontWeight, s.color])(getComputedStyle(document.querySelector('#view-overview .ov-panel')))")]
                 tiles = "[...document.querySelectorAll('#view-overview .tiles .tile[data-lab]')].map(t => [t.dataset.lab, t.querySelector('.lbl > span:first-child').textContent])"   # (as Settings' #35: its name in the records, #1335, and the name shown)
                 before = js(tiles)
+                # (#1532) each Key labs row's name, read from the accessibility tree, says its result's range and its trend
+                # in words, as the strip and the sparkline (aria-hidden) draw them
+                rows1532 = [page.locator(f"#ovKeyLabs .lab-row >> nth={i}").aria_snapshot() for i in range(page.locator("#ovKeyLabs .lab-row").count())]
+                check("Key labs (#1532): every row's name says whether its result is in range and its trend in the period",
+                      rows1532 and all(re.search(r"(within|above|below) its range|range [\d.]+ to|flagged on its report|no reference range", r) and re.search(r"trend in the period|one result in the period", r) for r in rows1532), rows1532)
+                plt1532 = [r for r in rows1532 if "Platelets" in r]
+                check("Key labs (#1532): the words follow the name in one run, no space before a comma, and a result outside its range says its figures once",
+                      all(" ," not in r and ",," not in r for r in rows1532) and not any("above its range" in r or "below its range" in r for r in rows1532 if "▲" in r or "▼" in r)
+                      and all("range " in r for r in rows1532 if "▲" in r or "▼" in r), rows1532)
+                check("Key labs (#1532): Platelets in range reads “within its range, 150 to 400”",
+                      len(plt1532) == 1 and re.match(r"- '?button \"Platelets [\d.]+ K/\S+ [↑↓][^,\"]* within its range, 150 to 400, trend in the period: from [\d.]+ to [\d.]+, \d+ results\"", plt1532[0]), plt1532)
                 from server import db as dbm   # (imported by pages' uploads, #281; #172's tab layout below uses it)
                 # the second profile's records, as pages' imports leave them for the visit summary (#48): the portal's
                 # C-CDA uploaded on Import and saved (#281: its visit, medications and results), and #27's two results typed
