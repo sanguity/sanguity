@@ -391,6 +391,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   with OIDC only on, and an `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that's empty or can't be read keeps the value
   last read, or, like an issuer or client ID that fails its check, turns the provider off for signing in, saying so;
   before, each counted as unset and let passwords sign in again (#1714).
+- Security review: what can be reached without an account (Health Links' servers, the phone receiver, the sign-in
+  provider's return, passkeys, passwords and codes, first-run setup, share links, calendar feeds, static files) is now
+  ranked by what each parses, with what it can write, its limits and its test; and the settings whose checks read one
+  another (Sign in with OIDC only, built-in HTTPS, the URL base, the outbound proxy, trusted proxies, connected
+  sources, sign-in lengths, the demo profile) are paired with what happens and the test that holds it, with which
+  wins over a default and what a setting that can't be read does (#1343).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
