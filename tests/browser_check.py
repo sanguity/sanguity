@@ -21855,11 +21855,12 @@ def main():
                     c.add_cookies([{k: v[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for v in page.context.cookies() if v["name"] == "sg_session"])
                 q = c.new_page()
                 browser_text_size(q, 32)
-                if media:
-                    q.emulate_media(media=media)
                 q.goto(base + "/" + path)
                 q.wait_for_load_state("networkidle")
                 q.wait_for_timeout(1500)
+                if media:   # (as printing does: the page drawn first, then the print layout)
+                    q.emulate_media(media=media)
+                    q.wait_for_timeout(500)
                 if tab:
                     q.evaluate("t => switchTab(t)", tab)
                     q.wait_for_timeout(800)
