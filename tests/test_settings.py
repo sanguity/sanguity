@@ -627,7 +627,7 @@ class Settings(unittest.TestCase):
             settings.forget_saved()
         self.addCleanup(put_rows, {})
         put_rows(rows)
-        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
             for _ in range(2):
                 self.assertIs(settings.install_value("outside.none"), True)
                 self.assertEqual(config.setting("PASSWORD_MIN_LENGTH_2FA"), 64)
@@ -655,7 +655,7 @@ class Settings(unittest.TestCase):
                     db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
             settings.forget_saved()
         self.addCleanup(put_rows, {})
-        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
             for bad in ("not json", json.dumps({"records.example.org": True})):
                 with self.subTest(bad):
                     put_rows({"outside.blocked": bad, "outside.none": "false"})
