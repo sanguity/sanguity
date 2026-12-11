@@ -17054,7 +17054,10 @@ def main():
             # of it. Only what grows or shrinks over the plot is made up for now. Labs' second chart in the window's
             # middle: zoomed by the wheel and the page wheeled 600 px off the charts straight after; dragged past the
             # records' end and the page wheeled 600 px as it's let go; at 412 px by touch, panned past the end and the page
-            # swiped at once. The scroll goes as far as the page lets it (one ends at the page's foot), and once all's drawn
+            # swiped at once. The scroll goes as far as the page lets it once all's drawn (one ends at the page's foot: a zoom
+            # drawn anew can leave the page shorter, with the period bar no taller for custom dates since #1323: by 20 px, 26
+            # with 200% text; by no more than 25 px a step of text size, so a scroll cut short by a page drawn much shorter
+            # still fails), and then
             # the plot is where the scroll left it on the screen (what grew over it, the period bar turned custom, made up
             # for; the page drawn shorter for a moment at its foot, which scrolled it up, put back), at 1400 px as usual and
             # with 200% text. Every frame painted from the gesture's end on, not two moments (a measure between a
@@ -17098,16 +17101,16 @@ def main():
                         page.mouse.up()
                     js(PAINT985)
                     page.mouse.move(1396, 450)   # off the charts, at the page's edge
-                    s0, mx985 = js(PLOT985)[::5]
+                    s0, mx0 = js(PLOT985)[::5]
                     page.mouse.wheel(0, 300)
                     settle(30)
                     page.mouse.wheel(0, 300)
                     settle(980)
-                    s2, t2 = js(PLOT985)[:2]
+                    s2, t2, *_, mx985 = js(PLOT985)
                     j985 = jumps985(js("window.paint985"))
-                    if s2 < min(s0 + 600, mx985) - 10 or j985:
-                        bad985.append(f"{how985}, then the page scrolled 600 px, text at {k985:.0%}: scrolled {s0} → {s2}, the plot at {t2:.0f} px; painted frames where "
-                                      f"it moved by itself: {j985}")
+                    if s2 < min(s0 + 600, mx985) - 10 or mx985 < mx0 - 25 * k985 or j985:
+                        bad985.append(f"{how985}, then the page scrolled 600 px, text at {k985:.0%}: scrolled {s0} → {s2}, the plot at {t2:.0f} px; its foot at {mx0} → "
+                                      f"{mx985}; painted frames where it moved by itself: {j985}")
                 # a finger on a phone, in a context of its own (the same session)
                 ctx985 = browser.new_context(viewport={"width": 412, "height": 900}, has_touch=True, is_mobile=True, bypass_csp=True)
                 ctx985.add_cookies(page.context.cookies())
@@ -17126,14 +17129,14 @@ def main():
                     pg985.wait_for_timeout(25)
                 cdp985.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
                 pg985.evaluate(PAINT985)
-                s0, mx985 = pg985.evaluate(PLOT985)[::5]
+                s0, mx0 = pg985.evaluate(PLOT985)[::5]
                 cdp985.send("Input.synthesizeScrollGesture", {"x": 6, "y": 600, "yDistance": -500, "speed": 2500, "preventFling": True})
                 pg985.wait_for_timeout(1000)
-                s2, t2 = pg985.evaluate(PLOT985)[:2]
+                s2, t2, *_, mx985 = pg985.evaluate(PLOT985)
                 j985 = jumps985(pg985.evaluate("window.paint985"))
-                if s2 < min(s0 + 300, mx985) - 10 or j985:
+                if s2 < min(s0 + 300, mx985) - 10 or mx985 < mx0 - 25 * k985 or j985:
                     bad985.append(f"a finger's pan past the records' end at 412 px, then the page swiped, text at {k985:.0%}: scrolled {s0} → {s2}, the plot at {t2:.0f} px; "
-                                  f"painted frames where it moved by itself: {j985}")
+                                  f"its foot at {mx0} → {mx985}; painted frames where it moved by itself: {j985}")
                 ctx985.close()
             js("s => { document.adoptedStyleSheets = []; state.sel = new Set(s); applyPreset('all'); switchTab('labs', 'chart'); scrollTo(0, 0); }", sel985)
             page.set_viewport_size({"width": 1400, "height": 900})
@@ -19588,8 +19591,7 @@ def main():
             page.mouse.up()
             settle(300)
             edge = js(STRIP)
-            # pressed where the strip is now: custom dates show the date boxes, on a row of their own in the records bar
-            # beside the sidebar (#1271), the strip under it lower by as much (#1316)
+            # pressed where the strip is now (custom dates show the date boxes, on the presets' row since #1323)
             page.mouse.click(edge["left"] + 20, edge["y"])   # beside the window, near the strip's start
             settle(300)
             beside = js(STRIP)
@@ -19599,6 +19601,44 @@ def main():
             check("…dragged by its edge, only that edge moves; a press beside it brings it there; a milestone's flag picks “Since” it (#295)",
                   edge["win"][0] < g["win"][0] - 20 * 864e5 and abs(edge["win"][1] - g["win"][1]) < 1000 and beside["win"][0] < edge["win"][0]
                   and beside["xa"] <= edge["left"] + 21 and js("state.preset") == ms, [g["win"], edge["win"], beside["win"], ms, js("state.preset")])
+            # ---- #1323: an edge drag that makes the period custom moves nothing above or around the strip. Beside the
+            # sidebar (#1271) the date boxes took a row of their own in the records bar at the drag's first step, the strip
+            # 40 px lower under the pointer; they go on the presets' row now, as many Since buttons folded into More… as
+            # that takes (#656). At 1100, 1400 and 1920 px, light and dark: the strip's top, the bar's height and the
+            # presets' top within 1 px of where they were at each of the drag's 6 steps, and after it the date boxes show
+            # the custom dates
+            BAR1323 = """() => { const r = e => document.querySelector(e).getBoundingClientRect();
+              return [r('#strip').top, r('.filters').height, r('#presets').top]; }"""
+            bad1323, n1323 = [], 0
+            for w1323 in (1100, 1400, 1920):
+                page.set_viewport_size({"width": w1323, "height": 900})
+                for th1323 in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; applyPreset('1y'); scrollTo(0, 0); }", th1323)
+                    settle(500)
+                    g1323 = js(STRIP)
+                    was1323, x1323 = js(BAR1323), g1323["xa"] + 1
+                    page.mouse.move(x1323, g1323["y"])
+                    page.mouse.down()
+                    for i1323 in range(1, 7):
+                        page.mouse.move(x1323 - i1323 * 81 / 6, g1323["y"])
+                        settle(60)
+                        now1323 = js(BAR1323)
+                        n1323 += 1
+                        if any(abs(a - b) > 1 for a, b in zip(now1323, was1323)):
+                            bad1323.append(f"{w1323} px, {th1323}, step {i1323} of the drag: the strip's top, the bar's height and the presets' top "
+                                           f"{[round(v) for v in was1323]} → {[round(v) for v in now1323]}")
+                            break
+                    page.mouse.up()
+                    settle(300)
+                    got1323 = js("""() => [state.preset, document.getElementById('dates').checkVisibility(),
+                                          document.getElementById('from').value === isoDay(state.from), document.getElementById('to').value === isoDay(state.to)]""")
+                    if got1323 != ["custom", True, True, True]:
+                        bad1323.append(f"{w1323} px, {th1323}, let go: the preset, the date boxes shown, their dates the period's: {got1323}")
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_before)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("#1323: an edge drag on the overview strip that makes the period custom keeps the strip's top, the records bar's height and the "
+                  "presets' top within 1 px at each of its 6 steps, at 1100, 1400 and 1920 px, light and dark, and after it the date boxes show the custom dates",
+                  not bad1323 and n1323 == 36, bad1323)
             js("applyPreset('1y')")
             settle(300)
             page.focus("#strip input:first-of-type")
@@ -19749,8 +19789,9 @@ def main():
             page.keyboard.press("End")
             last = js("document.activeElement.dataset.period")
             page.keyboard.press("Escape")
+            # (its first item a Since button's that doesn't fit the row beside the date boxes' room (#1323), or the latest year)
             check("…Enter opens it on its first item, arrow keys and End move, Escape closes it and focus goes back to the button",
-                  first[:2] == ["true", False] and first[2] == js("periodYears()[0]") and second and last == "custom"
+                  first[:2] == ["true", False] and first[2] == js("document.querySelector('#periodMoreList [data-period]').textContent") and second and last == "custom"
                   and js(menu_state) == ["false", True, "periodMoreBtn"], [first, second, last, js(menu_state)])
             page.keyboard.press("ArrowDown")
             page.keyboard.press("ArrowDown")
