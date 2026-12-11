@@ -2052,5 +2052,54 @@ class Settings(unittest.TestCase):
         self.assertNotRegex(html, r"\son[a-z]+=")   # and no inline handlers
 
 
+class SavedAtOnce(unittest.TestCase):
+    """(#1563) a simple preference saved as it's changed (settings.js saveNow: Home readings, Measures ticked, Units) and
+    one sent as the page is left (saveLeft) send a whole value (a list, a map) with the one it was made from ("was"), as
+    the bar's Save does (#923): one changed since in another tab or by someone else is refused, not put back over it"""
+    DRIVE = r"""
+const vm = require('vm'), fs = require('fs');
+const sent = [], said = [];
+const ctx = vm.createContext({addEventListener() {}, document: {addEventListener() {}}, $: () => ({}), logOut() {}, SG_PAGES: {},
+  location: {pathname: '/settings.html'}, setTimeout, sent, said, sayIn: (m, t, bad) => said.push([m, t, !!bad]), toast() {},
+  api: async (path, o = {}) => {   // (every PUT refused as changed since; the sections read: Units as saved now)
+    sent.push([path, o.method || 'GET', o.body ? JSON.parse(o.body) : null, !!o.keepalive]);
+    return o.method === 'PUT' ? {ok: false, status: 409, statusText: 'Conflict', json: async () => ({detail: 'Changed since (fictional).'})}
+      : {ok: true, status: 200, json: async () => ({sections: [{settings: [{key: 'units', value: {weight: 'lb', height: 'cm'}, from: 'user'}]}]})}; }});
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx, {filename: 'settings.js'});
+vm.runInContext(`(async () => {
+  const item = (key, value, now, more) => { const it = Object.assign({st: {key, label: key, value, from: 'user', scope: 'user', kind: key},
+    instant: true, held: false, node: {isConnected: true, closest: () => null}, msg: key + '-msg', dirty: () => true, value: () => now,
+    sending: undefined, saved() {}, refuse() { it.refused = true; }, back(v, f) { it.wasBack = [v, f]; }, put(v, held) { it.wasPut = [v, held]; }}, more);
+    return it; };
+  const card = {sgPid: null, sgSec: {id: 'units'}, sgChanged() {}, sgTidy() {}, querySelector: () => null};
+  const units = SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'cm'});
+  saveNow(units, card);
+  await units.queue;
+  const now = [sent.splice(0), units.wasBack, units.wasPut, said.filter(s => s[0] === 'units-msg'), !!units.refused];
+  SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'ftin'}, {sending: {weight: 'lb', height: 'cm'}, path: 'settings/user/units'});
+  SET_ITEMS.tiles = item('tiles', ['bp'], ['bp', 'weight'], {path: 'profiles/1/settings/tiles'});
+  SET_ITEMS.theme = item('theme', 'light', 'dark', {path: 'settings/user/theme'});
+  saveLeft();
+  return {now, left: sent.splice(0)};
+})()`, ctx).then(out => console.log(JSON.stringify(out)));
+"""
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    def test_sent_with_the_value_it_was_made_from(self):
+        import subprocess
+        r = subprocess.run(["node", "-e", self.DRIVE, os.path.join(ROOT, "www", "js", "settings.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        # saved at once with the value it was made from; refused (changed since): read again and shown as it is now, said
+        self.assertEqual(got["now"], [[["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "cm"}, "was": {"weight": "kg", "height": "cm"}}, True],
+                                       ["settings/user/sections", "GET", None, False]],
+                                      [{"weight": "lb", "height": "cm"}, "user"], [{"weight": "lb", "height": "cm"}, False],
+                                      [["units-msg", "Changed since (fictional).", True]], False])
+        # left: a whole value with the one it was made from, the one on its way when there is one; a single value alone
+        self.assertEqual(got["left"], [["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"}}, True],
+                                       ["profiles/1/settings/tiles", "PUT", {"value": ["bp", "weight"], "was": ["bp"]}, True],
+                                       ["settings/user/theme", "PUT", {"value": "dark"}, True]])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

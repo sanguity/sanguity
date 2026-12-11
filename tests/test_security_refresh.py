@@ -171,7 +171,7 @@ ROUTES = {
     ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/followups"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1138)
-    ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),
+    ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"), ("PATCH", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1563: done alone)
     # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
     ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/requests"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/requests"): (USER, "editor"),   # (#1133)

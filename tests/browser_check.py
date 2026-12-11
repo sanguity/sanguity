@@ -16312,7 +16312,7 @@ def main():
                 # its own to end the others'
                 js("DATA.followups[0].show_for = [{id: 999999, name: 'eddie (fictional)'}]; openFollowup(DATA.followups[0].id)")
                 settle(300)
-                with page.expect_request(lambda q: q.method == "PUT" and "/followups/" in q.url) as put1194:
+                with page.expect_request(lambda q: q.method == "PATCH" and "/followups/" in q.url) as put1194:
                     page.click("#dbody button:text-is('Mark done')")
                 page.wait_for_function("DATA.followups[0].done", timeout=20000)
                 sent1194 = json.loads(put1194.value.post_data)
@@ -16332,7 +16332,7 @@ def main():
                 # (batch 1b, final review I2) Mark done answered after the follow-up's record was opened: the record stays
                 # shown, nothing asked (it drew the follow-up back over it); the answer held back by a fetch stand-in
                 js("""() => { window.fetchWasFu = window.fetch; window.holdFu = new Promise(r => { window.releaseFu = r; });
-                  window.fetch = (u, o) => o?.method === 'PUT' && String(u).includes('/followups/') ? holdFu.then(() => fetchWasFu(u, o)) : fetchWasFu(u, o); }""")
+                  window.fetch = (u, o) => o?.method === 'PATCH' && String(u).includes('/followups/') ? holdFu.then(() => fetchWasFu(u, o)) : fetchWasFu(u, o); }""")
                 page.click("#dbody button:text-is('Mark done')")
                 settle(200)
                 page.click("#dbody button:text-is('Open the record')")
@@ -16345,6 +16345,36 @@ def main():
                 check("…Mark done answered after its record was opened leaves the record shown, nothing asked (batch 1b)", late1138 == [False, True], late1138)
                 js("openFollowup(DATA.followups[0].id)")
                 settle(300)
+                page.click("#dbody button:text-is('Mark not done')")
+                page.wait_for_function("!DATA.followups[0].done", timeout=20000)
+                settle(300)
+                # (#1563) a page read before someone else's change: its Mark done sends done alone, so their words stay; its
+                # form's Save is refused, said, and Load it again draws the form as it's saved now, their words in it
+                fu1563, seen1563 = js("DATA.followups[0].id"), len(problems)
+                other1563 = "Repeat bloodwork and the lipid panel (fictional)"
+                put1563 = "async ([id, text]) => (await api(`profiles/${PROFILE.id}/followups/${id}`, {method: 'PUT', body: JSON.stringify({...DATA.followups[0], text})})).status"
+                got1563 = [js(put1563, [fu1563, other1563])]   # (not through the page: it still has them as it read them)
+                page.click("#dbody button:text-is('Mark done')")
+                page.wait_for_function("DATA.followups[0].done", timeout=20000)
+                settle(300)
+                got1563.append(js("[DATA.followups[0].text, document.getElementById('dtitle').textContent]"))
+                got1563.append(js(put1563, [fu1563, other1563 + " again"]))
+                page.click("#dbody button:text-is('Edit')")
+                settle(300)
+                page.fill("#dbody input[id^=fu-text]", "Repeat bloodwork, typed on the older page (fictional)")
+                page.click("#dbody button[type=submit]")
+                page.wait_for_function("document.querySelector('#dbody .edit-msg')?.textContent.startsWith('Someone changed this since you opened it: ')", timeout=10000)
+                got1563.append(js("[DATA.followups[0].text, !!document.querySelector('#dbody .edit-msg button')]"))
+                page.click("#dbody .edit-msg button:text-is('Load it again')")
+                page.wait_for_function(f"DATA.followups[0].text === {json.dumps(other1563 + ' again')}", timeout=10000)
+                settle(300)
+                got1563.append(js("[document.getElementById('dtitle').textContent, document.querySelector('#dbody input[id^=fu-text]').value]"))
+                check("…from a page read before someone's change, Mark done keeps their words; its form's Save is refused in a sentence, "
+                      "and Load it again shows the form with their words (#1563)",
+                      got1563 == [200, [other1563, other1563], 200, [other1563, True], ["Change the follow-up", other1563 + " again"]], got1563)
+                problems[seen1563:] = [x for x in problems[seen1563:] if not re.search(r"HTTP 409: \S+/followups/\d+$|status of 409 \(Conflict\)", x)]   # (refused on purpose: the point)
+                page.click("#dbody button:text-is('Cancel')")
+                settle(200)
                 page.click("#dbody button:text-is('Mark not done')")
                 page.wait_for_function("!DATA.followups[0].done", timeout=20000)
                 settle(300)
