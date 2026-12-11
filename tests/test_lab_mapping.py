@@ -1363,6 +1363,32 @@ class LabMapping(unittest.TestCase):
         rows = {r[0] for d in data["details"].values() if isinstance(d, dict) for r in d.get("rows") or [] if isinstance(r, list) and r}
         self.assertTrue({"ALT (SGPT)", "AST (SGOT)"} <= rows, rows)
 
+    def test_a_test_is_under_the_panel_most_of_its_results_came_in(self):
+        """the records as served: every series of a test under one panel, the one most of its results came in of those
+        that hold another test too: ALT ordered on its own three times (its panel "ALT", only its own) and once in a
+        metabolic panel is under the metabolic panel, not Other, whichever import came first; AST too; what's stored
+        keeps what each import gave"""
+        pid = self.liver_enzymes("ALT's panel")
+        got = {(s["name"], s["panel"]) for s in self.data(pid)["labs"] if s["name"] in ("ALT", "AST")}
+        self.assertEqual(got, {("ALT", self.CMP1695), ("AST", self.CMP1695)})
+        db = dbm.connect()
+        try:
+            from server import records
+            stored = {(s["name"], s["panel"]) for s in records.assemble(db, pid, raw=True)["labs"] if s["name"] in ("ALT", "AST")}
+        finally:
+            db.close()
+        self.assertEqual(stored, {("ALT", "ALT"), ("AST", "AST"), ("ALT", self.CMP1695), ("AST", self.CMP1695)})
+
+    def test_a_panel_spelled_two_ways_is_one_under_its_usual_spelling(self):
+        """a panel two reports spell two ways (letter case, spacing) is one panel in the records as served, under the
+        spelling most of its results came with"""
+        pid = self.profile("Panel spellings")
+        self.save(pid, self.previewed(pid, csv(*[[d, t, v, "mmol/L", "", "", "Basic metabolic panel", ""] for d in ("2026-01-05", "2026-02-05")
+                                                 for t, v in (("Sodium", "140"), ("Potassium", "4.1"), ("Chloride", "101"))])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-05", "Sodium", "139", "mmol/L", "", "", "BASIC  METABOLIC PANEL", ""],
+                                               ["2026-03-05", "Potassium", "4.3", "mmol/L", "", "", "BASIC  METABOLIC PANEL", ""])))
+        self.assertEqual({s["panel"] for s in self.data(pid)["labs"]}, {"Basic metabolic panel"})
+
     # ---------------------------------------------------------------- Sanguity's names (#1332)
 
     def test_each_display_is_one_labs_plain_name(self):
