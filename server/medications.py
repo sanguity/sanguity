@@ -490,10 +490,11 @@ def _rows(db, pid):
 
 def listing(db, pid):
     """The profile's own entries and changes, oldest first: {id, key, own, each field it has, hidden?, by, at, changed,
-    changed_by} (an export's "medEntries")."""
+    changed_by, rev} (an export's "medEntries"; rev: its version, stale.py, #1563)."""
+    from . import stale
     return [{"id": r["id"], "key": b.get("key"), "own": bool(b.get("own")), **{k: b[k] for k in FIELDS if k in b},
              **({"hidden": True} if b.get("hidden") else {}), **({"again": b["again"]} if b.get("again") else {}),             "by": r["created_name"], "at": r["created"],
-             "changed": r["changed"], "changed_by": r["changed_name"]} for r, b in _rows(db, pid)]
+             "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r)} for r, b in _rows(db, pid)]
 
 
 def get(db, pid, eid):
@@ -505,6 +506,13 @@ def get(db, pid, eid):
 def of_key(db, pid, key):
     """(id, body) of the change to the records' medication of this key, or (None, None)."""
     return next(((r["id"], b) for r, b in _rows(db, pid) if not b.get("own") and b.get("key") == key), (None, None))
+
+
+def change_rev(db, pid, key):
+    """(#1563) The version of the change to the records' medication of this key (its row's, as listing() gives it), or
+    stale.NONE when it has none."""
+    from . import stale
+    return next((stale.rev(r) for r, b in _rows(db, pid) if not b.get("own") and b.get("key") == key), stale.NONE)
 
 
 def _span(f, title):

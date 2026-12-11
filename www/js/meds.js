@@ -489,13 +489,19 @@ function medReminderForm(m, r) {
     const out = {med: m.key, times: rows.map(t => t[0].value.slice(0, 5)), amounts: rows.map(t => ({amount: mrNum(t[1].value), unit: t[2].value.trim()})),
       days: MR_DAYS.map(d => d[0]).filter(d => days.has(d)), start: from.value, until: until.value || null, tz: zone, asneeded: need.checked,
       dose: need.checked ? {amount: mrNum(usual.value), unit: usualUnit.value.trim()} : null, on: !need.checked && remind.checked};
-    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify(out)}, msg, m);
+    if (r) out.was = r.rev;   // (#1563) refused when someone saved it since
+    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify(out)}, msg, m, r && (() => {
+      const now = MEDS.find(x => x.key === m.key), line = (DATA.reminders || []).find(x => x.id === r.id);
+      if (now && line) medReminderForm(now, line); else if (now) openMedication(now); else closeDrawer();
+    }));
   };
   body.append(form);
   showDrawer();
   (need.checked ? need : times.querySelector("input")).focus({preventScroll: true});
 }
-async function mrSend(path, opts, msg, m) {
+/* a schedule line's change sent, its reply put in place. again: its form's, to draw it again once refused as changed
+   since (followups.js staleSaid, #1563) */
+async function mrSend(path, opts, msg, m, again = null) {
   const free = drawerBusy(msg), at = drawerNow();
   if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
@@ -503,7 +509,11 @@ async function mrSend(path, opts, msg, m) {
   try { r = await api(`profiles/${PROFILE.id}/medications/reminders${path}`, opts); j = await r.json().catch(() => ({})); }
   catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
   free();
-  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`, true); return; }
+  if (!r.ok) {
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`;
+    if (r.status === 409 && again) staleSaid(msg, said, again); else sayIn(msg, said, true);
+    return;
+  }
   const same = drawerSaved(msg, at);   // saved (drawer.js): drawn again if the drawer still shows it
   storePut("reminders", j);
   if (same) medAgain(MEDS.find(x => x.key === m.key));

@@ -34,7 +34,7 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 import json, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
-from . import calendar, crypto, medications
+from . import calendar, crypto, medications, stale
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
@@ -195,10 +195,14 @@ def remove(db, pid, rid):
     return was
 
 
+REV = ("remind", "paused")   # (#1563) what a line's version takes besides its body: Remind me and paused, set alone
+
+
 def listing(db, pid, ids=None):
     """The profile's schedule lines, oldest first: {id, med, name, times, amounts, days, from, until, tz, asneeded, dose,
-    on (Remind me), paused, by, at, changed, changed_by}. ids: only those lines (a change's reply carries the one it changed,
-    #271). One from before #1094 is read as it reminded: its times with no amounts."""
+    on (Remind me), paused, by, at, changed, changed_by, rev}. ids: only those lines (a change's reply carries the one it
+    changed, #271). One from before #1094 is read as it reminded: its times with no amounts. rev: its version (stale.py,
+    #1563), sent back with a change."""
     out = []
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
     for r in db.execute(f"""SELECT id, body, remind, paused, created_name, created, changed_name, changed FROM med_reminders
@@ -211,7 +215,7 @@ def listing(db, pid, ids=None):
                     "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
                     "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
                     "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
-                    "changed_by": r["changed_name"]})
+                    "changed_by": r["changed_name"], "rev": stale.rev(r, REV)})
     return out
 
 

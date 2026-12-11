@@ -40,7 +40,7 @@ detail) and lists the claims' insurers and the plan years to link to. The page s
 leave; only what the person then saves is kept."""
 import datetime, json, os, re, secrets, urllib.parse
 
-from . import config, crypto, db as dbm, journal_photos as photos
+from . import config, crypto, db as dbm, journal_photos as photos, stale
 
 SIDES = ("front", "back")
 MAX_PLANS, MAX_PHONES, MAX_LINKS = 10, 4, 20
@@ -204,11 +204,13 @@ def _rows(db, pid):
 def _out(r):
     return {"id": r["id"], **DEFAULTS, **_dec(r["body"]),
             **{s: ({"type": r[s + "_type"]} if r[s] else None) for s in SIDES},
-            "by": r["created_name"], "at": r["created"], "changed_by": r["changed_name"], "changed": r["changed"]}
+            "by": r["created_name"], "at": r["created"], "changed_by": r["changed_name"], "changed": r["changed"],
+            "rev": stale.rev(r)}
 
 
 def listing(db, pid):
-    """The profile's plans, in the order they were added: each with its fields, and for each side {"type"} or None."""
+    """The profile's plans, in the order they were added: each with its fields, and for each side {"type"} or None;
+    rev: its version (stale.py, #1563), sent back with a change."""
     return [_out(r) for r in _rows(db, pid)]
 
 
