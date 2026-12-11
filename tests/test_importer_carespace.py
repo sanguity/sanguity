@@ -328,6 +328,28 @@ class Edges(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "isn't a CareSpace export"):
             carespace.parse({})
 
+    def test_a_utf16_ccd_declaring_an_entity_is_refused(self):
+        """(#1535) the CCD's declaration check was a byte search, which UTF-16 text without a byte-order mark got past;
+        it's the parser's own now (through ccda's loader). The same CCD in UTF-16, declaring nothing, still reads."""
+        for enc in ("utf-16-be", "utf-16-le", "utf-16"):
+            with self.subTest(enc=enc), tempfile.TemporaryDirectory() as d:
+                dst = copy("full", d)
+                p = os.path.join(dst, "carespace_ccd_full.xml")
+                with open(p, encoding="utf-8") as f:
+                    body = f.read().replace('encoding="UTF-8"', 'encoding="UTF-16"')
+                want = carespace.parse(files("full"))
+                with open(p, "wb") as f:
+                    f.write(body.encode(enc))
+                self.assertEqual(json.dumps(carespace.parse(reg.files_in(dst)), sort_keys=True),
+                                 json.dumps(want, sort_keys=True))
+                with open(p, "wb") as f:
+                    f.write(body.replace("<ClinicalDocument", '<!DOCTYPE ClinicalDocument [<!ENTITY a "b">]>\n'
+                                         "<ClinicalDocument", 1).encode(enc))
+                with self.assertRaisesRegex(ValueError, r"^carespace_ccd_full\.xml contains a DOCTYPE or ENTITY "
+                                            r"declaration\. Health summaries never need one, and it can be used to "
+                                            r"attack the server, so the file was not read\.$"):
+                    carespace.parse(reg.files_in(dst))
+
     def test_files_over_25_mb_are_refused_with_their_size(self):
         """(#1218) the CCD is parsed whole in memory at about 22 times its size (a 60 MB one took 1.3 GB) and import
         jobs have no memory ceiling: a CCD, or a results file, over 25 MB is refused, and the refusal says the size."""
