@@ -172,7 +172,8 @@ def _out(db, r, now):
     # revoked with no one's name: stopped with its maker (stop_unowned)
     state = ("maker_not_owner" if r["revoked"] and r["revoked_name"] is None else "revoked" if r["revoked"]
              else "expired" if r["expires"] <= now else "active" if working else "maker_not_owner")
-    return {"id": r["id"], "label": crypto.dec(r["label"]) if r["label"] else "", **scope, "created": r["created"],
+    return {"id": r["id"], "label": crypto.dec(r["label"]) if r["label"] else "", **{k: v for k, v in scope.items() if k != LABS_AS},
+            "created": r["created"],
             "created_by": r["created_name"], "expires": r["expires"], "revoked": r["revoked"], "revoked_by": r["revoked_name"],
             "views": r["views"], "last_viewed": r["last_viewed"], "state": state}
 
@@ -184,8 +185,15 @@ def listing(db, pid):
     return [_out(db, r, now) for r in db.execute("SELECT * FROM share_links WHERE profile_id=? ORDER BY id DESC", (pid,))]
 
 
+# (#1695) a link made since lab-aliases.json's "learned" spellings are charted as their lab: its labs picked by the names
+# they're charted under then (ALT: every result charted as ALT). One made before has none: its labs are matched against
+# the names its results were charted under before ("ALT (SGPT)", "ALT"), so it keeps showing only what it showed
+LABS_AS, CHARTED = "labsAs", "charted"
+
+
 def create(db, pid, who, label, scope, hours):
     """A new link (call inside a transaction); returns (its token, its id). who: the owner's session row."""
+    scope = {**scope, LABS_AS: CHARTED}   # (#1695)
     _prune(db, pid)
     now = dbm.now()
     n = db.execute(f"SELECT COUNT(*) FROM share_links l WHERE l.profile_id=? AND {_working_sql()}", (pid, now)).fetchone()[0]
@@ -359,18 +367,20 @@ def _build(db, link, today, section):
         return cfg
 
     if "results" in want:   # (#289) each lab by the profile's name for it (Settings → Names, else Sanguity's: #1332), with its panel; v: the number, lo and hi its range's, for a sparkline (#299)
-        pick, nick, shown = set(scope["labs"]), owners().get("labNicknames") or {}, data.get("labNames") or {}
-        if any(isinstance(n, str) and " ".join(n.split()).lower() in common.learned_alias() for n in pick):
-            # (#1695) a test picked by a name charted as its lab since ("ALT (SGPT)", now ALT's): that lab, so the link keeps
-            # showing the test it picked (its results only; one picked of its own name is in already)
-            joined = labmap.joined_names(db, pid)
-            pick |= {joined[n] for n in pick if n in joined}
+        rdata, pick, nick, shown = data, set(scope["labs"]), owners().get("labNicknames") or {}, data.get("labNames") or {}
+        if pick and scope.get(LABS_AS) != CHARTED:
+            # (#1695) a link made before: each series by the name it was charted under then (a series of "ALT (SGPT)"
+            # charted as ALT since is "ALT (SGPT)"'s), so it shows only what it showed, by the name it's charted under now
+            then = lambda s: s.get(labmap.JOINED_FROM) or s.get("name")   # noqa: E731
+            kept = [s for s in data.get("labs") or [] if isinstance(s, dict) and then(s) in pick]
+            rdata, pick = {**data, "labs": kept}, {s["name"] for s in kept if s.get("name")}
+            pick = pick or {""}   # (none of them charted now: nothing, not every lab)
         panel = {}
-        for s in data.get("labs") or []:
+        for s in rdata.get("labs") or []:
             if isinstance(s, dict) and s.get("name") and s.get("panel") and not s.get("watch"):
                 panel.setdefault(s["name"], _text(s["panel"], 120))
         labs = []
-        for s in summary.each(summary._series(data)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
+        for s in summary.each(summary._series(rdata)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
             name = s["name"]
             if pick and name not in pick:
                 continue
@@ -386,7 +396,7 @@ def _build(db, link, today, section):
         # link's dates, newest first: with its results above, or a test of its own where it has none (a profile of
         # such results alone said "No lab results in this range")
         words = {}
-        for s in data.get("labs") or []:
+        for s in rdata.get("labs") or []:
             if not isinstance(s, dict) or not s.get("name") or s.get("watch") or (pick and s["name"] not in pick):
                 continue
             for x in s.get("txt") or []:

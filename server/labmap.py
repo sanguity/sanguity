@@ -168,7 +168,8 @@ def as_reported(db, pid):
 
 # ---------------------------------------------------------------- what's there to match to
 
-WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk")   # a series' marks worked out each time its profile's
+JOINED_FROM = "joinedFrom"   # (#1695) a served series charted as its lab by listed: the name it was charted under before
+WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk", JOINED_FROM)   # a series' marks worked out each time its profile's
 # records are put together (crossmatch.apply, copies and unlisted; units.annotate), never kept from a file
 SRC_FMT = "src_fmt"   # (#1549) a loaded export's series: the importer it came from (records.store), for its matches
 
