@@ -171,12 +171,24 @@ def once(db, s, profile_id, action, ip, detail=None, key=None):
     log(db, action, s, profile_id, detail() if callable(detail) else detail, ip, s["sid"], item=key)
 
 
+_prune_said = []   # (#1735) a clean-up skipped was said, once until one runs
+
+
 def _prune_now_and_then(db):
     now = dbm.now()
     last = int(dbm.meta_get(db, "activity_pruned") or 0)
     if now - last < 86400:
         return
-    db.execute("DELETE FROM activity WHERE at < ?", (now - config.setting("ACTIVITY_DAYS") * 86400,))
+    from . import settings
+    if not config.saved_ignored() and ("activity.days" in settings.unread_rows(db) or settings.saved_unreadable()):
+        # (#1735) the days an admin saved aren't known: the default's (365) would delete for good what they kept longer
+        if not _prune_said:
+            _prune_said.append(True)
+            print("[activity] The daily clean-up of old activity is skipped while the saved activity.days (Activity kept "
+                  "for) can't be read: nothing is deleted until it can, or it's saved again.", flush=True)
+    else:
+        _prune_said.clear()
+        db.execute("DELETE FROM activity WHERE at < ?", (now - config.setting("ACTIVITY_DAYS") * 86400,))
     dbm.meta_set(db, "activity_pruned", str(now))
 
 
