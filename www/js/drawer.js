@@ -580,7 +580,7 @@ function docText(d) {
   const box = el("div", {class: "doc-text"});
   api(`profiles/${PROFILE.id}/document-text/${doc}`).then(r => r.ok ? r.json() : null).then(t => {
     if (!t || !box.isConnected) return;
-    const of = `${t.read} of its ${t.pages} pages`, part = t.capped === "pages" ? `Only the first ${of} were read.`
+    const of = `${t.read} of its ${t.pages ?? `more than ${t.max_pages}`} pages`, part = t.capped === "pages" ? `Only the first ${of} were read.`
       : t.capped === "time" ? `Reading stopped after ${t.max_minutes} minutes, with ${of} read.` : t.pages > t.read ? `${of[0].toUpperCase() + of.slice(1)} could be read.` : "";
     const name = t.source === "ocr" ? "Text found by text recognition" : "Text in this PDF";
     if (t.state === "found") box.replaceChildren(el("details", {class: "res"}, el("summary", {}, el("span", {text: name}), el("span", {class: "spacer"}), icon("chevron-down")), el("div", {},
