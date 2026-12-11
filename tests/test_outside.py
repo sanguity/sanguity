@@ -905,7 +905,7 @@ class View(unittest.TestCase):
         settings.forget_saved()
         self.addCleanup(settings.forget_saved)
         netguard.take()
-        with mock.patch.object(settings, "SAVED_SECONDS", 0):
+        with mock.patch.object(settings, "SAVED_SECONDS", 0):  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
             self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "")
             with mock.patch.object(sqlite3, "connect", busy):
                 self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "", "the values last read")

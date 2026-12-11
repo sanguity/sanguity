@@ -1123,8 +1123,9 @@ class OIDC(unittest.TestCase):
         settings.forget_saved()
         self.addCleanup(settings.forget_saved)
         self.assertNotIn("off", client().get("/api/login/oidc").json())
-        with mock.patch.object(settings, "SAVED_SECONDS", 0), mock.patch.object(sqlite3, "connect", busy), \
-                mock.patch.dict(settings._saved, good=None), redirect_stdout(io.StringIO()):
+        with (mock.patch.object(settings, "SAVED_SECONDS", 0),  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+              mock.patch.object(sqlite3, "connect", busy),
+              mock.patch.dict(settings._saved, good=None), redirect_stdout(io.StringIO())):
             p = client().get("/api/login/oidc").json()
         said = p.get("off", "")
         self.assertIn("won't contact the sign-in provider: the saved settings can't be read just now", said)
