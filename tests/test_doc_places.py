@@ -227,6 +227,21 @@ class SecurityReviewTests(unittest.TestCase):
         self.maxDiff = None
         self.assertEqual(bad, [])
 
+    def test_each_numbered_finding_names_tests_that_exist(self):
+        """The numbered list of what writing the review found, under the settings section: a finding that names a test
+        names its file, and the test is that file's; one still open names its issue instead."""
+        body = review_section(read(REVIEW), "Settings that change who can reach what")
+        items = re.findall(r"^\d+\. (.*?)(?=^\d+\. |^\s*$|\Z)", body, re.M | re.S)
+        self.assertGreaterEqual(len(items), 6, "the findings are listed")
+        bad = []
+        for i, item in enumerate(items, 1):
+            if "`test_" in item or "tests/" in item:
+                bad += tests_unnamed(f"finding {i}", item)
+            elif not re.search(r"\bopen\b.*#\d+|#\d+.*\bopen\b", item, re.S):
+                bad.append(f"finding {i}: names no test, nor an open issue")
+        self.maxDiff = None
+        self.assertEqual(bad, [])
+
     # (#1471) the features added since 0.2.0, each a section of its own under "Features since Phase 1": by the issues
     # its heading names
     FEATURES = {"follow-ups": ("#1138",), "records requests": ("#1133",), "family history": ("#1134",),
