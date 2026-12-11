@@ -7574,7 +7574,7 @@ def main():
             for r in held:
                 r.continue_()
             strict.unroute(links_api)
-            strict.wait_for_selector("#links .share-form input[aria-label='Name for this link']", timeout=10000)
+            strict.wait_for_selector("#links .share-form .share-opts input[maxlength='80']", timeout=10000)
             check("share links: New share link clicked before the panel has loaded opens the form once it has (#306)",
                   early == [1, 0] and strict.locator("#links .share-form").count() == 1, early)
             # #498: Cancel closes the form with focus back on New share link, in sight (it fell to the page)
@@ -7596,7 +7596,7 @@ def main():
             # #1103: Records from starts empty (every record, of any date, said so), not a year back; on a phone each section's
             # box is its name alone, what it shows said in full in what a holder sees
             from1103 = strict.evaluate("""() => { const f = document.querySelector('#links .share-form'), vis = () => [...f.querySelectorAll('.sl-what')].filter(w => w.checkVisibility()).length;
-            return [f.querySelector('input[aria-label=From]').value, f.querySelector('.share-sees').textContent.includes('of any date'), vis()]; }""")
+            return [f.querySelector('input[type=date]').value, f.querySelector('.share-sees').textContent.includes('of any date'), vis()]; }""")
             strict.set_viewport_size({"width": 375, "height": 900})
             strict.wait_for_timeout(100)
             from1103.append(strict.evaluate("[...document.querySelectorAll('#links .share-form .sl-what')].filter(w => w.checkVisibility()).length"))
@@ -7604,9 +7604,9 @@ def main():
             strict.wait_for_timeout(100)
             check("share links: Records from starts empty, every record (“of any date”), and a phone's boxes are the sections' names alone (#1103)",
                   from1103[0] == "" and from1103[1] and from1103[2] > 0 and from1103[3] == 0, from1103)
-            form.locator("input[aria-label='Name for this link']").fill("Dr. Fictional")
+            form.locator(".share-opts input[maxlength='80']").fill("Dr. Fictional")
             form.locator("input[value=medications]").uncheck()
-            form.locator("input[aria-label=From]").fill("")
+            form.locator("input[type=date]").first.fill("")
             form.locator(".share-labs input[type=radio]").nth(1).check()
             # (#1335) a lab by the name the owner sees it by, its series' name the box's value
             lab = form.locator(".share-labpick label").first.evaluate("l => l.childNodes[1].textContent.trim()")
@@ -7615,6 +7615,18 @@ def main():
             check("share links: the form says plainly what a holder of the link can see",
                   all(w in sees for w in ("Anyone who has this link", "My records", "Visits and hospital stays", f"only {lab}", "of any date",
                                           "no documents", "nothing can be changed", "logged")) and "Medications" not in sees, sees[:400])
+            # #1500: the name box, From and To are named by their visible labels alone (they had an aria-label of their own, a
+            # second name), and a section's checkbox by its title alone, described by what it shows
+            names1500 = strict.evaluate("""() => { const f = document.querySelector('#links .share-form'); return {
+              fields: [...f.querySelectorAll('.share-opts > label input, .share-opts .row input')].map(i => [i.hasAttribute('aria-label'), i.labels[0].textContent.trim()]),
+              sections: [...f.querySelectorAll('.share-sections input')].map(i => [i.hasAttribute('aria-label'), i.labels[0].querySelector('b').textContent,
+                (document.getElementById(i.getAttribute('aria-describedby')) || {}).className]) }; }""")
+            sec1500 = form.get_by_role("checkbox", name="Visits and hospital stays", exact=True)
+            check("share links: the name box, From and To are found by their visible labels, a section's checkbox by its title alone, described by what it shows (#1500)",
+                  all(not a for a, _ in names1500["fields"]) and len(names1500["fields"]) >= 3 and sec1500.count() == 1
+                  and all(not a and c and "sl-what" in c for a, _, c in names1500["sections"])
+                  and form.get_by_role("textbox", name='Name, so you know which link it is (only owners see it)', exact=True).count() == 1
+                  and form.get_by_label("to (empty: no end)", exact=True).count() == 1, names1500)
             # #288: what a holder will see beside the choices where there's room, with Make the link under it; one under the
             # other, fitting, narrower and on a phone; an option changed changes it. #1275: by the panel's own width (810 px,
             # about 1400 px beside the sidebar), measured well clear of the switch so a pixel more or less of the shell
@@ -36761,6 +36773,13 @@ def main():
             page.wait_for_selector("#tfBody form input[type=password], #tfBody .pw input", timeout=10000)
             page.wait_for_selector("#pkBody form input[type=password], #pkBody .pw input, #pkWhy:not([hidden])", timeout=10000)
             pw492 = {"account": js(pw_fields)}
+            # #1500: each textbox in Settings → You's cards has a name of its own that holds its visible label or placeholder (2.5.3)
+            n1500 = js("""[...document.querySelectorAll('#password, #twofa, #passkeys, #oidc')].flatMap(c => [...c.querySelectorAll('input:not([type=hidden])')].filter(x => x.checkVisibility()))
+                .map((x, i) => { x.dataset.ax1500 = i; const l = x.labels[0]; return x.placeholder || (l && [...l.childNodes].find(n => n.nodeType === 3).textContent.trim()); })""")
+            names1500 = [[ax_said(page, f"[data-ax1500='{i}']")[0], v] for i, v in enumerate(n1500)]
+            check("Settings → You: every textbox has its own name, holding its visible label or placeholder (#1500)",
+                  len(names1500) >= 5 and len({n for n, _ in names1500}) == len(names1500) and all(v and v in n for n, v in names1500)
+                  and "Your password, to turn it off" in [n for n, _ in names1500], names1500)
             # #1198: Turn off (answered here, as if it had signed out two other devices) says it's off and how many went,
             # once the card is drawn again (nothing was said: the Turn on form came back silently), focus on its password
             tf_off, tf_offed = json_ok('{"on": false, "required": false}'), json_ok('{"ok": true, "must_change_pw": false, "signed_out_elsewhere": 2}')
@@ -36777,7 +36796,7 @@ def main():
             page.unroute("**/api/me/2fa", tf_off)
             page.unroute("**/api/me/2fa/off", tf_offed)
             check("Turning off two-factor sign-in says so, with how many other devices it signed out, focus on the password beside Turn on "
-                  "(#1198: nothing was said)", any("Two-factor sign-in is off. Signed out 2 other devices." in t for t in off1198[0]) and off1198[1] == "Your password", off1198)
+                  "(#1198: nothing was said)", any("Two-factor sign-in is off. Signed out 2 other devices." in t for t in off1198[0]) and off1198[1] == "Your password, to turn on two-factor sign-in", off1198)
             page.unroute(re.compile(r".*/api/me/passkeys\?.*"), pk_ok)
             # #540: at 127.0.0.1 the passkeys card says where they work, its address a link to this page there (it
             # was words, and had no path)
@@ -36811,7 +36830,7 @@ def main():
             pw492["sources"] = js(pw_fields)
             check("every password field has Show, named for what it holds: You's, Install's (Account's and Admin's before #991) and a Health Link's passcode (#492)",
                   pw492 == {"account": [["pwCur", "Show current password"], ["pwNew", "Show new password"], ["pwNew2", "Show repeated password"],
-                                        ["Your password", "Show password"]],
+                                        ["Your password, to turn it off", "Show password"]],
                             "admin": [["Your password, or a code from your authenticator app", "Show password or code"],
                                       ["signin-secret", "Show client secret"],   # (Sign-in provider's, beside Accounts since #1119)
                                       ["notifyToken", "Show access token"], ["fSecret", "Show client secret"]],
@@ -37250,7 +37269,7 @@ def main():
             tf590.append([js("document.getElementById('tfMsg').textContent"), js("!!document.querySelector('#twofa .tf-key')")])
             problems[before590:] = [x for x in problems[before590:] if "403" not in x]   # the wrong password's refusal
             check("Turning on two-factor sign-in asks for your password first, with Show, and a wrong one is said, with nothing to scan (#590)",
-                  tf590 == [[["Your password", "Show password"]], ["Your password is wrong.", False]], tf590)
+                  tf590 == [[["Your password, to turn on two-factor sign-in", "Show password"]], ["Your password is wrong.", False]], tf590)
             page.set_viewport_size({"width": 375, "height": 667})
             page.locator("#tfBody input[type=password]").fill(PW)
             page.locator("#twofa").get_by_role("button", name="Turn on").click()
@@ -37569,7 +37588,7 @@ def main():
             # below, which drew Share links' panel again (sharing.js pick) and lost it
             page.click("#setNav a[data-group=links]")
             page.locator("#links button", has_text="New share link").click()
-            page.fill("#links .share-form input[aria-label='Name for this link']", "Kept 527")
+            page.fill("#links .share-form .share-opts input[maxlength='80']", "Kept 527")
             page.locator("#links .share-form button[type=submit]").click()
             page.wait_for_selector("#links .share-made .share-url", timeout=10000)
             made527 = js("document.querySelector('#links .share-made .share-url').value")
@@ -38582,7 +38601,10 @@ def main():
             pk.wait_for_selector("#pkBody form")
             pwpk527 = pk.evaluate("[...document.querySelectorAll('#pkBody .pw')].map(p => [p.querySelector('input').getAttribute('aria-label'), p.querySelector('.pw-show')?.getAttribute('aria-label')])")
             check("adding a passkey's password has Show, named for it (#492; at localhost, as passkeys can't be made at 127.0.0.1, #527)",
-                  pwpk527 == [["Your password", "Show password"]], pwpk527)
+                  pwpk527 == [["Your password, to add a passkey", "Show password"]], pwpk527)
+            add1500 = [pk.get_attribute("#pkBody input[type=password]", "aria-label"), pk.get_attribute("#pkBody input:not([type=password])", "aria-label"), pk.locator("#pkBody input:not([type=password])").get_attribute("placeholder")]
+            check("adding a passkey: its password and its name box have names of their own, the name starting with its placeholder (#1500)",
+                  add1500[0] == "Your password, to add a passkey" and add1500[1].startswith(add1500[2]) and add1500[1] != add1500[2] and add1500[2], add1500)
             pk.set_viewport_size({"width": 375, "height": 667})   # (#519, below)
             pk.locator("#pkBody input[type=password]").fill(PW)
             pk.locator("#pkBody").get_by_role("button", name="Add a passkey").click()
@@ -38742,7 +38764,9 @@ def main():
                     pk.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
                     said590 = pk.evaluate("""(d => [d.querySelector('.pw > input') === document.activeElement, d.querySelector('.pw-show')?.getAttribute('aria-label'),
                       d.querySelector('label')?.textContent.startsWith('Your password')])(document.querySelector('dialog.sg-ask[open]'))""")
+                    name1500 = pk.get_attribute("dialog.sg-ask[open] .pw > input", "aria-label")
                     said590.append(answer_ask(pk, fill=PW)[1])
+                    said590.append(name1500)
                 else:
                     answer_ask(pk, fill=PW)
                 pk.wait_for_function(f"!{pk_names}.includes('{n}')", timeout=10000)
@@ -38755,7 +38779,7 @@ def main():
             check("passkeys' Remove leaves focus on the next passkey's Remove, else the one before's, in sight (#502: it fell to the page)",
                   len(pk_left) == 1 and pk502 == [["Remove", "Old phone 502", True], ["Remove", pk_left[0], True]], [pk502, pk_left])
             check("…(#590) Remove asks for your password, focus on it, with Show, and says every other device is signed out (it asked neither)",
-                  said590[:3] == [True, "Show password", True] and "Every other device signed in to your account is signed out." in said590[3], said590)
+                  said590[:3] == [True, "Show password", True] and said590[4] == "Your password, to remove Old key 502" and "Every other device signed in to your account is signed out." in said590[3], said590)
             check("…(#597) and that your calendar feeds are turned off too, with how many as it asks (#962: one made since the page loaded too), which "
                   "they are once it's removed",
                   feeds597 >= 1 and ("Your calendar feed is turned off too" if feeds597 == 1 else f"Your {feeds597} calendar feeds are turned off too") in said590[3]
