@@ -360,11 +360,11 @@ const visible = e => !e.hidden && state.cats.has(CAT_OF[e.k]?.k) && inRange(e) &
 const tip = $("#tip");
 /* beside the pointer, right and below, else left or above; kept 8 px inside the screen (#476: a phone's 270 px tip ran
    off its left), and where it fits on neither side, over the pointer's column, above or below it */
-function showTip(nodes, ev) {
+function showTip(nodes, ev, top = null) {   // top: the tip's own top, where it mustn't be beside the point (chartkit.js ckTip)
   tip.replaceChildren(...nodes.filter(Boolean)); tip.style.display = "block";
   const pad = 14, m = 8, r = tip.getBoundingClientRect(), W = document.documentElement.clientWidth, H = innerHeight, {clientX: cx, clientY: cy} = ev;
   const side = cx + pad + r.width <= W - m ? cx + pad : cx - pad - r.width >= m ? cx - pad - r.width : null;
-  const y = cy + pad + r.height <= H - m ? cy + pad : cy - pad - r.height;
+  const y = top ?? (cy + pad + r.height <= H - m ? cy + pad : cy - pad - r.height);
   const clamp = (v, size, max) => Math.max(m, Math.min(v, max - m - size));
   tip.style.left = clamp(side ?? cx - r.width / 2, r.width, W) + "px"; tip.style.top = clamp(y, r.height, H) + "px";
 }
