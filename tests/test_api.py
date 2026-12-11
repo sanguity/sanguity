@@ -162,7 +162,7 @@ class Api(unittest.TestCase):
 
     def version_label(self, root, image=""):
         from server import general
-        with mock.patch.object(general, "ROOT", root), mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": image}):
+        with mock.patch.object(general, "ROOT", root), mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": image}):  # weakened: ROOT points at a made-up checkout so the version said for it can be checked; nothing checked is skipped
             return general.version()["label"]
 
     def test_version_a_checkout_says_its_last_release_and_commit(self):
@@ -184,7 +184,7 @@ class Api(unittest.TestCase):
         sha = "abc1234def5678" + "0" * 26
         root = self.version_root({"HEAD": sha})
         from server import general
-        with mock.patch.object(general, "ROOT", root):
+        with mock.patch.object(general, "ROOT", root):  # weakened: ROOT points at a made-up checkout so the version said for it can be checked; nothing checked is skipped
             for name in ("ben",):
                 me = self.login(name).get("/api/me").json()
                 self.assertEqual(me["label"], "0.3.0-dev (abc1234)", name)
