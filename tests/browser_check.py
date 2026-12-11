@@ -21793,14 +21793,14 @@ def main():
             check("…and the review's counts (new, already here, possibly the same) are a list", re.search(r"- list:(\n\s+- listitem: .*){3}", snap1424) is not None, snap1424)
             # ---- #1458, #732, #681, #807: with text at 200% (the root's size, as the browser's own setting makes it) no word breaks
             # in the middle (a name or a title on two lines, "Inconclus / ive") where the layout can give it the room: the words
-            # of letters, four to sixteen of them, in what's shown, each on one line (a longer one, a path or a link may break
-            # as the last resort); a screen reader's hidden text isn't looked at. Each page in a context of its own, the
+            # of letters, four to thirteen of them, in what's shown, each on one line (a longer one, part of a path or a link, and
+            # the headline's (#1315) may break as the last resort); a screen reader's hidden text isn't looked at. Each page in a context of its own, the
             # records tab switched to once it's there
             BROKEN1458 = r"""() => { const out = [], seen = new Set(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
               const hidden = a => { for (; a && a !== document.body; a = a.parentElement) { const c = getComputedStyle(a); if (c.clipPath !== 'none' || (c.position === 'absolute' && a.getBoundingClientRect().width < 4)) return true; } return false; };
-              for (let n; (n = w.nextNode()); ) { const p = n.parentElement; if (!p || !p.checkVisibility() || p.closest('svg, script, style, [hidden]')) continue;
+              for (let n; (n = w.nextNode()); ) { const p = n.parentElement; if (!p || !p.checkVisibility() || p.closest('svg, script, style, [hidden], .page-title')) continue;
                 const b = p.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || hidden(p)) continue;
-                for (const m of n.textContent.matchAll(/(?<![\p{L}\d])\p{L}{4,16}(?![\p{L}\d])/gu)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+                for (const m of n.textContent.matchAll(/(?<![\p{L}\d\/_])\p{L}{4,13}(?![\p{L}\d\/_])/gu)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
                   if (new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size > 1 && !seen.has(m[0])) { seen.add(m[0]); out.push(m[0] + ' in ' + (p.closest('[id]') || p).id + '.' + String(p.className).split(' ')[0]); } } }
               return out; }"""
             def broken_at(width, path, tab=None, text=2):
