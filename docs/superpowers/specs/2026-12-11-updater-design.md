@@ -1,6 +1,6 @@
 # One-click update for Docker installs, through an optional updater container (design)
 
-2026-12-11. Issue #1598 (follows #1597, the update notice). Schema step 77. Release 0.4.0.
+2026-12-11. Issue #1598 (follows #1597, the update notice). One schema step (UPD here: the next free step when it lands). Release 0.4.0.
 
 ## 1. Intent and why
 
@@ -250,11 +250,14 @@ app is the only writer of the database and the activity log.
    It writes `ready_for_backup`. A failure here changes nothing and ends as `failed` with the reason.
 3. **Freeze and back up (app).** When the app sees `ready_for_backup`, it sets meta `update.freeze` (the run id and
    time) and queues a backup through `backup_jobs.submit(kind="backup", origin="update")`. Then:
-   - **While the freeze is on,** the `guard` middleware (`server/main.py:330`) answers every non-GET `/api/` request
+   - **While the freeze is on,** the `guard` middleware (`server/main.py:330`), through the route-policy hook the demo-mode design owns
+     (`route_policy`, mode `"updating"`, checked after the sharing listener's mark and demo mode; reviewer), answers every non-GET `/api/` request
      with 503 "Sanguity is updating to 0.4.1. Try again in a few minutes." (`Retry-After: 60`). Only the update's
      own status and cancel routes are let through. Sign-ins wait too, because they write a session.
    - **The background loops pause:** the backup schedule (`run_due`), sync pulls, import jobs and notification
-     sends.
+     sends, and every writer thread 0.4.0 adds: the off-site thread (#156), finance fetches (#1164), the OCR
+     thread's text and Documents' `sha` backfill, and the refill check (reviewer: one `updater.frozen()` check each,
+     tested with the freeze).
    - **After the backup** finishes, the app runs `backup.check()` on it.
    - **If the check is good,** the app writes `backup.json` `{id, name, schema, ok: true}`.
    - **If it isn't,** the app ends the run as `failed` ("The backup before updating didn't check out: …"), lifts the
@@ -375,10 +378,10 @@ This is deterministic, because the state and the file copies are on disk.
   only the manual steps.
 - **The packages.** `ghcr.io/sanguity/sanguity-updater` must be made public, like the app's package (deploy/README).
 
-### 5.7 Data (schema step 77)
+### 5.7 Data (step UPD)
 
 ```sql
--- version 77: one-click updates through the updater (#1598): one row per update asked for, and how it went
+-- version UPD (the next free step): one-click updates through the updater (#1598): one row per update asked for, and how it went
 CREATE TABLE update_runs(
     id INTEGER PRIMARY KEY,
     run TEXT NOT NULL UNIQUE,                 -- the mailbox request's id (a UUID)
@@ -393,7 +396,7 @@ CREATE TABLE update_runs(
     created INTEGER NOT NULL, finished INTEGER);
 ```
 - Meta `update.freeze` holds `{run, at}` while the freeze is on. `backup_runs.origin` needs `'update'`. That is a
-  table rebuild of `backup_runs` in the same step 77, copying every row, with `origin` CHECK `('manual', 'schedule',
+  table rebuild of `backup_runs` in the same step UPD, copying every row, with `origin` CHECK `('manual', 'schedule',
   'update')`.
 - Nothing here is health information, so nothing is sealed. The newest 50 rows are kept.
 - `docs/database.md` gets a section "Updates (install-wide)".
@@ -468,7 +471,9 @@ the live region is polite, the dialog is the shared `ask()`, and focus returns t
 - No push notification. The person who pressed the button is watching. Admins see the result on their next page,
   through the "Updated to" or rolled-back notice.
 - Outside connections: the Docker daemon pulls from `ghcr.io`, not Sanguity, but the install should list it.
-  `outside.record(db, None, "ghcr.io", "One-click update")` is called when the request is written.
+  `outside.record(db, None, "ghcr.io", "One-click update")` is called when the request is written. `outside.kind_of`
+  maps that purpose to the existing `updates` kind (its switch is the update check, which Update now needs anyway),
+  so there is no new kind (reviewer: the outside-kinds pattern is owned by the finance design, §5.3).
 
 ### 5.11 Implications
 - **Backups:** each update makes one backup with origin `update`. It counts against `keep` like any backup, and is
@@ -574,7 +579,7 @@ step 2.
      `updates.check` parses them. `changelog.py` checks `update.json`.
    - Done when the release job's dry run (`act` or a `workflow_dispatch` test tag in a fork) shows both digests in
      the body, and unit tests parse them.
-2. **Schema 77 and the app side.**
+2. **Step UPD and the app side.**
    - Scope: `update_runs` and the `backup_runs.origin` rebuild. `server/updater.py` (mailbox, freeze, finishing
      runs). The routes. The activity entries. `restore --rollback`.
    - Done when the app-side unit tests pass against hand-written mailbox files.

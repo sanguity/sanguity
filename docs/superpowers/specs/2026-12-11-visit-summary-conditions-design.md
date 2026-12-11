@@ -1,6 +1,6 @@
 # Visit summary: conditions and allergies (#1373): design
 
-Status: design for 0.4.0. No schema step (block 83-85 is used by refill running low and visit prep).
+Status: design for 0.4.0. No schema step.
 Related: visit prep (`2026-12-11-visit-prep-design.md`, which changes the questions section of the same page),
 emergency card (#1126, which already reads allergies and active problems), share links (#47).
 

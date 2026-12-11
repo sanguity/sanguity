@@ -1,12 +1,13 @@
 # Public demo mode (#1176): design
 
-Status: design for 0.4.0, schema block 79-80: this design needs no schema step (meta keys only, 5.1 and 5.6); the
-sharing port (#1339) takes 79. Hosting (the VPS,
+Status: design for 0.4.0: this design needs no schema step (meta keys only, 5.1 and 5.6). Owner, 2026-12-11: demo
+mode stays read-only as designed (a per-visitor sandbox was turned down as too costly; ROADMAP idea). Hosting (the VPS,
 Cloudflare, the compose file on it) is out of scope: this is the app's part.
 
 Shares a mechanism with the sharing-only port (#1339, `2026-12-11-sharing-port-design.md`): **route allow-lists by
-mode**, one module (`server/route_policy.py`) and one exhaustive route test. Whichever lands first builds it; the
-other adds its table. See "Shared with the sharing port" below.
+mode**, one module (`server/route_policy.py`) and one exhaustive route test. (reviewer) This design owns it; its
+slice 1 lands before any other 0.4.0 slice that adds a route (overview foundation F1), and the sharing port and the
+updater's freeze add their modes to it. See "Shared with the sharing port" below.
 
 ## 1. Intent and why
 
@@ -221,6 +222,12 @@ Applied in `main.guard` (`main.py:330`), after the host check and before the cro
     `guide.html`, `providers.html`, `sharing.html` (a viewer's own calendar feed; making one is refused), and
     `login.html` (the redirect above);
   - 404: `setup.html`, `admin.html`, `import.html`, `sources.html`, `connect.html`, `/connect/return`, `share.html`.
+  **Routes and pages other 0.4.0 designs add** (reviewer): each gets its DEMO verdict in the PR that adds it (the
+  exhaustive test fails otherwise). Reads a viewer may make are ALLOW (Documents' listing, zip and doc-tags, appeals,
+  explanations, news, supply, prep, household, diagnostic without errors); every write READ_ONLY; admin and
+  editor-only routes HIDDEN (look, finance, offsite, updates, scanned-lab reads). `household.html` is served.
+  `PUT …/news/seen` is a background call, as `latest/seen` is. Visit prep removes `PUT …/summary/questions`; its PR
+  takes the route out of the table. The updater's freeze is a third mode in the same hook, after this one.
   The demo must run with the app serving the pages (`SANGUITY_SERVE_STATIC=1`, or built-in HTTPS); start refuses
   demo mode without one of them, so nginx can't serve `setup.html` around the policy.
 
@@ -274,7 +281,10 @@ next month), records requests (one received, one waiting), and in settings.json:
 sex, heights), the emergency card's fields, a key document mark on the demo report. `demo.own_parts` passes every
 `export.PARTS` part plus "insurance", not only three. The setup-build demo (`docker/setup.py`) and Settings → Demo
 profile get the fuller demo too. 0.4.0 features that add pages (Documents #1398-#1402, scanned lab reports, claim
-appeals, visit prep, household view) each add their fictional data here as part of their own slices.
+appeals, visit prep, household view) each add their fictional data here as part of their own slices; so do refill
+running low, visit summary conditions, What's new and records that need a look. Finance, off-site, updater and the
+sharing port add none (off in demo). (reviewer: this design owns the demo data; its slice 5 lands early, overview
+F4, so later features extend the fuller generator.)
 
 ### 5.9 What a visitor sees
 ```
@@ -382,11 +392,12 @@ both themes.
 1. **The visitor's role.** (a) Viewer, as proposed: the pages show what a viewer sees, edit buttons hidden; two walls
    (role and table) against writes. (b) Editor: forms and buttons visible so visitors see how adding things works,
    every save refused by the table; one wall fewer, more "refused" moments, and editor-only reads (export, edits,
-   watch receiver secret) to classify. **Pick: (a) viewer.**
+   watch receiver secret) to classify. **Pick: (a) viewer.** (reviewer: answered by the owner on 2026-12-11, "read-only as designed".)
 2. **Personal settings in the demo.** (a) Refused like every write; the light/dark switch still works per browser.
    (b) The proposal's browser-only settings: a shim in `util.js`, but the server applies some (units in the PDFs), so
    page and PDF would disagree. (c) An ephemeral account per visit so settings save for that visit: account creation
-   open to the internet, sweeps, more writes. **Pick: (a).**
+   open to the internet, sweeps, more writes. **Pick: (a).** (reviewer: answered by the owner on 2026-12-11; (c) went
+   to ROADMAP as an idea.)
 
 Designer's calls (not questions): cookieless visitor instead of per-visit sessions (4.1 C; the proposal's session
 cap, two-hour sessions and sweep become unnecessary); in-app daily reset instead of an external cron; `login.html`

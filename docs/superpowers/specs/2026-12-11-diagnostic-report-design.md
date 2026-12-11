@@ -1,6 +1,6 @@
 # A diagnostic report a person downloads and attaches to an issue, anonymous (design)
 
-2026-12-11. Issue #1118 (milestone 0.4.0). No schema step (block 81-82 is used by #1164; this needs none).
+2026-12-11. Issue #1118 (milestone 0.4.0). No schema step.
 
 ## 1. Intent and why
 
@@ -270,6 +270,21 @@ browser_check part (tests/browser_check.py, "Report a problem"):
      fixable without asking for `docker compose logs`.
    **Recommended: (b).** The quiet-traceback rule already keeps messages out of the logs; this shows less than the
    logs do, and only when an admin asks.
+
+## Fields other 0.4.0 designs add (reviewer: this design owns the list)
+
+Each lands with the feature's own slice, as bools, ints and fixed enums only, and each install setting a feature adds
+goes in `SETTINGS_IN` or `SETTINGS_OUT` in that slice (the test forces it):
+- **Server (admins):** sharing port on, its TLS mode (enum), trusted proxies set (bool), never the address
+  (#1339); off-site kind (enum s3/sftp/webdav/off), escrow on, who deletes (enum), late, copies (int), never the
+  host, bucket or secret (#156); updater present and ready (bools), last run's state (enum of `update_runs.state`)
+  (#1598); finance switch and links by kind and state (#1164); the `offsite` and `finance` outside kinds' switches;
+  demo mode on (bool, #1176); `explanations.json` entry counts and its hash (#1520).
+- **What you can see (per profile):** documents, catalogue rows, tags, rules, Inbox count (Documents); appeals by
+  status (enum counts); supply rows and how many have Remind me (refill); preps and items, never private ones'
+  counts of other accounts (visit prep); `news_seen` present (bool); Waiting for you counts by section (records that
+  need a look); household profiles shown (int, the account's own). New event kinds and import formats (Documents'
+  `documents`, `scan-labs`, `firefly`, `simplefin`) join the fixed lists.
 
 ## Overlaps with other 0.4.0 work
 

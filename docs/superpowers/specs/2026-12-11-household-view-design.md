@@ -1,7 +1,6 @@
 # Household: today across every profile you look after (design)
 
-Status: design for 0.4.0, 2026-12-11. Schema block 86-88 is shared with What's new and Records that need a look;
-**this feature takes no schema step** (its one stored choice is a per-account setting, which needs none).
+Status: design for 0.4.0, 2026-12-11. **This feature takes no schema step** (its one stored choice is a per-account setting, which needs none).
 
 ## 1. Intent and why
 
@@ -225,9 +224,9 @@ so). No other entry: reading Household is a view, and a dose logged from it is t
   profile export today).
 - Backups and restore: the settings rows are in the database as every user setting is; ACCESS_TABLES unchanged.
 - Share links and calendar feeds: never include Household; no route reachable without a session.
-- Sharing-only port (#1339): `/api/household` and `household.html` must be on the main listener only (add to that
-  feature's deny list).
-- Demo mode (#1176): Household works read-only, as each profile does there (its write calls are the existing
+- Sharing-only port (#1339): `/api/household` and `household.html` are on the main listener only: the sharing listener
+  is deny-by-default, so nothing is added for them (reviewer).
+- Demo mode (#1176): `household.html` is in `route_policy.pages("demo")` and `GET /api/household` is ALLOW. Household works read-only, as each profile does there (its write calls are the existing
   routes, which demo mode refuses).
 - Key rotation: nothing new encrypted.
 - Deletion: a deleted profile or an ended membership simply stops appearing (membership is read per request). The

@@ -1,7 +1,6 @@
 # A "sharing only" port (#1339): design
 
-Status: design for 0.4.0, schema block 79-80. Uses **schema 79** (one step, owner decision 1's pick); 80 is not
-needed. ROADMAP.md lists the idea under "ideas not planned yet"; the issue's write-up is the ROADMAP line: "A second
+Status: design for 0.4.0. One schema step (SHR here: the next free step when it lands; owner decision 1's pick). ROADMAP.md lists the idea under "ideas not planned yet"; the issue's write-up is the ROADMAP line: "A second
 listener that serves only share-link pages and calendar feeds, so those can reach the internet without the sign-in
 page, Settings or the API."
 
@@ -125,15 +124,15 @@ The published port is the container's: `.env` `SHARING_PUBLISHED_PORT` in the co
 like HTTPS), a port field in TrueNAS/Unraid/CasaOS, empty by default. Inside the container the default is 8444.
 (designer's call: port numbers; published default 8732, after web 8730 and receiver 8731.)
 
-### 5.2 Data (schema 79)
-One step, version 79:
+### 5.2 Data (step SHR)
+One step, SHR (the next free step when it lands):
 ```sql
 ALTER TABLE share_links ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;     -- 1: may be opened through the sharing port
 ALTER TABLE calendar_feeds ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;  -- 1: may be fetched through the sharing port
 ```
 Existing links and feeds are 0: turning the port on exposes nothing made before. Plain integers, not secrets, so no
 encryption and nothing for key rotation. docs/database.md: both columns in the share-link and calendar-feed sections.
-(If owner decision 1 picks (a), no schema step: 79 and 80 go unused.)
+(If owner decision 1 picks (a), no schema step.)
 
 ### 5.3 The listener
 - `server/__main__.py`: when `SHARING_PORT` is set, `sharing_server(app, port, tls_files)` builds a uvicorn server
@@ -206,7 +205,8 @@ Settings → Install → General → Sharing port:
  Trusted proxies   [172.18.0.0/16]
  Check: https://share.example.org/robots.txt answers from this server  [Check now]
 ```
-"Check now" is a browser-side fetch from the page to the sharing address's `/robots.txt` (no server outside contact).
+"Check now" opens the sharing address's `/robots.txt` in a new tab, a link the admin follows (reviewer: a fetch from
+the page to another origin is blocked by the CSP's `default-src 'self'`, and the server contacts nothing).
 Accessibility: the checkbox has its explanation as `aria-describedby`; the badge is text; WCAG AA contrast.
 
 ### 5.7 Export, backup, deletion, demo, key rotation
@@ -261,7 +261,7 @@ Unit (`tests/test_sharing_port.py`, the sharing app built with `sharing.sharing_
   certificate refused; demo mode with a sharing port refuses to start.
 - `test_making`: `internet` refused without a sharing port; answers' base is the sharing address; activity details.
 - `test_calendar_link_back`: on the sharing listener without `PUBLIC_ORIGINS`, events have no URL.
-- `test_schema_79`: an upgrade from 78 leaves existing links/feeds at 0.
+- `test_schema_sharing`: an upgrade from the step before leaves existing links/feeds at 0.
 - `test_b3`-style: `https_guard.Limits` on the sharing app caps the two routes as nginx does.
 - `__main__`: `healthy()` false until the sharing server has started; it isn't started without `SHARING_PORT`.
 - `deploy/check.py`: each template's optional port field, empty by default; compose's commented mapping.
@@ -274,10 +274,10 @@ dialog and Settings group in both themes.
 
 ## 8. Slices (one PR each, in order)
 
-1. **route_policy + sharing table** (or reuse it if demo's slice 1 landed): `route_policy.py`, the `guard` hook for
-   the listener mark, the exhaustive test helper. Done when: a test scope marked "sharing" gets 404 on every route but
+1. **The sharing table** (after demo's slice 1, which builds `route_policy.py`, the `guard` hook and the exhaustive
+   test helper: overview foundation F1): the `SHARING` table, `pages("sharing")` and the listener mark's mode. Done when: a test scope marked "sharing" gets 404 on every route but
    the two.
-2. **Settings and schema 79**: the four settings with their checks, `RISKY`, the columns. Done when: settings tests
+2. **Settings and step SHR**: the four settings with their checks, `RISKY`, the columns. Done when: settings tests
    and the upgrade test pass; the page shows the group.
 3. **The listener**: `sharing.py` (Peer, headers, Only, static files, robots), `__main__` start and health, demo
    refusal. Done when: the only-listed-routes, files, cookies, forwarded and host tests pass.
@@ -292,7 +292,7 @@ dialog and Settings group in both themes.
 
 1. **Which links and feeds answer on the sharing port.** (a) All of them: a token is the credential on either port;
    no schema, simplest; but turning the port on exposes every link and feed already handed out for home use.
-   (b) Only those marked "Can be opened from the internet" (schema 79; existing ones unmarked); the box ticked by
+   (b) Only those marked "Can be opened from the internet" (step SHR; existing ones unmarked); the box ticked by
    default on new links while a sharing port is set, since that's why it was set up. (c) As (b) but unticked by
    default. **Pick: (b).**
 
@@ -307,4 +307,6 @@ Both are "a mode in which only listed routes and pages answer", so both use `ser
 keys), `Verdict`, a table per mode (`SHARING` has two ALLOW entries, everything else HIDDEN; `DEMO` lists every
 route), `pages(mode)`, and one test helper asserting a mode's table against `api_routes()`. The mode is chosen in
 `main.guard`: the listener's mark first, then `config.DEMO`. Demo mode refuses a sharing port, so the two never
-combine. Whichever ships first builds the module; the other adds its table and pages.
+combine. (reviewer) The demo-mode design owns the module and its slice 1 lands first (overview F1); this design adds
+its table and pages. Routes other 0.4.0 designs add (Household, Documents, What's new...) are not on the sharing
+listener by construction: nothing to add for them.

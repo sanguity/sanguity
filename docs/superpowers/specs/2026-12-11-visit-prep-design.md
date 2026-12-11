@@ -1,7 +1,7 @@
 # Visit prep: design
 
-Status: design for 0.4.0. Schema block 83-85: this feature takes **84** (tables) and **85** (moving the visit
-summary's questions drafts in, and dropping `summary_drafts`). Refill running low takes 83.
+Status: design for 0.4.0. Two schema steps, each the next free step when it lands: **PREP-1** (tables) and
+**PREP-2** (moving the visit summary's questions drafts in, and dropping `summary_drafts`).
 Related: visit summary (#48, #219), follow-ups (#1138), journal (#49, #161), calendar feed (#51), the visit summary's
 conditions and allergies (#1373, `2026-12-11-visit-summary-conditions-design.md`), what's new since import, records
 that need a look.
@@ -105,16 +105,16 @@ Recommended: B.
 - **State after the visit**: `open` (before), then `asked` / `not asked`, with `answer` (the person's words, at most
   2,000 characters); `done` on the prep when the person says so.
 
-### 5.2 Data: schema steps 84 and 85
+### 5.2 Data: steps PREP-1 and PREP-2
 
-Step 84 (tables):
+Step PREP-1 (tables):
 ```sql
--- version 84: visit prep (visitprep.py). A prep per profile and upcoming appointment. body, encrypted: {appt: {ident,
+-- version PREP-1 (the next free step): visit prep (visitprep.py). A prep per profile and upcoming appointment. body, encrypted: {appt: {ident,
 -- t, title, who, where}, visit: {id, t, title} | null (the visit record it's matched to, once confirmed), done: bool,
 -- done_at}. Items: questions, notes and references in order, under a prep, or with prep_id NULL under the profile's
 -- general prep ("not for a particular appointment", which has no row); private_to: the account only it is for (NULL:
 -- shared with the profile). body, encrypted: {kind, text, ref, state: "open" | "asked" | "not_asked", answer,
--- followup: the follow-up id made from it, carried_from: an item id}; or, for a draft moved in by version 85, the
+-- followup: the follow-up id made from it, carried_from: an item id}; or, for a draft moved in by step PREP-2, the
 -- draft's text as a JSON string (read as its lines, one question each, and written back as items on its first change).
 CREATE TABLE visit_preps(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -150,7 +150,7 @@ The appointment's ident is inside the encrypted body (it may hold a title); look
 handful). `private_to` is plain: that a person has private items is not health data, and the trigger and queries
 need it. An account deleted takes its private items (CASCADE); its shared items stay (created_by SET NULL).
 
-Step 85 (the drafts move in, in the PR that switches the summary page to the prep, slice 5). Schema steps are SQL
+Step PREP-2 (the drafts move in, in the PR that switches the summary page to the prep, slice 5). Schema steps are SQL
 run by `db.upgrade` (`server/db.py:1506-1527`), which can't decrypt, so the draft moves sealed, as version 31 moved
 drafts: one private item per draft, its body the draft's own sealed JSON string, which `visitprep` reads as the
 draft's lines (`summary.question_list`), one question each, and rewrites as separate items the first time that
@@ -167,7 +167,7 @@ Joins: `atrest.FIELDS` gains `("visit_preps", "id", "body"), ("visit_prep_items"
 `summary_drafts`; `backup.WITH_ACCESS_TRIGGERS` swaps `summary_drafts_unshared` for
 `visit_prep_items_unshared: ("visit_prep_items", "memberships", ("profile_id", "private_to"))` (check the helper
 handles a column named other than user_id; `_keep_access` maps by these names); a restore of an older backup runs
-steps 84-85 on it like any other. `docs/database.md`: a "Visit prep" section replaces "Visit summary drafts"; the
+steps PREP-1 and PREP-2 on it like any other. `docs/database.md`: a "Visit prep" section replaces "Visit summary drafts"; the
 deletion table says "visit prep (its private items go with the account or its access)".
 
 ### 5.3 Server module (server/visitprep.py, new)
@@ -291,7 +291,8 @@ after appointments as questions did.
 - **Share links**: nothing (non-goal). A test asserts no prep text appears in any share-link page.
 - **Demo**: `demo/generate.py` gives the demo's next appointment a shared prep (two questions, a note, a journal entry
   and an out-of-range result referenced) and a past appointment a done prep with an answer and a follow-up made from
-  it. Read-only demo mode refuses the writes.
+  it. Read-only demo mode refuses the writes; slice 5 takes `PUT …/summary/questions` out of `route_policy.DEMO` with the
+  route (reviewer).
 - **Key rotation**: through `atrest.FIELDS`.
 - **Deletion**: profile -> both tables cascade; account -> its private items cascade, shared items stay; membership
   ended -> its private items for that profile (trigger); import undone -> nothing (preps keep their snapshot; a
@@ -308,7 +309,7 @@ after appointments as questions did.
 | Viewer writes shared content | Shared writes need editor; viewer private only; tested |
 | Prep words in the calendar or notifications | None added; the feed's appointment events unchanged |
 | Generated interpretation creeping in | No server text but labels; results printed by the summary's own functions; a wording test as the summary's |
-| Step 85 loses a draft | Migration test: drafts with bullets, numbers, blank lines and Unicode read as the same questions in order, private to the same account, and are rewritten as items on first change; the step runs in the upgrade's transaction |
+| Step PREP-2 loses a draft | Migration test: drafts with bullets, numbers, blank lines and Unicode read as the same questions in order, private to the same account, and are rewritten as items on first change; the step runs in the upgrade's transaction |
 | Large or many items | Bounds on text, items per prep, preps per profile |
 
 ## 7. Testing
@@ -320,7 +321,7 @@ follow-ups, already-in marked); references resolve and read "No longer in the re
 Visibility (the important set): account A's private item absent from B's GET, candidates, preview, PDF text (render
 and extract), export, and the activity detail; present in A's. Owner can't PUT/DELETE B's private item (404).
 Roles: viewer private add ok, viewer shared add 403, viewer change shared 403, editor ok; outsider 404.
-Migration (`tests/test_db.py` style): step 85 moves drafts; trigger deletes private items when a membership goes;
+Migration (`tests/test_db.py` style): step PREP-2 moves drafts; trigger deletes private items when a membership goes;
 backup restore keeps today's private items with today's access (`tests/test_backups.py` trigger check).
 Summary (`tests/test_summary*.py`): the `prep` section prints questions with boxes, notes, mentions; old `questions`
 id accepted; another's private items never printed; answers printed after the visit only in the person's own.
@@ -335,12 +336,12 @@ by the field; a stale page changing a removed item gets 404 and says "It was rem
 
 1. **ident()**: move the calendar's appointment identity into a shared function. Done when: calendar tests pass
    unchanged.
-2. **Schema 84 and visitprep.py core**: tables, trigger, atrest, backup trigger map, `preps()`, visibility helper,
+2. **Step PREP-1 and visitprep.py core**: tables, trigger, atrest, backup trigger map, `preps()`, visibility helper,
    unit tests. Done when: visibility and migration tests pass.
 3. **Routes**: prep and item CRUD, roles, activity. Done when: role matrix and visibility route tests pass.
 4. **Drawer UI before the visit**: Prepare section, add/edit/reorder/private, Up next counts. Done when: browser_check
    block passes with AA.
-5. **Summary switch and step 85**: the summary page's list, `prep` section in preview and PDF, draft migration and
+5. **Summary switch and step PREP-2**: the summary page's list, `prep` section in preview and PDF, draft migration and
    drop, README's visit summary text. Done when: summary tests and migration test pass.
 6. **Pull-ins**: candidates route and the "Add from since the last visit" list. Done when: candidates tests and the
    browser block pass.
@@ -356,8 +357,9 @@ by the field; a stale page changing a removed item gets 404 and says "It was rem
    (b) matches #219's per-person drafts and is safer for a teen's or a partner's sensitive question. Recommend (b) for
    viewers (they can only make private ones anyway) and (a) for owners and editors, with the tick remembered per
    person per profile.
-2. **The old drafts.** (a) Move each into the general prep as private items and drop `summary_drafts` (step 85);
-   (b) keep the old box beside the prep. (b) means two places for questions. Recommend (a).
+2. **The old drafts.** (a) Move each into the general prep as private items and drop `summary_drafts` (step PREP-2);
+   (b) keep the old box beside the prep. (b) means two places for questions. Recommend (a). (reviewer: answered by this design's own anti-goal, "two places
+   to type questions for a visit"; (a), no longer a question.)
 
 Designer's calls made above: no notifications or feed changes; 14 days of "after" prompt on Up next; visit match
 offered, never automatic; owners only delete a prep with others' shared items; private item changes are logged

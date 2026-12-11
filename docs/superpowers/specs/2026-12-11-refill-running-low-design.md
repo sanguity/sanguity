@@ -1,7 +1,7 @@
 # Refill running low: design
 
-Status: design for 0.4.0. Schema block 83-85 (shared with visit prep; this feature takes **83**).
-Related: visit prep (`2026-12-11-visit-prep-design.md`, takes 84-85), notifications (#1130), calendar feed (#51, #162),
+Status: design for 0.4.0. One schema step (SUP here: the next free step when it lands).
+Related: visit prep (`2026-12-11-visit-prep-design.md`), notifications (#1130), calendar feed (#51, #162),
 medication schedule (#1094, #1095), medication log (#235), own medications (#1091-#1093).
 
 ## 1. Intent and why
@@ -51,7 +51,7 @@ Anti-goals (failure even if it works)
   basis is weak (a dose change since the fill, doses logged in another unit) the page says so.
 - A count that errs late. Where the inputs disagree, the earlier end day is shown: being told a few days early is a
   nuisance; being told late is a missed medication.
-- A medication's name in a notification, a calendar event's minimal wording, a plain database column, a log line or
+- A medication's name in a notification unless that person opted in for their own (5.6), a calendar event's minimal wording, a plain database column, a log line or
   the notify_sent key.
 
 ## 3. How it works today
@@ -169,10 +169,10 @@ in the drawer as "Counted to Nov 2; no fill in the records since". Designer's ca
 `estimate` reads the records through `records.served` (outside a transaction) and is pure given its inputs; the
 arithmetic lives in pure functions (`days_basis`, `units_basis`, `merge_fills`, `norm_unit`) for unit tests.
 
-### 5.2 Data: schema step 83
+### 5.2 Data: step SUP
 
 ```sql
--- version 83: a medication's supply (refill running low; supply.py). One row per profile and medication, found by
+-- version SUP (the next free step): a medication's supply (refill running low; supply.py). One row per profile and medication, found by
 -- the medication's grouping key inside body, as med_reminders are. body, encrypted: {med: the key, name: what it was
 -- called when set, usual_days: int | null, usual_qty: {amount, unit} | null, counts: [{day, amount, unit}] (the last
 -- 20), lead: int | null (days before the end to say it's low; null: the profile's setting), remind: bool (Remind me,
@@ -266,7 +266,7 @@ Owners/editors edit; viewers read. Every form control labelled; errors through t
 (`sayIn`), announced. Undo toast for a count removed.
 
 **Settings → You → Notifications** (`www/js/notify.js`): a third tick per profile, "Running low", beside Dose
-reminders and New results.
+reminders and New results, and under it "Say which medication" (off; 5.6).
 
 **Sharing → Calendar feed**: no new control. Refill events are listed while the feed's existing "Medication reminders"
 (`meds`) is on; the hint there gains "and supply running low, for medications with Remind me on under Supply".
@@ -290,6 +290,19 @@ medication key with the calendar's UID secret: the key column is plain, so the m
 One per end day per person: a later fill makes a new end day and so at most one new notification. Dropped like doses
 if not sent within a day (`REFILL_LATE = 86400`).
 
+**Naming the medication: a per-person opt-in, off by default (reviewer).** The words above, which name no
+medication, are the default for everyone. Under the Running low tick a person may tick **Say which medication** for
+that profile. It is stored as one more `notify_optins` row of kind `refills_named` (the kind is free text: no schema
+step; accepted only beside `refills` and removed with it; ended with the person's access as every opt-in is). Its help
+says: "The medication's name then shows on your lock screen and passes through the notification server (and, for an
+iPhone, ntfy's upstream relay)." With it, that person's notification says `TEXTS["refills_named"] = "Sanguity: {med}
+is running low for {name}"`, `{med}` the medication's name as the page shows it, control and direction characters
+removed, at most 60 characters. `message()` stays the only place words are made and takes a medication's name for
+this kind only. Nobody else's notification changes; the `notify_sent` key stays name-free. The README's
+Notifications paragraph says which notification can carry a medication's name, and only when its person chose it.
+This is the notifications pattern for 0.4.0 (overview: notifications foundation): generic words by default, a
+detail only by a per-person, per-profile opt-in.
+
 ### 5.7 Export, backup, share links, demo, key rotation, deletion
 
 - **Export everything**: `med_supply` rows as a new part `"supply"` in `export.PARTS` and data.json, restored by
@@ -309,7 +322,7 @@ if not sent within a day (`REFILL_LATE = 86400`).
 
 | Threat | Mitigation |
 |---|---|
-| Medication names leak through notifications or calendar clouds | Notification words come only from `message()` with the profile's name; minimal feed wording "Sanguity refill"; full only when the person chose full details for their own feed |
+| Medication names leak through notifications or calendar clouds | Notification words come only from `message()` with the profile's name, and the medication's only for a person who ticked Say which medication for their own; minimal feed wording "Sanguity refill"; full only when the person chose full details for their own feed |
 | The plain `notify_sent.key` reveals a drug | Key holds an HMAC prefix of the med key, not the key |
 | A viewer changes supply settings | Writes need `editor`; tested per role |
 | Wrong count harms someone (late reminder) | Errs early by construction (carry-over cap, max of scheduled and logged, earlier basis wins); the basis and caveats are shown; the page says it's a count, not advice |
@@ -338,7 +351,8 @@ outsider 404); bad key 404; bounds 422; activity detail has no medication.
 Follow: a rename moves the supply row and undo moves it back (beside the reminders' test).
 Calendar (`tests/test_calendar.py`): minimal and full wording, UID stable across a new fill, not listed with meds off.
 Notify (`tests/test_notify.py`, fakentfy): one notification on the lead day after 09:00, none twice, a new end day
-makes one more, key has no med name, dropped after a day, none without the opt-in or the access.
+makes one more, key has no med name, the body names no medication without `refills_named` and names it (cleaned, cut
+to 60) with it, `refills_named` refused without `refills`, dropped after a day, none without the opt-in or the access.
 Export/restore round trip with `supply`; key rotation re-seals `med_supply.body`.
 browser_check (in the part that already opens `#medToday`): the Supply card's rows and pill text, the Overview line
 only when low, the drawer's Supply section saving a usual supply and a count as an editor, its controls absent for a
@@ -351,7 +365,7 @@ Failure cases: a save refused (bad number) shows the message by the field and ke
    and Current row skip void fills for "last fill". Done when: tests for void and quantity pass and pages are unchanged
    otherwise.
 2. **supply.py, the count**: pure functions and `estimate()`, unit tests, no route. Done when: the unit tests above pass.
-3. **Schema 83 and settings**: `med_supply`, atrest, follow/back, records `"supply"`, export part, `meds.refill_lead`,
+3. **Step SUP and settings**: `med_supply`, atrest, follow/back, records `"supply"`, export part, `meds.refill_lead`,
    database.md. Done when: migration test, rename follow test, export round trip, key rotation test pass.
 4. **Routes**: GET/PUT/counts with roles and activity. Done when: role matrix and bounds tests pass.
 5. **Pages**: supply.js, Supply card, Current row words, drawer section, Overview line. Done when: browser_check block
@@ -366,10 +380,12 @@ Failure cases: a save refused (bad number) shows the message by the field and ke
 
 1. **Notification wording.** Options: (a) "Sanguity: a supply is running low for Ben"; (b) "Sanguity: a reminder for
    Ben" (says nothing about medications at all). (a) tells the person what to open; (b) leaks less to a lock screen
-   or ntfy server operator. Recommend (a): "a dose is due" already names medications as a category.
+   or ntfy server operator. Recommend (a): "a dose is due" already names medications as a category. (reviewer: settled: (a) is the default,
+   and naming the medication is the per-person opt-in in 5.6; no longer a question.)
 2. **Show the estimate to viewers?** Options: (a) viewers see the Supply card read-only; (b) owners/editors only.
    Viewers can already see fills, schedule and log, from which it follows; a caregiver with view access is a main
-   user. Recommend (a).
+   user. Recommend (a). (reviewer: answered by the roles as they are: a viewer already reads every input, so the
+   count shows them nothing new; (a), no longer a question.)
 
 Designer's calls made above: 3-day merge window; carry-over cap of one fill; earlier basis wins; no rate-of-use
 projection for As-needed; 09:00 earliest notification; reuse the feed's `meds` toggle; Overview line only when low;

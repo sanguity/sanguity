@@ -1,8 +1,8 @@
 # Records that need a look: one place for what Sanguity can't settle alone (design)
 
 Status: design for 0.4.0, 2026-12-11. Covers #1648 (a result in a unit with no known conversion) and #1383 (a lab
-spreadsheet with column names Sanguity doesn't know). Takes **schema steps 87** (`look_marks`, `csv_maps`, edits' `result_day`)
-**and 88** (`unit_choices`). Step 86 is What's new's; Household takes none.
+spreadsheet with column names Sanguity doesn't know). Takes two schema steps, each the next free step when it lands: **LOOK-1** (`look_marks`, `csv_maps`, edits'
+`result_day`) and **LOOK-2** (`unit_choices`).
 
 ## 1. Intent and why
 
@@ -138,6 +138,11 @@ Portals (shown only while connected sources are on, as today)
   now. Undo") and focus goes to the next item, else the section heading (as `cancel()` does today,
   sources-overview.js:72-75).
 - Phone: the same, each item's actions wrap under it.
+- (reviewer) **This design owns Waiting for you for all of 0.4.0** (overview foundation F3). Other designs feed it
+  rather than making lists of their own: a scanned lab report's read (scanned-lab-results design) is an import to
+  review like any; the finance design's bank payments to look at are a section "Payments from your bank to look at",
+  shown and counted for the link's maker only (owners only, as that design's routes are); Household shows
+  `look.count`. Documents' Inbox is a filing state on the Documents page, not a section here.
 - Nothing waiting: "Nothing is waiting for you." and the group hides from Add's menu (`data-none`, as today).
 - More than 20 items in a section: the first 20 and "Show N more" (sources-overview.js's `FEW` pattern).
 
@@ -278,12 +283,12 @@ point key (crossmatch's: series source key, time and value as reported), applied
 crossmatch and lab days are made, moving the point's day (its time of day kept) and its row in the lab day. Shown as
 **Edited** like any edit, undoable, in All edits, exported with the corrections. Offered from Waiting for you's date
 items (all results of one (import, day) at once, one edit each, one `batch` as #237's similar edits) and from the
-drawer's result row. The edits table's `CHECK` on `action` is widened in step 87 (the table made again as step 34
+drawer's result row. The edits table's `CHECK` on `action` is widened in step LOOK-1 (the table made again as step 34
 did, copying every row).
 
 ### 5.6 Data: schema steps
 
-**Step 87: `look_marks`, `csv_maps`, and edits' `result_day`**
+**Step LOOK-1: `look_marks`, `csv_maps`, and edits' `result_day`**
 ```sql
 CREATE TABLE look_marks(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -304,7 +309,7 @@ CREATE TABLE csv_maps(
 CREATE UNIQUE INDEX csv_maps_lookup ON csv_maps(profile_id, lookup);
 -- edits made again with 'result_day' in its action CHECK, every row copied (as version 34 did)
 ```
-**Step 88: `unit_choices`** (#1648)
+**Step LOOK-2: `unit_choices`** (#1648)
 ```sql
 CREATE TABLE unit_choices(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -377,7 +382,7 @@ Unit:
   together, which keeps the series' source key.
 - tests/test_edits.py: `result_day` moves the point and its lab day row; undo restores; batch undo; export and load
   keep it.
-- Upgrade tests for steps 87 (edits rows copied intact, CHECK widened) and 88; tests/test_backups.py table coverage;
+- Upgrade tests for steps LOOK-1 (edits rows copied intact, CHECK widened) and LOOK-2; tests/test_backups.py table coverage;
   atrest rotation round-trip for the three new columns.
 
 browser_check parts ("waiting"):
@@ -398,10 +403,10 @@ browser_check parts ("waiting"):
    count; Waiting for you as its own group with sections (existing Review/Cancel and same-result buttons wired to
    existing routes); Add's badge from the count route. Done when the detector tests pass and browser_check shows the
    sections with existing actions working.
-2. **Look marks.** Step 87: `look_marks`, `csv_maps` (unused yet) and edits' widened CHECK, marks routes, "The date is right", export,
+2. **Look marks.** Step LOOK-1: `look_marks`, `csv_maps` (unused yet) and edits' widened CHECK, marks routes, "The date is right", export,
    atrest. Done when marks survive re-import, export and load.
 3. **Same visit detector and Merge… hand-off.** Done when the strict-rule tests pass and Merge… opens pre-chosen.
-4. **Unit choices (#1648) store and Waiting for you's unit items.** Step 88, units detector, apart/alias/other,
+4. **Unit choices (#1648) store and Waiting for you's unit items.** Step LOOK-2, units detector, apart/alias/other,
    naming in `_assemble`, alias join in `annotate`, export, atrest, undo. Done when unit tests pass and Labs shows the
    named chart.
 5. **Unit question at the import review and within one import.** Done when the review asks and confirm stores.
@@ -409,12 +414,12 @@ browser_check parts ("waiting"):
 7. **Column matching (#1383).** sniff in the child, columns state, review card, reread with columns, remembered
    maps, new refusal wording, template route. Done when the csv mapper tests and browser_check parts pass; #1383's
    "done when" met.
-8. **`result_day` edit.** Step 87's edits remake is in slice 2's migration (so the step lands once); this slice adds
+8. **`result_day` edit.** Step LOOK-1's edits remake is in slice 2's migration (so the step lands once); this slice adds
    the action, drawer button and Waiting for you's Fix the date… for results. Done when the edits tests pass.
 9. **Demo and docs.** Demo generator items; README (Uploading records, Correcting records, Sources), docs/database.md
-   (versions 87, 88), docs/importers.md (the mapper), CHANGELOG.
+   (steps LOOK-1 and LOOK-2), docs/importers.md (the mapper), CHANGELOG.
 
-(Steps 87 and 88 are pre-assigned and land in number order: slice 2 brings 87, slice 4 brings 88.)
+(Slice 2 brings LOOK-1 and slice 4 LOOK-2, each taking the next free step when it merges; 2026-12-11-0.4.0-overview.md orders them.)
 
 ## 9. Owner decisions
 

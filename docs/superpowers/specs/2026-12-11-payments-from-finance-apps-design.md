@@ -1,6 +1,6 @@
 # Costs: payments from your own finance app (Firefly III) or your bank through SimpleFIN, experimental (design)
 
-2026-12-11. Issue #1164 (milestone 0.4.0). Schema block 81-82.
+2026-12-11. Issue #1164 (milestone 0.4.0). One schema step (FIN here: the next free step when it lands).
 
 ## 1. Intent and why
 
@@ -132,7 +132,7 @@ new one, and the payments-CSV shape, so oop.py needs only a new source label.
 
 ### 5.2 Data (schema steps)
 
-**Step 81** (`finance_servers` and `finance_links`, with the imports column):
+**Step FIN** (`finance_servers` and `finance_links`, with the imports column and its index):
 
 ```sql
 CREATE TABLE finance_servers(                -- what an admin set up, install-wide
@@ -161,13 +161,11 @@ CREATE TABLE finance_links(                  -- one profile's link to one server
     created_at INTEGER NOT NULL);
 CREATE INDEX finance_links_profile ON finance_links(profile_id);
 ALTER TABLE imports ADD COLUMN finance_link_id INTEGER REFERENCES finance_links(id) ON DELETE SET NULL;
+CREATE INDEX imports_finance ON imports(finance_link_id);
 ```
 
-**Step 82** (the install's default schedule and pruning, kept separate so step 81 can land with slice 1 and step 82
-with slice 4): `CREATE INDEX imports_finance ON imports(finance_link_id)` and a one-off that does nothing on a fresh
-install (there are no links yet); the step exists so the pull scheduler's needs (an index for "this link's imports",
-used by Disconnect's "remove what it brought" and by undo) are added with the code that uses them. (designer's call:
-if the builder lands slices 1 and 4 together, fold 82 into 81 and give 82 back; say so in the PR.)
+(reviewer) The second step this design had, only `CREATE INDEX imports_finance ON imports(finance_link_id)`, is
+folded into FIN: an index costs nothing on a fresh install, and a step of its own was one more position to order.
 
 `choice` JSON:
 - Firefly: `{"tags": [names], "categories": [{id, name}], "since": "YYYY-MM-DD", "review": false}`.
@@ -395,7 +393,7 @@ with a test permit):
 - Switch off: routes 404 (as connected sources'), permits empty, scheduled fetch does nothing; "No outside
   connections" and a host block refuse with their reason.
 - Disconnect keep/remove: secret, pending, declined gone; imports kept or undone; history names it.
-- Schema 81/82 upgrade from 80 on a copy with data; atrest FIELDS/PLAIN test passes; key rotation re-seals pending.
+- Step FIN's upgrade from the step before, on a copy with data; atrest FIELDS/PLAIN test passes; key rotation re-seals pending.
 - Wording test (#1163) updated: the two allowed sentences, and no other Costs text says bank/account/export.
 
 browser_check parts (with the fake servers):
@@ -410,14 +408,14 @@ browser_check parts (with the fake servers):
 
 ## 8. Slices (one PR each, in order)
 
-1. **Switch, servers, outside kind.** Schema 81; `experimental.financeApps`; `outside.KINDS["finance"]`, permit,
+1. **Switch, servers, outside kind.** Step FIN; `experimental.financeApps`; `outside.KINDS["finance"]`, permit,
    view group; admin routes and the Finance apps panel with Test. *Done when:* an admin adds and tests a Firefly and
    a Bridge address; switching off hides it all; tests for roles, address rules, refusal reasons pass.
 2. **Firefly client and first fetch.** finance.py Firefly client (allow-listed GETs), owner routes options/connect,
    first fetch through jobs' preview, import format "firefly", `oop.source` "firefly" + labels in oop/costs.js/tax CSV.
    *Done when:* a fake Firefly's tagged transactions arrive in Costs matched to a claim, undoable; secret never read back.
 3. **Scheduled fetch, reconnect, disconnect.** The thread, cursor/overlap, warnings, needs reconnect, Disconnect
-   keep/remove, Sources card. Schema 82. *Done when:* a second day's fetch adds only new ones; 401 → needs reconnect;
+   keep/remove, Sources card. *Done when:* a second day's fetch adds only new ones; 401 → needs reconnect;
    disconnect removes the secret and (when chosen) the payments.
 4. **SimpleFIN connect and rules.** Claim, origin checks, accounts, rules, fetch with rate limits, pending sealed file.
    *Done when:* only rule-matched transactions are written; the "nothing else kept" test passes.
@@ -444,9 +442,12 @@ browser_check parts (with the fake servers):
 
 ## Overlaps with other 0.4.0 work
 
-- **Off-site backups (#156)** and the **updater (#1598)** also add outside kinds: one shared change to `outside.KINDS`
-  and the switches' list; land whichever comes first with the pattern, the others follow.
-- **Records that need a look**: "payments from your bank to look at" is a natural entry there (maker only).
+- (reviewer) **This design owns the outside-kinds pattern** (§5.3): each feature's kind in `outside.KINDS` with its
+  switch, its purposes mapped in `kind_of`, hidden while an experimental switch is off (`_hidden_kinds`). Off-site
+  backups add `offsite` (switch `outside.offsite`); the updater adds none (its pull is recorded under `updates`).
+- (reviewer) **Records that need a look** owns Sources → Waiting for you: the review queue shows there as a section
+  "Payments from your bank to look at (4)" for the link's maker only, opening the same dialog; `look.count` counts it
+  for the maker only. Costs' line (5.5) stays.
 - **Claim appeals**: payments matched to a claim feed what was paid on it; no conflict.
 - **Diagnostic report (#1118)**: must list the finance switch and link counts, never servers' addresses or secrets.
 - **Demo (#1176)**: finance routes off in demo mode.
