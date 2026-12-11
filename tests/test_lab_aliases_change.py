@@ -304,7 +304,8 @@ class AliasChange(unittest.TestCase):
         """A name, a range for results without one, key labs, Labs' first labs, a saved view and a share link's pick saved
         under "ALT (SGPT)" and "AST (SGOT)" before the list knew them: once they're charted as ALT and AST, each applies to
         the test where the test has none of its own (AST's own name, range and key-lab place win), so nothing set
-        disappears and the link keeps showing the test it picked; what's saved stays as it was"""
+        disappears; what's saved stays as it was. A share link made before keeps showing only what it showed (those
+        results saved under the name it picked), now by the test's name; one made since that picks ALT shows all of it"""
         from server import records, settings as st
         use_list(self.without_liver_spellings)
         pid = self.profile("Settings before the spelling")
@@ -322,9 +323,7 @@ class AliasChange(unittest.TestCase):
         for k, v in put.items():
             r = self.robin.put(f"/api/profiles/{pid}/settings/{k}", json={"value": v}, headers=H)
             self.assertEqual(r.status_code, 200, (k, r.text))
-        r = self.robin.post(f"/api/profiles/{pid}/links", json={"sections": ["results"], "labs": ["ALT (SGPT)"], "from": "2026-01-01"}, headers=H)
-        self.assertEqual(r.status_code, 200, r.text)
-        token = r.json()["path"].split("#", 1)[1]
+        old = {n: self.link(pid, [n], before=True) for n in ("ALT (SGPT)", "ALT")}
 
         use_list()
         records.forget()
@@ -344,8 +343,28 @@ class AliasChange(unittest.TestCase):
             db.close()
         self.assertEqual(stored["overview.keyLabs"], put["overview.keyLabs"], "what's saved stays as it was")
         self.assertNotIn("ALT", stored["labNicknames"])
-        shown = client().post("/api/share/view", json={"token": token}, headers=H).json()
-        self.assertEqual([(x["name"], x["label"], len(x["results"])) for x in shown["results"]], [("ALT", "Fictional liver enzyme A", 2)])
+        seen = lambda token: [(x["name"], x["label"], [p["t"][:10] for p in x["results"]])   # noqa: E731
+                              for x in client().post("/api/share/view", json={"token": token}, headers=H).json()["results"]]
+        self.assertEqual(seen(old["ALT (SGPT)"]), [("ALT", "Fictional liver enzyme A", ["2026-03-02"])], "only what it showed, by the test's name")
+        self.assertEqual(seen(old["ALT"]), [("ALT", "Fictional liver enzyme A", ["2026-01-10"])], "only what it showed")
+        self.assertEqual(seen(self.link(pid, ["ALT"])), [("ALT", "Fictional liver enzyme A", ["2026-03-02", "2026-01-10"])], "a new link: all of ALT")
+
+    def link(self, pid, labs, before=False):
+        """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,
+        labs and dates only). Its token."""
+        from server import crypto
+        r = self.robin.post(f"/api/profiles/{pid}/links", json={"sections": ["results"], "labs": labs, "from": "2026-01-01"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        if before:
+            db = dbm.connect()
+            try:
+                lid = r.json()["link"]["id"]
+                scope = json.loads(crypto.dec(db.execute("SELECT scope FROM share_links WHERE id=?", (lid,)).fetchone()[0]))
+                scope = {k: scope[k] for k in ("sections", "labs", "from", "to")}
+                db.execute("UPDATE share_links SET scope=? WHERE id=?", (crypto.enc(json.dumps(scope)), lid))
+            finally:
+                db.close()
+        return r.json()["path"].split("#", 1)[1]
 
 
 if __name__ == "__main__":
