@@ -255,7 +255,10 @@ def _config(db, args):
     elif args[1].strip() in server_settings.DEFS and not getattr(config.VARS.get(args[1].strip()), "setting", None):
         # (#1121) one that needs a restart: the file's value, good and pending
         name = args[1].strip()
-        restart = server_settings.reset([name])
+        try:
+            restart = server_settings.reset([name])
+        except server_settings.Refused as e:   # (#1713) a settings file that can't be read
+            sys.exit(str(e).replace("Not saved", "Not reset", 1))
         if not restart:
             print(f"{name} has no value changed on the page (it's {WHERE[server_settings.lookup(name)[0]]}): nothing to reset.")
         chosen = []

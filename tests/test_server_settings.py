@@ -359,6 +359,9 @@ class RestartSettings(unittest.TestCase):
                     r = self.c.post("/api/settings/install/restart", headers=H)
                     self.assertEqual(r.status_code, 409, r.text)
                     self.assertFalse(stop.called)
+                with self.assertRaises(SystemExit) as no, contextlib.redirect_stdout(io.StringIO()):
+                    manage.run(["config", "reset", "SHL_MAX_FILES"])   # one name's reset would drop the others too
+                self.assertIn("Not reset", str(no.exception.code))
                 with open(ss.path(), "rb") as f:
                     self.assertEqual(f.read(), damage, "never replaced by the defaults")
                 self.assertIn("can't be read", self.state()["unreadable"])
