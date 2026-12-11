@@ -283,6 +283,8 @@ first, #919); HTTPS only, public addresses only (loopback, private, link-local a
 | A12 (14.1.3) | A process other than the server's (`python -m server.manage`, or a development `uvicorn server.main:app`) that finds `server-settings.json` unreadable without having read it well before uses the defaults (#1713). | The Docker images run `python -m server`, which refuses to start then; the command line uses those values only to show or change settings (and `config reset --all` is the way back), and a development server isn't a deployment. |
 | A13 (2.10.1) | A receiver secrets file that's deleted after it existed lets the install's retired shared secret (`auth/watch_secret`, slot "") upload again, since no secrets file at all is how an install from before #46 looks (#1712). | Deleting it needs write access to `WATCH_DIR/keys/`, which is the app's and the receiver's alone and already holds every profile's secret; the app writes the file again at its next start and with every secret change, and an unreadable one fails closed. |
 | A14 (14.1.3) | A blank `OIDC_ISSUER` (or `OIDC_CLIENT_ID`) in the environment counts as unset: the page's value is used, and with no provider set up at all, Sign in with OIDC only doesn't apply (#1714's review). | The existing design (#1158): a variable left blank in a template is no value, as for every managed variable; only one that's set and fails its check, or a `_FILE` that's empty or can't be read, fails closed. |
+| A15 (4.1.3) | Under Sign in with OIDC only, a Blocked hosts change is asked first only where it covers a host of the provider's as written or as an address (#1719): a block of the address the issuer's name resolves to, and, after a restart before anyone has signed in, of a token endpoint's or JWKS's host other than the issuer's (not known until discovery is read), locks everyone out unasked. | Knowing them would take a DNS lookup or a discovery request from the confirmation itself, an outside contact an admin didn't ask for; both are refused at the gateway as any block is, the sign-in page says so, and `python -m server.manage oidc-only off` or `config set outside.blocked` is the way back. |
+| A16 (14.1.3) | A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value) counts as none blocked; one with some hosts that no longer pass keeps the rest (#1718's review). | Every value is saved through its check, so only an edit of the database by hand or a check made stricter by an upgrade gets there; the log says so once, naming the setting, never a value, and saving the list again puts it right. |
 
 ## Follow-ups
 
@@ -695,6 +697,11 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   connections at all" off and no host blocked, their defaults; each refusal, the log (once, by the error's type) and
   Outside connections say so, and the values saved apply again by themselves once a read succeeds
   (`settings.saved_values`, `tests/test_outside.py` `test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch`).
+  A saved row that reads but doesn't pass its check takes its strictest value (one of those limits, or "No outside
+  connections at all" on), and Blocked hosts keeps the hosts that still pass (A16); the log names the setting once,
+  never a value (`settings._read_back`, `tests/test_settings.py`
+  `test_a_saved_value_that_doesnt_read_back_never_falls_to_its_default`). While none could be read, the sign-in page
+  names making the database readable or `oidc-only off`, never saving the switches over the admin's.
 
 ### Connected sources and their sync controls (#32, #91, #92, #99, #101, #102, #165)
 - Each install registers its own app with each vendor; admins set up and test it in Settings → Install, its client
@@ -1173,7 +1180,7 @@ plain on purpose (`AtRest`).
   in (`sessions.stepped_at`, never a sign-in's), the provider's a round trip with `prompt=login` and `max_age=0` whose ID
   token's `auth_time` must be now, as an identity linked to that account; nobody is held at a password change.
   `server.manage oidc-only off` is the way back. Turning the provider off under it (or every outside connection, or
-  blocking a host of the provider's, whatever its port or however its address is written, #1719) is asked first, in
+  blocking a host of the provider's, whatever its port or however its address is written, not an address its name resolves to, #1719, A15) is asked first, in
   the words of those rules: nobody can sign in, admins included, not with a password nor a passkey on its own; who's
   signed in stays so; and the command that puts it back is named (#1711), for a block the one that puts back the
   hosts blocked before (`outside._locks_out`, `tests/test_oidc.py`
