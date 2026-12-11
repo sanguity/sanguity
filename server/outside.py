@@ -421,14 +421,15 @@ def blocked_addresses():
     return {a for a in map(_address, blocked_names()) if a is not None}
 
 
-UNREADABLE = ("the saved settings can't be read just now, so no outside connections are made until they can be (Outside "
-              "connections' switches and blocked hosts aren't known yet)")
+# (#1718) not UNREADABLE, the #1553 bindings' marker above, which secrets-rebind prints
+SAVED_UNREADABLE = ("the saved settings can't be read just now, so no outside connections are made until they can be "
+                    "(Outside connections' switches and blocked hosts aren't known yet)")
 
 
 def _none_why():
     """Why every outside connection is refused: "No outside connections at all", or (#1718) saved settings that can't be
     read, none read before, which never let the defaults (none off, no host blocked) through meanwhile."""
-    return UNREADABLE if settings.saved_unreadable() else "“No outside connections at all” is on, under Outside connections"
+    return SAVED_UNREADABLE if settings.saved_unreadable() else "“No outside connections at all” is on, under Outside connections"
 
 
 def address_refusal(ip):
