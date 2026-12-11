@@ -867,11 +867,16 @@ def _assemble(db, pid, raw=False):
     pts = {}
     for r in db.execute("SELECT series_id, body FROM results WHERE profile_id=? ORDER BY id", (pid,)):
         pts.setdefault(r["series_id"], []).append(_dec(r["body"]))
-    shown = {} if raw else labmap.charted(db, pid)   # (#1097) a series re-filed under another test, charted there
-    labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": r["import_id"], "pts": pts.get(r["id"], []),
-             **({"name": shown[r["id"]]} if r["id"] in shown else {})}
-            for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=? ORDER BY id", (pid,))
-            if (b := _series_body(_dec(r["body"]))) is not None]
+    saved = [(r["id"], r["import_id"], b.get(labmap.SRC_FMT) or r["format"], b)
+             for r in db.execute("""SELECT s.id, s.import_id, s.body, i.format FROM series s LEFT JOIN imports i ON i.id = s.import_id
+                                    WHERE s.profile_id=? ORDER BY s.id""", (pid,))
+             if (b := _series_body(_dec(r["body"]))) is not None]
+    # (#1097) a series re-filed under another test, charted there; (#1695) one saved under a spelling lab-aliases.json
+    # learned since ("ALT (SGPT)"), charted as its lab where that's charted under another name too (labmap.listed)
+    shown = {} if raw else labmap.charted(db, pid, saved)
+    labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
+             **({"name": shown[sid]} if sid in shown else {})}
+            for sid, iid, _, b in saved]
     if raw:   # #589: the rows as stored, for an export to load again exactly
         oop.stamp(out, pay_imps)   # (#1190) each payment with the import it came from, so an export's are still compared
         out = {**out, "events": events, "details": details, "labs": labs, "costs": costs}

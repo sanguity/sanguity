@@ -1,5 +1,5 @@
 {
- "_about": "Canonical lab series names, their LOINC codes where known, and other spellings that map onto them. Matching is case-insensitive. Add a lab by adding an entry; add a spelling by appending to its aliases. \"display\" is Sanguity's name for a lab, shown for a series named exactly as the lab is here (or \"<that name> (<org or unit>)\" as importers name a second unit's) unless a name the user gave it wins (#1332): sentence case, the test's plain name first, the kind of measure or specimen in brackets (\"Neutrophils (absolute)\", \"Eosinophils (%)\"), the short names everyone uses kept as they are, plain ASCII; only what people read, never a key or a match. A lab not here is shown tidied by a few fixed rules instead (#1334), never by a name or display here; python -m server.manage lab-names lists those a profile charts, most results first, under \"Not in Sanguity's list\" (#1336). \"panels\" puts each lab (by its name here) in the panel it's grouped under on the pages where the report it came in gives none (#994); a lab in no panel is under Other.",
+ "_about": "Canonical lab series names, their LOINC codes where known, and other spellings that map onto them. Matching is case-insensitive. Add a lab by adding an entry; add a spelling by appending to its aliases. \"display\" is Sanguity's name for a lab, shown for a series named exactly as the lab is here (or \"<that name> (<org or unit>)\" as importers name a second unit's) unless a name the user gave it wins (#1332): sentence case, the test's plain name first, the kind of measure or specimen in brackets (\"Neutrophils (absolute)\", \"Eosinophils (%)\"), the short names everyone uses kept as they are, plain ASCII; only what people read, never a key or a match. A lab not here is shown tidied by a few fixed rules instead (#1334), never by a name or display here; python -m server.manage lab-names lists those a profile charts, most results first, under \"Not in Sanguity's list\" (#1336). \"panels\" puts each lab (by its name here) in the panel it's grouped under on the pages where the report it came in gives none (#994); a lab in no panel is under Other. \"learned\" names those of a lab's aliases added after imports could have saved a series under them (#1695: \"ALT (SGPT)\" was a test of its own then): a series saved under one is charted with the lab where the profile charts the lab under another name too, unless the person kept it as a test of its own; a series saved under any other alias is charted as it was saved (a data file's \"HGB\" stays HGB).",
  "labs": {
   "Albumin": {
    "loinc": "1751-7",
@@ -16,7 +16,20 @@
   },
   "ALT": {
    "loinc": "1742-6",
-   "aliases": []
+   "aliases": [
+    "ALT (SGPT)",
+    "ALT/SGPT",
+    "SGPT",
+    "Alanine aminotransferase",
+    "Alanine aminotransferase (ALT)"
+   ],
+   "learned": [
+    "ALT (SGPT)",
+    "ALT/SGPT",
+    "SGPT",
+    "Alanine aminotransferase",
+    "Alanine aminotransferase (ALT)"
+   ]
   },
   "Amylase": {
    "loinc": "1798-8",
@@ -32,7 +45,20 @@
   },
   "AST": {
    "loinc": "1920-8",
-   "aliases": []
+   "aliases": [
+    "AST (SGOT)",
+    "AST/SGOT",
+    "SGOT",
+    "Aspartate aminotransferase",
+    "Aspartate aminotransferase (AST)"
+   ],
+   "learned": [
+    "AST (SGOT)",
+    "AST/SGOT",
+    "SGOT",
+    "Aspartate aminotransferase",
+    "Aspartate aminotransferase (AST)"
+   ]
   },
   "Automated Abs Neutrophil Cnt": {
    "display": "Neutrophils (absolute)",

@@ -698,13 +698,56 @@ class Refused(ValueError):
     """A change that can't be made: a target that isn't one of the profile's tests, or an Undo of a match changed since."""
 
 
-def charted(db, pid):
+def refiled_as(db, pid):
     """{series id: the name it's charted under} of profile pid's re-filed series: every change's, the latest last."""
     out = {}
     for r in db.execute("SELECT value FROM labmap_changes WHERE profile_id=? AND series>0 ORDER BY id", (pid,)):
         for sid, name in (json.loads(crypto.dec(r["value"])).get("series") or {}).items():
             out[int(sid)] = name
     return out
+
+
+def charted(db, pid, series=None):
+    """{series id: the name it's charted under} of profile pid's series charted under a name other than the one their
+    import gave them: those re-filed (refiled_as), and (#1695) those saved under a spelling lab-aliases.json learned
+    since, beside the lab charted under another name (listed). series: the profile's saved series, as _series has
+    them, when they're read already."""
+    out = refiled_as(db, pid)
+    out.update(listed(db, pid, out, series))
+    return out
+
+
+def listed(db, pid, shown, series=None):
+    """(#1695) {series id: lab-aliases.json's name} for profile pid's lab series charted (as shown, else as saved) under
+    a spelling the list learned after they could be saved under it (its "learned": "ALT (SGPT)" was a test of its own
+    until #1695), where the profile charts that lab under another name too (ALT from another source): one test
+    charted as two. The importers name such a series by the list's lab now; one saved before is charted with it as the
+    records are put together, never written into them (what's stored keeps the name each import gave). Not one the
+    person kept as a test of its own (a choice remembered for its name as reported, as as_reported keeps it for later
+    imports, and any series re-filed under that name), a watch's metric or a visit's Vitals. A series alone under such
+    a spelling stays as it is, as one under an older name does (charted_under: later imports of the lab join it,
+    #1102), and so does any saved under a spelling the list knew already (a data file's "HGB" beside Hemoglobin: a
+    match is the person's to make, Same test as…). series: as _series has them, else read."""
+    learned, every, want = common.learned_alias(), common.lab_alias(), {}
+    rows = [(sid, fmt, b, str(shown.get(sid, b["name"]))) for sid, _, fmt, b in (_series(db, pid) if series is None else series)
+            if not b.get("watch") and b.get("panel") != "Vitals"]
+    labs = collections.defaultdict(set)   # each listed lab: the names it's charted under
+    for _, _, _, name in rows:
+        if (canon := every.get(" ".join(name.split()).lower())):
+            labs[canon].add(name)
+    for sid, fmt, b, name in rows:
+        canon = learned.get(" ".join(name.split()).lower())
+        if canon and canon != name and labs[canon] - {name}:
+            want[sid] = (fmt, b, name, canon)
+    if not want or not db.execute("SELECT 1 FROM labmaps WHERE profile_id=? OR profile_id IS NULL LIMIT 1", (pid,)).fetchone():
+        return {sid: canon for sid, (_, _, _, canon) in want.items()}
+    by_fmt = collections.defaultdict(dict)
+    for sid, (fmt, b, _, _) in want.items():
+        by_fmt[fmt][sid] = (_reported(b), str(b.get("unit") or ""), series_loinc(b))
+    kept = set()   # the names kept so, and with them any series re-filed under one
+    for fmt, idents in by_fmt.items():
+        kept |= {norm(want[sid][2]) for sid, m in remembered(db, pid, [fmt], idents).items() if m["target"] is None}
+    return {sid: canon for sid, (_, _, name, canon) in want.items() if norm(name) not in kept}
 
 
 def follow_rebuild(db, pid, old_imports, iid):
@@ -884,7 +927,7 @@ def for_export(db, pid):
         m = _row(r)
         out["labmaps"].append({"importer": m["importer"], "name": m["name"], "unit": m["unit"], "loinc": m["loinc"],
                                "target": m["target"], "checked": r["checked"] is not None, "at": m["created"], "by": m["created_by"]})
-    shown, seen = charted(db, pid), set()
+    shown, seen = refiled_as(db, pid), set()   # (the person's re-files: the list's names are worked out where the export is loaded, #1695)
     for sid, _, _, b in _series(db, pid) if shown else ():
         x = (b.get("key") if isinstance(b.get("key"), str) else None, b["name"], str(b.get("unit") or ""), shown.get(sid))
         if x[3] is not None and x[3] != b["name"] and x not in seen:
@@ -938,7 +981,7 @@ def from_export(db, pid, data):
                          _enc_target(target), by or "export", at or dbm.now(), dbm.now() if checked else None, pid)).rowcount
     want = {(key, name, unit): to for key, name, unit, to in refiled}
     if want:
-        shown, moved = charted(db, pid), {}
+        shown, moved = refiled_as(db, pid), {}
         for sid, _, _, b in _series(db, pid):
             to = want.get((b.get("key") if isinstance(b.get("key"), str) else None, b["name"], str(b.get("unit") or "")))
             if to is not None and sid not in shown:

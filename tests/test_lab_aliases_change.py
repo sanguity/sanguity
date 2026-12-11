@@ -61,7 +61,7 @@ def use_list(change=None):
         change(d["labs"])
     with open(ALIASES, "w", encoding="utf-8") as f:
         json.dump(d, f)
-    for fn in (common._aliases_file, common.lab_alias, common.ext_alias, common._by_loinc, common._panels):
+    for fn in (common._aliases_file, common.lab_alias, common.ext_alias, common._by_loinc, common._panels, common.learned_alias):
         fn.cache_clear()
     pdf_labs._cache.clear()
 
@@ -278,6 +278,20 @@ class AliasChange(unittest.TestCase):
         records.forget()
         self.assertEqual(self.points(pid, "SGPT"), [("2026-02-10", 33)])
         self.assertEqual(self.points(pid, "ALT"), [("2026-01-10", 29)])
+
+    def test_alone_under_a_spelling_the_list_learned_it_keeps_its_chart(self):
+        """"ALT (SGPT)" saved before the list knew it, with no ALT beside it: charted as it was (a name the person may
+        have given ranges or a name of their own), and ALT imported after joins it, one chart (#1102's rule)"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Alone under the spelling")
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.PANEL, ""])))
+        use_list()
+        records.forget()
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [("2026-03-02", 31)])
+        self.save(pid, self.previewed(pid, csv(["2026-04-10", "ALT", "29", "U/L", "7 - 56", "", "", ""])))
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [("2026-03-02", 31), ("2026-04-10", 29)])
+        self.assertEqual(self.points(pid, "ALT"), [])
 
     def test_a_csv_again_once_the_list_knows_its_spelling(self):
         """A CSV with "ALT (SGPT)" saved before the list knew it, uploaded again after: nothing new"""
