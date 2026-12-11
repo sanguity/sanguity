@@ -839,11 +839,23 @@ function afterEdit(reopen, reply, x, at) {
   if (!reply?.records) { location.reload(); return; }
   const was = drawer.classList.contains("open") ? state.selEv : undefined;
   storeRecords(reply.records);
-  if (!same) { announce("Saved."); return; }   // drawn anew meanwhile (another record, a form opened): left as it is
+  const said = reopen.said || "Saved.";   // (#1541 a decision on a possible match says what it did)
+  if (!same) { announce(said); return; }   // drawn anew meanwhile (another record, a form opened): left as it is
   const e = byId.get(reopen.event) || byId.get(reopen.alt);
   if (e && e.id === was) drawerKeep(() => openEvent(e));   // the same record: as it was, scrolled to where it was (#404)
   else if (e) openEvent(e); else openEdits();
-  announce("Saved.");
+  // (#1541) where focus goes: the new link's line, or the drawer's heading, once drawn (its details may be loading); the
+  // frames after drawerKeep's own focus
+  if (reopen.focus) {
+    let n = 0;
+    const place = () => {
+      const to = reopen.focus();
+      if (to) { if (!to.hasAttribute("tabindex") && !/^(BUTTON|A|INPUT)$/.test(to.tagName)) to.tabIndex = -1; to.focus({preventScroll: true}); }
+      else if (++n < 30) requestAnimationFrame(place);
+    };
+    requestAnimationFrame(place);
+  }
+  announce(said);
 }
 async function sendEdit(path, opts, msg, reopen) {
   const free = drawerBusy(reopen.from || msg), at = drawerNow();
