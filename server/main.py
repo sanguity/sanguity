@@ -721,17 +721,26 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     if u["must_change_pw"] and accounts.temp_password_expired(u):
         _audit("login.fail", request, u, step="password", reason="one-time password expired")
         raise HTTPException(401, "This one-time password has expired. Ask an admin for a new one.")
-    sec.throttle.clear(keys[0])   # this person on this device got in; the address and account counts age out
-    if sec.needs_rehash(u["pw_hash"]):
-        db.execute("UPDATE users SET pw_hash=? WHERE id=?", (sec.hash_password(pw), u["id"]))
-    once = _one_time_typed.digest(db, u["id"]) if u["temp_pw_expires"] else None   # (its one-time password typed)
+    rehash = sec.hash_password(pw) if sec.needs_rehash(u["pw_hash"]) else None   # (slow: before the write lock)
     # (#1568's review) asked and started in one transaction with what second_step reads afresh: a second factor turned
-    # on while the password was checked comes before it (a second step) or after it (its sign-out ends this session)
+    # on while the password was checked comes before it (a second step) or after it (its sign-out ends this session).
+    # (#1727) So is the hash the password was checked against: changed meanwhile (a password change, an admin's reset)
+    # or the account disabled, the sign-in is refused as a wrong password, as it would be after; and the rehash only
+    # replaces that hash
     with dbm.transaction(db):
-        if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
-            return step
-        device = _remember_device(request, response, db, u["id"])
-        _start_session(request, response, db, u["id"], "password", once=once, device_hash=device)
+        if (same := db.execute("SELECT 1 FROM users WHERE id=? AND pw_hash=? AND disabled=0", (u["id"], u["pw_hash"])).fetchone()):
+            sec.throttle.clear(keys[0])   # this person on this device got in; the address and account counts age out
+            if rehash:
+                db.execute("UPDATE users SET pw_hash=? WHERE id=? AND pw_hash=?", (rehash, u["id"], u["pw_hash"]))
+            once = _one_time_typed.digest(db, u["id"]) if u["temp_pw_expires"] else None   # (its one-time password typed)
+            if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
+                return step
+            device = _remember_device(request, response, db, u["id"])
+            _start_session(request, response, db, u["id"], "password", once=once, device_hash=device)
+    if not same:   # (outside the transaction: a failed sign-in is kept on a connection of its own, alerts.record)
+        sec.throttle.fail(*keys)
+        _audit("login.fail", request, u, step="password", reason="password changed or account disabled while checked")
+        raise HTTPException(401, "Wrong username or password.")
     return {"must_change_pw": bool(u["must_change_pw"])}
 
 
@@ -1023,8 +1032,18 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
             checked_at = True
     else:
         first, checked_at, once = None, True, None   # (a passkey on its own types no one-time password)
-    device = _remember_device(request, response, db, uid)
-    _start_session(request, response, db, uid, first + " + passkey" if first else "passkey", checked_at=checked_at, once=once, device_hash=device)
+    # (#1727) started in one transaction with the passkey still there and its account not disabled: removed (or the
+    # account disabled) while it was checked, the sign-in is refused as a passkey not registered here is, as it would
+    # be after; else the removal's sign-out ends this session
+    with dbm.transaction(db):
+        if (same := db.execute("SELECT 1 FROM passkeys JOIN users ON users.id=passkeys.user_id WHERE credential_id=? "
+                               "AND user_id=? AND disabled=0", (body.credential["id"][:1400], uid)).fetchone()):
+            device = _remember_device(request, response, db, uid)
+            _start_session(request, response, db, uid, first + " + passkey" if first else "passkey", checked_at=checked_at, once=once, device_hash=device)
+    if not same:
+        sec.throttle.fail(*keys)
+        _audit("login.fail", request, step="passkey", reason="passkey removed or account disabled while checked", uid=uid)
+        raise HTTPException(401, passkeys.STALE)
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
