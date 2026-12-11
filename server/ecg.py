@@ -302,11 +302,8 @@ def shared_rows(summary, start=None, end=None):
     except (ZoneInfoNotFoundError, ValueError):
         tz = timezone.utc
     for e in (summary or {}).get("ecg") or []:
-        t = when(e.get("start")) if isinstance(e, dict) else None
-        try:
-            day = t.astimezone(tz).date().isoformat() if t else ""
-        except OverflowError:   # (9999-12-31 or year 1 in a zone: the day it is written)
-            day = t.date().isoformat()
+        t = when(e.get("start")) if isinstance(e, dict) else None   # (never in year 1 or 9999, #1486: no overflow)
+        day = t.astimezone(tz).date().isoformat() if t else ""
         if not day or (start and day < start) or (end and day > end):
             continue
         rec = e.get("type") == "ecg"
