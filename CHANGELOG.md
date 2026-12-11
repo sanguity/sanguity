@@ -301,6 +301,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   another source's (#1486).
 - Emergency card: a card at the editor's limits (40 lines of 300 characters in every section, long words with no space) now makes its
   wallet and page PDFs in a second or two, not minutes; the PDFs are the same as before (#1557).
+- The browser install step in CI tries its package and browser downloads up to three times, and the upgrade and smoke checks wait for the app and the watch receiver to answer after a restart and send a read again, so one dropped connection no longer fails a run (#1645).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
