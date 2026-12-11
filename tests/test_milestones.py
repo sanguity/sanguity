@@ -15,7 +15,8 @@ backreferences, lookarounds, inline flags); the accepted ones run fast on a host
 
   python3 tests/test_milestones.py
 """
-import contextlib, io, json, os, shutil, subprocess, sys, tempfile, time, unittest
+import contextlib, hashlib, io, json, os, shutil, subprocess, sys, tempfile, threading, time, unittest
+from unittest import mock
 from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,6 +68,12 @@ def write(path, obj, bump=0):
 
 def client():
     return TestClient(main.app, base_url="http://testserver")
+
+
+def print_of(rules):
+    """(#1468) a list of workout rules' fingerprint, as the server and the page make it"""
+    return hashlib.sha256(json.dumps([[r["match"], r["regex"], r["name"], r["minutes"]] for r in rules],
+                                     separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def old_install():
@@ -277,17 +284,17 @@ class Milestones(unittest.TestCase):
                                                      visit(3, "Annual physical"), visit(4, "Dentist cleaning"),
                                                      visit(5, "Physical therapy panel", k="lab")])   # not a visit
         pb = self.profile_of("Visits B (fictional)", [visit(1, "Physical therapy"), visit(2, "Dentist cleaning")])
-        self.put("visitWorkouts", [{"match": "physical therapy", "name": "PT", "minutes": 45},
-                                   {"match": "^annual|^dent", "regex": True, "name": "Checkups", "minutes": 20}], pid=pa)
-        self.put("visitWorkouts", [{"match": "dentist", "name": "Dentist", "minutes": 10}], pid=pb)
+        ra = self.put("visitWorkouts", [{"match": "physical therapy", "name": "PT", "minutes": 45},
+                                        {"match": "^annual|^dent", "regex": True, "name": "Checkups", "minutes": 20}], pid=pa)["visitWorkouts"]
+        rb = self.put("visitWorkouts", [{"match": "dentist", "name": "Dentist", "minutes": 10}], pid=pb)["visitWorkouts"]
         a, b = (lambda i: self.ids(pa)[f"2026-0{i}-10"]), (lambda i: self.ids(pb)[f"2026-0{i}-10"])
         r = self.matched(pa, "kim")   # a viewer
-        self.assertEqual(r.json(), {"matches": [[a(1), 0], [a(2), 0], [a(3), 1], [a(4), 1]], "slow": []})
+        self.assertEqual(r.json(), {"matches": [[a(1), 0], [a(2), 0], [a(3), 1], [a(4), 1]], "slow": [], "rules": print_of(ra)})
         self.assertEqual(r.headers["X-Records-Rev"], self.c["kim"].get(f"/api/profiles/{pa}/data").headers["X-Records-Rev"])
         self.assertEqual(r.headers["Cache-Control"], "no-store")
-        self.assertEqual(self.matched(pb).json(), {"matches": [[b(2), 0]], "slow": []})
+        self.assertEqual(self.matched(pb).json(), {"matches": [[b(2), 0]], "slow": [], "rules": print_of(rb)})
         self.matched(pa, "zed", 404)   # not shared with them
-        self.assertEqual(self.matched(self.p3).json(), {"matches": [], "slow": []})   # no rules
+        self.assertEqual(self.matched(self.p3).json(), {"matches": [], "slow": [], "rules": print_of([])})   # no rules
 
     def test_visit_workouts_bounded_in_time(self):
         """(#1468) Fifty of the worst rules the checker takes, over 300 typed-in visits of 200 characters each, answer
@@ -305,6 +312,60 @@ class Milestones(unittest.TestCase):
         self.assertLess(time.monotonic() - t, 1.0)
         self.assertEqual(got["matches"], [[self.ids(pid)[str(date(2025, 1, 8))], 49]])
         self.assertTrue(got["slow"] and set(got["slow"]) <= set(range(49)), got["slow"])
+
+    def test_visit_workouts_matched_once_for_the_same_records_and_rules(self):
+        """(#1468) The answer is kept for the records' revision and the rules (by their fingerprint), so asking again,
+        or as someone else, doesn't match again; the records or the rules changed, it does. What's kept is ids and
+        rule indexes, never a title."""
+        visit = lambda i, title: {"id": i, "t": f"2026-0{i}-10T09:15:00", "k": "visit", "title": title, "sub": ""}
+        pid = self.profile_of("Kept answer (fictional)", [visit(1, "Physical therapy Kappa"), visit(2, "Dentist")])
+        self.put("visitWorkouts", [{"match": "physical therapy", "name": "PT", "minutes": 45}], pid=pid)
+        with mock.patch.object(settings, "visit_workouts", wraps=settings.visit_workouts) as run:
+            first = self.matched(pid).json()
+            self.assertEqual((self.matched(pid).json(), self.matched(pid, "kim").json()), (first, first))
+            self.assertEqual(run.call_count, 1)
+            self.assertNotIn("Kappa", repr(settings._vw_kept))
+            rules = self.put("visitWorkouts", [{"match": "dentist", "name": "Dentist", "minutes": 10}], pid=pid)["visitWorkouts"]
+            again = self.matched(pid).json()
+            self.assertEqual((run.call_count, again["rules"]), (2, print_of(rules)))
+            self.assertEqual([i for _, i in again["matches"]], [0])
+
+    def test_visit_workouts_asked_at_once_matched_once(self):
+        """(#1468) Two asking at once (the page and its offline copy, say) don't each spend the time limit: the second
+        waits for the first's answer, so both say the same rules were too slow."""
+        worst = "(.|)" * 5 + ".*.*!"
+        pid = self.profile_of("Asked at once (fictional)", [
+            {"id": i, "t": f"{date(2025, 1, 1) + timedelta(days=i)}T09:15:00", "k": "visit",
+             "title": f"Visit {i} " + "b" * 190, "sub": ""} for i in range(1, 301)])
+        self.put("visitWorkouts", [{"match": worst, "regex": True, "name": f"Slow {n}", "minutes": 30} for n in range(20)], pid=pid)
+        got = {}
+        with mock.patch.object(settings, "visit_workouts", wraps=settings.visit_workouts) as run:
+            ask = [threading.Thread(target=lambda who=who: got.__setitem__(who, self.matched(pid, who).json())) for who in ("robin", "kim")]
+            for t in ask:
+                t.start()
+            for t in ask:
+                t.join()
+            self.assertEqual(run.call_count, 1)
+        self.assertTrue(got["robin"]["slow"])
+        self.assertEqual(got["robin"], got["kim"])
+
+    def test_the_rules_fingerprint_is_the_pages(self):
+        """(#1468) The page uses an answer only for the rules it has (health.js rulesPrint): its fingerprint of them is
+        the server's, for any text, in a browser's JavaScript (node)."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node isn't installed")
+        with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:
+            js = f.read()
+        code = "\n".join(js[js.index(f"function {fn}("):].split("\n}\n")[0] + "\n}" for fn in ("sha256Hex", "rulesPrint"))
+        lists = [[], [{"match": "physical therapy", "regex": False, "name": "PT", "minutes": 45}],
+                 [{"match": "^(pt|ot) \\d+", "regex": True, "name": "Café “rehab” ✓ 🏊", "minutes": 600},
+                  {"match": "a\tb\"c\\d\u0001\u2028", "regex": False, "name": "x" * 80, "minutes": 1}]]
+        lists += [[{"match": "y" * n, "regex": False, "name": "Z", "minutes": 30}] for n in (1, 20, 21, 22, 55, 56, 64, 119, 200)]
+        run = subprocess.run([node, "-e", code + "\nconsole.log(JSON.stringify(JSON.parse(process.argv[1]).map(rulesPrint)))",
+                              json.dumps(lists)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout), [print_of(x) for x in lists])
 
     def test_build_no_longer_reads_corrections_json(self):
         with tempfile.TemporaryDirectory() as d:
