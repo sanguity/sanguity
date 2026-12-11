@@ -1106,6 +1106,36 @@ class OIDC(unittest.TestCase):
         self.assertEqual(r.status_code, 200, "OIDC only off: nothing to ask")
         self.assertEqual(ada.put("/api/settings/install/outside.signIn", json={"value": True}, headers=H).status_code, 200)
 
+    def test_the_sign_in_page_while_the_saved_settings_cant_be_read(self):   # #1718's review
+        """With the saved settings unreadable and none read yet (no outside connection is made), the sign-in page under
+        OIDC only says so and the ways back that hold then: make the database readable, or oidc-only off (its Docker
+        form too); never config set outside.signIn true, which would save over the admin's switches, nor the admin's
+        page's words about switches and blocked hosts, nor the provider's host."""
+        import sqlite3
+        ada = self.set_up()
+        self.only_on(ada)
+        real = sqlite3.connect
+
+        def busy(target, *a, **kw):   # the saved settings' own read-only read alone fails
+            if "mode=ro" in str(target):
+                raise sqlite3.OperationalError("database is locked")
+            return real(target, *a, **kw)
+        settings.forget_saved()
+        self.addCleanup(settings.forget_saved)
+        self.assertNotIn("off", client().get("/api/login/oidc").json())
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), mock.patch.object(sqlite3, "connect", busy), \
+                mock.patch.dict(settings._saved, good=None), redirect_stdout(io.StringIO()):
+            p = client().get("/api/login/oidc").json()
+        said = p.get("off", "")
+        self.assertIn("won't contact the sign-in provider: the saved settings can't be read just now", said)
+        self.assertNotIn("config set outside.signIn", said)
+        self.assertNotIn("switches and blocked hosts", said)
+        self.assertIn("readable", said.split("can't be read just now", 1)[1])
+        self.assertIn("python -m server.manage oidc-only off", said)
+        self.assertIn("docker compose run --rm app python -m server.manage oidc-only off", said)
+        self.assertNotIn(urllib.parse.urlsplit(self.idp.issuer).netloc, json.dumps(p), "(#1592) its host not named")
+        self.assertNotIn("off", client().get("/api/login/oidc").json(), "readable again")
+
     def test_blocking_the_providers_host_under_oidc_only_is_asked_first(self):   # #1719
         """Under Sign in with OIDC only, a Blocked hosts change that would cover the provider's host (whatever its port,
         or its address written another way) is asked first, as turning the provider off is: nobody can sign in, admins
