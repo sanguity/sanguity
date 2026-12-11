@@ -299,6 +299,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   time, so a FHIR ECG or an Apple Health record dated so is left out (Apple Health counts it among the dates it
   couldn't read) instead of the whole import failing, and a lab result dated so is never matched as the same time as
   another source's (#1486).
+- Emergency card: a card at the editor's limits (40 lines of 300 characters in every section, long words with no space) now makes its
+  wallet and page PDFs in a second or two, not minutes; the PDFs are the same as before (#1557).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
