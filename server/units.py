@@ -256,6 +256,21 @@ _SUP = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 _A = re.ASCII   # (\b and the classes as JavaScript reads them)
 
 
+def _unit_norm(u):
+    return re.sub(r"\s+", "", str(u).lower().replace("µ", "u").replace("μ", "u"))
+
+
+def unit_after(name, unit):
+    """(#1695) " (unit)" to follow a lab's name where the server writes it with its unit (the visit summary's PDF), or
+    "" where it has no unit or its name ends with that unit in brackets already ("Band neutrophils (%)" in %: said
+    once), letter case, spacing and µ/u aside: www/js/util.js unitAfter's rule, step for step (tests/fixtures/
+    unit-after.json holds the two alike)."""
+    u = unit.strip() if isinstance(unit, str) else ""
+    n = str(name if name is not None else "").rstrip()
+    i = n.rfind("(")
+    return f" ({unit})" if u and not (n.endswith(")") and i >= 0 and _unit_norm(n[i + 1:-1]) == _unit_norm(u)) else ""
+
+
 def said(u):
     """A unit as people write it, the rule www/js/util.js unitSaid is for the page, step for step (tests/test_units.py
     holds them to the same answers): the codes reports carry (UCUM) said as on a lab printout, "10*3/uL" and "x10E3/uL"

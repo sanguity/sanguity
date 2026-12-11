@@ -906,7 +906,7 @@ def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num
     cw = (pdfdoc.WIDTH - 2 * MARGIN - gap * (cols - 1)) / cols
     for i in range(0, len(rows), cols):
         part = rows[i:i + cols]
-        names = [pdfdoc.wrap(r["label"] + (f" ({units.said(r['unit'])})" if r["unit"] else ""), 8, cw, True)[:2] for r in part]
+        names = [pdfdoc.wrap(r["label"] + units.unit_after(r["label"], units.said(r["unit"])), 8, cw, True)[:2] for r in part]   # (#1695: once)
         tall = max(_chart_h(n, h) for n in names)
         lay.need(tall)
         for j, (r, n) in enumerate(zip(part, names)):
@@ -1008,7 +1008,7 @@ def _render(s, charts):
                     lay.note("None of the key labs has results. Pick labs on the summary page, or set the key labs in Settings.")
                     continue
                 lay.table(sid, TREND_COLS,
-                          rows, lambda r: [f"{r['label']}" + (f" ({units.said(r['unit'])})" if r["unit"] else ""),
+                          rows, lambda r: [r["label"] + units.unit_after(r["label"], units.said(r["unit"])),   # (#1695: once)
                                            now_cell(r["then"], "none before"),
                                            now_cell(r["now"]), r["change"] or "", str(r["since"]), None,
                                            (r["now"] or {}).get("range") or ""],
