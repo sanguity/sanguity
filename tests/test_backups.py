@@ -2277,9 +2277,9 @@ class Backups(unittest.TestCase):
             return real_lexists(p)
         with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=live):
             before = live_state(), read(live), receivers()
-            with mock.patch.object(backup, "_app_is_running", return_value=False), \
-                    mock.patch.object(backup, "_other_slots", return_value=["5"]), \
-                    mock.patch.object(backup.os.path, "lexists", side_effect=stopped), self.assertRaises(KeyboardInterrupt):
+            with (mock.patch.object(backup, "_app_is_running", return_value=False),   # weakened: the stopped app a restore needs; the restore itself runs unmocked
+                    mock.patch.object(backup, "_other_slots", return_value=["5"]),   # weakened: another profile's receiver slot for the restore to stage, without a receiver
+                    mock.patch.object(backup.os.path, "lexists", side_effect=stopped), self.assertRaises(KeyboardInterrupt)):
                 backup.restore(path)
             self.assertEqual([n for n in os.listdir(folder) if n.startswith("before-restore-")], [], "no folder left aside")
             self.assertEqual(receivers(), before[2], "nothing staged for the receiver (an earlier restore's put back)")
