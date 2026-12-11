@@ -2201,7 +2201,7 @@ def insurance_check(browser, base, cookies, check):
         pg.unroute(re.compile(r".*/api/profiles/1/insurance$"))
         # the card at the desk: full screen, the front then the back, the member ID as text; Escape back
         api(f"profiles/1/insurance/{kept['id']}", "PUT", {**{k: kept[k] for k in ("name", "member", "group", "phones")}, "group": "G-1168",
-                                                          "kind": "medical", "order": "primary", "rxbin": "004336"})
+                                                          "kind": "medical", "order": "primary", "rxbin": "004336", "was": kept["rev"]})   # (#1563) as read
         pg.reload()
         pg.wait_for_selector("#insuranceBody [data-plan] button", timeout=15000)
         pg.focus("#insuranceBody [data-plan] .acts button")
@@ -15379,6 +15379,30 @@ def main():
                 r1094 = js(PAUSE1094, cur["key"])
                 check("…Resume (by keyboard): its doses back, Remind me on as it was, focus on Pause, said",
                       r1094["doses"] > 0 and r1094["remind"] and r1094["btn"] == "Pause" and r1094["focus"] and "Resumed:" in r1094["live"], r1094)
+                # (#1563) the line's Edit from a page read before someone else's change: its Save refused, said, nothing
+                # changed; Load it again draws the form as it's saved now, their time in it, which then saves with 20:00 again
+                seen1563 = len(problems)
+                put1563 = """async t => { const r = DATA.reminders[0]; return (await api(`profiles/${PROFILE.id}/medications/reminders/${r.id}`, {method: 'PUT',
+                  body: JSON.stringify({med: r.med, times: ['08:00', t], amounts: r.amounts, days: r.days, start: r.from, until: r.until, tz: r.tz,
+                    asneeded: r.asneeded, dose: r.dose, on: r.on, was: r.rev})})).status; }"""
+                got1563 = [js(put1563, "21:00")]   # (not through the page: it still has the line as it read it)
+                page.click("#dbody .mr-item button:text-is('Edit')")
+                page.wait_for_selector("#dbody form .mr-times input[type=time]", timeout=10000)
+                page.click("#dbody form button[type=submit]")
+                page.wait_for_function("document.querySelector('#dbody form .edit-msg')?.textContent.startsWith('Someone changed this since you opened it: ')", timeout=10000)
+                got1563.append(js("""async () => [!!document.querySelector('#dbody form .edit-msg button'),
+                  (await (await api(`profiles/${PROFILE.id}/medications/reminders`)).json()).reminders[0].times.join()]"""))
+                page.click("#dbody form .edit-msg button:text-is('Load it again')")
+                page.wait_for_function("[...document.querySelectorAll('#dbody form .mr-times input[type=time]')].map(i => i.value).join() === '08:00,21:00'", timeout=10000)
+                got1563.append(js("[document.getElementById('dtitle').textContent, DATA.reminders[0].times.join(), !document.querySelector('#dbody form .edit-msg button')]"))
+                page.fill("#dbody form .mr-times .mr-time:nth-child(2) input[type=time]", "20:00")
+                page.click("#dbody form button[type=submit]")
+                page.wait_for_function("DATA.reminders[0].times.join() === '08:00,20:00' && document.querySelector('#dbody .mr-item')", timeout=10000)
+                settle(300)
+                check("…a line's Edit from a page read before someone's change: its Save is refused in a sentence and changes nothing, and Load it "
+                      "again shows the form with their time, which then saves (#1563)",
+                      got1563 == [200, [True, "08:00,21:00"], ["Edit schedule", "08:00,21:00", True]], got1563)
+                problems[seen1563:] = [x for x in problems[seen1563:] if not re.search(r"HTTP 409: \S+/medications/reminders/\d+$|status of 409 \(Conflict\)", x)]   # (refused on purpose: the point)
                 # ---- #1094: the schedule's form. A line's times each with an amount and unit, its own days: the owner's
                 # "Mondays and Fridays only, morning and night" (1 tablet at 8:00, 2 at 20:00), beside the line above; an
                 # amount that isn't a number stops the save, named and focused; As needed puts away the times and Remind me

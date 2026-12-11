@@ -136,7 +136,7 @@ class Export(unittest.TestCase):
         assert r.status_code == 201, r.text
         r = cls.lee.post(p + "/medications/own", json={"name": "Calmora (fictional)", "dose": "1 tablet", "start": D(-20)}, headers=H)
         assert r.status_code == 201, r.text
-        r = cls.lee.put(p + "/medications/listed", json={"key": med, "dose": "Fictional new dose"}, headers=H)
+        r = cls.lee.put(p + "/medications/listed", json={"key": med, "dose": "Fictional new dose", "was": ""}, headers=H)   # (#1563) none changed yet
         assert r.status_code == 200, r.text
 
     def export(self, who="robin"):

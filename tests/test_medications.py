@@ -284,7 +284,8 @@ class InTheRecords(unittest.TestCase):
                          (key, eid, "2026-10-01", True, "Calmora 10 mg", "1 tablet in the morning", "Fictional"))
         self.assertEqual(self.c.post(p + "/medications/own", headers=H, json={"name": "No start"}).status_code, 400)
         r = self.c.put(f"{p}/medications/own/{eid}", headers=H, json={"name": "Calmora XR", "strength": "20 mg", "dose": "1 tablet",
-                                                                        "start": "2026-10-01", "stop": "2026-11-01", "status": "Stopped"})
+                                                                        "start": "2026-10-01", "stop": "2026-11-01", "status": "Stopped",
+                                                                        "was": m["own"]["rev"]})
         self.assertEqual(r.status_code, 200, r.text)
         m = meds()["Calmora XR"]
         self.assertEqual((m["key"], m["stop"], m["spans"][0]["open"]), (key, "2026-11-01", False), "the same key; stopped")
@@ -304,7 +305,8 @@ class InTheRecords(unittest.TestCase):
         # a change to Fictorin of the records: what Edit shows, the dose changed
         fic = meds()["Fictorin 5 mg tablet"]
         r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], "name": "Fictorin 5 mg tablet", "strength": "",
-                                                                    "dose": "Twice daily", "start": "2026-03-01", "stop": "", "status": "Active", "note": "Fictional"})
+                                                                    "dose": "Twice daily", "start": "2026-03-01", "stop": "", "status": "Active", "note": "Fictional",
+                                                                    "was": ""})   # (#1563) none changed yet
         self.assertEqual(r.status_code, 200, r.text)
         m = meds()["Fictorin 5 mg tablet"]
         self.assertEqual((m["spans"][-1]["dose"], m["listed"]["dose"], m["listed"]["spans"][-1]["dose"], m["note"]),
@@ -314,12 +316,12 @@ class InTheRecords(unittest.TestCase):
         m = meds()["Fictorin 5 mg tablet"]
         self.assertEqual((m["spans"][-1]["dose"], m["listed"]["dose"]), ("Twice daily", "Once daily with food"), "a pull keeps the change")
         listed = {k: v for k, v in m["listed"].items() if k in medications.FIELDS}
-        r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], **listed})   # Put back as listed
+        r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], **listed, "was": m["change"]["rev"]})   # Put back as listed
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIsNone(r.json()["id"])
         m = meds()["Fictorin 5 mg tablet"]
         self.assertEqual((m["spans"][-1]["dose"], "change" in m), ("Once daily with food", False))
-        self.assertEqual(self.c.put(p + "/medications/listed", headers=H, json={"key": "no such", "dose": "x"}).status_code, 404)
+        self.assertEqual(self.c.put(p + "/medications/listed", headers=H, json={"key": "no such", "dose": "x", "was": ""}).status_code, 404)
 
         # Placebex hidden: out of the medications, its records kept, hidden still after a pull; shown again
         from datetime import date
@@ -396,12 +398,12 @@ class InTheRecords(unittest.TestCase):
         r = self.c.post(p + "/medications/own", headers=H, json={"name": "Oldmed", "start": "1899-12-31"})
         eid = r.json()["id"]
         body = {"name": "Oldmed", "start": "1899-12-31", "dose": "1 tablet"}
-        self.assertEqual(self.c.put(f"{p}/medications/own/{eid}", headers=H, json=body).status_code, 200, "its dose edited")
-        r = self.c.put(f"{p}/medications/own/{eid}", headers=H, json={**body, "start": "1899-12-30"})
+        self.assertEqual(self.c.put(f"{p}/medications/own/{eid}", headers=H, json={**body, "was": meds()["Oldmed"]["own"]["rev"]}).status_code, 200, "its dose edited")
+        r = self.c.put(f"{p}/medications/own/{eid}", headers=H, json={**body, "start": "1899-12-30", "was": meds()["Oldmed"]["own"]["rev"]})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(meds()["Oldmed"]["spans"][0]["from"], "1899-12-30")
         fic = meds()["Fictorin 5 mg tablet"]
-        r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], "name": "Fictorin 5 mg tablet", "start": "1899-06-01"})
+        r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], "name": "Fictorin 5 mg tablet", "start": "1899-06-01", "was": ""})
         self.assertEqual(r.status_code, 200, r.text)
         db = dbm.connect()
         raw = records.assemble(db, pid, raw=True)
@@ -434,7 +436,7 @@ class InTheRecords(unittest.TestCase):
                                                              "severity": 2, "med": name})   # and a side effect of each
             self.assertEqual(r.status_code, 201, r.text)
         self.assertEqual(self.c.put(p + "/medications/hidden", headers=H, json={"key": meds["Placebex 2 mg tablet"], "hidden": True}).status_code, 200)
-        self.assertEqual(self.c.put(p + "/medications/listed", headers=H, json={"key": meds["Fictorin 5 mg tablet"], "dose": "Twice daily CHANGED"}).status_code, 200)
+        self.assertEqual(self.c.put(p + "/medications/listed", headers=H, json={"key": meds["Fictorin 5 mg tablet"], "dose": "Twice daily CHANGED", "was": ""}).status_code, 200)
         self.assertEqual(self.c.post(p + "/medications/own", headers=H, json={"name": "Calmora OWNENTRY", "dose": "1 tablet", "start": "2026-10-01"}).status_code, 201)
 
         def said(text, where):
@@ -651,7 +653,8 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual([(s["from"], s["to"], s["open"], s.get("reason"), bool(s.get("again"))) for s in m["spans"]],
                          [("2026-10-01", "2026-10-20", False, "Ran out", False), ("2026-11-05", None, True, None, True)])
         self.assertEqual((m["stop"], "Calmora" in current(), feed(), summary_and_card()[1]), (None, True, 2, ["Calmora", "Fictorin", "Placebex"]))
-        r = self.c.put(f"{p}/medications/own/{m['own']['id']}", headers=H, json={**{k: m["own"].get(k, "") for k in medications.FIELDS}, "note": "Edited"})
+        r = self.c.put(f"{p}/medications/own/{m['own']['id']}", headers=H, json={**{k: m["own"].get(k, "") for k in medications.FIELDS}, "note": "Edited",
+                                                                                   "was": m["own"]["rev"]})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(len(meds()["Calmora"]["spans"]), 2, "Edit keeps the times it was started again")
         self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": own, "day": "2026-11-15", "reason": "Done"}).status_code, 200)
@@ -792,7 +795,7 @@ class InTheRecords(unittest.TestCase):
             shown = {k: v for k, v in m["listed"].items() if k in medications.FIELDS} if "listed" in m else {k: m["own"].get(k, "") for k in medications.FIELDS}
             shown.update({k: m["change"][k] for k in medications.FIELDS if k in m.get("change", {})}, **fields)
             return self.c.put(f"{p}/medications/own/{m['own']['id']}" if "own" in m else p + "/medications/listed", headers=H,
-                              json={**shown, **({} if "own" in m else {"key": m["key"]})})
+                              json={**shown, **({} if "own" in m else {"key": m["key"]}), "was": (m.get("own") or m.get("change") or {}).get("rev", "")})
 
         key = meds()["Fictorin 5 mg tablet"]["key"]
         for path, body in (("stopped", {"day": "2026-09-01", "reason": "rash"}), ("again", {"day": "2026-10-01"}), ("stopped", {"day": "2026-11-01"})):
@@ -802,14 +805,15 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual((spans("Fictorin 5 mg tablet"), current()), (stopped, []))
         m = meds()["Fictorin 5 mg tablet"]
         was = {**{k: v for k, v in m["listed"].items() if k in medications.FIELDS}, **{k: m["change"][k] for k in medications.FIELDS if k in m["change"]}}
-        r = self.c.put(p + "/medications/listed", headers=H, json={"key": key, **{k: v for k, v in m["listed"].items() if k in medications.FIELDS}})
+        r = self.c.put(p + "/medications/listed", headers=H, json={"key": key, **{k: v for k, v in m["listed"].items() if k in medications.FIELDS},
+                                                                    "was": m["change"]["rev"]})
         self.assertEqual(r.status_code, 200, r.text)
         again = r.json()["was"].get("again")
         self.assertEqual(again, [{"from": "2026-10-01", "to": "2026-11-01", "reason": ""}], "kept in was, for Undo")
         m = meds()["Fictorin 5 mg tablet"]
         self.assertEqual(("change" in m, spans("Fictorin 5 mg tablet"), current()), (False, [("2026-03-01", None)], ["Fictorin 5 mg tablet"]),
                          "Put back as listed: current, as the records list it, and on the visit summary")
-        r = self.c.put(p + "/medications/listed", headers=H, json={"key": key, **was, "again": again})   # Undo
+        r = self.c.put(p + "/medications/listed", headers=H, json={"key": key, **was, "again": again, "was": ""})   # Undo (#1563: none left to read)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual((spans("Fictorin 5 mg tablet"), current()), (stopped, []), "Undo: the stop and the time it was started again, both back")
 
@@ -861,8 +865,8 @@ class InTheRecords(unittest.TestCase):
         early = [{"from": "2026-05-01", "to": "", "reason": ""}]
         before = spans()
         for method, path, body, why in (
-                ("PUT", "/medications/listed", {"key": fic, **listed, "again": early}, "listed: still current"),
-                ("PUT", "/medications/listed", {"key": fic, **listed, "stop": "2026-06-01", "status": "Stopped", "again": early}, "listed: stop after it"),
+                ("PUT", "/medications/listed", {"key": fic, **listed, "again": early, "was": ""}, "listed: still current"),
+                ("PUT", "/medications/listed", {"key": fic, **listed, "stop": "2026-06-01", "status": "Stopped", "again": early, "was": ""}, "listed: stop after it"),
                 ("PUT", "/medications/taking", {"key": fic, "was": {"again": early}}, "taking: still current"),
                 ("PUT", "/medications/taking", {"key": fic, "was": {"stop": "2026-06-01", "status": "Stopped", "again": early}}, "taking: stop after it"),
                 ("PUT", "/medications/taking", {"key": own, "was": {"again": early}}, "taking, your own: still current"),
@@ -1258,6 +1262,73 @@ class InTheRecords(unittest.TestCase):
             self.assertEqual(state(), before, "and its undoing leaves it so")
         finally:
             clean(iid)
+
+    def test_a_save_from_an_older_page_is_refused(self):   # #1563
+        """A medication of your own and your change to one of the records are listed with their version (own.rev,
+        change.rev; one of the records not changed yet has none, sent as ""): Edit's save, and Put back as listed, sent
+        with the one its page read (was) are refused (409, in a sentence) once someone has saved it since (Stopped taking
+        included), as is one sent with none, and change nothing; with the one it has now they save"""
+        from server import profiles
+        db = dbm.connect()
+        pid = profiles.create_profile(db, "Older page (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0])
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("a", "2026-03-01T08:00:00", "Fictorin 5 mg tablet", instructions="Once daily", status="Active")),
+                          "connection:9", fmt="fhir")
+        db.close()
+        p = f"/api/profiles/{pid}"
+        meds = lambda: {m["name"]: m for m in self.c.get(p + "/data").json()["medications"]}
+        refused = lambda r: (r.status_code, r.json().get("detail", "").startswith("Someone changed this since you opened it: "))
+        try:
+            # your own: Edit from a page read before someone's save
+            r = self.c.post(p + "/medications/own", headers=H, json={"name": "Calmora", "dose": "1 tablet", "start": "2026-10-01", "status": "Active"})
+            self.assertEqual(r.status_code, 201, r.text)
+            eid, url = r.json()["id"], f"{p}/medications/own/{r.json()['id']}"
+            old = meds()["Calmora"]["own"]
+            self.assertRegex(old["rev"], r"^[0-9a-f]{20}$")
+            fields = {"name": "Calmora", "dose": "1 tablet", "start": "2026-10-01", "status": "Active"}
+            r = self.c.put(url, headers=H, json={**fields, "dose": "2 tablets", "was": old["rev"]})
+            self.assertEqual(r.status_code, 200, r.text)
+            now = meds()["Calmora"]["own"]
+            self.assertNotEqual(now["rev"], old["rev"], "another version")
+            for body in ({**fields, "note": "Typed on the older page", "was": old["rev"]}, {**fields, "note": "Typed on the older page"}):
+                self.assertEqual(refused(self.c.put(url, headers=H, json=body)), (409, True), body)
+                self.assertEqual(meds()["Calmora"]["own"], now, "unchanged")
+            r = self.c.put(url, headers=H, json={**fields, "dose": "2 tablets", "note": "Read again", "was": now["rev"]})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual((meds()["Calmora"]["own"]["dose"], meds()["Calmora"]["own"]["note"]), ("2 tablets", "Read again"))
+            self.assertEqual(self.c.put(f"{p}/medications/own/{eid + 999}", headers=H, json={**fields, "was": now["rev"]}).status_code, 404)
+
+            # one of the records: none changed yet ("" read), then someone's change, then Stopped taking
+            fic = meds()["Fictorin 5 mg tablet"]
+            self.assertNotIn("change", fic)
+            listed = {"name": "Fictorin 5 mg tablet", "start": "2026-03-01", "dose": "Once daily", "status": "Active"}   # as the records say
+            r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], **listed, "dose": "Twice daily", "was": ""})
+            self.assertEqual(r.status_code, 200, r.text)
+            ch = meds()["Fictorin 5 mg tablet"]["change"]
+            self.assertRegex(ch["rev"], r"^[0-9a-f]{20}$")
+            for was in ("", None):   # read before any change; none sent
+                body = {"key": fic["key"], **listed, "dose": "Three times daily", **({} if was is None else {"was": was})}
+                self.assertEqual(refused(self.c.put(p + "/medications/listed", headers=H, json=body)), (409, True), was)
+                self.assertEqual(meds()["Fictorin 5 mg tablet"]["change"], ch, "unchanged")
+            r = self.c.post(p + "/medications/stopped", headers=H, json={"key": fic["key"], "day": "2026-11-01", "reason": "Fictional"})
+            self.assertEqual(r.status_code, 200, r.text)
+            stopped = meds()["Fictorin 5 mg tablet"]["change"]
+            self.assertNotEqual(stopped["rev"], ch["rev"], "Stopped taking: another version")
+            r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], **listed, "was": ch["rev"]})   # Put back as listed, read before it
+            self.assertEqual(refused(r), (409, True), r.text)
+            self.assertEqual(meds()["Fictorin 5 mg tablet"]["change"], stopped, "unchanged")
+            r = self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], **listed, "was": stopped["rev"]})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("change", meds()["Fictorin 5 mg tablet"], "put back as listed")
+            self.assertEqual(refused(self.c.put(p + "/medications/listed", headers=H, json={"key": fic["key"], **listed, "dose": "x", "was": stopped["rev"]})),
+                             (409, True), "its change gone since: the one read refused")
+            self.assertEqual(self.c.put(p + "/medications/listed", headers=H, json={"key": "no such", "dose": "x", "was": ""}).status_code, 404)
+        finally:
+            db = dbm.connect()
+            try:
+                profiles.delete_profile(db, pid)
+            finally:
+                db.close()
 
 
 class Fhir(unittest.TestCase):
