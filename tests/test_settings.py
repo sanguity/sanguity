@@ -673,6 +673,50 @@ class Settings(unittest.TestCase):
             self.assertNotIn("an unrelated string", said)
             self.assertNotIn("not json", said)
 
+    def put_install_row(self, key, text):
+        """An install setting's saved row made text, as only the database's own writer could (None: taken away)."""
+        with contextlib.closing(dbm.connect()) as db:
+            db.execute(f"DELETE FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,))
+            if text is not None:
+                db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+        settings.forget_saved()
+
+    def config_run(self, *args):
+        from server import manage
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            manage.run(["config", *args])
+        return out.getvalue()
+
+    def test_a_switch_whose_row_doesnt_read_back_is_shown_and_saved_as_in_force(self):   # #1735's review
+        """A kind switch saved off whose row then isn't JSON is off in force: config show says off, as the server has
+        it, and the page's "on" is saved and in force (before, both took the default, on: config show said on, and the
+        page's on, compared with it, saved nothing and said it was on). Saved again as it's in force, the row is put
+        right."""
+        key = "outside.healthLinks"
+        ada = self.c["ada"]
+        ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
+        self.addCleanup(self.put_install_row, key, None)
+        self.assertEqual(ada.put(f"/api/settings/install/{key}", json={"value": False}, headers=H).status_code, 200)
+        self.put_install_row(key, "{not json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIs(settings.install_value(key), False)
+            shown = {line.split()[0]: line.split()[1] for line in self.config_run("show").splitlines() if line.strip()}
+            self.assertEqual(shown[key], "off", "config show: as in force")
+            r = ada.put(f"/api/settings/install/{key}", json={"value": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            with contextlib.closing(dbm.connect()) as db:
+                row = db.execute(f"SELECT value FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,)).fetchone()
+            self.assertEqual(row[0], "true", "saved")
+            self.assertIs(settings.install_value(key), True, "and in force")
+            # saved again as it's in force (off), as the log asks: the row is put right, not left as it was
+            self.put_install_row(key, "{not json")
+            r = ada.put(f"/api/settings/install/{key}", json={"value": False}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            with contextlib.closing(dbm.connect()) as db:
+                row = db.execute(f"SELECT value FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,)).fetchone()
+            self.assertEqual(row[0], "false", "saved again: put right")
+
     def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
         """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
         were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
