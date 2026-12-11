@@ -27552,24 +27552,31 @@ def main():
             check("…(the units put back as they were)", js(api_put, ["settings/user/units", un_was]) == 200)
             # #419: Units is one setting for its four kinds, so a second unit picked waits for the first's answer; the page
             # left at once still sends it (keepalive, settings.js saveLeft). The server answers a save 1.5 s late, once it's
-            # made (its answer, settings.merged, held: the request still on its way as the page is left, as on a slow
-            # network): lb then ft/in then away to another page, and the server has both
+            # made (its answer held: settings.merged a profile's, routes_settings._user_values Display's own since #1166; the
+            # request still on its way as the page is left, as on a slow network): lb, made on the server, then ft/in, then
+            # away to another page, and the server has both
             page.reload()
             page.wait_for_selector("#sec-units input[name=units-height][value=ftin]", timeout=10000)
             lv_to = {"weight": "lb" if un_was["weight"] != "lb" else "kg", "height": "ftin" if un_was["height"] != "ftin" else "cm"}
-            from server import settings as lv_settings
-            lv_merged, lv_put, lv_puts = lv_settings.merged, lv_settings.put, []
-            lv_settings.merged = lambda *a, **k: (time.sleep(1.5), lv_merged(*a, **k))[1]
+            from server import settings as lv_settings, routes_settings as lv_routes
+            lv_merged, lv_values, lv_put, lv_puts = lv_settings.merged, lv_routes._user_values, lv_settings.put, []
+            lv_slow = lambda on: (setattr(lv_settings, "merged", (lambda *a, **k: (time.sleep(1.5), lv_merged(*a, **k))[1]) if on else lv_merged),   # noqa: E731
+                                  setattr(lv_routes, "_user_values", (lambda *a, **k: (time.sleep(1.5), lv_values(*a, **k))[1]) if on else lv_values))
+            lv_slow(True)
             # (#457: the units' PUTs that reach the server counted: the lb one failing in the page as it's left frees no
             # queue to send ft/in again after saveLeft's)
             lv_settings.put = lambda db, key, *a, **k: (lv_puts.append(key) if key == "units" else None, lv_put(db, key, *a, **k))[1]
             try:
                 page.click(f"#sec-units label:has(#units-weight-{lv_to['weight']})")
+                for _ in range(100):   # (lb made on the server, its answer still to come: up to 5 s)
+                    if lv_puts:
+                        break
+                    settle(50)
                 page.click(f"#sec-units label:has(#units-height-{lv_to['height']})")
                 lv_way = js(un_state)
                 page.goto("about:blank")
             finally:
-                lv_settings.merged = lv_merged
+                lv_slow(False)
             page.goto(base + "/settings.html?profile=1#display")
             page.wait_for_selector("#sec-units input[name=units-height][value=ftin]", timeout=10000)
             for _ in range(20):   # (sent as the page was left: read until it's there, or 5 s)
@@ -27583,6 +27590,45 @@ def main():
             lv_settings.put = lv_put
             check("…exactly two PUTs of them reach the server, the page left as the first was on its way (#457)", len(lv_puts) == 2, lv_puts)
             check("…(the units put back as they were, again)", js(api_put, ["settings/user/units", un_was]) == 200)
+            # #1730: the same, but the lb save slow to reach the server (held 1.5 s before it's looked at, as on a slow
+            # network): ft/in, sent as the page is left (saveLeft), is there first, and is saved with lb in it; lb, coming
+            # after, is refused as changed since, and doesn't put the height back
+            page.reload()   # (the units as they were put back)
+            page.wait_for_selector("#sec-units input[name=units-height][value=ftin]", timeout=10000)
+            lv_def, lv_held, lv_seen = lv_settings.get_def, [], []
+            lv_ok = lv_routes._unchanged
+
+            def lv_hold(key, *a, **k):   # (the first units PUT held before it's looked at)
+                if key == "units" and not lv_held:
+                    lv_held.append(1)
+                    time.sleep(1.5)
+                return lv_def(key, *a, **k)
+
+            def lv_check(body, *a, **k):   # (each units PUT looked at, in turn: refused or not)
+                try:
+                    lv_ok(body, *a, **k)
+                except Exception:
+                    lv_seen.append([body.value, "refused"])
+                    raise
+                lv_seen.append([body.value, "saved"])
+            lv_settings.get_def, lv_routes._unchanged = lv_hold, lv_check
+            try:
+                page.click(f"#sec-units label:has(#units-weight-{lv_to['weight']})")
+                page.click(f"#sec-units label:has(#units-height-{lv_to['height']})")
+                page.goto("about:blank")
+                for _ in range(100):   # (both looked at: up to 5 s)
+                    if len(lv_seen) >= 2:
+                        break
+                    settle(50)
+            finally:
+                lv_settings.get_def, lv_routes._unchanged = lv_def, lv_ok
+            page.goto(base + "/settings.html?profile=1#display")   # (and the last one's write, if any, done meanwhile)
+            page.wait_for_selector("#sec-units input[name=units-height][value=ftin]", timeout=10000)
+            lv_got = un_units()
+            check("…the lb save slow to reach the server, ft/in sent as the page is left getting there first: both saved, "
+                  "and lb, after it, refused (#1730)",
+                  {k: lv_got[k] for k in lv_to} == lv_to and [x[1] for x in lv_seen] == ["saved", "refused"], [lv_got, lv_seen])
+            check("…(the units put back as they were, a third time)", js(api_put, ["settings/user/units", un_was]) == 200)
             # #457: the account's theme System, the browser dark, none of this browser's own: Light picked and the page left
             # at once, its save on its way (the server slow): it isn't put back in this browser, so the next page, Sharing,
             # which reads the theme kept here, is light
@@ -27592,12 +27638,12 @@ def main():
             page.emulate_media(color_scheme="dark")
             page.goto(base + "/settings.html?profile=1#display")
             page.wait_for_function("!!document.querySelector('#sec-appearance input[value=light]')", timeout=10000)
-            lv_settings.merged = lambda *a, **k: (time.sleep(1.5), lv_merged(*a, **k))[1]
+            lv_slow(True)
             try:
                 page.click("#sec-appearance label:has(#theme-light)")
                 page.goto(base + "/sharing.html?profile=1")
             finally:
-                lv_settings.merged = lv_merged
+                lv_slow(False)
             page.wait_for_load_state("load")
             got457 = [js("document.documentElement.dataset.theme || null"), js("localStorage.getItem('ht-theme-default')"), js(api_get, "settings/user")["theme"]]
             check("…Light picked and the page left at once, its save on its way: the next page (Sharing) is light, as the server has it (#457)",
