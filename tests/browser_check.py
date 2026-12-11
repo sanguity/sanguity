@@ -21917,6 +21917,16 @@ def main():
                 c667.close()
             check("With text at 200% Compare's dumbbell rows are never cut with “…” at 360 and 320 px (#667: “↓ 49 poi…”)", not cut667, cut667)
             check("…and its lab and milestone selects fill their column, the room a native select's text has (#808)", not fill808, fill808)
+            # the printout of a share link at 200% text on a Letter page (720 px across, print media): no table wider than the page (#1461: home blood pressure 1209 px, glucose 1250, the medication log 1470)
+            c1461, q1461 = big_page(1000, "?profile=1")
+            ids1461 = q1461.evaluate("fetch('api/profiles/1/links').then(r => r.json()).then(j => j.sections.map(s => typeof s === 'string' ? s : (s.id || s.key)))")
+            path1461 = q1461.evaluate("ids => api('profiles/1/links', {method: 'POST', body: JSON.stringify({label: 'big text', sections: ids, labs: [], hours: 24})}).then(r => r.json()).then(j => [j.path, j.link.id])", ids1461)
+            c1461b, q1461b = big_page(720, path1461[0], media="print", cookies=False)
+            wide1461 = q1461b.evaluate("[...document.querySelectorAll('.share table')].filter(t => t.checkVisibility() && t.getBoundingClientRect().width > innerWidth + 1).map(t => [t.closest('section')?.id, Math.round(t.getBoundingClientRect().width)])")
+            c1461b.close()
+            q1461.evaluate("id => api(`profiles/1/links/${id}`, {method: 'DELETE'})", path1461[1])
+            c1461.close()
+            check("With text at 200% the printout of a share link fits a Letter page (720 px): no table wider than the page (#1461)", not wide1461, wide1461)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
