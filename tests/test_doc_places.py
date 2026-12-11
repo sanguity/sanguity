@@ -22,7 +22,9 @@ def changelog_upgrade_notes():
     said about places in their day isn't checked, these are."""
     return "\n".join(re.findall(r"^### Upgrade notes\n(.*?)(?=^## |\Z)", read("CHANGELOG.md"), re.M | re.S))
 DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", ".env.example", "compose.yaml", "compose.release.yaml",
-        "docker/allinone.py", *glob.glob("docs/**/*.md", root_dir=ROOT, recursive=True),
+        "docker/allinone.py",
+        # (designs and plans under docs/superpowers/ name the places they propose, which don't exist yet)
+        *(p for p in glob.glob("docs/**/*.md", root_dir=ROOT, recursive=True) if not p.startswith("docs/superpowers/")),
         *(p for p in glob.glob("deploy/**/*", root_dir=ROOT, recursive=True) if re.search(r"\.(md|ya?ml|xml|py)$", p))]
 ARROW = re.compile(r"\b(Settings|Profile)((?: → [^→\n]+?)+?)(?=$| → $|[.;:,)(\]`*\"<>{}|])", re.M)
 COMMA = re.compile(r"\bSettings((?:, [A-Z][\w -]*)+)")   # the TrueNAS and Unraid fields' own way: "Settings, Install, General, Host"
