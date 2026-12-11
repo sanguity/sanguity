@@ -140,8 +140,7 @@ Portals (shown only while connected sources are on, as today)
 - Phone: the same, each item's actions wrap under it.
 - (reviewer) **This design owns Waiting for you for all of 0.4.0** (overview foundation F3). Other designs feed it
   rather than making lists of their own: a scanned lab report's read (scanned-lab-results design) is an import to
-  review like any; the finance design's bank payments to look at are a section "Payments from your bank to look at",
-  shown and counted for the link's maker only (owners only, as that design's routes are); Household shows
+  review like any, and so is a payments file waiting for its choice of categories (finance design, #1164); Household shows
   `look.count`. Documents' Inbox is a filing state on the Documents page, not a section here.
 - Nothing waiting: "Nothing is waiting for you." and the group hides from Add's menu (`data-none`, as today).
 - More than 20 items in a section: the first 20 and "Show N more" (sources-overview.js's `FEW` pattern).

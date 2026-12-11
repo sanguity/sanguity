@@ -464,8 +464,10 @@ on colour.
 - **Outside connections:** a new purpose, "Off-site backups", with its host, listed with first and last contact and
   a count, like the others. It is a new kind in `outside.KINDS`, `"offsite"`: ("Off-site backups", switch
   `outside.offsite`, on by default as `outside.notifications` is, "Copies of backups sent to the target an admin set
-  up.", "Nothing is sent or checked; copies already there are kept."), following the pattern the finance design §5.3
-  owns (reviewer). The diagnostic report lists the switch.
+  up.", "Nothing is sent or checked; copies already there are kept."), (reviewer: this design now owns the outside-kinds
+  pattern, overview F2: each feature's kind in `outside.KINDS` with its switch, its purposes mapped in `kind_of`,
+  and, for an experimental feature, hidden while its switch is off as `CS_KINDS` are, outside.py:27; the slice that adds
+  `offsite` also adds the pattern's test that every purpose maps to a kind). The diagnostic report lists the switch.
 
 ## 6. Security and privacy review
 
