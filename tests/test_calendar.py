@@ -852,6 +852,9 @@ class Reminders(unittest.TestCase):
     def reminders(self, cal):
         return [e for e in cal["events"] if "RRULE" in e]
 
+    def rev(self, rid):   # (#1563) a line's version as the page reads it, sent with a change
+        return next(x["rev"] for x in self.c["kim"].get(f"/api/profiles/{self.pid}/data").json()["reminders"] if x["id"] == rid)
+
     def test_daily_through_clock_changes(self):
         self.set(times=["20:00", "08:00"], until=D(400))
         text, cal = self.feed()
@@ -949,7 +952,7 @@ class Reminders(unittest.TestCase):
         # an until day already past: over (two days back, so it's past in Chicago too, whose today the feed uses,
         # while this machine's day is already the next one there)
         r = self.c["lee"].put(self.path(f"/{rid}"), json={"med": "fictionamide", "times": ["08:00"], "days": DOW_L,
-                                                         "start": D(-30), "until": D(-2), "tz": "America/Chicago"}, headers=H)
+                                                         "start": D(-30), "until": D(-2), "tz": "America/Chicago", "was": self.rev(rid)}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self.reminders(self.feed()[1]), [])
         # the medication's import undone: the reminder is kept, and out of the feed until the medication is back
@@ -977,7 +980,7 @@ class Reminders(unittest.TestCase):
         self.assertEqual(r.json()["reminders"], [listed()[j["id"]]])
         self.assertFalse(r.json()["reminders"][0]["on"])
         r = self.c["lee"].put(self.path(f"/{j['id']}"), json={"med": "fictionamide", "times": ["09:00"], "days": DOW_L, "start": D(0),
-                                                             "tz": "America/Chicago"}, headers=H)
+                                                             "tz": "America/Chicago", "was": r.json()["reminders"][0]["rev"]}, headers=H)
         self.assertEqual(r.json()["reminders"], [listed()[j["id"]]])
         self.assertEqual(r.json()["reminders"][0]["times"], ["09:00"])
         r = self.c["lee"].delete(self.path(f"/{j['id']}"), headers=H)
@@ -993,10 +996,47 @@ class Reminders(unittest.TestCase):
         self.assertNotEqual(r.headers["X-Records-Rev"], before)
         rid = r.json()["id"]
         for change in (lambda: self.c["lee"].patch(self.path(f"/{rid}"), json={"on": False}, headers=H),
-                       lambda: self.c["lee"].put(self.path(f"/{rid}"), json={"med": "fictionamide", "times": ["09:00"], "days": DOW_L, "start": D(0)}, headers=H),
+                       lambda: self.c["lee"].put(self.path(f"/{rid}"), json={"med": "fictionamide", "times": ["09:00"], "days": DOW_L, "start": D(0),
+                                                                             "was": self.rev(rid)}, headers=H),
                        lambda: self.c["lee"].delete(self.path(f"/{rid}"), headers=H)):
             r = change()
             self.assertEqual((r.status_code, r.headers["X-Records-Rev"]), (200, rev()))
+
+    def test_a_save_from_an_older_page_is_refused(self):   # #1563
+        """A schedule line is listed with its version (rev); a change sent with the one its page read (was) is refused
+        (409, in a sentence) once someone has saved it since, Remind me turned off or the line paused included, as is one
+        sent with none, and changes nothing; with the one it has now it saves"""
+        j = self.set()
+        rid, url = j["id"], self.path(f"/{j['id']}")
+        line = {"med": "fictionamide", "times": ["08:00"], "days": DOW_L, "start": D(0), "tz": "America/Chicago"}
+        listed = lambda: next(x for x in self.c["kim"].get(f"/api/profiles/{self.pid}/data").json()["reminders"] if x["id"] == rid)
+        old = j["reminders"][0]
+        self.assertRegex(old["rev"], r"^[0-9a-f]{20}$")
+        self.assertEqual(listed()["rev"], old["rev"])
+        r = self.c["robin"].put(url, json={**line, "times": ["09:00"], "was": old["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        now = r.json()["reminders"][0]
+        self.assertNotEqual(now["rev"], old["rev"], "another version")
+        refused = lambda r: (r.status_code, r.json().get("detail", "").startswith("Someone changed this since you opened it: "))
+        for body in ({**line, "times": ["07:00"], "was": old["rev"]}, {**line, "times": ["07:00"]}):   # read before; none sent
+            r = self.c["lee"].put(url, json=body, headers=H)
+            self.assertEqual(refused(r), (409, True), r.text)
+            self.assertEqual(listed(), now, "the row unchanged")
+        # Remind me turned off, then the line paused (the page's own switches, sent alone): each another version
+        for switch in ({"on": False}, {"paused": True}):
+            r = self.c["robin"].patch(url, json=switch, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            after = r.json()["reminders"][0]
+            self.assertNotEqual(after["rev"], now["rev"], switch)
+            r = self.c["lee"].put(url, json={**line, "times": ["07:00"], "on": True, "was": now["rev"]}, headers=H)
+            self.assertEqual(refused(r), (409, True), (switch, r.text))
+            self.assertEqual(listed(), after, ("the row unchanged", switch))
+            now = after
+        r = self.c["lee"].put(url, json={**line, "times": ["07:00"], "on": False, "was": now["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((listed()["times"], listed()["on"], listed()["paused"]), (["07:00"], False, True))
+        self.assertEqual(self.c["lee"].put(self.path("/99999"), json={**line, "was": now["rev"]}, headers=H).status_code, 404)
+        self.assertEqual(self.c["kim"].put(url, json={**line, "was": listed()["rev"]}, headers=H).status_code, 403)
 
     def test_who_and_refusals(self):
         self.set(who="kim", status=403)
