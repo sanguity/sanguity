@@ -1006,7 +1006,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 /* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
    lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
    5em and 9em), so 200% text stacks the rows sooner */
-@container (width < calc(386px + 18em)){
+@container (width < calc(394px + 18em)){
   .lab-cols.lt-cols{display:none}
   .lt-row{grid-template-columns:minmax(0,1fr) fit-content(30%);grid-template-areas:"lbl val" "lbl orig" "pos pos" "spark spark" "chg chg";row-gap:var(--sp-1)}
   .lt-row>svg{width:100%}
