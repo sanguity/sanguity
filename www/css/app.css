@@ -2130,6 +2130,13 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 .series-list summary.grp{cursor:pointer;border-radius:var(--r-sm)}
 .series-list summary.grp:hover{color:var(--ink)}
 .grp>h3{display:inline;font:inherit;margin:0}
+.grp-all{margin:0 var(--sp-2) 0 0;vertical-align:middle}   /* a panel's checkbox, ahead of its name (#1696) */
+.grp-all-l{cursor:pointer;display:inline-flex;align-items:center}
+.grp-other-w{position:relative}
+.grp-other-w>.grp-all-o{position:absolute;left:calc(var(--card-pad) - var(--sp-1));top:var(--sp-2);z-index:1;display:flex;align-items:center;justify-content:center;min-width:var(--sp-5);min-height:var(--sp-5);cursor:pointer}   /* Other's, beside its summary, a 24 px target (WCAG 2.5.8) */
+.grp-all-o>.grp-all{width:var(--sp-5);height:var(--sp-5);margin:0}
+.grp-other-w .grp-other>summary{padding-left:calc(var(--card-pad) + var(--sp-5) + var(--sp-1))}
+@media (max-width:640px),(pointer:coarse){ .grp-all-l,.grp-other-w>.grp-all-o{min-height:44px;min-width:44px} .grp-other-w>.grp-all-o{top:0} }   /* a finger's target, as the rest (#258) */
 .series-list summary.grp:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .grp-n{font-weight:var(--fw-regular);color:var(--muted)}
 .tiles>.lab-panel{grid-column:1/-1;margin:var(--sp-1) 0 var(--sp-2)}

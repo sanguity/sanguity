@@ -52,8 +52,8 @@ function renderSeriesList() {
     if (panel === LAB_OTHER && groups.length > 1) {
       box = el("details", {class: "grp-other", open: labOtherOpen || !!state.labQ || null, ontoggle: ev => { if (!state.labQ) labOtherOpen = ev.target.open; }},
         el("summary", {class: "grp lab-panel"}, el("h3", {text: panel}), el("span", {class: "grp-n"})));
-      wrap.append(box);
-    } else wrap.append(el("h3", {class: "grp lab-panel", text: panel}));   // the panels as headings, under the list's h2 (#441)
+      wrap.append(el("div", {class: "grp-other-w"}, el("label", {class: "grp-all-o"}, panelAll(panel, labs, wrap)), box));   // its checkbox beside the summary, not in it (a control in a control)
+    } else wrap.append(el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l"}, panelAll(panel, labs, wrap), el("span", {text: panel}))));   // the panels as headings, under the list's h2 (#441), each with its checkbox for all its labs (#1696)
     for (const s of labs) {
       const L = latest(s), tq = testLink(s.name, true), fl = FLAG_OF(L?.[4]), lv = L ? `${L[5] || fmtNum(L[1])} ${s.unit}` : "";   // #163
       const base = "s_" + s.name.replace(/\W/g, "_");   // a lab's second unit: s_Hemoglobin_2 (#438)
@@ -69,7 +69,7 @@ function renderSeriesList() {
           "aria-describedby": id + "_about", "data-tip": [nmTip, lvTip].filter(Boolean).join("\n"),
           onchange: ev => { ev.target.checked ? state.sel.add(s.name) : state.sel.delete(s.name);
             for (const c of wrap.querySelectorAll("input[data-lab]")) if (c.dataset.lab === s.name) c.checked = ev.target.checked;   // its other unit's row too (#438)
-            renderCharts(); save(); $("#seriesSel b").textContent =`${state.sel.size} selected`; otherSays(); tvRefresh(); }}),
+            renderCharts(); save(); $("#seriesSel b").textContent =`${state.sel.size} selected`; otherSays(); panelsSay(wrap); tvRefresh(); }}),
         el("span", {class: "nm", "data-tip": nmTip, text: nice(s.name)}), tq,
         // its mark as its chart's (ranges.js, #845: a ◆ was ▼); in the box's name and the row as it's read its word:
         // "20 U/L, Flagged", not "black diamond 20 U/L" (#866)
@@ -78,7 +78,24 @@ function renderSeriesList() {
         el("span", {id: id + "_about", hidden: "", text: [nmTip, lvTip].filter(Boolean).join(". ")})));
     }
   }
-  otherSays();
+  otherSays(); panelsSay(wrap);
+}
+/* a panel's checkbox (#1696): "<panel>, all", ticked when every lab the list shows under it is charted, mixed (indeterminate,
+   aria-checked mixed) when some are. Ticking it charts them all and clearing it clears them, the charts drawn once */
+function panelAll(panel, labs, wrap) {
+  const names = [...new Set(labs.map(s => s.name))];
+  const a = el("input", {type: "checkbox", class: "grp-all", "aria-label": `${panel === LAB_OTHER ? "Other labs" : panel}, all`, onchange: ev => {
+    for (const n of names) ev.target.checked ? state.sel.add(n) : state.sel.delete(n);
+    for (const c of wrap.querySelectorAll("input[data-lab]")) if (names.includes(c.dataset.lab)) c.checked = ev.target.checked;   // (both units' rows)
+    renderCharts(); save(); $("#seriesSel b").textContent = `${state.sel.size} selected`; otherSays(); panelsSay(wrap); tvRefresh(); }});
+  a.names = names; return a;
+}
+function panelsSay(wrap = $("#seriesRows")) {
+  for (const a of wrap.querySelectorAll("input.grp-all")) {
+    const on = a.names.filter(n => state.sel.has(n)).length;
+    a.checked = on > 0 && on === a.names.length; a.indeterminate = on > 0 && !a.checked;
+    if (a.indeterminate) a.setAttribute("aria-checked", "mixed"); else a.removeAttribute("aria-checked");
+  }
 }
 /* Other's count, with how many of its labs are charted, said on it while it's closed */
 function otherSays() {
