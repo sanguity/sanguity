@@ -48,16 +48,23 @@ function costFigures(box, head, rest, more, top = []) {
 /* the three figures' grid (#448): in a row where a third is wide enough (.stats.three, app.css) and each figure fits
    its tile, else one under another (.one, #456: "1 002 666 $US" in a French browser is wider than a third of a narrow
    column). Measured as its width changes and once the fonts are in */
+/* what a fit was measured at: the grid's width and the root's text size (#1692: a browser's text-size change leaves the
+   width as it was, as presetsFit in core.js keys on) */
+const figKey = g => Math.round(g.getBoundingClientRect().width) + "," + getComputedStyle(document.documentElement).fontSize;
 const threeFit = g => {
+  g.sgW = figKey(g);
   g.classList.remove("one");
   if (g.clientWidth && [...g.children].some(t => t.scrollWidth > t.clientWidth + 1)) g.classList.add("one");
 };
 const threeSeen = new ResizeObserver(es => { for (const e of es) {
-  const g = e.target, w = Math.round(e.contentRect.width);
+  const g = e.target;
   if (!g.isConnected) threeSeen.unobserve(g);
-  else if (g.sgW !== w) { g.sgW = w; threeFit(g); }   // not again for its own height, which the fit changes
+  else if (figKey(g) !== g.sgW) threeFit(g);   // not again for its own height, which the fit changes
 } });
 document.fonts?.ready.then(() => document.querySelectorAll(".stats.three").forEach(threeFit));
+new ResizeObserver(() => document.querySelectorAll(".stats.three, .stats.four").forEach(g => {   // the root's height follows its text size
+  if (figKey(g) !== g.sgW) (g.classList.contains("four") ? fourFit : threeFit)(g);
+})).observe(document.documentElement);
 function threeFigures(tiles) { const g = el("div", {class: "stats three"}, ...tiles); threeSeen.observe(g); return g; }
 /* the claims' table, a claim per stacked row (.fold, app.css) where it's wider than its box (#465): measured, as the
    figures are, not at a fixed width (in French figures it needs 700–723 px, in English 660). A table wider than its
@@ -771,14 +778,15 @@ function renderSummary(box) {
 }
 /* four figures (#1163): in a row where a quarter is wide enough, else two by two, else one under another (.stats.four) */
 const fourFit = g => {
+  g.sgW = figKey(g);
   g.classList.remove("two", "one");
   const wide = () => g.clientWidth && [...g.children].some(t => t.scrollWidth > t.clientWidth + 1);
   if (wide()) { g.classList.add("two"); if (wide()) g.classList.add("one"); }
 };
 const fourSeen = new ResizeObserver(es => { for (const e of es) {
-  const g = e.target, w = Math.round(e.contentRect.width);
+  const g = e.target;
   if (!g.isConnected) fourSeen.unobserve(g);
-  else if (g.sgW !== w) { g.sgW = w; fourFit(g); }   // not again for its own height, which the fit changes
+  else if (figKey(g) !== g.sgW) fourFit(g);   // not again for its own height, which the fit changes
 } });
 document.fonts?.ready.then(() => document.querySelectorAll(".stats.four").forEach(fourFit));
 /* a figure wider than its quarter (six figures at the tiles' size, #1692) puts them two a row, and one a row where two
