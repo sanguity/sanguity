@@ -1136,7 +1136,15 @@ class Store:
     def cycle_purge(self, token=None):
         """Delete every cycle record this profile's slot keeps: the database's (vacuumed, so nothing is left in its
         free pages) and each archived upload's, rewritten without them. token: the deletion the app asked for, said
-        back in cycle.json. Returns how many archived uploads were rewritten."""
+        back in cycle.json. Returns how many archived uploads were rewritten. (#1728) Asked for, it also deletes each
+        watch.db the slot set aside as unreadable (#596), first, so it's never said done while one is left: the records
+        can't be taken out of a file that can't be opened, and everything else it held is folded in again from raw/."""
+        if token:
+            for path in unreadable(self.slot):
+                try:
+                    os.remove(path)
+                except FileNotFoundError:
+                    pass
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         own = self.own()
         self.db.execute("DELETE FROM cycle")
