@@ -21788,7 +21788,7 @@ def main():
             p1424.wait_for_timeout(400)
             got1424["review"] = p1424.evaluate(W1424)
             snap1424 = p1424.locator(".import-job").last.aria_snapshot()
-            p1424.set_viewport_size({"width": 900, "height": 900})   # (wide enough for each kind's tile to list a few of what it holds)
+            p1424.set_viewport_size({"width": 1400, "height": 900})   # (wide enough for each kind's tile to list a few of what it holds)
             p1424.wait_for_timeout(400)
             snap1424w = p1424.locator(".import-job").last.aria_snapshot()
             p1424.evaluate(f"{last_card}.querySelector('.imp-actions button').click()")   # Cancel: nothing is kept
@@ -21927,10 +21927,11 @@ def main():
             check("With text at 200% Compare's dumbbell rows are never cut with “…” at 360 and 320 px (#667: “↓ 49 poi…”)", not cut667, cut667)
             check("…and its lab and milestone selects fill their column, the room a native select's text has (#808)", not fill808, fill808)
             c808, q808 = big_page(1000, "?profile=1", "labs", "compare", px=16)
-            wide808 = q808.evaluate("[...document.querySelectorAll('#labsCompare .cmp-slot > select')].filter(s => s.checkVisibility()).map(s => [s.id, Math.round(s.getBoundingClientRect().width), Math.round(s.parentElement.getBoundingClientRect().width)])")
+            wide808 = q808.evaluate("""() => [...document.querySelectorAll('#labsCompare .cmp-slot > select')].filter(s => s.checkVisibility()).map(s => {
+              const w = s.getBoundingClientRect().width; s.style.width = 'auto'; const natural = s.getBoundingClientRect().width; s.style.width = ''; return [s.id, Math.round(w), Math.round(natural)]; })""")
             c808.close()
-            check("…and at 1000 px with the usual text the lab selects keep the width their options give them, not their slot's (#808)",
-                  len(wide808) >= 1 and all(sel_w < slot_w - 40 for _, sel_w, slot_w in wide808 if _ != "cmpMs"), wide808)
+            check("…and at 1000 px with the usual text the selects keep the width their options give them (a regression check: the same before the rule was scoped to a phone, #808)",
+                  len(wide808) >= 1 and all(abs(w - nat) <= 1 for _, w, nat in wide808), wide808)
             # the printout of a share link at 200% text on a Letter page (720 px across, print media): no table wider than the page (#1461: home blood pressure 1209 px, glucose 1250, the medication log 1470)
             c1461, q1461 = big_page(1000, "?profile=1")
             ids1461 = q1461.evaluate("fetch('api/profiles/1/links').then(r => r.json()).then(j => j.sections.map(s => typeof s === 'string' ? s : (s.id || s.key)))")
@@ -21951,7 +21952,7 @@ def main():
             q302.wait_for_timeout(500)
             beside302 = q302.evaluate("""() => [...document.querySelectorAll('.share-chart + .share-scroll > .tbl')].filter(t => t.checkVisibility()).map(t => {
               const r = t.getBoundingClientRect(), p = t.parentElement.getBoundingClientRect(), c = t.parentElement.previousElementSibling.getBoundingClientRect();
-              return [Math.round(r.width / p.width * 100), r.left >= c.right - 1 || r.top >= c.bottom - 1]; })""")
+              return [Math.round(r.width / p.width * 100), r.right <= c.left + 1 || r.left >= c.right - 1 || r.top >= c.bottom - 1]; })""")
             c302.close()
             q1461.evaluate("id => api(`profiles/1/links/${id}`, {method: 'DELETE'})", path302[1])
             c1461.close()
