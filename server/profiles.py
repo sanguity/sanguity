@@ -151,6 +151,9 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
                 then(db, data, folder)
             if origin == "dataset":
                 gone = left_behind(db, pid, keep=[folder])
+                # (#1729) the uploads an earlier export put back are no longer its load's: undoing this one keeps them
+                from . import uploads
+                db.execute("UPDATE uploads SET put_back=1 WHERE profile_id=? AND put_back=?", (pid, uploads.LOADED))
     except BaseException:
         if folder != src_dir:   # moved into its import's folder, which wasn't saved: back where it was unpacked
             os.replace(folder, src_dir)

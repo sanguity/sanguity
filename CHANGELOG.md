@@ -435,6 +435,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (up to 1470 px wide) wrap their cells instead (#1461).
 - Cycle tracking: turning it off or deleting its data now also deletes a phone receiver database that was set aside
   as unreadable, which kept the cycle records until the profile was deleted (#1728).
+- Import history: undoing an export loaded with `server.manage import` discards only the uploads that load put back,
+  never those an earlier load put back, whose records it had replaced, nor one an install from before kept (#1729).
 
 ### Security
 

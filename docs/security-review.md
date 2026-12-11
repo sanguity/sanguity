@@ -664,7 +664,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   logged by type and place only (#203).
 - Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups, but
   those of an export loaded with `server.manage import`: undoing it removes the uploads it put back (#1533), all but one
-  an import job reads, another import was saved from, or a document is stored in.
+  an import job reads, another import was saved from, or a document is stored in, and never those an earlier load put
+  back (#1729).
 - An upload too large for the room left in the app's temporary folder (or one that fills it, or the data folder, as
   it's decrypted or unpacked) is answered 507 saying how much room it needs, and the upload stays as it was, to finish
   again or discard (`uploads.no_room`, #1536). Every sealed file, the key file's new key, a backup and the settings

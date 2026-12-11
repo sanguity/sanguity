@@ -209,9 +209,10 @@ def undo(db, pid, iid, who, ip=None, at=None):
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)
                 # (#1533) and the uploads its export put back, the original files holding its records, but one an
-                # import job reads (in review too); below, one another import was saved from or a document is stored in
-                ups += [u for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 AND state != 'discarded'",
-                                                 (pid,)).fetchall() if u not in ups and not uploads.in_use(db, pid, u)]
+                # import job reads (in review too); below, one another import was saved from or a document is stored in.
+                # (#1729) Only its own: a dataset import replaces every import, so only the loaded one can be undone
+                ups += [u for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=? AND state != 'discarded'",
+                                                 (pid, uploads.LOADED)).fetchall() if u not in ups and not uploads.in_use(db, pid, u)]
             for u in ups:
                 if not _still_used(db, pid, iid, u):
                     db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=? AND profile_id=?", (u, pid))

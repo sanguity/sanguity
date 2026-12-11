@@ -154,7 +154,9 @@ Records come in as **imports**: the setup build, an export loaded with `server.m
 browser, or results typed in. A browser upload is stored as raw files (**uploads**, **upload_files**), read by a
 background **job** that stops at a preview, and saved as one import once confirmed; one no job reads (a file sent for a
 record typed in that was never saved) goes a day on, unless it's an export's put back by `server.manage import`
-(`put_back`, schema version 43, #944), kept until that import is undone (#1533: then those nothing else uses go).
+(`put_back`, schema version 43, #944), kept until that import is undone (#1533: then those nothing else uses go). Only
+its own go (#1729): `put_back` is 2 while the export that put it back is the profile's loaded one, and 1 once another
+dataset is loaded (which replaced its records) or for one put back before, whose load can't be told.
 An import's **events** (visits, stays, lab draws, documents, claims…), lab **series** and their **results**, and its
 **documents** all point back to it. **Edits** (corrections) belong to the profile instead, keyed by a hash of each event's source key, so they
 survive re-imports and undo. So do **same_results**: the person's decision that a lab result from one source is the
@@ -320,7 +322,7 @@ erDiagram
         int created_by FK
         int created
         text state "receiving | ready | discarded"
-        int put_back "an export's, put back: kept though no job reads it (#944)"
+        int put_back "an export's, put back: kept though no job reads it (#944); 2 while its export is the loaded one (#1729)"
         int files
         int bytes
         text manifest "🔒 JSON: stored name, path, size"

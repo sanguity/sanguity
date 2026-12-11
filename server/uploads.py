@@ -153,9 +153,14 @@ def info(db, pid, upload_id):
 
 # ---------------------------------------------------------------- receiving
 
+LOADED = 2   # (#1729) uploads.put_back of an upload the profile's loaded export put back: its undo discards it
+
+
 def create(db, pid, user_id, put_back=False):
     """A new, empty upload for profile pid. user_id: who uploads (None: the command line). put_back: an export's
-    upload, put back as it was by server.manage import (export.import_archive): kept though no job reads it (#944)."""
+    upload, put back as it was by server.manage import (export.import_archive): kept though no job reads it (#944).
+    LOADED while the export that put it back is the profile's loaded one; 1 once another is loaded (which replaced its
+    records) and for those put back before #1729, whose load can't be told: an undo never discards those."""
     cur = db.execute("INSERT INTO uploads(profile_id, created, created_by, state, put_back) VALUES(?, ?, ?, 'receiving', ?)",
                      (pid, dbm.now(), user_id, int(put_back)))
     os.makedirs(folder(pid, cur.lastrowid), mode=0o700, exist_ok=True)
