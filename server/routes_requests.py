@@ -5,7 +5,7 @@ never who it went to).
 
   GET    /api/profiles/{pid}/requests                  {"requests": [...]}: an import's result asks which are open
   POST   /api/profiles/{pid}/requests                  {to, how, sent, rule, days, ext_days, extended, status, ...}
-  PUT    /api/profiles/{pid}/requests/{rid}            the same, all of it, with "was": its rev as the page read it (#1563)
+  PUT    /api/profiles/{pid}/requests/{rid}            the same, all of it, with "was": its rev as the page read it (#1563; none: refused)
   PUT    /api/profiles/{pid}/requests/{rid}/import     {"import_id": n | null}: linked to an import of the profile
   DELETE /api/profiles/{pid}/requests/{rid}            -> {"removed": what it was, for an Undo to add again}
 """
