@@ -113,8 +113,8 @@ for _d in settings.SETTINGS.values():   # (#1001) each sign-in length's change, 
 def _reset_install(db, s, defs, request, section=None, label=None, confirm=None):
     """(#1006) Install settings back to their defaults: the fresh check when one has a saved value (403
     reauth_required); logged with what each held and goes back to. Returns the keys that had one."""
-    have = settings.stored(db, "install")
-    if not any(d.key in have for d in defs):
+    have, unread = settings.read_install(db)   # (#1735) a row that doesn't read back is taken away too
+    if not any(d.key in have or d.key in unread for d in defs):
         return []
     for d in defs:   # (#998) a default that must be confirmed: asked as a change to it is
         if d.key in have:
