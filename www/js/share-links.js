@@ -82,8 +82,8 @@ function shareLinksPanel(p, {open = false} = {}) {
   }
 
   function form() {
-    const label = el("input", {maxlength: 80, placeholder: "Dr. Rivera, or Mum", "aria-label": "Name for this link"});
-    const checks = info.sections.map(s => ({s, input: el("input", {type: "checkbox", value: s.id, checked: ["visits", "results", "medications"].includes(s.id)})}));
+    const label = el("input", {maxlength: 80, placeholder: "Dr. Rivera, or Mum"});
+    const checks = info.sections.map(s => ({s, input: el("input", {type: "checkbox", value: s.id, "aria-labelledby": `sl-t-${p.id}-${s.id}`, "aria-describedby": `sl-w-${p.id}-${s.id}`, checked: ["visits", "results", "medications"].includes(s.id)})}));
     const allLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`, checked: true});
     const someLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`});
     // (#1335) each lab by the name you see it by (the server's label: your rename, else Sanguity's name, as the link
@@ -95,7 +95,7 @@ function shareLinksPanel(p, {open = false} = {}) {
       el("label", {class: "check"}, allLabs, " Every lab"),
       el("label", {class: "check"}, someLabs, " Only these:", info.labs.length ? null : el("span", {class: "muted", text: " (this profile has no lab results yet)"})), labBox);
     // (#1103) every record, from the first, unless a date is chosen: what the link holds is said beside it (explain)
-    const from = el("input", {type: "date", "aria-label": "From"}), to = el("input", {type: "date", "aria-label": "To"});
+    const from = el("input", {type: "date"}), to = el("input", {type: "date"});
     const hours = el("select", {"aria-label": "Stops working after"}, ...SL_HOURS.map(([h, t]) => el("option", {value: h, text: t})));
     hours.value = "168";
     // not live (#492): drawn again at each key typed in Name, it was all read out again each time; said once as the form opens
@@ -147,7 +147,7 @@ function shareLinksPanel(p, {open = false} = {}) {
       el("div", {class: "share-opts"},
         el("label", {}, "Name, so you know which link it is (only owners see it)", label),
         el("fieldset", {class: "share-sections"}, el("legend", {text: "What it shows"}),
-          ...checks.map(c => el("label", {class: "check"}, c.input, el("span", {}, el("b", {text: c.s.label}), el("span", {class: "muted sl-what", text: ` ${c.s.what}`}))))),
+          ...checks.map(c => el("label", {class: "check"}, c.input, el("span", {}, el("b", {id: `sl-t-${p.id}-${c.s.id}`, text: c.s.label}), el("span", {class: "muted sl-what", id: `sl-w-${p.id}-${c.s.id}`, text: ` ${c.s.what}`}))))),
         labsPart,
         el("div", {class: "row"}, el("label", {}, "Records from (empty: the first)", from), el("label", {}, "to (empty: no end)", to)),
         el("label", {}, "Stops working after", hours)),
