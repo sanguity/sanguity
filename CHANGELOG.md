@@ -19,8 +19,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   charted, and the charts are drawn once (#1696).
 
 ### Fixed
-- Setup no longer refuses PGID 0 with a non-root PUID, which stopped installs whose records are readable only through
-  group root from starting; only PUID 0 is refused (#1548).
 - Sources → Phone and watch: the QR codes of the upload address and the secret, which Life Dashboard's scanner didn't
   take and a phone's camera opened in the browser, are replaced by one pairing code, shown with a new secret, that
   Life Dashboard's own scanner reads for both.
@@ -28,7 +26,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   even for a secret that has already sent something, and every 30 seconds with them closed (#1620).
 - Sources → Phone and watch: when the app's watch folder isn't the one the receiver writes to, so uploads were taken
   but the card stayed on "Waiting for the first upload" or an old time, it now says the receiver got an upload the
-  app can't see, when, and to check that the app and the receiver use the same `WATCH_DIR` (#1619).
+  app can't see, when, and to check that the app and the receiver use the same `WATCH_DIR`. The receiver's status file
+  that says so (`receiver-status.json`, beside its keys) is sealed with the app's key like every other file it writes
+  (#1619).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
@@ -48,7 +48,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   rotation) is done, as nothing reaches the app behind nginx before then; it used to answer during it, signed-in
   requests reaching a database mid-upgrade and sign-ins answering 500 (#1576).
 - Built-in HTTPS now closes a connection whose request headers haven't all arrived within 60 seconds and caps its
-  connections at 1024 (more are answered 503), as nginx does; a client could hold connections open with unfinished
+  connections at 1024 (one past that is closed at once, without an answer), as nginx does; a client could hold connections open with unfinished
   headers until the server ran out of file descriptors and nobody could sign in (#1519).
 - An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
   settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
@@ -66,7 +66,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - At the Trace log level, query field names are written escaped, so a field name holding a line break can no longer
   add a line of its own to the log (#1578).
 - Sign in with OIDC: after **Log out** in a browser, its next **Sign in with** the provider asks the provider to sign
-  its person in again (`prompt=login`) until a sign-in comes back, so on a shared browser the next person no longer lands
+  its person in again (`prompt=login`), so on a shared browser the next person no longer lands
   in the last person's account; the sign-in page and README say that logging out of Sanguity doesn't log out of the
   provider (#1526).
 - Sign in with OIDC: while the provider is down or its discovery document is wrong, a failed discovery is remembered
@@ -272,7 +272,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   root can open, which the app couldn't read (with the folder root's own or not there yet it stays root and says so);
   the README and the Unraid notes give the all-in-one's whole restore command, after a first start on a new machine
   (#1538).
-- The phone receiver's status file (`receiver-status.json`, beside its keys) is now sealed with the app's key like every other file it writes; one left plain by the version before is read and sealed by the next write (#1619).
 - Phone receiver: an upload that fails part-way (such as a sleep record without its end time) now leaves nothing
   behind, so the readings before the bad record aren't kept, and reading it again at each restart no longer shifts
   that hour's heart rate average further each time (#1577).
@@ -380,7 +379,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   searches the records once it has: a lab typed there waited on "Looking through the records…" for good, and
   Enter opened nothing (#1723).
 - Uploading a file named .zip that isn't a zip (or is damaged) now says so: "isn't a zip file, or it's damaged: it can't be unpacked", instead of "didn't recognise these files" (#1503).
-- Your menu now shows the version this server runs to everyone signed in, not only an admin, with **Copy details for a bug report** (the version, browser, system, screen, light or dark and text size, copied and sent nowhere); a checkout says its last release, `-dev` and the commit, and `python -m server.manage version` prints the same. The menu button's name no longer reads "alex , your menu" (#1405).
+- Your menu now shows the version this server runs to everyone signed in, not only an admin, with **Copy details for a bug report** (the version, browser, system, screen, light or dark and text size, copied and sent nowhere); a checkout names its last release with `-dev` and the commit where the server can read the checkout's CHANGELOG.md and `.git` (a compose checkout install's app container can't, and says "a checkout"; outside Docker, in a git worktree, the commit is left out), and `python -m server.manage version` prints the same. The menu button's name no longer reads "alex , your menu" (#1405).
 - Settings → You → Password: Change password with a field empty (or the new passwords unlike) now says which, on that
   field, marked invalid and given focus (#1510).
 - Settings → You's password boxes, and the share-link form's name box, From and To, each have one accessible name that
@@ -473,7 +472,18 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   its data mount from `- ${DATA_DIR:-./data}:/data:ro` to `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add
   `cap_drop: [ALL]` and `security_opt: ["no-new-privileges:true"]` to each service, with
   `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
-- **PUID 0 (root)** is refused by setup, which says so in its log; PGID 0 still works (#1548).
+- **PUID 0 (root)** is refused by setup, which says so in its log; PGID 0 still works. Pick a user, set `PUID` and
+  `PGID` to it, and `chown -R` the data, backups, watch and auth folders to that user (#1548).
+- **The all-in-one container** (`docker run`, Unraid) now stops before writing anything when `/data` or
+  `/run/secrets/sanguity` isn't a folder mounted from the machine, saying what to mount (`-v <folder>:/data`) (#1539).
+- **Unraid keeps your container's ExtraParams.** Its update doesn't rewrite them, so the template's new
+  `--cap-drop ALL`, `--cap-add` and `--security-opt no-new-privileges` flags (`deploy/unraid/sanguity.xml`) reach only
+  new installs. To have them on an existing one, copy the template's ExtraParams into the container's settings (#1643).
+- **The sign-in provider or the outbound proxy moved to another origin**: the environment's `OIDC_CLIENT_SECRET` or
+  `OUTBOUND_PROXY_PASSWORD` isn't sent to the new one, and a client secret saved in the app is removed, until you run
+  `python -m server.manage secrets-rebind` (#1553).
+- **Older C-CDA files uploaded again**: a panel with a result that has no value of its own and is "Positive" or
+  "Detected" may show that panel a second time (#842).
 - **Payments files**: a payee or memo that says only "premium" is now filed as medical spending, not a health insurance
   premium. Use a category such as "Health insurance premiums" (or "insurance premium" in the memo), and import the file
   again to re-file earlier rows (#1573).
@@ -487,7 +497,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   the server at start-up, with a sentence in its log saying why, instead of it running on the defaults (#1713). Give
   the file back to the app's user (`chown PUID:PGID` on `DATA_DIR/server-settings.json`) or restore it from a backup;
   or start over with the defaults, with `docker compose run --rm app python -m server.manage config reset --all`
-  (which also resets the settings saved in the app) or by moving the file aside.
+  (which also resets the settings saved in the app) or by moving the file aside. Where there's no `docker compose`
+  (TrueNAS, Unraid, CasaOS), move the file aside, or on Unraid run `docker exec -u 99:100 Sanguity python3 -m
+  server.manage config reset --all` with the container started.
 - **`OIDC_ONLY`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` in the environment**: a value Sanguity doesn't take, or a `_FILE`
   that's empty or can't be read, no longer counts as unset: where Sign in with OIDC only was on, it stays on (and an
   unusable `OIDC_ONLY` turns it on), the provider is off for signing in until it's put right, and the log says which
@@ -5346,5 +5358,6 @@ From an install whose `.env` sets the server's settings (copied from `.env.examp
 
 Moving an install from a git checkout to the published image: see [Upgrading to a release](README.md#upgrading-to-a-release).
 
-[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.3.0...main
+[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.3.7...dev
+[0.3.7]: https://github.com/sanguity/sanguity/compare/v0.3.0...v0.3.7
 [0.3.0]: https://github.com/sanguity/sanguity/compare/v0.2.1...v0.3.0

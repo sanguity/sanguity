@@ -280,7 +280,9 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
 
 On `dev`: CHANGELOG.md's section and the templates' version as below; then a pull request from `dev` into `main`,
 merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`. [`.github/workflows/release.yml`](.github/workflows/release.yml) says how, at its top: CHANGELOG.md's section, the
-TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag.
+TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag. The release's own
+commit also sets the link references at the foot of CHANGELOG.md, by hand: `[X.Y.Z]: …/compare/vPREVIOUS...vX.Y.Z`,
+and `[Unreleased]: …/compare/vX.Y.Z...dev`.
 - **The image's package must be public before a release** (#1195): GHCR makes `ghcr.io/sanguity/sanguity` private
   when it is first pushed, and then no install can pull it. A repository owner changes it under the organisation's
   Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it.
