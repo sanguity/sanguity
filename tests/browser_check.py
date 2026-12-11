@@ -2253,6 +2253,30 @@ def insurance_check(browser, base, cookies, check):
               desk[0] == [f"Front of the card for {plan_name}", [f"Member ID {member}", "Group G-1168"], [True, True], "RxBIN 004336"]
               and desk[1] == [f"Back of the card for {plan_name}", ["Front:false", "Back:true"]] and desk[2] == "Show at the desk"
               and not any(fits.values()) and not axes, [desk, fits, axes[:4]])
+        # (#1563) a plan's Change… from a page read before someone else's change: its Save refused, said with Load it
+        # again (saying what's typed goes), nothing of it kept; Load it again opens its dialog as it's saved now
+        now1563 = api("profiles/1/insurance")[1]["plans"][0]
+        keep1563 = {k: now1563[k] for k in ("name", "member", "phones", "kind", "order", "rxbin")}
+        got1563 = [api(f"profiles/1/insurance/{now1563['id']}", "PUT", {**keep1563, "group": "G-OTHER-1563", "was": now1563["rev"]})[0]]
+        pg.click("#insuranceBody [data-plan] .acts button:nth-child(2)")
+        dlg1563 = pg.wait_for_selector("dialog.ins-dlg[open]", timeout=10000)
+        pg.fill("dialog.ins-dlg input[id$=-group]", "G-OLDER-PAGE")
+        dlg1563.query_selector(".sg-ask-acts button:last-child").click()
+        pg.wait_for_function("document.getElementById('insuranceMsg').textContent.startsWith('Someone changed this since you opened it: ')", timeout=10000)
+        got1563 += [msg(), api("profiles/1/insurance")[1]["plans"][0]["group"]]
+        pg.click("#insuranceMsg button:text-is('Load it again')")
+        pg.wait_for_selector("dialog.ins-dlg[open]", timeout=10000)
+        got1563 += [pg.evaluate("[document.querySelector('dialog.ins-dlg input[id$=-group]').value, document.getElementById('insuranceMsg').textContent]")]
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!document.querySelector('dialog.ins-dlg')", timeout=10000)
+        check("…a plan's Change… from a page read before someone's change: its Save is refused in a sentence, with Load it again saying what's "
+              "typed goes, nothing of it kept; Load it again opens its dialog with their group (#1563)",
+              got1563 == [200, "Someone changed this since you opened it: load it again to see their change, then make yours. What you typed here "
+                          "isn't kept when you do. Load it again", "G-OTHER-1563", ["G-OTHER-1563", ""]], got1563)
+        now1563 = api("profiles/1/insurance")[1]["plans"][0]
+        api(f"profiles/1/insurance/{now1563['id']}", "PUT", {**keep1563, "group": "G-1168", "was": now1563["rev"]})   # (as it was)
+        pg.reload()
+        pg.wait_for_selector("#insuranceBody [data-plan] button", timeout=15000)
         # the dialog and a crop at 320 px and 200% text, by axe light and dark
         pg.click("#insuranceBody [data-plan] .acts button:nth-child(2)")
         pg.wait_for_selector("dialog.ins-dlg[open]", timeout=10000)
@@ -16179,6 +16203,37 @@ def main():
                 back1092 = js("""k => [document.getElementById('dbody').textContent.includes('Your change'), MEDS.find(m => m.key === k).spans.at(-1).dose,
                     [...document.querySelectorAll('#sgToasts .sg-toast-text')].at(-1)?.textContent.endsWith('as the records list it again.')]""", cur["key"])
                 check("…Put back as listed: as the records list it again, with an Undo", back1092 == [False, was1092, True], back1092)
+                # (#1563) Put back as listed, and its Undo, from a page read before someone else's change: refused, said in a
+                # toast (there's no message line there), their change kept
+                seen1563, k1563 = len(problems), cur["key"]
+                THEIRS1563 = "async ([k, dose, was]) => (await api(`profiles/${PROFILE.id}/medications/listed`, {method: 'PUT', body: JSON.stringify({key: k, dose, was})})).status"
+                DOSE1563 = "async k => (await (await api(`profiles/${PROFILE.id}/data`)).json()).medications.find(m => m.key === k)?.change?.dose ?? null"
+                AGAIN1563 = "async () => recordsAgain(await (await api(`profiles/${PROFILE.id}/data`)).json())"
+                js("""() => { window.said1563 = 0; new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {   // (toasts with it, as they come: one goes in 10 s)
+                  if (n.textContent?.startsWith('Someone changed this since you opened it: ')) window.said1563++; }))).observe(document.getElementById('sgToasts'), {childList: true, subtree: true}); }""")
+                js("async k => { const m = MEDS.find(x => x.key === k); await mmSend('PUT', 'listed', {key: k, ...mmListed(m), dose: 'Page dose (fictional)', was: mmRev(m)}); }", k1563)
+                got1563 = [js(THEIRS1563, [k1563, "Their dose (fictional)", js("k => mmRev(MEDS.find(x => x.key === k))", k1563)])]   # (not through the page)
+                js("k => openMedication(MEDS.find(m => m.key === k))", k1563)
+                settle(300)
+                page.click("#dbody .btns button:text-is('Put back as listed')")
+                page.wait_for_function("window.said1563 === 1", timeout=10000)
+                got1563.append(js(DOSE1563, k1563))
+                js(AGAIN1563)
+                settle(300)
+                page.click("#dbody .btns button:text-is('Put back as listed')")   # read again: put back
+                page.wait_for_function("k => !MEDS.find(m => m.key === k)?.change", arg=k1563, timeout=20000)
+                settle(300)
+                got1563.append(js(THEIRS1563, [k1563, "Third dose (fictional)", ""]))
+                page.locator("#sgToasts .sg-toast", has_text="as the records list it again").last.locator("button:text-is('Undo')").click()
+                page.wait_for_function("window.said1563 === 2", timeout=10000)
+                got1563.append(js(DOSE1563, k1563))
+                check("…Put back as listed, and its Undo, from a page read before someone's change: each refused, said in a toast, their change kept (#1563)",
+                      got1563 == [200, "Their dose (fictional)", 200, "Third dose (fictional)"], got1563)
+                js(AGAIN1563)
+                js("async k => { const m = MEDS.find(x => x.key === k); await mmSend('PUT', 'listed', {key: k, ...mmListed(m), was: mmRev(m)}); }", k1563)
+                page.wait_for_function("k => !MEDS.find(m => m.key === k)?.change", arg=k1563, timeout=20000)
+                settle(300)
+                problems[seen1563:] = [x for x in problems[seen1563:] if not re.search(r"HTTP 409: \S+/medications/listed$|status of 409 \(Conflict\)", x)]   # (refused on purpose: the point)
                 # 320-1400 px, light and dark, 200% text, forced colours: the tab, a changed one's drawer and the form
                 bad1092, axe1092, theme1092 = [], [], js("document.documentElement.dataset.theme || null")
                 for width in (1400, 412, 320):
