@@ -1522,7 +1522,7 @@ class FollowUps(unittest.TestCase):
         self.assertEqual([e["DTSTART"][1] for e in self.feed()[1]], [(TODAY + timedelta(days=10)).strftime("%Y%m%d")],
                          "the one on the calendar's last day has no next day to end on, so it is left out of the feed")
 
-    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
     def test_a_refused_forms_load_it_again_says_what_typed_goes(self):   # #1563, fix round 1
         """A form's save refused as changed since (followups.js staleSaid, records requests' and family entries' too)
         says, beside Load it again, that what's typed in the form goes when it's loaded again"""
