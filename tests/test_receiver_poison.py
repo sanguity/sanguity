@@ -582,6 +582,23 @@ class Settle(Base):   # #1481
         self.assertGreaterEqual(min(gaps), 57, "not after every upload")
 
 
+class Forgotten(Base):   # #1481
+    def test_a_slot_forgets_the_uploads_it_had_when_its_archive_is_rewritten_or_deleted(self):
+        """What a slot had no longer stands for what it keeps once its archive is rewritten without cycle records, or
+        deleted with its profile: an upload sent again then is taken again."""
+        self.sealed_keys(slots=["1", "2"], profiles=[{"slot": "1", "secret": "fictional-secret-1"},
+                                                     {"slot": "2", "secret": "fictional-secret-2"}])
+        b = json.dumps(hc(menstruation_flow=[{"uuid": "f1", "time": T, "flow": 2}])).encode()
+        digest = rx.archive(b, "1")
+        self.assertTrue(rx.first_time("1", digest))
+        self.assertTrue(rx.first_time("2", digest))
+        rx.Store("1").cycle_purge()   # tracking off: its archive rewritten without them
+        self.assertTrue(rx.first_time("1", digest), "forgotten when its archive was rewritten")
+        self.assertFalse(rx.first_time("2", digest), "another profile's kept")
+        rx._delete_slot({}, "2")
+        self.assertTrue(rx.first_time("2", digest), "forgotten with its profile")
+
+
 class CycleSweep(Base):
     @staticmethod
     def boom(*_):
