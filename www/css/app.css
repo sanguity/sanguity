@@ -228,6 +228,8 @@ main :is(h2,h3),.card h3,.sheet-hd h2{letter-spacing:-.02em}   /* titles in Inte
 .stats.three.one{grid-template-columns:1fr}   /* and where a figure is wider than its third (threeFigures, costs.js, #456) */
 .stats.four{grid-template-columns:repeat(auto-fit,minmax(clamp((100% - 3 * var(--sp-3)) / 4 - 1px,(40rem - 100%) * 999,clamp((100% - var(--sp-3)) / 2 - 1px,(18rem - 100%) * 999,100%)),1fr))}   /* Costs' Summary (#1163): four in a
    row where a quarter is wide enough, else two by two, else one under another (320 px, 200% text); never three and one */
+.stats.four.two{grid-template-columns:repeat(2,minmax(0,1fr))}   /* where a figure is wider than its quarter (fourFigures, costs.js, #1692) */
+.stats.four.one{grid-template-columns:minmax(0,1fr)}   /* and where two a row don't fit them either */
 .card :is(.tiles,.stats):last-child{margin-bottom:calc(-1 * var(--sp-3))}   /* the last row's margin is the card's padding */
 :is(.tile,.tile-tq){border:1px solid var(--ring);border-radius:var(--r-md);background:var(--surface)}
 .tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:var(--sp-3);color:inherit;font:inherit;text-align:left}
