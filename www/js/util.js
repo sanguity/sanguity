@@ -578,6 +578,12 @@ function unitsSaid(x) {   // every "unit" in what a page read (an object or a li
   }
   return x;
 }
+/* (#1695) " (unit)" to follow a lab's name where a list or picker names it with its unit, or "" where it has no unit
+   or its name ends with that unit in brackets already (lab-aliases.json's "Band neutrophils (%)", in %: said once) */
+const unitAfter = (name, unit) => {
+  const u = typeof unit === "string" ? unit.trim() : "";
+  return u && !String(name ?? "").trimEnd().toLowerCase().endsWith(`(${u.toLowerCase()})`) ? ` (${unit})` : "";
+};
 
 /* The Overview's key-lab tiles (#36), shared by the Overview and the Settings preview: the chosen labs this profile
    has results for, in order. While the choice is still the default list and fewer than half of it (or of six) has

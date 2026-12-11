@@ -646,7 +646,7 @@ function rangesEditor(value, changed, ro) {
       const left = without.filter(s => !have.has(rNorm(s.name) + "\u001f" + rUnit(s.unit))).sort((a, b) => b.pts.length - a.pts.length).slice(0, 8);
       sugg.replaceChildren(...(left.length ? [el("span", {class: "muted", text: "Results without a range: "}),
         ...left.map(s => {   // named by the words it shows first (WCAG 2.5.3, label in name), then what it does
-          const shown = `${nick(s.name)}${s.unit ? " (" + unitSaid(s.unit) + ")" : ""} · ${s.pts.length}`;
+          const shown = `${nick(s.name)}${unitAfter(nick(s.name), unitSaid(s.unit))} · ${s.pts.length}`;
           return el("button", {class: "chip", type: "button", "aria-label": `${shown}: add a range for ${s.name} in ${s.unit || "no unit"}`,
             onclick: () => add({lab: s.name, unit: s.unit, sex: "any"})}, icon("plus"), shown);
         })] : []));

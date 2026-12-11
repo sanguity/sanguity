@@ -40,7 +40,7 @@ function renderCompare() {
   pick.replaceChildren(...[0, 1, 2].map(i => el("div", {class: "cmp-slot"}, ckSeriesKey(i),
     el("select", {id: "cmpLab" + i, "aria-label": CMP_SLOT[i], onchange: ev => { cmpSel[i] = ev.target.value; keepFocus(renderCompare); }},
       i ? el("option", {value: "", text: "None", selected: !list[i] || null}) : null,
-      ...groups.map(({panel, labs: ls}) => el("optgroup", {label: panel}, ...ls.map(s => el("option", {value: cmpKey(s), text: `${nice(s.name)} (${s.unit})`,
+      ...groups.map(({panel, labs: ls}) => el("optgroup", {label: panel}, ...ls.map(s => el("option", {value: cmpKey(s), text: nice(s.name) + unitAfter(nice(s.name), s.unit),
         selected: list[i] === s || null, disabled: list.some((o, j) => j !== i && o === s) || null}))))),
     el("span", {class: "read", id: "cmpRead" + i}))));
   const hd = $("#cmpHd"); hd.querySelector(".view-seg")?.remove(); hd.append(viewSeg("#cmp", "the labs compared", renderCompare));
