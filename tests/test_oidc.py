@@ -886,9 +886,13 @@ class OIDC(unittest.TestCase):
             self.assertEqual(len(logs.output), 1, "said once")
             self.assertNotIn(SECRET, logs.output[0])
             self.assertEqual(dbm.meta_get(db, oidc.SECRET_ENV_META), bad, "not bound again unasked")
-            with redirect_stdout(io.StringIO()):
+            with redirect_stdout(io.StringIO()) as out:
                 manage.run(["secrets-rebind"])
             self.assertEqual(oidc.client_secret(db), SECRET)
+            # (#1718's review) what it says it cleared is the binding's own marker, not another module's sentence
+            self.assertIn("OIDC_CLIENT_SECRET: no longer bound to (a binding this install's keys can't read). It goes to "
+                          "the sign-in provider set up at its next use", out.getvalue())
+            self.assertNotIn("saved settings", out.getvalue())
         db.close()
 
     def test_a_saved_secret_dropped_under_the_environments_is_logged(self):   # #1553
