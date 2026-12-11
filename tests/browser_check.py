@@ -21926,6 +21926,11 @@ def main():
                 c667.close()
             check("With text at 200% Compare's dumbbell rows are never cut with “…” at 360 and 320 px (#667: “↓ 49 poi…”)", not cut667, cut667)
             check("…and its lab and milestone selects fill their column, the room a native select's text has (#808)", not fill808, fill808)
+            c808, q808 = big_page(1000, "?profile=1", "labs", "compare", px=16)
+            wide808 = q808.evaluate("[...document.querySelectorAll('#labsCompare .cmp-slot > select')].filter(s => s.checkVisibility()).map(s => [s.id, Math.round(s.getBoundingClientRect().width), Math.round(s.parentElement.getBoundingClientRect().width)])")
+            c808.close()
+            check("…and at 1000 px with the usual text the lab selects keep the width their options give them, not their slot's (#808)",
+                  len(wide808) >= 1 and all(sel_w < slot_w - 40 for _, sel_w, slot_w in wide808 if _ != "cmpMs"), wide808)
             # the printout of a share link at 200% text on a Letter page (720 px across, print media): no table wider than the page (#1461: home blood pressure 1209 px, glucose 1250, the medication log 1470)
             c1461, q1461 = big_page(1000, "?profile=1")
             ids1461 = q1461.evaluate("fetch('api/profiles/1/links').then(r => r.json()).then(j => j.sections.map(s => typeof s === 'string' ? s : (s.id || s.key)))")
