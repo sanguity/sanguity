@@ -1017,7 +1017,7 @@ class View(unittest.TestCase):
         def there(name, port, *a, **k):   # ntfy resolves to 100.64.1.2
             return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("100.64.1.2", port))] if name == "ntfy" else look(name, port, *a, **k)
         netguard.take()
-        with mock.patch.object(net, "PROXY", lambda: net.Proxy("http", "127.0.0.1", fp.port)):
+        with mock.patch.object(net, "PROXY", lambda: net.Proxy("http", "127.0.0.1", fp.port)):   # weakened: points the proxy at the test's fake proxy (tests/fakeproxy.py); net.Proxy.bypasses itself runs unmocked
             for url in ("http://100.64.1.2:8090", "http://ntfy:8090"):
                 server(url)
                 with mock.patch.object(net.socket, "getaddrinfo", there), self.assertRaises(notify.SendError, msg=url):

@@ -468,7 +468,7 @@ class Links(unittest.TestCase):
         self.srv.routes["/shl/drip-hop"] = self.dribble(b"HTTP/1.0 307 Temporary Redirect\r\nLocation: /shl/drip-hop\r\nX-Slow: ",
                                                         [b"x"] * 3, b"\r\nContent-Length: 0\r\n\r\n")   # each hop 1.5 s, under the deadline
         real = config.setting
-        with mock.patch.object(config, "setting", lambda name: 1 if name == "SHL_TIMEOUT" else real(name)):
+        with mock.patch.object(config, "setting", lambda name: 1 if name == "SHL_TIMEOUT" else real(name)):   # weakened: SHL_TIMEOUT shortened to 1 s so the deadline is reached in the test; the deadline code runs unmocked
             for path in ("/shl/drip-body", "/shl/drip-head", "/shl/drip-hop"):
                 start = time.monotonic()
                 r = self.post("import", {"link": shl.encode(self.srv.base + path, os.urandom(32)), "confirm": True})
@@ -488,7 +488,7 @@ class Links(unittest.TestCase):
         self.srv.routes["/shl/slow-files"] = lambda m, q, b: (200, "application/json", json.dumps(
             {"files": [{"contentType": shl.FHIR, "location": f"{self.srv.base}/files/slow-{n}"} for n in range(4)]}).encode())
         real = config.setting
-        with mock.patch.object(config, "setting", lambda name: 1 if name == "SHL_TIMEOUT" else real(name)):
+        with mock.patch.object(config, "setting", lambda name: 1 if name == "SHL_TIMEOUT" else real(name)):   # weakened: SHL_TIMEOUT shortened to 1 s so the link's deadline is reached in the test; the deadline code runs unmocked
             start = time.monotonic()
             r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/slow-files", key), "confirm": True})
             took = time.monotonic() - start
