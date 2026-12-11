@@ -11,7 +11,7 @@ records on a phone, the Sources and Sharing pages, Settings (its Install part fo
   V12 files, V13 API and V14 configuration. Level 3-only requirements are left out.
 - **Code reviewed:** `main` after Phase 6's first wave (#199, #200, #165, #201, #58, #213 and #34), plus the fixes in
   the branch for #203. Every route in `server/main.py` and `server/routes_*.py`, and the modules behind them.
-- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected. The features added after it (follow-ups, records requests, family history, key documents, Costs' plan years and bills, insurance cards, notifications, text recognition, the emergency card, the journal's spots) each have a section of their own under [Features since Phase 1](#features-since-phase-1), written from the code as of 0.3.6 (#1471), as are [Reachable without an account](#reachable-without-an-account) and [Settings that change who can reach what](#settings-that-change-who-can-reach-what) (#1343). Phase 1 was reviewed on 15 November 2026 (#79, #81).
+- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected. The features added after it (follow-ups, records requests, family history, key documents, Costs' plan years and bills, insurance cards, notifications, text recognition, the emergency card, the journal's spots) each have a section of their own under [Features since Phase 1](#features-since-phase-1), written from the code as of 0.3.7 (#1471), as are [Reachable without an account](#reachable-without-an-account) and [Settings that change who can reach what](#settings-that-change-who-can-reach-what) (#1343). Phase 1 was reviewed on 15 November 2026 (#79, #81).
 - **In scope since #203:** the watch receiver's checking of each profile's secret (`watch/receiver.py`, #46, #148).
 - **Out of scope:** `tools/anonymise.py` (#34) is a tool you run on your own computer, on your own export, before
   sharing a sample; the server never runs it and it opens no connection. Its limits are in
@@ -195,7 +195,7 @@ The settings that touch access, outside connections or encryption, and for each 
 | An environment-managed `OIDC_ONLY_FILE`, `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that's empty or can't be read, or an `OIDC_ONLY`, issuer or client ID the page wouldn't take | Refuses (#1714): OIDC only stays on; an issuer or client ID file keeps the value last read, else the provider is off for signing in while passwords are still refused, the sign-in page naming the variable (`config.managed_state`). A blank `OIDC_ISSUER` counts as unset (A14) | `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`, `test_a_value_that_fails_its_check_or_an_empty_file_never_lets_passwords_back_in` |
 | The receiver's secrets file can't be read | Refuses (#1712): the secrets read last stay in force, and with none read yet every upload is refused, never the retired shared secret; a file deleted after it existed is A13 | `tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret` |
 
-### What writing these found (0.3.6)
+### What writing these found (0.3.7)
 
 Eight gaps turned up while these sections and the features' below were written and reviewed (#1343, #1471), all
 fixed, with their tests:
@@ -398,7 +398,7 @@ Not opened as issues; written up here for the owner to file or drop:
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 2.1.1 | Passwords at least 12 characters | Met | 12 characters (`PASSWORD_MIN_LENGTH`, an admin may raise it), or 8 with two-factor sign-in on, per NIST SP 800-63B (`config.PASSWORD_MIN_2FA`). If the second factor goes, a short password must be replaced (`accounts.short_password_check`). |
+| 2.1.1 | Passwords at least 12 characters | Met | 12 characters (`PASSWORD_MIN_LENGTH`, an admin may raise it), or 8 with two-factor sign-in on, per NIST SP 800-63B (`config.PASSWORD_MIN_LENGTH_2FA`). If the second factor goes, a short password must be replaced (`accounts.short_password_check`). |
 | 2.1.2 | Passwords of 64+ characters allowed, at most 128 | Met | Up to 256 (`config.PASSWORD_MAX`). |
 | 2.1.3 | No truncation | Met | New passwords over 256 are refused, not cut. Sign-in cuts at 256, which no stored password exceeds. |
 | 2.1.4 | Any printable Unicode allowed | Met | No character rules (`security.password_problem`). |
@@ -770,7 +770,7 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   month is a plain profile setting (`costs.taxStart`, 1–12). On an HTTPS install, a request the browser makes for a
   picture, a frame or a style is refused (`main.page_or_fetch`, #1484; plain HTTP: A11).
 
-Each section below says, from the code as of 0.3.6 (#1471): what input the feature takes, who can reach it, its
+Each section below says, from the code as of 0.3.7 (#1471): what input the feature takes, who can reach it, its
 limits, what's encrypted, and the tests that hold it; then its result against the checklist above. Every route is
 also in `tests/test_security_refresh.py` with its role (`Routes`), and every column it adds is encrypted or listed as
 plain on purpose (`AtRest`).
@@ -793,7 +793,7 @@ plain on purpose (`AtRest`).
 - **At rest:** sealed in `profiles/<id>/journal/` under random names; the table holds the file's name, type and size;
   what a photo shows (its alt text) is in the entry's encrypted body. Served inline under the documents' strict CSP
   with `nosniff`, only while an entry lists the photo.
-- **Review:** met (5.2.7, 8.3.4, 12.1.1, 12.2.1, 12.3.1, 12.5.2). Checked again for 0.3.6: no finding.
+- **Review:** met (5.2.7, 8.3.4, 12.1.1, 12.2.1, 12.3.1, 12.5.2). Checked again for 0.3.7: no finding.
 - **Tests:** `tests/test_journal.py` `test_photos`, `test_photo_metadata_taken_out`,
   `test_photo_jfif_jfxx_thumbnails_taken_out`, `test_photos_left_behind_go_at_start_up`,
   `test_a_save_that_fails_keeps_its_photos`, `test_photos_in_export_and_share_links`.
@@ -1025,7 +1025,7 @@ plain on purpose (`AtRest`).
 - **Logging (7.1.1, 8.3.5):** every view is in the profile's activity, readable by its owners, with the viewer's
   address and never the token; refused tokens are a `share.refused` security event.
 - **Pages (14.4.3):** `share.html` is served under the same CSP as the other pages, with no inline script.
-- **What a link shows over time (4.1.3, #1695):** its scope is fixed when it's made. A link made since 0.3.6 carries a
+- **What a link shows over time (4.1.3, #1695):** its scope is fixed when it's made. A link made since 0.3.7 carries a
   mark (`labsAs`, `share_links.create`) and picks its labs by the names they're charted under, so a test whose spelling
   Sanguity has learned since shows all of it; a link made before has none and is matched by the names its results
   were charted under then, so it keeps showing only what it showed, never more (`share_links._build`). Tests:
@@ -1193,7 +1193,7 @@ plain on purpose (`AtRest`).
   fails the page's check, the provider is off for signing in (never the page's value) (the sign-in page says
   so, naming the variable, never the path) while OIDC only still refuses passwords. The log names the file, never its
   contents (`config.managed_state`, `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`).
-- Since 0.3.0: every session started while a provider is set up, and Log out, mark the browser (an HttpOnly cookie,
+- Since 0.3.7: every session started while a provider is set up, and Log out, mark the browser (an HttpOnly cookie,
   `__Host-` over HTTPS) so its next sign-in at the provider sends `prompt=login`, for the session's length and 30 days
   more: on a shared browser the next person isn't signed in as the last (`routes_oidc.signed_out`, #1526, #1641). An
   identity linked at an earlier provider is listed, marked so, with Unlink, on the person's own card and an admin's
