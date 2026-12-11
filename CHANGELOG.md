@@ -321,6 +321,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Key labs, Labs' Latest and a share link's table now tell a screen reader whether each result is within, above or
   below its range (or flagged on its report, or has no range) and its trend in the period; the strip and the sparkline
   were drawn only (#1532).
+- Labs' Latest results now show the date a result was taken under its value, not under the change, where it read as the
+  change's date; the Change column says what it is measured from ("since Aug 12, 2026"), and a screen reader reads each
+  row's value, unit and date together (#1694).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
