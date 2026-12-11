@@ -374,8 +374,17 @@ class RestartSettings(unittest.TestCase):
         self.assertIn("so the server won't start", p.stderr)
         self.assertIn("outbound proxy", p.stderr)
         self.assertIn("move it aside", p.stderr)
+        self.assertIn("chown it to the PUID:PGID the app runs as", p.stderr, "the permission fix")
+        way_out = "docker compose run --rm app python -m server.manage config reset --all"
+        self.assertIn(way_out, p.stderr, "the Docker way out, named")
         self.assertNotIn("Traceback", p.stderr)
         self.assertNotIn("proxy.lan", p.stdout + p.stderr)
+        # the way out it names works while the server refuses: the command line doesn't need the file
+        q = subprocess.run([sys.executable, "-m", "server.manage", *way_out.split()[-3:]], cwd=ROOT, env=env,
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(q.returncode, 0, q.stdout + q.stderr)
+        self.assertEqual(ss.read_doc()[1], None, "readable again: the next start starts")
+        self.assertEqual(ss.read_doc()[0].get("good"), {}, "with the defaults")
 
     def test_h_restart_now(self):
         """Restart now: the fresh check (403 reauth_required), logged with what the next start tries, the receiver's
