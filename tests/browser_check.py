@@ -35193,9 +35193,25 @@ def main():
             page.wait_for_selector("#dbody .same-line.possible", timeout=20000)   # reloaded, the panel reopened
             check("undoing the link shows both again, flagged as possibly the same", len(js(hgb_day)) == 2
                   and page.locator("#dbody .same-line.possible button", has_text="Same result").count() >= 1, js(hgb_day))
+            names1541 = js("[...document.querySelectorAll('#dbody .same-line.possible button')].filter(b => ['Same result', 'Not the same'].includes(b.textContent)).map(b => b.getAttribute('aria-label'))")
             page.click("#dbody .same-line.possible:has-text('Hemoglobin') button:has-text('Same result')")
             page.wait_for_selector("#dbody .same-line:not(.possible)", timeout=20000)
+            page.wait_for_function("document.getElementById('sgStatus').textContent.includes('Linked: shown once, with both sources.')", timeout=5000)
+            focus1541 = js("(a => [a.textContent, a.closest('.same-line')?.dataset.link ? 'link' : '', a.getAttribute('aria-label')])(document.activeElement)")
+            check("…(#1541) each Same result and Not the same names its result; after Same result focus is on that result's Undo link, and it's said",
+                  len(names1541) >= 2 and all(re.match(r"(Same result|Not the same): Hemoglobin ", n or "") for n in names1541)
+                  and focus1541[0] == "Undo link" and focus1541[1] == "link" and focus1541[2].startswith("Undo link: Hemoglobin"), (names1541, focus1541))
             check("…and linking it again from the drawer shows it once", len(js(hgb_day)) == 1, js(hgb_day))
+            page.click("#dbody .same button:has-text('Undo link')")   # (#1541) and Not the same: focus on the section's heading or the drawer's title, said
+            page.wait_for_selector("#dbody .same-line.possible", timeout=20000)
+            page.click("#dbody .same-line.possible:has-text('Hemoglobin') button:has-text('Not the same')")
+            page.wait_for_function("document.getElementById('sgStatus').textContent.includes('Kept apart.')", timeout=20000)
+            page.wait_for_timeout(500)
+            apart1541 = js("(a => [a.id, a.matches('.same .sect'), !!a.closest('.same-line.possible')])(document.activeElement)")
+            check("…(#1541) after Not the same, focus is on the section's heading (or the drawer's title), not on another pair's button, and “Kept apart.” is said",
+                  (apart1541[1] or apart1541[0] == "dtitle") and not apart1541[2], apart1541)
+            js("Promise.all((DATA.same || []).map(x => api(`profiles/${PROFILE.id}/same/${x.id}`, {method: 'DELETE'})))")   # (decided again as it was)
+            page.wait_for_timeout(500)
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/sources.html#portals")
             pick_profile(page, label="Second person (owner)")
