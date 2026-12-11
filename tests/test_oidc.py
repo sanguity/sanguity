@@ -594,6 +594,34 @@ class OIDC(unittest.TestCase):
         c, r = self.oidc_sign_in()
         self.assertEqual(r.status_code, 401)
 
+    def test_an_oidc_sign_in_as_its_identity_is_unlinked_starts_no_session(self):   # #1727's review
+        """A sign-in at the provider whose identity is unlinked (by its person, from another session) after it was
+        looked up, is refused as an identity not linked here is; with the account's own second step, after that step's
+        ticket was taken, as a ticket gone stale is. It starts no session that the unlink's sign-out never ended."""
+        self.set_up()
+        for name, second_step in (("kim", False), ("lee", True)):
+            self.link(name, f"{name}-subject-1")
+            self.idp.person = {"sub": f"{name}-subject-1", "preferred_username": f"{name} (fictional)"}
+            me = self.signed_in(name)   # (fresh: just signed in)
+            iid = me.get("/api/me/oidc").json()["identities"][0]["id"]
+            where = (main._tickets, "consume") if second_step else (oidc, "account_for")
+            real, done = getattr(*where), []
+
+            def meanwhile(*a, **k):
+                out = real(*a, **k)
+                if out and not done:   # its person unlinks it meanwhile
+                    done.append(me.request("DELETE", f"/api/me/oidc/{iid}", headers=H))
+                return out
+            with mock.patch.object(*where, meanwhile):   # weakened: the unlink lands between the identity's lookup (or the ticket's taking) and the session's start; that start's check is what is tested
+                c, r = self.oidc_sign_in()
+                if second_step:
+                    r = c.post("/api/login/code", json={"ticket": r.json()["ticket"], "code": self.code(name)}, headers=H)
+            self.assertEqual(done[0].status_code, 200, done[0].text)
+            self.assertEqual(r.status_code, 401, (name, r.text))
+            self.assertIn("That took too long" if second_step else "isn't linked to an account here", r.json()["detail"])
+            self.assertEqual(c.get("/api/me").status_code, 401, name)
+            self.assertEqual(me.get("/api/me").status_code, 200, name)
+
     def test_a_link_finishes_only_for_the_sign_in_that_started_it(self):
         self.set_up()
         kim = self.signed_in("kim")
