@@ -556,6 +556,12 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 - A setting's scope says who changes it: a profile's, its owners and editors; a person's own, that person; the
   install's, admins with their second factor. Values are never logged, only which setting changed. Private ones are
   sealed; the plain ones are listed in `tests/test_security_refresh.py`. Milestone regular expressions are checked.
+- The settings that need a restart (`server-settings.json`, #1121): a file that can't be read never puts the defaults
+  in force (#1713), which would drop the outbound proxy and raise lowered upload limits. A running server keeps the last
+  good values (a start in the same process and a fresh lookup included), refuses a change, a one-setting reset and
+  Restart now until it can be read, and leaves the receiver's copy as it was; a server starting with no good copy
+  refuses to start, in a sentence saying why and what to do (`server_settings.start`,
+  `tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`).
 
 ### Connected sources and their sync controls (#32, #91, #92, #99, #101, #102, #165)
 - Each install registers its own app with each vendor; admins set up and test it in Settings → Install, its client
@@ -678,6 +684,11 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   only as its last four characters; kept sealed in the settings table and in the receiver's sealed secrets file.
   Health Connect signs each upload with it; Health Auto Export sends it as a bearer token (A1). Every profile's
   secret is compared in constant time; an upload lands only in the profile whose secret matched.
+- A secrets file the receiver can't read (damaged, sealed with a key it lacks, not an object, not a file) fails closed
+  (#1712): the secrets read from it last stay in force, and with none read yet every upload is refused, never the
+  install's retired shared secret (`auth/watch_secret`, slot "") in their place, which is taken only while there's no
+  secrets file at all; the log says why by the error's type alone (`receiver._unreadable`,
+  `tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret`).
 
 ### Menstrual cycle tracking, opt-in (#183)
 - Off for every profile until one of its owners turns it on (`PUT /api/profiles/{pid}/cycle`, owners only; reading it
@@ -793,7 +804,14 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   password is asked (two-factor sign-in, passkeys, linking), a fresh check with a code, a passkey or the provider stands
   in (`sessions.stepped_at`, never a sign-in's), the provider's a round trip with `prompt=login` and `max_age=0` whose ID
   token's `auth_time` must be now, as an identity linked to that account; nobody is held at a password change.
-  `server.manage oidc-only off` is the way back.
+  `server.manage oidc-only off` is the way back. Turning the provider off under it (or every outside connection) is
+  asked first, in the words of those rules: nobody can sign in, admins included, not with a password nor a passkey on
+  its own; who's signed in stays so; and the command that puts it back is named (#1711).
+- Managed by the environment (#1158), it fails closed (#1714): `OIDC_ONLY_FILE` naming a file that can't be read, or an
+  `OIDC_ONLY` value it doesn't take, keeps OIDC only on; `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that can't be read
+  keeps the value last read from it, and with none read yet the provider is off for signing in (the sign-in page says
+  so, naming the variable, never the path) while OIDC only still refuses passwords. The log names the file, never its
+  contents (`config.managed_state`, `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`).
 
 ### Big records stay fast (#201) and the anonymiser (#34)
 - Performance budgets change no access or storage. The anonymiser is out of scope (see the top of this document).

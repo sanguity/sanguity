@@ -371,6 +371,19 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   around `server/net.py` is refused even to a test server; and the tests of Costs' plan years and tax-year report,
   notifications and Sign in with OIDC, which CI never ran, now run there (#1341).
 
+### Security
+- Turning off the sign-in provider, or every outside connection, while Sign in with OIDC only is on now warns that
+  nobody can sign in at all, admins included, passkeys too, and names the commands that put it back; it used to say a
+  passkey would still sign in (#1711).
+- The phone receiver now refuses every upload while it can't read its secrets file and has none from before, and says
+  so in its log, instead of taking the old shared secret from before per-profile secrets (#1712).
+- If `server-settings.json` can't be read, the server now keeps the settings it has, refuses changes and Restart now
+  until the file can be read, and won't start without a good copy, saying why, instead of dropping the outbound proxy
+  and resetting lowered upload limits to the defaults (#1713).
+- An `OIDC_ONLY_FILE` that can't be read, or an `OIDC_ONLY` value Sanguity doesn't take, now keeps Sign in with OIDC
+  only on, and an unreadable `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` keeps the value last read or turns the provider
+  off for signing in, saying so; before, each counted as unset and let passwords sign in again (#1714).
+
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
   the URL base at the same place inside the whole data folder. To give the web container only what it needs, change
