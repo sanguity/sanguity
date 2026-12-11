@@ -26355,8 +26355,18 @@ def main():
                     st227.save()
                     time.sleep(0.01)
             _config.WATCH_STORE = rx227.DATA
-            page.click("#bkNow")
+            posts1582 = []
+            on_req1582 = lambda rq: posts1582.append(rq.url) if rq.method == "POST" and rq.url.endswith("/api/backups") else None
+            page.on("request", on_req1582)
+            page.focus("#bkNow")
+            with page.expect_response(lambda rs: rs.url.endswith("/api/backups") and rs.request.method == "POST"):
+                page.keyboard.press("Enter")
+            during1582 = js("document.activeElement && document.activeElement.id")
+            page.keyboard.press("Enter")   # (#1582) a second press while it runs starts nothing
             page.wait_for_function("document.getElementById('bkNowMsg').textContent.startsWith('Backed up')", timeout=30000)
+            page.remove_listener("request", on_req1582)
+            check("…(#1582) Back up now keeps focus while it runs and after, and a second Enter while it runs starts nothing",
+                  during1582 == "bkNow" and js("document.activeElement.id") == "bkNow" and len(posts1582) == 1, (during1582, posts1582))
             made = sorted(n for n in os.listdir(bk_dir) if n.startswith("sanguity-backup-"))
             bk_text = page.inner_text("#bkStatus")
             check("…Back up now runs in the background, then says what it made: when, how big and where", len(made) == 1
