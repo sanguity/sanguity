@@ -20,7 +20,8 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   than BAD_FREE end in any 15 minutes), or about eight addresses sending nothing, can keep the four reads busy and
   signed uploads answered 503 for as long as they keep at it; uploads with a bearer secret are never held up by them.
   At most AUTH_READS (4) uploads whose secret is right are read and parsed at once, a bearer one's body paced as an
-  unchecked one's; more are answered 503 too (#1482).
+  unchecked one's; more are answered 503 too (#1482). An upload waiting to be folded in is queued as where it's
+  archived, and the worker reads it from there: no body is held in memory past its archive (#1482).
 - An upload a profile already has (the same bytes; the newest 10,000 a profile) is answered "ok" and not archived or
   queued again (#1481).
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
@@ -1735,16 +1736,17 @@ SETTLE_EVERY = 60   # (#1481) seconds at most between settles while uploads keep
 
 
 def fold(stores, item):
-    """Fold one queued upload into its slot's database. Returns whether it changed anything. Not for a slot no secret
-    uploads to any more (its profile deleted since the upload was checked, #593): what it kept is being deleted."""
-    slot, body, digest = item
+    """Fold one queued upload (its slot, where it's archived, its digest) into its slot's database, read from raw/
+    (#1482: the queue holds no body). Returns whether it changed anything. Not for a slot no secret uploads to any
+    more (its profile deleted since the upload was checked, #593): what it kept is being deleted."""
+    slot, path, digest = item
     if slot not in live_slots():
         log("not folded in: no secret uploads to", slot or "the first profile", "any more")
         return False
     try:
         if slot not in stores:
             stores[slot] = Store(slot)
-        res = stores[slot].ingest(json.loads(body), digest)
+        res = stores[slot].ingest(json.loads(read_raw(path)), digest)
         log("ingested", res, "for", slot or "first profile")
         return res not in ("skipped", "duplicate")
     except Exception as e:   # logged without what it held (quiet, #592): it stays in raw/, folded in again at next start
@@ -1987,7 +1989,7 @@ class H(BaseHTTPRequestHandler):
             unseen(slot, digest)
             log("rejected: the secret went before the upload was kept, from", who)
             return self._refuse(401)
-        work.put((slot, body, digest))
+        work.put((slot, path, digest))
         self._send(200, b"ok")
 
     def log_message(self, *a):
