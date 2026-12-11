@@ -163,9 +163,15 @@ const SgLogout = (() => {
    said), goes there at once, so no tab keeps the sign-in alive or shows what it had loaded. What it had typed goes,
    as the sign-out was asked for, after this tab was asked about it */
 const SG_SIGNED_IN = !/\/(login|setup|share)\.html$/.test(location.pathname);   // a page of a sign-in (not a share link's)
+/* (#1501) a page of a sign-in keeps its own address in this tab (sessionStorage), from the app's folder on, for the
+   sign-in page to come back to once signed in (login.js askedPage), when this page finds itself signed out. A sign-in
+   that ended or was ended (sgSignedOut below, util.js logOut) takes it away, so the next person to sign in here
+   starts on the records page, not on the last one's page */
+if (SG_SIGNED_IN && location.href.startsWith(SgOffline.base.href)) try { sessionStorage.setItem("sg-asked", location.href.slice(SgOffline.base.href.length)); } catch (e) {}
 /* a page whose sign-in has ended (Log out elsewhere, idle sign-out): what it shows goes at once, then the sign-in page */
 function sgSignedOut() {
   try { sgLeaving = true; } catch (e) {}   // (util.js's: the page's "Leave site?" guards stand aside)
+  try { sessionStorage.removeItem("sg-asked"); } catch (e) {}
   try { document.body.replaceChildren(); } catch (e) {}
   location.replace(new URL("login.html", SgOffline.base));
 }
