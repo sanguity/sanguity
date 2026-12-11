@@ -1403,15 +1403,17 @@ def effective(db, pid, uid):
 # their own, read-only, so a process with no database (the watch receiver, which imports config) never makes one.
 
 SAVED_SECONDS = 2
-_saved = {"values": None, "at": 0.0, "db": None, "good": None}   # good: the values last read, for a read that fails
+_saved = {"values": None, "at": 0.0, "db": None, "good": None,   # good: the values last read, for a read that fails
+          "unreadable": None}   # (#1718) why the values in force are STRICTEST's, while they are
 _saved_lock = threading.Lock()
 # (#1046) a read that fails (busy past its timeout, the database briefly missing) keeps the values last read: it
 # fails closed. With none read yet, Security's permissions and limits are at their strictest (only admins create
 # profiles, the longest passwords, the fewest tries, the shortest fresh check and one-time password). Never the
-# sign-ins' lengths or idle sign-out: those stay at the defaults, so a failed first read signs no one out
+# sign-ins' lengths or idle sign-out: those stay at the defaults, so a failed first read signs no one out. (#1718) And
+# no outside connection at all: the blocked hosts and "No outside connections at all" an admin saved aren't known yet
 STRICTEST = {"security.profiles": "admins", "security.passwordMin": "hi", "security.passwordMin2fa": "hi",
              "security.tempPasswordDays": "lo", "security.reauthMinutes": "lo", "security.triesHere": "lo",
-             "security.triesAddress": "lo", "security.triesAccount": "lo"}
+             "security.triesAddress": "lo", "security.triesAccount": "lo", "outside.none": True}
 
 
 def strictest():
@@ -1423,21 +1425,26 @@ def strictest():
     return out
 
 
-def _read_saved():
-    """The saved values, or None where they couldn't be read (a database there that can't be, now)."""
+def _read_saved(why=None):
+    """The saved values, or None where they couldn't be read (a database there that can't be, now), its reason added to
+    the list why (#1718: the error's type alone, never its text, which can name the database's path)."""
+    why = [] if why is None else why
     keys = [k for k, s in SETTINGS.items() if s.scope == "install" and not s.private]   # (#1001: install_value's too)
     if not keys:
         return {}
     if not os.path.exists(config.DB_PATH):
+        why.append("the database is missing")
         return None
     try:
         db = sqlite3.connect(f"file:{urllib.parse.quote(config.DB_PATH)}?mode=ro", uri=True, timeout=10)
-    except sqlite3.Error:
+    except sqlite3.Error as e:
+        why.append(type(e).__name__)
         return None
     try:
         rows = db.execute("SELECT key, value FROM settings WHERE profile_id IS NULL AND user_id IS NULL AND key IN "
                           "(SELECT value FROM json_each(?))", (json.dumps(keys),)).fetchall()
-    except sqlite3.Error:   # busy past the timeout, or not made yet (a database before schema version 18)
+    except sqlite3.Error as e:   # busy past the timeout, or not made yet (a database before schema version 18)
+        why.append(type(e).__name__)
         return None
     finally:
         db.close()
@@ -1458,13 +1465,30 @@ def saved_values():
         if c["values"] is None or c["db"] != config.DB_PATH or time.monotonic() - c["at"] > SAVED_SECONDS:
             if c["db"] != config.DB_PATH:
                 c["good"] = None
-            got = _read_saved()
+            why = []
+            got = _read_saved(why)
+            strict = None
             if got is None:   # (#1046) unreadable now: the last good values; none yet, the strictest (no database: none saved)
-                got = c["good"] if c["good"] is not None else strictest() if os.path.exists(config.DB_PATH) else {}
+                if c["good"] is not None:
+                    got = c["good"]
+                elif os.path.exists(config.DB_PATH):
+                    got, strict = strictest(), (why or ["unknown"])[0]
+                else:
+                    got = {}
             else:
                 c["good"] = got
-            c.update(values=got, at=time.monotonic(), db=config.DB_PATH)
+            if strict and not c["unreadable"]:   # (#1718) said once, as it starts; by the error's type alone
+                print(f"[settings] The saved settings can't be read ({strict}): until they can, Security's limits are "
+                      "at their strictest and no outside connections are made.", flush=True)
+            c.update(values=got, at=time.monotonic(), db=config.DB_PATH, unreadable=strict)
         return c["values"]
+
+
+def saved_unreadable():
+    """(#1718) Why the saved settings in force are STRICTEST's (they can't be read and none were read before: no
+    outside connection is made meanwhile), else None. As the latest read had it."""
+    saved_values()
+    return _saved["unreadable"]
 
 
 def forget_saved():

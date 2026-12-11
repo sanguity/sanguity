@@ -421,11 +421,21 @@ def blocked_addresses():
     return {a for a in map(_address, blocked_names()) if a is not None}
 
 
+UNREADABLE = ("the saved settings can't be read just now, so no outside connections are made until they can be (Outside "
+              "connections' switches and blocked hosts aren't known yet)")
+
+
+def _none_why():
+    """Why every outside connection is refused: "No outside connections at all", or (#1718) saved settings that can't be
+    read, none read before, which never let the defaults (none off, no host blocked) through meanwhile."""
+    return UNREADABLE if settings.saved_unreadable() else "“No outside connections at all” is on, under Outside connections"
+
+
 def address_refusal(ip):
     """(#1167's review) Why Sanguity won't connect to the address ip a name resolved to, or None: it's blocked (by itself,
     whatever the port), or every outside connection is off."""
     if settings.install_value("outside.none"):
-        return f"Sanguity won't contact {ip}: “No outside connections at all” is on, under Outside connections."
+        return f"Sanguity won't contact {ip}: {_none_why()}."
     a = _address(ip)
     if (a is not None and a in blocked_addresses()) or _name(str(ip)) in blocked_names():   # (#1159's re-review: as addresses)
         return f"Sanguity won't contact {ip}: it's blocked under Outside connections."
@@ -439,7 +449,7 @@ def refusal(purpose, host, said=None):
     host = net.norm(host)
     who = said or host
     if settings.install_value("outside.none"):
-        return f"Sanguity won't contact {who}: “No outside connections at all” is on, under Outside connections."
+        return f"Sanguity won't contact {who}: {_none_why()}."
     a = _address(_name(host))
     if _name(host) in blocked_names() or (a is not None and a in blocked_addresses()):   # whatever the port
         return f"Sanguity won't contact {who}: it's blocked under Outside connections."
@@ -479,7 +489,12 @@ def _hidden_kinds():
 def switches():
     """The kinds as Outside connections shows them: each one's name, setting, what it's for and what stops, and whether
     it's on; and the master switch."""
+    gone = settings.saved_unreadable()   # (#1718) said, and the way back
     return {"none": bool(settings.install_value("outside.none")), "blocked": sorted(blocked()),
+            "unreadable": (f"The saved settings can't be read just now ({gone}), so no outside connections are made "
+                           "until they can be: the switches and blocked hosts saved here apply again by themselves once "
+                           "the database can be read. If this stays, check the server's log and that the database file "
+                           "is readable by the app's user.") if gone else None,
             "kinds": [{"kind": k, "name": n, "key": key, "for": what, "off": stops, "on": kind_on(k)}
                       for k, (n, key, what, stops) in KINDS.items() if k not in _hidden_kinds()]}
 
