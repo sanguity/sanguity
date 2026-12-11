@@ -271,6 +271,21 @@ class Uploads(unittest.TestCase):
         u, r = self.upload({"summary.xml": CCDA, "attachments.zip": zip_bytes({})})
         self.assertEqual((r.status_code, sorted(uploads.manifest(self.db, self.pid, u))), (200, ["summary.xml"]), r.text)
 
+    def test_a_file_named_zip_that_isnt_one_is_refused(self):   # #1503
+        """A text file named not-a-zip.zip is refused as a damaged or non-zip file before anything is read, with nothing
+        kept, not met by \"didn't recognise these files\"; a real zip and a .txt named so go through."""
+        said = ("not-a-zip.zip isn't a zip file, or it's damaged: it can't be unpacked. Download it again, or upload "
+                "the files that were in it.")
+        u, r = self.upload({"not-a-zip.zip": b"just some words, not a zip\n"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, said))
+        self.assertEqual(len(self.folder_files(u)), 1)   # (only the file sent, still pending)
+        u, r = self.upload({"summary.xml": CCDA, "not-a-zip.zip": b"words"})   # beside others it's refused too
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, said))
+        u, r = self.upload({"real.zip": zip_bytes({"summary.xml": CCDA})})
+        self.assertEqual(r.status_code, 200, r.text)
+        u, r = self.upload({"not-a-zip.txt": b"just some words"})
+        self.assertEqual(r.status_code, 200, r.text)
+
     def test_a_zip_that_doesnt_fit_the_temporary_folder(self):   # #1536
         """Finishing a zip with no room in the temporary folder for its decrypted copy (the TrueNAS app's tmpfs) is
         refused saying how much room it needs, not a bare 500; so is one that fills it as it's decrypted, or a data
@@ -343,9 +358,9 @@ class Uploads(unittest.TestCase):
         self.assertEqual(self.upload({"export.zip": zip_bytes({"zeros.bin": b"\0" * (8 << 20)})})[1].status_code, 200)
         self.unlimit("UPLOAD_MAX_ZIP_RATIO")
         self.assertEqual(self.upload({"small.zip": zip_bytes({"zeros.bin": b"\0" * (512 << 10)})})[1].status_code, 200)
-        # not a zip after all: kept as a file
+        # not a zip after all: refused (#1503)
         u, r = self.upload({"not-really.zip": b"just text"})
-        self.assertEqual((r.status_code, uploads.manifest(self.db, self.pid, u)), (200, ["not-really.zip"]))
+        self.assertEqual(r.status_code, 400, r.text)
         # a damaged zip is refused with a reason
         u, r = self.upload({"broken.zip": zip_bytes({"a.csv": LAB_CSV})[:-30]})
         self.assertEqual(r.status_code, 400, r.text)
