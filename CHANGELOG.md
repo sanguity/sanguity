@@ -318,6 +318,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   and one AST, results saved before included (unless you kept one as its own test), with no new upload; a test is listed
   under the panel most of its results came in rather than Other, a panel spelled two ways is listed once, and a name
   that ends with its unit ("Band neutrophils (%)") no longer has it added again (#1695).
+- Key labs, Labs' Latest and a share link's table now tell a screen reader whether each result is within, above or
+  below its range (or flagged on its report, or has no range) and its trend in the period; the strip and the sparkline
+  were drawn only (#1532).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
