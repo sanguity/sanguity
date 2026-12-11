@@ -37298,6 +37298,11 @@ def main():
                   "the row's name level with the code (#495, #494)",
                   tf495 and tf495[0] == "The key for your authenticator app, as a QR code" and not tf495[3] and tf495[4] == "Copy the key"
                   and abs(tf495[5]) <= 8 and tf_read.startswith("otpauth://totp/Sanguity:") and f"secret={key}" in tf_read, [tf495 and tf495[:2] + tf495[3:], tf_read])
+            # #1593: the code field's description is the steps (Scan this…), said as the step opens
+            settle(500)
+            step1593 = [ax_said(page, "#twofa form input[autocomplete=one-time-code]")[1], js("document.getElementById('sgStatus').textContent"), js("document.activeElement.getAttribute('aria-describedby')")]
+            check("Turning on two-factor sign-in says step 2 is open, and the code field is described by the steps (#1593)",
+                  "Scan this" in step1593[0] and step1593[1] == "Two-factor sign-in, step 2: scan the code or type the key, then type the code it shows." and step1593[2] == "tfHint", step1593)
             page.set_viewport_size({"width": 375, "height": 667})
             # #502: a wrong code first, then the right one: its "doesn't match" stayed, red, under the recovery codes
             before502 = len(problems)
@@ -37310,12 +37315,12 @@ def main():
             page.wait_for_selector("#twofa .tf-codes")
             settle(200)
             tf499["Confirm"] = js(seen499)
-            check("2FA confirmed, 10 recovery codes shown", len(js("document.querySelector('#twofa .tf-codes').textContent").split()) == 10)
+            check("2FA confirmed, 10 recovery codes shown", js("document.querySelectorAll('#twofa ul.tf-codes > li').length") == 10)
             # #1204: with 200% text (BIG_TEXT_CSS) at 320-412 px and 1400 px no code over another nor past their
             # box (two columns of codes wider than a column overlapped by 36 px at 320 px), and at the usual size still two columns
-            CODES1204 = r"""() => { const pre = document.querySelector('#twofa .tf-codes'), t = pre.firstChild, r = document.createRange(), P = pre.getBoundingClientRect();
-                const cs = getComputedStyle(pre), inL = P.left + parseFloat(cs.paddingLeft) - 1, inR = P.right - parseFloat(cs.paddingRight) + 1, boxes = [];
-                let i = 0; for (const line of t.data.split('\n')) { if (line) { r.setStart(t, i); r.setEnd(t, i + line.length); boxes.push([line, r.getBoundingClientRect()]); } i += line.length + 1; }
+            CODES1204 = r"""() => { const ul = document.querySelector('#twofa .tf-codes'), r = document.createRange(), P = ul.getBoundingClientRect();
+                const cs = getComputedStyle(ul), inL = P.left + parseFloat(cs.paddingLeft) - 1, inR = P.right - parseFloat(cs.paddingRight) + 1, boxes = [];
+                for (const li of ul.children) { r.selectNodeContents(li); boxes.push([li.textContent, r.getBoundingClientRect()]); }
                 const bad = boxes.filter(([, b]) => b.left < inL || b.right > inR).map(([c]) => c + ' past the box');
                 for (const [a, A] of boxes) for (const [b, B] of boxes) if (a < b && A.left < B.right && B.left < A.right && A.top < B.bottom && B.top < A.bottom) bad.push(a + ' over ' + b);
                 return {bad, columns: new Set(boxes.map(([, b]) => Math.round(b.left))).size, wide: document.documentElement.scrollWidth > innerWidth}; }"""
@@ -37331,17 +37336,24 @@ def main():
             check("…the recovery codes, at 320-412 and 1400 px with 200% text, each clear of the others and inside their box, the page not "
                   "scrolling sideways; at the usual size still in two columns (#1204: two columns overlapped and ran past the box)",
                   all(not v["bad"] and not v["wide"] for v in codes1204.values()) and codes1204["375 usual"]["columns"] == 2, codes1204)
+            codes1593 = [page.get_by_role("list", name="Recovery codes", exact=True).get_by_role("listitem").count(), js("document.activeElement.className"),
+                         (ax_said(page, "#twofa ul.tf-codes") or ["", ""])[1]]
+            check("…the recovery codes are a list of 10 named Recovery codes, focused, described by the card's words (#1593, #1424)",
+                  codes1593[:2] == [10, "tf-codes"] and codes1593[2].startswith("Two-factor sign-in is on. Save these recovery codes")
+                  and js("document.querySelector('#twofa ul.tf-codes').getAttribute('role')") == "list", codes1593)
             check("…after a wrong code first, with no error left under them (#502)", js("document.getElementById('tfMsg').textContent") == "",
                   js("document.getElementById('tfMsg').textContent"))
             page.locator("#twofa").get_by_role("button", name="I've saved them").click()
             page.wait_for_function("document.getElementById('tfHint').textContent.startsWith('On.') && document.querySelector('#tfMsg a[href=\"#accounts\"]')", timeout=10000)
+            settle(500)
+            check("…I've saved them says Two-factor sign-in is on once the card is drawn (#1593)", js("document.getElementById('sgStatus').textContent") == "Two-factor sign-in is on.")
             settle(200)
             tf499["I've saved them"] = js(seen499)
             page.set_viewport_size({"width": 1400, "height": 900})
             check("…focus in sight at 375×667 after each of its buttons that draws it again (#499: it fell to the page): Cancel's on the "
                   "password beside Turn on (#590), Confirm's on the recovery codes, I've saved them's on the card's heading",
-                  {k: [v[0], v[2]] for k, v in tf499.items()} == {"Cancel": ["INPUT", True], "Confirm": ["PRE", True], "I've saved them": ["H2", True]}
-                  and tf499["Cancel"][1] == "Your password" and tf499["I've saved them"][1] == "Two-factor sign-in", tf499)
+                  {k: [v[0], v[2]] for k, v in tf499.items()} == {"Cancel": ["INPUT", True], "Confirm": ["UL", True], "I've saved them": ["H2", True]}
+                  and tf499["Cancel"][1] == "Your password, to turn on two-" and tf499["I've saved them"][1] == "Two-factor sign-in", tf499)
             check("with 2FA on, Sign-in and security says Install is open again, its link to Accounts (#991)", js("document.getElementById('tfMsg').textContent").endswith("Install is open to you again: go to Accounts and sign-in."))
             page.click("#tfMsg a")
             page.wait_for_function("document.getElementById('adminTools')?.hidden === false && document.querySelector('#userList')?.textContent.includes('alex')", timeout=10000)   # (null while the page loads)
