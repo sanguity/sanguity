@@ -370,6 +370,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   unpickler, and no shell, `eval`, `exec` or YAML in the server; in the tests, a connection the server's code makes
   around `server/net.py` is refused even to a test server; and the tests of Costs' plan years and tax-year report,
   notifications and Sign in with OIDC, which CI never ran, now run there (#1341).
+- Labs: a press and drag on the charts' time axis pinned at the foot of the window pans the charts as a drag on a chart
+  does, without selecting the axis's dates, which scrolled the page away under the pointer (#1324).
+- The records bar beside the sidebar keeps room for the date boxes on the presets' row, folding as many **Since** buttons
+  into **More…** as that takes, so dragging an edge of the overview strip to custom dates no longer moves the strip
+  40 px down under the pointer, from about 1100 px wide up at the usual text size; in narrower windows and with larger
+  text the date boxes still take a row of their own and can move it (#1323).
 
 ### Security
 
