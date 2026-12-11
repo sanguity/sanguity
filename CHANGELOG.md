@@ -372,6 +372,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   notifications and Sign in with OIDC, which CI never ran, now run there (#1341).
 
 ### Security
+
 - Turning off the sign-in provider, or every outside connection, while Sign in with OIDC only is on now warns that
   nobody can sign in at all, admins included, passkeys too, and names the commands that put it back; it used to say a
   passkey would still sign in (#1711).
