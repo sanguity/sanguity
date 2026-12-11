@@ -2793,7 +2793,7 @@ ICON_PLACES_JS = r"""async palette => {
     return place(u.pathname.split('/').pop() || 'index.html', decodeURIComponent(u.hash.slice(1)));
   };
   for (const id of ['profileMenuList', 'addMenuList', 'userMenuList', 'tabMoreList'])
-    for (const x of document.querySelectorAll(`#${id} [role^=menuitem]:not([data-pid])`)) out.push([keyOf(x), ico(x), id]);
+    for (const x of document.querySelectorAll(`#${id} [role^=menuitem]:not([data-pid]):not(.copy-btn)`)) out.push([keyOf(x), ico(x), id]);
   for (const id of ['barSearch', 'addMenuBtn', 'userMenuBtn', 'tabMoreBtn']) { const b = document.getElementById(id); if (b && ico(b)) out.push([ID[id], ico(b), 'bar']); }
   for (const a of document.querySelectorAll('header .tabs > a[id^=tab-]')) out.push([a.id.slice(4), ico(a), 'tab bar']);
   for (const a of document.querySelectorAll('.set-nav-list a[data-group]')) out.push([stem(page) + '/' + a.dataset.group, ico(a), 'sidebar']);
@@ -14129,11 +14129,11 @@ def main():
             # drawer's ⋯ on a lab report: every item whole inside its menu, none scrolling sideways; as usual at 360 and
             # 1400 px, each item one line
             MENU1060 = r"""() => { const m = [...document.querySelectorAll('.menu-list')].find(x => x.checkVisibility() && (x.matches(':popover-open') || x.closest('dialog[open]')));
-              if (!m) return null; const M = m.getBoundingClientRect(), bad = [], items = [...m.querySelectorAll('.menu-item')].filter(i => i.checkVisibility());
+              if (!m) return null; const M = m.getBoundingClientRect(), bad = [], items = [...m.querySelectorAll('.menu-item, .menu-ver, .copy-btn')].filter(i => i.checkVisibility());   // (#1405: the version and Copy details too)
               if (m.scrollWidth > m.clientWidth + 1) bad.push(`scrolls ${m.scrollWidth} in ${m.clientWidth}`);
               if (M.left < -.5 || M.right > innerWidth + .5) bad.push('past the screen');
               for (const i of items) { const r = i.getBoundingClientRect(); if (i.scrollWidth > i.clientWidth + 1 || r.left < M.left - .5 || r.right > M.right + .5) bad.push(`“${i.textContent.trim()}” cut`); }
-              return {id: m.id, n: items.length, bad, tall: Math.round(Math.max(...items.map(i => i.getBoundingClientRect().height)))}; }"""
+              return {id: m.id, n: items.length, bad, tall: Math.round(Math.max(...items.filter(i => i.matches('.menu-item')).map(i => i.getBoundingClientRect().height)))}; }"""
             item1060, vp1060 = pick950[1] if pick950 else js("EV.find(e => e.k === 'lab')?.id"), page.viewport_size
             bad1060, seen1060 = {}, []
             for w1060, big1060 in ((320, True), (412, True), (360, False), (1400, False)):
@@ -30313,7 +30313,7 @@ def main():
                 if (w > 320 && name.scrollWidth > name.clientWidth) bad.push('the profile name cut: ' + name.textContent);
                 for (const id of ['barSearch', 'addMenuBtn', 'userMenuBtn']) { const b = document.getElementById(id), x = b.getBoundingClientRect();
                   if (x.width < 44 || x.height < 44 || x.right > w) bad.push(id + ' ' + Math.round(x.width) + '×' + Math.round(x.height)); }
-                if (document.getElementById('addMenuBtn').textContent.trim() !== 'Add' || !/^demo, your menu$/.test(document.getElementById('userMenuBtn').textContent.trim())) bad.push('the icons unnamed');
+                if (document.getElementById('addMenuBtn').textContent.trim() !== 'Add' || document.getElementById('userMenuBtn').getAttribute('aria-label') !== 'demo, your menu') bad.push('the icons unnamed');
                 const b = bar.getBoundingClientRect(), shown = [...bar.querySelectorAll(':scope > a')].filter(a => a.checkVisibility());
                 if (getComputedStyle(bar).position !== 'fixed' || Math.abs(b.bottom - innerHeight) > 1 || b.left !== 0 || Math.abs(b.right - w) > 1) bad.push('the tabs not at the foot: ' + [b.top, b.bottom, b.left, b.right].map(Math.round));
                 const n = [...document.querySelectorAll('a[id^=tab-]')].filter(a => !a.hidden).length, more = document.getElementById('tabMoreBtn');
@@ -30700,6 +30700,25 @@ def main():
             logged524 = lambda: [r[0] for r in sdb.execute("SELECT action FROM activity WHERE actor_id=? AND action='settings.user'", (uid2,))]
             first524 = logged524()
             check("…(#524) and not logged in Install activity as changes", first524 == [], first524)
+            # (#1405) the version for everyone signed in: a viewer's menu says it, equal to /api/me's, Copy details copies a line
+            # starting "Sanguity ", the button's name has no space before the comma; login.html names no version
+            zb.context.grant_permissions(["clipboard-read", "clipboard-write"])
+            zb.click("#userMenuBtn")
+            zb.wait_for_selector(".menu-ver", state="visible", timeout=5000)
+            me_label = zb.evaluate("fetch('api/me').then(r => r.json()).then(m => m.label)")
+            said = zb.evaluate("document.querySelector('#userMenuList .menu-ver').textContent")
+            zb.click("#userMenuList .copy-btn")
+            zb.wait_for_function("navigator.clipboard.readText().then(t => t.startsWith('Sanguity '))", timeout=5000)
+            copied = zb.evaluate("navigator.clipboard.readText()")
+            name = zb.evaluate("document.getElementById('userMenuBtn').getAttribute('aria-label')")
+            check("a viewer's menu shows the version as /api/me says it, Copy details copies a line starting “Sanguity ”, and the menu button is named “<user>, your menu” (#1405)",
+                  me_label and said.startswith("Sanguity " + me_label) and copied.startswith("Sanguity " + me_label) and "screen " in copied and " text " in copied
+                  and name == f"{USER2}, your menu", [me_label, said, copied, name])
+            lp = zctx[USER2].new_page()
+            lp.goto(base + "/login.html")
+            lp_text = lp.evaluate("document.body.textContent")
+            lp.close()
+            check("login.html's text holds no version (#1405)", me_label not in lp_text and "Sanguity 0." not in lp_text, lp_text[:200])
             before = mine(za)   # the demo account's, put back afterwards for the checks below
             za.goto(base + "/settings.html?profile=1#sec-dates")
             za.wait_for_selector("#sec-dates select", timeout=10000)
@@ -31188,7 +31207,7 @@ def main():
                     pg.wait_for_url(re.compile(r"/settings\.html\?profile=1#you$"), timeout=10000)
                     pg.wait_for_function("document.activeElement.id === 'groupTitle'", timeout=10000)
                     got = pg.evaluate("""() => ({profile: [...document.querySelectorAll('#profileMenuList [role=menuitem]')].filter(x => !x.hidden).map(x => x.textContent.trim()),
-                        you: [...document.querySelectorAll('#userMenuList [role^=menuitem]')].filter(x => !x.hidden).map(x => x.textContent.replace('backups late', '').trim()),
+                        you: [...document.querySelectorAll('#userMenuList [role^=menuitem]:not(.copy-btn)')].filter(x => !x.hidden).map(x => x.textContent.replace('backups late', '').trim()),
                         gone: ['accountLink', 'displayLink', 'adminLink', 'aboutLink', 'editTabsLink'].filter(id => document.getElementById(id)),
                         focus: [document.activeElement.textContent, document.getElementById('groupTitle').textContent]})""")
                     nav991 = pg.get_by_role("navigation", name="Settings sections")
@@ -31222,7 +31241,7 @@ def main():
                 op.wait_for_function("document.activeElement.id === 'pwNew'", timeout=10000)
                 once991 = op.evaluate("""() => [document.getElementById('groupTitle').textContent, document.getElementById('setNav').hidden,
                     [...document.querySelectorAll('main > *, #sections > *')].filter(c => c.id && c.checkVisibility() && c.matches('.card')).map(c => c.id),
-                    [...document.querySelectorAll('header [role^=menuitem], #userMenuList [role^=menuitem]')].filter(x => !x.hidden && !x.closest('[hidden]')).map(x => x.id)]""")
+                    [...document.querySelectorAll('header [role^=menuitem], #userMenuList [role^=menuitem]:not(.copy-btn)')].filter(x => !x.hidden && !x.closest('[hidden]')).map(x => x.id)]""")
                 # (#1430) the one-time password just signed in with isn't asked again: no Current password, focus on the
                 # new one; chosen, the records
                 once991.append(op.evaluate("document.getElementById('pwCur').checkVisibility()"))
@@ -36013,7 +36032,7 @@ def main():
             for m in ("profileMenu", "addMenu", "userMenu"):
                 page.click(f"#{m}Btn")
                 page.wait_for_selector(f"#{m}List:popover-open", timeout=5000)
-                icons_in([f"#{m}List [role=menuitem]"], open=True)
+                icons_in([f"#{m}List [role=menuitem]:not(.copy-btn)"], open=True)
                 page.keyboard.press("Escape")
             # Dark mode / Light mode: its words change, its icon stays (twice, so the theme is as it was)
             item = "(t => [t.textContent.trim(), t.querySelectorAll('svg.icon').length, !!t.firstElementChild?.matches('svg.icon')])(document.getElementById('theme'))"
@@ -36037,7 +36056,7 @@ def main():
                 settle(1200)   # (You's and Install's groups, once this person's are drawn)
                 icons_in([f"{nav} a[data-group]"])
             want = {"#setNav a[data-group]": 16, "#srcNav a[data-group]": 7, "#setNav a[data-group]": 6,   # (#1114: Install's Lab name matches gone)
-                    "#profileMenuList [role=menuitem]": 3, "#addMenuList [role=menuitem]": 7, "#userMenuList [role=menuitem]": 4}
+                    "#profileMenuList [role=menuitem]:not(.copy-btn)": 3, "#addMenuList [role=menuitem]:not(.copy-btn)": 7, "#userMenuList [role=menuitem]:not(.copy-btn)": 4}
             check("icons (#354): one Lucide icon, hidden from screen readers and drawn from a symbol the sprite has, in each link of the "
                   "three sidebars, each kind chip (its kind's), each Timeline row and each item of the profile menu, the Add menu and your menu",
                   not icons_bad and all(icons_n.get(k, 0) >= v for k, v in want.items()) and icons_n["#chips .toggle"] >= 10 and icons_n["#list .tl-row"] > 50,
