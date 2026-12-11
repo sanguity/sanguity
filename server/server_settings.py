@@ -487,15 +487,35 @@ def web_path():
 
 
 def read_doc():
-    """(the file's object, None) or ({}, why it couldn't be read): {} when there's none."""
+    """(the file's object, None) or ({}, why it can't be read): {} when there's none. (#1713) One that can't be read
+    never puts the defaults in force: the last good values stay (start, in_force), and nothing is saved over it."""
     try:
         with open(path(), encoding="utf-8") as f:
             doc = json.load(f)
     except FileNotFoundError:
         return {}, None
     except (OSError, ValueError) as e:
-        return {}, f"{path()} couldn't be read ({type(e).__name__}), so the defaults are in force."
-    return (doc, None) if isinstance(doc, dict) else ({}, f"{path()} isn't a settings file, so the defaults are in force.")
+        return {}, f"{path()} can't be read ({type(e).__name__})"
+    return (doc, None) if isinstance(doc, dict) else ({}, f"{path()} can't be read (it isn't a settings file)")
+
+
+class Unreadable(SystemExit):
+    """(#1713) The server won't start: its settings file can't be read and this process has no good copy of them. A
+    SystemExit, so python -m server stops with the sentence alone, no traceback."""
+
+
+def _unreadable_at_start(err):
+    return Unreadable(f"{err}, so the server won't start: without it, its settings would be the defaults, which could "
+                      "drop the outbound proxy and raise the upload limits an admin lowered. Make the file readable by "
+                      "the app's user again or restore it from a backup; or, to start with the defaults, move it aside "
+                      "and set the settings again on Settings → Install.")
+
+
+def _refuse_unreadable(err):
+    """(#1713) Nothing is saved over a settings file that can't be read: that would replace every value in it."""
+    if err:
+        raise Refused(f"Not saved: {err}, and saving now would replace every value in it with the defaults. Make it "
+                      "readable again (or restore it from a backup) first.")
 
 
 def _write(target, obj):
@@ -562,6 +582,7 @@ def clean(values):
 # ---------------------------------------------------------------- at start
 
 _started = None   # {name: value} in force in this process; None until start() or the first lookup
+_last_good = None   # (#1713) the values last taken from a readable file in this process; forget() keeps them
 _state = {"tried": False, "fell_back": None, "unreadable": None}
 
 
@@ -570,18 +591,25 @@ def start(now=None, say=_say):
     pending ones when there are, marked "trying" first; the good ones when the last start that tried pending ones
     didn't come up healthy (and why, recorded in the file), or when the marker can't be written."""
     global _started
+    global _last_good
     now = int(now if now is not None else time.time())
     with _lock:
         doc, err = read_doc()
-        if not err and take_environment(doc, now, say):
+        if err:   # (#1713) never the defaults: the last good values, else no start at all
+            _state.update(tried=False, fell_back=None, unreadable=err)
+            if _last_good is None:
+                say(f"[settings] {_unreadable_at_start(err)}")
+                raise _unreadable_at_start(err)
+            say(f"[settings] {err}: the values in force are kept until it can be read")
+            _started = dict(_last_good)
+            return dict(_started)
+        if take_environment(doc, now, say):
             try:
                 write_doc(doc)
             except OSError as e:
                 say(f"[settings] couldn't write {path()} ({type(e).__name__}): what the environment set is used this time only")
         good = clean(doc.get("good"))
-        _state.update(tried=False, fell_back=None, unreadable=err)
-        if err:
-            say(f"[settings] {err}")
+        _state.update(tried=False, fell_back=None, unreadable=None)
         if doc.get("trying"):
             t = doc["trying"] if isinstance(doc["trying"], dict) else {}
             why = t.get("why") or (f"The server stopped before it had run healthy for {PROMOTE_SECONDS} seconds with "
@@ -614,17 +642,24 @@ def start(now=None, say=_say):
         if not _state["fell_back"]:   # (#1158) the receiver reads only its copy: the values this start uses
             write_receiver(_started, say)
         write_web(_started, say)
+        _last_good = dict(_started)
         return dict(_started)
 
 
 def in_force():
     """{name: value} from the file in force in this process: start()'s, else (a process that isn't the server, like
     server.manage, or the tests' app) the good ones, read once."""
-    global _started
+    global _started, _last_good
     with _lock:
         if _started is None:
             doc, err = read_doc()
-            _started = clean(doc.get("good"))
+            if err and _last_good is not None:   # (#1713) the last good values, never the defaults
+                _state["unreadable"] = err
+                _started = dict(_last_good)
+            else:   # (none read yet in a process that isn't the server: python -m server refuses to start instead)
+                _started = clean(doc.get("good"))
+                if not err:
+                    _last_good = dict(_started)
         return _started
 
 
@@ -850,7 +885,7 @@ def take_environment(doc, now, say=_say):
 def take_late(say=_say):
     """(#1158) take_environment for a process the start-up path didn't start (the app run without python -m server: its
     tests, a development server), as the app starts."""
-    global _started
+    global _started, _last_good
     with _lock:
         doc, err = read_doc()
         if err or isinstance(doc.get("taken"), dict):
@@ -860,6 +895,7 @@ def take_late(say=_say):
         write_doc(doc)
         if not _state["tried"]:
             _started = clean(doc.get("good"))
+            _last_good = dict(_started)
         return True
 
 
@@ -885,16 +921,28 @@ def state():
         rows.append({**d.public(), "value": value, "from": src, "can_change": True,
                      **({"next": nxt} if nxt != value else {})})
     return {"settings": rows, "restart_needed": pending is not None and pending != now,
-            "trying": bool(doc.get("trying")), "fell_back": doc.get("fell_back"), "unreadable": err or _state["unreadable"],
+            "trying": bool(doc.get("trying")), "fell_back": doc.get("fell_back"), "unreadable": _unreadable_says(err),
             "promote_seconds": PROMOTE_SECONDS}
+
+
+def _unreadable_says(err):
+    """(#1713) For General's card and config show: a settings file that can't be read, and what happens meanwhile."""
+    if err:
+        return (f"{err}: the values in force are kept, and changes and Restart now are refused until it can be read "
+                "again. Make it readable by the app's user, or restore it from a backup.")
+    if _state["unreadable"]:
+        return (f"{_state['unreadable']} when it was last read: the values in force are the ones kept from before. It "
+                "can be read now; the next start reads it again.")
+    return None
 
 
 def change(values, by=None, now=None):
     """Save values ({name: value, or None for its default}) as pending, for the next start. Refused (Refused) where one
-    isn't taken, or (LookupError) there's no such setting. Returns [(name, before, after)]
-    of the ones that change what the next start takes."""
+    isn't taken, or the file can't be read (#1713), or (LookupError) there's no such setting. Returns [(name, before,
+    after)] of the ones that change what the next start takes."""
     with _lock:
         doc, err = read_doc()
+        _refuse_unreadable(err)
         base = clean(doc.get("pending")) if "pending" in doc else clean(doc.get("good"))
         new = dict(base)
         for name, v in values.items():
@@ -929,9 +977,12 @@ def next_values():
 def reset(names=None):
     """server.manage config reset: the file's values (the good, the pending, all of them or only names) back to their
     defaults, the next start's included, with nothing left to try. Returns {name: the value it held} of those that
-    held one (the pending one, where there was)."""
+    held one (the pending one, where there was). (#1713) A file that can't be read is replaced by --all alone (names
+    None): one name's reset would put every other value back to its default too."""
     with _lock:
         doc, err = read_doc()
+        if names is not None:
+            _refuse_unreadable(err)
         good, pending = clean(doc.get("good")), clean(doc.get("pending"))
         names = set(DEFS) if names is None else set(names)
         had = {n: pending.get(n, good.get(n)) for n in DEFS if n in names and (n in good or n in pending)}

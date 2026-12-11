@@ -667,6 +667,9 @@ def restart_now(request: Request, s=Depends(admin), db=Depends(get_db)):
     if server_settings.state()["trying"]:   # a stop now would be taken for theirs failing: the next start would drop them
         raise HTTPException(409, f"The settings this server started with are still being checked (it takes about "
                                  f"{server_settings.PROMOTE_SECONDS} seconds after a start): restart once they're kept.")
+    if (err := server_settings.read_doc()[1]):   # (#1713) it wouldn't start again: say so now, while it still runs
+        raise HTTPException(409, f"Not restarted: {err}, and the server won't start without it. Make it readable again "
+                                 "(or restore it from a backup) first.")
     fresh(request, s, "restart the server")
     now, nxt = server_settings.in_force(), server_settings.next_values()
     changes = [{"setting": n, "label": _restart_label(n), "from": now.get(n, d.default), "to": nxt.get(n, d.default)}
