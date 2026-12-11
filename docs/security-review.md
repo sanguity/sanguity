@@ -122,9 +122,9 @@ What someone without an account can send the server, ranked by what the entry po
 reads, the more review it gets. Before any route, every request passes `main.guard`: a name that isn't one of this
 server's is refused once public addresses are set (`main._foreign_host`), and a state-changing `/api/` call needs the
 `X-Sanguity` header and a same-site `Origin`. The sizes are nginx's, and built-in HTTPS's own (`https_guard.Limits`,
-the same table). Built-in HTTPS closes a connection whose request head hasn't arrived within 60 seconds and takes at
-most 1,024 connections (`server/__main__.py` `HeadInTime`, `https_server`), but times no request body: see
-[Gaps found](#gaps-found-in-036).
+the same table). Built-in HTTPS closes a connection whose request head hasn't arrived within 60 seconds (#1519) or
+whose request body stops arriving for 60 seconds, and closes a connection past its 1,024 as it's made, without an
+answer (#1640) (`server/__main__.py` `HeadInTime`, `https_server`).
 
 | Rank | Entry point | Untrusted input it parses | What it can write | Size and rate limits | Test |
 |---|---|---|---|---|---|
@@ -153,7 +153,7 @@ The settings that touch access, outside connections or encryption, and for each 
 | Settings | The guard's condition | What happens | Test |
 |---|---|---|---|
 | Sign in with OIDC only, and a provider set up | `oidc.only` is the switch and `oidc.configured` (an issuer and a client ID); `main._oidc_only` refuses a password and a passkey on its own only while both hold | With no provider set up, passwords and passkeys sign in as without the switch. It can't be turned on before the provider is saved and the admin's own identity has signed in with it, nor the provider changed while it's on (`routes_oidc.install_put`); `python -m server.manage oidc-only off` is the way back | `tests/test_oidc.py` `test_oidc_only_needs_the_admins_own_sign_in_and_server_manage_turns_it_off`, `test_nothing_is_offered_or_contacted_before_a_provider_is_set_up` |
-| Sign in with OIDC only, and Outside connections' sign-in provider switch, "No outside connections at all" or a blocked issuer | `outside.refusal` refuses the provider's hosts; `oidc.only` doesn't read those switches | Nobody signs in: passwords and passkeys on their own are refused, and the provider can't be reached. Turning either switch so is asked first (`outside._locks_out`), and the sign-in page says the command that turns it back on. The question's words are wrong about passkeys: see [Gaps found](#gaps-found-in-036) | `tests/test_outside.py` `test_the_sign_in_page_without_the_provider_while_its_off` |
+| Sign in with OIDC only, and Outside connections' sign-in provider switch, "No outside connections at all" or a blocked issuer | `outside.refusal` refuses the provider's hosts; `oidc.only` doesn't read those switches | Nobody signs in: passwords and passkeys on their own are refused, and the provider can't be reached. Turning either switch so is asked first, saying nobody signs in, passkeys included, and naming the commands that put it back (`outside._locks_out`, #1711); the sign-in page says the command too | `tests/test_outside.py` `test_the_sign_in_page_without_the_provider_while_its_off`; `tests/test_oidc.py` `test_turning_the_provider_off_under_oidc_only_says_what_happens` |
 | Sign in with OIDC only, and the password as a fresh check, a password change and an admin's reset | `main.reauth` and `main._password` take no password while `oidc.only`; `main.must_change` holds nobody at a password change; `main._edit_check` refuses a one-time password | A code, a passkey or the provider's own fresh check (`prompt=login`, `max_age=0`) stands in for the password | `tests/test_oidc.py` `test_oidc_only_the_provider_stands_in_for_the_password_and_the_password_confirms_nothing`, `test_with_oidc_only_nobody_is_held_at_a_password_change_and_no_password_is_reset`, `test_oidc_only_needs_a_way_to_confirm_its_you` |
 | Session lengths (`SESSION_DAYS`, `SESSION_HOURS_WITHOUT_2FA`, `SESSION_IDLE_MINUTES`), and a second factor or the provider's | `main._lifetime` uses the hours without a second factor when they're shorter and `accounts.signed_in_with_two` is false (no code or passkey of the account's own, and the session's sign-in not the provider's two factors); `main._over` judges from the sign-in too | A session from before the second factor went ends at the shorter length; idle sign-out is off at 0, and a page's own polling doesn't keep a sign-in in use (#1063); a shorter length is asked first, saying how many sign-ins it ends | `tests/test_api.py` `test_session_lifetime_follows_second_factor`, `test_a_page_polling_doesnt_keep_an_idle_sign_in`; `tests/test_settings.py` `test_a_shorter_sign_in_counts_the_ones_it_ends_and_asks` |
 | The Secure cookie (`COOKIE_SECURE`), and how the request came: built-in HTTPS, or a trusted proxy's `X-Forwarded-Proto` | `main._secure`: Always and Never win; Automatic reads `request.url.scheme`; `config.session_cookie` names the cookie for it, and each request reads only its own (#1560) | Over HTTPS the cookie is `__Host-` and Secure; Never over HTTPS sends it as a plain cookie, and Always over plain HTTP means no browser keeps it (localhost aside): either change is asked first | `tests/test_api.py` `test_session_cookie_follows_scheme`, `test_cookie_flags`; `tests/test_settings.py` `test_a_value_set_past_what_the_page_takes_is_never_taken_weaker` |
@@ -188,32 +188,27 @@ The settings that touch access, outside connections or encryption, and for each 
 | The saved settings can't be read (the database busy past its timeout, or briefly missing) | Refuses: the values last read are kept; with none read yet, Sign-in rules' permissions and limits are at their strictest (`settings.STRICTEST`: profiles by admins only, the longest passwords, the fewest tries, the shortest fresh check), the sign-ins' lengths at their defaults, so none is signed out | `tests/test_settings.py` `test_a_saved_settings_read_error_fails_closed` |
 | A secret bound where this install's keys can't read the binding | Refuses: it's sent nowhere, said once in the log | `tests/test_oidc.py` `test_an_environments_secret_bound_where_the_keys_cant_read_isnt_sent`; `tests/test_server_settings.py` `test_d_the_environments_proxy_password_first_bound_beside_a_write_and_unreadable` |
 | The sign-in provider can't be reached while Sign in with OIDC only is on | Refuses: no sign-in falls back to a password | `tests/test_outside.py` `test_the_sign_in_page_without_the_provider_while_its_off` |
-| `data/server-settings.json` can't be read | The defaults, said in the log and on the page: built-in HTTPS off, no outbound proxy, the default upload caps. Not the last good values: see [Gaps found](#gaps-found-in-036) | `tests/test_server_settings.py` `test_g_the_file` |
-| An environment-managed value that can't be read (its `_FILE` missing) or that the page wouldn't take | As if unset: the page's value. For `OIDC_ONLY` or `OIDC_ISSUER` that turns Sign in with OIDC only off: see [Gaps found](#gaps-found-in-036) | `tests/test_oidc.py` `test_the_environment_may_manage_the_provider_opt_in` |
+| `data/server-settings.json` can't be read | Refuses (#1713): a running server keeps the last good values and refuses a change and Restart now until it can be read; a server starting with no good copy refuses to start, saying why (`server_settings.start`). Another process (the command line, a development server) uses the defaults then (A12) | `tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`, `test_g_the_file` |
+| An environment-managed `OIDC_ONLY_FILE`, `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that's empty or can't be read, or an `OIDC_ONLY`, issuer or client ID the page wouldn't take | Refuses (#1714): OIDC only stays on; an issuer or client ID file keeps the value last read, else the provider is off for signing in while passwords are still refused, the sign-in page naming the variable (`config.managed_state`). A blank `OIDC_ISSUER` counts as unset (A14) | `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`, `test_a_value_that_fails_its_check_or_an_empty_file_never_lets_passwords_back_in` |
+| The receiver's secrets file can't be read | Refuses (#1712): the secrets read last stay in force, and with none read yet every upload is refused, never the retired shared secret; a file deleted after it existed is A13 | `tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret` |
 
-### Gaps found in 0.3.6
+### What writing these found (0.3.6)
 
-Found while writing these sections and the features' below (#1343, #1471), each to be filed as its own issue,
-labelled security; none is fixed here.
+Six gaps turned up while these sections and the features' below were written (#1343, #1471); each is fixed, with
+its test:
 
-1. **Built-in HTTPS times no request body** (Medium, HTTPS installs only). `HeadInTime` stops timing once a request's
-   head has arrived, and nothing times its body after that (nginx's `client_body_timeout` is 60 s): a client that sends
-   a head with a `Content-Length` and then nothing holds the connection, and 1,024 of them (the listener's cap) leave
-   every other request on the HTTPS port answered 503, no account needed (`server/__main__.py` `HeadInTime`,
-   `https_server`).
-2. **The lock-out question's words about passkeys** (Low). Turning the sign-in provider's switch off, or "No outside
-   connections at all" on, while Sign in with OIDC only is on, asks first saying nobody can sign in "unless they have
-   a passkey"; a passkey on its own is refused then (`outside._locks_out`, `main._oidc_only`).
-3. **An unreadable receiver secrets file takes the install's old single secret** (Low). When the receiver's first
-   read of `receiver-secrets.json` fails, it's taken as no file at all, so `watch_secret` (the install's secret from
-   before #46) signs uploads into the first slot even where the app had retired it (`watch/receiver.py` `_from`).
-4. **An unreadable server-settings file drops the outbound proxy** (Low). The defaults replace every restart
-   setting, not the last good ones: outside connections go direct instead of through the proxy, and an admin's
-   lower upload caps are back at their defaults (`server_settings.read_doc`, `server_settings.start`).
-5. **An unreadable `OIDC_ONLY_FILE` or `OIDC_ISSUER_FILE` turns OIDC-only off** (Low). Read as unset, so passwords and
-   passkeys sign in again (`config.managed`, `oidc.only`).
-6. **"No `innerHTML` in `www/js`" has no test of its own** (Low). 5.3.1 says so, and it's true today; only two pages'
-   tests check it (`tests/test_share_links.py`, `tests/test_outside.py`), and the CSP doesn't refuse it.
+1. Built-in HTTPS timed no request body, so connections holding a head with no body could fill its cap: fixed in
+   #1640 (`tests/test_server_settings.py` `test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap`).
+2. The question asked before cutting the provider off under OIDC only said a passkey still signs in: fixed in #1711
+   (`tests/test_oidc.py` `test_turning_the_provider_off_under_oidc_only_says_what_happens`).
+3. An unreadable receiver secrets file let the retired shared secret in: fixed in #1712
+   (`tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret`; A13 remains).
+4. An unreadable `server-settings.json` put the defaults in force, dropping the outbound proxy: fixed in #1713
+   (`tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`; A12 remains).
+5. An unreadable `OIDC_ONLY_FILE` or `OIDC_ISSUER_FILE` let passwords sign in again: fixed in #1714
+   (`tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`; A14 remains).
+6. "No `innerHTML` in `www/js`" had no test of its own: `tests/test_firm_rules.py` holds it now (#1341,
+   `test_no_markup_from_a_string_in_the_pages_scripts`).
 
 ## Fixes made in #203
 
@@ -382,9 +377,11 @@ Not opened as issues; written up here for the owner to file or drop:
   - Built-in HTTPS (#1159, opt-in, its own port) stands in for nginx where clients reach the app directly: nginx's
     caps and methods per route (`https_guard.Limits`, #1177), its security headers on every answer, refusals too
     (#1587), no forwarded header believed (#1518), listening only once the app's start-up is done (#1576), a request
-    head within 60 seconds and at most 1,024 connections (#1519). It times no request body: see
-    [Gaps found](#gaps-found-in-036). Tests: `tests/test_server_settings.py`
-    `test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections`, `test_b6_every_https_answer_has_nginxs_headers`.
+    head within 60 seconds (#1519), a request body closed once it stops arriving for 60 seconds, and at most 1,024
+    connections, one past them closed as it's made, without an answer (#1640). Tests: `tests/test_server_settings.py`
+    `test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections`,
+    `test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap`,
+    `test_b6_every_https_answer_has_nginxs_headers`.
   - API docs and OpenAPI are switched off, and uvicorn sends no `Server` header.
 
 ## V2 Authentication
@@ -1187,9 +1184,17 @@ plain on purpose (`AtRest`).
   script and the same CSP from nginx and the app (`tests/test_api.py`
   `test_api_answers_download_and_pages_run_no_inline_script`, and browser_check under the real CSP), and every request
   to another host through `server/net.py` (`tests/test_outside.py` `test_only_the_gateway_imports_network_modules`),
-  with `tests/netguard.py` refusing at the socket any connection or lookup a test run makes to a host it didn't start
-  (`test_the_guard_catches_code_that_goes_around_the_gateway`). "No `innerHTML`" has no test of its own: see
-  [Gaps found](#gaps-found-in-036).
+  with `tests/netguard.py` refusing at the socket any connection or lookup a test run makes to a host it didn't start,
+  the app's own code going around the gateway even to a test server (`test_the_guard_catches_code_that_goes_around_the_gateway`,
+  `test_the_guard_catches_the_app_going_around_the_gateway_even_to_a_test_server`).
+- `tests/test_firm_rules.py` (#1341) reads the source: no markup from a string in `www/js` (`innerHTML`, `outerHTML`,
+  `insertAdjacentHTML`, `document.write`, `srcdoc` and the like, by name or as a string), no `eval` or `Function`;
+  in `server/` and `watch/`, by their syntax tree, XML parsed only by the hardened readers it lists, pickles read only
+  by the sandbox's restricted unpickler, and no `shell=True`, `os.system`, `eval`, `exec` or YAML. Each rule has a
+  line planted to make it fail. It can't see a name built as the code runs (`el["inner" + "HTML"]`); the CSP and
+  the network guard hold some of that at run time. Tests: `test_no_markup_from_a_string_in_the_pages_scripts`,
+  `test_xml_only_in_the_hardened_readers`, `test_pickles_only_through_the_sandboxs_unpickler`,
+  `test_no_shell_no_code_from_strings_no_yaml`.
 
 ### Big records stay fast (#201) and the anonymiser (#34)
 - Performance budgets change no access or storage. The anonymiser is out of scope (see the top of this document).
