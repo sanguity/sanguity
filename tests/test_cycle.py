@@ -216,6 +216,11 @@ class Records(unittest.TestCase):
         self.assertIs(cycle.keep(body, False), body, "nothing to take out: the upload as it came, byte for byte")
 
 
+    def test_deletions_that_arent_a_list(self):   # #1479
+        for p in ({"source": "health_connect", "deleted_records": 5}, {"deleted_records": "menstruation_flow"}):
+            self.assertFalse(cycle.holds(p), p)
+            self.assertFalse(cycle.has_any(p), p)
+
     def test_other_reproductive_records_go_with_the_cycle_records(self):   # #1239.5
         """Pregnancy and its tests, contraceptive, progesterone tests, lactation, the cycle-deviation notices: off,
         taken out of a phone's upload and an uploaded export.xml as the cycle records are; on, kept as they are."""
