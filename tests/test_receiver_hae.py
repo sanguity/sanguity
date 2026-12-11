@@ -338,6 +338,75 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.queued(), [])
         self.assertEqual([len(rx.raw_files(s)) for s in ("", "7")], before)   # nothing archived either
 
+    def test_an_unreadable_secrets_file_refuses_the_retired_shared_secret(self):   # #1712
+        """A secrets file the receiver can't read (damaged, not the app's, or not a file) fails closed: no upload is
+        taken, the retired shared secret's (slot "") least of all, and the log says why, never a secret. One read
+        well before stays in force; with no secrets file at all (an install from before #46), the shared secret
+        still works."""
+        import contextlib, io
+        retired = "fictional-retired-shared-secret"
+        saved = rx.KEYS_FILE, rx.SECRET_FILE, dict(rx._keys), rx.throttle
+
+        def put_back():
+            rx.KEYS_FILE, rx.SECRET_FILE = saved[0], saved[1]
+            rx._keys.clear()
+            rx._keys.update(saved[2])
+            rx.throttle = saved[3]
+        self.addCleanup(put_back)
+        where = tempfile.mkdtemp(prefix="rx-1712-", dir=TMP)
+        rx.SECRET_FILE = os.path.join(where, "watch_secret")
+        with open(rx.SECRET_FILE, "w") as f:
+            f.write(retired + "\n")
+        b = body(hae_payload())
+        signed = "sha256=" + hmac.new(retired.encode(), b, hashlib.sha256).hexdigest()
+
+        def tries(keys_file):
+            rx.KEYS_FILE = keys_file
+            rx._keys.update(sig=False, doc=None)   # (the receiver's first read, as it starts)
+            rx.throttle = rx.BadSignatures()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                got = (self.post(b, Authorization="Bearer " + retired), self.post(b, **{"X-Signature": signed}))
+            self.queued()
+            return got, out.getvalue()
+
+        def damaged(name, content):
+            p = os.path.join(where, name)
+            with open(p, "wb") as f:
+                f.write(content)
+            return p
+        broken = os.path.join(where, "a-folder")
+        os.makedirs(broken)
+        sealed = crypto.seal(json.dumps({"legacy": True, "profiles": []}).encode())
+        for what, keys_file in (("not sealed with a key it has, nor JSON", damaged("garbage", b"\x00\x01not the app's")),
+                                ("sealed, then damaged", damaged("cut", sealed[:-5])),
+                                ("JSON, but not an object", damaged("null", b"null")),
+                                ("a list", damaged("list", b"[]")),
+                                ("a folder, not a file", broken)):
+            with self.subTest(what):
+                got, said = tries(keys_file)
+                self.assertEqual(got, (401, 401), "refused, bearer and signed alike")
+                self.assertIn("can't read the secrets file", said)
+                self.assertIn("refusing every upload until it can be read", said)
+                self.assertNotIn(retired, said)
+        # no secrets file at all: an install from before #46, whose shared secret still works
+        got, _ = tries(os.path.join(where, "none-yet.json"))
+        self.assertEqual(got, (200, 200))
+        # read well once, then damaged: what was read stays in force, and the retired secret stays out
+        good = os.path.join(where, "good.json")
+        crypto.write_file(good, json.dumps({"legacy": False, "profiles": [
+            {"profile": 1, "slot": "", "secret": "fictional-first-profile-secret"}]}).encode())
+        rx.KEYS_FILE = good
+        rx._keys.update(sig=False, doc=None)
+        self.assertEqual([s for s, _ in rx.keys()], [""])
+        with open(good, "wb") as f:
+            f.write(b"\x00damaged")
+        rx.throttle = rx.BadSignatures()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-first-profile-secret"), 200)
+            self.assertEqual(self.post(b, Authorization="Bearer " + retired), 401)
+        self.queued()
+
     def test_life_dashboard_signature_still_works(self):
         b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
         sig = "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()
