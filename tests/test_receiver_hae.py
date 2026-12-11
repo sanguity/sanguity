@@ -363,6 +363,73 @@ class Upload(unittest.TestCase):
         self.assertEqual(len(rx.raw_files("7")), before + 1, "one it had at start isn't archived again")
         self.assertEqual(self.queued(), [])
 
+    def test_uploads_past_the_reads_at_once_are_answered_503(self):   # #1482
+        """At most AUTH_READS (4) uploads with a right secret are read and parsed at once: another is answered 503,
+        saying why, and isn't archived, so their memory is bounded as the unchecked ones' is."""
+        self.queued()
+        authed, most = getattr(rx, "authed", threading.BoundedSemaphore(4)), getattr(rx, "AUTH_READS", 4)
+        b = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-13 08:00:00", 1482))]}})
+        sig = {"X-Signature": "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()}
+        before = len(rx.raw_files("7"))
+        for _ in range(most):
+            self.assertTrue(authed.acquire(blocking=False))
+        try:
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 503)
+            self.assertEqual(self.post(b, **sig), 503)
+            self.assertEqual(len(rx.raw_files("7")), before, "not archived")
+            self.assertEqual(self.queued(), [])
+        finally:
+            for _ in range(most):
+                authed.release()
+        self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 200, "taken once one is free")
+        self.assertEqual(len(rx.raw_files("7")), before + 1)
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
+
+    def test_a_trickling_upload_with_a_right_secret_is_cut_off_too(self):   # #1482
+        """Its read holds one of the AUTH_READS: a body sent a byte at a time is cut off as an unchecked one is,
+        answered 408, and its read let go."""
+        from unittest import mock
+        got = "still reading"
+        with mock.patch.object(rx, "IDLE", 1), mock.patch.object(rx.H, "timeout", 1):   # (1 second here, for the test's sake)
+            with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10) as c:
+                c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Length: 1000000\r\n"
+                           "Authorization: Bearer fictional-second-profile-secret\r\n\r\n").encode())
+                c.settimeout(0.3)
+                for _ in range(30):   # a byte every 0.3 s for up to 9 s: never silent for the 1-second timeout
+                    try:
+                        c.sendall(b"{")
+                    except OSError:
+                        got = "closed"
+                        break
+                    try:
+                        head = c.recv(64)
+                    except (socket.timeout, TimeoutError):
+                        continue
+                    except OSError:
+                        head = b""
+                    got = int(head.split()[1]) if head else "closed"
+                    break
+        self.assertEqual(got, 408)
+        most = getattr(rx, "AUTH_READS", 4)
+        for _ in range(20):
+            if self.free_reads() == most:
+                break
+            threading.Event().wait(0.1)
+        self.assertEqual(self.free_reads(), most, "its read let go")
+        self.assertEqual(self.queued(), [])
+
+    @staticmethod
+    def free_reads():
+        """How many of the AUTH_READS are free: each that can be taken, taken and given back at once (#1482)."""
+        authed, n = getattr(rx, "authed", None), 0
+        if authed is None:
+            return getattr(rx, "AUTH_READS", 4)
+        while n < getattr(rx, "AUTH_READS", 4) and authed.acquire(blocking=False):
+            n += 1
+        for _ in range(n):
+            authed.release()
+        return n
+
     # ---- refused before the body is read, and bad signatures slowed (#222)
     def setUp(self):
         rx.throttle = rx.BadSignatures()   # each test from a clean slate
@@ -650,6 +717,17 @@ class Upload(unittest.TestCase):
             for c in socks:
                 c.close()
         self.assertEqual([g and g[0] for g in got], ["closed"] * len(got), "each stalled body cut off by the receiver")
+
+
+class Offsets(unittest.TestCase):   # #1482
+    def test_only_ascii_offsets_are_remembered(self):
+        """Health Auto Export's dates end in an offset, "-0500": only those of four ASCII digits are remembered, so
+        offsets in other digits (which int() reads too) can't fill the memory, one by one."""
+        self.assertEqual(ah._when("2024-03-09 08:00:00 -0500").utcoffset().total_seconds(), -5 * 3600)
+        n = len(ah._ZONES)
+        for i in range(10000):
+            ah._when("2024-03-09 08:00:00 +" + "".join(chr(0x660 + int(d)) for d in f"{i:04d}"))   # Arabic-Indic digits
+        self.assertLessEqual(len(ah._ZONES), n)
 
 
 class SaysWhenItWrote(Base):
