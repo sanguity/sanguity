@@ -852,12 +852,15 @@ function holdPlace(card) {
    still waiting behind another's answer as the page is left is sent then (saveLeft, #419). Another profile picked
    meanwhile (#425): it's still sent, to the profile it was made on (path), which for the person's own (Units) is the
    same for every profile; the other profile is drawn once it's answered (pick, below), and one of the first
-   profile's own is said with its name. SAVING: the saves on their way. Once the page is being left (SET_LEAVING,
-   #457), one failing does nothing here: its request was sent with keepalive and still reaches the server, though its
+   profile's own is said with its name. A whole value (a list, a map: Home readings, Measures ticked, Units) goes with
+   the one it was made from (wasOf, #1563), as putSet's does: refused as changed since, in another tab or by someone
+   else (409), it's read again and shown as it is now, said, to make the change on. SAVING: the saves on their way.
+   Once the page is being left (SET_LEAVING, #457), one failing does nothing here: its request was sent with keepalive and still reaches the server, though its
    answer doesn't come back to the page, which saw it as refused, put the theme back and let the next one go out
    again after saveLeft's; and no save queued behind it is sent, saveLeft having sent the latest. */
 const SAVING = new Set();
 let SET_LEAVING = false;
+const wasOf = read => read !== null && typeof read === "object" ? {was: read} : {};   // (#1563) as putSet sends it
 function saveNow(it, card) {
   const pid = card.sgPid, base = baseOf(pid), sec = card.sgSec, path = `${base}/${encodeURIComponent(it.st.key)}`;
   let mine = null;   // this browser's own theme, put back by the Undo
@@ -867,16 +870,22 @@ function saveNow(it, card) {
   it.path = path;
   const q = it.queue = (it.queue || Promise.resolve()).then(async () => {
     if (SET_LEAVING || !it.dirty()) return;
-    const value = it.value(), was = [{key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from, wrote: {value}}];
+    const value = it.value(), was = [{key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from, wrote: {value}}], read = wasOf(it.st.value);
     let now = it;
     const live = () => { const x = SET_ITEMS[it.st.key]; now = x && x !== it && x.node.isConnected && x.node.closest(".card")?.sgPid === pid ? x : it; card = now.node.closest(".card") || card; };
     it.sending = value;
-    try { await call(path, "PUT", {value}, {keepalive: true}); }
+    try { await call(path, "PUT", {value, ...read}, {keepalive: true}); }
     catch (e) {
       // (a task later: the request torn down as the page goes fails before pagehide has been heard by every listener)
       await new Promise(r => setTimeout(r));
       if (SET_LEAVING) return;
-      live(); sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse();
+      live();
+      if (e.status === 409 && "was" in read && typeof e.detail === "string") {   // (#1563) changed since: read again, shown as it is now
+        const kept = (await stored(base).catch(() => null) || {})[it.st.key];
+        if (kept) { now.back(kept.value, kept.from); now.put(kept.value, false); }
+        sayIn(now.msg, e.message, true); return;
+      }
+      sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse();
       if (PID !== pid && it.st.scope !== "user") toast(`${nameOf(pid)}: “${it.st.label}” isn't saved: ${e.message}`);   // (its card isn't drawn now)
       if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
       if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value); return; }
@@ -900,13 +909,14 @@ function saveNow(it, card) {
 
 /* the page left while a simple preference waits behind the answer to its last save (#419: Units is one setting for
    its four kinds, so lb then ft/in is two saves, the second sent once the first is answered): its latest value is
-   sent then, with keepalive, so it isn't lost. One the server refused (held) is a change not saved, asked about
-   before leaving (sidebar.js); one on its way already with this value isn't sent again. */
+   sent then, with keepalive, so it isn't lost, with the value it was made from (#1563): the one on its way, else the
+   one read. One the server refused (held) is a change not saved, asked about before leaving (sidebar.js); one on its
+   way already with this value isn't sent again. */
 function saveLeft() {
   SET_LEAVING = true;
   for (const it of Object.values(SET_ITEMS)) {
     if (!it.instant || !it.path || it.held || !it.dirty() || (it.sending !== undefined && same(it.sending, it.value()))) continue;
-    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value()}), keepalive: true}).catch(() => {});
+    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value(), ...wasOf(it.sending !== undefined ? it.sending : it.st.value)}), keepalive: true}).catch(() => {});
   }
 }
 addEventListener("pagehide", saveLeft);

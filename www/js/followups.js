@@ -22,8 +22,9 @@ function fuEvent(f) {
   return EV.find(x => x.title === a.title && a.t && isoDay(x.ts) === a.t) || null;
 }
 /* a change sent to profiles/<id>/<path>; its reply's records put in place -> the reply, or null (said in msg, or
-   announced). For follow-ups and records requests (requests.js) */
-async function ownSend(method, path, body, msg) {
+   announced). For follow-ups and records requests (requests.js). again: a form's, to draw it again once refused as
+   changed since (staleSaid, #1563) */
+async function ownSend(method, path, body, msg, again = null) {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
@@ -31,13 +32,30 @@ async function ownSend(method, path, body, msg) {
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${path}`, {method, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); }
   catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
-  if (!r.ok) { free(); say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
+  if (!r.ok) {
+    free();
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
+    if (r.status === 409 && msg && again) staleSaid(msg, said, again); else say(said, true);
+    return null;
+  }
   if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
   try {
     if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records
     else storeRecords(j.records);
   } finally { free(); }   // (#1584) its form busy till they're drawn: a second press while they were saved a second
   return j;
+}
+/* (#1563) a form's save refused because someone saved the item since this page read it (409, said in msg): Load it
+   again reads the records again and draws the form again from them (again()), what was typed given up, as it said */
+function staleSaid(msg, said, again) {
+  sayIn(msg, [said + " ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
+    let r;
+    try { r = await api(`profiles/${PROFILE.id}/data`); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    if (!r.ok) { sayIn(msg, `Couldn't load it again (${r.status}).`, true); return; }
+    await recordsAgain(r.status === 204 ? noRecords() : await r.json());
+    drawerForget(msg);   // (drawn over by its own button: not asked)
+    again();
+  }})], true);
 }
 const fuById = id => fuAll().find(f => f.id === id);
 const fuOrder = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || a.id - b.id;
@@ -122,7 +140,7 @@ function openFollowup(id) {
     el("div", {class: "btns"}, e ? goBtn("Open the record", () => openEvent(e)) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: f.done ? "Mark not done" : "Mark done", onclick: async () => {
         const at = drawerNow();
-        const j = await ownSend("PUT", `followups/${f.id}`, {...f, done: !f.done});   // (#1194) no show: everyone's choice kept
+        const j = await ownSend("PATCH", `followups/${f.id}`, {done: !f.done});   // (#1563) done alone: no one's words put back; (#1194) no show
         if (j) { if (drawerSaved(null, at)) openFollowup(f.id); announce(f.done ? "Marked not done." : "Marked done."); }   // (drawn again only if the drawer still shows it: drawer.js drawerSaved)
       }}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Edit", onclick: () => fuForm(f)}) : null,
@@ -177,7 +195,9 @@ function fuForm(f, e = null) {
       if (m && k === +m[1] && unit.value === m[2] + "s") Object.assign(out, {due: f.due, said: f.said, from: f.from});   // as it was
       else Object.assign(out, {in_n: k, in_unit: unit.value, from});
     }
-    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg);
+    if (f) out.was = f.rev;   // (#1563) refused when someone saved it since
+    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg,
+      f && (() => fuById(f.id) ? fuForm(fuById(f.id)) : closeDrawer()));
     if (!j) return;
     if (drawerSaved(form, at)) openFollowup(j.id);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(f ? "Saved." : "Follow-up added.");

@@ -26,8 +26,9 @@ const mmFields = m => m.own ? Object.fromEntries(MM_FIELDS.map(([k]) => [k, m.ow
   : {...mmListed(m), ...Object.fromEntries(mmChanged(m).map(([k]) => [k, m.change[k]]))};
 const mmSays = (k, v) => !v ? "None" : k === "start" || k === "stop" ? fmtD(dayTs(v)) : v;
 /* a change sent; its reply's records put in place -> the reply, or null (said in msg, or announced). base: the API's
-   part (family history's too, family.js) */
-async function mmSend(method, path, body, msg, base = "medications") {
+   part (family history's too, family.js); again: a form's, to draw it again once refused as changed since (#1563,
+   followups.js staleSaid) */
+async function mmSend(method, path, body, msg, base = "medications", again = null) {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
@@ -35,7 +36,12 @@ async function mmSend(method, path, body, msg, base = "medications") {
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${base}/${path}`, {method, body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
   catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
-  if (!r.ok) { free(); say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
+  if (!r.ok) {
+    free();
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
+    if (r.status === 409 && msg && again) staleSaid(msg, said, again); else say(said, true);
+    return null;
+  }
   if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
   try {
     if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records, its tabs drawn (#1091)

@@ -7,7 +7,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, db as dbm, family, records
+from . import activity, db as dbm, family, records, stale
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -26,6 +26,7 @@ class FamilyFields(BaseModel):
     deathAge: Optional[str] = None
     note: Optional[str] = None
     key: Optional[str] = None            # an own entry's, its removal undone (POST)
+    was: Optional[str] = None            # a change (PUT): its version as the page read it (own.rev, stale.py, #1563)
 
 
 class Hidden(BaseModel):
@@ -40,7 +41,7 @@ def _reply(db, pid, reply, status=200):
 
 def _fields(body):
     try:
-        return family.check({**body.model_dump(exclude={"key", "conditions"}), "conditions": [c.model_dump() for c in body.conditions]})
+        return family.check({**body.model_dump(exclude={"key", "conditions", "was"}), "conditions": [c.model_dump() for c in body.conditions]})
     except family.EntryError as x:
         raise HTTPException(400, str(x))
 
@@ -67,6 +68,7 @@ def change_own(pid: int, eid: int, body: FamilyFields, request: Request, s=Depen
     need(db, s, pid, "editor")
     f = _fields(body)
     with dbm.transaction(db):
+        stale.check(db, "family_entries", pid, eid, body.was)   # (#1563) a page read before someone's save: refused
         was = family.change_own(db, pid, s, eid, f)
         if was is None:
             raise HTTPException(404, "No such family history entry of your own.")
