@@ -406,17 +406,22 @@ async function pkGone(at, text) {
 /* this account's identity at the install's provider (routes_oidc.py): linked by signing in there (after the fresh
    check, in the card: admin.js fresh), which goes to the provider and back through the sign-in page (login.js, which
    leaves what happened in OIDC_SAID for this card to say); unlinked after the fresh check, which signs out every other
-   device. Hidden while the install has no provider. */
+   device. Every identity is listed, an earlier provider's marked (#1642: it would sign in again were that provider set
+   back), as Install → Accounts lists them (admin.js oidcItems). Hidden while the install has no provider and none is
+   left (kept: just unlinked here, so the card stays to say so). */
 const OIDC_SAID = "sgOidcSaid", OIDC_LINK = "sgOidcLink";
-async function loadOidc() {
-  const card = $("#oidc"), p = ME.sign_in_provider;
-  if (!p) { card.hidden = true; return; }
+async function loadOidc(kept) {
+  const card = $("#oidc");
   let st;
   try { st = await call("me/oidc"); } catch (e) { say("#oidcMsg", e.message, true); return; }
+  const prov = st.provider || ME.sign_in_provider, all = st.identities;
+  if (!prov && !all.length && !kept) { card.hidden = true; return; }
   card.hidden = false;
-  const label = (st.provider || p).label, mine = st.identities.filter(i => i.current);
-  $("#oidcHint").textContent = `Sign in with ${label} too, once your identity there is linked to this account.` +
-    ((st.provider || p).only ? ` This server signs in with ${label} only.` : "");
+  const label = prov?.label;
+  $("#oidcHint").textContent = prov ? `Sign in with ${label} too, once your identity there is linked to this account.` +
+    (prov.only ? ` This server signs in with ${label} only.` : "") :
+    "No sign-in provider is set up on this server now. An identity linked at an earlier one would sign in again were that " +
+    "provider set back: unlink it if you don't use it.";
   // the password first, as adding a passkey asks it (#1109's review: someone at a signed-in browser for a few minutes
   // could link an identity of their own); with OIDC only on, the fresh check instead (proved)
   const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
@@ -428,16 +433,19 @@ async function loadOidc() {
       location.assign(r.url);
     } catch (e) { if (!e.superseded) say("#oidcMsg", e.message, true); }
   }}, pwOff() ? null : pwField(pw).box, el("button", {class: "btn small", type: "submit", id: "oidcLinkBtn", text: `Link your ${label} identity`}));
-  $("#oidcList").replaceChildren(...present(mine.length ? el("table", {class: "tbl pk"},
+  const linking = prov && !all.some(i => i.current);   // (the Link form while no identity at this provider is linked)
+  $("#oidcList").replaceChildren(...present(all.length ? el("table", {class: "tbl pk"},
     el("thead", {}, el("tr", {}, ...["Identity", "Linked", "Last used", ""].map(thOf))),
-    el("tbody", {}, ...mine.map(i => el("tr", {"data-oidc": i.id},
-      el("td", {}, i.name || i.subject, i.name ? el("div", {class: "muted", text: `ID ${i.subject}`}) : null,
+    el("tbody", {}, ...all.map(i => el("tr", {"data-oidc": i.id},
+      el("td", {}, i.name || i.subject, i.current ? null : " (earlier provider)", i.name ? el("div", {class: "muted", text: `ID ${i.subject}`}) : null,
+        i.current ? null : el("div", {class: "muted", text: "Linked at an earlier sign-in provider: it would sign in again were that provider set back."}),
         // an admin's link (by its subject): said to its person, a warning until it's first used (#1109's review)
         i.linked_by_admin ? el("div", {class: i.last_used ? "muted" : "warn", text: i.last_used ? `Linked for you by ${i.linked_by || "an admin"}.` :
           `Linked for you by ${i.linked_by || "an admin"}, and not used yet. If you don't know it, unlink it and tell them.`}) : null),
       el("td", {text: when(i.created)}), el("td", {text: i.last_used ? when(i.last_used) : "never"}),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Unlink", onclick: () => oidcUnlink(i, label)})))))) :
-    emptyState(`Not linked: link it to sign in with ${label}.`, null, {cls: ""}), mine.length ? null : link));
+    emptyState(prov ? `Not linked: link it to sign in with ${label}.` : "No identity is linked to your account.", null, {cls: ""}),
+    linking ? link : null));
   const said = sessionStorage.getItem(OIDC_SAID);   // from the sign-in page, back from the provider
   if (said && JSON.parse(said).where === "oidc") {
     sessionStorage.removeItem(OIDC_SAID);
@@ -449,12 +457,14 @@ async function loadOidc() {
 async function oidcUnlink(i, label) {
   say("#oidcMsg", "");
   if (!await ask({title: `Unlink “${i.name || i.subject}”?`, danger: true, action: "Unlink",
-      message: [`It no longer signs in to this account with ${label}.`, "Every other device signed in to your account is signed out."]})) return;
+      message: [...i.current ? [`It no longer signs in to this account with ${label}.`] : ["It was linked at an earlier sign-in " +
+        "provider, and would sign in again were that provider set back.", "It no longer signs in to this account."],
+        "Every other device signed in to your account is signed out."]})) return;
   try {
     const r = await fresh(() => call("me/oidc/" + i.id, "DELETE"), $("#oidcReauth"), `unlink “${i.name || i.subject}”`);
-    await Promise.all([loadOidc(), loadSessions()]);
+    await Promise.all([loadOidc(true), loadSessions()]);
     say("#oidcMsg", "Unlinked." + (r.signed_out_elsewhere ? ` Signed out ${r.signed_out_elsewhere} other device${r.signed_out_elsewhere === 1 ? "" : "s"}.` : ""));
-    $("#oidcLinkBtn")?.focus();
+    ($("#oidcLinkBtn") || $("#oidcHd")).focus();
   } catch (e) { if (!e.superseded) say("#oidcMsg", e.message, true); }
 }
 
