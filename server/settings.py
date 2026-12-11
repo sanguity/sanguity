@@ -1460,7 +1460,7 @@ def _read_saved(why=None):
         db.close()
     out, failed = _read_rows(rows)
     for key, said in failed.items():
-        if said and key not in _row_said:
+        if key not in _row_said:
             _row_said.add(key)
             print(f"[settings] The saved {key} can't be read back as it is: {said}. Save it again (on its "
                   f"page, or python -m server.manage config set {key} VALUE).", flush=True)
@@ -1478,7 +1478,7 @@ def _own(s):
 
 def _read_rows(rows):
     """[(key, text)] of the install's own saved rows -> ({key: value in force}, {key that doesn't read back: what the
-    log says, or None}): each through its check; one that doesn't pass (or isn't JSON) is left at its default, except
+    log says}): each through its check; one that doesn't pass (or isn't JSON) is left at its default, except
     (#1718's review) one that guards something, which never falls to its default: it fails closed (_read_back). Read
     so by the server (_read_saved) and by what shows or compares with it (stored, #1735): never two readings."""
     out, failed = {}, {}
@@ -1489,7 +1489,7 @@ def _read_rows(rows):
         try:
             out[key] = s.clean(json.loads(value))
         except (ValueError, TypeError):
-            failed[key] = None
+            failed[key] = "its default is in force meanwhile"   # (#1735) said too: the admin's choice isn't in force
             if key in STRICTEST or key == "outside.blocked":
                 out[key], failed[key] = _read_back(key, value)
     if out.get("outside.blocked") is None and "outside.blocked" in failed:   # which hosts were blocked isn't known
