@@ -53,7 +53,7 @@ on any script error, console error, failed request, request to another host or N
 import io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
 from decimal import Decimal
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-browser-")
@@ -30469,8 +30469,8 @@ def main():
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
             # ---- milestones (#39) and visits counted as workouts (#43) on the Settings page: a milestone added (primary)
             # shows as a marker on Trends and a "since" period on Health; a rule (a bad regular expression refused
-            # first, then a good one) makes the Health tab count the matching visits, matched by the server (#1468);
-            # both sections reset
+            # first, then a good one), and one of plain text, make the Health tab count the matching visits, matched by
+            # the server (#1468); both sections reset
             page.goto(base + "/")   # from the main page, after the visit summary checks above
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'My records'", timeout=20000)
             check("the demo's milestones moved into the settings", js("MILESTONES.length") > 0, js("MILESTONES"))
@@ -30478,6 +30478,7 @@ def main():
                        " return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; })()")
             want = visit.split(" ")[0].lower()
             days = js(f"new Set(DATA.events.filter(e => e.k === 'visit' && e.ts < Date.now() && e.title.replace(/\\s+/g, ' ').trim().toLowerCase().startsWith({json.dumps(want)})).map(e => isoDay(e.ts))).size")
+            days_text = js(f"new Set(DATA.events.filter(e => e.k === 'visit' && e.ts < Date.now() && e.title.replace(/\\s+/g, ' ').trim().slice(0, 200).toLowerCase().includes({json.dumps(want)})).map(e => isoDay(e.ts))).size")
             page.goto(base + "/sharing.html?profile=1#sec-milestones")
             page.wait_for_selector("#sec-milestones [data-key=milestones] .set-line:not(.set-head)", timeout=10000)
             check("Settings shows the Milestones section", "Milestones" in js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
@@ -30509,6 +30510,9 @@ def main():
             check("a catastrophic regular expression is refused before saving",
                   "very slow" in js(f"document.querySelector('{rules} .msg').textContent") and len(refused) == 2, refused)
             page.fill(f"{rules} .set-line:last-child input[data-k=match]", "^" + re.escape(want))   # a regular expression still (#1468)
+            page.click(f"{rules} button:text-is('Add a row')")   # and one of plain text (#43)
+            page.fill(f"{rules} .set-line:last-child input[data-k=match]", want)
+            page.fill(f"{rules} .set-line:last-child input[data-k=name]", "Browser check café rule")
             page.click("#setBar button:text-is('Save')")
             page.wait_for_function("document.querySelector('#sec-health .set-msg').textContent.startsWith('Saved')", timeout=10000)
             page.set_viewport_size({"width": 375, "height": 800})
@@ -30544,13 +30548,40 @@ def main():
             settle()
             try:   # (#1468) the server's answer, asked as the tab opened
                 page.wait_for_function("hCurrent().ex.some(x => x.pt)", timeout=10000)
-            except Exception:
-                pass
-            counted = js("H.ex.filter(x => x.pt && x.rule === 'Browser check rule').length")
-            check("the Health tab counts visits matching the rule, a regular expression", counted == days and days > 0, f"{counted} of {days} days (^{want})")
-            check("…and says so", f"{days} browser check rule appointment" in js("document.getElementById('view-health').innerText"))
+                came = True
+            except PlaywrightTimeout:
+                came = False
+            check("…the server's answer, which visits the rules count, came as Body and activity opened (#1468)", came)
+            count = "[H.ex.filter(x => x.pt && x.rule === 'Browser check rule').length, H.ex.filter(x => x.pt && x.rule === 'Browser check café rule').length, H.ex.filter(x => x.pt && x.rule === 'Elsewhere').length]"
+            counted = js(count)
+            check("the Health tab counts visits matching the rules, a regular expression and plain text",
+                  counted == [days, days_text, 0] and days > 0, f"{counted} of {[days, days_text, 0]} days (^{want}, {want})")
+            check("…and says so", f"{days} browser check rule appointment" in js("document.getElementById('view-health').innerText")
+                  and f"{days_text} browser check café rule appointment" in js("document.getElementById('view-health').innerText"))
             with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:
                 check("…matched by the server: the page runs no rule's pattern (#1468)", "new RegExp(rule" not in f.read())
+            # (#1468) rules on the page that aren't the ones the server matched (changed by someone else since): the answer
+            # isn't used for them; the page reads the rules again and asks again, so no visit counts for the wrong rule
+            js("CFG.visitWorkouts = [{match: 'zz', regex: false, name: 'Elsewhere', minutes: 5}, ...CFG.visitWorkouts]; H = null; renderHealth()")
+            try:
+                page.wait_for_function(f"(c => c[0] === {days} && c[1] === {days_text})({count})", timeout=10000)
+            except PlaywrightTimeout:
+                pass
+            check("…rules changed since the page read them: the server's answer for other rules isn't used, the rules are read again and the visits counted for them (#1468)",
+                  js(count) == [days, days_text, 0] and not js("CFG.visitWorkouts.some(r => r.name === 'Elsewhere')"), [js(count), js("CFG.visitWorkouts.map(r => r.name)")])
+            # (#1468) an answer that doesn't come is said on the card, not left out quietly
+            page.route("**/api/profiles/*/visit-workouts", lambda route: route.abort())
+            n0 = len(problems)
+            js("HV = null; H = null; renderHealth()")
+            try:
+                page.wait_for_function("/couldn't be loaded/.test(document.getElementById('h-activity').innerText)", timeout=10000)
+            except PlaywrightTimeout:
+                pass
+            failed = js("[...document.querySelectorAll('#h-activity .hint')].map(p => p.textContent).find(t => /couldn't be loaded/.test(t)) || null")
+            check("…an answer that doesn't come is said on the Steps and workouts card (#1468)", failed is not None, failed)
+            page.unroute("**/api/profiles/*/visit-workouts")
+            problems[n0:] = [p for p in problems[n0:] if "visit-workouts" not in p and "ERR_FAILED" not in p]   # (the request made to fail)
+            js("HV = null; H = null; renderHealth()")
             page.goto(base + "/sharing.html?profile=1#sec-milestones")
             page.wait_for_selector("#sec-milestones", timeout=10000)
             for sec, group, reset in (("milestones", "milestones", "#setReset"), ("health", "dashboard", "#sec-health button:text-is('Reset to defaults')")):
