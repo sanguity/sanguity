@@ -55,7 +55,7 @@ RUN_TIMEOUT = 120            # one Tesseract run (a page)
 MAX_BYTES = 200 * config.MB  # a document bigger than this isn't read
 MAX_PIXELS = 60_000_000      # a page's picture bigger than this isn't (an A4 page at 600 dpi is 35 million)
 TIFF_ENTRIES = 1000          # a TIFF directory with more entries than this isn't a page (a scan's has a dozen or two)
-GIF_HEAD = 1 << 20           # a GIF's first image starts within this much of it (its extensions before it are small)
+GIF_BLOCKS = 1_000_000       # a GIF's blocks walked to measure its frames (encoders write 255 bytes a block: 255 MB)
 MAX_CHARS = 200_000          # text kept of one document
 LAYER_CHARS = 32             # a PDF page with this many letters and digits of its own is read from its text layer
 MEMORY = 1024 * config.MB    # address-space limit of the PDF reader's process, where the system has one
@@ -252,20 +252,33 @@ def _webp(data):
 
 
 def _gif(data):
-    """The larger of its logical screen and its first image (#1477: Leptonica sizes it by the image), found past the
-    screen's colour table and any extension blocks; None with no image in its first GIF_HEAD bytes."""
-    data = data[:GIF_HEAD]
+    """Its largest frame, each the larger of its logical screen and its image (#1477: giflib reads every frame, and
+    Leptonica sizes by the image), walked past colour tables, extensions and image data to the trailer; None with no
+    frame, or frames that can't all be walked (cut short, or more than GIF_BLOCKS blocks, frames and extensions
+    counted too)."""
     screen, packed = struct.unpack("<HH", data[6:10]), data[10]
     i = 13 + (3 << ((packed & 7) + 1) if packed & 0x80 else 0)
-    while data[i] == 0x21:   # an extension: its label, then sub-blocks of a length byte each, to an empty one
-        i += 2
-        while data[i]:
+    best, blocks = None, 0
+    while data[i] != 0x3B:   # the trailer
+        blocks += 1
+        if blocks > GIF_BLOCKS:
+            return None
+        if data[i] == 0x2C:   # an image: its size, its own colour table, then the LZW code size before its data
+            w, h = struct.unpack("<HH", data[i + 5:i + 9])
+            size = (max(screen[0], w), max(screen[1], h))
+            best = size if best is None or size[0] * size[1] > best[0] * best[1] else best
+            i += 10 + (3 << ((data[i + 9] & 7) + 1) if data[i + 9] & 0x80 else 0) + 1
+        elif data[i] == 0x21:   # an extension: its label, then its data
+            i += 2
+        else:
+            return None
+        while data[i]:   # sub-blocks of a length byte each, to an empty one
+            blocks += 1
+            if blocks > GIF_BLOCKS:
+                return None
             i += 1 + data[i]
         i += 1
-    if data[i] != 0x2C:
-        return None
-    image = struct.unpack("<HH", data[i + 5:i + 9])
-    return [(max(screen[0], image[0]), max(screen[1], image[1]))]
+    return [best] if best else None
 
 
 def _tiff(data):
