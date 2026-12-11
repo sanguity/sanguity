@@ -170,11 +170,7 @@ function labTile(s, since, lastDraw) {
   const real = labRenamed(n, CFG.labNicknames, DATA && DATA.labNames) ? n : null, about = [real, st && st.title].filter(Boolean).join("\n");
   const own = prev && isoDay(prev.ts) !== since;
   const tile = el("button", {class: "tile lab-row", "data-lab": n, "data-tip": about || null, onclick: () => goSeries(n)},
-    el("span", {class: "lbl"}, el("span", {text: nice(n), "data-tip": real,
-      // (#1532) the strip and the sparkline are drawn, not read: their words follow the name in the one label a reader
-      // takes for it, "Platelets, within its range, 150 to 400, trend…" (a hidden span beside it was read after a space,
-      // "Platelets , within"); where the status says above or below, the range's figures only
-      "aria-label": [nice(n), st ? c.posFigures : c.posWords, c.trendWords].filter(Boolean).join(", ")}), real ? el("span", {class: "vh", text: ` (${real})`}) : null,
+    el("span", {class: "lbl"}, el("span", {text: nice(n), "data-tip": real}), real ? el("span", {class: "vh", text: ` (${real})`}) : null,
       st ? el("span", {class: "st " + st.cls, "data-tip": st.title}, st.text) : null,
       st && st.title ? el("span", {class: "vh", text: `, ${st.title.toLowerCase()}`}) : null,
       refWords(last) ? el("span", {class: "lab-ref", "aria-hidden": "true", text: `${refWords(last)} ${s.unit}`}) : null),   // one-sided too ("≤ 5"), and a range from settings said so (#752)
@@ -183,7 +179,12 @@ function labTile(s, since, lastDraw) {
     // labChgWords); a date of its own ("since Sep 10": not the header's) on the next line
     el("span", {class: "delta"}, ...(!prev ? [] : !c.sure ? [c.chg] : [el("span", {class: "sgn", "aria-hidden": "true", text: c.signed}),
       el("span", {class: "vh", text: c.chg}), ...(own ? ["\u00a0since", " ", el("br"), ...keepDates(day(prev.ts))] : [])])),
-    c.spark);
+    c.spark,
+    // (#1532) the strip and the sparkline are drawn, not read: their words end the button's name, after the value and the
+    // change, "Platelets 263 K/µL ↓ 15 within its range, 150 to 400, trend in the period: …" (an aria-label on the button
+    // would have to hold its visible text too, label-in-name, and lose the change's words; on a span it isn't allowed);
+    // where the status says above or below, the range's figures only
+    el("span", {class: "vh", text: [st ? c.posFigures : c.posWords, c.trendWords].filter(Boolean).join(", ")}));
   // "What is this test?" (#163, test-pages.js): a link can't be inside the tile's button, so beside it in one card
   const tq = testLink(n, true);
   return tq ? el("div", {class: "tile-tq"}, tile, tq) : tile;
