@@ -967,7 +967,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
    value (its column at most 30%, its number kept whole, its unit under it where need be), then the strip, the 6 months
    and the change each the row's whole width, so a long day and age or 200% text never squeeze the name to nothing */
 .lt-list{list-style:none;margin:0 calc(-1*var(--card-pad));padding:0}
-.lt-row,.lab-cols.lt-cols{grid-template-columns:minmax(0,1.3fr) minmax(88px,auto) minmax(64px,1fr) 120px minmax(9em,.8fr);
+.lt-row,.lab-cols.lt-cols{grid-template-columns:minmax(7em,1.3fr) minmax(88px,auto) minmax(64px,1fr) 120px minmax(9em,.8fr);
   grid-template-areas:"lbl val pos spark chg" "lbl orig pos spark chg";column-gap:var(--sp-4);row-gap:0;align-items:center}
 .lt-row{display:grid;padding:var(--sp-2) var(--card-pad);border-radius:0;color:inherit;text-decoration:none;outline-offset:-2px!important;overflow-wrap:anywhere}   /* a long unit broken, not past the card, at 320 px with 200% text (#1027) */
 .lt-row>.lbl>:is(.n,.r){min-width:0;overflow-wrap:break-word}   /* a lab's name and range broken between words first, mid-word only where one word is wider than its column */
@@ -1001,7 +1001,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 /* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
    lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
    5em and 9em), so 200% text stacks the rows sooner */
-@container (width < calc(450px + 14em)){
+@container (width < calc(386px + 18em)){
   .lab-cols.lt-cols{display:none}
   .lt-row{grid-template-columns:minmax(0,1fr) fit-content(30%);grid-template-areas:"lbl val" "lbl orig" "pos pos" "spark spark" "chg chg";row-gap:var(--sp-1)}
   .lt-row>svg{width:100%}
