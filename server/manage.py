@@ -33,6 +33,7 @@
                                          Sanguity's list with the name Labs shows each by, most results first (#1336);
                                          no values, dates, sources or notes, and profiles by number (--names: their
                                          names too). Read-only, safe while the app runs
+  version                                the version this server runs, as the app's menu says it (read-only)
   verify ARCHIVE                         check a backup is complete and undamaged
   check ARCHIVE                          restore a backup into a temporary folder beside it, compare it with what it
                                          says it holds, then delete the copy (the Admin page's Check a backup); safe
@@ -455,6 +456,10 @@ def run(argv):
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
+    if argv and argv[0] == "version":   # (#1405) what the app's menu says; read-only, no database
+        from . import general
+        print(general.version()["label"])
+        return
     if argv and argv[0] == "lab-names":   # read-only: never migrates or writes the database (lab_names.py)
         from . import lab_names
         return lab_names.run(argv[1:])

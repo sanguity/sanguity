@@ -5,7 +5,7 @@ keys it holds, never a key), nothing holds health data, and nothing is contacted
 The way it's deployed: SANGUITY_DEPLOYMENT, which each of deploy/'s templates and both compose files set
 (deploy/check.py checks), and the all-in-one container sets for itself (docker/allinone.py). Unset (the server started
 some other way, or from an install from before #1004): "other", which names each place."""
-import os
+import os, re
 
 from . import config, crypto, server_settings, settings
 
@@ -160,13 +160,54 @@ CONFIG_FILES = ("sources.json", "settings.json", "corrections.json")   # read by
 STAGE = "beta"   # (#1196) the release's stage, in words beside the version (footer, About, release title, notes, README); "" for none
 
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # a checkout's top: its CHANGELOG.md and .git
+
+
+def _release():
+    """(#1405) The last released version a checkout's CHANGELOG.md names (its last `## [X.Y.Z]` heading), or None."""
+    try:
+        with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
+            found = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", f.read(), re.M)
+    except OSError:
+        return None
+    return found[0] if found else None   # (the newest is first)
+
+
+def _commit():
+    """(#1405) The checked-out commit's first 7 characters, read from .git/HEAD (and its ref, or packed-refs) without
+    running git; None where it can't be read."""
+    git = os.path.join(ROOT, ".git")
+    try:
+        with open(os.path.join(git, "HEAD"), encoding="utf-8") as f:
+            head = f.read().strip()
+        if head.startswith("ref:"):
+            ref = head[4:].strip()
+            try:
+                with open(os.path.join(git, *ref.split("/")), encoding="utf-8") as f:
+                    head = f.read().strip()
+            except OSError:
+                with open(os.path.join(git, "packed-refs"), encoding="utf-8") as f:
+                    head = next((ln.split()[0] for ln in f if ln.strip().endswith(" " + ref)), "")
+    except OSError:
+        return None
+    return head[:7] if re.fullmatch(r"[0-9a-f]{40,64}", head) else None
+
+
 def version():
     """{"version": SANGUITY_IMAGE_VERSION or None, "checkout": True for a checkout of the source (no release number),
-    "stage": STAGE or None}:
-    the released image sets it as it's built (docker/app.Dockerfile); "dev" is an image built without one. (#1158) Never
-    SANGUITY_VERSION: a release's .env sets that to pick the image's tag, and the compose files hand .env to the app."""
+    "stage": STAGE or None, "label": how it's named to a person}: the released image sets the version as it's built
+    (docker/app.Dockerfile); "dev" is an image built without one. (#1158) Never SANGUITY_VERSION: a release's .env sets
+    that to pick the image's tag, and the compose files hand .env to the app. The label is the version, or for a
+    checkout "<last release>-dev (<commit>)", what can't be read left out ("0.3.0-dev", "a checkout") (#1405)."""
     v = os.environ.get("SANGUITY_IMAGE_VERSION", "").strip()
-    return {"version": v if v and v != "dev" else None, "checkout": deployment() == "compose" or not v or v == "dev", "stage": STAGE or None}
+    v = v if v and v != "dev" else None
+    checkout = deployment() == "compose" or not v
+    if v and not checkout:
+        label = v
+    else:
+        rel, commit = _release(), _commit()
+        label = (f"{rel}-dev" if rel else "a checkout") + (f" ({commit})" if commit else "")
+    return {"version": v, "checkout": checkout, "stage": STAGE or None, "label": label}
 
 
 def about():

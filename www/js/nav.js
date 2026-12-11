@@ -27,6 +27,20 @@
    m is {btn, list, wrap?, onOpen?, text?}; menuWire(m) gives it open() and close(), and returns it (SgNav.menu). With
    text, the list is words rather than items (Labs' Legend and ⓘ, #279): the button opens and closes it as any button
    does, and focus stays on it. */
+/* (#1405) what a bug report needs, one line, built when asked for and sent nowhere: the version, the browser and the
+   system, the screen and window, light or dark, and the text size as a percent of the browser's 16 px */
+function bugDetails(label, stage) {
+  const ua = navigator.userAgent, brands = navigator.userAgentData?.brands?.filter(b => !/not.?a.?brand/i.test(b.brand)) || [];
+  const found = [[/Edg\/([\d.]+)/, "Edge"], [/OPR\/([\d.]+)/, "Opera"], [/Firefox\/([\d.]+)/, "Firefox"], [/(?:Chrome|CriOS)\/([\d.]+)/, "Chrome"], [/Version\/([\d.]+).*Safari/, "Safari"]]
+    .map(([re, name]) => ua.match(re) && `${name} ${ua.match(re)[1]}`).find(Boolean);
+  const browser = found || (brands.length ? `${brands.at(-1).brand} ${brands.at(-1).version}` : "an unknown browser");
+  const os = [[/Windows/, "Windows"], [/Android/, "Android"], [/iPhone|iPad|iPod/, "iOS"], [/Mac OS X|Macintosh/, "macOS"], [/CrOS/, "ChromeOS"], [/Linux/, "Linux"]]
+    .find(([re]) => re.test(ua))?.[1] || "an unknown system";
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const text = Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 * 100);
+  return [`Sanguity ${label}${stage ? " " + stage : ""}`, `${browser} on ${os}`, `screen ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
+    dark ? "dark" : "light", `text ${text}%`].join(" · ");
+}
 function menuWire(m) {
   const {btn, list} = m, its = () => [...list.querySelectorAll("[role^=menuitem]")].filter(x => !x.hidden);
   list.removeAttribute("hidden");
@@ -507,8 +521,24 @@ const SgNav = (() => {
     sep(),
     action("logout", "logout", "Log out"),
   ]);
-  // its name starts with what it shows, "demo, your menu" (#400: speech input says what it sees, WCAG 2.5.3)
-  user.btn.replaceChildren(who, el("span", {class: "vh", text: ", your menu"}), caret());
+  /* its foot (#1405): the version this server runs, to anyone signed in (from /api/me, below), and the details a bug report
+     needs, put together on the click and copied: nothing is sent anywhere */
+  const verText = el("div", {class: "menu-ver"});
+  const verBox = el("div", {role: "group", "aria-label": "This version", hidden: true}, sep(), verText,
+    el("div", {class: "menu-ver"}, copyBtn(() => bugDetails(verBox.dataset.label, verBox.dataset.stage), {what: "details for a bug report"})));
+  const copy = verBox.querySelector(".copy-btn");
+  const wording = () => { copy.textContent = "Copy details for a bug report"; };   // (copyBtn goes back to "Copy" after its own 2 seconds)
+  wording();
+  user.onOpen = wording;
+  copy.setAttribute("role", "menuitem");
+  copy.tabIndex = -1;
+  user.list.append(verBox);
+  // its name starts with what it shows, "demo, your menu" (#400: speech input says what it sees, WCAG 2.5.3), as one text
+  // run: a hidden span after the name was read after a space ("alex , your menu", #1424); kept as the page sets the name
+  const named = () => user.btn.setAttribute("aria-label", `${who.textContent.trim()}, your menu`);
+  user.btn.replaceChildren(who, caret());
+  named();
+  new MutationObserver(named).observe(who, {childList: true, characterData: true, subtree: true});
   add.btn.append(caret());
   // the spacer before the records page's Install app button, so it sits with the menus
   const inst = document.getElementById("installBtn");
@@ -745,10 +775,16 @@ const SgNav = (() => {
         c.removeAttribute("data-none");
         for (const e of document.querySelectorAll("[data-cs]")) e.hidden = false;
       }
+      if (me?.user) {   // your menu's foot (#1405): the version, whoever's signed in
+        verBox.dataset.label = me.label || "";
+        verBox.dataset.stage = me.stage || "";
+        verText.replaceChildren(...present("Sanguity " + (me.label || "").trim(), me.stage ? " " + me.stage : null));
+        verBox.hidden = !me.label;
+      }
       // the records page's foot: the version this server runs, a link to General's About for an admin, else its words
       const fv = document.getElementById("footVer");
       if (fv && me?.user) {
-        const v = "Sanguity" + (me.version ? " " + me.version : "");
+        const v = "Sanguity" + (me.label ? " " + me.label : me.version ? " " + me.version : "");   // (#1405: a checkout says so)
         fv.replaceChildren(...present(me.user.is_admin ? el("a", {href: "settings.html#install-about", text: v}) : v, stageTag(me.stage)));
       }
       if (me && (!own || me.profiles?.length === 0) && !locked) profiles(me.profiles);
