@@ -1410,10 +1410,13 @@ _saved_lock = threading.Lock()
 # fails closed. With none read yet, Security's permissions and limits are at their strictest (only admins create
 # profiles, the longest passwords, the fewest tries, the shortest fresh check and one-time password). Never the
 # sign-ins' lengths or idle sign-out: those stay at the defaults, so a failed first read signs no one out. (#1718) And
-# no outside connection at all: the blocked hosts and "No outside connections at all" an admin saved aren't known yet
+# no outside connection at all: the blocked hosts and "No outside connections at all" an admin saved aren't known yet.
+# (#1735) And each kind of outside connection off, so a saved "off" whose row doesn't read back stays off
 STRICTEST = {"security.profiles": "admins", "security.passwordMin": "hi", "security.passwordMin2fa": "hi",
              "security.tempPasswordDays": "lo", "security.reauthMinutes": "lo", "security.triesHere": "lo",
-             "security.triesAddress": "lo", "security.triesAccount": "lo", "outside.none": True}
+             "security.triesAddress": "lo", "security.triesAccount": "lo", "outside.none": True,
+             "outside.healthLinks": False, "outside.signIn": False, "outside.notifications": False,
+             "outside.directory": False}
 
 
 def strictest():
