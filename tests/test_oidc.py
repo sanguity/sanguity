@@ -415,6 +415,41 @@ class OIDC(unittest.TestCase):
         self.assertNotIn("oidc_out", "\n".join(db.iterdump()))
         db.close()
 
+    def test_a_link_or_a_fresh_check_at_the_provider_marks_a_session_from_before_it(self):   # #1641's review
+        """A session started before the provider was set up has no mark. Linking an identity there, or the fresh check
+        there, signs its person in at the provider in that browser, so it marks the browser too, for what's left of the
+        session and SIGNED_OUT_DAYS more: once that session ends, the next sign-in there is asked who it is."""
+        def mark_age(r):
+            got = [v for v in r.headers.get_list("set-cookie") if v.startswith("sanguity_oidc_out=")]
+            self.assertEqual(len(got), 1, r.headers.get_list("set-cookie"))
+            self.assertIn("path=/api/login/oidc", got[0].lower())
+            return int(got[0].split("Max-Age=")[1].split(";")[0])
+
+        def ended_then_asked(c, name):
+            db = dbm.connect()
+            db.execute("UPDATE sessions SET expires=? WHERE user_id=?", (dbm.now() - 1, self.uid[name]))
+            db.close()
+            self.assertEqual(c.get("/api/me").status_code, 401)
+            self.assertEqual(q(self.start(c)[1]).get("prompt"), "login", f"{name}: asked who it is after the session ended")
+        kim, lee = self.signed_in("kim"), self.signed_in("lee")   # no provider yet: no mark
+        self.set_up()
+        days = oidc.SIGNED_OUT_DAYS * 86400
+        r = kim.post("/api/me/oidc/start", json={"password": PW["kim"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.come_back(kim, r.json()["url"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(days < mark_age(r) <= days + main._length("SESSION_HOURS_WITHOUT_2FA") * 3600, "the link's")
+        ended_then_asked(kim, "kim")
+        self.link("lee", "lee-subject-1")
+        self.idp.person = {"sub": "lee-subject-1"}
+        r = lee.post("/api/me/reauth/oidc/start", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.come_back(lee, r.json()["url"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["reauth"])
+        self.assertTrue(days < mark_age(r) <= days + main._length("SESSION_DAYS") * 86400, "the fresh check's")
+        ended_then_asked(lee, "lee")
+
     def test_a_failed_discovery_is_remembered_for_a_while(self):   # #1551
         """While the provider is down, starts within FAILED_SECONDS answer 502 from the first failure: one outbound
         attempt and one Outside connections row per window, not one per start. Test connection still asks."""
