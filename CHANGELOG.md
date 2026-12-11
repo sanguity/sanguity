@@ -407,6 +407,35 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   insurance cards' photos being fetched), no longer leaves the copy without the profile's settings and watch data, so
   the page opened offline after it keeps your theme, lab names and saved Trends views; until the new answers arrive the
   copy keeps those it had, only for the same account, and none once the server doesn't answer with them (#416, #424).
+- With text at 200% on a phone 188 px wide, the sign-in page, setup and an upload's review no longer scroll sideways (a long
+  word or date breaks where it has to), and the review's counts of new, already here and possibly the same records, and the
+  few records each kind lists, are lists for a screen reader (#1424).
+- Layouts that switch where a box is too narrow for its words now switch at a width in rem, so with larger text they switch
+  sooner instead of at the same width: the setting rows' and ranges' columns, the lab and medication rows, the claims and
+  share tables, the summary's panes and its trends and cards, the import review's tiles, the drawer's title row, the
+  emergency card's and the share form's two columns (#1462).
+- With text at 200% on a phone the Overview's key labs put each lab's value under its name instead of beside it, so
+  names such as Hemoglobin and Potassium are no longer broken in the middle (#732).
+- With text at 200%, Labs → Latest keeps a lab's name whole in its column from 900 to 1400 px, stacking its rows a
+  little sooner instead of breaking a name such as Lymphocytes in the middle; at the usual size nothing moves (#681).
+- With text at 200% on a phone, the step cards of Admin → Connected-source apps and Sources → Phone and watch break
+  between words, and in the middle of a word only where it is wider than the card (#807).
+- With text at 200% on a phone the Timeline puts each day's date above its rows, and Labs → Latest and Sharing →
+  Activity (from 900 px down) stack their rows in one column, and the Overview's Recent activity puts a row's time under its
+  title when the card is narrow, so titles and names such as “Inconclusive” and “workouts” are no longer broken in the
+  middle of a word (#1458).
+- With text at 200%, the sidebar of Settings and the account pages is wide enough for its longest link, so “Connected sources
+  (experimental)” is no longer cut off at the edge (#1459).
+- A chart's readout that is too wide to sit beside the crosshair (a phone, more so with larger text) now goes under the
+  chart, or over it, where it would cover the point it reads (#740).
+- With text at 200% on a phone, a chart's reference band where the numbers and their source don't fit is labelled with its
+  numbers (“13.5–17.5”) rather than with “on report” alone (#809).
+- With text at 200% on a phone, a time axis's first label no longer sits over the value axis's lowest number (“0h”
+  over “2025”) on Body's sleep and activity charts (#804).
+- With text at 200% on a phone, Compare's dumbbell rows wrap their words onto more lines instead of cutting them with “…”
+  (“↓ 49 poi…”), and its lab and milestone selects take the whole row (#667, #808).
+- The printout of a share link with the browser's text at 200% fits the page: tables that ran past a Letter page's edge
+  (up to 1470 px wide) wrap their cells instead (#1461).
 
 ### Security
 
