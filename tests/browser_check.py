@@ -4392,16 +4392,22 @@ def idle_page_check(check, browser, base, cookies):
     ctx.close()
     # something written and not saved (a journal entry typed into its form) as the sign-in ends: not thrown away. What
     # the page shows stays out of sight, form and text with it, and it asks to sign in again in another tab; signed in
-    # again, the page is back as it was, the text in its field to save. Or it leaves without saving, as said
+    # again, the page is back as it was, the text in its field to save. Or it leaves without saving, as said. Out of
+    # sight at once: whether the form is seen is read too as the page puts its parts away (the drawer's slide out, a
+    # transition of its display, kept it drawn 200 ms after: read a moment later on a slow machine, it was still seen)
+    at_end = """() => { window.sgAtEnd1202 = null;
+      new MutationObserver((rs, o) => { o.disconnect(); const t = document.querySelector('dialog[open] textarea'); window.sgAtEnd1202 = !!t && t.checkVisibility(); })
+        .observe(document.body, {attributes: true, subtree: true, attributeFilter: ['data-sg-ended']}); }"""
     for leave in (False, True):
         ctx, pg, asked, st, th = signed_in()
         pg.evaluate("journalNew()")
         pg.wait_for_selector("dialog[open] textarea", timeout=10000)
         pg.focus("dialog[open] textarea")
         pg.keyboard.type("Written and not saved")
+        pg.evaluate(at_end)
         gone = until_gone(pg, th, 400)
         kept = pg.evaluate("""() => { const t = document.querySelector('dialog[open] textarea'), q = [...document.querySelectorAll('dialog:modal')].at(-1);
-          return [location.hash, t && t.value, !!t && t.checkVisibility(), document.querySelector('main').checkVisibility(), q && q.querySelector('h2').textContent,
+          return [location.hash, t && t.value, window.sgAtEnd1202, !!t && t.checkVisibility(), document.querySelector('main').checkVisibility(), q && q.querySelector('h2').textContent,
                   document.activeElement.textContent]; }""")
         if leave:
             pg.get_by_role("button", name="Leave without saving").click()
@@ -4423,12 +4429,31 @@ def idle_page_check(check, browser, base, cookies):
           return [location.hash, t.value, t.checkVisibility(), document.activeElement === t, !document.querySelector('[data-sg-ended]'),
                   [...document.querySelectorAll('dialog')].some(d => d.textContent.includes('sign-in has ended'))]; }""")
         check("…something written and not saved as the sign-in ends: it stays, out of sight with the records, the page asking to sign in again in another tab (#1202)",
-              gone is None and kept == ["#labs-latest", "Written and not saved", False, False, "Your sign-in has ended", "sign in again in a new tab"], [gone, kept])
+              gone is None and kept == ["#labs-latest", "Written and not saved", False, False, False, "Your sign-in has ended", "sign in again in a new tab"], [gone, kept])
         check("…Escape three times doesn't close that question: still up, focus in it, the records out of sight (#1202)",
               esc == [True, False, True], esc)
         check("…signed in again, the page is back as it was: the text in its field, focus in it, to save (#1202)",
               again == 200 and back == ["#labs-latest", "Written and not saved", True, True, True, False], [again, back])
         ctx.close()
+    # the same, the sign-in ended on the server before the page's own end (a key's tell answered 401): the page not
+    # covered first, the drawer was still drawn as its parts were put away, and stayed in sight through its 200 ms slide
+    ctx, pg, asked, st, th = signed_in()
+    pg.evaluate("journalNew()")
+    pg.wait_for_selector("dialog[open] textarea", timeout=10000)
+    pg.focus("dialog[open] textarea")
+    pg.keyboard.type("Written and not saved")
+    pg.evaluate(at_end)
+    db = dbm1202.connect()
+    db.execute("UPDATE sessions SET last_seen=last_seen-301, expires=expires-301 WHERE token_hash=?", (th,))
+    db.close()
+    pg.clock.run_for(61000)   # (the keys' tell, a minute after the page's load)
+    answered(pg)
+    pg.wait_for_function("window.sgAtEnd1202 !== null", timeout=10000)
+    hidden401 = pg.evaluate("[window.sgAtEnd1202, [...document.querySelectorAll('dialog:modal')].at(-1)?.querySelector('h2').textContent]")
+    check("…ended on the server before the page's own end (a key's tell answered 401): the form is out of sight as the page asks to "
+          "sign in again, not a moment after (#1202)",
+          hidden401 == [False, "Your sign-in has ended"] and [s for _, b, s in mes(asked) if b is None][-1:] == [401], [hidden401, asked])
+    ctx.close()
     # the page's own "Leave site?" guard (Settings → About this person, a change not saved) as the sign-in ends: kept
     # out of sight the same way, and back with its value and focus once signed in again
     ctx, pg, asked, st, th = signed_in("/sharing.html?profile=1#about", "!!document.querySelector('#about[data-profile=\"1\"] #aboutMaxHr')")
