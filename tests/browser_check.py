@@ -9729,6 +9729,20 @@ def main():
             check("…it steps from the keyboard: End the latest date, every lab's result there in the tooltip and the slots' readouts; its label names each lab",
                   cmp_draw["role"] == "application" and all(n in cmp_draw["label"] for n, _ in recs297) and cmp_key[0] == "block"
                   and all(n + ":" in cmp_key[1] for n, _ in recs297) and all(re.search(r"−?\d+% · ", r) for r in cmp_key[2]), [cmp_key, cmp_draw["label"]])
+            # ---- #1695: a lab whose name ends with its unit in brackets (lab-aliases.json's "Band neutrophils (%)", in %)
+            # says its unit once in the pickers: "Band neutrophils (%)", not "Band neutrophils (%) (%)"; one without it
+            # gets it after its name, and none is added for a lab with no unit
+            unit1695 = js("""(() => { const s = cmpLabs().find(x => ownText(CFG.labNicknames, x.name) === null), was = DATA.labNames;
+                DATA.labNames = {...(was || {}), [s.name]: 'Fictional marker (' + s.unit + ')'};
+                renderCompare();
+                const said = () => [...document.querySelectorAll('#cmpLab0 option')].find(o => o.value === cmpKey(s))?.textContent, opt = said();
+                DATA.labNames = was; renderCompare();
+                return [opt, said(), nice(s.name), s.unit, typeof unitAfter === 'function'
+                  ? [unitAfter('Band neutrophils (%)', '%'), unitAfter('Band neutrophils', '%'), unitAfter('Sodium', ''), unitAfter('Band neutrophils (%) ', '%')] : null]; })()""")
+            check("…a lab whose name ends with its unit in brackets (Band neutrophils (%), in %) says its unit once in Compare's pickers; "
+                  "one without it has it after its name (#1695)",
+                  unit1695[0] == f"Fictional marker ({unit1695[3]})" and unit1695[1] == f"{unit1695[2]} ({unit1695[3]})"
+                  and unit1695[4] == ["", " (%)", "", ""], unit1695)
             page.click("#cmpHd .view-seg button:text-is('Chart')")
             settle(300)
             # before and after a milestone: each lab's median place before the picked milestone's day and from it on
