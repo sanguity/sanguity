@@ -330,7 +330,9 @@ class Jobs(unittest.TestCase):
                     self.assertIn("can't load", j["message"])
                 if when == "save":
                     self.assertIn("couldn't be saved", j["message"])
-                # its upload goes with it (#547): nothing would show it, nor start it again
+                # its upload goes with it (#547): nothing would show it, nor start it again. The job is marked failed
+                # before its upload is discarded (jobs.run), so wait() can see "failed" first: wait for that too
+                self.upload_gone(up)
                 self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
                 self.assertEqual(self.upload_state(up), "discarded")
 
@@ -362,6 +364,12 @@ class Jobs(unittest.TestCase):
                 return j
             time.sleep(0.05)
         self.fail(f"job {jid} never reached {states}: {j}")
+
+    def upload_gone(self, up, timeout=10):
+        """Until the upload is discarded and its folder removed (uploads.discard: the row, then the files), or timeout."""
+        end = time.time() + timeout
+        while time.time() < end and (self.upload_state(up) != "discarded" or os.path.exists(uploads.folder(self.pid, up))):
+            time.sleep(0.05)
 
     def upload_state(self, up):
         db = dbm.connect()
