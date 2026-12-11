@@ -422,14 +422,16 @@ def blocked_addresses():
 
 
 # (#1718) not UNREADABLE, the #1553 bindings' marker above, which secrets-rebind prints
-SAVED_UNREADABLE = ("the saved settings can't be read just now, so no outside connections are made until they can be "
-                    "(Outside connections' switches and blocked hosts aren't known yet)")
+SAVED_UNREADABLE = "the saved settings can't be read just now, so no outside connections are made until they can be"
 
 
-def _none_why():
+def _none_why(said=None):
     """Why every outside connection is refused: "No outside connections at all", or (#1718) saved settings that can't be
-    read, none read before, which never let the defaults (none off, no host blocked) through meanwhile."""
-    return SAVED_UNREADABLE if settings.saved_unreadable() else "“No outside connections at all” is on, under Outside connections"
+    read, none read before, which never let the defaults (none off, no host blocked) through meanwhile. said: for the
+    sign-in page (anyone's), without the admin's page's words."""
+    if not settings.saved_unreadable():
+        return "“No outside connections at all” is on, under Outside connections"
+    return SAVED_UNREADABLE + ("" if said else " (Outside connections' switches and blocked hosts aren't known yet)")
 
 
 def address_refusal(ip):
@@ -450,7 +452,7 @@ def refusal(purpose, host, said=None):
     host = net.norm(host)
     who = said or host
     if settings.install_value("outside.none"):
-        return f"Sanguity won't contact {who}: {_none_why()}."
+        return f"Sanguity won't contact {who}: {_none_why(said)}."
     a = _address(_name(host))
     if _name(host) in blocked_names() or (a is not None and a in blocked_addresses()):   # whatever the port
         return f"Sanguity won't contact {who}: it's blocked under Outside connections."

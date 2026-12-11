@@ -44,7 +44,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
-from . import config, crypto, db as dbm, net, outside, security as sec, smart
+from . import config, crypto, db as dbm, net, outside, security as sec, settings, smart
 
 OIDC_META, SECRET_META = "oidc", "oidc.secret"
 SECRET_ENV_META = "oidc.secret_env"   # (#1553) the issuer the environment's client secret is bound to (first sent to)
@@ -842,10 +842,15 @@ def brief(db):
     # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in, never naming its host
     # (#1592: the sign-in page's is anyone's)
     why = outside.refusal(PURPOSE, net.host_of(cfg["issuer"]), said="the sign-in provider")
-    return {"label": cfg["label"], "only": bool(cfg["only"]),
-            **({"off": why + " An admin turns it back on from the server's command line: python -m server.manage config "
-                "set outside.signIn true (and outside.none false, or unblocks its host), or python -m server.manage "
-                "oidc-only off lets passwords and passkeys sign in again."} if why else {})}
+    if why and settings.saved_unreadable():   # (#1718's review) saving switches now would overwrite the admin's
+        back = (" An admin makes the server's database readable again (its log says why it isn't), and it's back by "
+                "itself; or, from the server's command line, python -m server.manage oidc-only off (with Docker: docker "
+                "compose run --rm app python -m server.manage oidc-only off) lets passwords and passkeys sign in again.")
+    else:
+        back = (" An admin turns it back on from the server's command line: python -m server.manage config set "
+                "outside.signIn true (and outside.none false, or unblocks its host), or python -m server.manage "
+                "oidc-only off lets passwords and passkeys sign in again.")
+    return {"label": cfg["label"], "only": bool(cfg["only"]), **({"off": why + back} if why else {})}
 
 
 def current_count(db, uid):
