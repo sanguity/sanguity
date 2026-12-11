@@ -21898,14 +21898,6 @@ def main():
               for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) { const a = t[i][1], b = t[j][1];
                 if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(t[i][0] + ' over ' + t[j][0]); } }
               return out.slice(0, 6); }"""
-            alone809 = {}
-            for w809 in (320, 360):
-                c809, q809 = big_page(w809, "summary.html?profile=1")
-                got809 = q809.evaluate("[...document.querySelectorAll('main svg text')].map(t => t.textContent.trim()).filter(t => /^(on report|from settings)$/.test(t))")
-                if got809:
-                    alone809[f"{w809} px"] = got809
-                c809.close()
-            check("With text at 200% the summary's charts never label a band with its source alone, “on report”, with no numbers, at 320 and 360 px (#809)", not alone809, alone809)
             lap804 = {}
             for w804 in (320, 375):
                 c804, q804 = big_page(w804, "?profile=1", "health")

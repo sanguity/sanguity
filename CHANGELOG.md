@@ -428,8 +428,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (experimental)” is no longer cut off at the edge (#1459).
 - A chart's readout that is too wide to sit beside the crosshair (a phone, more so with larger text) now goes under the
   chart, or over it, where it would cover the point it reads (#740).
-- With text at 200% on a phone, a chart's reference band where the numbers and their source don't fit is labelled with its
-  numbers (“13.5–17.5”) rather than with “on report” alone (#809).
 - With text at 200% on a phone, a time axis's first label no longer sits over the value axis's lowest number (“0h”
   over “2025”) on Body's sleep and activity charts (#804).
 - With text at 200% on a phone, Compare's dumbbell rows wrap their words onto more lines instead of cutting them with “…”
