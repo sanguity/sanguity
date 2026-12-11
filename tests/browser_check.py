@@ -40061,11 +40061,15 @@ def main():
             ph.check("#offlineOn")
             ph.goto(base + "/")
             until(LOADED, 20000)
-            kept_copy()
+            # (flake 19) kept whole, then changed with no records page left to write it again: the page's later writes
+            # (its cards, settings and watch data) put back the end changed here, and the page opened offline showed the
+            # records (found under load on this machine)
+            kept_copy(full=True)
+            ph.goto(base + "/sw.js")   # (the app's address, with no page of its own)
             ph.evaluate("""caches.open('sanguity-offline').then(async c => { const k = (await c.keys())[0], j = await (await c.match(k)).json();
                            j.ends = Date.now() / 1000 - 1; await c.put(k, new Response(JSON.stringify(j))); })""")
             ctx.set_offline(True)
-            ph.reload()
+            ph.goto(base + "/")
             ph.wait_for_selector("#offlineBanner", timeout=10000)
             check("offline, past the sign-in's end: no records, and the copy is deleted",
                   "Records aren't available offline" in ph.inner_text("#offlineBanner") and ph.evaluate(NO_COPY))
