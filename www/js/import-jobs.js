@@ -438,8 +438,8 @@
         tests ? node("span", {class: "delta", text: tests}) : null,
         latest ? node("span", {class: "delta imp-latest", text: (x.n > 1 ? "Latest " : "") + day(latest[0]).replace(/ /g, "\u00a0")}) : null,   // (its day kept whole; "Latest" on a line above it where both don't fit: text at 200% at 320 px, #753, #1316)
         some.length ? node("ul", {class: "imp-rows"}, some.map(([t, what]) => node("li", {class: "ov-row still"},
-            node("span", {class: "r", text: t ? day(t) : ""}), node("span", {class: "n plain", text: what}))),
-          x.n > some.length ? node("p", {class: "more", text: `and ${(x.n - some.length).toLocaleString("en-US")} more`}) : null) : null);
+            node("span", {class: "r", text: t ? day(t) : ""}), node("span", {class: "n plain", text: what})))) : null,
+        some.length && x.n > some.length ? node("p", {class: "more", text: `and ${(x.n - some.length).toLocaleString("en-US")} more`}) : null);
     })));
   }
 
