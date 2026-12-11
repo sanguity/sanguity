@@ -422,10 +422,11 @@ async function loadOidc(kept) {
     (prov.only ? ` This server signs in with ${label} only.` : "") :
     "No sign-in provider is set up on this server now. An identity linked at an earlier one would sign in again were that " +
     "provider set back: unlink it if you don't use it.";
-  // the password first, as adding a passkey asks it (#1109's review: someone at a signed-in browser for a few minutes
-  // could link an identity of their own); with OIDC only on, the fresh check instead (proved)
+  // the Link form, while a provider is set up and no identity there is linked: the password first, as adding a passkey
+  // asks it (#1109's review: someone at a signed-in browser for a few minutes could link an identity of their own);
+  // with OIDC only on, the fresh check instead (proved)
   const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
-  const link = el("form", {class: "row", onsubmit: async ev => {
+  const link = prov && !all.some(i => i.current) && el("form", {class: "row", onsubmit: async ev => {
     ev.preventDefault(); say("#oidcMsg", ""); pwSent(ev.target);
     try {
       const r = await proved(() => call("me/oidc/start", "POST", {password: pw.value}), $("#oidc"), `link your ${label} identity`);
@@ -433,7 +434,6 @@ async function loadOidc(kept) {
       location.assign(r.url);
     } catch (e) { if (!e.superseded) say("#oidcMsg", e.message, true); }
   }}, pwOff() ? null : pwField(pw).box, el("button", {class: "btn small", type: "submit", id: "oidcLinkBtn", text: `Link your ${label} identity`}));
-  const linking = prov && !all.some(i => i.current);   // (the Link form while no identity at this provider is linked)
   $("#oidcList").replaceChildren(...present(all.length ? el("table", {class: "tbl pk"},
     el("thead", {}, el("tr", {}, ...["Identity", "Linked", "Last used", ""].map(thOf))),
     el("tbody", {}, ...all.map(i => el("tr", {"data-oidc": i.id},
@@ -445,7 +445,7 @@ async function loadOidc(kept) {
       el("td", {text: when(i.created)}), el("td", {text: i.last_used ? when(i.last_used) : "never"}),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Unlink", onclick: () => oidcUnlink(i, label)})))))) :
     emptyState(prov ? `Not linked: link it to sign in with ${label}.` : "No identity is linked to your account.", null, {cls: ""}),
-    linking ? link : null));
+    link || null));
   const said = sessionStorage.getItem(OIDC_SAID);   // from the sign-in page, back from the provider
   if (said && JSON.parse(said).where === "oidc") {
     sessionStorage.removeItem(OIDC_SAID);
