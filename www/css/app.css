@@ -1243,7 +1243,8 @@ details.res[open]>summary>.icon{transform:rotate(180deg)}
 /* the key facts' last hairline left out where a panel's own is just under it, so not two lines a step apart (#1296) */
 .facts:has(+details.res)>div:last-child{border-bottom:0}
 .legend{display:flex;gap:var(--sp-3);flex-wrap:wrap;font-size:var(--fs-2);color:var(--ink2);margin:var(--sp-1) 0 0}
-.legend :is(span,li){display:inline-flex;align-items:center;gap:var(--sp-2)}
+.legend>:is(span,li){display:inline-flex;align-items:center;gap:var(--sp-2)}
+ul.legend{padding:0;list-style:none}
 .legend i{display:inline-block;width:14px;height:8px;border-radius:2px}
 /* the kit's keys (chartkit.js ckLegend, #291) mirror the marks: a line's a short stroke, a point a dot, a visit's reading
    a ring, a band a wash; a swatch for bars and areas */
@@ -1508,7 +1509,7 @@ dialog.ins-desk:not([open]){display:none}
 .imp-tiles>.tile{grid-row:auto;display:flex}   /* each its own height: a few of each, under its count */
 .imp-tiles .tile>.lbl{flex-wrap:nowrap;align-items:flex-start}   /* a long name beside its icon, never under it */
 .imp-tiles .tile>.lbl>span{min-width:0;padding-top:2px;overflow-wrap:anywhere}
-.imp-tiles .imp-rows{margin-top:var(--sp-2);border-top:1px solid var(--grid)}
+.imp-tiles .imp-rows{margin:var(--sp-2) 0 0;padding:0;list-style:none;border-top:1px solid var(--grid)}
 .imp-tiles .imp-rows>.ov-row{padding:var(--sp-1) 0;font-size:var(--fs-2);gap:0 var(--sp-2);overflow-wrap:anywhere}
 .imp-tiles .imp-rows>.ov-row:last-child{border-bottom:0}
 .imp-tiles .imp-rows>.ov-row>.r{flex:none;margin-right:0;order:0}
@@ -1532,7 +1533,6 @@ dialog.ins-desk:not([open]){display:none}
    data's and the warning's, never the controls' --accent (#1307) */
 .imp-split{margin:var(--sp-1) 0 var(--sp-3)}
 .imp-from .nw{display:inline-block;max-width:100%;white-space:normal}   /* a date kept whole, until it's wider than the line (188 px at 200% text, #1424) */
-ul.legend{padding:0;list-style:none}
 .ck-stack-bar{display:block;width:100%;height:var(--sp-2);border-radius:var(--r-pill);overflow:hidden}
 .ck-stack-gap{stroke:var(--surface);stroke-width:2;vector-effect:non-scaling-stroke}   /* a gap between touching parts, so they don't rest on hue alone */
 .ck-stack .legend{gap:var(--sp-1) var(--sp-4);margin-top:var(--sp-2);font-size:var(--fs-3);color:var(--ink)}
