@@ -1329,7 +1329,8 @@ class OIDC(unittest.TestCase):
         """#1158 (the owner's decision: env-managed, opt-in): each field has a variable; while one is set it keeps winning
         (never taken in), the page is told which locks it and a change to it is refused (409); the client secret may come
         from a file (OIDC_CLIENT_SECRET_FILE, a Docker secret), read at each use, so a rotated one applies; a value the
-        page wouldn't take, or a file that can't be read, is as if unset. Unset again, the page's own is back."""
+        page wouldn't take, or a file that can't be read, is as if unset, but an issuer is none then, never the page's
+        (#1714's review). Unset again, the page's own is back."""
         ada = self.set_up()
         path = os.path.join(TMP, "oidc-secret")
         with open(path, "w") as f:
@@ -1338,9 +1339,11 @@ class OIDC(unittest.TestCase):
                "OIDC_ISSUER": "not an address at all"}
         with mock.patch.dict(os.environ, env):
             d = ada.get("/api/settings/install/oidc").json()
-            self.assertEqual(d["managed"], {"label": "OIDC_BUTTON", "scopes": "OIDC_SCOPES", "secret": "OIDC_CLIENT_SECRET_FILE"})
+            self.assertEqual(d["managed"], {"label": "OIDC_BUTTON", "scopes": "OIDC_SCOPES", "secret": "OIDC_CLIENT_SECRET_FILE",
+                                            "issuer": "OIDC_ISSUER"})
             self.assertEqual((d["label"], d["scopes"], d["issuer"], d["secret"], d["secret_env"]),
-                             ("Keycloak (fictional, managed)", "openid email", self.idp.issuer, "environment", "OIDC_CLIENT_SECRET_FILE"))
+                             ("Keycloak (fictional, managed)", "openid email", "", "environment", "OIDC_CLIENT_SECRET_FILE"))
+            os.environ.pop("OIDC_ISSUER")   # (the page's issuer again, for the secret to go to; put back as the block ends)
             db = dbm.connect()
             self.assertEqual(oidc.client_secret(db), "rotated secret one")
             with open(path, "w") as f:
@@ -1431,6 +1434,51 @@ class OIDC(unittest.TestCase):
             self.assertIn("can't be read", page["off"])
             self.assertNotIn(where, json.dumps(page), "the sign-in page is anyone's: no path")
             self.assertNotEqual(client().post("/api/login/oidc/start", headers=H).status_code, 200)
+
+    def test_a_value_that_fails_its_check_or_an_empty_file_never_lets_passwords_back_in(self):   # #1714's review
+        """An issuer the environment sets (or its file holds) that the page wouldn't take is none, never the page's:
+        signing in with the provider is off, said in the log and on the sign-in page, and Sign in with OIDC only still
+        refuses passwords. An empty OIDC_ONLY_FILE (a file being written again) keeps OIDC only on; an empty
+        OIDC_ISSUER_FILE is as one that can't be read."""
+        import contextlib
+        where = os.path.join(TMP, "env-1714-review")
+        os.makedirs(where, exist_ok=True)
+
+        def password():
+            main.sec.throttle._fails.clear()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                got = client().post("/api/login", json={"username": "kim", "password": PW["kim"]}, headers=H).status_code
+            return got, out.getvalue()
+
+        def holding(name, text):
+            p = os.path.join(where, name)
+            with open(p, "w") as f:
+                f.write(text)
+            return p
+        on = {"OIDC_CLIENT_ID": "sanguity-test", "OIDC_CLIENT_SECRET": SECRET, "OIDC_ONLY": "1"}
+        for what, env, says, var in (
+                ("an issuer that isn't an address", {"OIDC_ISSUER": "not an address at all"},
+                 "OIDC_ISSUER in the environment isn't one Sanguity takes", "OIDC_ISSUER"),
+                ("an issuer file holding one", {"OIDC_ISSUER_FILE": holding("bad-issuer", "plain.example.test, not an address\n")},
+                 "OIDC_ISSUER in OIDC_ISSUER_FILE isn't one Sanguity takes", "OIDC_ISSUER_FILE"),
+                ("an empty issuer file", {"OIDC_ISSUER_FILE": holding("empty-issuer", "\n")},
+                 "OIDC_ISSUER_FILE names", "OIDC_ISSUER_FILE")):
+            env = {**on, **env}
+            with self.subTest(what), mock.patch.dict(os.environ, env):
+                got, log = password()
+                self.assertEqual(got, 403, "OIDC only stays on")
+                self.assertIn(says, log)
+                self.assertNotIn("plain.example.test", log, "never the value")
+                page = client().get("/api/login/oidc").json()
+                self.assertTrue(page.get("only"), page)
+                self.assertIn(var, page.get("off", ""))
+                self.assertNotIn(where, json.dumps(page))
+        base = {"OIDC_ISSUER": self.idp.issuer, "OIDC_CLIENT_ID": "sanguity-test", "OIDC_CLIENT_SECRET": SECRET}
+        with mock.patch.dict(os.environ, {**base, "OIDC_ONLY_FILE": holding("empty-only", "")}):
+            got, log = password()
+            self.assertEqual(got, 403, "an empty OIDC_ONLY_FILE keeps OIDC only on")
+            self.assertIn("Sign in with OIDC only stays on", log)
 
     def test_lone_surrogate_in_return_error_or_code_is_refused(self):   # #1569
         """A lone UTF-16 surrogate in error or code on /api/login/oidc/return with a live state + browser cookie
