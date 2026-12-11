@@ -6752,6 +6752,10 @@ def main():
             try:
                 p1159.goto(base + "/settings.html?profile=1#gen-instance")
                 p1159.wait_for_selector("#giName", timeout=20000)
+                # (#1732) with no newer release known, nothing is written where the update notice would be: a null
+                # there was the text "null" under Check for new versions, and read aloud
+                got1159["null"] = p1159.evaluate("""[!!GI.updates.newer, [...document.getElementById('genInst').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent),
+                  /\\bnull\\b/.test(document.getElementById('genInst').innerText)]""")
                 p1159.fill("#giName", "Home lab")
                 p1159.click("#genInst button:has-text('Save name')")
                 p1159.locator("#genInstMsg", has_text="Home lab").wait_for(timeout=10000)
@@ -6777,6 +6781,8 @@ def main():
                   and not errs1159 and got1159["name"] == ["Settings: General · Sanguity · Home lab", "Sanguity · Home lab"]
                   and got1159["format"] == ["dmy", "giFormat"] and got1159["fits"]
                   and got1159["restart"] == [["Info", "Debug", "Trace"], False, True, True], [got1159, errs1159])
+            check("…with no newer release known, General shows no stray “null” under Check for new versions, nor any text between its rows (#1732)",
+                  got1159.get("null") == [False, [], False], got1159.get("null"))
             # (#1597) the update notice someone can act on, on General → This server: the new release's Upgrade notes as
             # words (untrusted text from GitHub: an <img> in them stays text, "- " lines a list), the releases page for
             # those in between, Back up now (Backups' own run, POST /api/backups) with when the last was taken, and how to
