@@ -1371,16 +1371,23 @@ def clear(db, keys, scope, pid=None, uid=None):
 def stored(db, scope, pid=None, uid=None):
     """{key: value} set at exactly this scope (keys no longer in the registry, or unreadable, left out)."""
     where, args = _where(scope, pid, uid)
-    out = {}
+    out, own = {}, []
     for r in db.execute(f"SELECT key, value, sealed FROM settings WHERE {where}", args):
         s = SETTINGS.get(r["key"])
-        if s:
+        if s and scope == "install" and _own(s):   # (#1735) the install's own: as in force (_read_rows), never two readings
+            own.append((r["key"], r["value"]))
+        elif s:
             try:
                 v = _load(r)
                 out[r["key"]] = s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
             except (ValueError, TypeError):   # SettingError is one: a value no longer accepted is left at its default
                 continue
-    return out
+    return {**out, **_read_rows(own)[0]}
+
+
+def unread_rows(db):
+    """(#1735) The install settings whose saved row doesn't read back as it is (not JSON, or not passing its check)."""
+    return set(_read_rows(db.execute(f"SELECT key, value FROM settings WHERE {INSTALL_ROWS}").fetchall())[1])
 
 
 def effective(db, pid, uid):
@@ -1432,7 +1439,7 @@ def _read_saved(why=None):
     """The saved values, or None where they couldn't be read (a database there that can't be, now), its reason added to
     the list why (#1718: the error's type alone, never its text, which can name the database's path)."""
     why = [] if why is None else why
-    keys = [k for k, s in SETTINGS.items() if s.scope == "install" and not s.private]   # (#1001: install_value's too)
+    keys = [k for k, s in SETTINGS.items() if _own(s)]   # (#1001: install_value's too)
     if not keys:
         return {}
     if not os.path.exists(config.DB_PATH):
@@ -1451,25 +1458,43 @@ def _read_saved(why=None):
         return None
     finally:
         db.close()
-    out, failed = {}, set()
-    for key, value in rows:
-        try:
-            out[key] = SETTINGS[key].clean(json.loads(value))   # a value no longer accepted is left at its default
-        except (ValueError, TypeError):
-            if key in STRICTEST or key == "outside.blocked":   # (#1718's review) never the default: fails closed
-                out[key], said = _read_back(key, value)
-                failed.add(key)
-                if key not in _row_said:
-                    _row_said.add(key)
-                    print(f"[settings] The saved {key} can't be read back as it is: {said}. Save it again (on its "
-                          f"page, or python -m server.manage config set {key} VALUE).", flush=True)
-    if out.get("outside.blocked") is None and "outside.blocked" in failed:   # which hosts were blocked isn't known
-        out["outside.blocked"], out["outside.none"] = [], True
+    out, failed = _read_rows(rows)
+    for key, said in failed.items():
+        if said and key not in _row_said:
+            _row_said.add(key)
+            print(f"[settings] The saved {key} can't be read back as it is: {said}. Save it again (on its "
+                  f"page, or python -m server.manage config set {key} VALUE).", flush=True)
     _row_said.intersection_update(failed)   # read well again: said again should it fail again
     return out
 
 
 _row_said = set()   # (#1718's review) the keys whose saved row was said not to read back, once each
+
+
+def _own(s):
+    """Whether s is one of the install's own settings, read as the server has them in force (_read_saved, stored)."""
+    return s.scope == "install" and not s.private
+
+
+def _read_rows(rows):
+    """[(key, text)] of the install's own saved rows -> ({key: value in force}, {key that doesn't read back: what the
+    log says, or None}): each through its check; one that doesn't pass (or isn't JSON) is left at its default, except
+    (#1718's review) one that guards something, which never falls to its default: it fails closed (_read_back). Read
+    so by the server (_read_saved) and by what shows or compares with it (stored, #1735): never two readings."""
+    out, failed = {}, {}
+    for key, value in rows:
+        s = SETTINGS.get(key)
+        if s is None or not _own(s):
+            continue
+        try:
+            out[key] = s.clean(json.loads(value))
+        except (ValueError, TypeError):
+            failed[key] = None
+            if key in STRICTEST or key == "outside.blocked":
+                out[key], failed[key] = _read_back(key, value)
+    if out.get("outside.blocked") is None and "outside.blocked" in failed:   # which hosts were blocked isn't known
+        out["outside.blocked"], out["outside.none"] = [], True
+    return out, failed
 
 
 def _read_back(key, text):

@@ -74,13 +74,13 @@ def _confirmed(db, request, s, d, value, typed):
 
 def _save_install(db, s, d, body, request, now):
     """(#1006) A change to an install setting, from either route: refused if the value isn't one it takes (400), nothing
-    to do if it holds that one already, else the fresh check (403 reauth_required), then saved and logged with the old
+    to do if it holds that one already (and its row reads back, #1735), else the fresh check (403 reauth_required), then saved and logged with the old
     value and the new. now(): the value as a page shows it, for "was" (#923)."""
     try:
         value = d.clean(body.value)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    if value == _held(db, d):
+    if value == _held(db, d) and d.key not in settings.unread_rows(db):   # (#1735) a row that doesn't read back is put right
         return
     _confirmed(db, request, s, d, value, body.confirm)   # (#998) said and confirmed first, before the fresh check
     fresh(request, s, "change a server setting")
