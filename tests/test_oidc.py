@@ -1360,6 +1360,78 @@ class OIDC(unittest.TestCase):
         self.assertEqual((d["label"], d["secret"], d["managed"]), ("Authentik (fictional)", "install", {}))
         self.assertEqual(ada.put("/api/settings/install/oidc", json={"acr": ""}, headers=H).status_code, 200)
 
+    def test_a_named_file_that_cant_be_read_never_lets_passwords_back_in(self):   # #1714
+        """OIDC_ONLY_FILE naming a file that can't be read keeps Sign in with OIDC only on (so password sign-in stays
+        refused), and says so in the log, never its contents. OIDC_ISSUER_FILE that can't be read keeps the issuer last
+        read from it; with none read yet, signing in with the provider is off and the sign-in page says why, while
+        OIDC only stays on: passwords aren't let back in either way."""
+        import contextlib
+        self.idp.person = {"sub": "ada-subject-1"}
+        self.link("ada", "ada-subject-1")
+        where = os.path.join(TMP, "env-1714")
+        os.makedirs(where, exist_ok=True)
+
+        def password():
+            main.sec.throttle._fails.clear()
+            return client().post("/api/login", json={"username": "kim", "password": PW["kim"]}, headers=H).status_code
+
+        def said(fn):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                got = fn()
+            return got, out.getvalue()
+        # OIDC_ONLY_FILE: missing, a folder, a file without read permission; the rest of the provider in the environment
+        base = {"OIDC_ISSUER": self.idp.issuer, "OIDC_CLIENT_ID": "sanguity-test", "OIDC_CLIENT_SECRET": SECRET}
+        unreadable = os.path.join(where, "no-read")
+        with open(unreadable, "w") as f:
+            f.write("0")
+        os.chmod(unreadable, 0)
+        self.addCleanup(os.chmod, unreadable, 0o600)
+        for what, path in (("missing", os.path.join(where, "only-missing")), ("a folder", where), ("no permission", unreadable)):
+            with self.subTest(what), mock.patch.dict(os.environ, {**base, "OIDC_ONLY_FILE": path}):
+                if what == "no permission" and os.access(path, os.R_OK):
+                    continue   # (run as root: every file can be read)
+                got, log = said(password)
+                self.assertEqual(got, 403, "OIDC only stays on")
+                self.assertIn(f"OIDC_ONLY_FILE names {path}, which can't be read", log)
+                self.assertIn("Sign in with OIDC only stays on", log)
+                self.assertTrue(client().get("/api/login/oidc").json()["only"])
+                self.assertEqual(client().post("/api/login/passkey/options", json={}, headers=H).status_code, 403)
+        with mock.patch.dict(os.environ, {**base, "OIDC_ONLY": "of"}):   # a value it doesn't take: on, as unreadable
+            got, log = said(password)
+            self.assertEqual(got, 403, "a value it doesn't take keeps it on too")
+            self.assertIn("OIDC_ONLY in the environment isn't one Sanguity takes", log)
+            self.assertIn("Sign in with OIDC only stays on", log)
+        with mock.patch.dict(os.environ, {**base, "OIDC_ONLY": "0"}):
+            self.assertEqual(password(), 200, "set to off, as written: passwords sign in")
+        # OIDC_ISSUER_FILE: read once, then unreadable: the issuer last read stays in force
+        issuer = os.path.join(where, "issuer")
+        with open(issuer, "w") as f:
+            f.write(self.idp.issuer + "\n")
+        env = {"OIDC_ISSUER_FILE": issuer, "OIDC_CLIENT_ID": "sanguity-test", "OIDC_CLIENT_SECRET": SECRET, "OIDC_ONLY": "1"}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(password(), 403)
+            os.unlink(issuer)
+            got, log = said(password)
+            self.assertEqual(got, 403)
+            self.assertIn("OIDC_ISSUER_FILE names", log)
+            self.assertNotIn(self.idp.issuer, log, "never its contents")
+            self.assertNotIn("off", client().get("/api/login/oidc").json(), "the provider as it was")
+            c, r = self.oidc_sign_in()
+            self.assertEqual(r.status_code, 200, r.text)
+        # ... and with none read yet: the provider is off for signing in, said, and passwords still don't sign in
+        env["OIDC_ISSUER_FILE"] = os.path.join(where, "issuer-never-there")
+        with mock.patch.dict(os.environ, env):
+            got, log = said(password)
+            self.assertEqual(got, 403)
+            self.assertIn("signing in with the provider is off until it can be read", log)
+            page = client().get("/api/login/oidc").json()
+            self.assertTrue(page["only"])
+            self.assertIn("OIDC_ISSUER_FILE", page.get("off", ""))
+            self.assertIn("can't be read", page["off"])
+            self.assertNotIn(where, json.dumps(page), "the sign-in page is anyone's: no path")
+            self.assertNotEqual(client().post("/api/login/oidc/start", headers=H).status_code, 200)
+
     def test_lone_surrogate_in_return_error_or_code_is_refused(self):   # #1569
         """A lone UTF-16 surrogate in error or code on /api/login/oidc/return with a live state + browser cookie
         is refused with 401 (never echoed into JSONResponse.render as a 500)."""
