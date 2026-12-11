@@ -88,6 +88,8 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
         await keepWorkouts(pid);
       } else if (text && copy && copy.profile.id === pid && (part !== "visit-workouts" || r.headers.get("X-Records-Rev") === copy.rev)) {
         copy[part] = await text; await write();   // (the visits workout rules count: with the records they were matched in)
+      } else if (!text && copy && copy.profile.id === pid && part !== "visit-workouts" && copy[part]) {
+        copy[part] = null; await write();   // (settings or watch data not given now, #526's 204: none from before kept either)
       }
     }).catch(e => console.warn("offline copy not kept:", e.message));
   }
