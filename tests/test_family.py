@@ -231,6 +231,32 @@ class InTheRecords(unittest.TestCase):
         finally:
             db.close()
 
+    def test_a_save_from_an_older_page_is_refused(self):   # #1563
+        """An own entry is listed with its version (own.rev); a change sent with the one its page read (was) is refused
+        (409, in a sentence) once someone has saved it since, and changes nothing; with the one it has now it saves"""
+        pid = self.profile("Family, two pages (fictional)")
+        p = f"/api/profiles/{pid}"
+        r = self.c.post(p + "/family/own", headers=H, json={"relation": "Sister", "name": "Jo", "conditions": [{"name": "Migraine"}]})
+        self.assertEqual(r.status_code, 201, r.text)
+        eid = r.json()["id"]
+        mine = lambda d: next(x for x in d["familyHistory"] if x.get("own"))
+        old = mine(r.json()["records"])
+        self.assertRegex(old["own"]["rev"], r"^[0-9a-f]{20}$")
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Jo", "note": "Fictional",
+                                                                  "conditions": [{"name": "Migraine", "onset": "16"}], "was": old["own"]["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        now = mine(r.json()["records"])
+        self.assertNotEqual(now["own"]["rev"], old["own"]["rev"], "another version")
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Joanna", "conditions": [{"name": "Migraine"}],
+                                                                  "was": old["own"]["rev"]})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertTrue(r.json()["detail"].startswith("Someone changed this since you opened it: "), r.json())
+        self.assertEqual(mine(self.data(pid)), now, "the entry unchanged")
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Joanna", "note": "Fictional",
+                                                                  "conditions": [{"name": "Migraine", "onset": "16"}], "was": now["own"]["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((mine(self.data(pid))["name"], mine(self.data(pid))["note"]), ("Joanna", "Fictional"))
+
     def test_summary_fhir_export_and_export_everything(self):
         from pypdf import PdfReader
         pid = self.profile("Family summary (fictional)")
