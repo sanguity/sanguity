@@ -2061,10 +2061,12 @@ const vm = require('vm'), fs = require('fs');
 const sent = [], said = [];
 const ctx = vm.createContext({addEventListener() {}, document: {addEventListener() {}}, $: () => ({}), logOut() {}, SG_PAGES: {},
   location: {pathname: '/settings.html'}, setTimeout, sent, said, sayIn: (m, t, bad) => said.push([m, t, !!bad]), toast() {},
-  api: async (path, o = {}) => {   // (every PUT refused as changed since; the sections read: Units as saved now)
+  T_PUT: 409, T_KEPT: {weight: 'lb', height: 'cm'},
+  api: async (path, o = {}) => {   // (a PUT refused as changed since unless T_PUT is 200; the sections read: Units as T_KEPT, none: none)
     sent.push([path, o.method || 'GET', o.body ? JSON.parse(o.body) : null, !!o.keepalive]);
-    return o.method === 'PUT' ? {ok: false, status: 409, statusText: 'Conflict', json: async () => ({detail: 'Changed since (fictional).'})}
-      : {ok: true, status: 200, json: async () => ({sections: [{settings: [{key: 'units', value: {weight: 'lb', height: 'cm'}, from: 'user'}]}]})}; }});
+    return o.method === 'PUT' && ctx.T_PUT === 409 ? {ok: false, status: 409, statusText: 'Conflict', json: async () => ({detail: 'Changed since (fictional).'})}
+      : o.method === 'PUT' ? {ok: true, status: 200, json: async () => ({})}
+      : {ok: true, status: 200, json: async () => ({sections: [{settings: ctx.T_KEPT ? [{key: 'units', value: ctx.T_KEPT, from: 'user'}] : []}]})}; }});
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx, {filename: 'settings.js'});
 vm.runInContext(`(async () => {
   const item = (key, value, now, more) => { const it = Object.assign({st: {key, label: key, value, from: 'user', scope: 'user', kind: key},
@@ -2076,11 +2078,25 @@ vm.runInContext(`(async () => {
   saveNow(units, card);
   await units.queue;
   const now = [sent.splice(0), units.wasBack, units.wasPut, said.filter(s => s[0] === 'units-msg'), !!units.refused];
+  // (fix round 1) refused with nothing stored to read again: held, so leaving doesn't send it again with that was
+  T_KEPT = null;
+  const bare = SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'cm'});
+  saveNow(bare, card);
+  await bare.queue;
+  const none = [bare.wasBack, !!bare.refused, sent.splice(0).length];
+  // (fix round 1) one queued on an item drawn again since: the was its first save stored, the item drawn now's
+  T_PUT = 200;
+  const card2 = {sgPid: null, sgSec: {id: 'units'}, sgChanged() {}, sgTidy() {}, querySelector: () => null};
+  const old = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'ftin'});
+  SET_ITEMS.units = item('units', {weight: 'lb', height: 'cm'}, {weight: 'lb', height: 'cm'}, {node: {isConnected: true, closest: () => card2}});
+  saveNow(old, card);
+  await old.queue;
+  const redrawn = sent.splice(0)[0];
   SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'ftin'}, {sending: {weight: 'lb', height: 'cm'}, path: 'settings/user/units'});
   SET_ITEMS.tiles = item('tiles', ['bp'], ['bp', 'weight'], {path: 'profiles/1/settings/tiles'});
   SET_ITEMS.theme = item('theme', 'light', 'dark', {path: 'settings/user/theme'});
   saveLeft();
-  return {now, left: sent.splice(0)};
+  return {now, none, redrawn, left: sent.splice(0)};
 })()`, ctx).then(out => console.log(JSON.stringify(out)));
 """
 
@@ -2095,6 +2111,8 @@ vm.runInContext(`(async () => {
                                        ["settings/user/sections", "GET", None, False]],
                                       [{"weight": "lb", "height": "cm"}, "user"], [{"weight": "lb", "height": "cm"}, False],
                                       [["units-msg", "Changed since (fictional).", True]], False])
+        self.assertEqual(got["none"], [None, True, 2], "refused, nothing to read again: held (the bar's Save, not leaving, sends it)")
+        self.assertEqual(got["redrawn"], ["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"}}, True])
         # left: a whole value with the one it was made from, the one on its way when there is one; a single value alone
         self.assertEqual(got["left"], [["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"}}, True],
                                        ["profiles/1/settings/tiles", "PUT", {"value": ["bp", "weight"], "was": ["bp"]}, True],

@@ -1329,7 +1329,7 @@ class FollowUps(unittest.TestCase):
         f = next(x for x in j["records"]["followups"] if x["id"] == j["id"])
         self.assertEqual((f["due"], f["said"]), ("2026-03-10", "in 1 week"))
         # done, then changed: its wording kept while its date is
-        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{j['id']}", json={**f, "done": True}, headers=H)
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{j['id']}", json={**f, "done": True, "was": f["rev"]}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         f2 = next(x for x in r.json()["records"]["followups"] if x["id"] == j["id"])
         self.assertEqual((f2["done"], f2["said"]), (True, "in 1 week"))
@@ -1357,7 +1357,8 @@ class FollowUps(unittest.TestCase):
         self.assertEqual(got[0][0], (TODAY + timedelta(days=10)).strftime("%Y%m%d"))
         for word in ("Book the MRI", "MRI", "referral", "Someday"):
             self.assertNotIn(word, text, "a follow-up's words only where it shows them (even with full details), done ones left out")
-        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{done['id']}", json={"text": "Pick up the referral", "due": D(5)}, headers=H)
+        was = next(x for x in done["records"]["followups"] if x["id"] == done["id"])["rev"]
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{done['id']}", json={"text": "Pick up the referral", "due": D(5), "was": was}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(len(self.feed()[1]), 3, "not done again: back in the feed")
 
@@ -1371,7 +1372,7 @@ class FollowUps(unittest.TestCase):
         mine = lambda who: words in self.feed(who, "full")[0]
 
         def put(who, f, want=200, **more):
-            r = self.c[who].put(f"{url}/{f['id']}", json={**f, **more}, headers=H)
+            r = self.c[who].put(f"{url}/{f['id']}", json={**f, "was": f["rev"], **more}, headers=H)   # (#1563) as read
             self.assertEqual(r.status_code, want, r.text)
             return next(x for x in r.json()["records"]["followups"] if x["id"] == f["id"]) if want == 200 else f
 
@@ -1452,7 +1453,11 @@ class FollowUps(unittest.TestCase):
         self.assertTrue(mine("lee"), "changed since by its author alone: still theirs")
         self._run("UPDATE followups SET changed_by=? WHERE id=?", uid["robin"], j["id"])
         self.assertFalse(mine("lee") or mine("robin"), "changed since by someone else, who may have ticked it: no one's")
-        f = put("robin", {"id": j["id"], "text": "Ask oncology about the biopsy result", "due": D(9)})
+        from server import stale   # (#1563) its version as the row holds it now (written above behind the records' back)
+        db = dbm.connect()
+        rev = stale.rev(db.execute("SELECT body, changed FROM followups WHERE id=?", (j["id"],)).fetchone())
+        db.close()
+        f = put("robin", {"id": j["id"], "text": "Ask oncology about the biopsy result", "due": D(9), "rev": rev})
         self.assertEqual(f["show_for"], [], "kept as no one's once saved")
         # a feed of no one's (a builder's caller with no person) shows no one's words
         f = put("lee", f, show=True)
@@ -1517,6 +1522,24 @@ class FollowUps(unittest.TestCase):
         self.assertEqual([e["DTSTART"][1] for e in self.feed()[1]], [(TODAY + timedelta(days=10)).strftime("%Y%m%d")],
                          "the one on the calendar's last day has no next day to end on, so it is left out of the feed")
 
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    def test_a_refused_forms_load_it_again_says_what_typed_goes(self):   # #1563, fix round 1
+        """A form's save refused as changed since (followups.js staleSaid, records requests' and family entries' too)
+        says, beside Load it again, that what's typed in the form goes when it's loaded again"""
+        import subprocess
+        drive = r"""
+const vm = require('vm'), fs = require('fs'), said = [];
+const ctx = vm.createContext({said, sayIn: (m, t, bad) => said.push([m, t, !!bad]),
+  el: (tag, a, ...kids) => ({tag, text: a.text, kids})});
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx, {filename: 'followups.js'});
+vm.runInContext("staleSaid('msg', 'Someone changed this since you opened it: load it again.', () => {})", ctx);
+console.log(JSON.stringify(said.map(([m, t, bad]) => [m, t.map(x => typeof x === 'string' ? x : [x.tag, x.text]), bad])));
+"""
+        r = subprocess.run(["node", "-e", drive, os.path.join(ROOT, "www", "js", "followups.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [["msg", ["Someone changed this since you opened it: load it again. What you typed here isn't kept when you do. ",
+                                                         ["button", "Load it again"]], True]])
+
     def test_one_kept_with_such_a_date_can_still_be_marked_done(self):   # review of batch 2 task 3
         """A follow-up due 9999-12-31, kept before such dates were refused, can be marked done (its date unchanged);
         a new date outside 1900 to 2200 is still refused."""
@@ -1528,14 +1551,15 @@ class FollowUps(unittest.TestCase):
                                     {"text": "Far off", "done": False, "due": "9999-12-31"})
         finally:
             db.close()
-        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{fid}", json={"text": "Far off", "due": "9999-12-31", "done": True}, headers=H)
+        rev = lambda: next(x["rev"] for x in self.c["lee"].get(f"/api/profiles/{self.pid}/data").json()["followups"] if x["id"] == fid)
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{fid}", json={"text": "Far off", "due": "9999-12-31", "done": True, "was": rev()}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
-        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{fid}", json={"text": "Far off", "due": "9999-12-30"}, headers=H)
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/followups/{fid}", json={"text": "Far off", "due": "9999-12-30", "was": rev()}, headers=H)
         self.assertEqual(r.status_code, 400, r.text)
 
     def test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone(self):   # #1563
         """A follow-up is listed with its version (rev); a change sent with the one its page read (was) is refused (409,
-        in a sentence) once someone has saved it since, and changes nothing; with the one it has now it saves. Mark done
+        in a sentence) once someone has saved it since, as is one sent with none, and changes nothing; with the one it has now it saves. Mark done
         sends done alone (PATCH), so from a page read before someone's change it keeps their words and date"""
         db = dbm.connect()   # (a profile of its own: its activity apart from the class's)
         pid = prof.create_profile(db, "Cy Example (fictional)", owner_id=Calendar.uid["robin"])
@@ -1556,6 +1580,9 @@ class FollowUps(unittest.TestCase):
         r = self.c["lee"].put(url, json={"text": "Book the MRI", "due": "2027-01-10", "done": True, "was": old["rev"]}, headers=H)
         self.assertEqual(r.status_code, 409, r.text)
         self.assertTrue(r.json()["detail"].startswith("Someone changed this since you opened it: "), r.json())
+        # (fix round 1) one sent without a version (a tab left open across the upgrade): refused too
+        r = self.c["lee"].put(url, json={"text": "Book the MRI", "due": "2027-01-10"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail", "").startswith("Someone changed this since you opened it: ")), (409, True), r.text)
         kept = next(x for x in self.c["kim"].get(f"/api/profiles/{pid}/data").json()["followups"] if x["id"] == fid)
         self.assertEqual(kept, now, "the row unchanged")
         # its tick from that page: done alone, their words and date kept
@@ -1625,7 +1652,7 @@ class RecordsRequests(unittest.TestCase):
         j = self.add(rule="gdpr", sent="2026-01-31")
         x = self.one(j)
         self.assertEqual((x["due"], x["due_first"], x["due_ext"], x["rule_words"], x["status"]), ("2026-02-28", "2026-02-28", "2026-04-30", "UK/EU GDPR, one month", "waiting"))
-        r = self.c["lee"].put(f"/api/profiles/{self.pid}/requests/{j['id']}", json={**x, "status": "extended"}, headers=H)
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/requests/{j['id']}", json={**x, "status": "extended", "was": x["rev"]}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         x = self.one({**r.json(), "id": j["id"]})
         self.assertEqual((x["due"], x["extended"]), ("2026-04-30", True), "extended: two months more, from the request")
@@ -1705,7 +1732,7 @@ class RecordsRequests(unittest.TestCase):
         uid, url = Calendar.uid, f"/api/profiles/{self.pid}/requests"
 
         def put(who, r, want=200, **more):
-            x = self.c[who].put(f"{url}/{r['id']}", json={**r, **more}, headers=H)
+            x = self.c[who].put(f"{url}/{r['id']}", json={**r, "was": r["rev"], **more}, headers=H)   # (#1563) as read
             self.assertEqual(x.status_code, want, x.text)
             return self.one({**x.json(), "id": r["id"]}) if want == 200 else r
 
@@ -1824,7 +1851,7 @@ class RecordsRequests(unittest.TestCase):
 
     def test_a_save_from_an_older_page_is_refused(self):   # #1563
         """A request is listed with its version (rev); a change sent with the one its page read (was) is refused (409, in
-        a sentence) once someone has saved it since, and changes nothing; with the one it has now it saves"""
+        a sentence) once someone has saved it since, as is one sent with none, and changes nothing; with the one it has now it saves"""
         j = self.add(rule="hipaa", sent="2026-03-03")
         rid, url = j["id"], f"/api/profiles/{self.pid}/requests/{j['id']}"
         one = lambda r: self.one({**r.json(), "id": rid})
@@ -1838,6 +1865,8 @@ class RecordsRequests(unittest.TestCase):
         r = self.c["lee"].put(url, json={**old, "note": "Called them (fictional)", "was": old["rev"]}, headers=H)
         self.assertEqual(r.status_code, 409, r.text)
         self.assertTrue(r.json()["detail"].startswith("Someone changed this since you opened it: "), r.json())
+        r = self.c["lee"].put(url, json={**old, "note": "Called them (fictional)"}, headers=H)   # (fix round 1) without one: refused too
+        self.assertEqual((r.status_code, r.json().get("detail", "").startswith("Someone changed this since you opened it: ")), (409, True), r.text)
         kept = next(x for x in self.c["kim"].get(f"/api/profiles/{self.pid}/data").json()["requests"] if x["id"] == rid)
         self.assertEqual(kept, now, "the row unchanged")
         r = self.c["lee"].put(url, json={**now, "note": "Called them (fictional)", "was": now["rev"]}, headers=H)

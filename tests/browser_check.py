@@ -16352,7 +16352,7 @@ def main():
                 # form's Save is refused, said, and Load it again draws the form as it's saved now, their words in it
                 fu1563, seen1563 = js("DATA.followups[0].id"), len(problems)
                 other1563 = "Repeat bloodwork and the lipid panel (fictional)"
-                put1563 = "async ([id, text]) => (await api(`profiles/${PROFILE.id}/followups/${id}`, {method: 'PUT', body: JSON.stringify({...DATA.followups[0], text})})).status"
+                put1563 = "async ([id, text]) => (await api(`profiles/${PROFILE.id}/followups/${id}`, {method: 'PUT', body: JSON.stringify({...DATA.followups[0], text, was: DATA.followups[0].rev})})).status"
                 got1563 = [js(put1563, [fu1563, other1563])]   # (not through the page: it still has them as it read them)
                 page.click("#dbody button:text-is('Mark done')")
                 page.wait_for_function("DATA.followups[0].done", timeout=20000)
@@ -16450,7 +16450,7 @@ def main():
                 js("closeDrawer(); switchTab('overview')")
                 page.wait_for_timeout(300)
                 card1133 = [js("[document.querySelectorAll('#ovFollowups > [data-rq]').length, document.querySelectorAll('#ovFollowups details.fu-done [data-rq]').length]")]   # (#1201: under Done)
-                js("async () => { const r = DATA.requests[0]; await ownSend('PUT', `requests/${r.id}/import`, {import_id: null}); await ownSend('PUT', `requests/${r.id}`, {...r, status: 'waiting', received: null}); }")
+                js("async () => { const r = DATA.requests[0]; await ownSend('PUT', `requests/${r.id}/import`, {import_id: null}); const n = rqById(r.id); await ownSend('PUT', `requests/${r.id}`, {...n, was: n.rev, status: 'waiting', received: null}); }")
                 settle(400)
                 card1133.append(js("[...document.querySelectorAll('#ovFollowups [data-rq] > span')].map(s => s.textContent)"))
                 text1133 = page.inner_text("#ovFollowups") + letter1133 + page.inner_text("#dbody")
@@ -16482,7 +16482,7 @@ def main():
                 # under the Overview card's Done (n), each opening its own drawer (to read, change, reopen or remove it); the
                 # palette finds both, done ones too, and opens them, from another page too
                 js("""async () => { await ownSend('POST', 'followups', {text: 'Zebra done follow-up (fictional)', done: true});
-                    const r = DATA.requests[0]; await ownSend('PUT', `requests/${r.id}`, {...r, status: 'closed'}); }""")
+                    const r = DATA.requests[0]; await ownSend('PUT', `requests/${r.id}`, {...r, was: r.rev, status: 'closed'}); }""")
                 js("closeDrawer({force: true}); switchTab('overview')")   # (a reset: past the question, whatever a form in it holds)
                 settle(400)
                 done1201 = [js("[document.querySelector('#ovFollowups details.fu-done > summary')?.textContent, document.querySelectorAll('#ovFollowups > .ov-row').length]")]
