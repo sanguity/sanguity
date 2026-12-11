@@ -270,6 +270,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   the README and the Unraid notes give the all-in-one's whole restore command, after a first start on a new machine
   (#1538).
 - The phone receiver's status file (`receiver-status.json`, beside its keys) is now sealed with the app's key like every other file it writes; one left plain by the version before is read and sealed by the next write (#1619).
+- Phone receiver: an upload that fails part-way (such as a sleep record without its end time) now leaves nothing
+  behind, so the readings before the bad record aren't kept, and reading it again at each restart no longer shifts
+  that hour's heart rate average further each time (#1577).
+- Phone receiver: a profile whose phone and watch database can't be read no longer stops the receiver for every
+  profile: it is set aside beside it as `watch.db.unreadable-<time>`, logged, and built again from that profile's
+  archived uploads, and the other profiles start as they were. A first start with the demo data no longer writes an
+  empty summary over the demo's phone and watch readings (#596).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
