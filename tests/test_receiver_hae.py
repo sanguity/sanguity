@@ -345,9 +345,28 @@ class Upload(unittest.TestCase):
         self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
         self.assertEqual(self.post(b, **{"X-Signature": "sha256=" + "0" * 64}), 401)
 
+    def test_the_same_upload_sent_again_is_archived_once(self):   # #1481
+        """A replayed upload (the phone's own retry, or a copy someone captured) is answered "ok", as it's kept already,
+        and isn't archived or queued again; nor is one the profile's database has from before the receiver started."""
+        self.queued()
+        b = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-12 08:00:00", 1481))]}})
+        sig = {"X-Signature": "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()}
+        before = len(rx.raw_files("7"))
+        self.assertEqual([self.post(b, **sig) for _ in range(3)], [200, 200, 200])
+        self.assertEqual(len(rx.raw_files("7")), before + 1, "archived once")
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"], "queued once")
+        old = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-12 09:00:00", 1482))]}})
+        store = rx.Store("7")
+        store.ingest(json.loads(old), hashlib.sha256(old).hexdigest())
+        rx.seen_load({"7": store})   # as the receiver starts
+        self.assertEqual(self.post(old, Authorization="Bearer fictional-second-profile-secret"), 200)
+        self.assertEqual(len(rx.raw_files("7")), before + 1, "one it had at start isn't archived again")
+        self.assertEqual(self.queued(), [])
+
     # ---- refused before the body is read, and bad signatures slowed (#222)
     def setUp(self):
         rx.throttle = rx.BadSignatures()   # each test from a clean slate
+        getattr(rx, "seen", {}).clear()   # (#1481) as a receiver just started: no upload taken yet
 
     def head_only(self, **headers):
         """Send only a request's head, its Content-Length saying 32 MB follow, and read the answer's head: a receiver
@@ -425,7 +444,7 @@ class Upload(unittest.TestCase):
             self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "198.51.100.7, 127.0.0.1"}), 200,
                              "a proxy named in front of another is passed over to the caller")
             self.assertEqual(self.post(b, **good), 200, "no forwarded address: the proxy's own, not waiting")
-        self.assertEqual([slot for slot, _, _ in self.queued()], ["7", "7", "7"])
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"], "the same upload each time: kept once (#1481)")
 
     def test_the_trusted_proxies_as_the_settings_give_them(self):
         nets = rx.trusted_proxies("10.0.0.5, 172.16.0.0/12, fd00::/8, not-an-address, *, 0.0.0.0/0, 10.0.0.5/8")

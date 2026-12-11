@@ -518,6 +518,32 @@ class NotSetAside(Base):
         self.assertEqual(os.listdir(rx.slot_dir("5")), ["watch.db"])
 
 
+class Settle(Base):   # #1481
+    def test_settled_at_least_every_minute_while_uploads_keep_coming(self):
+        """An upload every 3 seconds, without end, never leaves the queue empty for 5: the cycle sweep and the
+        summaries still run within SETTLE_EVERY (60 seconds) of the last time."""
+        from unittest import mock
+        clock, settled = [0.0], []
+
+        class Stop(Exception):
+            pass
+
+        def get(timeout=None):
+            if clock[0] >= 300:
+                raise Stop
+            clock[0] += 3
+            return ("", b"{}", "fictional-digest")
+        with mock.patch.object(rx.work, "get", get), mock.patch.object(rx, "fold", lambda stores, item: True), \
+                mock.patch.object(rx, "settle", lambda stores, dirty: settled.append(clock[0])), \
+                mock.patch.object(rx.time, "monotonic", lambda: clock[0]):
+            with self.assertRaises(Stop):
+                rx.worker({})
+        self.assertTrue(settled, "never settled while uploads kept coming")
+        gaps = [b - a for a, b in zip([0.0] + settled, settled)]
+        self.assertLessEqual(max(gaps), 60, settled)
+        self.assertGreaterEqual(min(gaps), 57, "not after every upload")
+
+
 class CycleSweep(Base):
     @staticmethod
     def boom(*_):
