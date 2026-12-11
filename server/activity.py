@@ -180,15 +180,19 @@ def _prune_now_and_then(db):
     if now - last < 86400:
         return
     from . import settings
-    if not config.saved_ignored() and ("activity.days" in settings.unread_rows(db) or settings.saved_unreadable()):
-        # (#1735) the days an admin saved aren't known: the default's (365) would delete for good what they kept longer
+    if config.saved_ignored():
+        days = config.setting("ACTIVITY_DAYS")
+    else:   # (#1735) as saved now, read here: never a value held from before another process put it right
+        have, unread = settings.read_install(db)
+        days = None if "activity.days" in unread else have.get("activity.days", settings.SETTINGS["activity.days"].default)
+    if days is None:   # (#1735) the days an admin saved aren't known: the default's (365) would delete for good what they kept
         if not _prune_said:
             _prune_said.append(True)
             print("[activity] The daily clean-up of old activity is skipped while the saved activity.days (Activity kept "
-                  "for) can't be read: nothing is deleted until it can, or it's saved again.", flush=True)
+                  "for) can't be read back: nothing is deleted until it's saved again.", flush=True)
     else:
         _prune_said.clear()
-        db.execute("DELETE FROM activity WHERE at < ?", (now - config.setting("ACTIVITY_DAYS") * 86400,))
+        db.execute("DELETE FROM activity WHERE at < ?", (now - days * 86400,))
     dbm.meta_set(db, "activity_pruned", str(now))
 
 
