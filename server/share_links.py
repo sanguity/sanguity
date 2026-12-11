@@ -375,6 +375,11 @@ def _build(db, link, today, section):
             kept = [s for s in data.get("labs") or [] if isinstance(s, dict) and then(s) in pick]
             rdata, pick = {**data, "labs": kept}, {s["name"] for s in kept if s.get("name")}
             pick = pick or {""}   # (none of them charted now: nothing, not every lab)
+        elif any(isinstance(n, str) and " ".join(n.split()).lower() in common.learned_alias() for n in pick):
+            # (#1695) a link made since that picked a name charted as its lab since ("ALT (SGPT)", picked while it was the
+            # only ALT): that lab, as a link made since picks it, so it isn't left blank
+            joined = labmap.joined_names(db, pid)
+            pick |= {joined[n] for n in pick if n in joined}
         panel = {}
         for s in rdata.get("labs") or []:
             if isinstance(s, dict) and s.get("name") and s.get("panel") and not s.get("watch"):

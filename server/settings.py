@@ -1475,30 +1475,32 @@ def _lab_lists(cfg):
     return [(h, k) for h, k in out if isinstance(h, dict) and isinstance(h.get(k), list)]
 
 
-def carried(db, pid, cfg):
-    """(#1695) Merged settings with those saved under a name profile pid's labs are charted under no more, as a
-    spelling lab-aliases.json learned since ("ALT (SGPT)", charted as ALT: labmap.joined_names), applied to the lab
-    where it has none of its own (its own wins): a name (labNicknames), a range for results without one (each row
-    copied to it, where it has no row), and its place in the key labs, Labs' first labs and each saved view (taken by
-    it, or left out where the lab is listed itself). So nothing set under the old name disappears. Worked out as
-    they're read, never saved: what's stored keeps what was typed. The profile's records are read only where a
-    setting names a learned spelling."""
+CARRIED = ("labNicknames", "overview.keyLabs", "trends.defaultLabs", "trends.views", "ranges.overrides")   # (#1695)
+
+
+def _overrides(cfg):
+    rows = (cfg.get("ranges") or {}).get("overrides") if isinstance(cfg.get("ranges"), dict) else None
+    return rows if isinstance(rows, list) else []
+
+
+def _joined_for(db, pid, cfg):
+    """(#1695) labmap.joined_names for profile pid ({"ALT (SGPT)": "ALT"}, most results first), where cfg (nested
+    settings, whole or in part) names a spelling lab-aliases.json learned; else {}, the records not read."""
     from .importers import common
     learned = common.learned_alias()
     nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
-    rows = (cfg.get("ranges") or {}).get("overrides") if isinstance(cfg.get("ranges"), dict) else None
-    rows = rows if isinstance(rows, list) else []
-    names = [*nick, *(x for h, k in _lab_lists(cfg) for x in h[k]), *(r.get("lab") for r in rows if isinstance(r, dict))]
+    names = [*nick, *(x for h, k in _lab_lists(cfg) for x in h[k]), *(r.get("lab") for r in _overrides(cfg) if isinstance(r, dict))]
     if pid is None or not any(isinstance(n, str) and " ".join(n.split()).lower() in learned for n in names):
-        return cfg
+        return {}
     from . import labmap
-    joined = labmap.joined_names(db, pid)
-    if not joined:
-        return cfg
-    cfg = copy.deepcopy(cfg)   # (its values are the registry's defaults and what's stored: never changed in place)
+    return labmap.joined_names(db, pid)
+
+
+def _carry(cfg, joined):
+    """cfg (a copy, changed in place) with what's saved under each name of joined applied to its lab where the lab has
+    none of its own: of two names charted as one lab, the one with the more results (joined's order) only, once."""
+    from . import ranges
     nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
-    rows = (cfg.get("ranges") or {}).get("overrides") if isinstance(cfg.get("ranges"), dict) else None
-    rows = rows if isinstance(rows, list) else []
     for old, new in joined.items():
         if old in nick and new not in nick:
             nick[new] = nick[old]
@@ -1511,14 +1513,59 @@ def carried(db, pid, cfg):
             elif new not in h[k] and new not in out:
                 out.append(new)
         h[k] = out
-    if rows:
-        from . import ranges
-        own = {ranges.norm_name(r.get("lab")) for r in rows if isinstance(r, dict)}
-        by = {ranges.norm_name(old): new for old, new in joined.items()}
-        more = [{**r, "lab": by[ranges.norm_name(r.get("lab"))]} for r in rows
-                if isinstance(r, dict) and ranges.norm_name(r.get("lab")) in by and ranges.norm_name(by[ranges.norm_name(r.get("lab"))]) not in own]
-        rows.extend(more)
+    rows = _overrides(cfg)
+    have = {ranges.norm_name(r.get("lab")) for r in rows if isinstance(r, dict)}
+    for old, new in joined.items():
+        if ranges.norm_name(new) in have:
+            continue
+        mine = [{**r, "lab": new} for r in rows if isinstance(r, dict) and ranges.norm_name(r.get("lab")) == ranges.norm_name(old)]
+        if mine:
+            rows.extend(mine)
+            have.add(ranges.norm_name(new))
     return cfg
+
+
+def carried(db, pid, cfg):
+    """(#1695) Merged settings with those saved under a name profile pid's labs are charted under no more, as a
+    spelling lab-aliases.json learned since ("ALT (SGPT)", charted as ALT: labmap.joined_names), applied to the lab
+    where it has none of its own (its own wins): a name (labNicknames), a range for results without one (its rows
+    copied to it, where it has no row), and its place in the key labs, Labs' first labs and each saved view (taken by
+    it, or left out where the lab is listed itself); of two such names of one lab, the one with the more results. So
+    nothing set under the old name disappears. Worked out as they're read; saved as the lab's own only once it's
+    changed (settled). The profile's records are read only where a setting names a learned spelling."""
+    joined = _joined_for(db, pid, cfg)
+    return _carry(copy.deepcopy(cfg), joined) if joined else cfg   # (a copy: its values are the defaults and what's stored)
+
+
+def carried_one(db, pid, key, value):
+    """(#1695) The value of setting key as merged() gives it (carried), for a change sent with the value it read."""
+    if key not in CARRIED or pid is None:
+        return value
+    return _dig(carried(db, pid, nest({key: value})), key)[0]
+
+
+def settled(db, pid, key, value, as_read):
+    """(#1695) The value to save for setting key of profile pid, changed from a page: as the lab's own, without the
+    entries under the names now charted as it (so one cleared or renamed stays so, never carried back). as_read: made
+    from the value merged() gave (carried already); else from the value as stored (the Settings screen's), carried
+    first, so what it showed is kept."""
+    if key not in CARRIED or pid is None:
+        return value
+    cfg = nest({key: copy.deepcopy(value)})
+    joined = _joined_for(db, pid, cfg)
+    if not joined:
+        return value
+    if not as_read:
+        _carry(cfg, joined)
+    from . import ranges
+    nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
+    for old in joined:
+        nick.pop(old, None)
+    for h, k in _lab_lists(cfg):
+        h[k] = [x for x in h[k] if not (isinstance(x, str) and x in joined)]
+    rows, olds = _overrides(cfg), {ranges.norm_name(o) for o in joined}
+    rows[:] = [r for r in rows if not (isinstance(r, dict) and ranges.norm_name(r.get("lab")) in olds)]
+    return _dig(cfg, key)[0]
 
 
 def may_change(scope, role, is_admin):
@@ -1690,6 +1737,7 @@ def rename(db, key, name, to, pid=None, uid=None, by=None):
     name = _text(name, "The name")
     to = " ".join(to.split()) if isinstance(to, str) else ""
     have = dict(effective(db, pid, uid)[key][0])
+    have = dict(settled(db, pid, key, have, False))   # (#1695) a name carried over to its lab: the lab's own from now on
     if to and to != name:
         have[name] = to
     elif to and key == "labNicknames" and _common.sanguity_name(name):

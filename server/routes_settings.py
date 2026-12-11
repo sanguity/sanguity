@@ -173,10 +173,11 @@ class Value(BaseModel):
     confirm: Any = None   # (#998) what's typed to confirm a change that's asked first (_confirmed)
 
 
-def _unchanged(body, now, d):
+def _unchanged(body, now, d, shown=None):
     """(#923) Refuse (409) a change sent with the value it was read at ("was") when the setting holds another now: the
-    page shows it as it is (it reads it again) and the change is made again on that. Call inside the transaction."""
-    if "was" in body.model_fields_set and body.was != now:
+    page shows it as it is (it reads it again) and the change is made again on that. Call inside the transaction.
+    shown: (#1695) the value as the pages read it (settings.carried_one), which a page's "was" may be instead."""
+    if "was" in body.model_fields_set and body.was != now and (shown is None or body.was != shown):
         raise HTTPException(409, f"“{d.label}” was changed since this page read it, in another tab or by someone else. "
                                  "It's shown as it is now: make your change again.")
 
@@ -194,8 +195,12 @@ def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), d
         return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
     try:
         with dbm.transaction(db):
-            _unchanged(body, settings.effective(db, pid, s["id"])[key][0], d)
-            settings.put(db, key, body.value, pid=pid, uid=s["id"], by=s["id"])
+            now = settings.effective(db, pid, s["id"])[key][0]
+            shown = settings.carried_one(db, pid, key, now)   # (#1695) a setting carried over to a lab, as the pages read it
+            _unchanged(body, now, d, shown)
+            # (#1695) made from the value as read (carried) or as stored: saved as the lab's own either way
+            as_read = "was" in body.model_fields_set and body.was == shown and shown != now
+            settings.put(db, key, settings.settled(db, pid, key, body.value, as_read), pid=pid, uid=s["id"], by=s["id"])
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))

@@ -753,15 +753,20 @@ def listed(db, pid, shown, series=None):
 
 def joined_names(db, pid):
     """(#1695) {a name charted no more: the lab it's charted as} for profile pid's series that listed charts as their
-    lab ("ALT (SGPT)": "ALT"), for a setting saved under such a name to apply to its lab (settings.carried, a share
-    link's pick)."""
+    lab ("ALT (SGPT)": "ALT"), the name with the most results first, for a setting saved under such a name to apply to
+    its lab (settings.carried) and a share link's pick (share_links)."""
     series, shown = _series(db, pid), refiled_as(db, pid)
     joined = listed(db, pid, shown, series)
-    out = {}
+    if not joined:
+        return {}
+    counts = dict(db.execute("SELECT series_id, COUNT(*) FROM results WHERE profile_id=? GROUP BY series_id", (pid,)).fetchall())
+    out, size = {}, collections.Counter()
     for sid, _, _, b in series:
         if sid in joined:
-            out.setdefault(str(shown.get(sid, b["name"])), joined[sid])
-    return out
+            name = str(shown.get(sid, b["name"]))
+            out.setdefault(name, joined[sid])
+            size[name] += counts.get(sid, 0) + len(b.get("txt") or [])
+    return {n: out[n] for n in sorted(out, key=lambda n: (-size[n], n))}   # (the most results first: two names of one lab)
 
 
 def follow_rebuild(db, pid, old_imports, iid):
