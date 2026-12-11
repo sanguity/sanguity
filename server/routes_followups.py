@@ -4,7 +4,7 @@ carries the records whole (records.page_reply), as an own medication's does, and
 as "followup" (what was done, never what it says).
 
   POST   /api/profiles/{pid}/followups          {text, due | in_n + in_unit (+ from), about, show, done} -> {"id"}
-  PUT    /api/profiles/{pid}/followups/{fid}    the same, all of it, with "was": its rev as the page read it (#1563)
+  PUT    /api/profiles/{pid}/followups/{fid}    the same, all of it, with "was": its rev as the page read it (#1563; none: refused)
   PATCH  /api/profiles/{pid}/followups/{fid}    {done}: marked done or not, nothing else sent (#1563)
   DELETE /api/profiles/{pid}/followups/{fid}    -> {"removed": what it was, for an Undo to add again}
 """

@@ -870,9 +870,11 @@ function saveNow(it, card) {
   it.path = path;
   const q = it.queue = (it.queue || Promise.resolve()).then(async () => {
     if (SET_LEAVING || !it.dirty()) return;
-    const value = it.value(), was = [{key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from, wrote: {value}}], read = wasOf(it.st.value);
+    const value = it.value(), was = [{key: it.st.key, label: it.st.label, value: it.st.value, from: it.st.from, wrote: {value}}];
     let now = it;
     const live = () => { const x = SET_ITEMS[it.st.key]; now = x && x !== it && x.node.isConnected && x.node.closest(".card")?.sgPid === pid ? x : it; card = now.node.closest(".card") || card; };
+    live();
+    const read = wasOf(now.st.value);   // (#1563) drawn again since: what's stored, the one drawn now has (a save before marks it)
     it.sending = value;
     try { await call(path, "PUT", {value, ...read}, {keepalive: true}); }
     catch (e) {
@@ -882,7 +884,7 @@ function saveNow(it, card) {
       live();
       if (e.status === 409 && "was" in read && typeof e.detail === "string") {   // (#1563) changed since: read again, shown as it is now
         const kept = (await stored(base).catch(() => null) || {})[it.st.key];
-        if (kept) { now.back(kept.value, kept.from); now.put(kept.value, false); }
+        if (kept) { now.back(kept.value, kept.from); now.put(kept.value, false); } else now.refuse();   // (none: held, for the bar's Save)
         sayIn(now.msg, e.message, true); return;
       }
       sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse();

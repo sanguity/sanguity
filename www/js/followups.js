@@ -46,9 +46,9 @@ async function ownSend(method, path, body, msg, again = null) {
   return j;
 }
 /* (#1563) a form's save refused because someone saved the item since this page read it (409, said in msg): Load it
-   again reads the records again and draws the form again from them (again()), what was typed given up, as it said */
+   again reads the records again and draws the form again from them (again()), what was typed given up, as it says */
 function staleSaid(msg, said, again) {
-  sayIn(msg, [said + " ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
+  sayIn(msg, [said + " What you typed here isn't kept when you do. ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
     let r;
     try { r = await api(`profiles/${PROFILE.id}/data`); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
     if (!r.ok) { sayIn(msg, `Couldn't load it again (${r.status}).`, true); return; }
