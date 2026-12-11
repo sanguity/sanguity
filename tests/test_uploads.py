@@ -757,7 +757,7 @@ class Uploads(unittest.TestCase):
             z.writestr("uploads/4/portal/labs.csv", LAB_CSV)
             z.writestr("uploads/5/portal/letter.pdf", pdf)
         export.import_archive(db, pid, src)
-        free, held = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 ORDER BY id", (pid,))]
+        free, held = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back != 0 ORDER BY id", (pid,))]
         (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
         r = self.c["edna"].post(f"/api/profiles/{pid}/manual", headers=H, json={"save": True, "items": [
             {"kind": "document", "date": "2026-07-02", "title": "Letter (fictional)", "doctype": "letter",
@@ -786,7 +786,7 @@ class Uploads(unittest.TestCase):
             for n in (4, 5, 6, 7):
                 z.writestr(f"uploads/{n}/portal/labs.csv", LAB_CSV)
         export.import_archive(db, pid, src)
-        queued, review, saved, free = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=1 ORDER BY id", (pid,))]
+        queued, review, saved, free = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back != 0 ORDER BY id", (pid,))]
         (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
         with dbm.transaction(db):
             other = records.store(db, pid, {"events": [{"id": 1, "t": "2026-01-06T09:00:00", "k": "lab", "title": "Lab (fictional)"}],
@@ -803,6 +803,55 @@ class Uploads(unittest.TestCase):
         self.assertFalse(os.path.exists(uploads.folder(pid, free)))
         (detail,) = [json.loads(crypto.dec(r_[0])) for r_ in db.execute("SELECT detail FROM activity WHERE action='undo' AND profile_id=?", (pid,))]
         self.assertEqual(detail["uploads"], [free])
+
+    def test_undoing_a_command_line_import_keeps_an_earlier_loads_put_back_uploads(self):   # #1729
+        """Undoing an export loaded with server.manage import discarded every upload any export had put back in the
+        profile: an earlier export's, whose records it had replaced, and one an install from before kept (#944), too.
+        Now it discards only the uploads its own load put back. A data.json folder loaded after an export replaces
+        its records too, so undoing that one keeps the export's uploads."""
+        db = self.db
+        pid = prof.create_profile(db, "Two loads (fictional)", owner_id=self.uid["edna"])
+
+        def export_zip(name, n):
+            src = os.path.join(TMP, name)
+            with zipfile.ZipFile(src, "w") as z:
+                z.writestr("data.json", json.dumps({"events": [{"id": 1, "t": "2026-01-05T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                                    "details": {}, "labs": [], "costs": []}))
+                z.writestr(f"uploads/{n}/portal/labs.csv", LAB_CSV)
+            return src
+
+        def undo_latest():
+            (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
+            r = self.c["edna"].post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+
+        def put_back():
+            return {r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back != 0", (pid,))}
+
+        older = uploads.create(db, pid, None, put_back=True)   # as an install from before kept one (#944: put_back 1)
+        uploads.add_file(db, pid, older, "portal/older.csv", io.BytesIO(LAB_CSV))
+        uploads.finish(db, pid, older, unzip=False)
+        export.import_archive(db, pid, export_zip("export-1729-a.zip", 4))
+        (a,) = put_back() - {older}
+        export.import_archive(db, pid, export_zip("export-1729-b.zip", 5))   # replaces the first load's records
+        (b,) = put_back() - {older, a}
+        undo_latest()
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE profile_id=?", (pid,)).fetchall())
+        self.assertEqual(state, {older: "ready", a: "ready", b: "discarded"})
+        self.assertEqual(uploads.manifest(db, pid, a), ["portal/labs.csv"], "the first load's files kept")
+        self.assertTrue(os.path.isdir(uploads.folder(pid, a)))
+        self.assertFalse(os.path.exists(uploads.folder(pid, b)))
+        export.import_archive(db, pid, export_zip("export-1729-c.zip", 6))
+        (c,) = put_back() - {older, a, b}
+        folder = os.path.join(TMP, "dataset-1729")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "data.json"), "w") as f:
+            json.dump({"events": [{"id": 1, "t": "2026-02-05T09:00:00", "k": "visit", "title": "Later visit (fictional)"}],
+                       "details": {}, "labs": [], "costs": []}, f)
+        prof.import_dataset(db, pid, folder)   # a data.json folder loaded after it: it put back no upload
+        undo_latest()
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE profile_id=?", (pid,)).fetchall())
+        self.assertEqual(state, {older: "ready", a: "ready", b: "discarded", c: "ready"})
 
     def test_an_import_whose_upload_cant_be_kept(self):   # #1056
         """server.manage import with an upload this server can't keep: the records were replaced first, the error read
