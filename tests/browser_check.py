@@ -36874,13 +36874,13 @@ def main():
                         page.fill("#pwCur", PW if now != "wrong" else "not the password at all")
                         page.fill("#pwNew", "short" if now == "short" else "a brand new long passphrase")
                         page.fill("#pwNew2", new2)
-                        js("scrollTo(0, 0); document.getElementById('pwMsg').textContent = ''")
+                        js("scrollTo(0, 0); document.getElementById('pwMsg').textContent = ''; (document.getElementById('pwErr') || {}).textContent = ''")
                         page.press("#pwNew2", "Enter")
-                        page.wait_for_function("document.getElementById('pwMsg').textContent.length > 0", timeout=10000)
+                        page.wait_for_function("document.getElementById('pwMsg').textContent.length + (document.getElementById('pwErr')?.textContent.length || 0) > 0", timeout=10000)
                         settle(150)
                         pw544[f"{w} {now}"] = js("""(() => { const p = getComputedStyle(document.documentElement), foot = innerHeight - parseFloat(p.scrollPaddingBottom),
-                          m = document.getElementById('pwMsg').getBoundingClientRect(), a = document.activeElement, r = a.getBoundingClientRect();
-                          return [a.id, document.getElementById('pwMsg').textContent.split('.')[0], m.top >= 0 && m.bottom <= foot + 1 && r.top >= 0 && r.bottom <= foot + 1]; })()""")
+                          m = (document.getElementById('pwErr')?.textContent ? document.getElementById('pwErr') : document.getElementById('pwMsg')).getBoundingClientRect(), a = document.activeElement, r = a.getBoundingClientRect();
+                          return [a.id, (document.getElementById('pwErr')?.textContent || document.getElementById('pwMsg').textContent).split('.')[0], m.top >= 0 && m.bottom <= foot + 1 && r.top >= 0 && r.bottom <= foot + 1]; })()""")
             finally:
                 page.unroute("**/api/me/password", pw_answer544)
                 page.set_viewport_size(vp544)
@@ -36888,6 +36888,20 @@ def main():
             said544 = ["Your current password is wrong", "The new passwords don't match", "Use at least", "Password changed"] * 2
             check("Settings → Password's replies in sight at 375×667 and 844×390, above a phone's tabs, focus kept on Repeat new password (#544)",
                   len(pw544) == 8 and all(v[0] == "pwNew2" and v[1].startswith(s) and v[2] for v, s in zip(pw544.values(), said544)), pw544)
+            # #1510: Change password with a field empty says which, on it: the field marked invalid, described by the words, focused
+            page.goto(base + "/settings.html?profile=1#password")
+            page.wait_for_selector("#pwCur", state="visible", timeout=10000)
+            pw1510 = {}
+            for what, cur, new, rep_, field, said in (("new empty", PW, "", "", "pwNew", "Type a new password."), ("current empty", "", "a brand new long passphrase", "a brand new long passphrase", "pwCur", "Type your current password."),
+                                                       ("repeat empty", PW, "a brand new long passphrase", "", "pwNew2", "Type the new password again.")):
+                page.fill("#pwCur", cur); page.fill("#pwNew", new); page.fill("#pwNew2", rep_)
+                page.locator("#pwForm").get_by_role("button", name="Change password").click()
+                pw1510[what] = js("""(() => { const a = document.activeElement, e = document.getElementById(a.getAttribute('aria-errormessage') || 'none');
+                  return [a.id, a.getAttribute('aria-invalid'), e && e.textContent, (a.getAttribute('aria-describedby') || '').includes(e ? e.id : '-')]; })()""")
+                pw1510[what] = pw1510[what] and [pw1510[what][0], pw1510[what][1], pw1510[what][2] == said, pw1510[what][3], field]
+            check("Settings → Password with a field empty says which on it: marked invalid, described by the words, focused; nothing is sent (#1510)",
+                  all(v == [v[4], "true", True, True, v[4]] for v in pw1510.values()) and len(pw1510) == 3
+                  and ax_said(page, "#pwNew2")[1] == "Type the new password again." and js("document.getElementById('pwErr').hasAttribute('role')") is False, pw1510)
             # #320: on a phone the account pages' tables hid their headings and left the values on their own (Admin's "off" and
             # "10", two dates per device): each cell is labelled with its column's name now, the one name a screen reader
             # hears as the hidden headings are hidden from it too; axe-core clean, light and dark
