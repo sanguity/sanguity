@@ -206,6 +206,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   taken at 10:50 is the 11:00's. Today says a dose from the evening before was yesterday's ("Taken · yesterday 11:50
   PM"), and lists a dose logged today for yesterday's or tomorrow's time under Also, saying which; a viewer's Today now
   shows a row filled by last evening's dose instead of "Nothing logged today." (#1581).
+- Notifications: a recovery-code sign-in and turning off your own two-factor sign-in now say that your notification
+  topic is new, as a password change already did, and every topic made new along with another change (a password
+  change or an admin's password or two-factor reset, a recovery-code sign-in, signing out other devices, a passkey
+  removed, another notification server), rather than by **Make a new topic**, marks Settings → Notifications with "Your notification topic is new: subscribe to it again" until its address is copied
+  or a test reaches it, so dose reminders no longer stop silently while the ntfy app stays on the old topic (#1558).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
