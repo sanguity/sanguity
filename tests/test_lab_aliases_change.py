@@ -409,6 +409,26 @@ class AliasChange(unittest.TestCase):
             self.assertEqual(r.status_code, 200, (key, r.text))
             self.assertIn("ALT", json.dumps(self.dig(self.cfg(pid), key)), (key, "what it carried kept"))
 
+    def test_a_carried_setting_sent_with_was_before_as_read(self):   # #1730
+        """A carried setting's change sent as the page is left while one is on its way (was_before, #1730): was_before
+        the carried value as the page read it, "was" another: saved as_read, as the same sent with that "was" is"""
+        drop = {"labNicknames": lambda v: {k: x for k, x in v.items() if k != "ALT"},
+                "overview.keyLabs": lambda v: [x for x in v if x != "ALT"],
+                "trends.defaultLabs": lambda v: [x for x in v if x != "ALT"],
+                "trends.views": lambda v: [{**x, "labs": ["Sodium, Blood"]} for x in v],
+                "ranges.overrides": lambda v: [x for x in v if x["lab"] != "ALT"]}
+        got = {}
+        for how in ("was", "was_before"):
+            pid = self.joined_with_settings(f"Sent with {how}", self.SAVED)
+            for key, change in drop.items():
+                read = self.dig(self.cfg(pid), key)
+                body = {"value": change(read), "was": read} if how == "was" else {"value": change(read), "was": "stale (fictional)", "was_before": read}
+                r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json=body, headers=H)
+                self.assertEqual(r.status_code, 200, (how, key, r.text))
+            got[how] = {k: self.stored(pid)[k] for k in drop}
+        self.assertNotIn("ALT", json.dumps(got["was"]), "cleared as read: stays cleared")
+        self.assertEqual(got["was_before"], got["was"])
+
     def test_a_carried_setting_cleared_or_renamed_stays_so(self):
         """A name, key lab, first lab, view's lab or range carried over to ALT, cleared or changed from a page: the change
         is ALT's own, and the entry under "ALT (SGPT)" it came from goes, so it doesn't come back"""

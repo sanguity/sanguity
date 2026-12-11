@@ -988,6 +988,44 @@ class Settings(unittest.TestCase):
         self.assertEqual(ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:2], "was": kinds}, headers=H).status_code, 409)
         ada.post("/api/settings/install/reset", json={"section": "sync"}, headers=H)
 
+    def test_was_before_on_a_profile_and_the_install(self):   # #1730
+        """was_before on a profile's setting (the symptom groups) and the install's (the attachment kinds): with "was"
+        another, it's saved when was_before is what's stored, and refused (409) when neither is; a viewer is refused as
+        without it; and sent without "was", it does nothing: saved as a change without "was" is"""
+        pid = self.fresh_profile("was_before (fictional)")
+        db = dbm.connect()
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["kim"], pid))
+        db.close()
+        url = f"/api/profiles/{pid}/settings/journal.groups"
+        put = lambda who, value, **kw: self.c[who].put(url, json={"value": value, **kw}, headers=H)   # noqa: E731
+        groups = lambda: self.merged(pid)["journal"]["groups"]   # noqa: E731
+        migraine, asthma = {"name": "Migraine day", "symptoms": ["Headache"]}, {"name": "Asthma flare", "symptoms": ["Wheeze"]}
+        self.assertEqual(put("robin", [migraine]).status_code, 200)
+        r = put("lee", [migraine, asthma], was=[asthma], was_before=[migraine])   # the editor: was another, was_before stored
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(groups(), [migraine, asthma])
+        r = put("lee", [asthma], was=[asthma], was_before=[migraine])   # neither is what's stored
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("changed since", r.json()["detail"])
+        self.assertEqual(groups(), [migraine, asthma], "left as it is")
+        now = groups()
+        r = put("kim", [], was=now, was_before=now)   # a viewer: refused as without it
+        self.assertEqual(r.status_code, 403, r.text)
+        self.assertEqual(r.json(), put("kim", [], was=now).json())
+        self.assertEqual(groups(), now)
+        self.assertEqual(put("lee", [asthma], was_before=[{"name": "Stale (fictional)"}]).status_code, 200, "was_before alone: as no was")
+        self.assertEqual(groups(), [asthma])
+        self.assertEqual(put("lee", [migraine], was_before=[asthma]).status_code, 200)
+        self.assertEqual(groups(), [migraine])
+        # the install's: an admin, "was" another, was_before what's stored
+        ada = self.c["ada"]
+        kinds = {st["key"]: st for sec in ada.get("/api/settings/install").json()["sections"] for st in sec["settings"]}["sync.attachTypes"]["value"]
+        r = ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:1], "was": ["stale (fictional)"], "was_before": kinds}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:2], "was": kinds, "was_before": ["stale (fictional)"]}, headers=H)
+        self.assertEqual(r.status_code, 409, r.text)
+        ada.post("/api/settings/install/reset", json={"section": "sync"}, headers=H)
+
     def test_a_save_sent_as_the_page_is_left_may_come_before_the_one_on_its_way(self):   # #1730
         """Units lb, then ft/in sent as the page is left while lb is on its way (saveLeft): "was" lb's value, and
         "was_before" the value lb was made from. Whichever reaches the server first, both are saved; ft/in first, lb
