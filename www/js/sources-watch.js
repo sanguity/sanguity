@@ -184,7 +184,8 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         if (has && !await ask({title: "Make a new secret?", message: "The phone using the current one stops uploading until you give it the new one.",
                                action: "Make new secret", danger: true})) return;
         go.disabled = true;
-        try { const r = await call(`profiles/${PID}/watch/receiver/rotate`, "POST", {}); SECRET = r.secret; drawWatch(r); $("#watch button[aria-label=\"Copy the secret\"]")?.focus(); }
+        try { const r = await call(`profiles/${PID}/watch/receiver/rotate`, "POST", {}); SECRET = r.secret; drawWatch(r); $("#watch button[aria-label=\"Copy the secret\"]")?.focus();
+          announce("New secret made. It's shown only now: copy it into the phone app."); }   // (#1593)
         catch (e) { sayIn(msg, e.message, true); go.disabled = false; }
       }});
     return present(

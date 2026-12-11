@@ -93,6 +93,14 @@ function sideNav(o) {
   const clear = () => { search.value = ""; apply(); search.focus(); };
   // a part's words outside its .set rows: what's shown, and its ⓘ's words (hidden until opened)
   const ownWords = n => [...n.childNodes].map(c => c.nodeType === 3 ? c.data : c.nodeType === 1 && !c.matches(".set, .set-in") && (!c.hidden || c.matches(".about-words")) ? " " + ownWords(c) : "").join("");
+  // (#1593, WCAG 4.1.3) while searching, how many parts match, said 600 ms after the last key and only when it changed
+  let counted = null, countWait = null;
+  function sayCount(n, typed) {
+    clearTimeout(countWait);
+    if (!n) { counted = null; return; }   // (none: said by the empty state, below)
+    if (counted === n + typed) return;
+    countWait = setTimeout(() => { counted = n + typed; announce(`${n} ${n === 1 ? "part matches" : "parts match"} “${typed}”`); }, 600);
+  }
   function apply() {
     const typed = search.value.trim(), q = typed.toLowerCase(), gs = listed();
     for (const line of main.querySelectorAll(".set-in")) line.remove();   // (put back below while searching)
@@ -144,6 +152,7 @@ function sideNav(o) {
     shown = [...on];
     if (bar) bar.draw();
     const found = !!q && on.size > 0;
+    sayCount(found ? on.size : 0, typed);
     for (const a of list.querySelectorAll("a")) {
       const g = byId(a.dataset.group), dirty = dirtyIn(partsOf(g)).length > 0, mark = a.querySelector(".set-nav-dirty");
       a.setAttribute("aria-current", !q && g === current ? "page" : "false");
