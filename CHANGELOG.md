@@ -231,6 +231,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Emergency card: control characters, lone surrogates and bidirectional controls are dropped from its text, which a
   lone surrogate made fail with a server error; any other text saved with a lone surrogate (a journal entry) is
   refused with "The text has a character that can't be saved." instead of a server error (#1561).
+- Outbound proxy: a notification server on 100.64.0.0/10 (Tailscale, carrier-grade NAT), which may use http:// as a
+  local one, is now reached directly like the other local addresses, instead of through the proxy with its token
+  unencrypted (#1554).
+- Outbound proxy: its help and the README now say that Health Links are the exception to the proxy looking up names:
+  the server looks up a link's host itself, to check it's a public address, then connects to that address through the
+  proxy (#1552).
+- Health Links: a link's server that sends its answer a byte at a time is now cut off after four times the wait for
+  a Health Link's server (`SHL_TIMEOUT`) for one request, redirects included, and eight times it for the whole link
+  (its manifest and every file), with "took too long to send it", instead of holding one of the server's workers for
+  as long as it keeps sending (#1550).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
