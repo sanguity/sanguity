@@ -324,6 +324,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Labs' Latest results now show the date a result was taken under its value, not under the change, where it read as the
   change's date; the Change column says what it is measured from ("since Aug 12, 2026"), and a screen reader reads each
   row's value, unit and date together (#1694).
+- Find your provider: Set up (for an admin) opens Settings → Connected sources with the provider handed over in this
+  browser once, not in the page's address, so neither the provider's name nor its FHIR base stays in the browser's
+  history or address suggestions after Log out (#1644).
+- Sources: a link's `?problem=` no longer shows its words in a warning card as if the app said them, and the
+  unused `GET` way of starting a connected source's sign-in that sent it there is gone (#1485).
+- Export everything and the tax-year report: on an HTTPS install, a request the browser makes for a picture, a frame
+  or a style, as an imported HTML record could, is refused and no longer logs an export in the activity of whoever
+  opened the record (#1484).
+- Demo profile: only the people it's shared with see its name on Settings → Install → General, and only its owner
+  can remove it, as for any profile; an admin it isn't shared with is told there's one, and nothing of it (#1474).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
