@@ -21791,6 +21791,39 @@ def main():
             c1424.close()
             check("At 188 px with text at 200% (#1424): the sign-in page, setup and an upload's review don't scroll sideways", all(w <= c for w, c in got1424.values()), got1424)
             check("…and the review's counts (new, already here, possibly the same) are a list", re.search(r"- list:(\n\s+- listitem: .*){3}", snap1424) is not None, snap1424)
+            # ---- #1458, #732, #681, #807: with text at 200% (the root's size, as the browser's own setting makes it) no word breaks
+            # in the middle (a name or a title on two lines, "Inconclus / ive") where the layout can give it the room: the words
+            # of letters, four to sixteen of them, in what's shown, each on one line (a longer one, a path or a link may break
+            # as the last resort); a screen reader's hidden text isn't looked at. Each page in a context of its own, the
+            # records tab switched to once it's there
+            BROKEN1458 = r"""() => { const out = [], seen = new Set(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+              const hidden = a => { for (; a && a !== document.body; a = a.parentElement) { const c = getComputedStyle(a); if (c.clipPath !== 'none' || (c.position === 'absolute' && a.getBoundingClientRect().width < 4)) return true; } return false; };
+              for (let n; (n = w.nextNode()); ) { const p = n.parentElement; if (!p || !p.checkVisibility() || p.closest('svg, script, style, [hidden]')) continue;
+                const b = p.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || hidden(p)) continue;
+                for (const m of n.textContent.matchAll(/(?<![\p{L}\d])\p{L}{4,16}(?![\p{L}\d])/gu)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+                  if (new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size > 1 && !seen.has(m[0])) { seen.add(m[0]); out.push(m[0] + ' in ' + (p.closest('[id]') || p).id + '.' + String(p.className).split(' ')[0]); } } }
+              return out; }"""
+            def broken_at(width, path, tab=None, text=2):
+                c = browser.new_context(viewport={"width": width, "height": 900}, bypass_csp=True)
+                c.add_cookies([{k: v[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for v in page.context.cookies() if v["name"] == "sg_session"])
+                q = c.new_page()
+                q.goto(base + "/" + path)
+                q.wait_for_load_state("networkidle")
+                if tab:
+                    q.evaluate("t => switchTab(t)", tab)
+                q.wait_for_timeout(800)
+                q.evaluate("k => { document.documentElement.style.fontSize = k * 100 + '%'; }", text)
+                q.wait_for_timeout(800)
+                got = q.evaluate(BROKEN1458)
+                c.close()
+                return got
+            bad1458 = {f"{w} px {name}": got for w, path, tab, name in
+                       ((320, "?profile=1", "timeline", "Timeline"), (320, "?profile=1", "labs", "Labs → Latest"), (900, "?profile=1", None, "Overview"),
+                        (320, "sources.html?profile=1#overview", None, "Sources → Overview"), (412, "sources.html?profile=1#overview", None, "Sources → Overview"),
+                        (320, "sharing.html?profile=1#activity", None, "Sharing → Activity"), (900, "sharing.html?profile=1#activity", None, "Sharing → Activity"))
+                       if (got := broken_at(w, path, tab))}
+            check("With text at 200% (#1458) no word breaks mid-word on the Timeline, Labs → Latest and the Overview, nor in Sources' Overview and Sharing's Activity, at 320 to 900 px",
+                  not bad1458, bad1458)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
