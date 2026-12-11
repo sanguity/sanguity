@@ -760,6 +760,8 @@ jobs:
         run: |
           docker stop -t 30 sanguity-aio
           [ "$(docker inspect -f '{{.State.ExitCode}}' sanguity-aio)" = 0 ] || { echo "it exited with an error"; exit 1; }
+          # (#1643) the template's --restart unless-stopped would hide a crash on the way: it never restarted
+          [ "$(docker inspect -f '{{.RestartCount}}' sanguity-aio)" = 0 ] || { echo "it crashed and was restarted"; exit 1; }
 
       - name: "Under a URL base, on built-in HTTPS (#1178): compose.release.yaml with URL_BASE=/sanguity and a self-signed certificate on port 8443"
         run: |
