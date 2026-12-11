@@ -192,6 +192,20 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   then (#780): at the first start of this version, each such result whose lab event printed the range ("<5", ">60")
   gets it from there, so a value exactly at the limit (5 against "<5") is flagged High; the app's log says how many
   (#812).
+- A medication's schedule now runs from the medication's start: one added with a start after today no longer gives
+  dose notifications, calendar feed events or missed doses in the counts before it starts, and Add a
+  schedule's From starts at its start instead of today (#1412).
+- Dose notifications: two schedule lines at the same clock time in two time zones (08:00 New York and 08:00 Los
+  Angeles) now each get their dose notified; only the first was. A dose notified in the minutes before upgrading isn't
+  notified again after it (#1572).
+- A dose logged without its scheduled time (from the phone, or typed in the medication's drawer) now goes to a
+  scheduled dose within two hours on either side of midnight: the nearest whose time had come, unless one still to
+  come is within 30 minutes and nearer, or none has come. A 23:30 dose taken at 00:10, or a 00:30 dose taken at 23:50
+  the evening before, counts as taken in the week's counts, the visit summary and Today's doses instead of as missed
+  and as another dose; with doses at 22:30 and 00:30 one taken at 23:50 is the 22:30's, and with 09:00 and 11:00 one
+  taken at 10:50 is the 11:00's. Today says a dose from the evening before was yesterday's ("Taken · yesterday 11:50
+  PM"), and lists a dose logged today for yesterday's or tomorrow's time under Also, saying which; a viewer's Today now
+  shows a row filled by last evening's dose instead of "Nothing logged today." (#1581).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
