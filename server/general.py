@@ -5,7 +5,7 @@ keys it holds, never a key), nothing holds health data, and nothing is contacted
 The way it's deployed: SANGUITY_DEPLOYMENT, which each of deploy/'s templates and both compose files set
 (deploy/check.py checks), and the all-in-one container sets for itself (docker/allinone.py). Unset (the server started
 some other way, or from an install from before #1004): "other", which names each place."""
-import os, re
+import functools, os, re
 
 from . import config, crypto, server_settings, settings
 
@@ -163,20 +163,20 @@ STAGE = "beta"   # (#1196) the release's stage, in words beside the version (foo
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # a checkout's top: its CHANGELOG.md and .git
 
 
-def _release():
+def _release(root):
     """(#1405) The last released version a checkout's CHANGELOG.md names (its last `## [X.Y.Z]` heading), or None."""
     try:
-        with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
+        with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
             found = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", f.read(), re.M)
     except OSError:
         return None
     return found[0] if found else None   # (the newest is first)
 
 
-def _commit():
+def _commit(root):
     """(#1405) The checked-out commit's first 7 characters, read from .git/HEAD (and its ref, or packed-refs) without
     running git; None where it can't be read."""
-    git = os.path.join(ROOT, ".git")
+    git = os.path.join(root, ".git")
     try:
         with open(os.path.join(git, "HEAD"), encoding="utf-8") as f:
             head = f.read().strip()
@@ -193,6 +193,14 @@ def _commit():
     return head[:7] if re.fullmatch(r"[0-9a-f]{40,64}", head) else None
 
 
+@functools.lru_cache(maxsize=8)
+def _checkout_label(root):
+    """(#1405) "<last release>-dev (<commit>)" for the checkout at root, read once: every /api/me says it, and a
+    checkout's CHANGELOG.md is half a megabyte (a pull takes a restart to run anyway)."""
+    rel, commit = _release(root), _commit(root)
+    return (f"{rel}-dev" if rel else "a checkout") + (f" ({commit})" if commit else "")
+
+
 def version():
     """{"version": SANGUITY_IMAGE_VERSION or None, "checkout": True for a checkout of the source (no release number),
     "stage": STAGE or None, "label": how it's named to a person}: the released image sets the version as it's built
@@ -205,8 +213,7 @@ def version():
     if v and not checkout:
         label = v
     else:
-        rel, commit = _release(), _commit()
-        label = (f"{rel}-dev" if rel else "a checkout") + (f" ({commit})" if commit else "")
+        label = _checkout_label(ROOT)
     return {"version": v, "checkout": checkout, "stage": STAGE or None, "label": label}
 
 
