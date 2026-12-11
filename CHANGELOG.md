@@ -269,6 +269,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   root can open, which the app couldn't read (with the folder root's own or not there yet it stays root and says so);
   the README and the Unraid notes give the all-in-one's whole restore command, after a first start on a new machine
   (#1538).
+- The phone receiver's status file (`receiver-status.json`, beside its keys) is now sealed with the app's key like every other file it writes; one left plain by the version before is read and sealed by the next write (#1619).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
