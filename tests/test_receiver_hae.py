@@ -445,6 +445,35 @@ class Upload(unittest.TestCase):
         store = rx.Store("7")
         self.assertTrue(rx.fold({"7": store}, q[0]), "folded in from raw/")
 
+    def test_one_profiles_slow_uploads_dont_refuse_another_profiles(self):   # #1482
+        """Of the AUTH_READS, one profile holds at most two at once: while two of its uploads are still coming in, a
+        third of its own is answered 503 and another profile's is taken."""
+        self.queued()
+        socks = []
+        try:
+            for _ in range(2):   # two uploads of profile 7, each with only the start of its body sent
+                c = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10)
+                socks.append(c)
+                c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Length: 100000\r\n"
+                           "Authorization: Bearer fictional-second-profile-secret\r\n\r\n{").encode())
+            held = getattr(rx, "reads_held", lambda: 2)
+            for _ in range(50):
+                if held() >= 2:
+                    break
+                threading.Event().wait(0.1)
+            b = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-15 08:00:00", 1482))]}})
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 503, "a third of its own")
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-first-profile-secret"), 200, "another profile's")
+        finally:
+            for c in socks:
+                c.close()
+        self.assertEqual([slot for slot, _, _ in self.queued()], [""])
+        for _ in range(50):
+            if self.free_reads() == getattr(rx, "AUTH_READS", 4):
+                break
+            threading.Event().wait(0.1)
+        self.assertEqual(self.free_reads(), getattr(rx, "AUTH_READS", 4), "their reads let go once they're gone")
+
     # ---- refused before the body is read, and bad signatures slowed (#222)
     def setUp(self):
         rx.throttle = rx.BadSignatures()   # each test from a clean slate
