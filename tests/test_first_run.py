@@ -336,7 +336,7 @@ class FirstRun(unittest.TestCase):
         self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], None)
         self.assertEqual(other.get("/api/settings/install/demo").json()["profile"], None)
 
-    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
     def test_3c_the_demo_card_says_what_it_may(self):   # #1474
         """Settings → Install → General's Demo profile card (www/js/gen-demo.js), drawn from each answer: not shared
         with you, a line saying there's one and nothing of it, no Open or Remove; a member's, its name and Open, and
