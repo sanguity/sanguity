@@ -21762,7 +21762,7 @@ def main():
             # of a lab file chosen on Sources → Upload, left unsaved and cancelled. The review's counts (new, already
             # here, possibly the same) are a list in the accessibility tree, not a flat run of words
             W1424 = "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
-            got1424, snap1424 = {}, ""
+            got1424, snap1424, snap1424w, h1bad1424 = {}, "", "", []
             for name1424 in ("login.html", "setup.html"):
                 c1424 = browser.new_context(viewport={"width": 188, "height": 800}, bypass_csp=True)
                 p1424 = c1424.new_page()
@@ -21773,6 +21773,8 @@ def main():
                 p1424.evaluate("document.documentElement.style.fontSize = '200%'")
                 p1424.wait_for_timeout(300)
                 got1424[name1424] = p1424.evaluate(W1424)
+                if not p1424.evaluate("(() => { const r = document.querySelector('h1').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= document.documentElement.clientWidth; })()"):
+                    h1bad1424.append(name1424)
                 c1424.close()
             c1424 = browser.new_context(viewport={"width": 188, "height": 800}, bypass_csp=True)
             c1424.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
@@ -21786,11 +21788,16 @@ def main():
             p1424.wait_for_timeout(400)
             got1424["review"] = p1424.evaluate(W1424)
             snap1424 = p1424.locator(".import-job").last.aria_snapshot()
+            p1424.set_viewport_size({"width": 900, "height": 900})   # (wide enough for each kind's tile to list a few of what it holds)
+            p1424.wait_for_timeout(400)
+            snap1424w = p1424.locator(".import-job").last.aria_snapshot()
             p1424.evaluate(f"{last_card}.querySelector('.imp-actions button').click()")   # Cancel: nothing is kept
             p1424.wait_for_function("document.querySelector('.imp-actions') === null", timeout=10000)
             c1424.close()
             check("At 188 px with text at 200% (#1424): the sign-in page, setup and an upload's review don't scroll sideways", all(w <= c for w, c in got1424.values()), got1424)
             check("…and the review's counts (new, already here, possibly the same) are a list", re.search(r"- list:(\n\s+- listitem: .*){3}", snap1424) is not None, snap1424)
+            check("…each page's heading is in view whole, and what each kind of record holds in the review is a list too (#1424)",
+                  not h1bad1424 and re.search(r"- list:\n\s+- listitem: .*Platelet Count", snap1424w) is not None, [h1bad1424, snap1424w])
             # ---- #1458, #732, #681, #807: with text at 200% (the root's size, as the browser's own setting makes it) no word breaks
             # in the middle (a name or a title on two lines, "Inconclus / ive") where the layout can give it the room: the words
             # of letters, four to thirteen of them, in what's shown, each on one line (a longer one, part of a path or a link, and
@@ -21849,12 +21856,13 @@ def main():
             # ---- #740, #809, #804, #667, #808, #1461 (folded into #1424): the browser's own text size at 200% (Chromium's standard
             # font size 32 px, set before the page loads, so what a page measures as it draws is at that size too), a signed-in page
             # in a context of its own
-            def big_page(width, path, tab=None, view=None, media=None, cookies=True):
+            def big_page(width, path, tab=None, view=None, media=None, cookies=True, px=32):
                 c = browser.new_context(viewport={"width": width, "height": 900}, bypass_csp=True)
                 if cookies:
                     c.add_cookies([{k: v[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for v in page.context.cookies() if v["name"] == "sg_session"])
                 q = c.new_page()
-                browser_text_size(q, 32)
+                if px != 16:
+                    browser_text_size(q, px)
                 q.goto(base + "/" + path)
                 q.wait_for_load_state("networkidle")
                 q.wait_for_timeout(1500)
@@ -21928,6 +21936,22 @@ def main():
             q1461.evaluate("id => api(`profiles/1/links/${id}`, {method: 'DELETE'})", path1461[1])
             c1461.close()
             check("With text at 200% the printout of a share link fits a Letter page (720 px): no table wider than the page (#1461)", not wide1461, wide1461)
+            # …and at the usual size a history's table beside its floated chart keeps its 58% and clear of it (#302, #501, #505)
+            c1461, q1461 = big_page(1000, "?profile=1", px=16)
+            path302 = q1461.evaluate("ids => api('profiles/1/links', {method: 'POST', body: JSON.stringify({label: 'usual text', sections: ids, labs: [], hours: 24})}).then(r => r.json()).then(j => [j.path, j.link.id])", ids1461)
+            c302, q302 = big_page(720, path302[0], px=16, cookies=False)
+            q302.evaluate("[...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent.includes('Neutrophils (absolute)')).click()")
+            q302.wait_for_timeout(500)
+            q302.emulate_media(media="print")
+            q302.wait_for_timeout(500)
+            beside302 = q302.evaluate("""() => [...document.querySelectorAll('.share-chart + .share-scroll > .tbl')].filter(t => t.checkVisibility()).map(t => {
+              const r = t.getBoundingClientRect(), p = t.parentElement.getBoundingClientRect(), c = t.parentElement.previousElementSibling.getBoundingClientRect();
+              return [Math.round(r.width / p.width * 100), r.left >= c.right - 1 || r.top >= c.bottom - 1]; })""")
+            c302.close()
+            q1461.evaluate("id => api(`profiles/1/links/${id}`, {method: 'DELETE'})", path302[1])
+            c1461.close()
+            check("…and at the usual size the table beside a history's chart prints at 58% of its row and clear of the chart (#302, #501, #505)",
+                  len(beside302) >= 1 and all(50 <= pct <= 60 and clear for pct, clear in beside302), beside302)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
