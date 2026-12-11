@@ -691,7 +691,8 @@ class Store:
             if not u:
                 continue
             if typ in SAMPLE_TYPES:
-                c.execute("DELETE FROM samples WHERE type=? AND (uuid=? OR uuid LIKE ?)", (typ, u, u + "#%"))
+                # its sample, and a series' ("<uuid>#<n>"): matched as it is, never as a pattern (#1483)
+                c.execute("DELETE FROM samples WHERE type=? AND (uuid=? OR substr(uuid, 1, ?)=?)", (typ, u, len(u) + 1, u + "#"))
             elif typ == "sleep":
                 c.execute("DELETE FROM sleep WHERE uuid=?", (u,))
             elif typ == "exercise":
