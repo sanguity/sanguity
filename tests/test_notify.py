@@ -474,7 +474,8 @@ class Notify(unittest.TestCase):
                                                  headers=H)), "a password changed")
         db.execute("UPDATE users SET pw_hash=? WHERE id=?", (main.sec.hash_password(PW["kim"]), self.uid["kim"]))
         # the page says it, for each of the three (and two-factor sign-in turned off, #1558): subscribe again
-        page = open(os.path.join(ROOT, "www", "js", "account.js"), encoding="utf-8").read()
+        with open(os.path.join(ROOT, "www", "js", "account.js"), encoding="utf-8") as f:
+            page = f.read()
         self.assertEqual(page.count("topicGone(r.notify_topic)"), 4)
         # with the server since unset, the topic is still made new, but the reply doesn't say so: the page's
         # Notifications section isn't shown, so it couldn't be subscribed to there
@@ -533,7 +534,8 @@ class Notify(unittest.TestCase):
         self.assertIs(r.json().get("notify_topic"), True)
         self.assertTrue(marked("kim"))
         self.assertIs(kim.get("/api/me/notify").json()["renewed"], True, "the card's mark")
-        login = open(os.path.join(ROOT, "www", "js", "login.js"), encoding="utf-8").read()
+        with open(os.path.join(ROOT, "www", "js", "login.js"), encoding="utf-8") as f:
+            login = f.read()
         self.assertIn("j.notify_topic", login)
         self.assertIn("subscribe to it again", login)
         # copied: the mark goes, and only the person's own
