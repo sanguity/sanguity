@@ -30469,14 +30469,15 @@ def main():
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
             # ---- milestones (#39) and visits counted as workouts (#43) on the Settings page: a milestone added (primary)
             # shows as a marker on Trends and a "since" period on Health; a rule (a bad regular expression refused
-            # first) makes the Health tab count the matching visits; both sections reset
+            # first, then a good one) makes the Health tab count the matching visits, matched by the server (#1468);
+            # both sections reset
             page.goto(base + "/")   # from the main page, after the visit summary checks above
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'My records'", timeout=20000)
             check("the demo's milestones moved into the settings", js("MILESTONES.length") > 0, js("MILESTONES"))
             visit = js("(() => { const n = {}; for (const e of DATA.events) if (e.k === 'visit' && e.ts < Date.now()) n[e.title] = (n[e.title] || 0) + 1;"
                        " return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; })()")
             want = visit.split(" ")[0].lower()
-            days = js(f"new Set(DATA.events.filter(e => e.k === 'visit' && e.ts < Date.now() && e.title.replace(/\\s+/g, ' ').trim().slice(0, 200).toLowerCase().includes({json.dumps(want)})).map(e => isoDay(e.ts))).size")
+            days = js(f"new Set(DATA.events.filter(e => e.k === 'visit' && e.ts < Date.now() && e.title.replace(/\\s+/g, ' ').trim().toLowerCase().startsWith({json.dumps(want)})).map(e => isoDay(e.ts))).size")
             page.goto(base + "/sharing.html?profile=1#sec-milestones")
             page.wait_for_selector("#sec-milestones [data-key=milestones] .set-line:not(.set-head)", timeout=10000)
             check("Settings shows the Milestones section", "Milestones" in js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
@@ -30507,8 +30508,7 @@ def main():
             problems[n0:] = [p for p in problems[n0:] if p not in refused]   # this refusal is the point, not a fault
             check("a catastrophic regular expression is refused before saving",
                   "very slow" in js(f"document.querySelector('{rules} .msg').textContent") and len(refused) == 2, refused)
-            page.fill(f"{rules} .set-line:last-child input[data-k=match]", want)
-            page.uncheck(f"{rules} .set-line:last-child input[data-k=regex]")
+            page.fill(f"{rules} .set-line:last-child input[data-k=match]", "^" + re.escape(want))   # a regular expression still (#1468)
             page.click("#setBar button:text-is('Save')")
             page.wait_for_function("document.querySelector('#sec-health .set-msg').textContent.startsWith('Saved')", timeout=10000)
             page.set_viewport_size({"width": 375, "height": 800})
@@ -30542,9 +30542,15 @@ def main():
             check("…the primary one, the Overview counts from", js("primaryMs().label") == "Browser check milestone")
             page.click("#presets button:text-is('All')")
             settle()
+            try:   # (#1468) the server's answer, asked as the tab opened
+                page.wait_for_function("hCurrent().ex.some(x => x.pt)", timeout=10000)
+            except Exception:
+                pass
             counted = js("H.ex.filter(x => x.pt && x.rule === 'Browser check rule').length")
-            check("the Health tab counts visits matching the rule", counted == days and days > 0, f"{counted} of {days} days ({want})")
+            check("the Health tab counts visits matching the rule, a regular expression", counted == days and days > 0, f"{counted} of {days} days (^{want})")
             check("…and says so", f"{days} browser check rule appointment" in js("document.getElementById('view-health').innerText"))
+            with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:
+                check("…matched by the server: the page runs no rule's pattern (#1468)", "new RegExp(rule" not in f.read())
             page.goto(base + "/sharing.html?profile=1#sec-milestones")
             page.wait_for_selector("#sec-milestones", timeout=10000)
             for sec, group, reset in (("milestones", "milestones", "#setReset"), ("health", "dashboard", "#sec-health button:text-is('Reset to defaults')")):
