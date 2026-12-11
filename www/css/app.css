@@ -1232,7 +1232,7 @@ details.res[open]>summary>.icon{transform:rotate(180deg)}
 /* the key facts' last hairline left out where a panel's own is just under it, so not two lines a step apart (#1296) */
 .facts:has(+details.res)>div:last-child{border-bottom:0}
 .legend{display:flex;gap:var(--sp-3);flex-wrap:wrap;font-size:var(--fs-2);color:var(--ink2);margin:var(--sp-1) 0 0}
-.legend span{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.legend :is(span,li){display:inline-flex;align-items:center;gap:var(--sp-2)}
 .legend i{display:inline-block;width:14px;height:8px;border-radius:2px}
 /* the kit's keys (chartkit.js ckLegend, #291) mirror the marks: a line's a short stroke, a point a dot, a visit's reading
    a ring, a band a wash; a swatch for bars and areas */
@@ -1424,7 +1424,7 @@ dialog.ins-desk:not([open]){display:none}
 /* uploading (#281, import.js dropTarget): Sources → Upload files, the guide's step 2 and the dialog a drop opens
    (drop.js); the drop target, then each upload's card (import-jobs.js frame): its title, the stage line, one bar,
    what's happening now and the job's own part. The veil over the page while files are dragged over it */
-.up{display:grid;gap:var(--sp-3);margin-top:var(--sp-3)}
+.up{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3);margin-top:var(--sp-3)}
 .up-drop{display:grid;justify-items:center;gap:var(--sp-2);padding:var(--sp-5) var(--sp-4);border:2px dashed var(--ring);border-radius:var(--r-lg);background:var(--raised);text-align:center}
 .up-ico{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:var(--r-pill);background:var(--hover);color:var(--accent)}
 .up-say{margin:0;font-weight:var(--fw-semibold)}
@@ -1435,15 +1435,15 @@ dialog.ins-desk:not([open]){display:none}
 .up-msg{margin:0;font-size:var(--fs-3)}
 .up-msg:empty{display:none}
 .up-msg.bad{color:var(--crit)}
-.up-jobs{display:grid;gap:var(--sp-3)}
+.up-jobs{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .up-jobs:empty{display:none}
-.job{margin:0;display:grid;gap:var(--sp-2)}
+.job{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}   /* (one column as wide as the card: a review's words never widen it, #1424) */
 .job-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2)}
 .job-hd h3{margin:0;font-size:var(--fs-4);color:var(--ink);overflow-wrap:anywhere}
 .job .msg{margin:0;padding:0;border:0;font-size:var(--fs-3)}   /* (the records page's .msg is a quoted message) */
 .job-hd span{font-size:var(--fs-2);color:var(--muted)}
 .job-steps{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin:0;padding:0;list-style:none;font-size:var(--fs-2);color:var(--muted)}
-.job-steps li{display:flex;align-items:center;gap:var(--sp-1)}
+.job-steps li{display:flex;align-items:center;gap:var(--sp-1);overflow-wrap:anywhere}
 .job-dot{display:grid;place-items:center;width:1.1rem;height:1.1rem;border:1.5px solid currentColor;border-radius:var(--r-pill)}
 .job-dot .icon{width:.75rem;height:.75rem}
 .job-steps .done{color:var(--ink2)}
@@ -1498,6 +1498,7 @@ dialog.ins-desk:not([open]){display:none}
      (#351): a name on two lines ("Problems or diagnoses") lowers its neighbour's count with its own, so a row's counts line up */
   .imp-tiles .tile>.imp-latest{grid-row:5}   /* (under the lab results' tests, in a row of its own) */
   .imp-tiles .tile>.lbl{gap:var(--sp-1)}
+  .imp-tiles>.tile{grid-template-columns:minmax(0,1fr)}   /* (a long name wraps in its tile, #1424) */
   .imp-tiles .tile>.lbl .imp-k{padding:1px}
   .imp-tiles .tile>.val{font-size:var(--fs-6)}
   .imp-tiles :is(.imp-rows,.more){display:none}
@@ -1506,6 +1507,8 @@ dialog.ins-desk:not([open]){display:none}
 /* new, already here and possibly the same: the kit's stacked bar and its key (chartkit.js ckStack), its colours the
    data's and the warning's, never the controls' --accent (#1307) */
 .imp-split{margin:var(--sp-1) 0 var(--sp-3)}
+.imp-from .nw{display:inline-block;max-width:100%;white-space:normal}   /* a date kept whole, until it's wider than the line (188 px at 200% text, #1424) */
+ul.legend{padding:0;list-style:none}
 .ck-stack-bar{display:block;width:100%;height:var(--sp-2);border-radius:var(--r-pill);overflow:hidden}
 .ck-stack-gap{stroke:var(--surface);stroke-width:2;vector-effect:non-scaling-stroke}   /* a gap between touching parts, so they don't rest on hue alone */
 .ck-stack .legend{gap:var(--sp-1) var(--sp-4);margin-top:var(--sp-2);font-size:var(--fs-3);color:var(--ink)}
@@ -3038,13 +3041,13 @@ main[data-group=backups] #backupNotice{display:none}   /* the Backups group says
 /* ---- sign-in and setup (#290): login.html and setup.html, one card in the window's middle, on the app's components:
    the card, the large button, and the field at the large size (40 px, 44 on a phone or a touch screen). A password
    field has Show in its end (pwField, util.js), and setup's counts toward the minimum */
-body.auth{display:grid;place-items:center;min-height:100vh;padding:var(--sp-4);font-size:var(--fs-4)}
+body.auth{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:100vh;padding:var(--sp-4);font-size:var(--fs-4)}
 .auth main{width:100%;max-width:400px;padding:0}
 .auth.signin main{max-width:360px}
 .auth form.card{margin:0;padding:var(--sp-5);box-shadow:var(--shadow-2)}
 .auth .logo{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-5)}
 .auth .logo .brand{width:28px;height:34px}
-.auth h1{margin:0;font:var(--fw-semibold) var(--fs-6)/1.2 var(--font-display);letter-spacing:-.01em}
+.auth h1{margin:0;min-width:0;overflow-wrap:anywhere;font:var(--fw-semibold) var(--fs-6)/1.2 var(--font-display);letter-spacing:-.01em}   /* (a word wider than the card at 188 px with text at 200%: broken, not scrolled to, #1424) */
 .auth label{display:block;margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-3);font-weight:var(--fw-medium);color:var(--ink2)}
 .auth input{width:100%;min-height:40px;padding:var(--sp-2) var(--sp-3);line-height:1.25}
 .auth .btn.large{width:100%;margin:var(--sp-5) 0 0}

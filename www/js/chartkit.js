@@ -514,10 +514,10 @@ function ckDecimate(items, px, w, {lo = p => p[1], hi = lo || (p => p[1]), ends 
 
 /* ---- the legend: items [colour, words, how it's drawn]: "line" a short stroke, 1 or "dot" a point, "ring" a hollow
    one (a visit's reading), "band" a wash, else a swatch (a bar, an area): the key mirrors the mark (app.css .legend i).
-   The words in ink, the colour only on the key. tag: "span" for one in a chart's header line. (Its one style, a key's
+   The words in ink, the colour only on the key. tag: "span" for one in a chart's header line, "ul" for a list of its keys (each an li). (Its one style, a key's
    colour, is every chart's legend's: the kit's took the place of three) */
 function ckLegend(items, tag = "div") {
-  return el(tag, {class: "legend"}, ...items.map(([c, t, k]) => el("span", {},
+  return el(tag, {class: "legend"}, ...items.map(([c, t, k]) => el(tag === "ul" ? "li" : "span", {},
     el("i", {class: k === 1 ? "dot" : k || null, style: {[k === "ring" ? "borderColor" : "background"]: c}}), t)));
 }
 
@@ -539,7 +539,7 @@ function ckStack(parts, {cls = ""} = {}) {
     x += raw[i] * k;
   });
   const bar = el("svg:svg", {class: "ck-stack-bar", viewBox: `0 0 ${W} 1`, preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false"}, ...marks, ...gaps);
-  return el("div", {class: ("ck-stack " + cls).trim()}, bar, ckLegend(parts.map(([n, c, words]) => [c, `${n.toLocaleString("en-US")} ${words}`])));
+  return el("div", {class: ("ck-stack " + cls).trim()}, bar, ckLegend(parts.map(([n, c, words]) => [c, `${n.toLocaleString("en-US")} ${words}`]), "ul"));
 }
 
 /* ---- the crosshair, synced: a chart sets svg._hover(t), which puts its crosshair (and whatever else it marks) at its

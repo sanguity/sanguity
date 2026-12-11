@@ -457,7 +457,7 @@
   const SPLIT = {new: "var(--seq1)", here: "var(--muted)", same: "var(--warn)"};
   function split(j) {
     const {parts} = splitParts(j), box = ckStack(parts.map(([k, n, words]) => [n, SPLIT[k], words]), {cls: "imp-split"});
-    box?.querySelectorAll(".legend>span").forEach((s, i) => s.classList.add(parts[i][0]));   // (each key's part by its name: .new, .here, .same)
+    box?.querySelectorAll(".legend>li").forEach((s, i) => s.classList.add(parts[i][0]));   // (each key's part by its name: .new, .here, .same)
     return box;
   }
 
