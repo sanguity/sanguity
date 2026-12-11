@@ -1758,7 +1758,7 @@ dialog.ins-desk:not([open]){display:none}
 .sets .set-head{font-size:var(--fs-2);color:var(--muted);font-weight:var(--fw-medium)}
 .sets .set-head:only-child{display:none}   /* no rows yet: no headings over nothing */
 .sets .set-line label{gap:2px}
-.sets .set-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sets .set-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);font-size:var(--fs-2)}   /* (the size it has where it shows, so text grows by the same factor whichever way the row is laid out, #1364) */
 .sets .set-line input{width:100%}
 /* #39 milestones and #43 workout rules (settings.js): a checkbox column */
 .sets .ms{grid-template-columns:minmax(170px,max-content) minmax(0,1fr) 64px auto}   /* the date's column as wide as its date, larger text too (#797) */
