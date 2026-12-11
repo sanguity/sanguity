@@ -309,8 +309,8 @@ class RestartSettings(unittest.TestCase):
         self.assertIsNone(ss.watch(lambda: True), "nothing to watch while nothing is tried")
 
     def test_g_the_file(self):
-        """Mode 0600, written whole; one that can't be read leaves the defaults in force, and says so, and a start
-        that can't write its marker doesn't try pending values (it could never fall back from them)."""
+        """Mode 0600, written whole; one that can't be read keeps the values in force (#1713), and says so, and a
+        start that can't write its marker doesn't try pending values (it could never fall back from them)."""
         self.put({"SHL_MAX_FILES": 20})
         self.assertEqual(stat.S_IMODE(os.stat(ss.path()).st_mode), 0o600)
         self.assertEqual([n for n in os.listdir(TMP) if n.startswith(".server-settings")], [], "no temporary file left")
@@ -319,13 +319,60 @@ class RestartSettings(unittest.TestCase):
         with open(ss.path(), "w") as f:
             f.write("{not json")
         restart()
-        self.assertEqual(ss.lookup("SHL_MAX_FILES"), ("default", 50))
-        self.assertIn("couldn't be read", self.state()["unreadable"])
+        self.assertEqual(ss.lookup("SHL_MAX_FILES"), ("file", 20))
+        self.assertIn("can't be read", self.state()["unreadable"])
         os.unlink(ss.path())
         self.put({"SHL_MAX_FILES": 30})
         with mock.patch.object(ss, "write_doc", side_effect=PermissionError("read-only")):
             self.assertEqual(restart(), {})
         self.assertFalse(ss.read_doc()[0].get("trying"))
+
+    def test_g_an_unreadable_file_never_loosens_them(self):   # #1713
+        """A settings file that can't be read after a good one keeps the last good values in force (the outbound
+        proxy, the lower upload limits, the receiver's copy), through a start in the same process and a fresh lookup;
+        a change or Restart now is refused meanwhile, so nothing replaces the file with the defaults. And a server
+        starting with no good copy refuses to start, in a plain sentence saying why and what to do."""
+        kept = {"OUTBOUND_PROXY": "http://proxy.lan:3128", "UPLOAD_MAX_FILE_MB": 100, "UPLOAD_MAX_FILES": 50,
+                "RECEIVER_TRUSTED_PROXIES": "172.18.0.2"}
+        self.assertEqual(self.put(kept, CHANGE_IT).status_code, 200)
+        restart()
+        ss.promote(say=QUIET)
+        with open(ss.receiver_path()) as f:
+            receiver = json.load(f)
+        self.assertEqual(receiver.get("RECEIVER_TRUSTED_PROXIES"), "172.18.0.2")
+        for damage in (b"{not json", b"[]", b"\xff\xfe not text"):
+            with self.subTest(damage):
+                with open(ss.path(), "wb") as f:
+                    f.write(damage)
+                said = []
+                ss.start(say=said.append)   # a start in this process, after a good one
+                self.assertEqual({n: ss.lookup(n) for n in kept}, {n: ("file", v) for n, v in kept.items()})
+                self.assertTrue(any("can't be read" in x and "kept" in x for x in said), said)
+                ss.forget()   # read again at the next lookup: still the last good ones
+                self.assertEqual({n: config.setting(n) if n in config.VARS else ss.value(n) for n in kept}, kept)
+                with open(ss.receiver_path()) as f:
+                    self.assertEqual(json.load(f), receiver, "the receiver's copy left as it was")
+                r = self.put({"SHL_MAX_FILES": 30})
+                self.assertEqual(r.status_code, 400, r.text)
+                self.assertIn("can't be read", r.json()["detail"])
+                with mock.patch.object(ss, "stop_soon") as stop:   # weakened: Restart now's stop, which would end the test process
+                    r = self.c.post("/api/settings/install/restart", headers=H)
+                    self.assertEqual(r.status_code, 409, r.text)
+                    self.assertFalse(stop.called)
+                with open(ss.path(), "rb") as f:
+                    self.assertEqual(f.read(), damage, "never replaced by the defaults")
+                self.assertIn("can't be read", self.state()["unreadable"])
+        # a server starting with no good copy of them: refused, in a sentence; nothing is served
+        import subprocess
+        env = {**os.environ, "HOST": "127.0.0.1", "PORT": str(free_port()), "PYTHONPATH": ROOT}
+        p = subprocess.run([sys.executable, "-m", "server"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn(f"{ss.path()} can't be read", p.stderr)
+        self.assertIn("so the server won't start", p.stderr)
+        self.assertIn("outbound proxy", p.stderr)
+        self.assertIn("move it aside", p.stderr)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertNotIn("proxy.lan", p.stdout + p.stderr)
 
     def test_h_restart_now(self):
         """Restart now: the fresh check (403 reauth_required), logged with what the next start tries, the receiver's
