@@ -1416,14 +1416,18 @@ _saved_lock = threading.Lock()
 # (#1046) a read that fails (busy past its timeout, the database briefly missing) keeps the values last read: it
 # fails closed. With none read yet, Security's permissions and limits are at their strictest (only admins create
 # profiles, the longest passwords, the fewest tries, the shortest fresh check and one-time password). Never the
-# sign-ins' lengths or idle sign-out: those stay at the defaults, so a failed first read signs no one out. (#1718) And
-# no outside connection at all: the blocked hosts and "No outside connections at all" an admin saved aren't known yet.
-# (#1735) And each kind of outside connection off, so a saved "off" whose row doesn't read back stays off
+# sign-ins' lengths or idle sign-out: those end no sign-in (ENDS_NONE), so a failed first read signs no one out. (#1718)
+# And no outside connection at all: the blocked hosts and "No outside connections at all" an admin saved aren't known
+# yet. (#1735) And each kind of outside connection off, so a saved "off" whose row doesn't read back stays off
 STRICTEST = {"security.profiles": "admins", "security.passwordMin": "hi", "security.passwordMin2fa": "hi",
              "security.tempPasswordDays": "lo", "security.reauthMinutes": "lo", "security.triesHere": "lo",
              "security.triesAddress": "lo", "security.triesAccount": "lo", "outside.none": True,
              "outside.healthLinks": False, "outside.signIn": False, "outside.notifications": False,
              "outside.directory": False}
+# (#1735) The sign-ins' lengths while what's saved isn't known (none read yet, or a row that doesn't read back): none
+# ends a sign-in. Without a second factor, no shorter limit (the default, 12 hours, would end the older password-only
+# sign-ins an admin's 0 kept); a sign-in's days and idle sign-out are at their defaults, already the longest and off.
+ENDS_NONE = {"security.sessionHours": 0}
 
 
 def strictest():
@@ -1492,6 +1496,8 @@ def _read_rows(rows):
             failed[key] = "its default is in force meanwhile"   # (#1735) said too: the admin's choice isn't in force
             if key in STRICTEST or key == "outside.blocked":
                 out[key], failed[key] = _read_back(key, value)
+            elif key in ENDS_NONE:
+                out[key], failed[key] = ENDS_NONE[key], "no shorter limit is in force meanwhile, so no sign-in is ended by it"
     if out.get("outside.blocked") is None and "outside.blocked" in failed:   # which hosts were blocked isn't known
         out["outside.blocked"], out["outside.none"] = [], True
     return out, failed
@@ -1534,7 +1540,7 @@ def saved_values():
                 if c["good"] is not None:
                     got = c["good"]
                 elif os.path.exists(config.DB_PATH):
-                    got, strict = strictest(), (why or ["unknown"])[0]
+                    got, strict = {**strictest(), **ENDS_NONE}, (why or ["unknown"])[0]
                 else:
                     got = {}
             else:
