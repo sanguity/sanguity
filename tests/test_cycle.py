@@ -2052,6 +2052,7 @@ class Receiver(unittest.TestCase):
         as the worker does, and the next sweep run. Returns the store."""
         sealed_keys({"profiles": [{"slot": "", "secret": "fictional-secret"}], "cycle": [""], "legacy": False})
         stores = {"": rx.Store("")}
+        getattr(rx, "seen", {}).clear()   # (#1481) uploads the receiver doesn't remember having (more than 10,000 since)
         if before:   # the same upload came earlier while it was on, and was folded in
             first = cycle.keep(json.dumps(payload).encode(), True)   # as the receiver kept it: the same bytes as below
             rx.archive(first, "")
