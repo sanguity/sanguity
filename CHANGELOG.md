@@ -284,6 +284,21 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   medication's **Put back as listed** and its **Undo** are refused the same way, said in a notification; a follow-up's
   **Mark done** changes only whether it's done; and Settings saved as they're picked (Home readings, Measures ticked,
   Units) are refused when changed elsewhere since, and shown as they are now (#1563).
+- C-CDA and CareSpace: a health summary declaring a DOCTYPE or entities is now refused by the XML parser itself, in the
+  encoding it reads the file in, where a search of the file's bytes missed one in UTF-16 without a byte-order mark and
+  its entities were expanded; "<!DOCTYPE" inside a comment no longer refuses a file (#1535).
+- Text recognition: a TIFF's size is now read as Tesseract's libraries read it (the first of a repeated width or
+  height, SHORT or LONG values only) and a GIF's from every frame, all of them together (each the larger of its screen
+  and its image, a GIF whose frames can't all be walked not read), so a picture can no longer pass the size check with
+  one size and be decoded at another; a TIFF directory of more than 1,000 entries is refused, and a TIFF of more than 20 pages says
+  "more than 20" instead of counting them all (#1477).
+- Lab names: the trailing ":" or " -" a lab name the list doesn't know loses is now cut without a regular expression,
+  and a name over 200 characters is shown with its spacing tidied only, so a long imported name can't make tidying
+  slow (code scanning #57) (#1622).
+- Importing: a time in year 1 or 9999 (which, with a time zone, can fall past the calendar's edge) now reads as no
+  time, so a FHIR ECG or an Apple Health record dated so is left out (Apple Health counts it among the dates it
+  couldn't read) instead of the whole import failing, and a lab result dated so is never matched as the same time as
+  another source's (#1486).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
