@@ -642,6 +642,37 @@ class Settings(unittest.TestCase):
             self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")), (False, []))
             self.assertEqual(out.getvalue(), said)
 
+    def test_an_outside_kind_saved_off_stays_off_when_its_row_doesnt_read_back(self):   # #1735
+        """Each of Outside connections' kind switches, saved off and then made unreadable (an unrelated string, then not
+        JSON), stays off, its strictest, never its default (on): an admin's "off" never turns back on. The log names the
+        setting once, never a value; saved again, as saved."""
+        keys = ("outside.healthLinks", "outside.notifications", "outside.directory", "outside.signIn")
+
+        def put_row(key, text):
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE key IN (SELECT value FROM json_each(?)) AND {settings.INSTALL_ROWS}",
+                           (json.dumps(keys),))
+                if text is not None:
+                    db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+            settings.forget_saved()
+        self.addCleanup(put_row, None, None)
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for key in keys:
+                with self.subTest(key):
+                    put_row(key, "false")
+                    self.assertIs(settings.install_value(key), False, "saved off")
+                    for bad in (json.dumps("an unrelated string"), "{not json"):
+                        put_row(key, bad)
+                        for _ in range(2):
+                            self.assertIs(settings.install_value(key), False, f"{bad!r}: still off")
+                    put_row(key, "true")
+                    self.assertIs(settings.install_value(key), True, "saved again: as saved")
+            said = out.getvalue()
+            for key in keys:
+                self.assertEqual(said.count(f"The saved {key} "), 1, f"{key} said once: {said!r}")
+            self.assertNotIn("an unrelated string", said)
+            self.assertNotIn("not json", said)
+
     def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
         """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
         were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
