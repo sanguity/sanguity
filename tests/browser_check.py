@@ -5424,9 +5424,16 @@ def milestones_reset_check(check, browser, base, cookies):
         check("Milestones' Reset to defaults asks first, naming the milestones it removes; Cancel keeps them (#1357)",
               "Milestones (2: Diagnosis 1357, Treatment start 1357)" in said and "Remove" in said
               and kept == ["Diagnosis 1357", "Treatment start 1357"], [said, kept])
-        asked = reset_click(page, "#setReset")
-        page.wait_for_function("document.querySelector('#sec-milestones .set-msg').textContent.includes('back to their defaults')", timeout=10000)
-        check("…and its danger button removes them (#1357)", asked and js(now, "milestones") == [], js(now, "milestones"))
+        # (flake 18) the reset's own answer first, then the message it draws: the message alone, waited 10 s, timed out on
+        # CI with nothing to say which of the two hadn't come (PR #1715)
+        with page.expect_response(lambda r: r.url.endswith("/api/profiles/1/settings/reset") and r.request.method == "POST", timeout=20000) as reset1357:
+            asked = reset_click(page, "#setReset")
+        answer = reset1357.value.status
+        said = "document.querySelector('#sec-milestones .set-msg').textContent"
+        if answer == 200:
+            page.wait_for_function(said + ".includes('back to their defaults')", timeout=10000)
+        left = js(now, "milestones")
+        check("…and its danger button removes them (#1357)", asked and answer == 200 and left == [], [answer, js(said), left])
         js(put, ["labNicknames", {"Hemoglobin": "Hgb (1357)"}])
         page.reload()
         page.wait_for_selector("#sec-names", state="attached", timeout=20000)
