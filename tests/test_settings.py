@@ -988,6 +988,27 @@ class Settings(unittest.TestCase):
         self.assertEqual(ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:2], "was": kinds}, headers=H).status_code, 409)
         ada.post("/api/settings/install/reset", json={"section": "sync"}, headers=H)
 
+    def test_a_save_sent_as_the_page_is_left_may_come_before_the_one_on_its_way(self):   # #1730
+        """Units lb, then ft/in sent as the page is left while lb is on its way (saveLeft): "was" lb's value, and
+        "was_before" the value lb was made from. Whichever reaches the server first, both are saved; ft/in first, lb
+        after it is refused as changed since. A change made since in another tab is still never lost under it."""
+        get = lambda: self.c["robin"].get("/api/settings/user").json()["units"]   # noqa: E731
+        put = lambda body: self.c["robin"].put("/api/settings/user/units", json=body, headers=H)   # noqa: E731
+        start = get()
+        v0 = {**start, "weight": "kg", "height": "cm", "temperature": "C"}
+        v1 = {**v0, "weight": "lb"}
+        v2 = {**v1, "height": "ftin"}
+        first, left = {"value": v1, "was": v0}, {"value": v2, "was": v1, "was_before": v0}
+        for order in ([first, left], [left, first]):
+            put({"value": v0})
+            got = [put(b).status_code for b in order]
+            self.assertEqual(get(), v2, f"both saved, {'lb' if order[0] is first else 'ft/in'} first")
+            self.assertEqual(got, [200, 200] if order[0] is first else [200, 409], got)
+        put({"value": {**v0, "temperature": "F"}})   # another tab's change, made since
+        self.assertEqual(put(left).status_code, 409)
+        self.assertEqual(get()["temperature"], "F", "the other tab's kept")
+        put({"value": start})
+
     def test_fewer_days_of_activity_counts_and_confirms(self):   # #1002
         """General → Logging: keeping fewer days of activity counts the entries the next daily clean-up deletes, every
         profile's and the install's own, and is made only once that count is typed back (409 until then, saying what
@@ -2150,7 +2171,8 @@ vm.runInContext(`(async () => {
   saveNow(old, card);
   await old.queue;
   const redrawn = sent.splice(0)[0];
-  SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'ftin'}, {sending: {weight: 'lb', height: 'cm'}, path: 'settings/user/units'});
+  SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'ftin'},
+    {sending: {weight: 'lb', height: 'cm'}, sendingRead: {was: {weight: 'kg', height: 'cm'}}, path: 'settings/user/units'});
   SET_ITEMS.tiles = item('tiles', ['bp'], ['bp', 'weight'], {path: 'profiles/1/settings/tiles'});
   SET_ITEMS.theme = item('theme', 'light', 'dark', {path: 'settings/user/theme'});
   saveLeft();
@@ -2171,8 +2193,10 @@ vm.runInContext(`(async () => {
                                       [["units-msg", "Changed since (fictional).", True]], False])
         self.assertEqual(got["none"], [None, True, 2], "refused, nothing to read again: held (the bar's Save, not leaving, sends it)")
         self.assertEqual(got["redrawn"], ["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"}}, True])
-        # left: a whole value with the one it was made from, the one on its way when there is one; a single value alone
-        self.assertEqual(got["left"], [["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"}}, True],
+        # left: a whole value with the one it was made from, the one on its way when there is one, and (#1730) the one
+        # that one was made from (was_before: it may reach the server first); a single value alone
+        self.assertEqual(got["left"], [["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"},
+                                                                       "was_before": {"weight": "kg", "height": "cm"}}, True],
                                        ["profiles/1/settings/tiles", "PUT", {"value": ["bp", "weight"], "was": ["bp"]}, True],
                                        ["settings/user/theme", "PUT", {"value": "dark"}, True]])
 
