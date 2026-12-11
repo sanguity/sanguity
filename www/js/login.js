@@ -177,12 +177,29 @@ document.getElementById("other").addEventListener("click", ev => {
   fieldSaid(err, "", null, pkBox);
   document.getElementById("u").focus();
 });
+/* (#1501) where a sign-in goes: the page of the app this tab found itself signed out on (pwa.js keeps its address,
+   sg-asked), when it's one: at this server, in the app's folder, the records page or another page of the app by its
+   name alone (not the sign-in, setup or a share link's page), its address as that page had it and nothing more; else
+   the records page. Taken away either way, so it's used once. Another site ("https://…", "//host", a backslash), a
+   scheme or a folder is refused */
+function askedPage() {
+  let v = null;
+  try { v = sessionStorage.getItem("sg-asked"); sessionStorage.removeItem("sg-asked"); } catch (e) {}
+  if (!v || /[\\\s]|^[^?#]*[/:]/.test(v)) return "./";   // (its page's name alone before its query: no folder, host or scheme)
+  let u = null;
+  try { u = new URL(v, SgOffline.base); } catch (e) { return "./"; }
+  const name = u.pathname.slice(SgOffline.base.pathname.length);
+  if (u.origin !== location.origin || !u.pathname.startsWith(SgOffline.base.pathname) || !/^([a-z][a-z0-9-]*\.html)?$/.test(name)
+      || /^(login|setup|share)\.html$/.test(name)) return "./";
+  return u.href;
+}
 function signedIn(j) {
+  const asked = askedPage();
   // the account's own theme, remembered before the first page draws (theme.js), as signing out took the last one's
   // (#433): asked here, at most half a second, so a dark account's first page doesn't start light (#436)
   const themed = Promise.race([api("settings/user").then(r => r.ok ? r.json() : null).then(s => s && applyTheme(s.theme, s.inRange, s.tone)).catch(() => {}),
     new Promise(r => setTimeout(r, 500))]);
-  const next = () => themed.then(() => location.replace(j.must_change_pw ? "settings.html#password" : "./"));
+  const next = () => themed.then(() => location.replace(j.must_change_pw ? "settings.html#password" : asked));
   if (j.recovery_codes_left == null) { next(); return; }
   // a recovery code was used: say what that means before going on, on the page with a Continue (#210: not a pop-up)
   const note = el("p", {id: "recoveryNote"}), go = el("button", {type: "button", class: "btn primary large", id: "recoveryGo", text: "Continue", onclick: next});
