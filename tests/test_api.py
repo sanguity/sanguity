@@ -1606,6 +1606,124 @@ class Api(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)   # the second step, then signed in
         db.close()
 
+    def _password_change_during_sign_in(self, name, old, new, pre_pepper=False):
+        """(#1727) Someone signs in with account name's old password while its owner, signed in elsewhere, changes it
+        to new: the owner's change lands while the old password is being checked. pre_pepper: the stored hash is one
+        from before the pepper, which a sign-in replaces. -> (the sign-in's answer, its client, the owner's client)"""
+        from server import accounts
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+            accounts.create(db, name, password=old)
+        owner = self.login(name, old)
+        if pre_pepper:
+            db.execute("UPDATE users SET pw_hash=? WHERE username=?", (sec._ph.hash(old), name))
+        db.close()
+        real, changed = main._password_right, []
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not changed:   # (once: the change checks a password too)
+                changed.append(None)
+                changed[0] = owner.post("/api/me/password", json={"current": old, "new": new}, headers=H)
+            return ok
+        other = client()
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the change lands mid-sign-in; the session start's check is what is tested
+            r = other.post("/api/login", json={"username": name, "password": old}, headers=H)
+        self.assertEqual(changed[0].status_code, 200, changed[0].text)
+        return r, other, owner
+
+    def test_a_sign_in_checked_as_the_password_changes_starts_no_session(self):   # #1727
+        """A sign-in with the old password whose check straddles a password change is refused as a wrong password
+        would be: it starts no session that the change's sign-out of other devices never ended."""
+        old, new = "uma1727 keeps a long passphrase", "uma1727 chose another passphrase"
+        r, other, owner = self._password_change_during_sign_in("uma1727", old, new)
+        self.assertEqual((r.status_code, r.json().get("detail")), (401, "Wrong username or password."), r.text)
+        self.assertEqual(other.get("/api/me").status_code, 401)
+        self.assertEqual(owner.get("/api/me").status_code, 200)
+        self.assertEqual(client().post("/api/login", json={"username": "uma1727", "password": old}, headers=H).status_code, 401)
+        self.login("uma1727", new)
+
+    def test_a_pre_pepper_rehash_doesnt_undo_a_password_change(self):   # #1727
+        """A sign-in that replaces a hash from before the pepper, checked as the password changes, doesn't write the
+        old password's hash over the new one: the new password signs in, the old one doesn't."""
+        old, new = "vic1727 keeps a long passphrase", "vic1727 chose another passphrase"
+        r, other, owner = self._password_change_during_sign_in("vic1727", old, new, pre_pepper=True)
+        self.assertEqual(client().post("/api/login", json={"username": "vic1727", "password": new}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login", json={"username": "vic1727", "password": old}, headers=H).status_code, 401)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(other.get("/api/me").status_code, 401)
+
+    def test_a_passkey_sign_in_as_its_passkey_is_removed_starts_no_session(self):   # #1727
+        """A passkey sign-in (on its own, or as the second step) checked as that passkey is removed from another
+        session is refused as a passkey not registered here is: it starts no session the removal's sign-out never
+        ended. On its own the removal lands right after the passkey's check; as the second step, right after its
+        ticket is taken, as the removal drops a ticket it finds (#1566)."""
+        from server import accounts, passkeys
+        pw = "wes1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='wes1727'").fetchone():
+            accounts.create(db, "wes1727", password=pw)
+        db.close()
+        owner = self.login("wes1727", pw)
+        for second_step in (False, True):
+            key = SoftKey()
+            pk = self.add_passkey(owner, pw, key)
+            removed = []
+            where = (main._tickets, "consume") if second_step else (passkeys, "authenticate")
+            real = getattr(*where)
+
+            def meanwhile(*a, **k):
+                out = real(*a, **k)
+                if out and not removed:   # the owner removes it while its sign-in is under way
+                    removed.append(owner.request("DELETE", f"/api/me/passkeys/{pk}", json={"password": pw}, headers=H))
+                return out
+            other = client()
+            ticket = other.post("/api/login", json={"username": "wes1727", "password": pw}, headers=H).json()["ticket"] if second_step else None
+            o = other.post("/api/login/passkey/options", json={"ticket": ticket} if ticket else {}, headers=O).json()
+            with mock.patch.object(*where, meanwhile):   # weakened: the removal lands between the passkey's check (or its ticket's taking) and the session's start; that start's check is what is tested
+                r = other.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"]),
+                                                           **({"ticket": ticket} if ticket else {})}, headers=O)
+            self.assertEqual(removed[0].status_code, 200, removed[0].text)
+            self.assertEqual((r.status_code, r.json().get("detail")), (401, passkeys.STALE), (second_step, r.text))
+            self.assertEqual(other.get("/api/me").status_code, 401, second_step)
+            self.assertEqual(owner.get("/api/me").status_code, 200)
+
+    def test_a_sign_in_checked_as_its_account_is_disabled_starts_no_session(self):   # #1727
+        """An account disabled while its right password is being checked, or right after its passkey second step's
+        ticket is taken, is refused: no session is started for it."""
+        from server import accounts
+        pw = "xan1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='xan1727'").fetchone():
+            accounts.create(db, "xan1727", password=pw)
+        uid = db.execute("SELECT id FROM users WHERE username='xan1727'").fetchone()[0]
+        owner = self.login("xan1727", pw)
+        key = SoftKey()
+        sessions = lambda: db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (uid,)).fetchone()[0]   # noqa: E731
+        for second_step in (False, True):
+            db.execute("UPDATE users SET disabled=0 WHERE id=?", (uid,))
+            if second_step:   # (the password alone first, with no second factor yet)
+                self.add_passkey(owner, pw, key)
+            where = (main._tickets, "consume") if second_step else (main, "_password_right")
+            real, done = getattr(*where), []
+
+            def meanwhile(*a, **k):
+                out = real(*a, **k)
+                if out and not done:   # an admin disables the account meanwhile
+                    done.append(dbm.connect().execute("UPDATE users SET disabled=1 WHERE id=?", (uid,)))
+                return out
+            other, before = client(), sessions()
+            with mock.patch.object(*where, meanwhile):   # weakened: the account is disabled between the check and the session's start; that start's check is what is tested
+                r = other.post("/api/login", json={"username": "xan1727", "password": pw}, headers=H)
+                if second_step:
+                    t = r.json()["ticket"]
+                    o = other.post("/api/login/passkey/options", json={"ticket": t}, headers=O).json()
+                    r = other.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"]), "ticket": t}, headers=O)
+            self.assertTrue(done, second_step)
+            self.assertEqual(r.status_code, 401, (second_step, r.text))
+            self.assertEqual(sessions(), before, second_step)
+        db.close()
+
     def test_first_second_factor_drops_in_flight_sign_in_tickets(self):   # #1568's review
         """A ticket made by a password step before the authenticator app or a first passkey was turned on (from
         another session) no longer finishes its sign-in; a new one, after, does."""
