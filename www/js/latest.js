@@ -92,7 +92,8 @@ $("#ltShow").onchange = ev => {
    months up to it and the change, the cells drawn by the shared lab pieces (lab-ledger.js labLedgerCells, #1268) as
    Key labs' tiles are (overview.js labTile). Two results at one time each have their value, flag, strip and change, in
    the order they're said, the sparkline the latest's. The change is since the result before (ltChange), its second
-   line the day it is measured from; the day it was taken and how long ago (ltAge) go under the value (#1694): a year or more ago dimmed (.old, its words ink that keeps 4.5:1)
+   line "since" that result's day. The day it was taken and how long ago (ltAge) go under the value (#1694): a year or
+   more ago dimmed (.old, its words ink that keeps 4.5:1)
    and said "last taken 2 years ago". Marked New where a result of newIn is (ltNew, #1259: its results in the period in
    Everything, so the tags agree with New alone; the day's in the latest draw day), newIn null in New alone. Its ranges
    said once where two at one time have one (#1027); "ref" said, not shown, as Key labs show a range */
