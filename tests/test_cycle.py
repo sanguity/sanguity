@@ -286,9 +286,9 @@ class App(unittest.TestCase):
         hdr = {"Authorization": f"Bearer {self.secret}"} if hae_app else {"X-Signature": signed(body, self.secret)}
         req = urllib.request.Request(f"http://127.0.0.1:{self.http.server_address[1]}/ingest", data=body, headers=hdr, method="POST")
         self.assertEqual(urllib.request.urlopen(req).status, 200)
-        slot, kept, digest = rx.work.get(timeout=5)
+        slot, path, digest = rx.work.get(timeout=5)   # where it's archived (#1482)
         store = self.stores.setdefault(slot, rx.Store(slot))
-        store.ingest(json.loads(kept), digest)
+        store.ingest(json.loads(rx.read_raw(path)), digest)
         store.save()
         store.write_summary()
         return store
@@ -2087,7 +2087,7 @@ class Receiver(unittest.TestCase):
         self.assertTrue(any("basal_body" in a for a in archived("")), "written with what was kept while it was on")
         item = rx.work.get(timeout=5)
         if before:
-            self.assertEqual(stores[""].ingest(json.loads(item[1]), item[2]), "duplicate", "the same bytes as the first")
+            self.assertEqual(stores[""].ingest(json.loads(rx.read_raw(item[1])), item[2]), "duplicate", "the same bytes as the first")
         rx.fold(stores, item)
         rx.settle(stores, {""})   # uploads stop coming: the next sweep
         for a in archived(""):
