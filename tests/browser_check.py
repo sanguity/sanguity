@@ -21828,6 +21828,8 @@ def main():
             check("With text at 200% the Overview's key labs keep each lab's name whole at 360 and 320 px: no word broken mid-word (#732: “Hemogl / obin”, “Potassiu / m”)", not bad732, bad732)
             bad681 = {f"{w} px": got for w in (1400, 1100, 900) if (got := broken_at(w, "?profile=1", "labs"))}
             check("With text at 200% Labs → Latest keeps each lab's name whole at 900, 1100 and 1400 px: no word broken mid-word (#681: “Bilir / …”)", not bad681, bad681)
+            bad807 = {f"{w} px": got for w in (320, 412) if (got := broken_at(w, "admin.html#connected"))}
+            check("With text at 200% Admin → Connected-source apps breaks no word in the middle at 320 and 412 px (#807)", not bad807, bad807)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
