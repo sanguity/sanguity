@@ -400,6 +400,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Two minutes before a sign-in ends, the page now says so: with idle sign-out on, **Stay signed in** keeps it going;
   at the sign-in's own end (12 hours, or 30 days with a second factor) it says the time it ends and that what's written
   and not saved is kept, to save after signing in again in a new tab (#1593).
+- A records page whose sign-in ends with something written and not saved in the drawer (a journal entry being typed)
+  now puts the drawer out of sight at once as it asks to sign in again; the drawer, its text readable, stayed in sight
+  for the 200 ms of its slide out (#1202).
+- Offline records: a records page closed or put away just after it loaded, while its copy was still being kept (the
+  insurance cards' photos being fetched), no longer leaves the copy without the profile's settings and watch data, so
+  the page opened offline after it keeps your theme, lab names and saved Trends views; until the new answers arrive the
+  copy keeps those it had, only for the same account, and none once the server doesn't answer with them (#416, #424).
 
 ### Security
 
