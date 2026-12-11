@@ -611,6 +611,37 @@ class Settings(unittest.TestCase):
                     self.assertEqual(settings.saved_values(), {})
         settings.forget_saved()
 
+    def test_a_saved_value_that_doesnt_read_back_never_falls_to_its_default(self):   # #1718's review
+        """A saved row that reads but doesn't pass its check (or isn't JSON): one of the strictest keys takes its strictest
+        value, "No outside connections at all" included (on), never the default; Blocked hosts keeps the hosts that
+        still pass, one by one. The log says which setting, once, and how many hosts were dropped, never a value."""
+        rows = {"outside.none": "not json", "security.passwordMin2fa": "3",
+                "outside.blocked": json.dumps(["records.example.org", "not a host!", "10.0.0.5:8443"])}
+
+        def put_rows(values):
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE key IN (SELECT value FROM json_each(?)) AND {settings.INSTALL_ROWS}",
+                           (json.dumps(list(rows)),))
+                for key, text in values.items():
+                    db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+            settings.forget_saved()
+        self.addCleanup(put_rows, {})
+        put_rows(rows)
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:
+            for _ in range(2):
+                self.assertIs(settings.install_value("outside.none"), True)
+                self.assertEqual(config.setting("PASSWORD_MIN_LENGTH_2FA"), 64)
+                self.assertEqual(settings.install_value("outside.blocked"), ["records.example.org", "10.0.0.5:8443"])
+            said = out.getvalue()
+            for key in rows:
+                self.assertEqual(said.count(key), 1, f"{key} said once: {said!r}")
+            self.assertIn("1 host", said)
+            self.assertNotIn("not a host", said)
+            self.assertNotIn("records.example.org", said)
+            put_rows({})   # saved again (here: taken away): as saved, and nothing more said
+            self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")), (False, []))
+            self.assertEqual(out.getvalue(), said)
+
     def test_command_line_shows_and_resets_server_settings(self):
         """#1006: python -m server.manage config show lists every server setting, its value and where it comes from;
         config reset SETTING (its variable or its key) and --all take away what's saved in the app, logged as the
