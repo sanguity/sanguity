@@ -14,6 +14,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   Upgrade notes (read from the same check, shown as plain text), **Back up now** with when the last backup was taken,
   and how to update the way this server runs (all the ways where it can't tell); after an update, an admin's next
   page says **Updated to** the new version once, with a link to its notes (#1597).
+- Charts: each section of the lab list (Comprehensive metabolic panel, CBC with differential, Vitals, …) has a checkbox of
+  its own, "<section>, all", that charts every lab it shows and clears them again; it reads mixed when only some are
+  charted, and the charts are drawn once (#1696).
 
 ### Fixed
 - Setup no longer refuses PGID 0 with a non-root PUID, which stopped installs whose records are readable only through
