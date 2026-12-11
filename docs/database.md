@@ -965,8 +965,10 @@ fails its check with a key the key file has, an older one included) is moved asi
 `watch.db.unreadable-<time>` (sealed as it is, when it wasn't), logged, and the slot starts empty, folding in all of its
 `raw/` again; the other slots start as they are (#596). The file set aside
 isn't backed up, goes with the slot when its profile is deleted, or when a deletion of its cycle records is asked for
-(#1728: they can't be taken out of a file that can't be opened), and keeps no older key from being removed. A key the
-key file lacks still stops the receiver: every slot would fail the same way.
+(#1728: they can't be taken out of a file that can't be opened; what else it held was folded in again from `raw/`
+where `raw/` could be read, so a reading only in an archived upload that can't be read goes with it, and while one
+can't be removed the deletion isn't said done and is tried again at each sweep), and keeps no older key from being
+removed. A key the key file lacks still stops the receiver: every slot would fail the same way.
 
 **In backups (#227).** Each `watch.db` is copied byte for byte, still sealed: the receiver replaces the file whole
 (`os.replace`) when it saves, so the file is always one consistent snapshot and there's nothing to lock. Then every

@@ -568,6 +568,9 @@ def _known_key(path):
     return head[:4] in (crypto.MAGIC, crypto.STREAM) and head[4:8] in crypto.keyring.load()[1]
 
 
+_aside_left = set()   # (#1728) the deletions a set-aside database was left by, said in the log already
+
+
 def unreadable(slot):
     """A slot's watch.db files set aside as unreadable (#596)."""
     d = slot_dir(slot)
@@ -1137,14 +1140,19 @@ class Store:
         """Delete every cycle record this profile's slot keeps: the database's (vacuumed, so nothing is left in its
         free pages) and each archived upload's, rewritten without them. token: the deletion the app asked for, said
         back in cycle.json. Returns how many archived uploads were rewritten. (#1728) Asked for, it also deletes each
-        watch.db the slot set aside as unreadable (#596), first, so it's never said done while one is left: the records
-        can't be taken out of a file that can't be opened, and everything else it held is folded in again from raw/."""
+        watch.db the slot set aside as unreadable (#596): the records can't be taken out of a file that can't be
+        opened, and everything else it held is folded in again from raw/, where raw/ could be read (a reading only in
+        an archived upload that can't be read is lost with it). One that can't be removed doesn't stop the rest, but
+        the deletion isn't said done while it's there: the next sweep tries again."""
+        left = None
         if token:
             for path in unreadable(self.slot):
                 try:
                     os.remove(path)
                 except FileNotFoundError:
                     pass
+                except OSError as e:
+                    left = e
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         own = self.own()
         self.db.execute("DELETE FROM cycle")
@@ -1164,9 +1172,13 @@ class Store:
             forget(self.slot)   # (#1481) one sent again is taken again
         self.meta("cycle_clean", 1)
         self.meta("cycle_left_out", cycle.LEFT_OUT)   # (#1239.5) with what it took out
-        if token:
+        if token and left is None:
             self.meta("cycle_purged", token)
             self.meta("cycle_purged_at", now)
+        elif token and token not in _aside_left:   # said once; (#1543) never which profile nor the file: that names it
+            _aside_left.add(token)
+            log(f"couldn't delete a database set aside as unreadable ({type(left).__name__}): the cycle records' "
+                "deletion asked for isn't done until it can be, and is tried again at each sweep")
         self.db.commit()
         self.db.execute("VACUUM")
         if own or token:   # (#596) a store with nothing of its own (demo data's slot at a first start) keeps no
