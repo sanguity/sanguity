@@ -309,6 +309,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Settings → You → Sign-in provider now lists every sign-in linked to one's account, one linked at an earlier provider
   marked as such (it would sign in again were that provider set back), each with Unlink; with no provider set up, the
   card still shows those left, to unlink (#1642).
+- On Costs, Summary, a large amount (six figures) no longer runs out of its tile and the card when the four tiles sit a row: where a figure is wider than its quarter the tiles go two a row, and one a row where two don't fit (#1692).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
