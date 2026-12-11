@@ -354,6 +354,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Phone receiver: a reading, sleep, workout, glucose or cycle record whose time is in year 1 or 9999 (which its time
   zone can carry past the calendar's end) is left out, counted in one log line, instead of failing the whole upload
   (#1486).
+- Visits counted as workouts: the server now matches the workout rules and the page only asks it which visits count,
+  so the same engine that checks a regular expression runs it and a rule can no longer freeze Body and activity. The
+  matching has a time limit: a rule that takes too long is left out, and the Steps and workouts card names it (#1468).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
