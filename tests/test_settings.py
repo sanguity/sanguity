@@ -577,7 +577,8 @@ class Settings(unittest.TestCase):
         """A read of the saved server settings that fails (busy past its timeout, the database briefly missing) gave
         none for SAVED_SECONDS: the defaults, the most lenient bounds and profiles for everyone. It keeps the values
         read before; with none read yet, Security's permissions and limits are at their strictest (profiles admins
-        only), and the sign-ins' lengths and idle sign-out at their defaults: none is signed out."""
+        only), and the sign-ins' lengths and idle sign-out end none: at their defaults, the longest and off, and (#1735)
+        no shorter limit without a second factor."""
         import sqlite3
         keys = ("security.profiles", "security.passwordMin2fa")
         with contextlib.closing(dbm.connect()) as db:   # an admin's stricter values, saved
@@ -606,7 +607,7 @@ class Settings(unittest.TestCase):
                     self.assertEqual((config.setting("PASSWORD_MIN_LENGTH_2FA"), config.setting("REAUTH_MINUTES"),
                                       settings.install_value("security.triesAccount")), (64, 1, 10))
                     self.assertEqual((config.setting("SESSION_DAYS"), config.setting("SESSION_HOURS_WITHOUT_2FA"),
-                                      config.setting("SESSION_IDLE_MINUTES")), (30, 12, 0), "sign-ins' lengths: the defaults, ending none")
+                                      config.setting("SESSION_IDLE_MINUTES")), (30, 0, 0), "sign-ins' lengths: ending none (#1735: no shorter limit without a second factor)")
                 with mock.patch.dict(settings._saved, good=None), missing:   # no database at all: nothing saved
                     self.assertEqual(settings.saved_values(), {})
         settings.forget_saved()
@@ -793,6 +794,26 @@ class Settings(unittest.TestCase):
             self.assertNotIn("not json", said)
             self.put_install_row(key, "365")
             self.assertFalse(clean_up(), "saved again: by that")
+
+    def test_a_sign_ins_length_that_doesnt_read_back_ends_no_sign_in(self):   # #1735's review
+        """A saved sign-in length whose row doesn't read back ends no sign-in: without a second factor, no shorter limit
+        (0), not the default 12 hours, which would end older password-only sign-ins an admin's 0 kept; a sign-in's days
+        and idle sign-out at their defaults, the longest and off. Said once, never a value."""
+        rows = {"security.sessionHours": "0", "security.sessionDays": "7", "security.idleMinutes": "60"}
+        for key in rows:
+            self.addCleanup(self.put_install_row, key, None)
+        lengths = lambda: tuple(config.setting(n) for n in ("SESSION_DAYS", "SESSION_HOURS_WITHOUT_2FA", "SESSION_IDLE_MINUTES"))   # noqa: E731
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for key, text in rows.items():
+                self.put_install_row(key, text)
+            self.assertEqual(lengths(), (7, 0, 60), "as saved")
+            for bad in ("{not json", "-1"):
+                for key in rows:
+                    self.put_install_row(key, bad)
+                self.assertEqual(lengths(), (30, 0, 0), f"{bad!r}: none ended")
+            said = out.getvalue()
+            self.assertEqual(said.count("The saved security.sessionHours can't be read back"), 1, said)
+            self.assertNotIn("not json", said)
 
     def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
         """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
