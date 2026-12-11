@@ -377,7 +377,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 5.3.6–5.3.7, 5.3.10 | JSON, LDAP and XPath injection | N/A | None. |
 | 5.3.8 | OS command injection | Met | The app runs no commands. |
 | 5.3.9 | Local file inclusion | Met | Document paths are fixed at import and checked to be inside the profile's or exports folder (`profiles.resolve_document`, `_inside` with `realpath`). A backup is named, never given as a path (`backup.NAME`). |
-| 5.5.1–5.5.3 | Deserialization | Met | JSON only; no pickle or YAML. XML importers refuse a document that declares a `DOCTYPE` or `ENTITY` before parsing (C-CDA, CareSpace), or any `<!ENTITY` (Apple Health, whose own DOCTYPE only declares elements); Python's expat doesn't load external entities, and the image's is current (Alpine's, with its protection against entity expansion). A backup's tar is checked member by member, regular files with safe names only, against its manifest, before anything is read (`backup.verify`). |
+| 5.5.1–5.5.3 | Deserialization | Met | JSON only; no pickle or YAML. XML importers refuse a document that declares a `DOCTYPE` or `ENTITY` before reading it into a tree (C-CDA, CareSpace: expat itself reads the prolog, in whatever encoding it will read the document in, UTF-16 without a byte-order mark included), or any `<!ENTITY` (Apple Health, whose own DOCTYPE only declares elements); Python's expat doesn't load external entities, and the image's is current (Alpine's, with its protection against entity expansion). A backup's tar is checked member by member, regular files with safe names only, against its manifest, before anything is read (`backup.verify`). |
 
 ## V6 Stored cryptography
 

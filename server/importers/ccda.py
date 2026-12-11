@@ -11,14 +11,15 @@ Lab series take their canonical names from lab-aliases.json (by LOINC code, then
 from different sources lines up; names it doesn't know stay as reported, for the mapping step (#23).
 Vitals use the series names build.py gives them, and body weight goes to clinicWeights as it does there.
 
-Standard library only. Documents that declare a DOCTYPE or ENTITY are refused before parsing, so entity expansion
-(billion laughs) and external entities can't happen.
+Standard library only. Documents that declare a DOCTYPE or ENTITY are refused, by the parser reading their prolog,
+before they're read into a tree, so entity expansion (billion laughs) and external entities can't happen.
 """
 import collections
 import hashlib
 import io
 import re
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 from datetime import date
 
 from . import common
@@ -117,17 +118,35 @@ def detect(files):
     return best
 
 
-DECL = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.I)
-DECL16 = re.compile(r"<!\s*(DOCTYPE|ENTITY)", re.I)
+class _Root(Exception):
+    """_prolog's stop: the root element was reached, and nothing is declared after it."""
+
+
+def _prolog(rel, raw):
+    """Refuse a DOCTYPE or entity declaration (#1535), found by the parser itself as ElementTree's will read the
+    document: in its own encoding (UTF-16 with or without a byte-order mark too), and in the prolog alone, so it stops
+    at the root element. A document it can't read is load_bytes's to say so."""
+    def declared(*_):
+        raise ValueError(f"{rel} contains a DOCTYPE or ENTITY declaration. Health summaries never need one, "
+                         "and it can be used to attack the server, so the file was not read.")
+
+    def root(*_):
+        raise _Root
+
+    p = expat.ParserCreate()
+    p.StartDoctypeDeclHandler = p.EntityDeclHandler = declared
+    p.StartElementHandler = root
+    try:
+        p.Parse(raw, True)
+    except (_Root, expat.ExpatError):
+        pass
 
 
 def _refuse(rel, raw):
     """ValueError, in plain language, for what load_bytes won't parse: too large, a DOCTYPE or entity declaration."""
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{rel} is larger than {MAX_BYTES // 1024 ** 2} MB, too large for a health summary.")
-    if DECL.search(raw) or (raw[:2] in (b"\xff\xfe", b"\xfe\xff") and DECL16.search(raw.decode("utf-16", "ignore"))):
-        raise ValueError(f"{rel} contains a DOCTYPE or ENTITY declaration. Health summaries never need one, "
-                         "and it can be used to attack the server, so the file was not read.")
+    _prolog(rel, raw)
     if raw.count(b"<") > MAX_TAGS:
         raise ValueError(f"{rel} holds more than {MAX_TAGS:,} tags, far more than a health summary does, so it was not "
                          "read.")
