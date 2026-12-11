@@ -349,6 +349,126 @@ class AliasChange(unittest.TestCase):
         self.assertEqual(seen(old["ALT"]), [("ALT", "Fictional liver enzyme A", ["2026-01-10"])], "only what it showed")
         self.assertEqual(seen(self.link(pid, ["ALT"])), [("ALT", "Fictional liver enzyme A", ["2026-03-02", "2026-01-10"])], "a new link: all of ALT")
 
+    # ---------------------------------------------------------------- settings carried over, changed (#1695, round 3)
+
+    def joined_with_settings(self, name, put):
+        """A profile with ALT from one source and "ALT (SGPT)" from a metabolic panel saved before the list knew it,
+        put saved under the old names; then the list as it is now. Its id."""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile(name)
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.PANEL, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""])))
+        for k, v in put.items():
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{k}", json={"value": v}, headers=H)
+            self.assertEqual(r.status_code, 200, (k, r.text))
+        use_list()
+        records.forget()
+        return pid
+
+    def cfg(self, pid):
+        return self.robin.get(f"/api/profiles/{pid}/settings").json()
+
+    def stored(self, pid):
+        from server import settings as st
+        db = dbm.connect()
+        try:
+            return st.stored(db, "profile", pid)
+        finally:
+            db.close()
+
+    SAVED = {"labNicknames": {"ALT (SGPT)": "Fictional liver enzyme A"}, "overview.keyLabs": ["ALT (SGPT)", "Sodium, Blood"],
+             "trends.defaultLabs": ["ALT (SGPT)"], "trends.views": [{"name": "Liver (fictional)", "labs": ["ALT (SGPT)"], "default": False}],
+             "ranges.overrides": [{"lab": "ALT (SGPT)", "unit": "U/L", "sex": "any", "low": 7, "high": 40}]}
+
+    @staticmethod
+    def dig(cfg, key):
+        for k in key.split("."):
+            cfg = cfg[k]
+        return cfg
+
+    def test_a_carried_setting_changed_as_read_is_saved(self):
+        """A page that changes a setting carried over (Labs' saved views, a name, key labs, Labs' first labs, a range)
+        sends it with the value it read, the carried one: it's saved, not refused as changed since (409) every time; the
+        Settings screen's, sent with the value as stored, is saved too"""
+        pid = self.joined_with_settings("Saved as read", self.SAVED)
+        changed = {"labNicknames": lambda v: {**v, "Sodium, Blood": "Fictional sodium"},
+                   "overview.keyLabs": lambda v: v + ["Hemoglobin"],
+                   "trends.defaultLabs": lambda v: v + ["Hemoglobin"],
+                   "trends.views": lambda v: v + [{"name": "Another (fictional)", "labs": ["Sodium, Blood"], "default": False}],
+                   "ranges.overrides": lambda v: v + [{"lab": "Sodium, Blood", "unit": "mmol/L", "sex": "any", "low": 135, "high": 145}]}
+        for key, change in changed.items():
+            was = self.dig(self.cfg(pid), key)
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json={"value": change(was), "was": was}, headers=H)
+            self.assertEqual(r.status_code, 200, (key, r.text))
+        pid = self.joined_with_settings("Saved as stored", self.SAVED)
+        for key, change in changed.items():
+            was = self.stored(pid)[key]
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json={"value": change(was), "was": was}, headers=H)
+            self.assertEqual(r.status_code, 200, (key, r.text))
+            self.assertIn("ALT", json.dumps(self.dig(self.cfg(pid), key)), (key, "what it carried kept"))
+
+    def test_a_carried_setting_cleared_or_renamed_stays_so(self):
+        """A name, key lab, first lab, view's lab or range carried over to ALT, cleared or changed from a page: the change
+        is ALT's own, and the entry under "ALT (SGPT)" it came from goes, so it doesn't come back"""
+        pid = self.joined_with_settings("Cleared", self.SAVED)
+        r = self.robin.put(f"/api/profiles/{pid}/settings/labNicknames/name", json={"name": "ALT", "to": ""}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("ALT", self.cfg(pid)["labNicknames"], "cleared from Labs: stays cleared")
+        self.assertNotIn("ALT (SGPT)", self.stored(pid)["labNicknames"])
+        r = self.robin.put(f"/api/profiles/{pid}/settings/labNicknames/name", json={"name": "ALT", "to": "Fictional enzyme"}, headers=H)
+        self.assertEqual(self.cfg(pid)["labNicknames"].get("ALT"), "Fictional enzyme", "renamed: stays so")
+        for key, drop in (("overview.keyLabs", lambda v: [x for x in v if x != "ALT"]), ("trends.defaultLabs", lambda v: [x for x in v if x != "ALT"]),
+                          ("trends.views", lambda v: [{**x, "labs": ["Sodium, Blood"]} for x in v]),
+                          ("ranges.overrides", lambda v: [x for x in v if x["lab"] != "ALT"])):
+            was = self.dig(self.cfg(pid), key)
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json={"value": drop(was), "was": was}, headers=H)
+            self.assertEqual(r.status_code, 200, (key, r.text))
+            self.assertNotIn("ALT", json.dumps(self.dig(self.cfg(pid), key)), (key, "cleared: stays cleared"))
+            self.assertNotIn("ALT (SGPT)", json.dumps(self.stored(pid)[key]), key)
+        pid = self.joined_with_settings("Cleared on Settings", self.SAVED)
+        was = self.stored(pid)["labNicknames"]
+        r = self.robin.put(f"/api/profiles/{pid}/settings/labNicknames", json={"value": {}, "was": was}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("ALT", self.cfg(pid)["labNicknames"], "its entry taken away on the Settings screen: gone")
+
+    def test_two_spellings_carried_onto_one_test_once(self):
+        """"SGPT" and "ALT (SGPT)" both charted as ALT, each with a name, a range and a key-lab place: ALT has the one of
+        the spelling with the more results, once (no two ranges, no lab twice)"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Two spellings")
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-02-02", "SGPT", "30", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""],
+                                               ["2026-04-02", "ALT (SGPT)", "32", "U/L", "", "", self.PANEL, ""])))
+        put = {"labNicknames": {"SGPT": "From SGPT", "ALT (SGPT)": "From the panel"}, "overview.keyLabs": ["SGPT", "ALT (SGPT)"],
+               "ranges.overrides": [{"lab": "SGPT", "unit": "U/L", "sex": "any", "low": 1, "high": 2},
+                                    {"lab": "ALT (SGPT)", "unit": "U/L", "sex": "any", "low": 7, "high": 40}]}
+        for k, v in put.items():
+            self.assertEqual(self.robin.put(f"/api/profiles/{pid}/settings/{k}", json={"value": v}, headers=H).status_code, 200, k)
+        use_list()
+        records.forget()
+        cfg = self.cfg(pid)
+        self.assertEqual(cfg["labNicknames"].get("ALT"), "From the panel")
+        self.assertEqual(cfg["overview"]["keyLabs"], ["ALT"])
+        self.assertEqual([(x["low"], x["high"]) for x in cfg["ranges"]["overrides"] if x["lab"] == "ALT"], [(7, 40)])
+
+    def test_a_link_made_since_picking_a_spelling_shows_its_test(self):
+        """A share link made since, picking "ALT (SGPT)" while it was the only ALT the profile charted: once it's charted
+        as ALT, the link shows ALT (all of it), not nothing"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Link made since")
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""])))
+        token = self.link(pid, ["ALT (SGPT)"])
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""])))
+        use_list()
+        records.forget()
+        got = client().post("/api/share/view", json={"token": token}, headers=H).json()["results"]
+        self.assertEqual([(x["name"], [p["t"][:10] for p in x["results"]]) for x in got], [("ALT", ["2026-03-02", "2026-01-10"])])
+
     def link(self, pid, labs, before=False):
         """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,
         labs and dates only). Its token."""
