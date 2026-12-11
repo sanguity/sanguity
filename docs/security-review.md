@@ -690,6 +690,11 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   Restart now until it can be read, and leaves the receiver's copy as it was; a server starting with no good copy
   refuses to start, in a sentence saying why and what to do (`server_settings.start`,
   `tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`).
+- The settings saved in the app (#1046): a read that fails keeps the values last read, and with none read yet
+  Security's limits are at their strictest and no outside connection is made at all (#1718), never "No outside
+  connections at all" off and no host blocked, their defaults; each refusal, the log (once, by the error's type) and
+  Outside connections say so, and the values saved apply again by themselves once a read succeeds
+  (`settings.saved_values`, `tests/test_outside.py` `test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch`).
 
 ### Connected sources and their sync controls (#32, #91, #92, #99, #101, #102, #165)
 - Each install registers its own app with each vendor; admins set up and test it in Settings → Install, its client
@@ -1167,9 +1172,12 @@ plain on purpose (`AtRest`).
   password is asked (two-factor sign-in, passkeys, linking), a fresh check with a code, a passkey or the provider stands
   in (`sessions.stepped_at`, never a sign-in's), the provider's a round trip with `prompt=login` and `max_age=0` whose ID
   token's `auth_time` must be now, as an identity linked to that account; nobody is held at a password change.
-  `server.manage oidc-only off` is the way back. Turning the provider off under it (or every outside connection) is
-  asked first, in the words of those rules: nobody can sign in, admins included, not with a password nor a passkey on
-  its own; who's signed in stays so; and the command that puts it back is named (#1711).
+  `server.manage oidc-only off` is the way back. Turning the provider off under it (or every outside connection, or
+  blocking a host of the provider's, whatever its port or however its address is written, #1719) is asked first, in
+  the words of those rules: nobody can sign in, admins included, not with a password nor a passkey on its own; who's
+  signed in stays so; and the command that puts it back is named (#1711), for a block the one that puts back the
+  hosts blocked before (`outside._locks_out`, `tests/test_oidc.py`
+  `test_blocking_the_providers_host_under_oidc_only_is_asked_first`).
 - Managed by the environment (#1158), it fails closed (#1714): `OIDC_ONLY_FILE` naming a file that can't be read or is
   empty, or an `OIDC_ONLY` value it doesn't take, keeps OIDC only on; `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that
   can't be read or is empty keeps the value last read from it, and with none read yet, or an issuer or client ID that
