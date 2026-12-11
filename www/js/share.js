@@ -214,7 +214,7 @@ function shLatest(list) {
     return [el("tr", {class: last.flag ? "out" : null},
       el("th", {scope: "row"}, open, last.range ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
       el("td", {class: "share-last"}, c.val, last.flag ? [" ", shFlag(last.flag)] : null, el("span", {class: "share-when", text: shDay(last.t)})),
-      el("td", {class: "share-pos"}, c.pos, el("span", {class: "vh", text: c.posWords})),
+      el("td", {class: "share-pos"}, c.pos, el("span", {class: "vh", text: c.posBare})),
       el("td", {class: "share-tr"}, c.spark, el("span", {class: "vh", text: c.trendWords})),   // (#1532) the drawn strip and sparkline, said
       el("td", {class: "share-n"}, String(s.results.length), el("span", {class: "share-n-w", "aria-hidden": "true", text: s.results.length === 1 ? " result" : " results"}))), hist];
   };

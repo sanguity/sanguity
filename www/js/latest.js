@@ -116,7 +116,7 @@ function ltRow({s, pts, last}, id, newIn) {
       el("span", {class: "r"}, ...ranges.flatMap((r, i) => [i ? "; " : "", r].flat()))), sep(),
     el("span", {class: "v"}, ...vals),
     origs.length ? el("span", {class: "lt-orig"}, el("span", {class: "vh", text: ", "}), ...origs.flatMap((o, i) => [i ? "; " : "", o])) : null,
-    el("span", {class: "lt-pos"}, ...cells.map(c => c.pos)), el("span", {class: "vh", text: cells.map(c => c.posWords).join("; ")}), cells[0].spark,
+    el("span", {class: "lt-pos"}, ...cells.map(c => c.pos)), el("span", {class: "vh", text: ", " + cells.map(c => c.posBare).join("; ")}), cells[0].spark,
     el("span", {class: "vh", text: ", " + cells[0].trendWords}), sep(),   // (#1532) said, as the strip and sparkline are aria-hidden
     el("span", {class: "c", "data-tip": chg.prev ? `Since ${fmtD(chg.prev.ts)}: ${readText(s, chg.prev)[0]}` : null}, chg.words, el("span", {class: "vh", text: " " + chg.said + ", "}),
       // its day and age each kept whole, so a narrow column breaks the line between them
