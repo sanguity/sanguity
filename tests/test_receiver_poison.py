@@ -272,6 +272,30 @@ class FailedUpload(Base):
             again.save()
 
 
+class FarDates(Base):   # #1486
+    def test_a_time_at_the_calendars_end_leaves_out_only_its_record(self):
+        """A time in year 9999 (or 1) whose offset carries it past the calendar's end can't be put on a day: that
+        record is left out, counted in one log line, and the rest of the upload kept."""
+        far, first = "9999-12-31T23:00:00-10:00", "0001-01-01T01:00:00+14:00"
+        said = []
+        real, rx.log = rx.log, lambda *a: said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+        store = rx.Store()
+        self.ingest(store, hc(heart_rate=[GOOD, {"uuid": "h-far", "bpm": 70, "time": far},
+                                          {"bucket_start": first, "bucket_end": "0001-01-01T02:00:00+14:00", "avg": 70, "sample_count": 3}],
+                              sleep=[{"uuid": "s-far", "session_end_time": far, "duration_seconds": 3600}],
+                              exercise=[{"uuid": "e-far", "start_time": first, "end_time": far, "name": "running"}],
+                              blood_glucose=[{"uuid": "g-far", "time": far, "milligrams_per_deciliter": 100}]))
+        self.assertEqual(store.db.execute("SELECT uuid FROM samples").fetchall(), [("h-good",)])
+        self.assertEqual(store.db.execute("SELECT count(*) FROM buckets").fetchone()[0], 0)
+        self.assertEqual(store.db.execute("SELECT count(*) FROM sleep").fetchone()[0], 0)
+        self.assertEqual(store.db.execute("SELECT count(*) FROM exercise").fetchone()[0], 0)
+        self.assertEqual(self.pts(store.summary(), "hr_avg"), {"2026-12-01": 61})
+        self.assertEqual([x for x in said if "on a day" in x], ["left out 4 records whose time can't be put on a day"])
+        self.ingest(store, hae(workouts=[{"name": "Running", "start": "9999-12-31 20:00:00 -1000", "end": "9999-12-31 23:00:00 -1000"}]))
+        self.assertEqual(store.db.execute("SELECT count(*) FROM exercise").fetchone()[0], 0, "nor Health Auto Export's")
+
+
 class PoisonedStore(Base):
     def test_a_store_an_older_version_filled_is_summarised(self):
         self.poisoned().write_summary()
