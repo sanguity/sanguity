@@ -38639,6 +38639,58 @@ def main():
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
             check("2FA: the code signs in", js("fetch('api/me').then(r => r.status)") == 200)
             problems[before:] = [x for x in problems[before:] if "401" not in x]   # only the 401s after logging out were the point
+            # ---- (#1501) signing in goes back to the page that was asked for: signed out, Sharing's summary opened goes
+            # to the sign-in page, and signing in lands on that address, not the records page. One set by hand to
+            # another site ("https://…", "//host", a backslash, a scheme) or to a page that isn't the app's goes to the
+            # records page; and after Log out, signing in goes to the records page, not the last sign-in's page
+            from server import security as sec1501
+            db1501 = dbm.connect()
+            uid1501 = db1501.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES('back1501', ?, 0, 0)",
+                                     (sec1501.hash_password(PW2),)).lastrowid
+            db1501.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (uid1501,))
+            db1501.close()
+            ctx1501 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, service_workers="block")
+            p1501 = ctx1501.new_page()
+            navs1501 = []
+            p1501.on("framenavigated", lambda f: f == p1501.main_frame and navs1501.append(f.url))
+
+            def in1501(asked=None):   # signed in on the sign-in page (sg-asked set by hand first, if given): the first address after it
+                p1501.wait_for_selector("#u", timeout=20000)
+                if asked is not None:
+                    p1501.evaluate("v => sessionStorage.setItem('sg-asked', v)", asked)
+                navs1501.clear()
+                p1501.fill("#u", "back1501")
+                p1501.fill("#p", PW2)
+                p1501.click("#b")
+                p1501.wait_for_url(lambda u: "login.html" not in u, timeout=20000)
+                return [navs1501[0][len(base):] if navs1501 else None, p1501.evaluate("sessionStorage.getItem('sg-asked')")]
+
+            p1501.goto(base + "/sharing.html?profile=1#summary")
+            p1501.wait_for_url("**/login.html", timeout=20000)
+            asked1501 = in1501()
+            check("…(#1501) signed out, Sharing's summary opened, then signed in: back to that page's address, not the records page",
+                  asked1501[0] == "/sharing.html?profile=1#summary", asked1501)
+            # (the records page a stand-in from here on, keeping no address of its own: what the sign-in left in the tab is read)
+            p1501.route(re.compile("^" + re.escape(base) + r"/(\?[^#]*)?(#.*)?$"), lambda r: r.fulfill(body="<p>The records page</p>", content_type="text/html"))
+            away1501 = {}
+            for v in ("https://example.com/", "//example.com", "/\\example.com", "\\\\example.com", "javascript:alert(1)", "login.html",
+                      "../sharing.html", "js/x.html"):
+                p1501.goto(base + "/login.html")
+                away1501[v] = in1501(v)
+            check("…(#1501) one set by hand to another site, a scheme or a page that isn't the app's goes to the records page instead, "
+                  "and is gone after", all(a == ["/", None] for a in away1501.values()), away1501)
+            p1501.goto(base + "/sharing.html?profile=1#summary")
+            p1501.wait_for_function("document.getElementById('who')?.textContent === 'back1501'", timeout=20000)
+            menu_click(p1501, "#logout")
+            p1501.wait_for_url("**/login.html", timeout=10000)
+            out1501 = in1501()
+            check("…(#1501) and after Log out, signing in again goes to the records page, not the last sign-in's page", out1501 == ["/", None], out1501)
+            ctx1501.close()
+            db1501 = dbm.connect()
+            db1501.execute("DELETE FROM sessions WHERE user_id=?", (uid1501,))
+            db1501.execute("DELETE FROM memberships WHERE user_id=?", (uid1501,))
+            db1501.execute("DELETE FROM users WHERE id=?", (uid1501,))
+            db1501.close()
             # passkeys, with Chromium's virtual authenticator, at localhost: a secure context with a name (passkeys
             # refuse an IP address like 127.0.0.1). Same server; this session's cookie carried over to that name.
             local = base.replace("127.0.0.1", "localhost")
