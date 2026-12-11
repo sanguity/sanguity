@@ -421,13 +421,18 @@ const SgPalette = (() => {
   let later = false, moved = false, top = null;
   const recWait = () => onRecords ? !drawn() : !!pid() && !REC, loading = () => !meDone || recWait();
   const ORDER = ["Actions", "Records tabs", "Pages and settings"], sure = () => meDone && top && top[1] < 1 && !onRecords && ORDER.includes(top[0]);
+  /* the records looked up once the profile is known: the palette opened before it was (the page's /api/me still on its
+     way, #profile empty) looked up none, and waited on "Looking through the records…" for good */
+  const ask = () => { if (!onRecords && pid() && recFor !== pid()) records(); };
   function enter() {
+    ask();
     if (!input.value.trim() || moved || !loading() || sure()) return pick(active);
     later = true;
     announce("Looking through the records…");
   }
   const keyOf = x => x.title + "\n" + x.ctx;
   function draw() {
+    ask();
     const typed = input.value, was = moved && shown[active] ? keyOf(shown[active][1]) : null, found = find(typed), {groups, wait, offNote} = found;
     top = found.top || null;
     shown = [];

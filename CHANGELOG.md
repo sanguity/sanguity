@@ -376,6 +376,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   into **More…** as that takes, so dragging an edge of the overview strip to custom dates no longer moves the strip
   40 px down under the pointer, from about 1100 px wide up at the usual text size; in narrower windows and with larger
   text the date boxes still take a row of their own and can move it (#1323).
+- The command palette opened on a page other than the records before that page had loaded who's signed in now
+  searches the records once it has: a lab typed there waited on "Looking through the records…" for good, and
+  Enter opened nothing (#1723).
 
 ### Security
 
