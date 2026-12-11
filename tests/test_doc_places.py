@@ -227,6 +227,29 @@ class SecurityReviewTests(unittest.TestCase):
         self.maxDiff = None
         self.assertEqual(bad, [])
 
+    # (#1471) the features added since 0.2.0, each a section of its own under "Features since Phase 1": by the issues
+    # its heading names
+    FEATURES = {"follow-ups": ("#1138",), "records requests": ("#1133",), "family history": ("#1134",),
+                "key documents": ("#1135",), "plan years and bills": ("#1127", "#1128"), "insurance cards": ("#1137", "#1168"),
+                "notifications": ("#1130",), "text recognition": ("#1129",), "emergency card": ("#1126", "#1162"),
+                "spots": ("#1139",), "photos": ("#161",)}
+
+    def test_each_feature_since_0_2_0_has_a_section_naming_its_tests(self):   # #1471
+        text = read(REVIEW)
+        self.assertFalse("no section of their own yet" in text, "the header says they have one now")
+        body = review_section(text, "Features since Phase 1")
+        self.assertIsNotNone(body)
+        parts = {m.group(1): m.group(2) for m in re.finditer(r"^### ([^\n]+)\n(.*?)(?=^### |\Z)", body, re.M | re.S)}
+        bad = []
+        for what, issues in self.FEATURES.items():
+            heading = next((h for h in parts if what in h.lower() and all(re.search(re.escape(n) + r"\b", h) for n in issues)), None)
+            if heading is None:
+                bad.append(f"no section for {what} ({', '.join(issues)})")
+                continue
+            bad += tests_unnamed(heading, parts[heading])
+        self.maxDiff = None
+        self.assertEqual(bad, [])
+
 
 if __name__ == "__main__":
     unittest.main()
