@@ -892,9 +892,12 @@ def _assemble(db, pid, raw=False):
              if (b := _series_body(_dec(r["body"]))) is not None]
     # (#1097) a series re-filed under another test, charted there; (#1695) one saved under a spelling lab-aliases.json
     # learned since ("ALT (SGPT)"), charted as its lab where that's charted under another name too (labmap.listed)
-    shown = {} if raw else labmap.charted(db, pid, saved)
+    refiled = {} if raw else labmap.refiled_as(db, pid)
+    joined = {} if raw else labmap.listed(db, pid, refiled, saved)
+    shown = {**refiled, **joined}   # (labmap.charted's)
     labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
-             **({"name": shown[sid]} if sid in shown else {})}
+             **({"name": shown[sid]} if sid in shown else {}),
+             **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
             for sid, iid, _, b in saved]
     if raw:   # #589: the rows as stored, for an export to load again exactly
         oop.stamp(out, pay_imps)   # (#1190) each payment with the import it came from, so an export's are still compared
