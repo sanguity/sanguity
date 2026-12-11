@@ -300,6 +300,53 @@ class AliasChange(unittest.TestCase):
         use_list(self.without_liver_spellings)
         self.again_nothing_new("CSV spelled", files, None)
 
+    def test_settings_saved_under_a_learned_spelling_apply_to_its_test(self):
+        """A name, a range for results without one, key labs, Labs' first labs, a saved view and a share link's pick saved
+        under "ALT (SGPT)" and "AST (SGOT)" before the list knew them: once they're charted as ALT and AST, each applies to
+        the test where the test has none of its own (AST's own name, range and key-lab place win), so nothing set
+        disappears and the link keeps showing the test it picked; what's saved stays as it was"""
+        from server import records, settings as st
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Settings before the spelling")
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""], ["2026-01-10", "AST", "25", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.PANEL, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""],
+                                               ["2026-03-02", "AST (SGOT)", "27", "U/L", "", "", self.PANEL, ""])))
+        put = {"labNicknames": {"ALT (SGPT)": "Fictional liver enzyme A", "AST (SGOT)": "Fictional liver enzyme B", "AST": "AST of its own"},
+               "overview.keyLabs": ["ALT (SGPT)", "Sodium, Blood", "AST (SGOT)", "AST"],
+               "trends.defaultLabs": ["ALT (SGPT)"],
+               "trends.views": [{"name": "Liver (fictional)", "labs": ["AST (SGOT)", "ALT (SGPT)"], "default": False}],
+               "ranges.overrides": [{"lab": "ALT (SGPT)", "unit": "U/L", "sex": "any", "low": 7, "high": 40},
+                                    {"lab": "AST (SGOT)", "unit": "U/L", "sex": "any", "low": 1, "high": 2},
+                                    {"lab": "AST", "unit": "U/L", "sex": "any", "low": 10, "high": 35}]}
+        for k, v in put.items():
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{k}", json={"value": v}, headers=H)
+            self.assertEqual(r.status_code, 200, (k, r.text))
+        r = self.robin.post(f"/api/profiles/{pid}/links", json={"sections": ["results"], "labs": ["ALT (SGPT)"], "from": "2026-01-01"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        token = r.json()["path"].split("#", 1)[1]
+
+        use_list()
+        records.forget()
+        cfg = self.robin.get(f"/api/profiles/{pid}/settings").json()
+        nick = cfg["labNicknames"]
+        self.assertEqual((nick.get("ALT"), nick.get("AST")), ("Fictional liver enzyme A", "AST of its own"))
+        self.assertEqual(cfg["overview"]["keyLabs"], ["ALT", "Sodium, Blood", "AST"])
+        self.assertEqual(cfg["trends"]["defaultLabs"], ["ALT"])
+        self.assertEqual(cfg["trends"]["views"][0]["labs"], ["AST", "ALT"])
+        rows = {(x["lab"], x["low"], x["high"]) for x in cfg["ranges"]["overrides"]}
+        self.assertIn(("ALT", 7, 40), rows)
+        self.assertEqual({x for x in rows if x[0] == "AST"}, {("AST", 10, 35)})
+        db = dbm.connect()
+        try:
+            stored = st.stored(db, "profile", pid)
+        finally:
+            db.close()
+        self.assertEqual(stored["overview.keyLabs"], put["overview.keyLabs"], "what's saved stays as it was")
+        self.assertNotIn("ALT", stored["labNicknames"])
+        shown = client().post("/api/share/view", json={"token": token}, headers=H).json()
+        self.assertEqual([(x["name"], x["label"], len(x["results"])) for x in shown["results"]], [("ALT", "Fictional liver enzyme A", 2)])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
