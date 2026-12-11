@@ -3705,6 +3705,11 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
   .tiles.lab-list .lab-row>svg:not(.icon){margin-top:var(--sp-2)}
   .tiles.lab-list .tile.lab-row>.delta{min-height:0}
 }
+@container (width < 13em){   /* (#732: with text at 200% on a phone the name beside its value broke mid-word) one column: the name, the value, then the rest */
+  .tiles.lab-list>:is(.tile,.tile-tq)>.tile,.tiles.lab-list>.tile{grid-template-columns:minmax(0,1fr);grid-template-areas:"lbl" "val" "orig" "delta" "pos" "spark"}
+  .tiles.lab-list .lab-row>:is(.val,.orig,.delta){justify-content:flex-start;text-align:left}
+  .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){justify-self:start}
+}
 @media (max-width:640px),(pointer:coarse){   /* each row's ? a 44 px target on a touch screen, beside the row, not over its last 12 px (#1316: a target over
      another is two at once, phone_fits); the room round the ? its gap from the change; the column names over it kept clear */
   .tiles.lab-list>.tile-tq>.test-page{min-width:44px;min-height:44px;margin:0;justify-content:center}
