@@ -21830,6 +21830,22 @@ def main():
             check("With text at 200% Labs → Latest keeps each lab's name whole at 900, 1100 and 1400 px: no word broken mid-word (#681: “Bilir / …”)", not bad681, bad681)
             bad807 = {f"{w} px": got for w in (320, 412) if (got := broken_at(w, "admin.html#connected"))}
             check("With text at 200% Admin → Connected-source apps breaks no word in the middle at 320 and 412 px (#807)", not bad807, bad807)
+            # ---- #1459: with text at 200% every link of the settings sidebar shows its words whole, at 900 and 1400 px ("Connected
+            # sources (experimental)" was cut to "(experimenta": the word wider than the column, which scrolled inside the sidebar)
+            bad1459 = {}
+            for w1459 in (900, 1400):
+                c1459 = browser.new_context(viewport={"width": w1459, "height": 900}, bypass_csp=True)
+                c1459.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
+                p1459 = c1459.new_page()
+                p1459.goto(base + "/settings.html?profile=1#display")
+                p1459.wait_for_load_state("networkidle")
+                p1459.evaluate("document.documentElement.style.fontSize = '200%'")
+                p1459.wait_for_timeout(600)
+                cut1459 = p1459.evaluate("[...document.querySelectorAll('.set-nav-list a')].filter(a => a.checkVisibility() && a.scrollWidth > a.clientWidth + 1).map(a => a.textContent.trim())")
+                if cut1459:
+                    bad1459[f"{w1459} px"] = cut1459
+                c1459.close()
+            check("With text at 200% every link of Settings' sidebar shows its words whole at 900 and 1400 px (#1459: “Connected sources (experimenta”)", not bad1459, bad1459)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
