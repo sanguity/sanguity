@@ -2662,9 +2662,12 @@ table.fold td:nth-child(7){order:-2;color:var(--ink);font-weight:var(--fw-semibo
 select option,select optgroup{background:var(--raised);color:var(--ink)}
 /* ---- the period's controls (#191): the presets (.seg), then More… looking like a choice of its own, chosen (the same
    tint and bar) when it names what it picked; its menu is the top bar's (.menu-list, nav.js), long names wrapping
-   rather than cut off, the picked one ticked; the period in words; the date boxes only for custom dates */
+   rather than cut off, the picked one ticked; the period in words; the date boxes only for custom dates. The presets
+   and More… a little narrower than other pick-ones (8 px each side), so the date boxes and Reset fit on their row
+   beside the sidebar at 1100 px (core.js presetsFit, #1323) */
+.filters .seg>button{padding-inline:var(--sp-2)}
 .period-more-btn{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:32px;margin:0;border:1px solid var(--axis);border-radius:var(--r-sm);background:var(--raised);
-  padding:var(--sp-1) var(--sp-3);color:var(--ink2);font-weight:var(--fw-medium);line-height:1.45;white-space:nowrap;cursor:pointer}
+  padding:var(--sp-1) var(--sp-2);color:var(--ink2);font-weight:var(--fw-medium);line-height:1.45;white-space:nowrap;cursor:pointer}
 .period-more-btn:hover{color:var(--ink)}
 @media (max-width:640px),(pointer:coarse){ .period-more-btn{min-height:44px} }
 .period-more-btn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
