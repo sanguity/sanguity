@@ -20583,6 +20583,118 @@ def main():
                   other() == [True, "Other · 1 lab, 1 charted", True], other())
             page.uncheck("#s_Magnesium")
             page.click("#seriesRows details.grp-other summary")
+            # #1696: each panel's heading has a checkbox of its own, "<panel>, all": ticks every lab it shows and clears them,
+            # the charts drawn once; mixed when some are ticked
+            js("clearLabFilter(); state.sel.clear(); renderLabs()")
+            settle(300)
+            ALL1696 = 'input.grp-all[aria-label="Comprehensive metabolic panel, all"]'
+            SEC1696 = """(() => { const P = %s, a = document.querySelector('input.grp-all[aria-label="Comprehensive metabolic panel, all"]'); if (!a) return null;
+              const labs = [...document.querySelectorAll('#seriesRows input[data-lab]')].filter(i => P[i.dataset.lab] === 'Comprehensive metabolic panel');
+              return {n: labs.length, on: labs.filter(i => i.checked).length, sel: labs.filter(i => state.sel.has(i.dataset.lab)).length, checked: a.checked, mixed: a.indeterminate,
+                aria: a.getAttribute('aria-checked'), vis: a.checkVisibility(), shown: a.closest('h3').textContent.includes('Comprehensive metabolic panel'),
+                charts: document.querySelectorAll('#charts .chart').length, other: state.sel.size - labs.filter(i => state.sel.has(i.dataset.lab)).length}; })()""" % PANELS279_JS
+            sec = lambda: js(SEC1696)
+            js("window.__redraws = 0; (f => { renderCharts = function () { window.__redraws++; return f.apply(this, arguments); }; })(renderCharts)")
+            got0 = sec()
+            check("Labs (#1696): a panel's heading has a checkbox named for it plus “, all”, empty at first, in the tab order",
+                  got0 and got0["n"] >= 2 and not got0["checked"] and not got0["mixed"] and got0["aria"] in (None, "false") and got0["vis"] and got0["shown"]
+                  and js("document.querySelector('%s').tabIndex" % ALL1696) == 0, got0)
+            page.check(ALL1696)
+            settle(500)
+            got1 = sec()
+            check("…ticked, it ticks every lab in the panel and charts them, in one redraw",
+                  got1["on"] == got1["n"] == got1["sel"] and got1["checked"] and not got1["mixed"] and got1["charts"] >= got1["n"]
+                  and js("window.__redraws") == 1 and js("document.querySelector('#seriesSel b').textContent") == f"{js('state.sel.size')} selected", [got0, got1, js("window.__redraws")])
+            labs1696 = js("[...document.querySelectorAll('#seriesRows .srow input[data-lab]:checked')].filter(i => %s[i.dataset.lab] === 'Comprehensive metabolic panel').map(i => i.dataset.lab)" % PANELS279_JS)
+            page.uncheck(f'#seriesRows input[data-lab="{labs1696[0]}"]')
+            settle(300)
+            got2 = sec()
+            check("…one lab unticked, the panel reads mixed (indeterminate, aria-checked mixed)",
+                  got2["on"] == got2["n"] - 1 and got2["mixed"] and not got2["checked"] and got2["aria"] == "mixed", got2)
+            page.focus(ALL1696)
+            page.keyboard.press("Space")
+            settle(400)
+            got3 = sec()
+            check("…Space on a mixed panel ticks the rest", got3["on"] == got3["n"] and got3["checked"] and not got3["mixed"] and got3["aria"] != "mixed", got3)
+            page.keyboard.press("Space")
+            settle(400)
+            got4 = sec()
+            check("…Space on a ticked panel clears them all, other labs left as they were",
+                  got4["on"] == 0 == got4["sel"] and not got4["checked"] and not got4["mixed"] and got4["other"] == js("state.sel.size"), got4)
+            # with a filter typed, only the labs it shows change
+            page.fill("#labQ", labs1696[0].lower()[:4])
+            settle(500)
+            shown1696 = js("[...document.querySelectorAll('#seriesRows input[data-lab]')].filter(i => %s[i.dataset.lab] === 'Comprehensive metabolic panel').map(i => i.dataset.lab)" % PANELS279_JS)
+            page.check(ALL1696)
+            settle(400)
+            now1696 = js("[...state.sel]")
+            check("…with a filter typed, ticking the panel changes only the labs shown",
+                  0 < len(shown1696) < got0["n"] and sorted(now1696) == sorted(shown1696), [shown1696, now1696])
+            js("clearLabFilter()")
+            settle(400)
+            got5 = sec()
+            check("…the filter cleared, the panel reads mixed with only those ticked", got5["mixed"] and got5["on"] == len(shown1696), got5)
+            page.click("#seriesSel button:text-is('Clear')")
+            settle(300)
+            # a lab kept in two units (#438) is two rows: the panel's box ticks both and clears both
+            two1696 = js("""(() => {
+              const h = SERIES.find(s => !s.watch && s.name === 'Hemoglobin');
+              const c = {...h, unit: 'mmol/L', n: 30, txt: [], pts: h.pts.slice(-30).map(p => Object.assign(p.map((v, i) => i === 1 ? +(v * .62).toFixed(1) : i === 5 ? null : v), {ts: p.ts}))};
+              SERIES.push(c); state.sel.clear(); renderSeriesList(); window.__c1696 = c; return 1; })()""")
+            rows1696 = lambda: js("[...document.querySelectorAll('#seriesRows input[data-lab=Hemoglobin]')].map(i => i.checked)")
+            page.check('input.grp-all[aria-label="CBC with differential, all"]')
+            settle(300)
+            on2 = rows1696()
+            page.uncheck('input.grp-all[aria-label="CBC with differential, all"]')
+            settle(300)
+            off2 = rows1696()
+            js("SERIES.splice(SERIES.indexOf(window.__c1696), 1); state.sel.clear(); renderSeriesList(); renderCharts()")
+            check("…a lab in two units: the panel's box ticks both its rows and clears both", on2 == [True, True] and off2 == [False, False], [on2, off2])
+            # Other's own box, beside its folded summary
+            OTH1696 = 'input.grp-all[aria-label="Other labs, all"]'
+            open1696 = js("document.querySelector('#seriesRows details.grp-other').open")
+            page.check(OTH1696)
+            settle(300)
+            oth1 = js("[state.sel.has('Magnesium'), document.querySelector(%r).checked, document.querySelector('#seriesRows details.grp-other').open === %s, state.sel.size]" % (OTH1696, 'true' if open1696 else 'false'))
+            page.uncheck(OTH1696)
+            settle(300)
+            oth2 = js("[state.sel.has('Magnesium'), document.querySelector(%r).checked]" % OTH1696)
+            check("…Other has its box too (“Other labs, all”), ticking its labs, folded or not as it was", oth1 == [True, True, True, 1] and oth2 == [False, False], [oth1, oth2])
+            # kept as the labs are: ticked, it's still ticked after a reload
+            page.check(ALL1696)
+            settle(400)
+            was1696 = sorted(js("[...state.sel]"))
+            page.reload()
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            open_tab("labs")
+            settle(500)
+            if not page.locator(ALL1696).is_visible():
+                page.click("#labsPick")
+                settle(300)
+            back1696 = [sorted(js("[...state.sel]")), page.is_checked(ALL1696)]
+            check("…the labs it ticked are kept across a reload, and it reads ticked", was1696 and back1696 == [was1696, True], [was1696, back1696])
+            page.click("#seriesSel button:text-is('Clear')")
+            settle(300)
+            for w1696, h1696 in ((375, 800), (1400, 900)):
+                page.set_viewport_size({"width": w1696, "height": h1696})
+                settle(300)
+                if not page.locator(ALL1696).is_visible():
+                    page.click("#labsPick")
+                    settle(300)
+                page.check(ALL1696)
+                settle(400)
+                js("document.getElementById('series').scrollTop = 0; scrollTo(0, 0)")   # (a row under the sticky header is "partly obscured")
+                settle(200)
+                for theme1696 in ("light", "dark"):
+                    js(f"document.documentElement.dataset.theme = '{theme1696}'")
+                    bad1696, other1696 = axe_check(page, f"labs panel checkbox, {theme1696}, {w1696} px")
+                    check(f"…axe finds nothing at {w1696} px, {theme1696}", not bad1696, bad1696)
+                page.uncheck(ALL1696)
+                settle(300)
+            js("delete document.documentElement.dataset.theme")
+            page.set_viewport_size({"width": 1400, "height": 900})
+            settle(300)
+            js("state.sel.clear(); renderLabs()")
             # the list back at its top for the axe runs below: scrolled, a row passing under its sticky header has its ?
             # "partly obscured" (#441's taller panel names moved where the scroll left the rows)
             js("document.getElementById('series').scrollTop = 0")
