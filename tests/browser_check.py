@@ -5991,9 +5991,6 @@ def closing_1197_check(check, browser, base, cookies):
     return errs
 
 
-GONE_PIDS = set()   # profiles a check made and deleted on purpose: a page's late request for one answers 404 (#1207)
-
-
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -6015,6 +6012,43 @@ def main():
         pg.goto(base + "/?profile=1")
         pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
         pg.wait_for_load_state("networkidle")
+
+    asking1352 = set()   # (#1352) every page's requests to a profile's API not yet answered (or failed): watched_context's
+
+    def drop_profile(pages, *pids):
+        """(#1352) Delete profiles a check made, nothing left asking for them: every open page of the given pages' contexts
+        showing one of them goes through leave_profile, then, once no request to /api/profiles/<pid>/ is in flight (by
+        request events, as idle_page_check's answered waits; 10 s at most), they're deleted. A late request for a profile
+        gone answers 404, which the shared listener counts. A check that closed its page first passes none."""
+        from server import db as dbm1352, profiles as prof1352
+        shown = []
+        for q in (q for pg in pages if not pg.is_closed() for q in pg.context.pages):
+            try:
+                at = q.evaluate("() => typeof PROFILE !== 'undefined' && PROFILE ? PROFILE.id : +new URLSearchParams(location.search).get('profile')")
+            except Exception:   # (between two pages: wherever it's going, it leaves)
+                at = pids[0]
+            if at in pids and q not in shown:
+                shown.append(q)
+                leave_profile(q)
+        names = re.compile(r"/api/profiles/(%s)/" % "|".join(map(str, pids)))
+
+        def open_page(r):
+            try:
+                return not r.frame.page.is_closed()
+            except Exception:   # (no page: a service worker's)
+                return False
+        for _ in range(200):
+            busy = [r for r in list(asking1352) if names.search(r.url) and open_page(r)]
+            waiter = next((q for c in browser.contexts for q in c.pages if not q.is_closed()), None)
+            if not busy or not waiter:
+                break
+            waiter.wait_for_timeout(50)   # (Playwright's events are heard while it waits)
+        db = dbm1352.connect()
+        try:
+            for pid in pids:
+                prof1352.delete_profile(db, pid)
+        finally:
+            db.close()
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -6045,13 +6079,21 @@ def main():
             problems.append(f"a browser {d.type}() pop-up (#210: use ask() or sayIn): {d.message[:120]}")
             d.dismiss()
         new_page, new_context = browser.new_page, browser.new_context
+        profile_api1352 = re.compile(r"/api/profiles/\d+/")
+
+        def ask_seen(c):   # (#1352) its requests for a profile, in asking1352 until answered or failed (drop_profile)
+            c.on("request", lambda r: asking1352.add(r) if profile_api1352.search(r.url) else None)
+            c.on("requestfinished", asking1352.discard)
+            c.on("requestfailed", asking1352.discard)
         def watched_page(*a, **k):
             pg = new_page(*a, **k)
             pg.on("dialog", native_dialog)
+            ask_seen(pg.context)
             return pg
         def watched_context(*a, **k):
             c = new_context(*a, **k)
             c.on("page", lambda pg: pg.on("dialog", native_dialog))
+            ask_seen(c)
             return c
         browser.new_page, browser.new_context = watched_page, watched_context
         # no page contacts another host (#59): only the app itself, and the fake vendor's sign-in page while a test
@@ -7971,9 +8013,7 @@ def main():
                 : s.id === 'share-costs' ? 'tbody td:nth-child(2)' : 'tbody td')].map(td => td.textContent.trim())]]))""")
                 hp581.close()
             finally:
-                db581 = dbm581.connect()
-                prof581.delete_profile(db581, pid581)
-                db581.close()
+                drop_profile([], pid581)   # (strict's requests for it awaited, hp581 closed)
             KINDS581 = [   # (section, a cell its page shows, the words of its line that name it)
                 ("home_bp", r"^Fictional cuff \(Health Connect\)$", ["the device and app that sent it"]),
                 ("oxygen", r"^FICTIONAL-OXIMETER-X1 \(Health Connect\), \d\d:\d\d$", ["sent one at a time", "its time", "the device and app that sent it"]),
@@ -10039,9 +10079,12 @@ def main():
             js("document.querySelector('#h-body .ov-cols svg.ck').scrollIntoView({block: 'center'})")
             page.focus("#h-body .ov-cols svg.ck")
             keys659 = [js("document.activeElement.getAttribute('aria-label').split('. ')[0]")]
-            for k in ("Home", "End"):
+            for k, day659 in (("Home", fat659[1]), ("End", fat659[2])):
                 page.keyboard.press(k)
-                settle(150)
+                try:   # (#1352) until its tip shows that reading (on a loaded runner later than a fixed wait)
+                    page.wait_for_function("d => tip.style.display === 'block' && tip.innerText.split('\\n')[1] === d", arg=day659, timeout=5000)
+                except Exception:
+                    pass   # (the check below says what it shows)
                 keys659.append(js("tip.innerText.split('\\n').slice(0, 2)"))
             page.keyboard.press("Escape")
             js("w => { [state.preset, state.from, state.to] = w; renderAll(); }", was659)
@@ -10052,7 +10095,7 @@ def main():
                   and sum(n.endswith((", weekly", "by week")) for n, _ in nav659["all"]["charts"]) == 4,
                   {k: v["problems"] or v["charts"] for k, v in nav659.items()})
             check("…body fat's chart, on All, from the keyboard: its name the readings' count from the first, Home the first and End the latest",
-                  keys659[0] == f"Body fat: {fat659[0]} readings from {fat659[1]} to {fat659[2]}" and keys659[1][1] == fat659[1] and keys659[2][1] == fat659[2], [keys659, fat659])
+                  keys659[0] == f"Body fat: {fat659[0]} readings from {fat659[1]} to {fat659[2]}" and keys659[1][1:] == [fat659[1]] and keys659[2][1:] == [fat659[2]], [keys659, fat659])
             # #721: All holds every reading 2 years holds, each card's table and each tile's count (ALL721_JS): Body's All
             # began at the phone's first day, so the demo's Nov 2024 clinic weight and the Jan 2025 visit's blood pressure,
             # temperature, oxygen and breathing rate were on 2 years and not on All (the blood pressure tile 165 and 164)
@@ -12370,10 +12413,8 @@ def main():
             js("delete document.documentElement.dataset.theme")
             page.set_viewport_size({"width": 1400, "height": 900})
             check("…the card fits 320 px, and axe-core finds nothing serious at 1400 and 320 px, light and dark", not bad and not axe754, (bad + axe754)[:6])
+            drop_profile([page], pid754)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was754)
-            db = dbm.connect()
-            prof754.delete_profile(db, pid754)
-            db.close()
             page.goto(base + "/?profile=1")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             settle(300)
@@ -12537,11 +12578,8 @@ def main():
                   st783 == 200 and kid783 == [["2026-11-20"], "2026-11-15"] and [r[:2] for r in b783["rows"][:1]] == [["2026-11-15", "Weight"]] and "141 lb" in b783["rows"][0][2]
                   and [x for x in b783["lead"] if "left out" in x] == ["1 weight from the smart scale left out: more than 12% from the median of the weights within 90 days of it."],
                   [st783, kid783, b783["rows"][:1], b783["lead"]])
+            drop_profile([page], baby783, adult783, late783)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was783)
-            db = dbm.connect()
-            for pid783 in (baby783, adult783, late783):   # (p is the browser's playwright)
-                prof783.delete_profile(db, pid783)
-            db.close()
             for wf783 in files783:
                 shutil.rmtree(os.path.dirname(wf783), ignore_errors=True)
 
@@ -12594,11 +12632,8 @@ def main():
                   "result; a profile's results before and after its one visit too",
                   not errs841 and seen841 == [[["2024-09-02", "2025-06-12"], [["Ferritin", 1], ["Hemoglobin", 2]], [["Ferritin", 1], ["Hemoglobin", 2]]],
                                              [["2024-11-20", "2025-06-12"], [["Hemoglobin", 2]], [["Hemoglobin", 2]]]], [seen841, errs841[:3]])
+            drop_profile([page], *pids841)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was841)
-            db = dbm.connect()
-            for pid841 in pids841:
-                prof841.delete_profile(db, pid841)
-            db.close()
             page.goto(base + "/?profile=1")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             settle(300)
@@ -12634,13 +12669,7 @@ def main():
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was841)
             # away from it, and everything the page asked answered, before it's deleted (as #1207's below: Costs' tax-year
             # preview still on its way answered 404 once the profile was gone)
-            page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
-            page.wait_for_load_state("networkidle")
-            db = dbm.connect()
-            prof841.delete_profile(db, pid1199)
-            db.close()
-            GONE_PIDS.add(pid1199)
+            drop_profile([page], pid1199)
             page.goto(base + "/?profile=1")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             settle(300)
@@ -12696,14 +12725,7 @@ def main():
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was841)
             # away from the last of them, and everything the page asked answered, before they're deleted: on CI's runner
             # Costs' tax-year preview for the last one was still on its way and answered 404 once its profile was gone
-            page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
-            page.wait_for_load_state("networkidle")
-            db = dbm.connect()
-            for pid1207 in pids1207:
-                prof841.delete_profile(db, pid1207)
-            db.close()
-            GONE_PIDS.update(pids1207)
+            drop_profile([page], *pids1207)
             page.goto(base + "/?profile=1")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             settle(300)
@@ -16218,10 +16240,7 @@ def main():
                 check("a new profile, nothing imported (#1091, #1092): Add → Add a medication, saved, draws its first records, on Medications with it "
                       "under Current and in Today, its drawer open; loaded again, it opens there",
                       empty1091 == [seen, "Solely own (fictional)", seen], empty1091)
-                from server import db as dbm1091, profiles as prof1091
-                db1091 = dbm1091.connect()
-                prof1091.delete_profile(db1091, pid1091)
-                db1091.close()
+                drop_profile([page], pid1091)
                 # (#1584) a double press on an empty profile's Save, its first follow-up's and its first medication's, saves
                 # one: the form stays busy until the first records are drawn, not only until they've come (a press while
                 # they were drawn, slowed here at the watch data's read, saved a second). The records not drawn before
@@ -16257,9 +16276,7 @@ def main():
                     settle(2000)
                     page.unroute(slow1584, wait1584)
                     got1584.append(js(f"api('profiles/{pid1584}/data').then(r => r.json()).then(d => [(d.followups || []).length, (d.medications || []).length])"))
-                    db1584 = dbm1091.connect()
-                    prof1091.delete_profile(db1584, pid1584)
-                    db1584.close()
+                    drop_profile([page], pid1584)
                 problems[before1584:] = [x for x in problems[before1584:] if "503" not in x]   # (the records' first read, refused on purpose)
                 check("a double press on an empty profile's Save saves one: its first follow-up, and its first medication (#1584)",
                       got1584 == [[1, 0], [0, 1]], got1584)
@@ -21965,10 +21982,8 @@ def main():
             check("…with no hospital stays, Body and activity offers no Hospital stays to show, in its bar or its Legend (#479)", stay479 == [0, True, True], stay479)
             js("switchTab('overview')")
             watch477.append(js("[...document.querySelectorAll('#view-overview .empty-acts a')].map(a => a.getAttribute('href'))"))
+            drop_profile([page], wpid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was477)
-            db = dbm.connect()
-            prof477.delete_profile(db, wpid)
-            db.close()
             check("a profile with a phone connected and nothing imported opens on Body and activity, with its charts; its Overview leads with Get started, no phone to connect (#477)",
                   watch477 == ["#health", "health", True, True, [f"guide.html?profile={wpid}", f"sources.html?profile={wpid}#upload", f"sources.html?profile={wpid}#manual"]], watch477)
             page.goto(base + "/?profile=2")
@@ -23226,10 +23241,7 @@ def main():
             js(f"api('settings/user/dates.format', {{method: 'PUT', body: JSON.stringify({{value: {json.dumps(fmt522)}}})}}).then(r => r.status)")
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto("about:blank")
-            db = dbm.connect()
-            prof497.delete_profile(db, dpid497)
-            prof497.delete_profile(db, epid504)
-            db.close()
+            drop_profile([page], dpid497, epid504)
             page.goto(base + "/?profile=2")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 2 && EV.length > 0", timeout=20000)
             # the imported claims are on the Costs tab: rows from each insurer, with their care categories and denials
@@ -24443,9 +24455,7 @@ def main():
             check("…a review waiting while its match becomes one to check, read again, is a Maybe beside an empty box, and added it keeps its own name (#575)",
                   was575 == ["Vitamin B1", "Matched as before."] and now575[0] == "" and now575[1].startswith("Maybe: Vitamin B1, matched before by a rule")
                   and series575 == ["Vitamin B6"], [was575, now575, series575])
-            db = dbm.connect()
-            prof546.delete_profile(db, pid546)
-            db.close()
+            drop_profile([page], pid546)
 
             # ---- Sources' Overview as a hub (#283): an import left at its preview (the tab closed before Save or Cancel)
             # is waiting for you, under Add with how many and at the top of the Overview, and is finished or cancelled
@@ -24713,9 +24723,7 @@ def main():
                   not any("quiet-497" in t or "Ready to import" in t for t in quiet497), quiet497)
             js(f"(j => fetch(`api/profiles/{pid497}/jobs/${{j}}/discard`, {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status))({last_card}.dataset.job)")
             page.goto("about:blank")   # (a fresh page: the address names profile 2 now, so a goto there would only change its hash)
-            db = dbm.connect()
-            prof497.delete_profile(db, pid497)
-            db.close()
+            drop_profile([page], pid497)
             # (#504) in a profile of its own, two reviews in Upload files, focus on the second's Cancel: the first's Add
             # draws the second again, which loses its lab-name list (its ⓘ with it) or, the same file, has nothing to
             # add; focus stays on that Cancel either way
@@ -24785,8 +24793,8 @@ def main():
             page.goto("about:blank")
             db = dbm.connect()
             db.execute("DELETE FROM labmaps WHERE import_id IN (SELECT id FROM imports WHERE profile_id=?)", (pid504,))
-            prof497.delete_profile(db, pid504)
             db.close()
+            drop_profile([page], pid504)
             page.goto(base + "/sources.html?profile=2#overview")
             page.wait_for_selector("#srcNav a[data-group=history]", state="visible", timeout=10000)
             page.click("#srcNav a[data-group=history]")
@@ -27699,9 +27707,7 @@ def main():
             see1026.click()
             at1026(p1026, "See them on Labs, Heatmap picked", "chart", "Vitamin B12")
             c1026.close()
-            db = dbm1026.connect()
-            prof1026.delete_profile(db, tpid1026)
-            db.close()
+            drop_profile([], tpid1026)
             check("Labs' views each at their own address (#1026): a chart opened from a Latest row, an Overview tile, the drawer and the palette's lab is at "
                   "#labs-chart and comes back charted on a reload, on a phone with nothing picked and a desktop with Heatmap picked; each view picked is "
                   "at its own, a reload and Back and Forward landing on it; #labs alone opens where Labs opens; a row opened in a new tab charts its lab; "
@@ -29769,11 +29775,7 @@ def main():
                                 records: typeof PROFILE !== 'undefined' && !!PROFILE, picked: document.getElementById('profile')?.value || '',
                                 at: location.search + location.hash, last: localStorage.getItem('ht-profile')}; }""")
             finally:
-                db_a3 = dbm_a3.connect()
-                try:
-                    prof_a3.delete_profile(db_a3, hid_a3)
-                finally:
-                    db_a3.close()
+                drop_profile([page], hid_a3)
 
             def want_a3(path):
                 q, _, h = path.partition("#")
@@ -29909,9 +29911,7 @@ def main():
                     js("SgNav.layout({order: ['overview', 'health', 'labs', 'medications', 'timeline', 'costs'], hidden: []})")
                     slots1103.append(js(bar1103))
                     js("SgNav.layout(CFG.tabs)")
-            db = dbm1103.connect()
-            prof1103.delete_profile(db, lpid1103)   # (gone again: a new browser's first profile is My records, as the checks after expect)
-            db.close()
+            drop_profile([page], lpid1103)   # (gone again: a new browser's first profile is My records, as the checks after expect)
             page.goto(base + "/?profile=1")   # (the records page of My records, as the checks after this one start from)
             page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
             check("a phone's bar (#1103): Body and activity, with nothing in it, gives its place to Labs while the tabs are in their usual order, "
@@ -30863,7 +30863,7 @@ def main():
                   role275 == {"viewer": {**seen275, "log": False, "drawer": False, "add": False, "edit": False},
                               "editor": {**seen275, "log": True, "drawer": True, "add": True, "edit": True},
                               "owner": {**seen275, "log": True, "drawer": True, "add": True, "edit": True}}, role275)
-            sprof.delete_profile(sdb, pid3)
+            drop_profile([za, zb], pid3)
             za.evaluate("""v => Promise.all(Object.entries(v).map(([k, x]) =>
                 api('settings/user/' + k, {method: 'PUT', body: JSON.stringify({value: x})})))""", before)
             for c in zctx.values():
@@ -31343,9 +31343,7 @@ def main():
                   and got718["tile"] == [["6mg/L", "change not worked out"]],
                   [got718, re.findall(r"C-Reactive Protein \(mg/L\) .{0,60}|Change: .{0,60}", pdf718)])
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, rpid)
-            db.close()
+            drop_profile([page], rpid)
             # ---- #752: one rule for a result's range, flag and source, said the same way everywhere. The matrix
             # (tests/ranges_matrix.py, which tests/test_ranges.py runs through the server): a report's range then none;
             # none then a report's; Settings then a report's; a report's then Settings; a range that changes; "<" and ">"
@@ -31858,9 +31856,7 @@ def main():
             check("#872: each lab's box in Labs' list is named by the lab and its latest alone (“Hemoglobin, 14.4 g/dL”, “ALT, 20 U/L, Flagged”), its "
                   "“What is this test?” link beside it with its own name, not in the box's (as the accessibility tree gives them)", not bad872 and links872 >= 5, bad872 or links872)
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, mpid)
-            db.close()
+            drop_profile([page], mpid)
             # ---- #781: one result twice, and a lab in two units (tests/ranges_matrix.py's COPIES): two imports, the same
             # result in each with its range and flag said in one, the other or a part in each; a lab in two units; one
             # result in two units. Labs shows each unit its own series, and a result twice once (#825: it showed both
@@ -31984,9 +31980,7 @@ def main():
                   not bad781, bad781)
             page.goto(base + "/?profile=1")   # (#1079: no page of it left asking for it; an app page for #825's fetch below)
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
-            db = dbm.connect()
-            prof_r.delete_profile(db, cpid)
-            db.close()
+            drop_profile([page], cpid)
             # ---- #1540: a result in another unit than its test's first series that converts to it exactly is shown in that
             # series' unit: 131 g/L of hemoglobin, the latest, beside a clinic's g/dL. Settings' preview of the key-lab tiles
             # (and the presets' preview, by the same reading) put it in the g/dL series unconverted: "131 g/dL"
@@ -32046,9 +32040,7 @@ def main():
                   and any(t.startswith("13.1") and "reported 131 g/L" in t for t in share1540), [prev1540, share1540])
             page.goto(base + "/?profile=1")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
-            db = dbm.connect()
-            prof_r.delete_profile(db, jpid)
-            db.close()
+            drop_profile([page], jpid)
             # ---- #825: one result twice at one time, its latest, a range on one copy only, in each import order
             # (tests/ranges_matrix.py's LATEST: Potassium's range on the first import's copy, Sodium's on the second's).
             # The Overview's tile read the later copy alone (no ▲ High, "no change since" its own copy) and its list left
@@ -32154,9 +32146,7 @@ def main():
                   "as one with a range) read each result's flag as Labs does, for the matrix's “A”, Settings, stored-flag and copies cases "
                   "(before and after Same result, at one time and Not the same)", not bad845, bad845)
             page.goto("about:blank")   # (#1079: no page of it left asking for it)
-            db = dbm.connect()
-            prof_r.delete_profile(db, lpid)
-            db.close()
+            drop_profile([page], lpid)
             # ---- #846: one result twice through real uploads, in each order (tests/ranges_matrix.py's UPLOADED): a
             # spreadsheet and a C-CDA document of the same results at one time, a range or a flag in one file only, each
             # uploaded on the import page, reviewed and added. The second's review called each result already here a
@@ -32207,9 +32197,7 @@ def main():
                 if got846 != want846:
                     bad846.append(f"{when846}: the Overview's out-of-range list {got846} not {want846}")
                 leave_profile(page)
-                db = dbm.connect()
-                prof_r.delete_profile(db, upid846)
-                db.close()
+                drop_profile([page], upid846)
             check("#846, #847: a result already here comes again in another file with its range or flag (a spreadsheet's, then a C-CDA's, and the "
                   "other way round, each uploaded, reviewed and added): its review says how many it adds again with its report's range and flag, "
                   "none skipped, and Labs, the Overview's list, each file's lab day (its Timeline badge and drawer rows), a share link's page and "
@@ -32255,9 +32243,7 @@ def main():
             bad868 += views781("typed again", M752.TYPED_SEEN, M752.TYPED_SEEN, M752.TYPED_TRENDS, M752.TYPED_OUT, M752.TYPED_DAYS,
                                pid=tpid868, tok=tok868, labs=M752.TYPED_LABS, every=M752.TYPED_OUT)
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, tpid868)
-            db.close()
+            drop_profile([page], tpid868)
             check("#868: a result already here typed in again with what it lacked (a range, its own range) is kept with its own row and said "
                   "(“added again with its range, so neither is lost”), one with nothing more left out (“won't be saved again”), and the save "
                   "counts what it adds, with an Undo; Labs, each typed lab day (its Timeline badge and drawer rows: its own), a share link's "
@@ -32315,9 +32301,7 @@ def main():
             if got869 != want869 or len(want869) != len(M752.RESENT_RANGES):
                 bad869.append(f"the drawer's ranges {got869} not {want869}")
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, rpid869)
-            db.close()
+            drop_profile([page], rpid869)
             check("#869: the same record sent again by its source, amended (a FHIR file again: a range corrected and a Low taken back, a range "
                   "given, a flag changed) is updated in place, never a copy: its review says so (“Update 4 lab results”), its card and toast too, "
                   "with an Undo, and Labs, the lab day (its Timeline badge, the drawer's rows with the ranges printed now beside their results' "
@@ -32377,9 +32361,7 @@ def main():
             if now920 != [[["Metoprolol succinate 25 mg tablet", False, "Stopped"]], [["Atrial fibrillation", "Resolved"]]]:
                 bad920.append(f"the records say {now920}")
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, cpid920)
-            db.close()
+            drop_profile([page], cpid920)
             check("#920: a portal's FHIR export uploaded again after the doctor stopped a medication and resolved a problem updates them in "
                   "place: its review says so by kind (“Update 2 records”), its card and toast too, with an Undo, and the records say the "
                   "medication stopped and the problem resolved", not bad920, bad920)
@@ -32405,9 +32387,7 @@ def main():
             js(f"{card846}.querySelector('.imp-actions button:not(.primary)').click()")   # (Cancel: nothing kept)
             page.wait_for_function(f"{card846}.textContent.startsWith('Cancelled.')", timeout=10000)
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, npid1103)   # (gone again, as the checks after expect the profiles they know)
-            db.close()
+            drop_profile([page], npid1103)   # (gone again, as the checks after expect the profiles they know)
             # ---- #887: one duplicate ticked to add anyway adds only that result. A C-CDA of four results at one time (ALT,
             # CRP, Potassium, Sodium) uploaded on the import page, then again: ALT ticked in the second's review, its button
             # says "Add 1 lab result", and its save adds that one ("1 lab result"), with its own row in a lab day of
@@ -32455,9 +32435,7 @@ def main():
             if got887 != want887:
                 bad887.append(f"the draw's lab days {got887} not {want887}")
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, kpid887)
-            db.close()
+            drop_profile([page], kpid887)
             check("#887: one duplicate ticked to add anyway adds only that result (a C-CDA again, ALT ticked: “Add 1 lab result”, and its save "
                   "“1 lab result”), with its own row in a lab day of its own (“1 lab result”, ALT alone in its drawer), the first "
                   "upload's lab day as it was", not bad887, bad887)
@@ -32697,9 +32675,7 @@ def main():
                   not [b for b in bad993m if "change of" in b] and [r[4] for r in two993["latest"] if r[0] == "Potassium"] == ["↑ 1.5; ↑ 0.9"],
                   [[b for b in bad993m if "change of" in b][:8], [r for r in two993["latest"] if r[0] == "Potassium"]])
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, apid)
-            db.close()
+            drop_profile([page], apid)
             # ---- #1356: a result dated after today (a year typed wrong) is never the latest draw: the Overview's headline
             # and Key labs' "Latest draw" say the draw before it, its LDL above its range, not the future one's in range
             past1356 = js("() => { const d = zdate(dayTs(zToday()) - 30 * DAY); return d.iso(); }")
@@ -32731,9 +32707,7 @@ def main():
             check("#1356: …nor is it Key labs' LDL tile value or the featured trend's latest: they say 130.5, above its range",
                   "130.5" in feat1356[0] and "99" not in feat1356[0] and feat1356[1] != "" and "within its reference range" not in feat1356[1], feat1356)
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, fpid)
-            db.close()
+            drop_profile([page], fpid)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
@@ -32916,10 +32890,7 @@ def main():
             other994 = js("[document.getElementById('ltQ').value, document.getElementById('ltFlag').checked, localStorage.getItem('ht-latest:' + PROFILE.id)]")
             page.goto(base + "/?profile=1#labs-latest")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
-            page.wait_for_load_state("networkidle")
-            db = dbm994.connect()
-            prof994.delete_profile(db, opid994)
-            db.close()
+            drop_profile([page], opid994)
             settle(300)
             page.click("#ltSum .fsum-reset")
             settle(300)
@@ -32993,9 +32964,7 @@ def main():
             page.goto(base + "/?profile=1#labs-latest")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             leave_profile(page)
-            db = dbm994.connect()
-            prof994.delete_profile(db, apid995)
-            db.close()
+            drop_profile([page], apid995)
             check("Latest's change and age (#995): each row's change since the result before, as its chart's table gives both (in its unit, to the places "
                   "they're printed with); how long ago it was taken by the day in the person's time zone, its day in their date format (UTC+14 and "
                   "UTC−11, dmy and ymd)", not bad995, bad995)
@@ -33156,10 +33125,9 @@ def main():
                 p1259.wait_for_timeout(600)
                 said1259[v1259] = p1259.evaluate("document.getElementById('sgStatus').textContent")
             said1259["yesterday"], said1259["today"] = p1259.evaluate("[fmtD(SERIES.find(s => s.name === 'Ferritin').pts[0].ts), fmtD(Date.now())]")
-            p1259.evaluate("fetch('api/settings/user/latest.show', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: 'all'})})")
-            db = dbm994.connect()
-            prof994.delete_profile(db, pid1259r)
-            db.close()
+            p1259.evaluate("fetch('api/settings/user/latest.show', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+                           "body: JSON.stringify({value: 'all'})}).then(r => r.status)")   # (answered before the profile goes)
+            drop_profile([p1259], pid1259r)
             check("Latest's Show (#1259), an older result arriving new (Hemoglobin from 200 days ago, its latest seen): Everything tags it, said "
                   "“has a new result since you last looked”, and counts 2 new in its heading, as New since I last looked lists 2 labs",
                   read1259["marker"]["seen"] and len(read1259["marker"]["new"]) == 1
@@ -33177,9 +33145,7 @@ def main():
                   and said1259["day"].startswith(f"Results drawn on {said1259['yesterday']}, the latest day with results ") and said1259["day"].endswith(". 1 lab.")
                   and not any(w in said1259["day"] for w in ("Open", "·", "  ")), said1259)
             c1259.close()
-            db = dbm994.connect()
-            prof994.delete_profile(db, pid1259)
-            db.close()
+            drop_profile([], pid1259)
             today1259, NEW1259 = js("fmtD(Date.now())"), "New since you last looked"   # (a tag's words: “New”, then said)
             check("Latest's Show (#1259): a first look, Everything, nothing marked and nothing new (no marker yet); the arrow key picks New since I last "
                   "looked, focus on it, saved for the account (latest.show), and it says it's the first look with a way to show everything",
@@ -33261,9 +33227,7 @@ def main():
             p997.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {o997}", timeout=20000)
             other997 = p997.evaluate(OPEN997)
             c997.close()
-            db = dbm994.connect()
-            prof994.delete_profile(db, o997)
-            db.close()
+            drop_profile([], o997)
             check("Labs opens on Latest (#997, #1160): in a browser that's shown nothing yet, Labs' address (another page's tab bar) opens Latest at "
                   "360, 412, 900 and 1400 px; the phone's tab bar's Labs opens Latest, marked as the tab shown, focus and the scroll as "
                   "Body's tab leaves them", opens997 == {w: ["labs", "latest", "#labs-latest", True] for w in (360, 412, 900, 1400)}
@@ -33333,9 +33297,7 @@ def main():
             p1027.evaluate("([a, b]) => { state.preset = 'custom'; state.from = zParse(a); state.to = zParse(b); renderLatest(); }", [(now995 - td995(days=400)).strftime("%Y-%m-%dT00:00:00"), (now995 - td995(days=300)).strftime("%Y-%m-%dT00:00:00")])
             words1027.append(p1027.evaluate("[document.getElementById('ltSays').textContent, document.getElementById('ltRows').textContent, `No lab has a result ${ltPeriod()}. A longer period shows the one lab.`]"))
             c1027.close()
-            db = dbm994.connect()
-            prof994.delete_profile(db, w1027)
-            db.close()
+            drop_profile([], w1027)
             check("…its words say each thing once: two results at one time with no range, “no range on their reports” once; with none in the period, one "
                   "line saying so and how a longer one shows them, nothing more",
                   words1027[0][0] == 2 and words1027[0][1] == "no range on their reports" and words1027[0][2].count("no range") == 1
@@ -33443,10 +33405,7 @@ def main():
                         step900(True, w900)
                     step900(False, 1400)
             ctx900.close()
-            db = dbm.connect()
-            for pid900 in pids900:
-                prof_r.delete_profile(db, pid900)
-            db.close()
+            drop_profile([], *pids900)
             check("#900: …and whatever it says, at the width it's shown: on two profiles of many times with two results, Labs' charts and Compare at "
                   "each width from 320 to 1400 px, 1 px apart, with text from 100% to 200%, as the window's resize leaves it: nothing each readout "
                   "says is taller than its room (a narrower one wrapped to a line more than the widest three), the tallest and the widest hovered "
@@ -33518,7 +33477,7 @@ def main():
                   not bad780, bad780[:12])
             leave_profile(page)
             db = dbm.connect()
-            prof_r.delete_profile(db, epid)
+            drop_profile([page], epid)
             # ---- #835: a report's printed flag through Type them in's paste, by the one rule (common.report_flag): the
             # matrix's ALT pasted as a spreadsheet's copy (ranges_matrix pasted(): "A", "AA", "Abnormal", "Critical", "Y",
             # "Yes" and "No" in an "Abnormal" column). Each row keeps its flag as pasted and its check line says it as Labs
@@ -33606,7 +33565,7 @@ def main():
                   "number, comparator and flag", not bad875, bad875)
             leave_profile(page)
             db = dbm.connect()
-            prof_r.delete_profile(db, ppid)
+            drop_profile([page], ppid)
             # ---- #870: one reader of a number, the FHIR export's too. A spreadsheet with semicolons ("4,5", "0,500", "=<5",
             # "12,5") and a comma-delimited one ("1,250", "≥60") imported (ranges_matrix commas_back()), the profile exported
             # as FHIR by its link and the zip uploaded into another on the import page: Labs has each result with the same
@@ -33652,8 +33611,7 @@ def main():
                 bad870.append(f"the page's comparators {cmp870}, the server's {[rng.comparator(v) for v, *_ in M752.BOUND_VALUES]}, not {want870}")
             leave_profile(page)
             db = dbm.connect()
-            for pid870 in pids870:
-                prof_r.delete_profile(db, pid870)
+            drop_profile([page], *pids870)
             check("#870: “4,5”, “0,500”, “12,5” (with semicolons), “1,250” (comma-delimited), “=<5” and “≥60” exported as FHIR and the zip "
                   "uploaded into another profile: Labs has each with the same value, range, edge and flag, and the Overview's out-of-range "
                   "list the same four; and the page reads a bound as the server does, Quest's “> OR = 60” as “>=”", not bad870, bad870)
@@ -33752,9 +33710,7 @@ def main():
                             bad886.append(f"{choice886}, {['decimal mark unknown', 'commas in thousands', 'decimal commas'][mode886]}: {v!r}"
                                           f"{' in ' + repr(r) if r else ''} (read as {read886}) shown as {cell}")
                 leave_profile(page)
-                db886 = dbm.connect()
-                prof_r.delete_profile(db886, cpid886)
-                db886.close()
+                drop_profile([page], cpid886)
             shutil.rmtree(tmp886, ignore_errors=True)
             check("#886: the drawer reads a row's number only as its import read it: each of COMMAS' numbers (“0,500”, “1,250”, “12,500”…) "
                   "as a value and in a range, in each mode (a CareSpace export's, a spreadsheet's with commas in thousands, one's with decimal commas), "
@@ -33810,9 +33766,7 @@ def main():
                   "a drawer row with no result's too, and a result's copies are one result with each copy's flag so read",
                   not bad839, bad839[:12])
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, spid)
-            db.close()
+            drop_profile([page], spid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
             # ---- About this person (#194): on Sharing, a group of its own under Profiles: the birth date and the sex
             # used for reference ranges (worded as such, apart from gender identity), saved together; a dated height
@@ -34027,10 +33981,7 @@ def main():
             check("…and axe-core finds nothing serious (#202)", not a_axe, a_axe[:6] or "; ".join(a_other[:4]))
             put_units(units_was)
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, apid)
-            prof_r.delete_profile(db, vpid)
-            db.close()
+            drop_profile([page], apid, vpid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
             # ---- children's growth (#196): a fictional girl born in 2022, six weeks early (child_profile: her clinic's
             # weights, her length and head circumference in the records, heights from 2 in About this person, her due
@@ -34235,9 +34186,7 @@ def main():
                   "a child's profile" in page.inner_text("#preKid") and page.inner_text("#preChild").startswith("Left out for a child's profile")
                   and "eGFR (CKD-EPI)" in page.inner_text("#preChild") and "eGFR (CKD-EPI)" not in page.inner_text("#preMissing"), page.inner_text("#preOut")[:300])
             leave_profile(page)
-            db = dbm.connect()
-            prof_r.delete_profile(db, cpid)
-            db.close()
+            drop_profile([page], cpid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
         except Skip:   # #1029: a part this run leaves out
             pass
@@ -34825,9 +34774,7 @@ def main():
                     bad905.append(f"the lab day of {sorted(r[0] for r in rows905)}: its badge {n905} out of range, its drawer {flagged905}, its results {res905}")
             if len(got905) != 2 or [x[0] for x in got905[0][1]].count("ALT") != 1 or [x[0] for x in got905[1][1]] != ["Sodium, Blood"]:
                 bad905.append(f"the lab days' own results {[x[1] for x in got905]}: the ALT not the upload's alone, the Sodium not the C-CDA's")
-            db = dbm.connect()
-            prof_r.delete_profile(db, jpid905)
-            db.close()
+            drop_profile([page], jpid905)
             check("#905: a pull's new result whose lab event joins a lab day another import made (#899: the portal's export uploaded, then its "
                   "ALT pulled) is that lab day's alone: a C-CDA's lab day of the same date doesn't count it, and each lab day's Timeline badge "
                   "counts its own rows' results, as its drawer does", not bad905, bad905 or got905)
@@ -34910,9 +34857,7 @@ def main():
                            if r[2] is not None and bool(s[1]) != bool(r[2])]
                 if n881 != sum(1 for _, f in shown881 if f):
                     bad881.append(f"its badge {n881} out of range, its drawer {sum(1 for _, f in shown881 if f)}")
-            db = dbm.connect()
-            prof_r.delete_profile(db, jpid881)
-            db.close()
+            drop_profile([page], jpid881)
             check("#881: a result the portal adds to a report it sent before (a GGT in the CBC, the portal's export uploaded, then connected and "
                   "pulled) has its row beside its result, in the draw's one lab day: each of the drawer's rows finds its result (rowPoint) and shows "
                   "its flag, and the Timeline badge counts them", not bad881, bad881 or got881)
@@ -37837,8 +37782,8 @@ def main():
               return [a.id, seen(a), m.textContent, seen(m), document.getElementById('ownerless').textContent.includes('Solo 515')]; })()""")
             kept515.append(typed515.input_value())
             db515.execute("DELETE FROM users WHERE username='other515'")
-            profiles.delete_profile(db515, solo515)
             db515.close()
+            drop_profile([page], solo515)
             typed515.fill("")
             page.set_viewport_size({"width": 1400, "height": 900})
             js("loadUsers()")
@@ -39918,14 +39863,6 @@ def main():
     if os.environ.get("BROWSER_CHECK_NAMES"):   # #1029: every check's name, a line each, to compare two runs' checks
         with open(os.environ["BROWSER_CHECK_NAMES"], "w", encoding="utf-8") as f:
             f.writelines(name.replace("\n", " ") + "\n" for _, name, _ in timings)
-    # a late request (another tab in the context, the service worker) for a profile a check deleted on purpose: its 404, and
-    # the console's one line for it, aren't the app's fault
-    gone = [x for x in problems if any(re.search(rf"HTTP 404: \S+/api/profiles/{g}/", x) for g in GONE_PIDS)]
-    problems[:] = [x for x in problems if x not in gone]
-    for _ in gone:
-        hit = next((x for x in problems if "status of 404 (Not Found)" in x), None)
-        if hit:
-            problems.remove(hit)
     print()
     for x in problems:
         print("FAIL  ", x)
