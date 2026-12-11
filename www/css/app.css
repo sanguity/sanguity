@@ -583,6 +583,7 @@ header.topbar #addMenuBtn:focus-visible{outline:2px solid var(--accent);outline-
 .pagefoot{padding:var(--sp-2) var(--sp-5) var(--sp-5)}
 .pagefoot .meta{color:var(--muted);font-size:var(--fs-2);margin:var(--sp-1) 0 0}
 .pagefoot a{white-space:nowrap}
+.pagefoot #footVer a{white-space:normal}   /* the version, "0.3.0-dev (abc1234)" in a checkout, wraps at its spaces (#1405) */
 @media (max-width:700px){
   header.topbar{flex-wrap:wrap;gap:var(--sp-2) var(--sp-2);padding:var(--sp-2) var(--sp-3) var(--sp-2)}
   header.topbar .brand-name{flex:none}
