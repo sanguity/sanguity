@@ -660,6 +660,20 @@ const planMeter = (label, got, of, note) => el("div", {class: "ov-row still plan
 const UNSAID = "Your claims don't say how much went to the deductible";   // (#1163: only some claims files do)
 const planUnsaid = label => el("div", {class: "ov-row still plan-row"}, el("span", {class: "n", text: label}), el("span", {class: "v", text: "Not said"}),
   el("span", {class: "s plan-unsaid", text: UNSAID}));
+/* (#1593, WCAG 3.3.1) a refusal the page makes: said in the form's message line and put on its field (aria-invalid, described
+   by the line), which has focus; the mark goes when the field is typed in, or at the next Save. A refusal from the server
+   stays in the line, field-less. */
+function costBad(msg, field, text) {
+  costClear(msg);
+  sayIn(msg, text, true);
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", msg.id);
+  field.addEventListener("input", () => costClear(msg), {once: true});
+  field.focus();
+}
+function costClear(msg) {
+  for (const f of document.querySelectorAll(`[aria-describedby="${msg.id}"]`)) { f.removeAttribute("aria-invalid"); f.removeAttribute("aria-describedby"); }
+}
 function planForm(p) {   // a plan year typed: new (p null) or changed
   const msg = el("p", {class: "hint", id: "planMsg"}), id = f => "plan-" + f;
   const f = (k, label, v, type = "text") => el("label", {for: id(k)}, el("span", {text: label}),
@@ -669,11 +683,13 @@ function planForm(p) {   // a plan year typed: new (p null) or changed
     f("familyOop", "Family out-of-pocket max (optional)", p?.familyOop));
   const back = () => { planState.edit = null; keepFocus(renderCosts); $(p ? `#plan-${p.id} .plan-change` : "#planAdd")?.focus(); };
   form.append(el("button", {class: "btn primary", type: "button", text: "Save", onclick: () => {
+    costClear(msg);
     const body = {start: $("#plan-start").value};
+    if (!body.start) { costBad(msg, $("#plan-start"), "Choose the date the plan year starts."); return; }
     for (const k of ["deductible", "oop", "familyDeductible", "familyOop"]) {
       const a = amountIn($("#plan-" + k).value), name = $(`label[for=plan-${k}] span`).textContent.replace(/ \(optional\)/, "").toLowerCase();
       body[k] = a && a.t;
-      if (a && a.wrong) { sayIn(msg, a.wrong(name, 3000), true); $("#plan-" + k).focus(); return; }
+      if (a && a.wrong) { costBad(msg, $("#plan-" + k), a.wrong(name, 3000)); return; }
     }
     costSend(p ? `plans/${p.id}` : "plans", p ? "PUT" : "POST", body, msg, () => { planState.edit = null; summaryState.year = body.start;   // the Summary on it (#1163)
       requestAnimationFrame(() => { ($(p ? `#plan-${p.id} .plan-change` : "#planAdd") || $("#planCard h3")).focus(); announce("Plan year saved."); }); });
@@ -841,13 +857,14 @@ function billForm(b) {   // a bill typed: new (b null) or changed
     try { await billSave(); } finally { busy = false; $("#billEdit .btn.primary")?.removeAttribute("aria-disabled"); }
   }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
   async function billSave() {
+    costClear(msg);
     const a = amountIn($("#bill-amount").value), body = {service: $("#bill-service").value, provider: $("#bill-provider").value.trim(), amount: a && a.t,
       due: $("#bill-due").value || null, claim: +claim.value, drop_file: !!$("#bill-drop")?.checked};
-    if (a && a.wrong) { sayIn(msg, a.wrong("amount billed", 1240), true); $("#bill-amount").focus(); return; }
+    if (a && a.wrong) { costBad(msg, $("#bill-amount"), a.wrong("amount billed", 1240)); return; }
     // (#1228) what the server needs, before the file is sent: it was saved as a document first, then again on each Save
-    const missing = [["service", "Type the date of service."], ["provider", "Type who the bill is from."], ["amount", "Type the amount billed."]]
+    const missing = [["service", "Choose the date of service."], ["provider", "Type who the bill is from."], ["amount", "Type the amount billed."]]
       .find(([k]) => body[k] == null || body[k] === "");
-    if (missing) { sayIn(msg, missing[1], true); $("#bill-" + missing[0]).focus(); return; }
+    if (missing) { costBad(msg, $("#bill-" + missing[0]), missing[1]); return; }
     const file = $("#bill-file").files[0];
     if (file) {
       sayIn(msg, "Saving the bill's file…");
