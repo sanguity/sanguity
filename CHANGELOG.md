@@ -433,6 +433,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (“↓ 49 poi…”), and its lab and milestone selects take the whole row (#667, #808).
 - The printout of a share link with the browser's text at 200% fits the page: tables that ran past a Letter page's edge
   (up to 1470 px wide) wrap their cells instead (#1461).
+- Cycle tracking: turning it off or deleting its data now also deletes a phone receiver database that was set aside
+  as unreadable, which kept the cycle records until the profile was deleted (#1728).
 
 ### Security
 
