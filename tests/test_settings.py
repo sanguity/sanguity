@@ -766,6 +766,34 @@ class Settings(unittest.TestCase):
             settings.install_value("instance.name")
             self.assertEqual(out.getvalue().count("The saved instance.name can't be read back"), 2, "failed again: said again")
 
+    def test_the_activity_clean_up_waits_while_its_days_dont_read_back(self):   # #1735's review
+        """While the saved Activity kept for (days) doesn't read back, the daily clean-up deletes nothing (it would go by
+        the default, 365, and delete for good what an admin chose to keep longer), saying so once in the log, never a
+        value; saved again, it goes by that."""
+        from server import activity
+        key, now = "activity.days", dbm.now()
+        self.addCleanup(self.put_install_row, key, None)
+        with contextlib.closing(dbm.connect()) as db:
+            old = db.execute("INSERT INTO activity(at, profile_id, actor, action) VALUES(?, NULL, 'fictional', 'view')",
+                             (now - 400 * 86400,)).lastrowid
+
+        def clean_up():   # the next daily clean-up: a day after the last
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute("UPDATE meta SET v='0' WHERE k='activity_pruned'")
+                activity.log(db, "view", None, 1, actor="fictional")
+                return db.execute("SELECT 1 FROM activity WHERE id=?", (old,)).fetchone() is not None
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.put_install_row(key, "3650")
+            self.assertTrue(clean_up(), "kept: 3650 days")
+            for bad in ("{not json", "7"):
+                self.put_install_row(key, bad)
+                self.assertTrue(clean_up(), f"{bad!r}: nothing deleted")
+            said = out.getvalue()
+            self.assertEqual(said.count("clean-up of old activity"), 1, said)
+            self.assertNotIn("not json", said)
+            self.put_install_row(key, "365")
+            self.assertFalse(clean_up(), "saved again: by that")
+
     def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
         """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
         were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
