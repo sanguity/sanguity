@@ -262,6 +262,27 @@ class CraftedFiles(unittest.TestCase):
         n = "Alkaline Phosphatase (Northfield Lab (East))"   # a lab in a second unit is still read so
         self.assertEqual(common.lab_names([n]), {n: "Alkaline phosphatase (Northfield Lab (East))"})
 
+    def test_tidy_lab_name(self):
+        # (#1622, CodeQL py/polynomial-redos) a lab name is an imported file's author's: tidying one of 200,000
+        # characters of spaces, " -" or ":" takes no time; one over 200 characters (lab names are short) has its
+        # spacing collapsed and nothing else, and the trailing ":" or " -" goes from a name within it, with the spaces
+        # before it
+        for name, want in ((" " * N, ""), ("a" + " " * N + ":", "a"), ("SPECIMEN" + " " * N + "-", "Specimen"),
+                           (" -" * (N // 2), None), (":" * N, None), ("a" + " -" * (N // 2), None),
+                           ("a" + " :" * (N // 2), None), ("Neutrophils" + " -" * (N // 2) + " %", None)):
+            r = bounded.run(common.tidy_lab_name, name, cpu_seconds=2, seconds=BACKSTOP)
+            self.assertTrue(r.ok, r)
+            self.assertEqual(r.value, " ".join(name.split()) if want is None else want)
+        for name, want in (("SPECIMEN TYPE:", "Specimen type"), ("Specimen Type  \t -", "Specimen Type"),
+                           ("Glucose :", "Glucose"), ("Glucose-", "Glucose-"), ("Glucose -  -", "Glucose - -"),
+                           ("Lymphocytes, Absolute :", "Lymphocytes (absolute)"), (" -", "-"), ("a:", "a")):
+            self.assertEqual(common.tidy_lab_name(name), want, name)
+        for n in (200, 201):
+            name = "a" * (n - len(" Specimen Type:")) + " Specimen  Type:"
+            self.assertEqual(len(" ".join(name.split())), n)
+            self.assertEqual(common.tidy_lab_name(name), " ".join(name.split()) if n > 200 else
+                             "a" * (n - len(" Specimen Type:")) + " Specimen Type", n)
+
     def test_strip_html(self):
         for s in ("<" * 2_000_000, "<a" * 1_000_000, "<a " * 700_000 + ">"):
             r = bounded.run(common.strip_html, s, cpu_seconds=SECONDS, seconds=BACKSTOP)
