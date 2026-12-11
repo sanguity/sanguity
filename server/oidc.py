@@ -835,7 +835,8 @@ def brief(db):
             return {"label": cfg["label"], "only": True,
                     "off": f"The sign-in provider can't be used: on the server, {' and '.join(gone)}. An admin puts it "
                            "right, or turns Sign in with OIDC only off from the server's command line: python -m "
-                           "server.manage oidc-only off (or takes OIDC_ONLY out of the environment, where it's set)."}
+                           "server.manage oidc-only off (with Docker: docker compose run --rm app python -m "
+                           "server.manage oidc-only off), or takes OIDC_ONLY out of the environment, where it's set."}
         return None
     # (#1167) switched off under Outside connections (or every outside connection, or its issuer blocked): no button,
     # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in, never naming its host
