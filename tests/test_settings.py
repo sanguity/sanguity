@@ -2100,7 +2100,7 @@ vm.runInContext(`(async () => {
 })()`, ctx).then(out => console.log(JSON.stringify(out)));
 """
 
-    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
     def test_sent_with_the_value_it_was_made_from(self):
         import subprocess
         r = subprocess.run(["node", "-e", self.DRIVE, os.path.join(ROOT, "www", "js", "settings.js")], capture_output=True, text=True, timeout=60)
