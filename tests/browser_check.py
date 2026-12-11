@@ -21824,6 +21824,8 @@ def main():
                        if (got := broken_at(w, path, tab))}
             check("With text at 200% (#1458) no word breaks mid-word on the Timeline, Labs → Latest and the Overview, nor in Sources' Overview and Sharing's Activity, at 320 to 900 px",
                   not bad1458, bad1458)
+            bad732 = {f"{w} px": got for w in (360, 320) if (got := [x for x in broken_at(w, "?profile=1") if " in ovKeyLabs." in x])}
+            check("With text at 200% the Overview's key labs keep each lab's name whole at 360 and 320 px: no word broken mid-word (#732: “Hemogl / obin”, “Potassiu / m”)", not bad732, bad732)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
