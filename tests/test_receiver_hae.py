@@ -649,8 +649,23 @@ class SaysWhenItWrote(Base):
         self.status = os.path.join(self.dir, "keys", "receiver-status.json")
 
     def said(self):
-        with open(self.status, encoding="utf-8") as f:
-            return json.load(f)
+        with open(self.status, "rb") as f:
+            raw = f.read()
+        self.assertEqual(raw[:4], b"SGE1", "the status file is sealed like everything the receiver writes")
+        return json.loads(rx.crypto.unseal(raw))
+
+    def test_sealed_and_an_old_plain_one_is_read_then_replaced_sealed(self):
+        with open(self.status, "w") as f:
+            json.dump({"version": 1, "slots": {"": 1700000000, "9": 1700000001}}, f)   # as the version before wrote it
+        self.assertEqual(rx._said_slots(), {"": 1700000000, "9": 1700000001})
+        rx.said_written({"7": 1700000002})
+        self.assertEqual(self.said()["slots"], {"": 1700000000, "9": 1700000001, "7": 1700000002})
+        self.assertEqual(rx._said_slots()["7"], 1700000002)
+        # sealed but damaged: nothing is read from it
+        with open(self.status, "r+b") as f:
+            f.seek(-3, 2)
+            f.write(b"xyz")
+        self.assertEqual(rx._said_slots(), {})
 
     def test_written_after_the_summary(self):
         import time
@@ -721,8 +736,7 @@ class SaysWhenItWrote(Base):
         starts, so the app doesn't take it for one written elsewhere; one with its summary stays."""
         self.ingest(hae_payload())
         rx.settle({"": self.store}, {""})
-        with open(self.status, "w") as f:
-            json.dump({"version": 1, "slots": {"": 1700000000, "9": 1700000000}}, f)
+        rx.crypto.write_file(self.status, json.dumps({"version": 1, "slots": {"": 1700000000, "9": 1700000000}}).encode())
         rx.said_prune()
         self.assertEqual(self.said()["slots"], {"": 1700000000})
         before = os.path.getmtime(self.status)

@@ -1883,7 +1883,7 @@ class Settings(unittest.TestCase):
 
         def says(raw):
             with open(status, "wb") as f:
-                f.write(raw if isinstance(raw, bytes) else json.dumps(raw).encode())
+                f.write(raw if isinstance(raw, bytes) else crypto.seal(json.dumps(raw).encode()))
         now = int(time.time())
         try:
             self.assertEqual(got(), (None, False))   # no status file: nothing said
@@ -1898,6 +1898,12 @@ class Settings(unittest.TestCase):
             self.assertEqual(self.c["robin"].get(url).json()["last"], now - 5)
             os.utime(summary, (now - 3600, now - 3600))
             self.assertEqual(got(), (now, True))     # an old summary: what the receiver wrote since isn't here
+            says(json.dumps({"version": 1, "slots": {slot: now}}).encode())
+            self.assertEqual(got(), (now, False))    # one the version before wrote, plain, is read all the same
+            says(crypto.seal(b"not json"))
+            self.assertEqual(got(), (None, False))   # sealed, but not the receiver's
+            says(b"SGE1" + b"\0" * 40)
+            self.assertEqual(got(), (None, False))   # sealed and damaged
             says({"version": 1, "slots": {"": now}})
             self.assertEqual(got(), (None, False))   # only another slot's
             s = slot.encode()
@@ -2004,8 +2010,10 @@ class Settings(unittest.TestCase):
             st = self.c["lee"].get(f"/api/profiles/{other}/watch/receiver").json()
             self.assertEqual((st["mismatch"], type(st["receiver_wrote"])), (False, int))
             self.assertFalse(self.c["lee"].get(f"/api/profiles/{first}/watch/receiver").json()["mismatch"])
-            with open(os.path.join(os.path.dirname(config.WATCH_KEYS), "receiver-status.json"), encoding="utf-8") as f:
-                said = json.load(f)
+            with open(os.path.join(os.path.dirname(config.WATCH_KEYS), "receiver-status.json"), "rb") as f:
+                raw = f.read()
+            self.assertEqual(raw[:4], b"SGE1")   # sealed, like every file the receiver writes
+            said = json.loads(crypto.unseal(raw))
             self.assertEqual((said["version"], sorted(said["slots"])), (1, ["", str(other)]))   # slots and times, nothing else
             self.assertNotIn("2026-10-02", days(first))
             self.assertNotIn("2026-10-01", days(other))
