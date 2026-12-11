@@ -30,7 +30,7 @@ table once at start-up (migrate_files), then deleted (#934). A setup build's set
 only seeds a linked profile's settings the first time the build is loaded into it, filling what isn't set; after
 that a rebuild never changes settings, and says so in the log when the build's settings.json differs from them.
 """
-import contextlib, copy, datetime, json, math, os, re, sqlite3, threading, time, urllib.parse
+import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sqlite3, threading, time, urllib.parse
 
 from . import config, crypto, db as dbm, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
@@ -411,6 +411,40 @@ def visit_workouts(rules, visits, seconds=MATCH_SECONDS):
         else:
             got[i] = found
     return [[vid, i] for i in sorted(got) for vid in sorted(got[i])], slow
+
+
+def rules_print(rules):
+    """A list of workout rules' fingerprint: the page's (www/js/health.js rulesPrint) is the same, so it can tell an
+    answer of visit_workouts_kept is for the rules it has."""
+    text = json.dumps([[r["match"], r["regex"], r["name"], r["minutes"]] for r in rules], separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# (#1468) visit_workouts' answers, kept for a profile's records revision and its rules, so asking again doesn't spend
+# the time limit again (nor come out differently, a rule only just in time one time and too slow the next): ids and
+# rule indexes only, never a title. Matched once at a time per profile, so two asking at once (the page and its offline
+# copy) don't each spend it: the second waits for the first's answer.
+VW_KEPT = 8
+_vw_kept, _vw_lock, _vw_locks = collections.OrderedDict(), threading.Lock(), {}
+
+
+def visit_workouts_kept(pid, rev, rules, visits):
+    """(matches, slow, the rules' fingerprint) as visit_workouts answers them for profile pid's records at revision
+    rev, kept; visits(): the visits [(id, title)], read only when they're matched."""
+    key = (pid, rev, rules_print(rules))
+    with _vw_lock:
+        lock = _vw_locks.setdefault(pid, threading.Lock())
+    with lock:
+        with _vw_lock:
+            if key in _vw_kept:
+                _vw_kept.move_to_end(key)
+                return (*_vw_kept[key], key[2])
+        got = visit_workouts(rules, visits())
+        with _vw_lock:
+            _vw_kept[key] = got
+            while len(_vw_kept) > VW_KEPT:
+                _vw_kept.popitem(last=False)
+    return (*got, key[2])
 
 
 # ---------------------------------------------------------------- the registry: every key of settings.example.json

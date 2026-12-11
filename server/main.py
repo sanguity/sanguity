@@ -1759,15 +1759,16 @@ def profile_data(pid: int, request: Request, s=Depends(user), db=Depends(get_db)
 @app.get("/api/profiles/{pid}/visit-workouts")
 def profile_visit_workouts(pid: int, request: Request, s=Depends(user), db=Depends(get_db)):
     """The visits the workout rules in force for this person on the profile (Settings, visitWorkouts) count as workouts
-    (#1468): {"matches": [[event id, rule index], ...], "slow": [the index of each rule left out as too slow]}, matched
-    here (settings.visit_workouts) so the page never runs a pattern. X-Records-Rev: the records' revision, as with
+    (#1468): {"matches": [[event id, rule index], ...], "slow": [the index of each rule left out as too slow], "rules":
+    the rules' fingerprint (settings.rules_print), so the page uses it only for the rules it has}, matched here
+    (settings.visit_workouts_kept) so the page never runs a pattern. X-Records-Rev: the records' revision, as with
     .../data. Every visit, past or not: the page counts the past ones (and its offline copy keeps this answer)."""
     need(db, s, pid, "viewer")
     prof.sync_build(db, pid)
-    visits, rev = records.visits(db, pid) or ([], "")
-    matches, slow = settings.visit_workouts(settings.effective(db, pid, s["id"])["visitWorkouts"][0], visits)
+    rev, visits = records.visits(db, pid) or ("", list)
+    matches, slow, rules = settings.visit_workouts_kept(pid, rev, settings.effective(db, pid, s["id"])["visitWorkouts"][0], visits)
     activity.once(db, s, pid, "view", _client_ip(request))
-    return JSONResponse({"matches": matches, "slow": slow}, headers={"X-Records-Rev": rev})
+    return JSONResponse({"matches": matches, "slow": slow, "rules": rules}, headers={"X-Records-Rev": rev})
 
 
 @app.get("/api/profiles/{pid}/details")
