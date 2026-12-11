@@ -325,7 +325,14 @@ def finish(db, pid, upload_id, unzip=True):
     if not pending:
         raise UploadError("Nothing was uploaded.")
     dest = folder(pid, upload_id)
-    zips = [e for e in pending if unzip and e["p"].lower().endswith(".zip") and _is_zip(os.path.join(dest, e["f"]))]
+    zips = []
+    for e in pending:
+        if unzip and e["p"].lower().endswith(".zip"):
+            if _is_zip(os.path.join(dest, e["f"])):
+                zips.append(e)
+            elif e["n"]:   # (#1503) not an empty file (said to be empty, below): refused before anything is read
+                raise UploadError(f"{e['p']} isn't a zip file, or it's damaged: it can't be unpacked. Download it again, "
+                                  "or upload the files that were in it.")
     zipped = {e["f"] for e in zips}
     unpacked = []
     try:
