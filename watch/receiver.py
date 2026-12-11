@@ -1593,16 +1593,22 @@ def same_workout(s, e, s2, e2):
     return min(e, e2) - max(s, s2) >= 0.5 * max(1, min(e - s, e2 - s2))
 
 
+LONG_WORKOUT = 2 * 86400   # (#1480) seconds: Life Dashboard's workouts longer than this are checked on their own
+
+
 def sent_by_life_dashboard(ld):
     """(#1480) For Life Dashboard's workouts [(start, end)]: whether one is the same as a workout (start, end), by
-    same_workout. Only those starting before its end, and not before its start less the longest of them, can overlap
-    it: found by bisecting, not by comparing every pair."""
-    ld = sorted(ld)
-    starts = [s for s, _ in ld]
-    longest = max((e - s for s, e in ld), default=0)
+    same_workout. Of those up to LONG_WORKOUT long, only those starting before its end, and not before its start less
+    the longest of them, can overlap it: found by bisecting, not by comparing every pair. The few longer ones (a
+    clock gone wrong) are checked each, so one of them doesn't widen every workout's window to all the others."""
+    short = sorted((s, e) for s, e in ld if e - s <= LONG_WORKOUT)
+    long_ = [(s, e) for s, e in ld if e - s > LONG_WORKOUT]
+    starts = [s for s, _ in short]
+    longest = max((e - s for s, e in short), default=0)
 
     def sent(s, e):
-        return any(same_workout(s, e, a, b) for a, b in ld[bisect.bisect_left(starts, s - longest):bisect.bisect_left(starts, e)])
+        near = short[bisect.bisect_left(starts, s - longest):bisect.bisect_left(starts, e)]
+        return any(same_workout(s, e, a, b) for a, b in near) or any(same_workout(s, e, a, b) for a, b in long_)
     return sent
 
 
