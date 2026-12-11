@@ -4169,6 +4169,9 @@ def idle_page_check(check, browser, base, cookies):
             if asking is not None and asking <= len(held & inflight[pg]) and not inflight[pg] - held:
                 return
             pg.wait_for_timeout(50)
+        # (10 s gone: what was still on its way, named for a check failing after it)
+        print(f"note: answered() gave up after 10 s on {pg.url}: the page counts {asking} fetches on their way; Playwright: "
+              f"{sorted(urllib.parse.urlsplit(r.url).path for r in inflight[pg] - held)}", flush=True)
 
     def ok(wait):   # True once wait() has returned; False if it timed out, for its check to say so (the part goes on)
         try:
@@ -6065,10 +6068,15 @@ def main():
                 return not r.frame.page.is_closed()
             except Exception:   # (no page: a service worker's)
                 return False
-        for _ in range(200):
-            busy = [r for r in list(asking1352) if names.search(r.url) and open_page(r)]
+        for n in range(200):
+            asking1352.difference_update([r for r in list(asking1352) if not open_page(r)])   # (a closed page's: never answered)
+            busy = [r for r in asking1352 if names.search(r.url)]
             waiter = next((q for c in browser.contexts for q in c.pages if not q.is_closed()), None)
             if not busy or not waiter:
+                break
+            if n == 199:   # (10 s gone: what was still on its way, named for a 404 after it)
+                print("note: drop_profile deletes with requests still on their way: "
+                      f"{sorted((urllib.parse.urlsplit(r.url).path, r.frame.page.url) for r in busy)}", flush=True)
                 break
             waiter.wait_for_timeout(50)   # (Playwright's events are heard while it waits)
         db = dbm1352.connect()
