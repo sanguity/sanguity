@@ -252,21 +252,22 @@ def _webp(data):
 
 
 def _gif(data):
-    """Its largest frame, each the larger of its logical screen and its image (#1477: giflib reads every frame, and
-    Leptonica sizes by the image), walked past colour tables, extensions and image data to the trailer; None with no
-    frame, or frames that can't all be walked (cut short, or more than GIF_BLOCKS blocks, frames and extensions
-    counted too)."""
+    """Its frames stacked as one picture as wide as the widest, each frame the larger of its logical screen and its
+    image (#1477: giflib reads every frame and holds them all at once, and Leptonica sizes by the image), so its
+    pixels are all its frames' together; walked past colour tables, extensions and image data to the trailer. None
+    with no frame, or frames that can't all be walked (cut short, or more than GIF_BLOCKS blocks, frames and
+    extensions counted too)."""
     screen, packed = struct.unpack("<HH", data[6:10]), data[10]
     i = 13 + (3 << ((packed & 7) + 1) if packed & 0x80 else 0)
-    best, blocks = None, 0
+    wide, pixels, frames, blocks = 0, 0, 0, 0
     while data[i] != 0x3B:   # the trailer
         blocks += 1
         if blocks > GIF_BLOCKS:
             return None
         if data[i] == 0x2C:   # an image: its size, its own colour table, then the LZW code size before its data
             w, h = struct.unpack("<HH", data[i + 5:i + 9])
-            size = (max(screen[0], w), max(screen[1], h))
-            best = size if best is None or size[0] * size[1] > best[0] * best[1] else best
+            w, h = max(screen[0], w), max(screen[1], h)
+            wide, pixels, frames = max(wide, w), pixels + w * h, frames + 1
             i += 10 + (3 << ((data[i + 9] & 7) + 1) if data[i + 9] & 0x80 else 0) + 1
         elif data[i] == 0x21:   # an extension: its label, then its data
             i += 2
@@ -278,7 +279,9 @@ def _gif(data):
                 return None
             i += 1 + data[i]
         i += 1
-    return [best] if best else None
+    if not frames:
+        return None
+    return [(wide, -(-pixels // wide) if wide else 0)]
 
 
 def _tiff(data):
