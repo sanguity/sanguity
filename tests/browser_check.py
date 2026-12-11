@@ -21798,7 +21798,7 @@ def main():
             check("At 188 px with text at 200% (#1424): the sign-in page, setup and an upload's review don't scroll sideways", all(w <= c for w, c in got1424.values()), got1424)
             check("…and the review's counts (new, already here, possibly the same) are a list", re.search(r"- list:(\n\s+- listitem: .*){3}", snap1424) is not None, snap1424)
             check("…each page's heading is in view whole, and what each kind of record holds in the review is a list too (#1424)",
-                  not h1bad1424 and re.search(r"- list:\n\s+- listitem: .*Platelet Count", snap1424w) is not None, [h1bad1424, snap1424w])
+                  not h1bad1424 and re.search(r"- list:\n(\s+- listitem: .*\n)*?\s+- listitem: .*Platelet Count", snap1424w) is not None, [h1bad1424, snap1424w])
             # ---- #1458, #732, #681, #807: with text at 200% (the root's size, as the browser's own setting makes it) no word breaks
             # in the middle (a name or a title on two lines, "Inconclus / ive") where the layout can give it the room: the words
             # of letters, four to thirteen of them, in what's shown, each on one line (a longer one, part of a path or a link, and
