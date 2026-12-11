@@ -329,8 +329,9 @@ const emptyState = (what, next, {tag = "div", cls = "card"} = {}) => el(tag, {cl
    = "the upload address"). Copied, it says "Copied" on itself and to a screen reader, and "Copy" again after 2 s.
    Where the browser keeps the clipboard from the page (plain HTTP) or refuses, it selects the value instead (sel: the
    field or the element showing it) and says so, "Selected" on itself and "Selected: press Ctrl+C or ⌘C to copy it."
-   aloud. text: the value, or a function giving it when pressed. Its size: small beside a value shown as text, a
-   field's height beside a field (sel an input, #352). -> the button */
+   aloud; with no sel (your menu's details for a bug report, #1733: nothing was selected), the value is shown selected
+   in a field of its own, in the app's dialog that says so. text: the value, or a function giving it when pressed. Its
+   size: small beside a value shown as text, a field's height beside a field (sel an input, #352). -> the button */
 function copyBtn(text, {what = "it", sel = null, copied = null} = {}) {   // copied: called once it's on the clipboard
   const b = el("button", {class: `btn${sel?.tagName === "INPUT" ? "" : " small"} copy-btn`, type: "button", text: "Copy", "aria-label": `Copy ${what}`});
   let back = null;
@@ -343,6 +344,12 @@ function copyBtn(text, {what = "it", sel = null, copied = null} = {}) {   // cop
       copied?.();
     } catch (e) {
       if (sel && typeof sel.select === "function") { sel.focus(); sel.select(); } else if (sel) getSelection().selectAllChildren(sel);
+      else {
+        const f = el("textarea", {class: "copy-field", readonly: "", rows: 3, "aria-label": what.replace(/^\w/, c => c.toUpperCase())});
+        f.value = typeof text === "function" ? text() : text;
+        ask({title: `Copy ${what}`, message: [f, "It's selected: press Ctrl+C or ⌘C to copy it."], action: "Done", cancel: null, field: f});
+        f.select();
+      }
       b.textContent = "Selected"; said = "Selected: press Ctrl+C or ⌘C to copy it.";
     }
     announce(said);
@@ -905,14 +912,15 @@ function labelCells(table) {
    undone (it removes, revokes or turns something off): its button is red and focus starts on Cancel, so a stray
    Enter or Space doesn't do it; otherwise focus starts on the action. safe: the action is not undone by a click but
    would stop or interrupt something (a restart): focus starts on cancel, the action keeps its colour. field: an input inside the message, focused
-   first; Enter in it does the action. Escape or Cancel say no. Resolves true for the action, false otherwise, and
+   first; Enter in it does the action. Escape or Cancel say no (cancel null: no Cancel, for a dialog that only shows
+   something, #1733). Resolves true for the action, false otherwise, and
    focus goes back to whatever had it (the button that opened it). Use: if (!await ask({...})) return;
    A plain notice isn't asked: it goes in the page's message line beside what it's about (sayIn, above). */
 function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, cls = ""} = {}) {   // cls: the dialog's own class too
   if (typeof cancelReauth === "function") cancelReauth();   // (#1583) another action starts: any pending fresh check closes
   const opener = document.activeElement, id = "sgAsk" + (ask.n = (ask.n || 0) + 1);
   return new Promise(resolve => {
-    const no = el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});
+    const no = cancel == null ? null : el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});   // (none: only told, #1733)
     const yes = el("button", {class: "btn " + (danger ? "danger" : "primary"), type: "submit", value: "yes", text: action});
     const box = el("dialog", {class: "sg-ask" + (cls ? " " + cls : ""), role: danger ? "alertdialog" : null, "aria-labelledby": id + "t", "aria-describedby": id + "m"},
       el("form", {method: "dialog"},
