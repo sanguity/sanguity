@@ -768,6 +768,37 @@ class ImpossibleDates(unittest.TestCase):
             self.parse_report("2025-02-30T09:45:00-06:00", alone=True, dated=False)
         self.assertIn("1 date in the upload doesn't exist on the calendar", str(cm.exception))
 
+    def test_an_ecg_at_the_calendars_edge_is_left_out_not_the_import(self):
+        """(#1486) an ECG at 9999-12-31T23:00:00-10:00 (or in year 1 with an offset east of UTC) is past the calendar's
+        end in UTC: it failed the whole import with an OverflowError. It reads as no time, so it's left out and the
+        bundle's lab still imports; the same ECG on an ordinary day is kept."""
+        from server import ecg
+        lab = {"resource": {"resourceType": "Observation", "id": "hdl", "status": "final",
+                            "category": [{"coding": [{"code": "laboratory"}]}], "code": {"text": "HDL Cholesterol"},
+                            "effectiveDateTime": "2025-01-10", "valueQuantity": {"value": 55, "unit": "mg/dL"}}}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        p = os.path.join(tmp, "b.json")
+        for when, kept in (("9999-12-31T23:00:00-10:00", 0), ("0001-01-01T01:00:00+05:00", 0),
+                           ({"start": "2025-01-10T08:00:00-05:00", "end": "9999-12-31T23:00:00-10:00"}, 1),
+                           ("2025-01-10T08:00:00-05:00", 1)):
+            with self.subTest(when=when):
+                at = {"effectivePeriod": when} if isinstance(when, dict) else {"effectiveDateTime": when}
+                rec = {"resource": {"resourceType": "Observation", "id": "e1", "status": "final",
+                                    "code": {"coding": [{"system": fhir.MEASURE, "code": "ecg"}]}, **at}}
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"resourceType": "Bundle", "type": "collection", "entry": [rec, lab]}, f)
+                out = fhir.parse({"b.json": p})
+                self.assertEqual([(s["name"], pt[0][:10]) for s in out["data"]["labs"] for pt in s["pts"]],
+                                 [("HDL Cholesterol", "2025-01-10")])
+                got = (out["data"].get("watch") or {}).get("ecg") or []
+                self.assertEqual(len(got), kept, got)
+                self.assertFalse([e for e in got if "end" in e], "an end past the calendar's is no end")
+        for s in ("9999-12-31T23:00:00-10:00", "9999-01-01 00:00:00 +0000", "0001-01-01 00:00:00 +0500",
+                  "0001-12-31T23:00:00Z"):
+            self.assertIsNone(ecg.when(s), s)
+        self.assertEqual(ecg.when("2025-01-10 08:00:00 -0500").isoformat(), "2025-01-10T08:00:00-05:00")
+
     def test_the_other_readers(self):
         from server.importers import ccda, common
         self.assertIsNone(ccda.cda_time("20260230"))
