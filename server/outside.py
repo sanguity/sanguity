@@ -462,23 +462,42 @@ def refusal(purpose, host, said=None):
 net.POLICY, net.ADDRESS_POLICY = refusal, address_refusal
 
 
+def _covers(blocks, host):
+    """Whether the blocked hosts blocks cover host, as refusal() has it: by name whatever the port, or as an address."""
+    names = {_name(b) for b in blocks}
+    a = _address(_name(net.norm(host)))
+    return _name(net.norm(host)) in names or (a is not None and a in {_address(n) for n in names})
+
+
 def _locks_out(db, before, after, request=None, s=None, *, key):
     """Turning the sign-in provider off (or every outside connection) while Sign in with OIDC only is on: everyone who
     signs in with it is locked out until it's on again; asked first. (#1711) In the words of the rules then in force
-    (main._oidc_only): a password and a passkey on its own are refused too, so nobody new signs in at all."""
+    (main._oidc_only): a password and a passkey on its own are refused too, so nobody new signs in at all. (#1719) So
+    is a block that covers one of the provider's hosts (its issuer's, its token endpoint's or its JWKS's) none before
+    did; its way back puts the blocks from before back."""
     from . import oidc
-    off = (after is False) if key == "outside.signIn" else (after is True)
+    if key == "outside.blocked":
+        newly = [h for h in oidc.hosts(db) if _covers(after or (), h) and not _covers(before or (), h)]
+        off = bool(newly)
+        what = (f"{' and '.join(newly)} {'is' if len(newly) == 1 else 'are'} the sign-in provider's, so once "
+                f"{'it is' if len(newly) == 1 else 'they are'} blocked")
+        back = (f"python -m server.manage config set outside.blocked '{json.dumps(list(before))}' (the hosts blocked "
+                "before this)" if before else "python -m server.manage config reset outside.blocked")
+        title, action = "Block the sign-in provider?", "Block it"
+    else:
+        off = (after is False) if key == "outside.signIn" else (after is True)
+        what, back = "so while the sign-in provider can't be contacted", f"python -m server.manage config reset {key}"
+        title, action = "Turn off signing in with the provider?", "Turn it off"
     if not off or not oidc.only(db):
         return None
-    return {"count": 1, "type": "lock them out", "title": "Turn off signing in with the provider?", "action": "Turn it off",
-            "message": "Sign in with OIDC only is on, so while the sign-in provider can't be contacted nobody can sign in, "
+    return {"count": 1, "type": "lock them out", "title": title, "action": action,
+            "message": f"Sign in with OIDC only is on, {what} nobody can sign in, "
                        "admins included: not with the provider, and not with a password, nor a passkey on its own. "
-                       "Anyone signed in now stays signed in. To put it back, on the server's command line: "
-                       f"python -m server.manage config reset {key} (or python -m server.manage oidc-only off, which lets "
-                       "passwords and passkeys sign in again)."}
+                       f"Anyone signed in now stays signed in. To put it back, on the server's command line: {back} "
+                       "(or python -m server.manage oidc-only off, which lets passwords and passkeys sign in again)."}
 
 
-for _k in ("outside.signIn", "outside.none"):
+for _k in ("outside.signIn", "outside.none", "outside.blocked"):
     settings.SETTINGS[_k].confirm = (lambda k: lambda *a, **kw: _locks_out(*a, **kw, key=k))(_k)
 
 
