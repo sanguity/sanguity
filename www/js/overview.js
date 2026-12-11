@@ -170,10 +170,13 @@ function labTile(s, since, lastDraw) {
   const real = labRenamed(n, CFG.labNicknames, DATA && DATA.labNames) ? n : null, about = [real, st && st.title].filter(Boolean).join("\n");
   const own = prev && isoDay(prev.ts) !== since;
   const tile = el("button", {class: "tile lab-row", "data-lab": n, "data-tip": about || null, onclick: () => goSeries(n)},
-    el("span", {class: "lbl"}, el("span", {text: nice(n), "data-tip": real}), real ? el("span", {class: "vh", text: ` (${real})`}) : null,
+    el("span", {class: "lbl"}, el("span", {text: nice(n), "data-tip": real,
+      // (#1532) the strip and the sparkline are drawn, not read: their words follow the name in the one label a reader
+      // takes for it, "Platelets, within its range, 150 to 400, trend…" (a hidden span beside it was read after a space,
+      // "Platelets , within"); where the status says above or below, the range's figures only
+      "aria-label": [nice(n), st ? c.posFigures : c.posWords, c.trendWords].filter(Boolean).join(", ")}), real ? el("span", {class: "vh", text: ` (${real})`}) : null,
       st ? el("span", {class: "st " + st.cls, "data-tip": st.title}, st.text) : null,
       st && st.title ? el("span", {class: "vh", text: `, ${st.title.toLowerCase()}`}) : null,
-      el("span", {class: "vh", text: `, ${c.posWords}, ${c.trendWords}`}),   // (#1532) the strip and the sparkline are drawn, not read
       refWords(last) ? el("span", {class: "lab-ref", "aria-hidden": "true", text: `${refWords(last)} ${s.unit}`}) : null),   // one-sided too ("≤ 5"), and a range from settings said so (#752)
     c.pos, c.val, c.orig,
     // the change as a signed figure ("+0.4", "−15", "±0"), said in words for a screen reader ("↑ 0.4", "no change",
