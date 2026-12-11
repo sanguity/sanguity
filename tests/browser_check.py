@@ -6832,6 +6832,21 @@ def main():
                   "named in words, as wide as its box, its band, line and marks each titled, nothing past its edges, as the PDF has them",
                   sum302["charts"] is True and sum302["want"] and sum302["names"] == sum302["want"] and sum302["after"]
                   and len(solo302s) == len(sum302["want"]) and solo302_ok(solo302s) and all(c["band"] for c in solo302s), [sum302, solo302s[:3]])
+            # ---- #1695: a lab whose name ends with its unit in brackets ("Band neutrophils (%)", in %) is named so once on
+            # the visit summary's page: over its chart (sumChart) and in the trends' table (sumLabCell); one without it has
+            # its unit after its name; and util.js unitAfter gives tests/fixtures/unit-after.json's answers, as the PDF's
+            # units.unit_after does (test_units)
+            with open(os.path.join(ROOT, "tests", "fixtures", "unit-after.json"), encoding="utf-8") as f1695:
+                cases1695 = json.load(f1695)["cases"]
+            sum1695 = strict.evaluate("""cases => { const spark = [['2026-01-05', 3, '', 0, 5, null, '3', ''], ['2026-02-05', 4, '', 0, 5, null, '4', '']];
+              const r = {label: 'Band neutrophils (%)', unit: '%', spark, now: {}}, r2 = {...r, label: 'Band neutrophils'};
+              return [sumChart(r).querySelector('figcaption').textContent, sumChart(r2).querySelector('figcaption').textContent,
+                typeof sumLabCell === 'function' ? [sumLabCell(r).textContent, sumLabCell(r2).textContent] : null,
+                cases.map(([n, u]) => typeof unitAfter === 'function' ? unitAfter(n, u) : null)]; }""", cases1695)
+            check("…a trend whose name ends with its unit in brackets (Band neutrophils (%), in %) is named so once over its chart and in the "
+                  "trends' table; one without it has its unit after its name; the pages' rule gives the PDF's answers (#1695)",
+                  sum1695[:3] == ["Band neutrophils (%)", "Band neutrophils (%)", ["Band neutrophils (%)", "Band neutrophils (%)"]]
+                  and sum1695[3] == [w for _, _, w in cases1695], sum1695)
             strict.wait_for_selector("#calendar:not([hidden])", state="attached", timeout=10000)   # in its own group, so not visible
             strict.wait_for_selector("#memberList tbody tr", state="attached", timeout=10000)
             strict.click("#setNav a[data-group=activity]")   # drawn when its group is opened
@@ -7831,6 +7846,13 @@ def main():
             hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
             hp.goto(base + "/" + made289["path"])
             hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            # #1695: a test whose name ends with its unit in brackets ("Band neutrophils (%)", in %) heads its printed history
+            # with its unit once; one without it has its unit after its name
+            sh1695 = hp.evaluate("""() => ['Band neutrophils (%)', 'Band neutrophils'].map(label => shResults([{label, name: 'Bands Relative', panel: '', unit: '%',
+                results: [{t: '2026-02-05T08:00:00', value: '4', v: 4, lo: 0, hi: 5, flag: '', range: '0–5'}, {t: '2026-01-05T08:00:00', value: '3', v: 3, lo: 0, hi: 5, flag: '', range: '0–5'}]}])
+              .querySelector('.share-printed th')?.textContent)""")
+            check("…a share link's test whose name ends with its unit in brackets (Band neutrophils (%), in %) heads its printed history with its "
+                  "unit once; one without it has its unit after its name (#1695)", sh1695 == ["Band neutrophils (%): every result"] * 2, sh1695)
             # #1236: a share link's Lab results with only results given in words said "No lab results in this range": each
             # is listed, test, date and words; a test with numbers keeps its row in Latest results
             sh1236 = hp.evaluate("""() => { const text = [{name: 'Fictional culture', label: 'Fictional culture', panel: '', unit: '', results: [],

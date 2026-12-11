@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary   # noqa: E402
+from server import accounts, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -517,6 +517,21 @@ class Summary(unittest.TestCase):
         self.assertEqual(len(reader.pages), 2)
         self.assertIn("Page 2 of 2", text)
         self.assertIn("isn't medical advice", reader.pages[1].extract_text(), "the notice is on every page")
+
+    def test_a_name_that_ends_with_its_unit_says_it_once(self):   # #1695
+        """a trend whose name ends with its unit in brackets ("Band neutrophils (%)" in %) is named so once in the PDF's
+        trends table and over its chart, not "(%) (%)"; one without it has its unit after its name"""
+        s = self.preview()
+        self.assertIs(s["charts"], True)
+        hb = next(t for t in s["trends"] if t["name"] == "Hemoglobin")
+        self.assertGreater(len(hb["spark"]), 1, "charted")
+        said = units.said(hb["unit"])
+        hb["label"] = f"Fictional marker ({said})"
+        text = text_of(summary.render(s)[0])[1]
+        self.assertGreaterEqual(text.count(f"Fictional marker ({said})"), 2, "in the table and over its chart")
+        self.assertNotIn(f"({said}) ({said})", text.replace("\n", " "))
+        hb["label"] = "Fictional marker"
+        self.assertGreaterEqual(text_of(summary.render(s)[0])[1].count(f"Fictional marker ({said})"), 2, "its unit after it")
 
     def test_trends_charts(self):   # #302: a chart per trend of two results or more, under the table, only where it all fits
         s = self.preview()

@@ -1,0 +1,19 @@
+{
+ "_about": "(#1695) A lab's unit after its name, as \" (unit)\" or \"\" where it has no unit or its name ends with that unit in brackets already, letter case, spacing and µ/u aside: util.js unitAfter (the pages) and units.unit_after (the visit summary's PDF) give the same for each. [name, unit, what follows the name]. tests/test_units.py runs them through both; the browser check's opening part through the pages' own.",
+ "cases": [
+  ["Band neutrophils (%)", "%", ""],
+  ["Band neutrophils", "%", " (%)"],
+  ["Band neutrophils (%) ", "%", ""],
+  ["Sodium", "", ""],
+  ["Sodium", null, ""],
+  ["Sodium", "  ", ""],
+  ["Creatinine (umol/L)", "µmol/L", ""],
+  ["Creatinine (µmol/L)", "umol/L", ""],
+  ["Creatinine (μmol/L)", "µmol/L", ""],
+  ["Glucose (MG / DL)", "mg/dL", ""],
+  ["Fictional marker (g/dL)", "mmol/L", " (mmol/L)"],
+  ["Fictional marker (%) (Northfield Lab)", "%", " (%)"],
+  ["Fictional marker", "10³/µL", " (10³/µL)"],
+  ["(%)", "%", ""]
+ ]
+}
