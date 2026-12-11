@@ -31173,6 +31173,37 @@ def main():
             check("a viewer's menu shows the version as /api/me says it, Copy details copies a line starting “Sanguity ”, and the menu button is named “<user>, your menu” (#1405)",
                   me_label and said.startswith("Sanguity " + me_label) and copied.startswith("Sanguity " + me_label) and "screen " in copied and " text " in copied
                   and name == f"{USER2}, your menu", [me_label, said, copied, name])
+            # (#1733) and where the browser has no clipboard for the page (plain HTTP, the README's http://<machine>:8730):
+            # Copy details either copies them all the same (a "copy" event with them selected) or shows them in a field,
+            # selected, with words saying to press Ctrl+C; it pressed nothing and said "Selected" with nothing selected
+            nc = zctx[USER2].new_page()
+            nc.add_init_script("delete Navigator.prototype.clipboard; document.addEventListener('copy', () => { const a = document.activeElement; "
+                               "window.sgCopied = (a && 'selectionStart' in a && a.value) ? a.value.slice(a.selectionStart, a.selectionEnd) : String(getSelection()); }, true);")
+            got1733 = {}
+            try:
+                nc.goto(base + "/")
+                nc.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && !navigator.clipboard", timeout=20000)
+                nc.click("#userMenuBtn")
+                nc.wait_for_selector("#userMenuList .copy-btn", state="visible", timeout=5000)
+                nc.click("#userMenuList .copy-btn")
+                nc.wait_for_timeout(400)
+                got1733 = nc.evaluate("""(() => { const a = document.activeElement, field = a && 'selectionStart' in a && a.matches('textarea, input'), box = a && a.closest('dialog, [role=group], .card');
+                  return {copied: window.sgCopied || null, field: field ? [a.value, a.selectionStart, a.selectionEnd, a.checkVisibility(), a.readOnly] : null,
+                    words: field && box ? (c => { c.querySelectorAll('.sg-follow').forEach(x => x.remove()); return c.textContent; })(box.cloneNode(true)) : '', said: document.getElementById('sgStatus')?.textContent || ''}; })()""")
+                nc.keyboard.press("Escape")
+                nc.wait_for_timeout(200)
+                got1733["after"] = nc.evaluate("[document.querySelectorAll('dialog[open]').length, document.activeElement.id]")
+            except Exception as e:
+                got1733["stopped"] = stopped(e)
+            finally:
+                nc.close()
+            copied1733 = (got1733.get("copied") or "").startswith("Sanguity " + me_label) and "Copied" in got1733.get("said", "")
+            f1733 = got1733.get("field")
+            shown1733 = bool(f1733) and f1733[0].startswith("Sanguity " + me_label) and " text " in f1733[0] and f1733[1] == 0 and f1733[2] == len(f1733[0]) \
+                and f1733[3] and f1733[4] and "Ctrl+C" in got1733["words"] and "Selected" in got1733["said"]
+            check("…with no clipboard for the page (plain HTTP), Copy details copies them anyway, or shows them selected in a field that says to press "
+                  "Ctrl+C, and Escape closes it, focus back on the menu's button (#1733: nothing selected, “Selected” said)",
+                  "stopped" not in got1733 and (copied1733 or (shown1733 and got1733["after"] == [0, "userMenuBtn"])), got1733)
             lp = zctx[USER2].new_page()
             lp.goto(base + "/login.html")
             lp_text = lp.evaluate("document.body.textContent")
