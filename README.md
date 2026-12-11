@@ -251,6 +251,9 @@ with a warning in the app's log naming it; take those lines out at your leisure.
 (`NOTIFY_TOKEN`) and the outbound proxy's password (`OUTBOUND_PROXY_PASSWORD`) may be kept in the environment on purpose, as an install that manages its identity provider as code
 or rotates secrets in a secret manager would. While one is set it wins and the app shows its row locked, **Managed by
 the environment**; each may instead be `NAME_FILE`, the path of a file holding it (a Docker secret), read at each use.
+A sign-in file that can't be read never lets passwords back in: `OIDC_ONLY_FILE` (or an `OIDC_ONLY` value it doesn't
+take, like a typo) keeps Sign in with OIDC only on, and `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` keeps the value last
+read from it (none read yet, signing in with the provider is off); the app's log says which file.
 Take it out and the app's own value is used again. See `.env.example`. The environment's client secret and proxy
 password go only to the issuer or proxy (its scheme, host and port) they were first sent to, whatever their value later,
 so an admin who points the app elsewhere doesn't receive them: after moving the provider or the proxy on purpose, run
@@ -319,6 +322,11 @@ stops itself), the next start goes back to the last values that worked, drops th
 says why.
 `docker compose exec app python -m server.manage config show` lists them too (with the value after a restart), and
 `config reset NAME` (or `--all`) puts the default back for the next start: then `docker compose restart app`.
+
+If `server-settings.json` can't be read (damaged, or not readable by the app's user), a running server keeps the values
+it has and refuses changes and **Restart now** until it can; a server starting without a good copy refuses to start and
+says so in its log, rather than drop the outbound proxy or raise the upload limits. Make the file readable again or
+restore it from a backup, or move it aside to start with the defaults.
 
 ### Updating
 
@@ -445,7 +453,9 @@ counts bad uploads by the address the proxy names and a stranger's hold up only 
 stops working). A secret goes when the person who made it can no longer change the profile (removed, made a viewer, or
 their account disabled), so their phone stops uploading; Sharing's Remove says so first, and someone who can change the
 profile makes a new one. An install from before kept working: `auth/watch_secret` stays the first profile's secret until that
-profile makes one here. The app hands the secrets to the receiver, encrypted, in `WATCH_DIR/keys/`.
+profile makes one here. The app hands the secrets to the receiver, encrypted, in `WATCH_DIR/keys/`. If the receiver
+can't read that file (damaged, or sealed with a key it doesn't have), it keeps the secrets it read last, or with none
+read yet refuses every upload, `auth/watch_secret`'s too, and says so in its log until it can.
 
 **"The receiver got an upload, but this app can't see it."** The receiver notes in `WATCH_DIR/keys/` when it last
 wrote each profile's summary (`receiver-status.json`: only the profile's number and a time). When it wrote one more
