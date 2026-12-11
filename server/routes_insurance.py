@@ -55,7 +55,7 @@ class Plan(BaseModel):
     years: List[str] = Field(default_factory=list, max_length=40)
     payers: List[str] = Field(default_factory=list, max_length=40)
     card: List[str] = Field(default_factory=list, max_length=20)
-    was: Optional[str] = Field(None, max_length=40)   # a change (PUT): its version as the page read it (rev, stale.py, #1563)
+    was: Optional[str] = None   # a change (PUT): its version as the page read it (rev, stale.py, #1563)
 
 
 def _checked(body):

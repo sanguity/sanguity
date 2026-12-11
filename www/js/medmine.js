@@ -25,11 +25,12 @@ const mmChanged = m => m.change ? MM_FIELDS.filter(([k]) => k in m.change) : [];
 const mmFields = m => m.own ? Object.fromEntries(MM_FIELDS.map(([k]) => [k, m.own[k] || ""]))
   : {...mmListed(m), ...Object.fromEntries(mmChanged(m).map(([k]) => [k, m.change[k]]))};
 const mmSays = (k, v) => !v ? "None" : k === "start" || k === "stop" ? fmtD(dayTs(v)) : v;
-/* a change sent; its reply's records put in place -> the reply, or null (said in msg, or announced). base: the API's
+/* a change sent; its reply's records put in place -> the reply, or null (said in msg; with none, in a toast, #1563: a
+   refusal only announced was seen by no one; a success is announced by its caller). base: the API's
    part (family history's too, family.js); again: a form's, to draw it again once refused as changed since (#1563,
    followups.js staleSaid) */
 async function mmSend(method, path, body, msg, base = "medications", again = null) {
-  const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
+  const say = (t, bad) => msg ? sayIn(msg, t, bad) : toast(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
   if (msg) sayIn(msg, "Saving…");
