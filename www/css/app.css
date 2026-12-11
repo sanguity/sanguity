@@ -455,8 +455,9 @@ header .meta{color:var(--muted);font-size:var(--fs-2)}
 @media (forced-colors:active){ .tabs>[aria-current="page"]:is(*,:hover),.tab-more.tab-cur{forced-color-adjust:none;background:Highlight;color:HighlightText;box-shadow:none} .tab-cur>.menu-caret{color:inherit} }   /* (here: a components rule loses to the one above, #415) */
 @media (max-width:640px),(pointer:coarse){ .tabs>a,.tab-more{min-height:44px} }   /* the button's sizes (#258) */
 .spacer{flex:1}
-/* the account pages' sidebar: groups, one at a time (sidebar.js, #266), in a 1280 px shell */
-main.sets.with-nav{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:var(--sp-5);max-width:1280px;align-items:start}
+/* the account pages' sidebar: groups, one at a time (sidebar.js, #266), in a 1280 px shell; its column 220 px, or 9.5em where larger
+   text makes a link's longest word wider than that (#1459: “(experimental)” cut at 200%) */
+main.sets.with-nav{display:grid;grid-template-columns:max(220px,9.5em) minmax(0,1fr);column-gap:var(--sp-5);max-width:1280px;align-items:start}
 main.sets.with-nav>*{grid-column:2}
 /* sticky, and within the window (#550): taller than that (a short window), it scrolls in itself, focus brought into view
    in it; 4 px of room inside, so focus rings aren't cut */
