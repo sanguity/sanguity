@@ -1724,6 +1724,173 @@ class Api(unittest.TestCase):
             self.assertEqual(sessions(), before, second_step)
         db.close()
 
+    def test_a_second_step_whose_password_changed_starts_no_session(self):   # #1727's review
+        """A second step (an authenticator code, a passkey or a recovery code) whose ticket is taken just before the
+        password its first step checked is changed starts no session: it's refused as a ticket that took too long is,
+        and a recovery code it brought stays unused."""
+        import time
+        from server import accounts, crypto, twofactor
+        pws = ["yul1727 keeps a long passphrase", "yul1727 chose another passphrase", "yul1727 picked a third passphrase",
+               "yul1727 settled on a fourth passphrase"]
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='yul1727'").fetchone():
+            accounts.create(db, "yul1727", password=pws[0])
+        uid = db.execute("SELECT id FROM users WHERE username='yul1727'").fetchone()[0]
+        secret, recovery = twofactor.new_secret(), twofactor.new_recovery_codes()[0]
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0 WHERE id=?", (crypto.enc(secret), uid))
+        db.execute("INSERT INTO recovery_codes(user_id, code_hash) VALUES(?, ?)", (uid, twofactor.recovery_hash(recovery)))
+
+        def code():
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            return twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        owner = client()
+        t = owner.post("/api/login", json={"username": "yul1727", "password": pws[0]}, headers=H).json()["ticket"]
+        self.assertEqual(owner.post("/api/login/code", json={"ticket": t, "code": code()}, headers=H).status_code, 200)
+        key = SoftKey()
+        self.add_passkey(owner, pws[0], key)   # (beside the app: ends nothing)
+        for n, step in enumerate(("code", "passkey", "recovery code")):
+            now, then = pws[n], pws[n + 1]
+            other = client()
+            t = other.post("/api/login", json={"username": "yul1727", "password": now}, headers=H).json()["ticket"]
+            real, done = main._tickets.consume, []
+
+            def meanwhile(*a, **k):
+                out = real(*a, **k)
+                if out and not done:   # the owner changes the password meanwhile
+                    done.append(owner.post("/api/me/password", json={"current": now, "new": then}, headers=H))
+                return out
+            with mock.patch.object(main._tickets, "consume", meanwhile):   # weakened: the change lands between the ticket's taking and the session's start; that start's check is what is tested
+                if step == "passkey":
+                    o = other.post("/api/login/passkey/options", json={"ticket": t}, headers=O).json()
+                    r = other.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"]), "ticket": t}, headers=O)
+                else:
+                    r = other.post("/api/login/code", json={"ticket": t, "code": code() if step == "code" else recovery}, headers=H)
+            self.assertEqual(done[0].status_code, 200, done[0].text)
+            self.assertEqual((r.status_code, r.json().get("detail")), (401, "That took too long. Enter your password again."), (step, r.text))
+            self.assertEqual(other.get("/api/me").status_code, 401, step)
+            self.assertEqual(owner.get("/api/me").status_code, 200, step)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchone()[0], 1)
+        db.close()
+
+    def test_an_account_disabled_during_its_code_step_starts_no_session(self):   # #1727's review
+        """An account disabled (by an admin) right after its authenticator code step's ticket is taken: the code step
+        is refused as a ticket gone stale, and no session is started for it."""
+        import time
+        from server import accounts, crypto, twofactor
+        pw = "ned1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='ned1727'").fetchone():
+            accounts.create(db, "ned1727", password=pw)
+        uid = db.execute("SELECT id FROM users WHERE username='ned1727'").fetchone()[0]
+        secret = twofactor.new_secret()
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0, disabled=0 WHERE id=?", (crypto.enc(secret), uid))
+        c = client()
+        t = c.post("/api/login", json={"username": "ned1727", "password": pw}, headers=H).json()["ticket"]
+        real, done = main._tickets.consume, []
+
+        def meanwhile(*a, **k):
+            out = real(*a, **k)
+            if out and not done:   # an admin disables the account meanwhile
+                done.append(dbm.connect().execute("UPDATE users SET disabled=1 WHERE id=?", (uid,)))
+            return out
+        before = db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (uid,)).fetchone()[0]
+        with mock.patch.object(main._tickets, "consume", meanwhile):   # weakened: the account is disabled between the ticket's taking and the session's start; that start's check is what is tested
+            r = c.post("/api/login/code", json={"ticket": t, "code": twofactor._code(secret, int(time.time() // twofactor.PERIOD))}, headers=H)
+        self.assertTrue(done)
+        self.assertEqual((r.status_code, r.json().get("detail")), (401, "That took too long. Enter your password again."), r.text)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (uid,)).fetchone()[0], before)
+        db.close()
+
+    def test_two_sign_ins_racing_a_rehash_both_start(self):   # #1727's review
+        """Two sign-ins with the right password on a hash from before the pepper, the second checked and started while
+        the first is being checked: the first finds the hash replaced by the second's rehash, checks the password
+        against the new one, and starts too."""
+        from server import accounts
+        pw = "gus1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='gus1727'").fetchone():
+            accounts.create(db, "gus1727", password=pw)
+        db.execute("UPDATE users SET pw_hash=? WHERE username='gus1727'", (sec._ph.hash(pw),))   # (from before the pepper)
+        db.close()
+        real, other = main._password_right, []
+        first, second = client(), client()
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not other:   # the person's other device signs in meanwhile
+                other.append(None)   # (marked first: that sign-in checks a password too)
+                other[0] = second.post("/api/login", json={"username": "gus1727", "password": pw}, headers=H)
+            return ok
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the other sign-in's rehash lands mid-check; the session start's check is what is tested
+            r = first.post("/api/login", json={"username": "gus1727", "password": pw}, headers=H)
+        self.assertEqual(other[0].status_code, 200, other[0].text)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((first.get("/api/me").status_code, second.get("/api/me").status_code), (200, 200))
+
+    def test_a_password_change_over_an_admins_reset_mid_check_is_refused(self):   # #1727's review
+        """A password change whose current password is checked as an admin resets the account (which ends that
+        session) doesn't land over the one-time password: it's refused as from a session that has ended."""
+        from server import accounts
+        old, mine = "zed1727 keeps a long passphrase", "zed1727 wanted this passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='zed1727'").fetchone():
+            accounts.create(db, "zed1727", password=old)
+        uid = db.execute("SELECT id FROM users WHERE username='zed1727'").fetchone()[0]
+        db.close()
+        c = self.login("zed1727", old)
+        real, temp = main._password_right, []
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not temp:   # an admin's reset meanwhile
+                x = dbm.connect()
+                temp.append(accounts.set_temp_password(x, uid))
+                x.close()
+            return ok
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the reset lands mid-check; the change's own check is what is tested
+            r = c.post("/api/me/password", json={"current": old, "new": mine}, headers=H)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(client().post("/api/login", json={"username": "zed1727", "password": temp[0]}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login", json={"username": "zed1727", "password": mine}, headers=H).status_code, 401)
+
+    def test_two_factor_off_from_a_session_ended_mid_check_is_refused(self):   # #1727's review
+        """Turning the authenticator app off, with the password checked as the owner changes it from another session
+        (which ends this one), is refused: two-factor stays on and no fresh session is started for it."""
+        import time
+        from server import accounts, crypto, twofactor
+        old, new = "abe1727 keeps a long passphrase", "abe1727 chose another passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='abe1727'").fetchone():
+            accounts.create(db, "abe1727", password=old)
+        uid = db.execute("SELECT id FROM users WHERE username='abe1727'").fetchone()[0]
+        secret = twofactor.new_secret()
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0 WHERE id=?", (crypto.enc(secret), uid))
+
+        def signed_in():
+            c = client()
+            t = c.post("/api/login", json={"username": "abe1727", "password": old}, headers=H).json()["ticket"]
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            r = c.post("/api/login/code", json={"ticket": t, "code": twofactor._code(secret, int(time.time() // twofactor.PERIOD))}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            return c
+        owner, other = signed_in(), signed_in()
+        real, done = main._password_right, []
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not done:   # the owner changes the password meanwhile (marked first: the change checks one too)
+                done.append(None)
+                done[0] = owner.post("/api/me/password", json={"current": old, "new": new}, headers=H)
+            return ok
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the change lands mid-check; the turning off's own check is what is tested
+            r = other.post("/api/me/2fa/off", json={"password": old}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(other.get("/api/me").status_code, 401)
+        self.assertIsNotNone(db.execute("SELECT totp_secret FROM users WHERE id=?", (uid,)).fetchone()[0])
+        self.assertEqual(owner.get("/api/me").status_code, 200)
+        db.close()
+
     def test_first_second_factor_drops_in_flight_sign_in_tickets(self):   # #1568's review
         """A ticket made by a password step before the authenticator app or a first passkey was turned on (from
         another session) no longer finishes its sign-in; a new one, after, does."""
