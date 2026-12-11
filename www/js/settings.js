@@ -875,7 +875,7 @@ function saveNow(it, card) {
     const live = () => { const x = SET_ITEMS[it.st.key]; now = x && x !== it && x.node.isConnected && x.node.closest(".card")?.sgPid === pid ? x : it; card = now.node.closest(".card") || card; };
     live();
     const read = wasOf(now.st.value);   // (#1563) drawn again since: what's stored, the one drawn now has (a save before marks it)
-    it.sending = value;
+    it.sending = value; it.sendingRead = read;
     try { await call(path, "PUT", {value, ...read}, {keepalive: true}); }
     catch (e) {
       // (a task later: the request torn down as the page goes fails before pagehide has been heard by every listener)
@@ -891,7 +891,7 @@ function saveNow(it, card) {
       if (PID !== pid && it.st.scope !== "user") toast(`${nameOf(pid)}: “${it.st.label}” isn't saved: ${e.message}`);   // (its card isn't drawn now)
       if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
       if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value); return; }
-    finally { it.sending = undefined; }
+    finally { it.sending = it.sendingRead = undefined; }
     live(); now.saved(value); card.sgChanged(); card.sgTidy();
     if (it.st.kind === "timezone" || it.st.kind === "dateformat") useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
     if (it.st.kind === "units") unitsShown(value);
@@ -913,12 +913,15 @@ function saveNow(it, card) {
    its four kinds, so lb then ft/in is two saves, the second sent once the first is answered): its latest value is
    sent then, with keepalive, so it isn't lost, with the value it was made from (#1563): the one on its way, else the
    one read. One the server refused (held) is a change not saved, asked about before leaving (sidebar.js); one on its
-   way already with this value isn't sent again. */
+   way already with this value isn't sent again. One sent while another is on its way may reach the server before
+   it (a slow network, #1730), so it goes with the value that one was made from too (was_before): there first, it's
+   saved, and that one, after it, is refused as changed since, its change being in this one. */
 function saveLeft() {
   SET_LEAVING = true;
   for (const it of Object.values(SET_ITEMS)) {
     if (!it.instant || !it.path || it.held || !it.dirty() || (it.sending !== undefined && same(it.sending, it.value()))) continue;
-    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value(), ...wasOf(it.sending !== undefined ? it.sending : it.st.value)}), keepalive: true}).catch(() => {});
+    const on = it.sending !== undefined, first = on && "was" in it.sendingRead ? {was_before: it.sendingRead.was} : {};
+    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value(), ...wasOf(on ? it.sending : it.st.value), ...first}), keepalive: true}).catch(() => {});
   }
 }
 addEventListener("pagehide", saveLeft);
