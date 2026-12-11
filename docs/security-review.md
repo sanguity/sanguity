@@ -11,7 +11,7 @@ records on a phone, the Sources and Sharing pages, Settings (its Install part fo
   V12 files, V13 API and V14 configuration. Level 3-only requirements are left out.
 - **Code reviewed:** `main` after Phase 6's first wave (#199, #200, #165, #201, #58, #213 and #34), plus the fixes in
   the branch for #203. Every route in `server/main.py` and `server/routes_*.py`, and the modules behind them.
-- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected; the features added after it (insurance cards, notifications, text recognition, the emergency card, key documents, spots) have no section of their own yet (#1471). Phase 1 was reviewed on 15 November 2026 (#79, #81).
+- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected. The features added after it (follow-ups, records requests, family history, key documents, Costs' plan years and bills, insurance cards, notifications, text recognition, the emergency card, the journal's spots) each have a section of their own under [Features since Phase 1](#features-since-phase-1), written from the code as of 0.3.6 (#1471), as are [Reachable without an account](#reachable-without-an-account) and [Settings that change who can reach what](#settings-that-change-who-can-reach-what) (#1343). Phase 1 was reviewed on 15 November 2026 (#79, #81).
 - **In scope since #203:** the watch receiver's checking of each profile's secret (`watch/receiver.py`, #46, #148).
 - **Out of scope:** `tools/anonymise.py` (#34) is a tool you run on your own computer, on your own export, before
   sharing a sample; the server never runs it and it opens no connection. Its limits are in
@@ -370,6 +370,21 @@ Not opened as issues; written up here for the owner to file or drop:
   - The app sees the watch receiver's folder read-only (#227: its databases and archived uploads go in backups); it
     writes only `keys/` there (the receiver's secrets, and a restore's data for the receiver to take). The receiver
     sees nothing of the app's. TrueNAS's app library mounts the whole dataset writable (deploy/README.md).
+  - Every service drops every Linux capability and can't gain one (`cap_drop: [ALL]`, `no-new-privileges`); only
+    setup, which runs as root to make the folders and hand what it writes to `PUID:PGID`, keeps `CHOWN`,
+    `DAC_OVERRIDE` and `FOWNER`, and it refuses `PUID` 0 (group 0 is allowed). In `compose.release.yaml` and the
+    CasaOS and TrueNAS templates, nginx sees only the data folder's `web/`, read-only, never the database or the
+    profiles' files (#1548; `deploy/check.py` checks every template). The all-in-one container stops before writing
+    anything when `/data` or the key's folder isn't mounted, so records and the key can't be left inside a container
+    an update replaces (#1539). Tests: `tests/test_first_run.py` `test_5_setup_refuses_root_for_puid_but_allows_group_0`,
+    `test_7_the_all_in_one_container_stops_without_its_data_or_key_mounted`; `tests/test_server_settings.py`
+    `test_b1_nginx_is_given_the_url_base_alone_in_a_folder_of_its_own`.
+  - Built-in HTTPS (#1159, opt-in, its own port) stands in for nginx where clients reach the app directly: nginx's
+    caps and methods per route (`https_guard.Limits`, #1177), its security headers on every answer, refusals too
+    (#1587), no forwarded header believed (#1518), listening only once the app's start-up is done (#1576), a request
+    head within 60 seconds and at most 1,024 connections (#1519). It times no request body: see
+    [Gaps found](#gaps-found-in-036). Tests: `tests/test_server_settings.py`
+    `test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections`, `test_b6_every_https_answer_has_nginxs_headers`.
   - API docs and OpenAPI are switched off, and uvicorn sends no `Server` header.
 
 ## V2 Authentication
@@ -479,7 +494,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 5.3.3 | Protection against reflected, stored and DOM XSS | Met; A8 fixed (#221) | As 5.3.1. Records are shown as text. Documents run under `script-src 'none'` (`main.DOC_CSP`), and an HTML record is sandboxed, in the app's panel and in a tab of its own (`main.HTML_SANDBOX`). A provider's logo is shown only if it's a `data:` image. On an HTTPS install, an HTML record's pictures can't log an export in the name of whoever opens it: Export everything and the tax-year report, the GETs that log one, refuse a request the browser says is for anything but a page or a fetch (`Sec-Fetch-Dest`; `main.page_or_fetch`, #1484). Over plain HTTP, see A11. |
 | 5.3.4 | Parameterized database queries | Met | Every value is a `?` parameter. The f-strings in SQL hold fixed table and column names only. |
 | 5.3.6–5.3.7, 5.3.10 | JSON, LDAP and XPath injection | N/A | None. |
-| 5.3.8 | OS command injection | Met | The app runs no commands. |
+| 5.3.8 | OS command injection | Met | No shell, ever: the programs the app runs are its own Python readers in a child process (`python -I -B`: `server/sandbox.py`, `importers/pdf_labs.py`, `ocr.py`'s PDF reader, `directory/build.py`), Tesseract for text recognition, and the demo's generator, each with an argument list fixed in the code; a language's name is a code matched to `[a-z_]{3,16}` before it's a file's name (`ocr.LANG_FILE`). Text recognition's picture goes on Tesseract's standard input (#1129). |
 | 5.3.9 | Local file inclusion | Met | Document paths are fixed at import and checked to be inside the profile's or exports folder (`profiles.resolve_document`, `_inside` with `realpath`). A backup is named, never given as a path (`backup.NAME`). |
 | 5.5.1–5.5.3 | Deserialization | Met | JSON only; no pickle or YAML. XML importers refuse a document that declares a `DOCTYPE` or `ENTITY` before reading it into a tree (C-CDA, CareSpace: expat itself reads the prolog, in whatever encoding it will read the document in, UTF-16 without a byte-order mark included), or any `<!ENTITY` (Apple Health, whose own DOCTYPE only declares elements); Python's expat doesn't load external entities, and the image's is current (Alpine's, with its protection against entity expansion). A backup's tar is checked member by member, regular files with safe names only, against its manifest, before anything is read (`backup.verify`). |
 
@@ -578,7 +593,7 @@ made, failed, checked and the schedule changed.
 | 12.3.2 | No path traversal | Met | `uploads.clean_path` (no absolute paths, `..`, drive letters, backslashes or control characters), the decrypted copy checked to be inside its folder (`uploads.open_plain`), and `_inside` with `realpath` for documents (tests: `test_document_paths`, `tests/test_uploads.py`). |
 | 12.3.3 | No remote file inclusion | Met | Nothing fetched is ever run or included; what a source or Health Link returns is parsed as data. |
 | 12.3.4 | No reflected file download | Met | `Content-Disposition` carries the quoted original name. API answers are `attachment` (14.4.2). |
-| 12.3.5–12.3.6 | OS commands and file paths | N/A | None. |
+| 12.3.5–12.3.6 | OS commands and file paths | Met | As 5.3.8: no shell, and no file path from a request reaches a program. |
 | 12.4.1 | Files stored outside the web root | Met | nginx serves only `www/`. Records, uploads and backups are reached through the API, or not at all. |
 | 12.4.2 | Antivirus scan | Accepted | Uploads are your own exports, stored encrypted, parsed as data and never run; documents are served under `script-src 'none'` with `nosniff`. A virus scanner is unusual on a home server; your devices' own protection applies when a document is downloaded. |
 | 12.5.1 | Only allowed file types served | Met | nginx allow-list. The API's `DOC_TYPES` and `PART_TYPES`. |
@@ -643,6 +658,13 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 - Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups, but
   those of an export loaded with `server.manage import`: undoing it removes the uploads it put back (#1533), all but one
   an import job reads, another import was saved from, or a document is stored in.
+- An upload too large for the room left in the app's temporary folder (or one that fills it, or the data folder, as
+  it's decrypted or unpacked) is answered 507 saying how much room it needs, and the upload stays as it was, to finish
+  again or discard (`uploads.no_room`, #1536). Every sealed file, the key file's new key, a backup and the settings
+  files are flushed to disk before they're renamed into place, so a power cut leaves the old file or the new one,
+  never an empty one (`crypto.write_file`, #1523). Tests: `tests/test_uploads.py`
+  `test_a_zip_that_doesnt_fit_the_temporary_folder`, `test_a_file_that_cant_reach_the_disk_leaves_nothing`;
+  `tests/test_backups.py` `test_24_writes_reach_the_disk_before_their_rename`.
 
 ### Typed-in records, corrections, "same result" and lab-name matches (#27, #33, #96, #23)
 - Owners and editors; each change is in the activity log and encrypted. A review's lab-name match is its profile's
@@ -678,6 +700,14 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 ### Outside connections (#59, #97)
 - `GET /api/outside` lists every host the install may contact and when it did: admins the whole install, owners and
   editors their own profiles, viewers nothing. Hosts are encrypted at rest; never a path, query or token.
+- The outbound proxy (#1159, a setting that needs a restart): every outside connection goes through it but a local
+  address's (private, loopback, link-local and, since #1554, 100.64.0.0/10), a local name's and the bypass list's
+  (`net.Proxy.bypasses`). The permit, the switches and the blocks are checked first, proxy or not (`net.policy`); a
+  name goes to the proxy unresolved, so an address block can't apply to it; a Health Link's host is the exception,
+  looked up here and checked public first (#1552, below). The proxy's password is write-only and goes only to the
+  proxy it was first sent to (#1553). Tests: `tests/test_outside.py` `test_through_the_outbound_proxy`,
+  `test_a_notification_server_on_the_carrier_grade_range_goes_around_the_proxy`; `tests/test_server_settings.py`
+  `test_d_the_proxy_password_is_write_only_and_kept_for_its_proxy`.
 
 ### SMART Health Links and Cards (#94)
 - Pasting a link only reads what it says; fetching needs the editor's confirmation. The key and passcode are never
@@ -685,6 +715,11 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   issuer's keys (A9). Only the hosts the page named and the editor confirmed are contacted: a host the link itself
   names beyond its own (a file's location elsewhere, a card's issuer) stops the fetch before anything is sent to it,
   and is named and confirmed first (#919: they were fetched as well, learning the server's address).
+- A server that sends its answer slowly is cut off: each request, redirects included, within four times
+  `SHL_TIMEOUT`, and the whole link within eight times it (`shl._request`, `shl.LINK_WAITS`, #1550). With an outbound
+  proxy, the server looks the link's host up itself, refuses any address that isn't public (100.64.0.0/10 included),
+  then asks the proxy for that address (#1552). Tests: `tests/test_shl.py`
+  `test_a_server_that_dribbles_is_cut_off_at_the_deadline`, `test_a_link_whose_files_each_come_slowly_is_cut_off_at_the_links_deadline`.
 
 ### The provider directory (#93)
 - A bundled file searched on the server; no outside lookups, logos shown only as `data:` images.
@@ -702,19 +737,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 
 ### The journal, medications and costs (#49, #50, #55)
 - Read by anyone the profile is shared with; written by owners and editors; every change logged without its text;
-  bodies and cost marks encrypted; in exports and backups.
-- Photos (#161, `server/journal_photos.py`): accepted only as JPEG, PNG or WebP, by the file's own bytes and a walk of
-  its structure (a file that isn't a whole picture of its type is refused; SVG, GIF, HEIC and anything else too), at
-  most `JOURNAL_PHOTO_MAX_MB` (20; nginx caps the one route at 25 MB), six to an entry, thirty waiting per profile
-  (abandoned ones swept after a day: whenever a photo is sent or an entry saved, and when the app starts, with any file
-  no photo names, #591; a photo's file is removed only once the change that drops it is committed). Metadata is taken out before anything is stored, without decoding the picture:
-  in JPEG every EXIF block (GPS, camera make, model and serial, times, thumbnail, maker notes), XMP, IPTC/Photoshop,
-  comments, other application blocks (JFXX too), the JFIF header's thumbnail (#1559) and anything after the picture's
-  end; kept: the JFIF header (its thumbnail 0 x 0), the ICC colour profile,
-  Adobe's colour flag, and the orientation, written back as an EXIF block holding nothing else. In PNG, text chunks,
-  `eXIf` and `tIME`; in WebP, the EXIF and XMP chunks. Sealed in `profiles/<id>/journal/` under random names; served
-  inline under the documents' strict CSP with `nosniff`, only while an entry lists the photo. The symptom groups are
-  the sealed profile setting `journal.groups`.
+  bodies and cost marks encrypted; in exports and backups. The symptom groups are the sealed profile setting
+  `journal.groups`.
 - Medication reminders (#162, `med_reminders`): the same, the body (medication, times, days, dates, zone) encrypted,
   the activity log saying only what was done and how many times a day. A calendar feed lists them only while they are
   on, minimal ("Medication") unless its person chose full details; the feed's own rules (above) are unchanged.
@@ -722,27 +746,230 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   medication or the note. A phone's doses arrive with the watch data (Health Auto Export, sealed like the rest of it).
 - Your own medications and your changes to the records' (#1091, `med_entries`): the same again, the body (the
   medication's key and every field) encrypted; the activity log says only what was done.
-- Family history of your own, and your hiding of the records' (#1134, `family_entries`): the same again, the body (the
-  relative, their conditions, ages and note, or the hidden entry's key) encrypted; changed by owners and editors only
-  (`POST …/family/own`, `PUT`/`DELETE …/family/own/{eid}`, `PUT …/family/hidden`); the activity log says only what was
-  done ("family"), never the relative or a condition.
-- Costs' plan years and bills (#1127, #1128, `cost_plans`, `cost_bills`): the same again, the body (dates, amounts,
-  the provider, the claim's and the file's keys) encrypted, who typed it and when plain as `med_entries`'; the activity
-  log says only what was done ("of": plan or bill, add, change or remove). A bill's file is a document typed in (hand
-  entry's checks and storage), never read for numbers.
 - Costs' tax-year report (#1136): a zip streamed to anyone who can read the profile (nothing in it they can't open on
   Costs), logged as an export with its year. Its names hold only row numbers and dates (`receipts/003-2026-03-21.pdf`),
   never a payee's or a file's name; a CSV cell that would start a formula is written as text. The tax year's first
-  month is a plain profile setting (`costs.taxStart`, 1–12).
-- Follow-ups from a visit (#1138, `followups`): the same again, the body (its words, date and the record it's about)
-  encrypted; the activity log says only what was done. A calendar feed shows its words only for one set to show them
-  (unticked by default), and only in a feed set to full details (#1570): calendar apps keep the feed on their servers; and only in
-  the feeds of the people who ticked it, each for their own (#1194, `calendar.words_for`), never another member's,
-  whose own choice it isn't; a save carries only the saver's own choice, so one never passes to whoever saves next.
-- Records requests (#1133, `records_requests`): the same again, the body (who it went to, when, the rule, the records
-  and format wanted, the name for the letter, a note) encrypted; the import it's linked to is a plain id (set to NULL
-  when that import is undone), and only an import of the same profile can be linked. The letter is made in the browser
-  and never sent anywhere by Sanguity.
+  month is a plain profile setting (`costs.taxStart`, 1–12). On an HTTPS install, a request the browser makes for a
+  picture, a frame or a style is refused (`main.page_or_fetch`, #1484; plain HTTP: A11).
+
+Each section below says, from the code as of 0.3.6 (#1471): what input the feature takes, who can reach it, its
+limits, what's encrypted, and the tests that hold it; then its result against the checklist above. Every route is
+also in `tests/test_security_refresh.py` with its role (`Routes`), and every column it adds is encrypted or listed as
+plain on purpose (`AtRest`).
+
+### The journal's photos (#161)
+- **Input:** a picture, the request body of `PUT …/journal/photos`, then named by its entry when that's saved
+  (`server/journal_photos.py`). Accepted only as JPEG, PNG or WebP, by the file's own bytes and a walk of its
+  structure (a file that isn't a whole picture of its type is refused; SVG, GIF, HEIC and anything else too).
+- **Who:** owners and editors send, attach and remove; anyone the profile is shared with sees them; a share link only
+  when its owner ticks "Photos in the journal" (each fetched with the token, in the link's dates).
+- **Limits:** at most `JOURNAL_PHOTO_MAX_MB` (20; nginx and built-in HTTPS cap the route at 25 MB), six to an entry,
+  thirty waiting per profile (abandoned ones swept after a day: whenever a photo is sent or an entry saved, and when
+  the app starts, with any file no photo names, #591; a photo's file is removed only once the change that drops it is
+  committed).
+- **Metadata:** taken out before anything is stored, without decoding the picture: in JPEG every EXIF block (GPS,
+  camera make, model and serial, times, thumbnail, maker notes), XMP, IPTC/Photoshop, comments, other application
+  blocks (JFXX too), the JFIF header's thumbnail (#1559) and anything after the picture's end; kept: the JFIF header
+  (its thumbnail 0 x 0), the ICC colour profile, Adobe's colour flag, and the orientation, written back as an EXIF
+  block holding nothing else. In PNG, text chunks, `eXIf` and `tIME`; in WebP, the EXIF and XMP chunks.
+- **At rest:** sealed in `profiles/<id>/journal/` under random names; the table holds the file's name, type and size;
+  what a photo shows (its alt text) is in the entry's encrypted body. Served inline under the documents' strict CSP
+  with `nosniff`, only while an entry lists the photo.
+- **Review:** met (5.2.7, 8.3.4, 12.1.1, 12.2.1, 12.3.1, 12.5.2). Checked again for 0.3.6: no finding.
+- **Tests:** `tests/test_journal.py` `test_photos`, `test_photo_metadata_taken_out`,
+  `test_photo_jfif_jfxx_thumbnails_taken_out`, `test_photos_left_behind_go_at_start_up`,
+  `test_a_save_that_fails_keeps_its_photos`, `test_photos_in_export_and_share_links`.
+
+### The journal's spots (#1139)
+- **Input:** a spot's name (at most 80 characters, spaces evened out), given as a photo is tagged when its entry is
+  saved; `PUT …/journal/spots/{sid}` {name}, `POST …/spots/{sid}/merge` {into}, `DELETE …/spots/photos/{id}`
+  (`journal_photos.rename_spot`, `merge_spots`, `untag`).
+- **Who:** owners and editors; viewers see each photo's spot in the records; a share link never names a spot.
+- **Limits:** a spot and a photo are found only among the profile's own (`journal_photos._spots_with`: another
+  profile's id is a 404); a rename to another spot's name is refused (merge them instead); a spot no photo is of goes
+  (`tidy_spots`). A save from a page read before someone else's never untags a spot added since (#1206).
+- **At rest:** `journal_spots.name` encrypted; who made it and when plain. The activity log says only the action
+  (`spot.rename`, `spot.merge`, `spot.untag`), never a name. Export everything carries each photo's spot by name.
+- **Review:** met (4.1.3, 4.2.1, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_journal.py` `test_spots`, `test_spots_in_export`,
+  `test_a_page_read_before_never_deletes_a_photo_added_since`.
+
+### Family history (#1134)
+- **Input:** the records' (FHIR FamilyMemberHistory, a C-CDA's Family History section), read by the importers in
+  their child process; and the profile's own entries: a relative (at most 100 characters), a name (100), up to 30
+  conditions (each 200, its onset 40), whether deceased, an age at death (40) and a note (2,000); and the hiding of
+  one of the records' entries by its key (`server/family.py` `check`, `routes_family.py`).
+- **Who:** read by anyone the profile is shared with (in the records); changed by owners and editors only
+  (`POST …/family/own`, `PUT`/`DELETE …/family/own/{eid}`, `PUT …/family/hidden`). Not a share-link section; in the
+  visit summary and the FHIR export only as the person picks them.
+- **Limits:** 64 KB a request; an own entry's key is `own:` and hex only; a change is refused when someone saved it
+  since the page read it (`was`, #1563). No count of entries per profile (12.1.3).
+- **At rest:** `family_entries.body` encrypted; the activity log says only what was done ("family"), never the
+  relative or a condition. Nothing here works out a risk.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_family.py` `test_records_own_entries_and_hiding`, `test_a_save_from_an_older_page_is_refused`,
+  `test_summary_fhir_export_and_export_everything`, `test_fhir_family_member_history`, `test_ccda_family_history_section`.
+
+### Costs' plan years and bills (#1127, #1128)
+- **Input:** a plan year: its start, the deductible and out-of-pocket maximum, the family amounts if wanted; a bill:
+  the date of service, the provider (at most 300 characters), the amount, a due date, the claim it's for, and its file
+  (`costplan.check_plan`, `costplan.check_bill`; `POST`/`PUT`/`DELETE …/costs/plans` and `…/costs/bills`). A bill's
+  file is a document typed in just before (`file_import`), found only among the profile's own records' documents.
+- **Who:** owners and editors change them; anyone the profile is shared with sees what Costs shows. Not in share links.
+- **Limits:** amounts from $0 to $10,000,000; dates within the calendar's range; at most 100 plan years and 2,000
+  bills a profile (an export that would pass either is refused whole); two plan years may not overlap; a bill changed
+  since the page read it is refused (`was`, #1563).
+- **At rest:** `cost_plans.body` and `cost_bills.body` encrypted (dates, amounts, the provider, the claim's and the
+  file's keys); who typed it and when plain. The activity log says only what was done ("of": plan or bill, add,
+  change or remove), never an amount or a name. A bill's file is a document of the records, never read for numbers.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.3, 7.1.2). No finding.
+- **Tests:** `tests/test_costplan.py` `test_3_refused`, `test_6_a_file_and_a_later_claim`,
+  `test_6b_a_save_from_an_older_page_is_refused`, `test_9c_an_amount_past_the_largest_number`,
+  `test_9e_an_export_holds_the_bills_and_plan_years_a_profile_keeps`.
+
+### Follow-ups from a visit (#1138)
+- **Input:** its words (at most 300 characters), a date or "in N days, weeks or months" (N from 1 to 600) from the
+  visit it's about, the record it's about (an id, a title cut at 200 and a day), done or not, and whether its words
+  show in the saver's own calendar feed (`followups.check`; `POST`/`PUT`/`PATCH`/`DELETE …/followups`).
+- **Who:** read by anyone the profile is shared with (in the records); changed by owners and editors. A calendar feed
+  lists each one not done with a date as "Sanguity follow-up", with its words only for one set to show them
+  (unticked by default), only in a feed set to full details (#1570), and only in the feeds of the people who ticked
+  it, each for their own (#1194, `calendar.words_for`); a save carries only the saver's own choice.
+- **Limits:** dates within the calendar's range (#1217); a change from a page read before someone's save is refused
+  (`was`, #1563), and Mark done sends done alone (`PATCH`). No count per profile (12.1.3).
+- **At rest:** `followups.body` encrypted (its words, date and the record it's about); who and when plain. The
+  activity log says only what was done.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2, 13.1.3). No finding.
+- **Tests:** `tests/test_calendar.py` `test_added_from_a_visit_and_listed_in_the_records`,
+  `test_its_words_only_in_the_feed_of_who_chose_them`, `test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone`,
+  `test_a_date_past_the_calendar`, `test_in_the_export_and_put_back_from_it`.
+
+### Records requests (#1133)
+- **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
+  the person's own days, 1 to 365), the extension, the status, the records and format wanted (300), the name for the
+  letter (200) and a note (2,000) (`rec_requests.check`); and the import it's linked to
+  (`PUT …/requests/{rid}/import`), found only among the profile's own imports (`rec_requests.link`).
+- **Who:** read by anyone the profile is shared with; changed by owners and editors. A calendar feed lists each one
+  waiting or extended on its due day as "Sanguity records request", with who it went to only as follow-ups show their
+  words (#1194, #1570). The letter is made in the browser and never sent anywhere by Sanguity.
+- **Limits:** dates within the calendar's range; a change from a page read before someone's save is refused (`was`,
+  #1563). No count per profile (12.1.3).
+- **At rest:** `records_requests.body` encrypted; the linked import a plain id, set to NULL when that import is undone,
+  and left out of Export everything. The activity log says only what was done, never who it went to.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_calendar.py` `test_linked_to_an_import_and_undone_with_it`,
+  `test_who_it_went_to_only_in_the_feed_of_who_chose_it`, `test_encrypted_and_in_the_export`,
+  `test_a_save_from_an_older_page_is_refused`, `test_a_date_past_the_calendar`.
+
+### Key documents (#1135)
+- **Input:** `PUT …/keydocs` {event, kind, kept}: the event's id, one of six kinds, and where it's kept (at most 200
+  characters); `DELETE …/keydocs/{event}` (`keydocs.check`, `routes_keydocs.py`).
+- **Who:** owners and editors mark; anyone the profile is shared with sees the marks in the records. The event must be
+  one of the profile's own (`edits._event`: else 404). Not in share links; the emergency card says "<kind>: on file
+  (kept at ...)", never the document.
+- **Limits:** at most 100 marks a profile, each key at most 400 characters.
+- **At rest:** the marks are the sealed profile setting `keyDocs`; each change is logged as a settings change (the
+  setting, never the document or where it's kept).
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_keydocs.py` `test_check`, `test_1_mark_change_unmark`,
+  `test_2_follows_a_reimport_and_goes_in_the_export`.
+
+### Insurance cards (#1137, #1168)
+- **Input:** a plan's fields (its name at most 120 characters, the member ID and group number 60 each, up to 4 phone
+  numbers, its kind and order, the policyholder, its dates, the pharmacy numbers, the payer ID, a website kept only as
+  an `http(s)://` address, the plan years it's linked to) (`insurance.check`); a photo of each side, the request
+  body of `PUT …/insurance/{id}/front` or `/back`, checked and cleaned as a journal photo is (above); and (#1168) a
+  photo sent to `POST …/insurance/read`, read by text recognition on this server and kept nowhere.
+- **Who:** owners and editors add, change and remove plans and photos, read a card and get the records' suggestions;
+  anyone the profile is shared with sees them; a share link only when its owner ticks "Insurance cards" (every plan,
+  whatever the dates, each photo fetched with the token).
+- **Limits:** at most 10 plans a profile; photos as the journal's (25 MB at nginx and built-in HTTPS); reading a card
+  is one at a time, at most 60 seconds, under text recognition's limits (below); a plan changed since the page read it
+  is refused (`was`, #1563). The photo is of the card alone: the page crops it before sending, so the original never
+  leaves the device.
+- **At rest:** `insurance_plans.body` encrypted; photos sealed under random names in `profiles/<id>/insurance/`, any
+  file no plan names removed at start-up. A member ID is never logged: the activity log says only that a plan was
+  added, changed or removed, or which side's photo was put on or taken off; a card read is logged only as read.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2, 12.1.1, 12.2.1). No finding.
+- **Tests:** `tests/test_insurance.py` `test_add_change_remove_and_who_may`, `test_what_cant_be_saved`,
+  `test_member_id_encrypted_and_never_logged`, `test_photos_checked_cleaned_replaced_removed`, `test_read_the_card`,
+  `test_suggestions_from_records`, `test_share_link_only_when_ticked`, `test_a_save_from_an_older_page_is_refused`.
+
+### The emergency card (#1126, #1162)
+- **Input:** the card as made in its editor (`PUT …/emergency` {card, was}; `POST …/emergency/preview`): its
+  sections, each at most 40 lines of 300 characters, control characters, lone surrogates and bidirectional controls
+  dropped (#1561) (`ecard.check`); for its PDF, the paper and form (fixed choices) and the QR code's rows of 0 and 1,
+  21 to 177 a side, drawn only when the text they're said to encode is the saved card's QR text
+  (`routes_emergency._modules`); the server doesn't decode the rows, and the PDF goes only to whoever asked for it.
+- **Who:** anyone the profile is shared with makes its files (the PDF and the lock-screen image) from the saved card;
+  owners and editors see the records' suggestions and save it. No share link and no address opens it without
+  signing in.
+- **Limits:** 64 KB a request; a save or a PDF from a page that read an older card is refused (#1192); a card at the
+  editor's limits makes its PDFs in a second or two (#1557); the PDF is made in memory, streamed, `no-store`.
+- **At rest:** the sealed profile setting `emergency.card`. Each file made and each save is logged ("emergency":
+  which file, or saved), never what's on it. Nothing goes on the card by itself: the records only suggest.
+- **Review:** met (4.1.3, 5.1.3, 5.3.1, 6.1.1, 7.1.2, 8.1.1). No finding.
+- **Tests:** `tests/test_emergency.py` `test_card_checked`, `test_2_nothing_automatic_the_records_suggest`,
+  `test_3_saved_placed_and_changed_since`, `test_4b_control_characters_are_dropped_from_the_card`,
+  `test_4c_a_lone_surrogate_in_any_text_is_a_400_not_a_500`, `test_7_only_signed_in`, `test_9_changed_since`,
+  `test_a_card_at_the_editors_limits_makes_its_pdfs_in_seconds`.
+
+### Notifications (#1130)
+- **Input:** an admin's notification server (the install setting `notify.url`) and its access token (letters, digits
+  and signs only); each person's choice per profile they can see and per kind (`PUT /api/me/notify` {profile, kind,
+  on}: `need(..., "viewer")`), Make a new topic, and a test (`server/notify.py`, `routes_notify.py`).
+- **Who:** each person for themself; the server, the token (after the fresh check) and Test, admins. A notification
+  goes only to the topic of each person who turned that kind on for the profile and can still see it; an opt-in ends
+  with the access it was made with (#1571).
+- **Limits:** nothing is sent until an admin sets a server; HTTPS unless the server is on the local network
+  (`settings.notify_url`, 100.64.0.0/10 included, #1554); a test at most every 10 seconds a person; each notification
+  made once per person, tried a few times, then dropped and logged without its words. Every contact through the
+  gateway to the server's host alone; the token goes only to the origin it's for (#1553).
+- **What's sent:** `notify.message` makes the only words a notification may have, from its kind and the profile's
+  name ("Sanguity: a dose is due for Ben"): no result, medication, amount or time. The profile's name does reach the
+  notification server, which is the install's own.
+- **At rest:** each person's topic (24 random characters) encrypted, made new when the server's origin changes, at a
+  password or second-factor reset, and at signing out other devices (#1558 marks it); the token encrypted in meta,
+  never given to a page.
+- **Review:** met (4.1.3, 5.2.6, 6.1.1, 7.1.1, 9.2.1). No finding.
+- **Tests:** `tests/test_notify.py` `test_nothing_is_sent_or_contacted_before_a_server_is_set`,
+  `test_https_only_unless_the_server_is_on_the_local_network`, `test_the_server_its_write_only_token_and_test`,
+  `test_the_token_change_needs_the_fresh_check`, `test_each_person_opts_in_per_profile_they_can_see_and_per_kind`,
+  `test_an_opt_in_ends_with_the_access_it_was_made_with`, `test_someone_without_access_never_gets_one`,
+  `test_only_the_allowed_words_ever_reach_a_payload`, `test_another_server_makes_every_topic_new_asked_first`.
+
+### Text recognition (#1129)
+- **Input:** every imported document of a type it reads (a PDF or a picture), which may be hostile: a PDF opened by
+  pypdf in a process of its own with a memory limit, its pages' text layer used where there is one; a picture measured
+  from its own headers the way Tesseract's libraries decode it (a TIFF's first width and height, every frame of a GIF,
+  #1477) before Tesseract runs on it, with no shell, the picture on its standard input, at a lower priority, one core
+  (`server/ocr.py`). And an admin's language file (`PUT /api/settings/install/ocr/languages/{name}`): its name a
+  language code's, its structure checked, its own settings cut to recognition's, then a trial run.
+- **Who:** a document's text and the search of documents' text, anyone the profile is shared with (the search a POST,
+  so the words looked for are in no address); languages, admins, after the fresh check; a download only while an
+  admin has turned `ocr.downloads` on, through the gateway to the tesseract-ocr project's host alone.
+- **Limits:** a document at most 200 MB, 20 pages and 300 seconds; a run at most 120 seconds and 1.5 GB; a page's
+  picture at most 60 million pixels; a TIFF directory at most 1,000 entries; text kept at most 200,000 characters; a
+  language file at most 64 MB (65 MB at nginx); a document whose reading was begun twice is marked failed.
+- **At rest:** `document_text` encrypted; nothing decrypted is written to disk; a document read by its text is logged
+  as opened.
+- **Review:** met (5.3.8, 6.1.1, 12.1.1, 12.2.1, 12.3.3). 5.3.8 corrected below: the app runs Tesseract and its own
+  readers, never a shell.
+- **Tests:** `tests/test_ocr.py` `test_b_a_scanned_picture_is_read_and_its_text_kept_encrypted`,
+  `test_h_large_pdfs_are_capped_by_pages_and_time`, `test_lc_a_pictures_size_is_the_one_tesseracts_libraries_decode`,
+  `test_ld_every_frame_of_a_gif_is_measured`, `test_lb_a_crafted_pnm_header_is_measured_in_linear_time`,
+  `test_la_a_document_read_by_its_text_is_logged_as_opened`, `test_m_importing_a_language_file_is_checked`,
+  `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`.
+
+### Saves from an older page (#1563)
+- A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of
+  one's own or one's change to the records', an insurance plan and a bill are listed with their version (`rev`), which
+  the page sends back with a change (`was`); the change's transaction compares it with the row's as saved now, and
+  refuses (409) one someone else saved since, a missing one included (`server/stale.py` `check`, `held`). The
+  version is a hash of the row's stored, encrypted body with its changed time, never of the plain text, so it says
+  nothing of what the row holds; every save encrypts afresh, so each save has its own.
+- Tests: `tests/test_calendar.py` `test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone`;
+  `tests/test_insurance.py` `test_a_save_from_an_older_page_is_refused`.
 
 ### About this person (#194)
 - Birth date, sex used for reference ranges and height history are three profile settings (`person.*`), sealed like
@@ -780,6 +1007,15 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 - **Logging (7.1.1, 8.3.5):** every view is in the profile's activity, readable by its owners, with the viewer's
   address and never the token; refused tokens are a `share.refused` security event.
 - **Pages (14.4.3):** `share.html` is served under the same CSP as the other pages, with no inline script.
+- **What a link shows over time (4.1.3, #1695):** its scope is fixed when it's made. A link made since 0.3.6 carries a
+  mark (`labsAs`, `share_links.create`) and picks its labs by the names they're charted under, so a test whose spelling
+  Sanguity has learned since shows all of it; a link made before has none and is matched by the names its results
+  were charted under then, so it keeps showing only what it showed, never more (`share_links._build`). Tests:
+  `tests/test_lab_aliases_change.py` `test_settings_saved_under_a_learned_spelling_apply_to_its_test`,
+  `test_a_link_made_since_picking_a_spelling_shows_its_test`.
+- **The page (3.1.1, #1555, #1590):** `share.html` takes the token out of its address once read, so a printed page
+  doesn't carry it; it registers no service worker, and removes one an earlier version registered in a browser
+  Sanguity isn't otherwise used in. The browser's own history still holds the address first opened (3.1.1).
 
 ### Phone and watch uploads per profile (#46, #148, #166)
 - Each profile's own secret, made or replaced by its owners and editors on the Sources page, shown once and then
@@ -791,6 +1027,19 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   install's retired shared secret (`auth/watch_secret`, slot "") in their place, which is taken only while there's no
   secrets file at all; the log says why by the error's type alone (`receiver._unreadable`,
   `tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret`).
+- The receiver (`watch/receiver.py`, A10 for what it reads before a signature is checked): at most 4 uploads with a
+  right secret read and parsed at once, 2 of them one profile's (`SLOT_READS`), more answered 503, a bearer one's body
+  paced as an unchecked one's; an upload waiting to be folded in is queued as where it's archived, never its body
+  (#1482). An upload a profile already has (the same bytes, the newest 10,000 a profile), sent again by the phone or
+  replayed by someone who captured it, is answered `ok` and not archived or queued again (#1481). A deleted reading's
+  id is matched as it is, never as a pattern (#1483); a record at a time past the calendar's end is left out alone
+  (#1486); an upload that fails part-way leaves nothing (#1577). A profile's database that can't be read is set aside
+  beside it as it was, still sealed, and built again from its archived uploads, the other profiles untouched (#596);
+  its status file (`receiver-status.json`, slots and times only) is sealed with the app's key too (#1619). Tests:
+  `tests/test_receiver_hae.py` `test_one_profiles_slow_uploads_dont_refuse_another_profiles`,
+  `test_the_same_upload_sent_again_is_archived_once`, `test_sealed_and_an_old_plain_one_is_read_then_replaced_sealed`;
+  `tests/test_receiver_poison.py` `test_a_deletions_uuid_is_matched_as_it_is_never_as_a_pattern`,
+  `test_a_watch_db_of_zeros_is_set_aside_sealed`, `test_an_upload_that_fails_part_way_leaves_nothing`.
 
 ### Menstrual cycle tracking, opt-in (#183)
 - Off for every profile until one of its owners turns it on (`PUT /api/profiles/{pid}/cycle`, owners only; reading it
@@ -854,6 +1103,14 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   a link or a path, with the fresh check; each deletion an account event (`backup.replaced`). No backup includes it.
   The phone and watch data a restore leaves in `DATA_DIR/watch-restored-<time>/` to be moved in by hand (#603) is
   listed and deleted the same way.
+- A restore (the command line only, with the app stopped) refuses a backup this install's key can't open before
+  anything is replaced, trying it on a sealed file or, with none, the backup's pepper in a temporary folder it removes
+  (`backup._check_key`, #1215); moves today's files aside and puts the backup's in as one guarded step, undone whole on
+  a failure (#1055), with nothing staged for the receiver until it will go ahead and nothing left by a stop just before
+  it (#1089); keeps the activity log's entries made since the backup, each with who did it, so a removed viewer or a
+  revoked link keeps its record; and logs itself in Install activity (#1522). Tests: `tests/test_backups.py`
+  `test_13d_a_restore_with_the_wrong_key_refuses_before_replacing_anything`, `test_21_a_restore_that_fails_part_way`,
+  `test_21d_a_stop_just_before_the_guarded_step`, `test_13g_a_restore_keeps_todays_activity_and_logs_itself`.
 
 ### Sign in with OIDC (#1109)
 - One provider per install (`server/oidc.py`, `routes_oidc.py`): the authorization code flow with PKCE (S256), `state`
@@ -915,6 +1172,24 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   fails the page's check, the provider is off for signing in (never the page's value) (the sign-in page says
   so, naming the variable, never the path) while OIDC only still refuses passwords. The log names the file, never its
   contents (`config.managed_state`, `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`).
+- Since 0.3.0: every session started while a provider is set up, and Log out, mark the browser (an HttpOnly cookie,
+  `__Host-` over HTTPS) so its next sign-in at the provider sends `prompt=login`, for the session's length and 30 days
+  more: on a shared browser the next person isn't signed in as the last (`routes_oidc.signed_out`, #1526, #1641). An
+  identity linked at an earlier provider is listed, marked so, with Unlink, on the person's own card and an admin's
+  (#1588, #1642). A failed discovery is answered from memory for 30 seconds, contacting nobody (#1551); a saved secret
+  the keys can't open is treated as none (#1529). Tests: `tests/test_oidc.py`
+  `test_after_log_out_the_next_sign_in_at_the_provider_asks_who_it_is`, `test_a_session_that_ends_any_way_leaves_its_browser_marked`,
+  `test_an_admin_sees_and_unlinks_an_identity_linked_at_an_earlier_provider`, `test_a_failed_discovery_is_remembered_for_a_while`.
+
+### The firm rules, held by tests
+- CONTRIBUTING's rules are checked, not only written: every route with its session dependency and least role
+  (`tests/test_security_refresh.py` `Routes`), every text column encrypted or plain on purpose (`AtRest`), no inline
+  script and the same CSP from nginx and the app (`tests/test_api.py`
+  `test_api_answers_download_and_pages_run_no_inline_script`, and browser_check under the real CSP), and every request
+  to another host through `server/net.py` (`tests/test_outside.py` `test_only_the_gateway_imports_network_modules`),
+  with `tests/netguard.py` refusing at the socket any connection or lookup a test run makes to a host it didn't start
+  (`test_the_guard_catches_code_that_goes_around_the_gateway`). "No `innerHTML`" has no test of its own: see
+  [Gaps found](#gaps-found-in-036).
 
 ### Big records stay fast (#201) and the anonymiser (#34)
 - Performance budgets change no access or storage. The anonymiser is out of scope (see the top of this document).

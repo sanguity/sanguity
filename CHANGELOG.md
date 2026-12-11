@@ -397,6 +397,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   another (Sign in with OIDC only, built-in HTTPS, the URL base, the outbound proxy, trusted proxies, connected
   sources, sign-in lengths, the demo profile) are paired with what happens and the test that holds it, with which
   wins over a default and what a setting that can't be read does (#1343).
+- Security review: the features added since 0.2.0 (follow-ups, records requests, family history, key documents,
+  Costs' plan years and bills, insurance cards, notifications, text recognition, the emergency card, the journal's
+  spots and photos) each have a section of their own saying what input it takes, who can reach it, its limits, what's
+  encrypted and the tests that hold it; the sections on uploads, outside connections, Health Links, share links, the
+  phone receiver, restores, sign in with OIDC and the containers now cover what changed since 0.3.0, and the review no
+  longer says the app runs no commands (it runs Tesseract and its own readers, never a shell) (#1471).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
