@@ -339,6 +339,8 @@ button.tile{cursor:pointer}
 .menu-item:not([aria-checked="true"])>.i-check{display:none}
 .menu-item[aria-checked]:is(:hover,:focus-visible){background:var(--hover)}
 .menu-item[aria-disabled="true"]{color:var(--muted);cursor:not-allowed}
+.menu-ver{padding:var(--sp-1) var(--sp-3);color:var(--ink2);font-size:var(--fs-2)}
+.menu-ver .copy-btn{width:100%;text-align:left}
 .menu-head{padding:var(--sp-1) var(--sp-3) 2px var(--sp-5);color:var(--ink2);font-size:var(--fs-2);font-weight:var(--fw-semibold)}
 .menu-note{flex:none;color:var(--ink2);font-size:var(--fs-2);font-weight:var(--fw-regular)}
 .menu-n:not(:empty){margin-left:var(--sp-1);padding:0 var(--sp-2);border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font-size:var(--fs-2);font-weight:var(--fw-semibold)}   /* how many: Add's Waiting for you (#283) */
