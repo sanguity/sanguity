@@ -278,7 +278,7 @@ def _config(db, args):
         for d in chosen:
             if settings.clear(db, [d.key], "install"):
                 activity.log(db, "settings.install", detail={"setting": d.key, "label": d.label, "reset": True,
-                             **({} if d.private else {"from": have[d.key], "to": d.default})}, actor=activity.COMMAND_LINE)
+                             **({} if d.private else {"from": have.get(d.key), "to": d.default})}, actor=activity.COMMAND_LINE)
                 gone.append(d)
         for name in restart:
             d = server_settings.DEFS[name]
@@ -293,7 +293,8 @@ def _config(db, args):
                                       else f"{chosen[0].key} has no value saved in the app."))
     for d in gone:
         src, value = config.lookup(d.env) if d.env else ("default", d.default)
-        print(f"{d.env or d.key}: the value saved in the app ({_shown(have[d.key]) if not d.private else 'private'}) is gone; "
+        was = "private" if d.private else _shown(have[d.key]) if d.key in have else "one that couldn't be read back"   # (#1735)
+        print(f"{d.env or d.key}: the value saved in the app ({was}) is gone; "
               f"it's {_shown(value)} now, {WHERE[src]}.")
     if gone:
         print("The running app uses it within a few seconds; nothing needs restarting.")
