@@ -379,6 +379,27 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - The command palette opened on a page other than the records before that page had loaded who's signed in now
   searches the records once it has: a lab typed there waited on "Looking through the records…" for good, and
   Enter opened nothing (#1723).
+- Uploading a file named .zip that isn't a zip (or is damaged) now says so: "isn't a zip file, or it's damaged: it can't be unpacked", instead of "didn't recognise these files" (#1503).
+- Your menu now shows the version this server runs to everyone signed in, not only an admin, with **Copy details for a bug report** (the version, browser, system, screen, light or dark and text size, copied and sent nowhere); a checkout says its last release, `-dev` and the commit, and `python -m server.manage version` prints the same. The menu button's name no longer reads "alex , your menu" (#1405).
+- Settings → You → Password: Change password with a field empty (or the new passwords unlike) now says which, on that
+  field, marked invalid and given focus (#1510).
+- Settings → You's password boxes, and the share-link form's name box, From and To, each have one accessible name that
+  starts with what is seen (each password box says what it is for); a section's checkbox is named by its title and
+  described by what it shows (#1500).
+- Settings → You → Two-factor sign-in: step 2 is announced and the code field described by the steps, the recovery codes
+  are a list named Recovery codes, and turning it on is announced once done (#1593, #1424).
+- Settings → Install → Backups: **Back up now** (and Check, and the update notice's **Back up now**) stays focused while a backup runs,
+  and pressing it again then starts nothing; the result line says how it went as before (#1582).
+- Labs: **Same result**, **Not the same** and **Undo link** say which result they are about; after deciding, focus goes to the
+  new link's line (or the drawer's heading after Not the same), and "Linked: shown once, with both sources." or "Kept apart." is said (#1541).
+- Screen readers: Find in Settings says how many parts match once the typing settles, a new receiver secret is announced, and Costs'
+  plan year and bill forms mark the field a refusal is about (the date of service, the plan year's start) and say to choose the date (#1593).
+- Signing in now goes back to the page that was asked for (such as a profile's Sharing page opened while signed out)
+  instead of the records page; only a page of the app, in the same tab, for the same account, and never after Log out
+  or a sign-in that ended (#1501).
+- Two minutes before a sign-in ends, the page now says so: with idle sign-out on, **Stay signed in** keeps it going;
+  at the sign-in's own end (12 hours, or 30 days with a second factor) it says the time it ends and that what's written
+  and not saved is kept, to save after signing in again in a new tab (#1593).
 
 ### Security
 
