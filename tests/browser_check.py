@@ -1519,6 +1519,42 @@ IN_SIGHT = """(a => a && a !== document.body && a.checkVisibility() && (r => r.b
     ? [a.tagName, a.id, a.dataset.id || '', a.textContent.trim().slice(0, 40)] : null)(document.activeElement)"""
 
 
+def palette_before_profile_check(browser, base, cookies, check):
+    """The palette opened on Sources before the page knows its profile (its #profile empty while /api/me is on its way)
+    looked the records up for no profile, and never again once the profile was known: a lab typed then waited on
+    "Looking through the records…" for good, and Enter opened nothing. /api/me is held until the palette is open."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs, got, held = ctx.new_page(), [], {}, []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        hold = [True]
+        ctx.route("**/api/me", lambda r: held.append(r) if hold[0] else r.continue_())
+        pg.goto(base + "/sources.html?profile=1", wait_until="domcontentloaded")
+        pg.wait_for_function("document.querySelector('dialog.palette') && !document.getElementById('barSearch')?.closest('[hidden]')", timeout=20000)
+        pg.keyboard.press("Control+k")
+        pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+        got["profile then"] = pg.evaluate("document.getElementById('profile')?.value || ''")
+        hold[0] = False
+        for r in held:
+            r.continue_()
+        pg.wait_for_function("document.getElementById('profile')?.value === '1'", timeout=20000)
+        pg.fill("#palQ", "potassium")
+        pg.wait_for_timeout(300)
+        pg.keyboard.press("Enter")
+        pg.wait_for_url(lambda u: "sources" not in u, wait_until="commit", timeout=20000)
+        got["left for"] = pg.url.split("/")[-1]
+    except Exception as e:
+        got["stopped"] = stopped(e)
+        got["palette"] = pg.evaluate("document.querySelector('dialog.palette')?.textContent.slice(0, 120)")
+    finally:
+        ctx.close()
+    check("the palette opened on Sources before the page knew its profile looks the records up once it does: a lab typed, "
+          "Enter opens it on the records page",
+          got.get("profile then") == "" and str(got.get("left for", "")).startswith("?profile=1#labs"), got)
+    return errs
+
+
 def profile_page_check(browser, base, cookies, check):
     """(#1166, the owner's decision) One page for the profile: the profile menu's first item, "<name>'s profile" (its
     Sharing item before), then Sources, the profiles to switch to and New profile; the page, About (About this person,
@@ -6806,6 +6842,8 @@ def main():
             check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
             errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
             check("…nor on the profile's own page, from its old addresses and the palette (#1166)", not errs1166, errs1166)
+            errs_pal = palette_before_profile_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+            check("…nor in the palette opened before the page knew its profile", not errs_pal, errs_pal)
             # the Sharing page (#168): its sidebar, each part drawn by its own script
             strict.goto(base + "/sharing.html#summary")   # the visit summary (#48)
             strict.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
