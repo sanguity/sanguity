@@ -1102,8 +1102,9 @@ def me(s=Depends(any_user), db=Depends(get_db)):
             "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
             "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
             "profiles": _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else [],
-            "password_min": _password_min(db, s), "session_ends": (ends := _session_ends(db, s)),
-            "session_left": ends - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
+            "password_min": _password_min(db, s), "session_ends": (ends := _session_ends(db, s))[0],
+            "session_left": ends[0] - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
+            "session_idle_end": ends[1],   # (#1593) whether it's idle sign-out's, which use moves: the page's warning says so
             "connected_sources": settings.connected_sources(),   # (#1096) whether any page offers them: on or off, no more
             "sign_in_provider": oidc.brief(db),   # (#1109) the provider's button name and whether it's the only way in, or None
             "version": (ver := general.version())["version"],   # the records page's foot (None: a checkout or a build without one)
@@ -1143,12 +1144,15 @@ def _session_ends(db, s):
     """When this sign-in ends (epoch seconds) if it isn't used again: the offline copy of records a device may keep
     (#56, www/js/offline.js) is deleted at this time even if the device never reaches the server again, and with idle
     sign-out on, an open page leaves at it (#1202, pwa.js SgIdle). Idle from its last use as _session noted it (a
-    background request, #1063, isn't one), so a page asking on its own hears when the server will end it."""
+    background request, #1063, isn't one), so a page asking on its own hears when the server will end it. With whether
+    it's that idle end, which use moves, rather than the sign-in's own (#1593: the page's warning offers to stay signed
+    in for that one only): (ends, idle_end)."""
     ends = min(s["expires"], s["s_created"] + _lifetime(db, s))
     if (idle := config.setting("SESSION_IDLE_MINUTES")):
         seen = db.execute("SELECT last_seen FROM sessions WHERE id=?", (s["sid"],)).fetchone()
-        ends = min(ends, (seen[0] if seen else dbm.now()) + idle * 60)
-    return ends
+        if (unused := (seen[0] if seen else dbm.now()) + idle * 60) < ends:
+            return unused, True
+    return ends, False
 
 
 def _password_min(db, s):
