@@ -2417,7 +2417,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
   .acct .tbl>thead>tr.share-printed{display:table-row}
   .share-printed>th{white-space:normal;color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-semibold)}
   .share .share-scroll{overflow:visible}
-  .share .tbl.tbl:not(.share-latest){table-layout:auto;width:100%}   /* (#1461: with text at 200% on a Letter page the tables ran to 1470 px) cells wrap where the table's words don't fit the page */
+  .share .tbl.tbl:not(.share-latest){table-layout:auto}   /* (#1461: with text at 200% on a Letter page the tables ran to 1470 px) cells wrap where the table's words don't fit the page; its width as it was, a history's beside its chart 58% */
   .share .tbl.tbl:not(.share-latest) :is(th,td){white-space:normal;overflow-wrap:anywhere}
   /* #509: Latest results' open histories printed between tables of its rows, each a block (share.js, as printing starts): a
      table's head repeats on each page it spans, so over a history alone too (#505), and Chrome breaks a table's row only
