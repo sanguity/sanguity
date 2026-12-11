@@ -1245,7 +1245,7 @@ details.res[open]>summary>.icon{transform:rotate(180deg)}
 /* the key facts' last hairline left out where a panel's own is just under it, so not two lines a step apart (#1296) */
 .facts:has(+details.res)>div:last-child{border-bottom:0}
 .legend{display:flex;gap:var(--sp-3);flex-wrap:wrap;font-size:var(--fs-2);color:var(--ink2);margin:var(--sp-1) 0 0}
-.legend>:is(span,li){display:inline-flex;align-items:center;gap:var(--sp-2)}
+.legend>:is(span,li),.legend .keys>span{display:inline-flex;align-items:center;gap:var(--sp-2)}   /* (#1734: and each shape with its word in the Journal's and Cycle tracking's keys) */
 ul.legend{padding:0;list-style:none}
 .legend i{display:inline-block;width:14px;height:8px;border-radius:2px}
 /* the kit's keys (chartkit.js ckLegend, #291) mirror the marks: a line's a short stroke, a point a dot, a visit's reading
