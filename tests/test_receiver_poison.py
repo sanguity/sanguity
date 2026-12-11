@@ -6,7 +6,8 @@ cycle deletion says it's done in cycle.json even when that profile's summary fai
 leaves nothing behind, nor does reading it again at each restart (#1577). A profile whose watch.db can't be read is
 set aside and its uploads folded in again, the others started as they were; a first start with demo data leaves
 its summary (#596); a zero-filled one, or one whose seal fails under an older key, too, while one sealed with a key
-the key file lacks, or a readable one the tables can't be made in, stays where it is. All data here is fictional.
+the key file lacks, or a readable one the tables can't be made in, stays where it is; one set aside goes with a
+deletion of cycle data asked for (#1728). All data here is fictional.
 
   python tests/test_receiver_poison.py
 """
@@ -508,6 +509,62 @@ class DamagedFirstProfile(Base):
         rx.migrate()
         with mock.patch.object(config, "WATCH_STORE", self.dir):
             self.assertEqual(atrest.receiver_on_older_keys(), 0, "it can't be read anyway: no reason to keep the key")
+
+
+class SetAsideCycle(Base):
+    """(#1728) A deletion of cycle data asked for (tracking turned off, or Delete all cycle data) reached only the
+    slot's live database and archived uploads: a watch.db set aside as unreadable kept its cycle records until the
+    profile was deleted, to be read back with the key and SQLite's recovery. Now every file set aside goes with the
+    deletion: it can't be opened to take them out, and the rest of what it held is folded in again from raw/. With no
+    deletion asked (a profile that never tracked its cycle) it stays as it was."""
+    FLOW = "flow-fictional-1728"
+
+    def set_aside(self, on):
+        self.sealed_keys(slots=["3"], profiles=[{"slot": "3", "secret": "fictional-secret-3"}], cycle=["3"] if on else [])
+        store = rx.Store("3")
+        body = json.dumps(hc(menstruation_flow=[{"uuid": self.FLOW, "flow": 2, "time": T}] if on else [])).encode()
+        rx.archive(body, "3")
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+        store.save()
+        db = os.path.join(rx.slot_dir("3"), "watch.db")
+        plain = crypto.read_file(db)
+        crypto.write_file(db, bytes(16) + plain[16:])   # its header damaged: SQLite can't open it, its pages still hold it all
+        for ext in ("-wal", "-shm"):
+            crypto.write_file(db + ext, b"fictional " + ext.encode())
+        store = rx.Store("3")
+        self.assertFalse(store.loaded, "set aside")
+        aside = rx.unreadable("3")
+        self.assertEqual(len(aside), 3, os.listdir(rx.slot_dir("3")))
+        self.assertEqual(self.FLOW.encode() in crypto.read_file(aside[0]), on, "the records are still in its pages")
+        store.catch_up()
+        store.save()
+        return store, aside
+
+    def assert_gone(self):
+        self.assertEqual(rx.unreadable("3"), [])
+        self.assertEqual([n for n in os.listdir(rx.slot_dir("3")) if "unreadable" in n], [], "nothing of it left")
+        self.assertTrue(os.path.isfile(os.path.join(rx.slot_dir("3"), "watch.db")), "the live database stays")
+        self.assertEqual(rx.Store("3").db.execute("SELECT uuid FROM samples").fetchall(), [("h-good",)],
+                         "the rest is kept, folded in again from raw/")
+
+    def test_turning_tracking_off_deletes_the_set_aside_copies(self):
+        store, _ = self.set_aside(on=True)
+        self.sealed_keys(slots=["3"], profiles=[{"slot": "3", "secret": "fictional-secret-3"}], cycle=[], cycle_purge={"3": "tok-off"})
+        rx.cycle_sweep({"3": store})
+        self.assertEqual(json.loads(crypto.read_file(rx.cycle_file("3")))["purged"], "tok-off")
+        self.assert_gone()
+
+    def test_deleting_all_cycle_data_deletes_the_set_aside_copies(self):
+        store, _ = self.set_aside(on=True)
+        self.sealed_keys(slots=["3"], profiles=[{"slot": "3", "secret": "fictional-secret-3"}], cycle=["3"], cycle_purge={"3": "tok-all"})
+        rx.cycle_sweep({"3": store})
+        self.assertEqual(json.loads(crypto.read_file(rx.cycle_file("3")))["purged"], "tok-all")
+        self.assert_gone()
+
+    def test_with_no_deletion_asked_they_stay(self):
+        store, aside = self.set_aside(on=False)
+        rx.cycle_sweep({"3": store})   # tracking never on: the sweep cleans raw/ of cycle records, nothing asked
+        self.assertEqual(rx.unreadable("3"), aside)
 
 
 class UnsealedSetAside(Base):
