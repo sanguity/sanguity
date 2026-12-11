@@ -819,18 +819,37 @@ def rename_import(db, pid, iid, name):
     return label, name
 
 
+def _panel_key(p):
+    return " ".join(p.split()).lower()
+
+
 def _panels(labs):
     """(#994) Each lab series whose import gave it no panel is put in one: the panel another import gave a series of the
     same name, else the one lab-aliases.json's "panels" names for it (importers.common.lab_panel), so a lab typed in or
-    from a spreadsheet is grouped as the pages group it (labGroups) with the rest of its panel, not under Other. The
-    records as stored keep what each import gave."""
-    given = {}
+    from a spreadsheet is grouped as the pages group it (labGroups) with the rest of its panel, not under Other.
+    (#1695) And every series of one name is put in one panel, whichever import came first (the pages group a name by
+    its first series'): of the panels its imports gave it that hold another test too, the one most of its results
+    came in; else the one most came in. ALT ordered on its own three times (its "panel" its own name, alone: Other)
+    and once in a metabolic panel is under the metabolic panel. A panel two reports spell two ways (letter case,
+    spacing) is one, by the spelling most of its results came with, so the pages don't list it twice. A watch's
+    metric and a visit's Vitals keep theirs. The records as stored keep what each import gave."""
+    lab = lambda s: isinstance(s, dict) and not s.get("watch") and s.get("panel") != "Vitals"   # noqa: E731
+    size = lambda s: sum(len(s[k]) for k in ("pts", "txt") if isinstance(s.get(k), list))       # noqa: E731
+    votes, spelled = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
     for s in labs:
-        if s.get("panel") and s.get("name") not in given:
-            given[s.get("name")] = s["panel"]
+        p = s.get("panel") if lab(s) else None
+        if isinstance(p, str) and p.strip():
+            votes[s.get("name")][_panel_key(p)] += size(s)
+            spelled[_panel_key(p)][p] += size(s)
+    held = collections.Counter(k for v in votes.values() for k in v)   # how many tests' series each panel holds
+    chosen = {}
+    for name, v in votes.items():
+        pool = [kv for kv in v.items() if held[kv[0]] > 1] or list(v.items())
+        k = max(pool, key=lambda kv: kv[1])[0]   # (a tie: the first import's)
+        chosen[name] = spelled[k].most_common(1)[0][0]
     for s in labs:
-        if not s.get("panel") and not s.get("watch"):
-            s["panel"] = given.get(s.get("name")) or common.lab_panel(s.get("name"))
+        if lab(s) and (isinstance(s.get("panel"), str) or not s.get("panel")):
+            s["panel"] = chosen.get(s.get("name")) or common.lab_panel(s.get("name"))
 
 
 def _assemble(db, pid, raw=False):
