@@ -5428,9 +5428,13 @@ def med_start_check(check, browser, base, cookies):
 def dose_time_check(check, browser, base, cookies):
     """(#1361) Today's doses: Taken on a scheduled dose whose time has passed logs it at the dose's own time (it logged
     the tap's: 4:52 PM for an 8:00 AM dose); Taken late keeps the tap's time. A medication of its own with a schedule
-    at 00:00 and 00:01 every day, removed after with its doses and schedule. Returns script errors."""
+    at 00:00 and 00:01 every day, removed after with its doses and schedule. The page's clock is today's noon in UTC
+    (the date read once), so "today", its two doses and the tap's time are of one day however near midnight the run is
+    or however long it takes. Returns script errors."""
+    from datetime import datetime as dt1361, timezone as tz1361
     errs = []
-    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.clock.install(time=dt1361.now(tz1361.utc).replace(hour=12, minute=0, second=0, microsecond=0))
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     page = ctx.new_page()
     page.on("pageerror", lambda e: errs.append(str(e)))
