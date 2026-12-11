@@ -380,9 +380,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - If `server-settings.json` can't be read, the server now keeps the settings it has, refuses changes and Restart now
   until the file can be read, and won't start without a good copy, saying why, instead of dropping the outbound proxy
   and resetting lowered upload limits to the defaults (#1713).
-- An `OIDC_ONLY_FILE` that can't be read, or an `OIDC_ONLY` value Sanguity doesn't take, now keeps Sign in with OIDC
-  only on, and an unreadable `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` keeps the value last read or turns the provider
-  off for signing in, saying so; before, each counted as unset and let passwords sign in again (#1714).
+- An `OIDC_ONLY_FILE` that's empty or can't be read, or an `OIDC_ONLY` value Sanguity doesn't take, now keeps Sign in
+  with OIDC only on, and an `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that's empty or can't be read keeps the value
+  last read, or, like an issuer or client ID that fails its check, turns the provider off for signing in, saying so;
+  before, each counted as unset and let passwords sign in again (#1714).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
@@ -400,6 +401,14 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   its own; nothing saved is changed. A share link made before this version keeps showing only the results it showed
   (those under the spelling it picked), now by the test's name; a link made since that picks the test shows all of
   it (#1695).
+- **A `server-settings.json` the app can't read** (damaged, or owned by another user after a PUID change) now stops
+  the server at start-up, with a sentence in its log saying why, instead of it running on the defaults (#1713). Give
+  the file back to the app's user (`chown PUID:PGID` on `DATA_DIR/server-settings.json`) or restore it from a backup;
+  or start over with the defaults, with `docker compose run --rm app python -m server.manage config reset --all`
+  (which also resets the settings saved in the app) or by moving the file aside.
+- **`OIDC_ONLY`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` in the environment**: a value Sanguity doesn't take, or a `_FILE`
+  that's empty or can't be read, no longer counts as unset: Sign in with OIDC only stays on and the provider is off for
+  signing in until it's put right, and the log says which variable (#1714).
 
 ## [0.3.0] - 2026-12-07
 
