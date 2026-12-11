@@ -1005,13 +1005,14 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 /* the reference band (#293, chartkit.js ckBand): the labs' blue wash (--range, a data colour: never the accent nor a
    status colour), its edges solid, 3:1 on the card as a boundary is (#671: --field-line, not the grid's faint line); its
    numbers (.ck-ref) and the unit (.ck-unit) in ink.
-   Labs' stack has one time axis (.ck-foot), kept in view, and focus clear of it */
+   Labs' stack has one time axis (.ck-foot), kept in view, and focus clear of it; a press and drag on it selects nothing,
+   so the browser's selection doesn't scroll the page under it (#1324: 700 px in ten 8 px steps) */
 .refband{fill:var(--range)}
 .refedge{stroke:var(--field-line)}
 .legend i.refband{background:var(--range);border-block:1px solid var(--field-line)}
 svg text:is(.ck-ref,.ck-unit){fill:var(--ink2)}
 svg text.ck-ref{stroke:var(--surface);stroke-width:3px;stroke-linejoin:round;paint-order:stroke}
-.charts>.ck-foot{position:sticky;bottom:var(--tabbar,0px);z-index:1;margin:0;padding-block:0 var(--sp-1)}
+.charts>.ck-foot{position:sticky;bottom:var(--tabbar,0px);z-index:1;margin:0;padding-block:0 var(--sp-1);user-select:none;-webkit-user-select:none}
 .ck-foot>svg{width:100%;display:block}
 html:has(#view-labs:not([hidden]) #labsChart:not([hidden]) .ck-foot){scroll-padding-bottom:calc(var(--sg-room,var(--tabbar,0px)) + var(--foot-h,42px) + 8px)}   /* its height, trends.js (#651) */
 .ck-solo{display:block;width:100%;height:0}.ck-solo.drawn{height:auto}   /* a lab's chart on its own, at its box's width, its viewBox's height once drawn (chartkit.js ckSolo, #302) */
