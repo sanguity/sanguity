@@ -5,6 +5,10 @@ describes one container, so it runs the published image's default command, `dock
 setup, then the app, nginx and the watch receiver in the one container. The container starts as root so setup
 can hand its files to `PUID:PGID` (99:100, Unraid's `nobody:users`, by default), then runs everything else as
 that user. The root filesystem is read-only (`--read-only --tmpfs /tmp`), and it restarts unless stopped (`--restart unless-stopped`: Restart now, in Settings → Install, stops it to apply a setting).
+It drops every capability and can't gain one (`--cap-drop ALL`, `--security-opt no-new-privileges`, #1643), adding back
+only what the root start-up needs: `CHOWN`, `DAC_OVERRIDE` and `FOWNER` to hand setup's files to `PUID:PGID`, `SETUID`
+and `SETGID` to run the rest as that user, and `KILL` to stop them (root without it can't signal another user's
+process).
 
 | Setting | Container | Default on the server |
 |---|---|---|

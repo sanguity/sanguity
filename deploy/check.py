@@ -17,7 +17,8 @@ shows the opt-in ones only commented out; the all-in-one container and the relea
 
 (#1548) The web container (nginx, facing the network) mounts nothing but the data folder's web/, where the app writes
 the URL base for it, never the rest of the data folder; every service drops every capability and can't gain one, and
-only setup, as root, adds back what it needs.
+only setup, as root, adds back what it needs. (#1643) So does the Unraid template's container, adding back only what
+its root supervisor needs.
 
 --version VERSION       the version being released, which the TrueNAS and CasaOS templates must name as their image
                         tag and app version (release.yml passes the tag's; by default CHANGELOG.md's newest release);
@@ -31,7 +32,7 @@ check.yml runs the third.
 
 Needs PyYAML (and Jinja2 for --truenas-lib). Exits non-zero, listing what failed, if anything did.
 """
-import argparse, importlib.util, json, os, re, sys, types
+import argparse, importlib.util, json, os, re, shlex, sys, types
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -54,6 +55,10 @@ WEB_DIR = "/data/web"
 # what it writes to PUID:PGID (CHOWN) in folders PUID:PGID owns (DAC_OVERRIDE, and FOWNER for a file of theirs it
 # writes again, such as a .tmp left by a stop), as TrueNAS's own permissions container does
 ROOT_CAPS = {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
+# (#1643) the Unraid template's all-in-one container, whose root supervisor (docker/allinone.py) does setup's work, so
+# ROOT_CAPS, then starts the rest as PUID:PGID (SETUID, SETGID) and stops them: a root sender with no CAP_KILL can't
+# signal another user's process, so without KILL a stop ends in a PermissionError and an exit code of 1
+ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
 failed, passed = [], []
 
 
@@ -430,9 +435,44 @@ def hardened(label, services):
               add <= ROOT_CAPS if root else not add, sorted(add))
 
 
+def run_flags(params):
+    """docker run's flags in an Unraid template's ExtraParams, each with its values in order (--flag value, --flag=value,
+    or "" for one that takes none), as Docker reads them: one value per flag, never split at commas."""
+    words, flags = shlex.split(params or ""), {}
+    i = 0
+    while i < len(words):
+        name, eq, value = words[i].partition("=")
+        if not eq and i + 1 < len(words) and not words[i + 1].startswith("-"):
+            value = words[i + 1]
+            i += 1
+        flags.setdefault(name, []).append(value)
+        i += 1
+    return flags
+
+
+def unraid_hardened(root):
+    """(#1643) The Unraid template's container, as compose's services (#1548): every capability dropped, back only the
+    all-in-one supervisor's (ALLINONE_CAPS), each with a --cap-add of its own, no-new-privileges and no other security
+    option, and not privileged (which would give every capability back)."""
+    flags = run_flags(root.findtext("ExtraParams"))
+    check("unraid: the container drops every capability (--cap-drop ALL) (#1643)", flags.get("--cap-drop") == ["ALL"],
+          flags.get("--cap-drop"))
+    check(f"unraid: the container adds back only {', '.join(sorted(ALLINONE_CAPS))}, each its own --cap-add (#1643)",
+          sorted(flags.get("--cap-add", [])) == sorted(ALLINONE_CAPS), flags.get("--cap-add"))
+    opts = flags.get("--security-opt", [])
+    check("unraid: the container can't gain a capability (--security-opt no-new-privileges, and no other) (#1643)",
+          len(opts) == 1 and no_new_privileges({"security_opt": opts}), opts)
+    check("unraid: the container isn't privileged (#1643)",
+          (root.findtext("Privileged") or "").strip() == "false" and "--privileged" not in flags, root.findtext("Privileged"))
+
+
 def hardening():
     for name in ("compose.yaml", "compose.release.yaml", os.path.join("deploy", "casaos", "Sanguity", "docker-compose.yml")):
         hardened(name, load_yaml(os.path.join(ROOT, name))["services"])
+    try:
+        unraid_hardened(ET.parse(os.path.join(HERE, "unraid", "sanguity.xml")).getroot())
+    except ET.ParseError:
+        pass   # unraid() says so
     template = open(os.path.join(HERE, "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8").read()
     # (the app library drops every capability and sets no-new-privileges itself: rendered, truenas() checks it)
     check("truenas: the template gives no capability back nor takes no-new-privileges away (#1548)",
