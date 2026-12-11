@@ -504,6 +504,14 @@ class Backups(unittest.TestCase):
             for d in leftovers[1:]:
                 os.makedirs(os.path.join(FOLDER, d, "profiles"))
             open(os.path.join(FOLDER, "notes.txt"), "w").write("kept")
+            # (#1473) a restore stopped during its key check: the backup's database copied into the data folder
+            os.makedirs(os.path.join(DATA, ".sanguity-key-check-x"))
+            open(os.path.join(DATA, ".sanguity-key-check-x", "sanguity.db"), "wb").write(b"the backup's database")
+            outside = tempfile.mkdtemp(prefix="sanguity-outside-", dir=TMP)   # a link by that name: left, and what it names
+            open(os.path.join(outside, "kept.txt"), "w").write("kept")
+            os.symlink(outside, os.path.join(DATA, ".sanguity-key-check-link"))
+            for other in (".sanguity-key-checkup", "key-check-x"):   # folders of other names stay
+                os.makedirs(os.path.join(DATA, other))
             db = dbm.connect()
             try:
                 ins = lambda kind, f, state: db.execute(
@@ -522,6 +530,13 @@ class Backups(unittest.TestCase):
                 self.assertEqual(state[rid], ("failed", backup_jobs.INTERRUPTED))
             self.assertEqual(sorted(n for n in os.listdir(FOLDER) if not backup.NAME.match(n)), ["notes.txt"])
             os.remove(os.path.join(FOLDER, "notes.txt"))
+            self.assertFalse(os.path.exists(os.path.join(DATA, ".sanguity-key-check-x")), "the key check's copy is gone (#1473)")
+            self.assertTrue(os.path.islink(os.path.join(DATA, ".sanguity-key-check-link")))
+            self.assertTrue(os.path.isfile(os.path.join(outside, "kept.txt")), "a link isn't followed")
+            for other in (".sanguity-key-checkup", "key-check-x"):
+                self.assertTrue(os.path.isdir(os.path.join(DATA, other)), other)
+            for left in (".sanguity-key-check-link", ".sanguity-key-checkup", "key-check-x"):
+                (os.remove if left.endswith("link") else os.rmdir)(os.path.join(DATA, left))
         finally:
             backup_jobs.start()
 
