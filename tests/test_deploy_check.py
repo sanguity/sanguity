@@ -1,9 +1,12 @@
 """(#1195) deploy/check.py's version check, as release.yml's version job runs it: the templates name the version being
 released, and a prerelease tag (v0.2.0-rc.2) previews its release, so the same tree passes with --version 0.2.0-rc.2
-and with no --version (CHANGELOG.md's newest), as the templates job runs it. Another version still fails.
+and with no --version (CHANGELOG.md's newest), as the templates job runs it. Another version still fails. (#1643) The
+Unraid template's ExtraParams drop every capability, add back exactly the all-in-one supervisor's, each with a flag of
+its own, and take no-new-privileges; one without --cap-drop fails.
 
 Needs PyYAML, as deploy/check.py does: check.yml's templates job runs this on the system Python with Ubuntu's."""
-import os, re, subprocess, sys, unittest
+import copy, importlib.util, os, re, subprocess, sys, unittest
+import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(ROOT, "deploy", "check.py")
@@ -45,6 +48,46 @@ class Versions(unittest.TestCase):
             code, fails = run("--version", other)
             self.assertEqual(code, 1, other)
             self.assertTrue(fails and all("is the version being released" in f for f in fails), (other, fails))
+
+
+class UnraidHardening(unittest.TestCase):
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+        self.root = ET.parse(os.path.join(ROOT, "deploy", "unraid", "sanguity.xml")).getroot()
+
+    def fails(self, params):
+        root = copy.deepcopy(self.root)
+        root.find("ExtraParams").text = params
+        del self.check.failed[:], self.check.passed[:]
+        self.check.unraid_hardened(root)
+        self.assertTrue(self.check.passed or self.check.failed, "it checked something")
+        return list(self.check.failed)
+
+    def test_the_template_drops_every_capability_and_adds_back_only_the_supervisors(self):
+        """(#1643) As compose's services (#1548): every capability dropped, no-new-privileges, and back only what the
+        root supervisor needs to hand setup's files to PUID:PGID, start the rest as them and stop them."""
+        given = self.root.findtext("ExtraParams")
+        self.assertEqual(self.fails(given), [], given)
+        self.assertIn("--cap-drop ALL", given)
+        self.assertIn("--security-opt no-new-privileges", given)
+        for cap in ("CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "KILL"):
+            self.assertIn(f"--cap-add {cap}", given)
+        for bad in (given.replace("--cap-drop ALL", ""),   # Docker's default capabilities kept
+                    given.replace("--cap-drop ALL", "--cap-drop NET_RAW"),
+                    given.replace("--security-opt no-new-privileges", ""),
+                    given.replace("--security-opt no-new-privileges", "--security-opt no-new-privileges=false"),
+                    given + " --security-opt seccomp=unconfined",
+                    given.replace("--cap-add KILL", ""),   # one short: the supervisor can't stop its children
+                    given + " --cap-add NET_RAW",   # one more
+                    given + " --cap-add ALL",
+                    given + " --privileged",   # every capability, whatever was dropped
+                    re.sub(r"(?: --cap-add \w+)+", " --cap-add CHOWN,DAC_OVERRIDE,FOWNER,SETUID,SETGID,KILL", given)):
+            self.assertNotEqual(bad, given)
+            self.assertTrue(self.fails(bad), f"passed: {bad}")
 
 
 if __name__ == "__main__":
