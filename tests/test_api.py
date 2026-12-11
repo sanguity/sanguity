@@ -2584,6 +2584,33 @@ class Api(unittest.TestCase):
             db.execute(f"DELETE FROM sessions WHERE {who}")
             db.close()
 
+    def test_me_says_whether_use_moves_the_end(self):   # #1593
+        """A page warns two minutes before its sign-in ends (pwa.js SgIdle, WCAG 2.2.1): with Stay signed in where use
+        moves the end (idle sign-out's), and with the time and no Stay where it can't (the sign-in's own length, 12 hours
+        or 30 days). /api/me's session_idle_end says which one session_ends is."""
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='idle-which'").fetchone():
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES('idle-which', ?, 0)", (sec.hash_password(PW["ben"]),))
+        who = "user_id=(SELECT id FROM users WHERE username='idle-which')"
+        c = self.login("idle-which", PW["ben"])
+        try:
+            j = c.get("/api/me").json()
+            self.assertIs(j["session_idle_end"], False, j)   # idle sign-out off: the sign-in's own end
+            env = given.settings(SESSION_IDLE_MINUTES="5")
+            env.__enter__()
+            try:
+                j = c.get("/api/me").json()
+                self.assertIs(j["session_idle_end"], True, j)   # 5 minutes unused ends it first: use moves it
+                db.execute(f"UPDATE sessions SET expires=? WHERE {who}", (dbm.now() + 60,))
+                j = c.get("/api/me").json()
+                self.assertIs(j["session_idle_end"], False, j)   # its own end in a minute, before the idle one
+                self.assertLessEqual(abs(j["session_left"] - 60), 2, j["session_left"])
+            finally:
+                env.__exit__(None, None, None)
+        finally:
+            db.execute(f"DELETE FROM sessions WHERE {who}")
+            db.close()
+
     def test_a_page_polling_doesnt_keep_an_idle_sign_in(self):   # #1063
         """Every authenticated request counted as use, so a page that polls (Phone and watch, every 30 s) kept a sign-in
         left open past idle sign-out for its whole length. What the page asks on its own is marked (util.js background(),

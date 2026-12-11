@@ -4261,6 +4261,32 @@ def idle_page_check(check, browser, base, cookies):
         return None
 
     mes = lambda asked: [a for a in asked if a[0] == "me"]   # noqa: E731
+    # (#1593, WCAG 2.2.1) warned two minutes before the end: left untouched 3 minutes (and 10 s), a dialog says so with
+    # Stay signed in, focus on it, the records still shown; pressed, it sends one /api/me that's use (no background
+    # header), closes with focus back where it was, and the page stays past the old end
+    WARN1593 = """() => { const d = [...document.querySelectorAll('dialog:modal')].at(-1);
+      return d ? [d.getAttribute('role'), d.querySelector('.sg-ask-msg').textContent, [...d.querySelectorAll('button')].map(b => b.textContent),
+                  document.activeElement.textContent, document.querySelector('main').checkVisibility(), document.documentElement.hidden] : null; }"""
+    ctx, pg, asked, st, th = signed_in()
+    was1593 = pg.evaluate("() => { const b = document.querySelector('main button'); b.id ||= 'b1593'; b.focus(); return b.id; }")
+    asked.clear()
+    for _ in range(19):
+        later(pg, th)
+    warn1593 = pg.evaluate(WARN1593)
+    quiet1593 = list(asked)
+    asked.clear()
+    stay1593 = told(pg, lambda: pg.get_by_role("button", name="Stay signed in").click())
+    after1593 = [pg.evaluate("[!!document.querySelector('dialog:modal'), document.activeElement.id]"), mes(asked)]
+    for _ in range(15):   # (past the old end, 5 minutes from the page's load)
+        later(pg, th)
+    past1593 = pg.evaluate("[location.hash, document.documentElement.hidden, !!document.querySelector('main')?.checkVisibility(), location.pathname]")
+    check("Idle sign-out on (5 minutes): left untouched, 2 minutes before the end a dialog says so, focus on Stay signed in, the records still shown "
+          "(#1593)", put == 200 and warn1593 == ["alertdialog", "Your sign-in ends in 2 minutes if this page isn't used.", ["Stay signed in"],
+                                                 "Stay signed in", True, False] and all(b == "1" for _, b, _ in quiet1593), [warn1593, quiet1593])
+    check("…pressing Stay signed in sends one /api/me that's use, closes it with focus back where it was, and the page stays past the old end (#1593)",
+          stay1593 and after1593[0] == [False, was1593] and len(after1593[1]) == 1 and after1593[1][0][1:] == (None, 200)
+          and past1593 == ["#labs-latest", False, True, "/"], [after1593, past1593])
+    ctx.close()
     ctx, pg, asked, st, th = signed_in()
     asked.clear()
     for i in range(72):   # 12 minutes, a key pressed each minute
@@ -4512,6 +4538,23 @@ def idle_page_check(check, browser, base, cookies):
     pg.wait_for_url("**/login.html", timeout=10000)
     check("…with idle sign-out off, a page shown again after its sign-in's own end goes to the sign-in page (#1202)",
           pg.url.endswith("/login.html"), asked)
+    ctx.close()
+    # (#1593) idle sign-out off and the sign-in's own end (12 hours, 30 days) 5 minutes away, as the page hears it: 2
+    # minutes before, the dialog says the time it ends and how to keep what's written, with OK and no Stay signed in
+    ctx, pg, asked, st, th = signed_in()
+    db = dbm1202.connect()
+    db.execute("UPDATE sessions SET expires=? WHERE token_hash=?", (dbm1202.now() + 300, th))
+    db.close()
+    pg.evaluate("api('me').then(r => r.status)")   # (heard as the page's own: its end now 5 minutes away)
+    answered(pg)
+    for _ in range(19):
+        later(pg, th)
+    fixed1593 = pg.evaluate(WARN1593)
+    times1593 = pg.evaluate("[0, 1, 2, 3].map(m => fmtTime(Date.now() + m * 60000))")
+    at1593 = re.fullmatch(r"Your sign-in ends at (.+)\. What you've written and not saved is kept: sign in again in a new tab to save it\.", (fixed1593 or [0, ""])[1])
+    check("…with idle sign-out off and the sign-in's own end 2 minutes away, the dialog says the time it ends, focus on OK, no Stay signed in (#1593)",
+          fixed1593 and fixed1593[0] == "alertdialog" and at1593 and at1593[1] in times1593 and fixed1593[2:] == [["OK"], "OK", True, False],
+          [fixed1593, times1593])
     ctx.close()
     admin.close()
 
