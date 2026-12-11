@@ -21896,6 +21896,14 @@ def main():
                     alone809[f"{w809} px"] = got809
                 c809.close()
             check("With text at 200% the summary's charts never label a band with its source alone, “on report”, with no numbers, at 320 and 360 px (#809)", not alone809, alone809)
+            lap804 = {}
+            for w804 in (320, 375):
+                c804, q804 = big_page(w804, "?profile=1", "health")
+                got804 = q804.evaluate(OVERLAP804, "#view-health")
+                if got804:
+                    lap804[f"{w804} px"] = got804
+                c804.close()
+            check("With text at 200% Body's charts' axis labels don't overlap at 320 and 375 px: the zero of a value axis over the first month (#804)", not lap804, lap804)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
