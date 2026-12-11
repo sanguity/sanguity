@@ -312,8 +312,8 @@ class OIDC(unittest.TestCase):
 
     def test_after_log_out_the_next_sign_in_at_the_provider_asks_who_it_is(self):   # #1526
         """Log out here doesn't log out of the provider, so on a shared browser the next Sign in with... would land in
-        the last person's account: after a Log out in this browser, its sign-ins at the provider send prompt=login until
-        one comes back signed in. Without a Log out, or in another browser, none does. Nothing is kept on the server."""
+        the last person's account: after a Log out in this browser, its sign-ins at the provider send prompt=login (and,
+        #1641, after any session started in it). In another browser, none does. Nothing is kept on the server."""
         from server import routes_oidc
         r = client().post("/api/logout", headers=H)
         self.assertFalse([v for v in r.headers.get_list("set-cookie") if "oidc" in v], "no provider set up: no mark")
@@ -336,7 +336,7 @@ class OIDC(unittest.TestCase):
         c, url = self.start(c)
         self.assertEqual(q(url).get("prompt"), "login", "a sign-in left at the provider: the next one is asked too")
         self.assertEqual(self.come_back(c, url).status_code, 200)
-        self.assertNotIn("prompt", q(self.start(c)[1]), "signed in at the provider since: not asked again")
+        self.assertEqual(q(self.start(c)[1]).get("prompt"), "login", "(#1641) the sign-in that came back started a session: marked again")
         with mock.patch.object(main, "_secure", lambda request: True), mock.patch.object(routes_oidc, "_secure", lambda request: True):   # weakened: stands in for an HTTPS request so the HTTPS cookie is set; _secure itself is not what is tested
             r = client().post("/api/logout", headers=H)
             mark = [v for v in r.headers.get_list("set-cookie") if "oidc" in v]
@@ -352,6 +352,68 @@ class OIDC(unittest.TestCase):
             c = client()
             c.cookies.set("sanguity_oidc_out", "1", path="/api/login/oidc")
             self.assertNotIn("prompt", q(self.start(c)[1]), "over HTTPS only the __Host- one is read")
+
+    def test_a_session_that_ends_any_way_leaves_its_browser_marked(self):   # #1641
+        """A session started while a provider is set up marks its browser for the session's life and SIGNED_OUT_DAYS
+        more, so a provider sign-in there after it ends any way (expiry, idle, revoked, Log out) sends prompt=login: on a
+        shared browser the provider's own sign-in can't send the next person in as the last one. A browser's first
+        sign-in here still uses the provider's single sign-on, and a second step asked leaves the mark as it is. With no
+        provider set up, no mark. Nothing is kept on the server."""
+        def marks(r):
+            return [v for v in r.headers.get_list("set-cookie") if v.startswith("sanguity_oidc_out=")]
+        r = client().post("/api/login", json={"username": "kim", "password": PW["kim"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(marks(r), [], "no provider set up: no mark")
+        self.set_up()
+        self.link("kim", "kim-subject-1")
+        self.link("lee", "lee-subject-1")
+        db = dbm.connect()
+        schema = db.execute("SELECT type, name, sql FROM sqlite_master ORDER BY name").fetchall()
+        keys = {r[0] for r in db.execute("SELECT k FROM meta")}
+        db.close()
+        c, url = self.start()
+        self.assertNotIn("prompt", q(url), "a browser's first sign-in here: the provider's single sign-on")
+        r = self.come_back(c, url)
+        self.assertEqual(r.status_code, 200, r.text)
+        life = main._length("SESSION_HOURS_WITHOUT_2FA") * 3600 + oidc.SIGNED_OUT_DAYS * 86400
+        self.assertEqual(len(marks(r)), 1, r.headers.get_list("set-cookie"))
+        self.assertIn(f"Max-Age={life};", marks(r)[0], "the session's life and SIGNED_OUT_DAYS")
+        self.assertIn("path=/api/login/oidc", marks(r)[0].lower())
+        self.assertIn("httponly", marks(r)[0].lower())
+        self.assertIn("samesite=strict", marks(r)[0].lower())
+        db = dbm.connect()
+        db.execute("UPDATE sessions SET expires=? WHERE user_id=?", (dbm.now() - 1, self.uid["kim"]))   # it expired
+        db.close()
+        self.assertEqual(c.get("/api/me").status_code, 401)
+        self.assertEqual(q(self.start(c)[1]).get("prompt"), "login", "after an expired session: asked who it is")
+        self.assertNotIn("prompt", q(self.start()[1]), "another browser isn't asked")
+        # a password sign-in starts a session too; revoked (Sign out everywhere, an admin's): asked as well
+        pw = client()
+        r = pw.post("/api/login", json={"username": "kim", "password": PW["kim"]}, headers=H)
+        self.assertEqual(len(marks(r)), 1, r.headers.get_list("set-cookie"))
+        db = dbm.connect()
+        db.execute("DELETE FROM sessions WHERE user_id=?", (self.uid["kim"],))
+        db.close()
+        self.assertEqual(pw.get("/api/me").status_code, 401)
+        self.assertEqual(q(self.start(pw)[1]).get("prompt"), "login", "after a revoked session: asked who it is")
+        # a second step asked: no session yet, and the mark is left for the next sign-in
+        self.idp.person = {"sub": "lee-subject-1"}
+        c, url = self.start(c)
+        r = self.come_back(c, url)
+        self.assertTrue(r.json().get("two_factor"), r.text)
+        self.assertEqual(marks(r), [])
+        self.assertEqual(q(self.start(c)[1]).get("prompt"), "login", "the second step not done: still asked")
+        r = c.post("/api/login/code", json={"ticket": r.json()["ticket"], "code": self.code("lee")}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(f"Max-Age={main._length('SESSION_DAYS') * 86400 + oidc.SIGNED_OUT_DAYS * 86400};", marks(r)[0],
+                      "set again for the session the code started")
+        # nothing kept on the server: no table or column added, no install-wide value but when the provider said it
+        # signed its person in (oidc.says_when), and the mark's name nowhere in the database
+        db = dbm.connect()
+        self.assertEqual(db.execute("SELECT type, name, sql FROM sqlite_master ORDER BY name").fetchall(), schema)
+        self.assertLessEqual({r[0] for r in db.execute("SELECT k FROM meta")} - keys, {oidc.AUTH_TIME_META})
+        self.assertNotIn("oidc_out", "\n".join(db.iterdump()))
+        db.close()
 
     def test_a_failed_discovery_is_remembered_for_a_while(self):   # #1551
         """While the provider is down, starts within FAILED_SECONDS answer 502 from the first failure: one outbound
