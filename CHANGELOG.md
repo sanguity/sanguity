@@ -403,6 +403,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   encrypted and the tests that hold it; the sections on uploads, outside connections, Health Links, share links, the
   phone receiver, restores, sign in with OIDC and the containers now cover what changed since 0.3.0, and the review no
   longer says the app runs no commands (it runs Tesseract and its own readers, never a shell) (#1471).
+- If the saved settings can't be read and none were read before, the server now makes no outside connections at all
+  until they can be, saying so in its log and on Outside connections, instead of letting through hosts an admin
+  blocked or connections they turned off with "No outside connections at all" (#1718).
+- Blocking the sign-in provider's host under Sign in with OIDC only now asks first, as turning the provider off does,
+  warning that nobody can sign in and naming the command that puts the blocked hosts back (#1719).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
