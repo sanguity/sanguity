@@ -93,6 +93,19 @@ QUICK = ("smoke",)
 PART = None   # this run's --part
 
 
+# (review of flakes 18-21) what the filters below drop of `problems`, which holds the checks' FAILs as well: only the
+# browser's console errors and the HTTP errors the pages' listeners add, never a check whose words hold "401"
+CONSOLE_ERR = ("console error", "share page console error")
+
+
+def err401(x):   # an HTTP 401, or a console error saying one (the browser's "status of 401 (Unauthorized)")
+    return x.startswith("HTTP 401") or (x.startswith(CONSOLE_ERR) and "401" in x)
+
+
+def err_offline(x):   # a console error for a request the browser couldn't make, offline
+    return x.startswith(CONSOLE_ERR) and "ERR_INTERNET_DISCONNECTED" in x
+
+
 class Skip(Exception):
     """A part this run leaves out (start_part()), caught where its try block ends."""
 
@@ -8864,7 +8877,7 @@ def main():
         check("…at 568×320 its reason under the password, which it marks and describes, the label, field and reason in sight (#505)",
               said505 == ["p", "true", "e", True, True, True, True], said505)
         check("no plain-HTTP warning on this machine", page.is_hidden("#insecure") and page.evaluate("plainHttpWarning()") is None)
-        problems[:] = [x for x in problems if "401" not in x]   # signed out so far: the 401s were the point
+        problems[:] = [x for x in problems if not err401(x)]   # signed out so far: the 401s were the point
         page.evaluate("localStorage.setItem('ht-state', JSON.stringify({tab: 'heatmap', preset: '1y', v: 2}))")   # a view saved before profiles
         page.evaluate("localStorage.setItem('ht-health', JSON.stringify({period: '1y', stays: false}))")
         page.fill("#p", PW)
@@ -38725,7 +38738,7 @@ def main():
             page.click("#b")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
             check("2FA: the code signs in", js("fetch('api/me').then(r => r.status)") == 200)
-            problems[before:] = [x for x in problems[before:] if "401" not in x]   # only the 401s after logging out were the point
+            problems[before:] = [x for x in problems[before:] if not err401(x)]   # only the 401s after logging out were the point
             # ---- (#1501) signing in goes back to the page that was asked for: signed out, Sharing's summary opened goes
             # to the sign-in page, and signing in lands on that address, not the records page. One set by hand to
             # another site ("https://…", "//host", a backslash, a scheme) or to a page that isn't the app's goes to the
@@ -39377,7 +39390,7 @@ def main():
             check("…and Enter in its username sends nothing and keeps the step (#523: it sent an empty code, answered “That took too long”)",
                   not sent523 and enter523 == [False, True, "", True, True], [sent523, enter523])
             pk.click("#other")
-            problems[before:] = [x for x in problems[before:] if "401" not in x]   # signed out on the way, on purpose
+            problems[before:] = [x for x in problems[before:] if not err401(x)]   # signed out on the way, on purpose
             ctx.close()
         except Skip:   # #1029: a part this run leaves out
             pass
@@ -40239,7 +40252,7 @@ def main():
             db.execute("DELETE FROM users WHERE id=?", (uid429,))
             db.close()
             # offline, the browser reports each request it couldn't make; signing out ends in 401s
-            problems[before:] = [x for x in problems[before:] if "ERR_INTERNET_DISCONNECTED" not in x and "401" not in x]
+            problems[before:] = [x for x in problems[before:] if not err_offline(x) and not err401(x)]
             ctx.close()
         except Skip:   # #1029: a part this run leaves out
             pass
