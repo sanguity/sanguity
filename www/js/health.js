@@ -53,25 +53,20 @@ function hData() {
   const hr = ser("hr_avg").map(([t, v]) => [t, v, lo[isoDay(t)], hi[isoDay(t)]]);
   const ex = ((WATCH || {}).exercise || []).map(x => ({t: zParse(x.start), name: (x.name || "").replace(/_/g, " "), kind: x.kind, min: x.minutes || 0, hr: x.hr}));   // hr: its heart rate and zones (#197)
   // visits matching a settings rule (e.g. physical therapy) count as workouts: one per rule per day, past visits only.
-  // A rule's text is found anywhere in the title, ignoring case; with "regex" it is a regular expression the server
-  // checked is safe to run (server/settings.py, whose rule_matches does the same)
-  const head = t => (t || "").replace(/\s+/g, " ").trim().slice(0, 200);   // a title's first 200 characters (TITLE_MAX)
-  for (const rule of CFG.visitWorkouts) {
-    let test;
-    if (rule.regex) { try { const re = new RegExp(rule.match, "i"); test = t => re.test(head(t)); } catch (e) { continue; } }
-    else { const want = String(rule.match || "").toLowerCase(); if (!want) continue; test = t => head(t).toLowerCase().includes(want); }
-    const name = rule.name || rule.match, days = new Set();
-    for (const e of DATA.events) {
-      if (e.k !== "visit" || !test(e.title) || e.ts > Date.now()) continue;
-      const d = isoDay(e.ts); if (days.has(d)) continue; days.add(d);
-      ex.push({t: e.ts, name, kind: "visit_workout", min: +rule.minutes || 30, pt: true, rule: name, who: (e.sub || "").split(" · ")[0]});
-    }
+  // The server matches the rules (hMatched, #1468); those it left out as too slow are named on the card (slow)
+  const {matches, slow} = hMatched(), rules = CFG.visitWorkouts, days = new Map();
+  const got = matches.map(([id, i]) => [byId.get(id), i]).filter(([e, i]) => e && e.k === "visit" && rules[i] && e.ts <= Date.now())
+    .sort((p, q) => p[1] - q[1] || p[0].ts - q[0].ts);
+  for (const [e, i] of got) {
+    const rule = rules[i], name = rule.name || rule.match, d = isoDay(e.ts), seen = days.get(i) || days.set(i, new Set()).get(i);
+    if (seen.has(d)) continue; seen.add(d);
+    ex.push({t: e.ts, name, kind: "visit_workout", min: +rule.minutes || 30, pt: true, rule: name, who: (e.sub || "").split(" · ")[0]});
   }
   ex.sort((p, q) => p.t - q.t);
   scale = kg(scale); clinic = kg(clinic);
   const bmi = bmiSeries([...scale, ...clinic].sort((p, q) => p[0] - q[0]), wu);   // #195: each weight with the height of its day
   const out = {scale, clinic, bmi, sleep, hr, ex, wOut: kg(ser("weight").filter(p => gone.has(isoDay(p[0])))), rest: ser("hr_rest"), steps: ser("steps"), fat: ser("body_fat"), lean: kg(ser("lean_mass")), bmr: ser("bmr"),
-    hrv: ser("hrv"), vit: hVitals(), fit: hFitness(), wu, wf};
+    hrv: ser("hrv"), vit: hVitals(), fit: hFitness(), wu, wf, slow: [...new Set(slow.map(i => rules[i]).filter(Boolean).map(r => r.name || r.match))]};
   // All's span (hSpan): from the first reading a card draws to the last, the visits' among them (#721: a weight or the
   // vitals taken at a visit before the phone's first day were on 2 years and not on All), the CGM's and meter's, and
   // the scale's left out, which the weight card names (#783: those after the last kept were on no period)
@@ -86,6 +81,25 @@ function hData() {
   return Object.assign(out, first <= last ? {first, last} : {first: Date.now(), last: Date.now()});
 }
 let H = null;
+/* the visits Settings' workout rules count (#1468): matched by the server (GET .../visit-workouts), so the page never
+   runs a rule's pattern. Asked as Body and activity is worked out (hData) for these records and these rules, again
+   once either has changed (an edit, the rules saved), and drawn again with the answer; nothing until then, or if it
+   fails. -> {matches: [[event id, index in CFG.visitWorkouts]], slow: [the index of each rule left out as too slow]} */
+let HV = null;   // the answer, or the question on its way (no matches yet): {data, rules, matches, slow}
+const H_NONE = {matches: [], slow: []};
+function hMatched() {
+  const rules = JSON.stringify(CFG.visitWorkouts);
+  if (!CFG.visitWorkouts.length || !PROFILE) return H_NONE;
+  if (HV && HV.data === DATA && HV.rules === rules) return HV.matches ? HV : H_NONE;
+  const asked = HV = {data: DATA, rules};
+  api(`profiles/${PROFILE.id}/visit-workouts`).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+    if (HV !== asked) return;   // the records or the rules changed meanwhile: asked again for those
+    const list = v => Array.isArray(v) ? v.filter(Array.isArray) : [];
+    Object.assign(asked, {matches: list(j?.matches), slow: Array.isArray(j?.slow) ? j.slow : []});
+    if (asked.matches.length || asked.slow.length) { H = null; if (state.tab === "health") keepFocus(renderHealth); }
+  });
+  return H_NONE;
+}
 /* H, made again when Units' weight has changed since it was made */
 function hCurrent() { if (H && H.wu !== hWeightUnit()[0]) H = null; return H = H || hData(); }
 /* the charts' window: the records bar's period; with "All", everything Body draws (hData), the lab glucose results
@@ -583,7 +597,9 @@ function renderHealth() {
   // Activity and fitness: steps and workouts, then heart rate zones on workouts (#197) and VO2 max (#226), below
   if (H.steps.length || H.ex.length) {
     const act = el("div", {class: "card", id: "h-activity"}, head("Steps and workouts", "#h-activity"), hFind(F.activity),
-      el("p", {class: "hint", text: long ? "Average steps per day, by week, with a 30-day average line." : "Steps per day, with a 7-day average line."}));
+      el("p", {class: "hint", text: long ? "Average steps per day, by week, with a 30-day average line." : "Steps per day, with a 7-day average line."}),
+      H.slow.length ? el("p", {class: "hint", text: (H.slow.length > 3 ? `${H.slow.length} workout rules` : listOf(H.slow.map(n => `“${n}”`)))
+        + ` took too long to match the visit titles, so ${H.slow.length === 1 ? "its visits aren't" : "their visits aren't"} counted here. A simpler rule is matched in time.`}) : null);
     S.activity.append(act);
     const stBars = long ? weekly(H.steps) : H.steps;
     const sT = tgtIn("steps", "steps"), sSide = p => sT && !long ? tgtSide(p[1], ...sT, 0) : "";   // a target of the person's own (#234, #298): each day's steps

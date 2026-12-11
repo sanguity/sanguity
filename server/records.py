@@ -1108,8 +1108,10 @@ def _entry(db, pid):
                 _cache[pid] = _cache.pop(pid)   # most recently used last
                 return hit
         data = _assemble(db, pid)
-    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}}
+    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}, "visits": []}
     if data is not None:
+        entry["visits"] = [(e["id"], e["title"]) for e in data.get("events") or []
+                           if isinstance(e, dict) and e.get("k") == "visit" and isinstance(e.get("title"), str)]
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
         entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
@@ -1159,6 +1161,13 @@ def document_title(db, pid, doc):
     activity log says was opened, rather than the stored file's name"""
     e = _entry(db, pid)
     return e["docs"].get(doc) if e else None
+
+
+def visits(db, pid):
+    """(the visits of profile pid's records [(event id, title as the page shows it)], the records' revision), or None
+    when there's no such profile: what its workout rules are matched against (settings.visit_workouts, #1468)."""
+    e = _entry(db, pid)
+    return e and (e["visits"], e["rev"])
 
 
 def served(db, pid):

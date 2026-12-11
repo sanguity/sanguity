@@ -1756,6 +1756,20 @@ def profile_data(pid: int, request: Request, s=Depends(user), db=Depends(get_db)
     return Response(got[0], media_type="application/json", headers={"X-Records-Rev": got[1]})
 
 
+@app.get("/api/profiles/{pid}/visit-workouts")
+def profile_visit_workouts(pid: int, request: Request, s=Depends(user), db=Depends(get_db)):
+    """The visits the workout rules in force for this person on the profile (Settings, visitWorkouts) count as workouts
+    (#1468): {"matches": [[event id, rule index], ...], "slow": [the index of each rule left out as too slow]}, matched
+    here (settings.visit_workouts) so the page never runs a pattern. X-Records-Rev: the records' revision, as with
+    .../data. Every visit, past or not: the page counts the past ones (and its offline copy keeps this answer)."""
+    need(db, s, pid, "viewer")
+    prof.sync_build(db, pid)
+    visits, rev = records.visits(db, pid) or ([], "")
+    matches, slow = settings.visit_workouts(settings.effective(db, pid, s["id"])["visitWorkouts"][0], visits)
+    activity.once(db, s, pid, "view", _client_ip(request))
+    return JSONResponse({"matches": matches, "slow": slow}, headers={"X-Records-Rev": rev})
+
+
 @app.get("/api/profiles/{pid}/details")
 def profile_details(pid: int, request: Request, ids: str = "", s=Depends(user), db=Depends(get_db)):
     """Records' details, as the page opens them (#217): ids= event ids, comma-separated (at most

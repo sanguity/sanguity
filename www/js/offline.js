@@ -2,8 +2,9 @@
    app.js, so it sits between app.js and the API without app.js knowing:
 
    - online, with offline records turned on for this device (Account), it keeps a copy of what app.js loads for the
-     profile it shows (its records, settings and watch data) through SgOffline (pwa.js), explicitly, in its own cache,
-     and the profile's insurance cards with their photos (keepCards, #1168: for the card at the desk, ins-desk.js);
+     profile it shows (its records, settings and watch data, and the visits its workout rules count, #1468) through
+     SgOffline (pwa.js), explicitly, in its own cache, and the profile's insurance cards with their photos (keepCards,
+     #1168: for the card at the desk, ins-desk.js);
      the API's answers themselves stay no-store and nothing else from the API is kept. With the option off, or after
      a 401, any copy is deleted. A record's details come when it's opened (details.js, #217), so the copy keeps those
      of the records opened on this device, with the records they belong to (X-Records-Rev: while those stay the same,
@@ -29,7 +30,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     const u = new URL(input instanceof Request ? input.url : String(input), location.href);
     return u.origin === location.origin && u.pathname.startsWith(API) ? u.pathname.slice(API.length) : null;
   };
-  const PART = /^profiles\/(\d+)\/(data|settings|watch)$/;
+  const PART = /^profiles\/(\d+)\/(data|settings|watch|visit-workouts)$/;   // (visit-workouts: the visits its workout rules count, #1468)
   const DETAILS = /^profiles\/(\d+)\/details$/;   // ?ids=1,2,3 (#217)
   const idsOf = url => (new URL(url, location.href).searchParams.get("ids") || "").split(",").filter(Boolean).map(Number);
 
@@ -80,7 +81,10 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
           rev, details: same ? before.details : {}, cards: before && before.profile.id === pid ? before.cards || null : null};
         await write();
         await keepCards(pid);
-      } else if (text && copy && copy.profile.id === pid) { copy[part] = await text; await write(); }
+        await keepWorkouts(pid);
+      } else if (text && copy && copy.profile.id === pid && (part !== "visit-workouts" || r.headers.get("X-Records-Rev") === copy.rev)) {
+        copy[part] = await text; await write();   // (the visits workout rules count: with the records they were matched in)
+      }
     }).catch(e => console.warn("offline copy not kept:", e.message));
   }
 
@@ -100,6 +104,14 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     }
     if (!copy || copy.profile.id !== pid) return;
     copy.cards = {plans: list.plans || [], photos};
+    await write();
+  }
+  /* the visits the profile's workout rules count (#1468: the server matches them), for Body and activity offline, with
+     the records they were matched in; the page's own asking keeps a newer answer (keep, PART) */
+  async function keepWorkouts(pid) {
+    const r = await realFetch(API + `profiles/${pid}/visit-workouts`, {credentials: "same-origin", cache: "no-store"});
+    if (!r.ok || !copy || copy.profile.id !== pid || r.headers.get("X-Records-Rev") !== copy.rev) return;
+    copy["visit-workouts"] = await r.text();
     await write();
   }
   const CARDS = /^profiles\/(\d+)\/insurance$/, CARD = /^profiles\/(\d+)\/insurance\/(\d+\/(?:front|back))$/;
@@ -131,7 +143,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
       const j = await body;
       if ("records" in j) {
         if (!j.records) { copy = null; await SgOffline.drop(); return; }   // none left
-        copy.data = JSON.stringify(j.records); copy.details = {};
+        copy.data = JSON.stringify(j.records); copy.details = {}; copy["visit-workouts"] = null;
       } else if (cm[3]) {   // the source's name: the details opened before stay, as its records do
         const data = JSON.parse(copy.data), src = (data.imports || {})[cm[3]];
         if (src) { if (j.name) src.name = j.name; else delete src.name; }
