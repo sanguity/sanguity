@@ -7143,6 +7143,13 @@ def main():
             strict.goto(base + "/settings.html?profile=1#backups")   # (as the sidebar's checks left it, for its search below)
             strict.wait_for_selector("main > nav.set-nav a[aria-current=page]", timeout=10000)
             strict.wait_for_timeout(600)
+            strict.evaluate("window.said1593 = []; new MutationObserver(() => { const t = document.getElementById('sgStatus').textContent; if (t) window.said1593.push(t); })"
+                            ".observe(document.getElementById('sgStatus'), {childList: true, characterData: true, subtree: true})")
+            strict.locator("#setFind").press_sequentially("usb stick", delay=80)   # (#1593) typed: the count said once it settles, not at each letter
+            strict.wait_for_timeout(1200)
+            said1593 = strict.evaluate("window.said1593")
+            check("…(#1593) searching says how many parts match once, after the last key: “1 part matches “usb stick””",
+                  said1593 == ["1 part matches “usb stick”"], said1593)
             strict.fill("#setFind", "usb stick")
             strict.wait_for_timeout(200)
             found = strict.evaluate("[document.getElementById('groupTitle').textContent, [...document.querySelectorAll('main > section')].filter(s => s.checkVisibility()).map(s => s.id), "
@@ -24413,7 +24420,12 @@ def main():
             page.click("#planAdd")
             page.wait_for_selector("#planEdit", timeout=5000)
             focus1127 = js("document.activeElement.id")
+            page.click("#planEdit button:text-is('Save')")   # (#1593) an empty plan year: its start marked, described by the message, focused
+            said1593p = js("[document.getElementById('planMsg').textContent, document.activeElement.id, document.activeElement.getAttribute('aria-invalid'), document.activeElement.getAttribute('aria-describedby')]")
             page.fill("#plan-start", y1127["start"])
+            gone1593p = js("document.getElementById('plan-start').getAttribute('aria-invalid')")
+            check("…(#1593) Save on a plan year with no start: its field marked invalid, described by the message saying to choose the date, and focused; typing clears the mark",
+                  said1593p == ["Choose the date the plan year starts.", "plan-start", "true", "planMsg"] and gone1593p is None, (said1593p, gone1593p))
             page.fill("#plan-deductible", "3,000")
             page.fill("#plan-oop", "$1,000")
             page.click("#planEdit button:text-is('Save')")
@@ -24468,7 +24480,12 @@ def main():
             page.click("#billAdd")
             page.wait_for_selector("#billEdit", timeout=5000)
             focus1128 = js("document.activeElement.id")
+            page.click("#billEdit button:text-is('Save')")   # (#1593) an empty bill: its date marked, described by the message, focused
+            said1593b = js("[document.getElementById('billMsg').textContent, document.activeElement.id, document.activeElement.getAttribute('aria-invalid'), document.activeElement.getAttribute('aria-describedby')]")
             page.fill("#bill-service", c1128["d"])
+            gone1593b = js("document.getElementById('bill-service').getAttribute('aria-invalid')")
+            check("…(#1593) Save on an empty bill: #bill-service marked invalid, described by #billMsg saying to choose the date of service, and focused; typing clears the mark",
+                  said1593b == ["Choose the date of service.", "bill-service", "true", "billMsg"] and gone1593b is None, (said1593b, gone1593b))
             page.fill("#bill-provider", c1128["prov"])
             # #1228: a bill with its file and no amount: refused before its file is sent (it was saved as a document
             # first, and again on each Save); one the server refuses after (a due date past 2200) takes its file's
@@ -31582,6 +31599,9 @@ def main():
             made = js("document.getElementById('watchSecret').textContent")
             check("…makes a secret and shows it once, with a copy button, focus on it", len(made) >= 40
                   and js("document.activeElement === document.querySelector('#watch button[aria-label=\"Copy the secret\"]')"), made)
+            page.wait_for_function("document.getElementById('sgStatus').textContent.includes('New secret made.')", timeout=5000)
+            check("…(#1593) a new secret is announced: shown only now, copy it into the phone app",
+                  "New secret made. It's shown only now: copy it into the phone app." in js("document.getElementById('sgStatus').textContent"), js("document.getElementById('sgStatus').textContent"))
             check("…with no stray “null” in the card (#175)", not re.search(r"\bnull\b", page.inner_text("#watch")), page.inner_text("#watch")[:300])
             # the live check (#284): a new secret, nothing received with it yet; then an upload arrives (the receiver
             # rewrites the profile's summary, which is what the server's "last" reads), and within a few seconds it says so
