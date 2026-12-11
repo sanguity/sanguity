@@ -536,8 +536,10 @@ def page_or_fetch(request: Request):
     """(#1484) The GETs that log an export (Export everything, the tax-year report), refused when the browser says
     they're loaded as anything but a page or a fetch (Sec-Fetch-Dest: an image, a frame, a style...): an imported HTML
     record's <img src="…/export">, opened by someone who can export, logged an export in their name. Nothing is logged;
-    a request that doesn't say (an older browser, a script) is answered as before. Documents and journal photos aren't
-    behind it: they're loaded as pictures and frames on purpose."""
+    a request that doesn't say is answered as before. Browsers send the header only to a secure origin (HTTPS or
+    localhost), so this holds on HTTPS installs; over plain HTTP such a picture still adds an export entry (no data
+    leaves; docs/security-review.md A11), as does a link clicked in a record opened in its own tab, a page the person
+    asked for. Documents and journal photos aren't behind it: they're loaded as pictures and frames on purpose."""
     dest = request.headers.get("sec-fetch-dest")
     if dest is not None and dest not in ("document", "empty"):
         raise HTTPException(403, "Open this from its page.")
