@@ -972,6 +972,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 .lt-v>.val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
 .lt-v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' */
 .lt-v>.st{display:block;margin:0;font-size:var(--fs-1)}
+.lt-row>.v>.lt-day{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
 .lt-row>.lt-orig{grid-area:orig;text-align:right;font-size:var(--fs-1);color:var(--muted)}
 .lt-row>.lt-pos{grid-area:pos;display:grid;gap:var(--sp-1)}
 .lt-row>svg{grid-area:spark;width:120px;height:30px;margin:0}
@@ -985,7 +986,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
   .lab-cols.lt-cols{display:none}
   .lt-row{grid-template-columns:minmax(0,1fr) fit-content(30%);grid-template-areas:"lbl val" "lbl orig" "pos pos" "spark spark" "chg chg";row-gap:var(--sp-1)}
   .lt-row>svg{width:100%}
-  .lt-row>.c>.s>.nw{white-space:normal}
+  .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 /* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
    lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
@@ -994,7 +995,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
   .lab-cols.lt-cols{display:none}
   .lt-row{grid-template-columns:minmax(0,1fr) fit-content(30%);grid-template-areas:"lbl val" "lbl orig" "pos pos" "spark spark" "chg chg";row-gap:var(--sp-1)}
   .lt-row>svg{width:100%}
-  .lt-row>.c>.s>.nw{white-space:normal}
+  .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 .lt-show{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-2)}   /* Show (#1259) */
 #labsLatest .lab-find{flex-wrap:wrap}#labsLatest .lab-find input{flex-basis:12em}   /* its count under the box where both don't fit (#994) */
