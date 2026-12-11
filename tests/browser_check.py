@@ -50,7 +50,7 @@ on any script error, console error, failed request, request to another host or N
   python3 tests/browser_check.py --part smoke          # a pull request's quick check, under a minute (never in a whole run)
   BROWSER_CHECK_FULL=1 python3 tests/browser_check.py  # the size sweeps at every width, not their sample (#1029)
 """
-import io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
+import io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
 from decimal import Decimal
 
 from playwright.sync_api import sync_playwright
@@ -619,8 +619,17 @@ def child_profile(db, owner):
     return pid
 
 
+APP_LOG = []   # what the app logged since it started (an error's traceback with it, as the app writes it): start_app's
+
+
+class AppLog(logging.Handler):
+    def emit(self, record):
+        APP_LOG.append(self.format(record))
+
+
 def start_app():
-    """Demo build in a temporary data folder, one account owning it plus a second empty profile, then the API."""
+    """Demo build in a temporary data folder, one account owning it plus a second empty profile, then the API; what
+    the app logs (its own and uvicorn's, a request's error) kept in APP_LOG too."""
     os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_SERVE_STATIC="1",
                       SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                       SANGUITY_WATCH_KEYS=os.path.join(TMP, "watch-keys", "receiver-secrets.json"),
@@ -666,6 +675,8 @@ def start_app():
     threading.Thread(target=srv.run, daemon=True).start()
     while not srv.started:
         time.sleep(0.05)
+    for name in ("sanguity", "uvicorn"):   # (once uvicorn has set up its logging)
+        logging.getLogger(name).addHandler(AppLog())
     return srv, f"http://127.0.0.1:{port}"
 
 
@@ -6016,6 +6027,19 @@ def main():
         pg.goto(base + "/?profile=1")
         pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
         pg.wait_for_load_state("networkidle")
+
+    def close_settled(*contexts):
+        """(flake 14) Close contexts of an account about to be removed once each page's requests are answered
+        (networkidle, 10 s at most): one still on its way as the account went failed on the server (the records' view
+        logged to the activity for an account gone: sqlite3.IntegrityError). (A page whose fetches its service worker
+        answered may never be idle to Playwright: the admin's here, not removed, is closed as it was.)"""
+        for c in contexts:
+            for q in c.pages:
+                try:
+                    q.wait_for_load_state("networkidle", timeout=10000)
+                except Exception:   # (its check below says what the app logged)
+                    pass
+            c.close()
 
     asking1352 = set()   # (#1352) every page's requests to a profile's API not yet answered (or failed): watched_context's
 
@@ -30714,8 +30738,7 @@ def main():
                 once991.append(op.evaluate("location.pathname"))
             finally:
                 sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=1", (uid2,))   # (as the checks after expect)
-                for c991 in ctx991:
-                    c991.close()
+                close_settled(*ctx991)   # (once991's records page still loading as its account goes)
                 for uid991 in made991.values():
                     sdb.execute("DELETE FROM memberships WHERE user_id=?", (uid991,))
                     sdb.execute("DELETE FROM sessions WHERE user_id=?", (uid991,))
@@ -30870,10 +30893,13 @@ def main():
             drop_profile([za, zb], pid3)
             za.evaluate("""v => Promise.all(Object.entries(v).map(([k, x]) =>
                 api('settings/user/' + k, {method: 'PUT', body: JSON.stringify({value: x})})))""", before)
-            for c in zctx.values():
-                c.close()
+            zctx[USER].close()
+            close_settled(zctx[USER2])   # (its account goes next)
             sdb.execute("DELETE FROM users WHERE id=?", (uid2,))
             sdb.close()
+            logged = [x for x in APP_LOG if "Traceback" in x or "IntegrityError" in x]
+            check("Settings and the guide by role: the app has logged no error since it started, the accounts made and removed for them included "
+                  "(flake 14: an IntegrityError for a request of an account being removed)", not logged, [x[-300:] for x in logged[:2]])
 
             # ---- Phone and watch as steps (#284), with a secret per profile (#46) made on Sources → Phone and watch (#166),
             # shown once, then masked: an iPhone | Android switch, a card per step, each value with Copy and its QR code,
