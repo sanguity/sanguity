@@ -39663,6 +39663,51 @@ def main():
             ph.goto(base + "/?profile=1")
             until(LOADED, 20000)
             until(copy_is428([picked424[-1][1], mine428["dates.format"], mine428["units"]["weight"]]), 5000)
+            # (flake 19) a load whose copy is still being kept (its insurance cards on their way, held here) keeps the
+            # settings and watch data the copy had for the profile meanwhile: the page put away then (closed, a phone's
+            # tab frozen) left a copy with none, opened offline in the default theme without its lab names or Trends views
+            def mid_keep(expr):   # the copy as a reload writes it, its cards still to come; then let them through
+                held = []
+                ph.route("**/api/profiles/1/insurance", lambda r: held.append(r))
+                t = ph.evaluate("Date.now()")
+                ph.reload()
+                until(LOADED, 20000)
+                until(COPY + f".then(c => !!c && c.loaded >= {t})", 10000)
+                got = ph.evaluate(COPY + ".then(" + expr + ")")
+                for r in held:
+                    r.continue_()
+                ph.unroute("**/api/profiles/1/insurance")   # (any asked since: let through as it's removed)
+                return [len(held), got]
+            until(COPY + ".then(c => !!c && !!c.settings && !!c.watch)", 10000)
+            mid19 = mid_keep("""c => { const s = JSON.parse(c.settings || 'null');
+              return [s && s.theme, !!s && Object.values(s.labNicknames || {}).includes('Nickname (#416)'), !!c.watch]; }""")
+            check("offline copy (flake 19): a load whose copy is still being kept, its insurance cards on their way, keeps the settings and watch "
+                  "data the copy had meanwhile", mid19 == [1, [picked424[-1][1], True, True]], mid19)
+            # …this person's only: another account signed in on this device since, with its own access to the profile, gets
+            # none of them (the next one's settings hold the last one's own, as their theme and date format)
+            until(COPY + ".then(c => !!c && !!c.settings && !!c.watch)", 10000)
+            db = sg_db.connect()
+            uid19 = db.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES('other19', ?, 0, ?)",
+                               (sg_sec.hash_password("a fictional editor's long passphrase"), sg_db.now())).lastrowid
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'editor')", (uid19,))
+            token19, now19 = sg_sec.new_token(), sg_db.now()
+            db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at) VALUES(?,?,?,?,?,?,?,?)",
+                       (sg_sec.token_hash(token19), uid19, now19, now19, now19 + 3600, "127.0.0.1", "browser check", now19))
+            db.close()
+            mine19 = [c for c in ctx.cookies() if c["name"] == sg_config.COOKIE]
+            ctx.add_cookies([{"name": sg_config.COOKIE, "value": token19, "url": base, "httpOnly": True, "sameSite": "Strict"}])
+            other19 = mid_keep("c => [c.user, c.settings, c.watch]")
+            ctx.add_cookies(mine19)
+            ph.reload()
+            until(LOADED, 20000)
+            until(COPY + ".then(c => !!c && c.user === " + json.dumps(USER) + " && !!c.settings && !!c.watch)", 10000)
+            db = sg_db.connect()
+            for t in ("sessions", "memberships"):
+                db.execute(f"DELETE FROM {t} WHERE user_id=?", (uid19,))
+            db.execute("DELETE FROM users WHERE id=?", (uid19,))
+            db.close()
+            check("…this person's only: another account signed in on this device since gets none of the settings or watch data the copy had (flake 19)",
+                  other19 == [1, ["other19", None, None]], other19)
             # (#1168) a plan with its card's photo: kept with the copy, for the card at the desk
             made1168 = ph.evaluate("""async png => { const j = await (await api('profiles/1/insurance', {method: 'POST', body: JSON.stringify({name: 'Fictional Desk Plan', member: 'FICT-DESK-1168'})})).json();
               const b = new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))], {type: 'image/png'});
