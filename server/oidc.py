@@ -777,6 +777,13 @@ def account_for(db, issuer, sub):
     return r["user_id"] if r else None
 
 
+def still_linked(db, issuer, sub, uid):
+    """(#1727's review) Whether identity (issuer, sub) is linked to account uid, and that account isn't disabled: read
+    again in the transaction that starts a session it signed in."""
+    return db.execute("SELECT 1 FROM oidc_identities i JOIN users u ON u.id=i.user_id WHERE i.issuer=? AND i.subject=? "
+                      "AND i.user_id=? AND u.disabled=0", (issuer_key(issuer), sub, uid)).fetchone() is not None
+
+
 def used(db, issuer, sub, name=None):
     """It signed in: when, and the name the provider gives it now (an admin's link by subject shows it from then on)."""
     db.execute("UPDATE oidc_identities SET last_used=?, name=COALESCE(?, name) WHERE issuer=? AND subject=?",

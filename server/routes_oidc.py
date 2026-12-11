@@ -127,21 +127,28 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
         return _reauthed(db, request, response, entry, issuer, sub, claims)
     uid = oidc.account_for(db, issuer, sub)
     u = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid else None
+    unlinked = (f"Your {label} identity isn't linked to an account here. Sign in another way and link it under "
+                "Settings, Sign-in and security, or ask an admin to link it to your account.")
     if not u or u["disabled"]:
         sec.throttle.fail(*keys)
         _audit("login.fail", request, u, step="oidc", reason="disabled" if u else "identity not linked")
-        raise HTTPException(401, "That account can't sign in." if u else
-                            f"Your {label} identity isn't linked to an account here. Sign in another way and link it under "
-                            "Settings, Sign-in and security, or ask an admin to link it to your account.")
+        raise HTTPException(401, "That account can't sign in." if u else unlinked)
     oidc.used(db, issuer, sub, oidc.shown_name(claims))
     with dbm.transaction(db):   # (#1568's review) asked and started at once, as a password sign-in (main.login)
-        if not mfa and (step := second_step(db, u, "oidc", oidc.signed_in_at(claims))):   # the provider didn't say two factors: the account's own, now
-            return {**step, "username": u["username"]}
-        device = _remember_device(request, response, db, u["id"])
-        # (#1187) fresh only as long as the provider says it signed its person in: a browser it sent straight back on an
-        # old session there (Log out, then Sign in with…) passes no fresh check with nothing typed
-        _start_session(request, response, db, u["id"], "oidc" + (" (the provider's two factors)" if mfa else ""), idp_mfa=mfa,
-                       checked_at=oidc.signed_in_at(claims), device_hash=device)
+        # (#1727's review) with the identity still linked and the account enabled: unlinked meanwhile, refused as an
+        # identity not linked is, as it would be after; else the unlink's sign-out ends this session
+        if (linked := oidc.still_linked(db, issuer, sub, u["id"])):
+            if not mfa and (step := second_step(db, u, "oidc", oidc.signed_in_at(claims), identity=(issuer, sub))):   # the provider didn't say two factors: the account's own, now
+                return {**step, "username": u["username"]}
+            device = _remember_device(request, response, db, u["id"])
+            # (#1187) fresh only as long as the provider says it signed its person in: a browser it sent straight back on an
+            # old session there (Log out, then Sign in with…) passes no fresh check with nothing typed
+            _start_session(request, response, db, u["id"], "oidc" + (" (the provider's two factors)" if mfa else ""), idp_mfa=mfa,
+                           checked_at=oidc.signed_in_at(claims), device_hash=device)
+    if not linked:   # (outside the transaction: a failed sign-in is kept on a connection of its own, alerts.record)
+        sec.throttle.fail(*keys)
+        _audit("login.fail", request, u, step="oidc", reason="identity unlinked or account disabled while checked")
+        raise HTTPException(401, unlinked)
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
