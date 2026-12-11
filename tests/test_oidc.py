@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, crypto, db as dbm, main, manage, oidc, profiles as prof, twofactor   # noqa: E402
+from server import accounts, atrest, crypto, db as dbm, main, manage, oidc, profiles as prof, settings, twofactor   # noqa: E402
 from tests import netguard   # noqa: E402
 from tests.fakeoidc import FakeOIDC   # noqa: E402
 from tests.softkey import SoftKey   # noqa: E402
@@ -1058,6 +1058,49 @@ class OIDC(unittest.TestCase):
             db = dbm.connect()
             db.execute("UPDATE users SET must_change_pw=0 WHERE id=?", (self.uid["kim"],))
             db.close()
+
+    def test_turning_the_provider_off_under_oidc_only_says_what_happens(self):   # #1711
+        """Turning the sign-in provider off (or every outside connection) while Sign in with OIDC only is on is asked
+        first, in words that match the sign-in rules then in force: nobody signs in, not with a password nor a passkey
+        on its own, admins included; who's signed in stays so; and the command it names puts it back. With OIDC only
+        off, nothing is asked."""
+        ada = self.set_up()
+        self.only_on(ada)
+        for key, value in (("outside.signIn", False), ("outside.none", True)):
+            with self.subTest(key):
+                r = ada.put(f"/api/settings/install/{key}", json={"value": value}, headers=H)
+                self.assertEqual(r.status_code, 409, r.text)
+                said = r.json()["detail"]["confirm"]["message"]
+                self.assertNotIn("unless they have a passkey", said)
+                self.assertIn("nobody can sign in", said)
+                self.assertIn("admins included", said)
+                self.assertIn("not with a password, nor a passkey on its own", said)
+                self.assertIn("Anyone signed in now stays signed in", said)
+                self.assertIn(f"python -m server.manage config reset {key}", said)
+                self.assertIn("python -m server.manage oidc-only off", said)
+                r = ada.put(f"/api/settings/install/{key}", json={"value": value, "confirm": "lock them out"}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                # what it said holds: no password, no passkey on its own, no provider; ada's session is still hers
+                main.sec.throttle._fails.clear()
+                self.assertEqual(client().post("/api/login", json={"username": "ada", "password": PW["ada"]}, headers=H).status_code, 403)
+                self.assertEqual(client().post("/api/login/passkey/options", json={}, headers=H).status_code, 403)
+                self.assertEqual(client().post("/api/login/passkey", json={"state": "x", "credential": {}}, headers=H).status_code, 403)
+                self.assertIn("won't contact the sign-in provider", client().get("/api/login/oidc").json().get("off", ""))
+                self.assertEqual(ada.get("/api/me").status_code, 200)
+                # and the command it names puts the provider back
+                with redirect_stdout(io.StringIO()) as out:
+                    manage.run(["config", "reset", key])
+                self.assertIn("is gone", out.getvalue())
+                settings.forget_saved()   # (the running app reads it again within a few seconds: at once here)
+                oidc._cache.clear()   # (and asks the provider again once its failure has aged: at once here)
+                self.assertNotIn("off", client().get("/api/login/oidc").json())
+                r = client().post("/api/login/oidc/start", headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+        with redirect_stdout(io.StringIO()):
+            manage.run(["oidc-only", "off"])
+        r = ada.put("/api/settings/install/outside.signIn", json={"value": False}, headers=H)
+        self.assertEqual(r.status_code, 200, "OIDC only off: nothing to ask")
+        self.assertEqual(ada.put("/api/settings/install/outside.signIn", json={"value": True}, headers=H).status_code, 200)
 
     # ------------------------------------------------------------ #1109's security review
     def only_on(self, ada):
