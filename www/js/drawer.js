@@ -845,13 +845,15 @@ function afterEdit(reopen, reply, x, at) {
   if (e && e.id === was) drawerKeep(() => openEvent(e));   // the same record: as it was, scrolled to where it was (#404)
   else if (e) openEvent(e); else openEdits();
   // (#1541) where focus goes: the new link's line, or the drawer's heading, once drawn (its details may be loading); the
-  // frames after drawerKeep's own focus
+  // frames after drawerKeep's own focus. Waited for up to 8 s, not a count of frames (30 were half a second, and a slow
+  // reload left focus on the drawer's close button), and only while focus is still the drawer's own: one moved on stays
   if (reopen.focus) {
-    let n = 0;
+    const until = performance.now() + 8000, dlg = document.getElementById("drawer");
     const place = () => {
+      if (!dlg?.open || (document.activeElement && document.activeElement !== document.body && !dlg.contains(document.activeElement))) return;
       const to = reopen.focus();
       if (to) { if (!to.hasAttribute("tabindex") && !/^(BUTTON|A|INPUT)$/.test(to.tagName)) to.tabIndex = -1; to.focus({preventScroll: true}); }
-      else if (++n < 30) requestAnimationFrame(place);
+      else if (performance.now() < until) requestAnimationFrame(place);
     };
     requestAnimationFrame(place);
   }
