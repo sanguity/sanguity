@@ -1302,6 +1302,8 @@ class LabMapping(unittest.TestCase):
                 self.assertEqual(codes.setdefault(d["loinc"], name), name, f"{d['loinc']} is two labs' code")
         self.assertFalse({"neutrophils", "basophils", "eosinophils"} & set(owner))
         self.assertFalse({"vitals", "other"} & {p.lower() for p in table["panels"]})
+        for name, d in table["labs"].items():   # (#1695) each spelling "learned" one of the lab's own aliases
+            self.assertEqual(set(d.get("learned", [])) - set(d.get("aliases", [])), set(), name)
 
     def test_a_series_with_no_panel_of_its_own_is_put_in_one(self):
         """the records the page reads: a series whose import gave no panel has the one another import gave a series of the

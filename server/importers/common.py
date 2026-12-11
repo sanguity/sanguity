@@ -575,6 +575,14 @@ def lab_alias():
 
 
 @functools.lru_cache(maxsize=None)
+def learned_alias():
+    """(#1695) {lower-case spelling: canonical name} for the aliases lab-aliases.json's "learned" names: added after
+    imports could have saved a series under them (labmap.listed charts such a series with its lab)."""
+    return {a.lower(): c for c, d in lab_defs().items() for a in d.get("learned", [])
+            if a.lower() in {x.lower() for x in d.get("aliases", [])}}
+
+
+@functools.lru_cache(maxsize=None)
 def ext_alias():
     """{"... (External)" alias: canonical name}: the spellings Epic gives results copied in from elsewhere."""
     return {a: c for c, d in lab_defs().items() for a in d.get("aliases", []) if a.endswith(" (External)")}
