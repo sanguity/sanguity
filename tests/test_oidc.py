@@ -1102,6 +1102,66 @@ class OIDC(unittest.TestCase):
         self.assertEqual(r.status_code, 200, "OIDC only off: nothing to ask")
         self.assertEqual(ada.put("/api/settings/install/outside.signIn", json={"value": True}, headers=H).status_code, 200)
 
+    def test_blocking_the_providers_host_under_oidc_only_is_asked_first(self):   # #1719
+        """Under Sign in with OIDC only, a Blocked hosts change that would cover the provider's host (whatever its port,
+        or its address written another way) is asked first, as turning the provider off is: nobody can sign in, admins
+        included, not with a password nor a passkey on its own; and the command it names, which puts back the hosts
+        blocked before, lets the provider sign in again. A block of another host, a block already there, and any block
+        with OIDC only off: nothing asked."""
+        def blocks(value, **more):
+            return ada.put("/api/settings/install/outside.blocked", json={"value": value, **more}, headers=H)
+
+        def unblock_all():
+            db = dbm.connect()
+            db.execute(f"DELETE FROM settings WHERE key='outside.blocked' AND {settings.INSTALL_ROWS}")
+            db.close()
+            settings.forget_saved()
+        self.addCleanup(unblock_all)
+        ada = self.set_up()
+        self.only_on(ada)
+        host = oidc.net.host_of(self.idp.issuer)   # 127.0.0.1:port
+        self.assertEqual(blocks(["unrelated.example.org"]).status_code, 200, "another host: nothing asked")
+        for covering in ([host], ["127.0.0.1:9"], ["[::ffff:127.0.0.1]"]):
+            with self.subTest(covering):
+                value = ["unrelated.example.org", *covering]
+                r = blocks(value)
+                self.assertEqual(r.status_code, 409, r.text)
+                ask = r.json()["detail"]["confirm"]
+                said = ask["message"]
+                self.assertEqual(ask["type"], "lock them out")
+                self.assertIn("nobody can sign in", said)
+                self.assertIn("admins included", said)
+                self.assertIn("not with a password, nor a passkey on its own", said)
+                self.assertIn("Anyone signed in now stays signed in", said)
+                self.assertIn("python -m server.manage config set outside.blocked '[\"unrelated.example.org\"]'", said)
+                self.assertIn("python -m server.manage oidc-only off", said)
+                settings.forget_saved()
+                self.assertEqual(settings.install_value("outside.blocked"), ["unrelated.example.org"], "not blocked until confirmed")
+                r = blocks(value, confirm="lock them out")
+                self.assertEqual(r.status_code, 200, r.text)
+                # what it said holds: no provider, no password; ada's session is still hers
+                main.sec.throttle._fails.clear()
+                self.assertEqual(client().post("/api/login", json={"username": "ada", "password": PW["ada"]}, headers=H).status_code, 403)
+                self.assertIn("off", client().get("/api/login/oidc").json())
+                self.assertEqual(ada.get("/api/me").status_code, 200)
+                r = blocks(value + ["other.example.org"])
+                self.assertEqual(r.status_code, 200, "already blocked: nothing more to ask")
+                # the command it names puts back the hosts blocked before
+                with redirect_stdout(io.StringIO()):
+                    manage.run(["config", "set", "outside.blocked", json.dumps(["unrelated.example.org"])])
+                settings.forget_saved()   # (the running app reads it again within a few seconds: at once here)
+                oidc._cache.clear()
+                self.assertNotIn("off", client().get("/api/login/oidc").json())
+                r = client().post("/api/login/oidc/start", headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+        unblock_all()
+        r = blocks([host])
+        self.assertEqual(r.status_code, 409, "with none blocked before, the way back is the reset")
+        self.assertIn("python -m server.manage config reset outside.blocked", r.json()["detail"]["confirm"]["message"])
+        with redirect_stdout(io.StringIO()):
+            manage.run(["oidc-only", "off"])
+        self.assertEqual(blocks([host]).status_code, 200, "OIDC only off: nothing to ask")
+
     # ------------------------------------------------------------ #1109's security review
     def only_on(self, ada):
         """ada's own identity linked (her sign-in there works), then Sign in with OIDC only on."""
