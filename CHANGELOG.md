@@ -26,8 +26,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Sources → Phone and watch: when the app's watch folder isn't the one the receiver writes to, so uploads were taken
   but the card stayed on "Waiting for the first upload" or an old time, it now says the receiver got an upload the
   app can't see, when, and to check that the app and the receiver use the same `WATCH_DIR` (#1619).
-- Sources → Phone and watch: Android's Life Dashboard step now links Google Play (listed as Health Data for Home Assistant,
-  a one-time fee) as well as F-Droid, Play first (#1654).
 - Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
   `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
   instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
@@ -224,6 +222,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   (detected) now keeps it as the result's text, "Positive" or "Detected", instead of dropping it; it sets no abnormal
   flag, which only the report's own H, L or A flag does (#842). An older C-CDA uploaded again whose panel had such a
   result with no value may show that panel a second time, as the result's text is part of how the panel is recognised.
+- Sources → Phone and watch: Android's Life Dashboard step now links Google Play (listed as Health Data for Home Assistant,
+  a one-time fee) as well as F-Droid, Play first (#1654).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
