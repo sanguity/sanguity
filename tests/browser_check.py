@@ -3645,7 +3645,7 @@ LATEST993_JS = r"""async () => {
     [...a.querySelectorAll('.lt-v')].map(v => [[...v.childNodes].filter(n => !n.matches?.('.st, .vh')).map(n => n.textContent).join('').trim(),
       (v.querySelector('.st')?.textContent || '').replace(/[▲▼◆]/g, '').trim()]),
     // its range under its name (its unit after it, #1297) and its day and age under its change, said as one line as they were
-    a.querySelector('.r').textContent.replaceAll(' ' + a.dataset.unit, '') + ' · ' + a.querySelector('.c .s').textContent,
+    a.querySelector('.r').textContent.replaceAll(' ' + a.dataset.unit, '') + ' · ' + a.querySelector('.lt-day').textContent,
     (c => c && [...c.childNodes].filter(n => !n.matches?.('.vh, .s')).map(n => n.textContent).join(''))(a.querySelector('.c'))]);
   state.sel = new Set(SERIES.filter(s => !s.watch).map(s => s.name)); state.tables = new Set(state.sel); switchTab('labs', 'chart'); await frame();
   const charts = [...document.querySelectorAll('#charts .chart')].map(c => [c.dataset.lab, c._s ? c._s.unit : c.querySelector('.hd-sub .unit')?.textContent.split(' ')[0],
@@ -33134,10 +33134,47 @@ def main():
               document.querySelectorAll('#ltRows ul > li > a.lt-row[href]').length, document.querySelectorAll('#ltRows .lt-row').length, [...document.querySelectorAll('#view-labs .chart-only')].every(x => x.hidden)]""")
             bad993 = latest993(js(LATEST993_JS))
             names993 = {}
-            for a993 in js("[...document.querySelectorAll('#ltRows .lt-row')].map(a => [a.id, nice(a.dataset.lab), a.querySelector('.v').textContent, a.querySelector('.s').textContent.split(' · ').at(-1)])"):
+            for a993 in js("[...document.querySelectorAll('#ltRows .lt-row')].map(a => [a.id, nice(a.dataset.lab), a.querySelector('.v').textContent, a.querySelector('.lt-day').textContent.split(' · ').at(-1)])"):
                 said = (ax_said(page, "#" + a993[0]) or [""])[0]
                 if not said.startswith(a993[1]) or a993[3] not in said or re.sub(r"[▲▼◆]", "", a993[2]).split()[0] not in said or re.search(r"[▲▼◆]", said):
                     names993[a993[0]] = said
+            # #1694: the day a result was taken goes with the result, under its value in the Latest cell (not under the change, where it
+            # read as the change's day), and is that result's own day (the chart's table's newest row); the Change cell says what it is
+            # measured from ("since <the day of the result before>", the chart's table's next row's day), none with no result before it;
+            # the row's words read value, unit, day, then the range and trend words, then the change; at 375 and 1400 px the day is
+            # under the value, light and dark, axe-core clean
+            day1694, theme1694 = {}, js("document.documentElement.dataset.theme || null")
+            for w1694, mode1694 in ((1400, "light"), (375, "dark"), (1400, "dark"), (375, "light")):
+                page.set_viewport_size({"width": w1694, "height": 900})
+                js("t => { document.documentElement.dataset.theme = t; }", mode1694)
+                settle(300)
+                rows1694 = js("""() => [...document.querySelectorAll('#ltRows .lt-row')].map(a => { const v = a.querySelector('.v').getBoundingClientRect(), d = a.querySelector('.lt-day'),
+                    dr = d && d.getBoundingClientRect(), c = a.querySelector('.c'), cr = c.getBoundingClientRect(), lt = a.querySelector('.lt-v'), first = lt.querySelector('.val');
+                  return [a.id, a.dataset.lab, a.dataset.unit, !!d && !!d.closest('.v') && !c.contains(d), d ? d.textContent : null, c.querySelector('.s')?.textContent || null,
+                    d ? [dr.left >= v.left - 1 && dr.right <= v.right + 1, dr.top >= first.getBoundingClientRect().bottom - 1, dr.bottom <= cr.top + 1 || dr.right <= cr.left + 1 || dr.left >= cr.right - 1] : null,
+                    (x => x && x.textContent.replace(/^, /, ''))(a.querySelector('svg')?.nextElementSibling), first.textContent.trim().split(/\\s+/)[0]]; })""")
+                for id1694, lab1694, unit1694, in_v, day, since, geo, trend, val in rows1694:
+                    said = (ax_said(page, "#" + id1694) or [""])[0]
+                    at1694 = [said.find(x) for x in (val, day, trend, since or "")] if day and trend else [-1]
+                    if not in_v or not day or not geo or not all(geo) or min(at1694) < 0 and since is not None or at1694 != sorted(at1694) and since is not None:
+                        day1694[f"{w1694} {mode1694} {lab1694}"] = [in_v, day, since, geo, said]
+                    elif since is None and at1694[:3] != sorted(at1694[:3]):
+                        day1694[f"{w1694} {mode1694} {lab1694}"] = [in_v, day, since, geo, said]
+                    elif since is not None and not since.startswith("since "):
+                        day1694[f"{w1694} {mode1694} {lab1694}"] = [since, said]
+                if w1694 == 1400 and mode1694 == "light":
+                    own1694 = js("""() => [...document.querySelectorAll('#ltRows .lt-row')].map(a => { const s = SERIES.find(x => x.name === a.dataset.lab && x.unit === a.dataset.unit);
+                      const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to), last = pts.at(-1), prev = pts.findLast(p => p.ts < last.ts);
+                      return [a.dataset.lab, a.querySelector('.lt-day .nw').textContent, fmtD(last.ts), a.querySelector('.c .s')?.textContent || null, prev ? 'since ' + fmtD(prev.ts) : null]; })""")
+                    day1694.update({f"own {r[0]}": r for r in own1694 if r[1] != r[2] or r[3] != r[4]})
+                    if not own1694:
+                        day1694["no rows"] = True
+                day1694.update({f"axe {x}": 1 for x in axe_check(page, f"Labs' Latest with each day under its value, {w1694} px, {mode1694}")[0]})
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme1694)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("Latest's day (#1694): each row's day sits in the Latest cell under its value, not the Change cell, and is that result's own day; Change says "
+                  "since the day of the result before; the row reads value, unit, day, range and trend words, change; 375 and 1400 px, light and dark; axe-core clean",
+                  not day1694, dict(list(day1694.items())[:4]))
             js("applyPreset('6m'); renderLabs()")
             settle(300)
             bad993 += latest993(js(LATEST993_JS))
@@ -33209,7 +33246,7 @@ def main():
             js("scrollTo(0, 0)")
             page.focus("#ltRows .lt-row")
             settle(300)
-            fc993 = js("""(a => { const c = getComputedStyle(a), s = getComputedStyle(a.querySelector('.s')), st = a.closest('ul').querySelector('.st'), f = st && getComputedStyle(st);
+            fc993 = js("""(a => { const c = getComputedStyle(a), s = getComputedStyle(a.querySelector('.lt-day')), st = a.closest('ul').querySelector('.st'), f = st && getComputedStyle(st);
               return [c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 2, c.color !== c.backgroundColor && s.color !== s.backgroundColor, !f || f.color !== f.backgroundColor]; })(document.activeElement)""")
             page.emulate_media(forced_colors="none")
             js("applyPreset('all'); switchTab('labs', 'chart')")
@@ -33314,7 +33351,7 @@ def main():
             for zone995, fmt995 in (("Pacific/Kiritimati", "dmy"), ("Pacific/Pago_Pago", "ymd")):
                 js("([z, f]) => { useDates(z, f); applyPreset('all'); switchTab('labs', 'latest'); }", [zone995, fmt995])
                 settle(300)
-                got995 = {r[0]: r for r in js("[...document.querySelectorAll('#ltRows .lt-row')].map(a => [a.dataset.lab, a.classList.contains('old'), a.querySelector('.c .s').textContent])")}
+                got995 = {r[0]: r for r in js("[...document.querySelectorAll('#ltRows .lt-row')].map(a => [a.dataset.lab, a.classList.contains('old'), a.querySelector('.lt-day').textContent])")}
                 bad995 += [f"{zone995}: {b}" for b in latest993(js(LATEST993_JS))]
                 today995 = now995.astimezone(zi995(zone995)).date()
                 for lab995, key995 in (("Hemoglobin", "recent"), ("Ferritin", "old")):
@@ -33330,7 +33367,7 @@ def main():
                 js("t => { document.documentElement.dataset.theme = t; }", mode)
                 settle(300)
                 for k995, fg995, bg995 in js("""() => { const a = document.querySelector('#ltRows .lt-row.old');
-                    return a ? [...a.querySelectorAll(':scope :is(.n, .r, .val, .s, .c)')].map(x => [x.className, getComputedStyle(x).color, getComputedStyle(a.closest('.card')).backgroundColor]) : []; }"""):
+                    return a ? [...a.querySelectorAll(':scope :is(.n, .r, .val, .lt-day, .s, .c)')].map(x => [x.className, getComputedStyle(x).color, getComputedStyle(a.closest('.card')).backgroundColor]) : []; }"""):
                     dim995[f"{mode} {k995}"] = contrast(fg995, bg995)
                 seen995 += axe_check(page, f"Labs' Latest with a result years old, {mode}")[0]
             js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme995)
@@ -33342,7 +33379,7 @@ def main():
                   "they're printed with); how long ago it was taken by the day in the person's time zone, its day in their date format (UTC+14 and "
                   "UTC−11, dmy and ymd)", not bad995, bad995)
             check("…one taken a year or more ago dimmed and said “last taken 2 years ago”, its words still 4.5:1 in light and dark; axe-core finds nothing",
-                  len(dim995) == 10 and all(v >= 4.5 for v in dim995.values()) and not seen995, [dim995, seen995])
+                  len(dim995) >= 10 and all(v >= 4.5 for v in dim995.values()) and not seen995, [dim995, seen995])
             # ---- #1259 (in place of #996's and #1027's marks for this browser): Show, the account's own choice of Everything,
             # New since I last looked and The latest draw day, kept as a user setting; what's new is the server's, per
             # account and profile (latest_seen.py), by when results arrived, seen once Latest is left. A profile of one draw,
