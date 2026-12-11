@@ -223,6 +223,69 @@ class AliasChange(unittest.TestCase):
         self.again_nothing_new("MyChart", folder("epic-mychart/willowbrook-export"),
                                lambda labs: labs.update({"Cellularity": {"loinc": "11150-0", "aliases": []}}))
 
+    # ---------------------------------------------------------------- saved before the list knew a spelling (#1695)
+
+    @staticmethod
+    def without_liver_spellings(labs):
+        """the list as it was before it knew ALT's and AST's other names"""
+        for n in ("ALT", "AST"):
+            labs[n]["aliases"] = []
+
+    PANEL = "Comprehensive metabolic panel"
+
+    def test_saved_under_a_spelling_the_list_learned_since(self):
+        """"ALT (SGPT)" and "AST (SGOT)" saved from a metabolic panel before the list knew them as ALT's and AST's, beside
+        the ALT and AST another source gave: once the list knows them, the records as served chart them as ALT and AST,
+        without importing anything again, and so do the tests a lab name match is made to and found by; what's stored
+        keeps the names each import gave"""
+        from server import labmap, records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Saved before the spelling")
+        self.save(pid, self.previewed(pid, csv(*[[d, t, v, "U/L", r, "", t, ""] for d in ("2026-01-10", "2026-04-10")
+                                                 for t, v, r in (("ALT", "29", "7 - 56"), ("AST", "25", "10 - 40"))])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.PANEL, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.PANEL, ""],
+                                               ["2026-03-02", "AST (SGOT)", "27", "U/L", "10 - 40", "", self.PANEL, ""])))
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [("2026-03-02", 31)], "charted apart before")
+
+        use_list()
+        records.forget()   # (as a restart into the new list does)
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [])
+        self.assertEqual(self.points(pid, "AST (SGOT)"), [])
+        self.assertEqual(self.points(pid, "ALT"), [("2026-01-10", 29), ("2026-03-02", 31), ("2026-04-10", 29)])
+        self.assertEqual(self.points(pid, "AST"), [("2026-01-10", 25), ("2026-03-02", 27), ("2026-04-10", 25)])
+        db = dbm.connect()
+        try:
+            stored = {s["name"] for s in records.assemble(db, pid, raw=True)["labs"]}
+            tests = {t["name"] for t in labmap.tests(db, pid)}
+            found = {ident[1] for ident in labmap.charted_as(db, pid, "ALT")}
+        finally:
+            db.close()
+        self.assertTrue({"ALT (SGPT)", "AST (SGOT)", "ALT", "AST"} <= stored, stored)
+        self.assertFalse({"ALT (SGPT)", "AST (SGOT)"} & tests, tests)
+        self.assertEqual(found, {"ALT", "ALT (SGPT)"})
+
+    def test_kept_as_its_own_test_stays_apart_once_the_list_learns_its_name(self):
+        """"SGPT" kept as its own test by a choice remembered for it, then the list making it a spelling of ALT: still
+        charted apart, as chosen"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Kept before the spelling")
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "7 - 56", "", "", ""])))
+        j = self.previewed(pid, csv(["2026-02-10", "SGPT", "33", "U/L", "7 - 56", "", "", ""]))
+        self.save(pid, j, {next(e for e in j["labs"] if e["name"] == "SGPT")["ref"]: None})
+        use_list()
+        records.forget()
+        self.assertEqual(self.points(pid, "SGPT"), [("2026-02-10", 33)])
+        self.assertEqual(self.points(pid, "ALT"), [("2026-01-10", 29)])
+
+    def test_a_csv_again_once_the_list_knows_its_spelling(self):
+        """A CSV with "ALT (SGPT)" saved before the list knew it, uploaded again after: nothing new"""
+        files = csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.PANEL, ""],
+                    ["2026-03-02", "AST (SGOT)", "27", "U/L", "10 - 40", "", self.PANEL, ""])
+        use_list(self.without_liver_spellings)
+        self.again_nothing_new("CSV spelled", files, None)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

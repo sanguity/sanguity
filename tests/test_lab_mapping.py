@@ -1324,6 +1324,43 @@ class LabMapping(unittest.TestCase):
             db.close()
         self.assertEqual(stored, [("Hemoglobin", ""), ("Made-up assay (fictional)", ""), ("Potassium, Blood", ""), ("WBC", ""), ("WBC", "My clinic's own panel")])
 
+    # ---------------------------------------------------------------- ALT and AST by their other names (#1695)
+
+    CMP1695 = "Comprehensive metabolic panel"
+
+    def liver_enzymes(self, name):
+        """A profile with ALT and AST from one source (each ordered on its own, three results each) and then a
+        comprehensive metabolic panel from another naming them "ALT (SGPT)" and "AST (SGOT)" (one result each)."""
+        pid = self.profile(name)
+        self.save(pid, self.previewed(pid, csv(*[[d, t, v, "U/L", r, "", t, ""] for d in ("2026-01-10", "2026-02-10", "2026-04-10")
+                                                 for t, v, r in (("ALT", "29", "7 - 56"), ("AST", "25", "10 - 40"))])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.CMP1695, ""],
+                                               ["2026-03-02", "Potassium", "4.2", "mmol/L", "3.5 - 5.1", "", self.CMP1695, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.CMP1695, ""],
+                                               ["2026-03-02", "AST (SGOT)", "27", "U/L", "10 - 40", "", self.CMP1695, ""])))
+        return pid
+
+    def test_alt_and_ast_by_their_other_names_are_the_lists(self):
+        """lab-aliases.json knows ALT's and AST's other names (letter case aside), and their LOINC codes"""
+        from server.importers import common
+        for n in ("ALT (SGPT)", "SGPT", "Alanine aminotransferase", "ALANINE AMINOTRANSFERASE", "alt (sgpt)"):
+            self.assertEqual(common.canonical_lab(n), "ALT", n)
+        for n in ("AST (SGOT)", "SGOT", "Aspartate aminotransferase", "ASPARTATE AMINOTRANSFERASE"):
+            self.assertEqual(common.canonical_lab(n), "AST", n)
+        self.assertEqual([common.canonical_lab("Liver enzyme (fictional)", c) for c in ("1742-6", "1920-8")], ["ALT", "AST"])
+
+    def test_alt_and_ast_from_a_panel_and_another_source_are_one_series_each(self):
+        """ALT and AST from one source and "ALT (SGPT)" and "AST (SGOT)" from a metabolic panel from another: one ALT
+        and one AST in the records as served, every result in it; the panel's result rows keep the names as reported"""
+        pid = self.liver_enzymes("One ALT")
+        data = self.data(pid)
+        names = {s["name"] for s in data["labs"]}
+        self.assertFalse({"ALT (SGPT)", "AST (SGOT)"} & names, names)
+        self.assertEqual(self.points(pid, "ALT"), [("2026-01-10", 29), ("2026-02-10", 29), ("2026-03-02", 31), ("2026-04-10", 29)])
+        self.assertEqual(self.points(pid, "AST"), [("2026-01-10", 25), ("2026-02-10", 25), ("2026-03-02", 27), ("2026-04-10", 25)])
+        rows = {r[0] for d in data["details"].values() if isinstance(d, dict) for r in d.get("rows") or [] if isinstance(r, list) and r}
+        self.assertTrue({"ALT (SGPT)", "AST (SGOT)"} <= rows, rows)
+
     # ---------------------------------------------------------------- Sanguity's names (#1332)
 
     def test_each_display_is_one_labs_plain_name(self):
