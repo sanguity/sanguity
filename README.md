@@ -265,7 +265,11 @@ checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it i
 is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
 of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. Its
+and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
+keeps nginx's limits (#1519, #1640): a connection's TLS handshake must finish within 60 seconds (Python's own limit),
+a request's head must all arrive within 60 seconds, and its body may not stop arriving for 60 seconds, or the
+connection is closed; and it holds at most 1,024 connections at once, closing any more without an answer as soon as
+its handshake is done (until then it holds a file descriptor, for those 60 seconds at most). Its
 **HSTS** setting (off by default, #1177) makes that port send `Strict-Transport-Security: max-age=31536000`: a browser
 that has seen it then uses only HTTPS for the whole host name for a year, whatever the port, so the plain-http
 `WEB_PORT` on that name (and anything else served over plain http on it) stops working there, and turning it off
