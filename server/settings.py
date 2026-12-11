@@ -1448,13 +1448,45 @@ def _read_saved(why=None):
         return None
     finally:
         db.close()
-    out = {}
+    out, failed = {}, set()
     for key, value in rows:
         try:
             out[key] = SETTINGS[key].clean(json.loads(value))   # a value no longer accepted is left at its default
         except (ValueError, TypeError):
-            continue
+            if key in STRICTEST or key == "outside.blocked":   # (#1718's review) never the default: fails closed
+                out[key], said = _read_back(key, value)
+                failed.add(key)
+                if key not in _row_said:
+                    _row_said.add(key)
+                    print(f"[settings] The saved {key} can't be read back as it is: {said}. Save it again (on its "
+                          f"page, or python -m server.manage config set {key} VALUE).", flush=True)
+    _row_said.intersection_update(failed)   # read well again: said again should it fail again
     return out
+
+
+_row_said = set()   # (#1718's review) the keys whose saved row was said not to read back, once each
+
+
+def _read_back(key, text):
+    """(#1718's review) A saved row of a setting that guards something, which doesn't pass its check (or isn't JSON):
+    (the value in force, what the log says, never a value). One of STRICTEST's: its strictest. Blocked hosts: the hosts
+    that still pass, one by one."""
+    if key in STRICTEST:
+        return strictest()[key], "its strictest value is in force meanwhile"
+    try:
+        raw = json.loads(text)
+    except ValueError:
+        raw = None
+    if not isinstance(raw, list):
+        return [], "it isn't a list of hosts, so none of it is blocked"
+    kept, gone = [], 0
+    for h in raw:
+        try:
+            kept += [x for x in host_list([h]) if x not in kept]
+        except (ValueError, TypeError):
+            gone += 1
+    return kept, (f"{gone} host{'' if gone == 1 else 's'} in it didn't pass and {'was' if gone == 1 else 'were'} "
+                  f"dropped; the other {len(kept)} stay blocked")
 
 
 def saved_values():
