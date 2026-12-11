@@ -1,6 +1,6 @@
 # Explain what records mean (#1520): design
 
-Status: design for 0.4.0, waiting for the owner's decisions (section 9). Schema block 75-76: **not used** (section 5.1).
+Status: design for 0.4.0, waiting for the owner's decisions (section 9). No schema step (section 5.1).
 
 ## 1. Intent and why
 
@@ -134,8 +134,7 @@ stays the main reference, and contributors may adapt its public-domain wording c
 
 ### 5.1 Data: `explanations.json` (repository root, beside `lab-aliases.json`). No schema steps.
 
-The design stores nothing per person and adds no settings, so the schema block 75-76 is unused and can go back to
-the pool. There is no setting to hide the `?`: today's link has none, and the `?` doesn't grow (designer's call).
+The design stores nothing per person and adds no settings, so it needs no schema step. There is no setting to hide the `?`: today's link has none, and the `?` doesn't grow (designer's call).
 
 ```json
 {
@@ -546,7 +545,8 @@ pass, whenever one is available, flips `reviewed` per entry in its own PR.
    - (c) Everything in the issue: labs, panels, units, results words, Costs words and record kinds.
    - Trade-off: (c) is about 240 entries of writing and review, but it is the only option that answers the whole
      problem, and the owner has said not to cut scope for effort.
-   - **Pick: (c).**
+   - **Pick: (c).** (reviewer: answered by the owner on 2026-12-11, everything in these designs ships in 0.4.0, so
+     this is (c) and no longer a question.)
 2. **The review bar before an entry ships.**
    - (a) Ship with a second contributor's review against the cited public-domain sources, with `reviewed: false` and
      "Not reviewed by a clinician yet." shown, exactly as condition presets do.
@@ -559,7 +559,9 @@ pass, whenever one is available, flips `reviewed` per entry in its own PR.
    - (b) No, in place only.
    - Trade-off: the page adds one view and its browser check. It gives screen-reader and keyboard users one place to
      read everything, and it gives reviewers one place to read the text in context.
-   - **Pick: (a).**
+   - **Pick: (a).** (reviewer: answered by the owner's 2026-12-11 decision that everything designed here ships, so
+     the Words page is built, slice 11; it is a tab in `settings.TABS` after Documents' `documents`, under More by
+     default, as Documents' tab is.)
 4. **Share links and the visit summary.**
    - (a) Neither.
    - (b) Share links only, the shown labs' entries.
@@ -578,7 +580,7 @@ pass, whenever one is available, flips `reviewed` per entry in its own PR.
    - **Pick: (a).** LOINC stays as keys only. Its Consumer Names are names, not explanations, and copying them would
      add Regenstrief's notice duty for no gain.
 
-**Designer's calls** (not owner decisions): no schema steps, with 75-76 returned; no setting to hide the `?`;
+**Designer's calls** (not owner decisions): no schema steps; no setting to hide the `?`;
 nothing shown where no entry and no page exist; one shared popover; the matcher moved into `lab_keys.py`; no
 explanations for medicines or conditions; #1017-style groupings stay in `lab-aliases.json`; Costs words credited
 "Written for Sanguity".

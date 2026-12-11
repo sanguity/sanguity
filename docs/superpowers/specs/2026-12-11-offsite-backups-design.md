@@ -1,6 +1,6 @@
 # Encrypted off-site backups (design)
 
-2026-12-11. Issue #156 (now in ROADMAP.md, "Services around the app"). Schema step 78. Release 0.4.0.
+2026-12-11. Issue #156 (now in ROADMAP.md, "Services around the app"). One schema step (OFF here: the next free step when it lands). Release 0.4.0.
 
 ## 1. Intent and why
 
@@ -292,10 +292,10 @@ the old server if it comes back.
 The first-run setup page (`www/setup.html`) adds one line: "Recovering from an off-site copy? Stop here and see
 README → Off-site copies → Recovering on a new machine." (designer's call: there is no web restore, per §2).
 
-### 5.6 Data (schema step 78)
+### 5.6 Data (step OFF)
 
 ```sql
--- version 78: off-site copies (#156): what was sent where, and the off-site thread's runs
+-- version OFF (the next free step): off-site copies (#156): what was sent where, and the off-site thread's runs
 CREATE TABLE offsite_copies(
     id INTEGER PRIMARY KEY,
     target TEXT NOT NULL,          -- sha256 hex of kind|endpoint|bucket-or-folder|prefix: a change of target starts afresh
@@ -337,8 +337,7 @@ CREATE TABLE offsite_runs(        -- as backup_runs (version 28)
   phrase than the envelope at the target. `offsite_copies` and `offsite_runs` are also kept as today's (copied into
   the restored database, as `_keep_access` copies today's activity, `backup.py:1076`), because they describe the
   target as it is now, not as it was.
-- If the updater design (#1598, step 77) hasn't merged when this does, this takes 77 and the updater 78 (tell the
-  lead). The two are independent.
+- Independent of the updater's step UPD: whichever merges first takes the lower position (reviewer).
 - `docs/database.md`: a section "Off-site copies (install-wide)", and the "What is encrypted" table gets the four
   meta keys.
 
@@ -463,7 +462,10 @@ on colour.
   recovery.
 - **Updater (#1598):** its pre-update backup is sent like any other. The freeze pauses the off-site thread too.
 - **Outside connections:** a new purpose, "Off-site backups", with its host, listed with first and last contact and
-  a count, like the others.
+  a count, like the others. It is a new kind in `outside.KINDS`, `"offsite"`: ("Off-site backups", switch
+  `outside.offsite`, on by default as `outside.notifications` is, "Copies of backups sent to the target an admin set
+  up.", "Nothing is sent or checked; copies already there are kept."), following the pattern the finance design §5.3
+  owns (reviewer). The diagnostic report lists the switch.
 
 ## 6. Security and privacy review
 
@@ -547,7 +549,7 @@ restore, start the app, and compare `manage list` and event counts with the orig
    - Scope: `server/offsite.py`: `K_out` derivation, seal and unseal with `SGS1`, the envelope format, the phrase
      generation with the wordlist, `remember_keys`, and retention selection, all as pure functions.
    - Done when their unit tests pass. No routes and no network.
-2. **Schema 78 and settings.**
+2. **Step OFF and settings.**
    - Scope: the tables, the install settings, the meta keys in `atrest` and `INSTALL_META`, restore keeping today's,
      and `docs/database.md`.
    - Done when the schema, restore and reseal tests pass.

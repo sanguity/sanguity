@@ -1,8 +1,8 @@
 # Claim appeals and bill disputes (design)
 
 2026-12-11, on `dev` at 1597a641 (schema 63). Builds on Costs (claims, bills #1128, plan years #1127) and on Documents
-(2026-12-11-documents-design.md: the catalogue and its fixed Kind list, which gains **Appeal**). Schema **73** from the
-block 70-74.
+(2026-12-11-documents-design.md: the catalogue and its fixed Kind list, which gains **Appeal**). One schema step, called
+**APL** here: the next free step when it lands, after Documents' DOC-2 (reviewer: no fixed number; order in 2026-12-11-0.4.0-overview.md).
 
 ## 1. Intent and why
 
@@ -80,7 +80,7 @@ and nothing after it:
 
 ## 5. The design
 
-### 5.1 Data (schema 73)
+### 5.1 Data (step APL)
 
 ```sql
 CREATE TABLE claim_appeals(
@@ -96,7 +96,7 @@ CREATE TABLE claim_appeals(
 CREATE INDEX claim_appeals_profile ON claim_appeals(profile_id);
 ```
 
-As `cost_bills`. Step 73 lands after 70-72 (Documents) and 64-69; docs/database.md gets its paragraph, its row in
+As `cost_bills`. Step APL lands after Documents' DOC-2 (whose Kind list it extends); docs/database.md gets its paragraph, its row in
 "What is encrypted" and "What a deletion removes"; `atrest.FIELDS` gains `claim_appeals.body`; `PLAIN` the names and
 times with why (as `cost_bills`'). The body (`server/appeals.py`, `check(fields)` as `costplan.check_bill`):
 
@@ -285,7 +285,7 @@ cases: a Sent date before the denial is refused with its message announced and f
 
 ## 8. Slices (one PR each, after Documents slice 3)
 
-1. **Appeals of claims** (schema 73): table, `appeals.py`, routes, records' `appeals`, the claim drawer's section and
+1. **Appeals of claims** (step APL): table, `appeals.py`, routes, records' `appeals`, the claim drawer's section and
    form, the Kind Appeal and document links, export and restore. *Done when* 7's server tests for claims pass, a viewer
    can't change one, and the drawer shows the demo's appeal.
 2. **Costs views**: the Claims chip and filter, the Appeals card, the Summary figure, the calendar feed, the letter
@@ -297,7 +297,7 @@ cases: a Sent date before the denial is refused with its message announced and f
 
 1. **An appeal: its own record linked to its letters, or the fields of an Appeal document?**
    - *Its own record (recommended):* an appeal with no letter yet, or with three, or with levels, is one thing; Costs
-     reads it directly; Kind Appeal marks the letters and links them. One table (schema 73).
+     reads it directly; Kind Appeal marks the letters and links them. One table (step APL).
    - *Fields of the Appeal document:* no new table; but an appeal needs a document to exist, several letters make
      several appeals, and a bill dispute can't be expressed.
    - Pick: its own record.

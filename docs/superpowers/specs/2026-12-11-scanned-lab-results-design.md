@@ -2,8 +2,7 @@
 
 2026-12-11, on `dev` at 1597a641 (schema 63). Builds on text recognition (#1129, `server/ocr.py`) and the PDF lab
 report importer (#95, `server/importers/pdf_labs.py` and `pdf_layouts/`). Works on its own; with Documents
-(2026-12-11-documents-design.md) it is the Kind "Lab report"'s action. **No schema step** (the block's 74 stays unused
-by this design).
+(2026-12-11-documents-design.md) it is the Kind "Lab report"'s action. **No schema step**.
 
 ## 1. Intent and why
 

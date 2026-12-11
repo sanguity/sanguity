@@ -1,7 +1,6 @@
 # What's new since the last import (design)
 
-Status: design for 0.4.0, 2026-12-11. Takes **schema step 86** (`news_seen`). Steps 87-88 are Records that need a
-look's; Household takes none.
+Status: design for 0.4.0, 2026-12-11. Takes one schema step (**NEWS** here: the next free step when it lands; `news_seen`).
 
 ## 1. Intent and why
 
@@ -81,10 +80,10 @@ Recommended: **B**.
 
 ## 5. The design
 
-### Data: schema step 86
+### Data: step NEWS
 
 ```sql
--- version 86: what's new since each account last looked at a profile's Overview (whats_new.py). Its marker: the
+-- version NEWS (the next free step): what's new since each account last looked at a profile's Overview (whats_new.py). Its marker: the
 -- newest import it had been shown when it dismissed What's new, and when. An import is new to the account when its
 -- id is greater and someone else brought it. Kept across a restore with today's access (backup.ACCESS_TABLES), and
 -- gone when the account's access to the profile ends (accounts.end_lost_access).
@@ -228,7 +227,7 @@ No new entry. The notification send/fail entries are as today (`notify.fail`, In
 ## 7. Testing
 
 Unit (tests/test_whats_new.py, tests/test_notify.py additions):
-- Upgrade 85→86: every membership gets a row at the newest import; a profile with no imports gets 0.
+- Upgrade to step NEWS: every membership gets a row at the newest import; a profile with no imports gets 0.
 - New member: starts at the newest import; nothing new.
 - An import by me (typed in; upload confirmed by me) is not new to me, new to my co-editor.
 - A connected pull and `manage import` are new to everyone.
@@ -257,7 +256,7 @@ browser_check parts ("whats-new"):
 
 ## 8. Slices (one PR each)
 
-1. **Marker and summary on the server.** Schema 86, whats_new.py, routes_news.py, ACCESS_TABLES, end_lost_access,
+1. **Marker and summary on the server.** Step NEWS, whats_new.py, routes_news.py, ACCESS_TABLES, end_lost_access,
    membership start, unit tests. Done when the unit tests pass and the backup table check passes.
 2. **Overview card.** ovNews, Done, units and flags as on Latest, About words, phone layout. Done when browser_check
    "whats-new" Overview parts pass with axe.
@@ -265,7 +264,7 @@ browser_check parts ("whats-new"):
    results as the summary for the fixture.
 4. **Notification widened.** Triggers on every import path, coalescing, new words, the switch always shown, README
    Notifications paragraph. Done when the notify tests pass, including the exact-body assertion per path.
-5. **Docs.** README "What you get" (Overview line), Notifications, docs/database.md (version 86), CHANGELOG.
+5. **Docs.** README "What you get" (Overview line), Notifications, docs/database.md (step NEWS's version), CHANGELOG.
 
 ## 9. Owner decisions
 
@@ -276,7 +275,9 @@ browser_check parts ("whats-new"):
      for Ben, 2 flagged"), off by default, with a warning that notifications show on lock screens. Useful, but it is
      the first health detail any notification would carry.
    - (c) As (b) but counts only, never flags.
-   **Recommended: (a) for 0.4.0**; revisit with the push relay idea (#160).
+   **Recommended: (a) for 0.4.0**; revisit with the push relay idea (#160). (reviewer: if (b) or (c), it uses the
+   per-person, per-profile detail opt-in the refill design sets up, 5.6 there, as a `results_counts` opt-in row: no
+   new mechanism.)
 
 2. **Does the "results" notification's wording change to "new records"?** Existing subscribers have seen "new
    results" (connected sources only, hidden in 0.3.x, so few). (a) Change to "new records" (accurate for uploads of

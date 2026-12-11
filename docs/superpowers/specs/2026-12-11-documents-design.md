@@ -3,11 +3,12 @@
 2026-12-11, on `dev` at 1597a641 (schema 63). Issues #1398 (proposal, with the owner's decisions of 2026-12-05) and
 its slices #1399, #1400, #1401, #1402. The first copy of this design (sanguity-handoff/documents-design.md, on main at
 867551b9) was checked line by line against today's code; what changed since is marked **(changed)**. Its schema
-numbers 61-63 were taken by other work; this design uses **70, 71, 72** from the block 70-74.
+numbers 61-63 were taken by other work; this design needs three schema steps, called **DOC-1, DOC-2 and DOC-3**
+here, each the next free step in `db.SCHEMA` when its PR merges; the landing order is in 2026-12-11-0.4.0-overview.md (reviewer: no fixed numbers).
 
 Two other 0.4.0 designs build on this one: reading lab results from a scanned report
 (2026-12-11-scanned-lab-results-design.md, the Kind "Lab report"'s action) and claim appeals
-(2026-12-11-claim-appeals-design.md, the Kind "Appeal", schema 73).
+(2026-12-11-claim-appeals-design.md, the Kind "Appeal", its own step APL).
 
 ## 1. Intent and why
 
@@ -130,15 +131,15 @@ text and knows the providers; it lacks the page and the catalogue.
 
 ### 5.1 Schema steps (each in docs/database.md, and `atrest.FIELDS` / `PLAIN` in step)
 
-The steps are list positions in `db.SCHEMA`, so 70 lands only after 64-69. If those haven't merged when a slice is
-ready, the lead orders the merge train; a step is never a placeholder.
+The steps are list positions in `db.SCHEMA`: each takes the next free position when its PR merges (0.3.x may still
+add steps before them; the overview orders the 0.4.0 ones). A step is never a placeholder.
 
-- **70 (slice 2):** `ALTER TABLE documents ADD COLUMN sha TEXT;` and `CREATE INDEX documents_sha ON documents(profile_id, sha);`.
+- **DOC-1 (slice 2):** `ALTER TABLE documents ADD COLUMN sha TEXT;` and `CREATE INDEX documents_sha ON documents(profile_id, sha);`.
   `sha` is `HMAC-SHA256(key derived from the pepper, file bytes)` hex, first 32 characters, as `records._key_secret`
   derives its key (label `b"sanguity document bytes\x00"`): it survives a key rotation (the pepper never changes) and
   says nothing about the file to someone holding only the database. NULL until worked out. Listed in `PLAIN` with why
   (a keyed hash).
-- **71 (slice 3):**
+- **DOC-2 (slice 3):**
 
   ```sql
   CREATE TABLE doc_catalog(
@@ -166,9 +167,9 @@ ready, the lead orders the merge train; a step is never a placeholder.
   `keyDocs` setting, writes a `doc_catalog` row per mark (`kind: "key"`, `keyKind`, `kept`, `filed: true`), sets the
   setting to `{}` (not deleted: an older export's `settings.json` still names it, and restore maps it, 5.6) and clears
   the marker, all in one transaction, idempotent (a row for a key already there is left as it is). A restored backup
-  from before step 71 runs the step, and so the move, again. `FIELDS` gains `doc_catalog.key`, `doc_catalog.body`,
+  from before step DOC-2 runs the step, and so the move, again. `FIELDS` gains `doc_catalog.key`, `doc_catalog.body`,
   `doc_tags.name`; `PLAIN` gains `key_hash` and `colour` with why.
-- **72 (slice 4):** `doc_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id … ON DELETE CASCADE, position INTEGER
+- **DOC-3 (slice 4):** `doc_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id … ON DELETE CASCADE, position INTEGER
   NOT NULL, body TEXT NOT NULL /* encrypted: match, words, field, add tags, kind, from, on */, created_by, created,
   changed_by, changed)`. `FIELDS` gains `doc_rules.body`.
 
@@ -258,7 +259,7 @@ request. The drawer's Download uses `?download=1`. Closes #1227 item 1.
 - No match: "Nothing matches “dental” in Kind: Letter." with **Clear filters**.
 - Inbox empty (slice 3): "Nothing waiting. Documents you add wait here until you file them."
 
-### 5.4 Adding documents (slice 2, schema 70)
+### 5.4 Adding documents (slice 2, step DOC-1)
 
 **Entry points.** The page's **Add documents**; Add → Records → **Document** (`nav.js`, replacing nothing yet); files
 dropped on the Documents page (`www/js/drop.js`). Type records in loses its "Letter or document" form
@@ -318,7 +319,7 @@ catalogue row (deleted in the same transaction by key hash) and its upload's raw
 records, so it can't be deleted on its own. Hide keeps it out of sight." Logged `documents` `{change: "delete",
 count: 1}`. A Delete is final; the drawer asks "Delete Letter from Dr. Lin? Its file and the text found in it go too."
 
-### 5.5 The catalogue (slice 3, schema 71)
+### 5.5 The catalogue (slice 3, step DOC-2)
 
 **Details in the drawer** (owners and editors edit in place; viewers read):
 
@@ -376,7 +377,10 @@ moves the records' revision (`records._bump`), as a key document mark does. `key
 An unapplied row (its document gone) stays, as edits do, and comes back with its document.
 
 **Inbox.** The left column's first item, with its count; a row in it has **Mark filed** at its end. A document added
-by hand shows "New" in the Timeline too, until filed (designer's call: it's where people also look).
+by hand shows an "In the Inbox" chip in the Timeline too, until filed (designer's call: it's where people also look; reviewer: not "New", which Labs → Latest and What's new already use for "arrived since you
+looked"). The Inbox is a filing state, not a question Sanguity can't settle, so it stays on Documents and is not a
+section of Sources → Waiting for you (which 2026-12-11-needs-a-look-design.md owns); a documents import waiting at its
+review is listed there as every import is (reviewer).
 
 **Bulk edit.** Checking a row shows a bar above the list: "3 selected · Add tag ▾ · Remove tag ▾ · Kind ▾ · From… ·
 Mark filed · Download · Clear". Shift+click and Shift+arrows extend the selection; the bar is a `role="toolbar"` with
@@ -405,14 +409,16 @@ document (the zip logs each document in it).
 - **Sharing-only port (#1339):** none of these routes are on it.
 - **Demo:** `demo/generate.py` gives the demo's documents kinds, tags (four: Dental, Insurance, Hospital stay, School
   forms), a From, a note on a few, two in the Inbox and one Key document, so screenshots and the public demo (#1176)
-  show the page. In demo mode every write here is refused by #1176's middleware; the page shows no Add documents.
+  show the page. In demo mode every write here is refused by #1176's route policy (`route_policy.DEMO`, owned by the demo-mode
+design: each route here gets its verdict in the slice that adds it); the page shows no Add documents.
 - **Key rotation:** the new encrypted columns are in `atrest.FIELDS`, so `rotate` re-encrypts them; `sha` and
   `key_hash` are pepper-keyed, unchanged by a rotation (pinned by a test).
 - **Deletion:** a profile's deletion cascades the three tables. An import's undo leaves catalogue rows (they're the
   profile's), except Delete's own import (5.4). Docs/database.md's "What a deletion removes" gains them.
-- **Diagnostic report (#1118):** may count documents, catalogue rows and tags; never names.
+- **Diagnostic report (#1118):** counts documents, catalogue rows and tags; never names (the fields are in the
+  diagnostic design's list, which owns them).
 
-### 5.7 Suggestions and rules (slice 4, schema 72)
+### 5.7 Suggestions and rules (slice 4, step DOC-3)
 
 **Suggestions.** When a document added by hand has its text read (`ocr.read_one` finishes with `found`), the OCR
 thread works out, from the text and file name, and keeps in the catalogue row's body as `suggest`: a **date** (the
@@ -474,7 +480,7 @@ settings write.
   PDF, a zero-byte file, a file over the cap: each a 400 with its plain message and no rows written (count rows before
   and after; property-style over random byte strings with Hypothesis if #1342 lands, else 200 seeded random blobs).
 - Already here: the same bytes twice refused naming the first; same name, other bytes added; the backfill gives a
-  pre-70 document its sha; a key rotation leaves sha and key_hash as they were.
+  pre-DOC-1 document its sha; a key rotation leaves sha and key_hash as they were.
 - Delete: removes event, document row, file, `document_text`, catalogue row and the raw upload file (paths checked on
   disk); refused (409) for a portal's document; a viewer 403.
 - Catalogue: a re-pull (fixture FHIR import, undo, import again) keeps kind, tags, note, From; Title edits a rename
@@ -500,15 +506,15 @@ no checkboxes, no Edit. Failure cases: the Already here refusal is announced (`r
    *Done when* every document the Timeline shows is listed and none it hides, a word only in a scan's text finds it, a
    download is named "2026-10-26 Letter from Dr. Lin.pdf" (server test with hostile titles), a viewer browses, and the
    browser checks pass.
-2. **Adding** (#1400, schema 70): Add documents, one document of pages, Scan pages, drop, Add → Document, Already
+2. **Adding** (#1400, step DOC-1): Add documents, one document of pages, Scan pages, drop, Add → Document, Already
    here, Delete, the sha backfill, Type records in's form removed. *Done when* the tests of 7 for Add, Already here
    and Delete pass and an editor can add and delete while a viewer gets 403.
-3. **The catalogue** (#1401, schema 71): Details, Kind (with `docType` kept by the FHIR and C-CDA importers), From,
+3. **The catalogue** (#1401, step DOC-2): Details, Kind (with `docType` kept by the FHIR and C-CDA importers), From,
    Tags and their settings card, Note, Kept at, Inbox and Mark filed, bulk edit and zip, the Timeline's Tags filter, Key
    documents moved, export and restore. *Done when* a re-pull keeps the catalogue, a viewer can't change it, the
    emergency card says the same as before the upgrade, export → import round-trips, and every new column is in
    `FIELDS` or `PLAIN`. A closing check (ACC, ENC, IN, OUT, DATA in depth, plus the app test) follows this slice.
-4. **Suggestions and rules** (#1402 part 1, schema 72). *Done when* 7's rule and suggestion tests pass.
+4. **Suggestions and rules** (#1402 part 1, step DOC-3). *Done when* 7's rule and suggestion tests pass.
 5. **Saved views and the Overview card** (#1402 part 2). *Done when* a saved view is one account's alone (another
    account on the profile doesn't see it) and the card lists the view's five newest.
 
