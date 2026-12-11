@@ -3740,6 +3740,12 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
    the record adds muted under the title; nothing cut short: a long title or line wraps */
 #ovRecent>.rec-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--sp-3);row-gap:2px;align-items:baseline;border-bottom:0;border-top:1px solid var(--ring);border-radius:0;padding:var(--sp-2) var(--sp-1)}
 #ovRecent>.ov-h+.rec-row{border-top:0}
+#ovRecent{container-type:inline-size}
+@container (width < 12em){   /* (#1458: “workouts” broken at 900 px with text at 200%) the time under the title, not a column of its own beside it */
+  #ovRecent>.rec-row{grid-template-columns:auto minmax(0,1fr)}
+  #ovRecent>.rec-row>:is(.r,.s){grid-column:2}
+  #ovRecent>.rec-row>.r{justify-self:start}
+}
 #ovRecent>.rec-row>.n,#ovRecent>.rec-row>.s{overflow-wrap:anywhere}
 #ovRecent>.rec-row>.r{margin:0;white-space:nowrap}
 #ovRecent>.rec-row>.s{grid-column:2 / -1;color:var(--muted)}
