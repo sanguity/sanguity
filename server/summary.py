@@ -372,7 +372,7 @@ def _series(data, rcfg=None):
                 and common.finite(join[1]) and join[1] > 0:
             # each judged in the unit it came in first, a range from Settings by that unit's (as the page applies
             # them, before it converts: www/js/store.js), then converted with it
-            moved = [convert(_judged(p, s["name"], unit, rcfg), unit, join[0], float(join[1]), 0.0) for p in pts]
+            moved = [convert(_judged(p, s["name"], unit, rcfg), unit, join[0], join[1], 0.0) for p in pts]
             if all(q is not None for q in moved):
                 pts, unit, judged = moved, join[0], True
         for n, p in enumerate(pts):
