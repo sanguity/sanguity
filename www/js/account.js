@@ -64,7 +64,13 @@ function curAsked(on) {
 $("#pwForm").onsubmit = async ev => {
   ev.preventDefault();
   if (typeof cancelReauth === "function") cancelReauth();
-  if ($("#pwNew").value !== $("#pwNew2").value) return pwSay("The new passwords don't match.", true);
+  // (#1510) each empty field, or the mismatch, said on its own field: marked invalid, described by the words, focused
+  const said = (f, text) => { fieldSaid($("#pwErr"), text, f, $("#pwFeeds")); if (f) { f.closest("label").after($("#pwErr")); $("#pwErr").scrollIntoView({block: "nearest"}); } };
+  said(null, "");
+  if (!$("#pwCur").closest("label").hidden && !$("#pwCur").value) return said($("#pwCur"), "Type your current password.");
+  if (!$("#pwNew").value) return said($("#pwNew"), "Type a new password.");
+  if (!$("#pwNew2").value) return said($("#pwNew2"), "Type the new password again.");
+  if ($("#pwNew").value !== $("#pwNew2").value) return said($("#pwNew2"), "The new passwords don't match.");
   pwSent(ev.target);
   try {
     const r = await call("me/password", "POST", {current: $("#pwCur").value, new: $("#pwNew").value});
@@ -185,7 +191,7 @@ async function loadTwoFactor(focus = false) {
     tfHint(`Ask for a code from an authenticator app as well as your password, so a stolen password alone can't open your records.` +
       (st.required ? " This server requires it." : ""));
     // your password first (#590: a device left signed in could turn on an app of its own and lock you out), with Show
-    const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
+    const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password, to turn on two-factor sign-in", required: true});
     body.replaceChildren(el("form", {class: "row", onsubmit: ev => { ev.preventDefault(); pwSent(ev.target); startTwoFactor(pw.value); }},
       pwOff() ? null : pwField(pw).box, el("button", {class: "btn primary", type: "submit", text: "Turn on"})));
     if (focus) tfFocus(pw);
@@ -197,8 +203,8 @@ async function loadTwoFactor(focus = false) {
     (st.codes_stopped ? " But codes from your authenticator app are stopped: too many wrong ones were entered since the last right one, " +
       "so someone may know your password. Change your password, then sign in once with a recovery code to use codes again, " +
       "or ask an admin to reset your two-factor sign-in." : ""));
-  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "Code from the app", "aria-label": "Code from your authenticator app"});
-  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password"});
+  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "Code from the app", "aria-label": "Code from the app, to make new recovery codes"});
+  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password, to turn it off"});
   body.replaceChildren(
     el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
       if (typeof cancelReauth === "function") cancelReauth();
@@ -225,7 +231,7 @@ async function startTwoFactor(password) {
   let s;
   try { s = await proved(() => call("me/2fa/start", "POST", {password}), $("#twofa"), "turn on two-factor sign-in"); } catch (e) { return !e.superseded && say("#tfMsg", e.message, true); }
   sayIn($("#tfMsg"), "");   // (#1433) a wrong password's refusal, no longer so
-  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123 456", "aria-label": "Code from your authenticator app", required: true});
+  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123 456", "aria-label": "Code from your authenticator app", "aria-describedby": "tfHint", required: true});
   tfHint(`Scan this with ${APPS}, then enter the code it shows. If you can't scan, type the key instead.`, true);
   // its QR code drawn here from the otpauth address (qr.js, #495: the server drew a second one), shown, as it's the way
   // in; the key under it with the app's one Copy (util.js copyBtn), for typing it in instead
@@ -241,6 +247,7 @@ async function startTwoFactor(password) {
       code, el("button", {class: "btn primary small", type: "submit", text: "Confirm"}),
       el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => loadTwoFactor(true)})));
   code.focus();
+  announce("Two-factor sign-in, step 2: scan the code or type the key, then type the code it shows.");   // (#1593) the steps' change, said
 }
 /* signedOut: the other devices turning it on signed out (#1568), said as turning it off says them */
 function showRecoveryCodes(codes, justTurnedOn, signedOut = 0) {
@@ -256,9 +263,11 @@ function showRecoveryCodes(codes, justTurnedOn, signedOut = 0) {
   const done = el("button", {class: "btn primary small", type: "button", text: "I've saved them", onclick: async () => {
     if (ME.user.needs_two_factor) { location.replace("./"); return; }
     await Promise.all([loadTwoFactor(true), loadPasskeys(), loadSessions()]);
+    announce("Two-factor sign-in is on.");   // (#1593) once the card is drawn again
     adminAgain("#tfMsg"); }});
   // the codes focused as they're shown (#499), in view
-  const shown = el("pre", {class: "tf-codes", tabindex: "-1", text: codes.join("\n")});
+  // a list of its own (#1424: flat text), named, and described by the card's words (#1593)
+  const shown = el("ul", {class: "tf-codes", role: "list", tabindex: "-1", "aria-label": "Recovery codes", "aria-describedby": "tfHint"}, ...codes.map(c => el("li", {text: c})));
   $("#tfBody").replaceChildren(
     shown,
     el("div", {class: "row"},
@@ -337,7 +346,7 @@ function pkList(st) {
             title: last ? "This server requires two-factor sign-in, and this is your only second step" : null, onclick: async () => {
               // your password, as adding one asks (#590: a device left signed in could take it away); every other
               // device is signed out, as turning off the authenticator app does
-              const pw = el("input", {type: "password", autocomplete: "current-password", required: true});
+              const pw = el("input", {type: "password", autocomplete: "current-password", "aria-label": `Your password, to remove ${k.name}`, required: true});
               const label = el("label", {}, "Your password", pw), feeds = await feedsNow();
               pwField(pw);
               if (!await ask({title: `Remove the passkey “${k.name}”?`, message: ["Remove it from the device too, in its passwords or passkeys settings.",
@@ -360,8 +369,8 @@ function pkList(st) {
 }
 /* Add a passkey: its name, your password */
 function pkAdd() {
-  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
-  const nm = el("input", {value: guessName(), maxlength: 60, placeholder: "Name, e.g. My phone", "aria-label": "Passkey name"});
+  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password, to add a passkey", required: true});
+  const nm = el("input", {value: guessName(), maxlength: 60, placeholder: "Name, e.g. My phone", "aria-label": "Name, e.g. My phone, for this passkey"});
   $("#pkBody").replaceChildren(el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
     pkSay(null); pwSent(ev.target);   // a row's last reply gone too (#524: two at once)
     try {
@@ -425,7 +434,7 @@ async function loadOidc(kept) {
   // the Link form, while a provider is set up and no identity there is linked: the password first, as adding a passkey
   // asks it (#1109's review: someone at a signed-in browser for a few minutes could link an identity of their own);
   // with OIDC only on, the fresh check instead (proved)
-  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
+  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": `Your password, to link your ${label} identity`, required: true});
   const link = prov && !all.some(i => i.current) && el("form", {class: "row", onsubmit: async ev => {
     ev.preventDefault(); say("#oidcMsg", ""); pwSent(ev.target);
     try {
