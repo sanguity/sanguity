@@ -21755,6 +21755,42 @@ def main():
             check("At 320 px with text at 150% and 200% (#1012, #622, 1.4.10): every page no wider than the screen, every records tab and view and every "
                   "group of Sources, the profile's page (#1166), Settings, Account and Admin, the guide and the other pages (the Overview's appointments and Costs' groups ran "
                   "past it, and the tab bar's More with them; #1163: Costs' three views)", n1012 == 96 and not bad1012, [n1012, bad1012])
+            # ---- #1424: the sign-in page, setup and an upload's review at 188 px (a phone at the largest text) with the root
+            # font size at 200%: none scrolls sideways (the grid's column took its words' width, 8 px or more past the
+            # screen: a card's text can't shrink below its longest word, so a word breaks where it must). Setup is shown
+            # as a fresh install shows it (its /api/setup says it's needed: the demo's own is set up already); the review
+            # of a lab file chosen on Sources → Upload, left unsaved and cancelled. The review's counts (new, already
+            # here, possibly the same) are a list in the accessibility tree, not a flat run of words
+            W1424 = "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+            got1424, snap1424 = {}, ""
+            for name1424 in ("login.html", "setup.html"):
+                c1424 = browser.new_context(viewport={"width": 188, "height": 800}, bypass_csp=True)
+                p1424 = c1424.new_page()
+                if name1424 == "setup.html":
+                    p1424.route("**/api/setup", lambda r: r.fulfill(status=200, content_type="application/json", body='{"needed": true, "records": false, "password_min": 12}'))
+                p1424.goto(base + "/" + name1424)
+                p1424.wait_for_selector("form#f", timeout=10000)
+                p1424.evaluate("document.documentElement.style.fontSize = '200%'")
+                p1424.wait_for_timeout(300)
+                got1424[name1424] = p1424.evaluate(W1424)
+                c1424.close()
+            c1424 = browser.new_context(viewport={"width": 188, "height": 800}, bypass_csp=True)
+            c1424.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
+            p1424 = c1424.new_page()
+            p1424.goto(base + "/import.html?profile=1")
+            p1424.wait_for_selector("#importer", state="visible", timeout=10000)
+            p1424.set_input_files("#pickFiles", files=[{"name": "lab-1424.csv", "mimeType": "text/csv",
+                                 "buffer": b"Date,Test,Result,Units,Reference Range\n2026-11-10,Platelet Count,250,10*3/uL,150 - 400\n2026-11-11,Sodium,140,mmol/L,135 - 145\n"}])
+            p1424.wait_for_selector(".imp-actions", timeout=30000)
+            p1424.evaluate("document.documentElement.style.fontSize = '200%'")
+            p1424.wait_for_timeout(400)
+            got1424["review"] = p1424.evaluate(W1424)
+            snap1424 = p1424.locator(".import-job").last.aria_snapshot()
+            p1424.evaluate(f"{last_card}.querySelector('.imp-actions button').click()")   # Cancel: nothing is kept
+            p1424.wait_for_function("document.querySelector('.imp-actions') === null", timeout=10000)
+            c1424.close()
+            check("At 188 px with text at 200% (#1424): the sign-in page, setup and an upload's review don't scroll sideways", all(w <= c for w, c in got1424.values()), got1424)
+            check("…and the review's counts (new, already here, possibly the same) are a list", re.search(r"- list:(\n\s+- listitem: .*){3}", snap1424) is not None, snap1424)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
@@ -22653,7 +22689,7 @@ def main():
             rv = js(f"""(c => ({{head: c.querySelector('.imp-title')?.textContent, title: c.querySelector('.imp-from')?.textContent,
                 tiles: [...c.querySelectorAll('.imp-tiles .tile')].map(t => [t.querySelector('.lbl').textContent, t.querySelector('.val').textContent,
                   t.querySelectorAll('.imp-rows .ov-row').length, getComputedStyle(t.querySelector('.imp-k')).color]),
-                split: [...c.querySelectorAll('.imp-split .legend > span')].map(li => li.textContent),
+                split: [...c.querySelectorAll('.imp-split .legend > li')].map(li => li.textContent),
                 buttons: [...c.querySelectorAll('.imp-actions button')].map(b => b.textContent),
                 sticky: getComputedStyle(c.querySelector('.imp-actions')).position}}))({last_card})""")
             check("the import stops at its review (#22, #282): a headline of what it brings (#1307), the format and dates, a tile per kind in its colour "
@@ -25251,7 +25287,7 @@ def main():
             page.set_input_files("#pickFiles", files=[{"name": "export-again.zip", "mimeType": "application/zip", "buffer": buf497.getvalue()}])
             page.wait_for_function(f"/^(All duplicates|Ready to import)/.test({last_card}.textContent) && {last_card}.closest('.job').querySelector('h3').textContent === 'export-again.zip'", timeout=30000)
             js(f"{last_card}.querySelector('.imp-dups').open = true")
-            dup497 = js(f"""(c => [c.querySelector('.imp-state').textContent, !!c.querySelector('.imp-tiles'), [...c.querySelectorAll('.imp-split .legend > span')].map(li => li.textContent),
+            dup497 = js(f"""(c => [c.querySelector('.imp-state').textContent, !!c.querySelector('.imp-tiles'), [...c.querySelectorAll('.imp-split .legend > li')].map(li => li.textContent),
                 c.querySelector('.imp-dups summary').textContent, c.querySelectorAll('.imp-dups li').length, c.querySelectorAll('.imp-dups li input').length,
                 [...c.querySelectorAll('.imp-dups li')].map(li => li.textContent.replace(/^.*?\\d{{4}} /, '')),
                 c.querySelector('.imp-dups ul + p.hint')?.textContent, [c.querySelector('.imp-actions .primary').textContent, c.querySelector('.imp-actions .primary').disabled]])({last_card})""")
@@ -25295,7 +25331,7 @@ def main():
                         z.writestr("apple_health_export/" + os.path.relpath(os.path.join(d, n), ah497).replace(os.sep, "/"), data500)
             page.set_input_files("#pickFiles", files=[{"name": "export-later.zip", "mimeType": "application/zip", "buffer": buf500.getvalue()}])
             page.wait_for_function(f"/^Ready to import/.test({last_card}.textContent) && {last_card}.closest('.job').querySelector('h3').textContent === 'export-later.zip'", timeout=30000)
-            new500 = js(f"(c => [[...c.querySelectorAll('.imp-split .legend > span')].map(li => li.textContent), c.querySelector('.imp-from').textContent, c.querySelector('.imp-dups summary')?.textContent])({last_card})")
+            new500 = js(f"(c => [[...c.querySelectorAll('.imp-split .legend > li')].map(li => li.textContent), c.querySelector('.imp-from').textContent, c.querySelector('.imp-dups summary')?.textContent])({last_card})")
             js(f"{last_card}.querySelector('.imp-actions .primary').click()")
             page.wait_for_function(f"/^Imported/.test({last_card}.textContent)", timeout=30000)
             new500.append(js(f"{last_card}.querySelector('p').textContent"))
@@ -32882,7 +32918,7 @@ def main():
                     page.set_input_files("#pickFiles", files=[{"name": name846, "mimeType": "text/xml" if k846 == "ccda" else "text/csv", "buffer": text846.encode()}])
                     page.wait_for_function(f"document.querySelectorAll('.import-job').length && "
                                            f"/^(Ready to import|All duplicates|Not imported)/.test({card846}.textContent)", timeout=30000)
-                    got846 = js(f"""(c => [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-split .legend > span')].map(li => li.textContent),
+                    got846 = js(f"""(c => [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-split .legend > li')].map(li => li.textContent),
                       c.querySelector('.imp-copies')?.textContent ?? null, c.querySelector('.imp-actions .primary').textContent])({card846})""")
                     (n846, p846), all846 = (M752.UPLOADED_HERE["copies"], M752.UPLOADED_POSSIBLE) if k846 == order846[1] else (0, 0), len(M752.UPLOADED)
                     # (#868: the copies' line says what each brings, its report's range, its flag or only its row in the
@@ -32977,7 +33013,7 @@ def main():
                 page.set_input_files("#pickFiles", files=[{"name": name869, "mimeType": "application/json", "buffer": text869.encode()}])
                 page.wait_for_function(f"document.querySelectorAll('.import-job').length && /^(Ready to import|All duplicates|Not imported)/.test({card846}.textContent)", timeout=30000)
                 if k869:
-                    got869 = js(f"""(c => [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-split .legend > span')].map(li => li.textContent),
+                    got869 = js(f"""(c => [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-split .legend > li')].map(li => li.textContent),
                       c.querySelector('.imp-copies')?.textContent ?? null, c.querySelector('.imp-updates')?.textContent ?? null,
                       c.querySelector('.imp-actions .primary').textContent, c.querySelector('.imp-from + .hint').textContent])({card846})""")
                     n869 = M752.RESENT_HERE["updates"]
@@ -33041,7 +33077,7 @@ def main():
                 page.set_input_files("#pickFiles", files=[{"name": f"portal-{k920}.json", "mimeType": "application/json", "buffer": body920.encode()}])
                 page.wait_for_function(f"document.querySelectorAll('.import-job').length && /^(Ready to import|All duplicates|Not imported)/.test({card846}.textContent)", timeout=30000)
                 if k920:
-                    got920 = js(f"""(c => [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-split .legend > span')].map(li => li.textContent),
+                    got920 = js(f"""(c => [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-split .legend > li')].map(li => li.textContent),
                       c.querySelector('.imp-updates')?.textContent ?? null, c.querySelector('.imp-actions .primary').textContent,
                       c.querySelector('.imp-from + .hint').textContent])({card846})""")
                     want920 = ["Ready to import", ["0 new", "2 already here", "0 possibly the same"],
