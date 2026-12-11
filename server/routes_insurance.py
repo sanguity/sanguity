@@ -2,7 +2,8 @@
 
   GET    /api/profiles/{pid}/insurance                    the plans (viewers), and whether the caller can change them
   POST   /api/profiles/{pid}/insurance                    {name, member, group, phones}: a new plan -> {"id", "plans"}
-  PUT    /api/profiles/{pid}/insurance/{id}               the same fields, in place of its own (its photos stay)
+  PUT    /api/profiles/{pid}/insurance/{id}               the same fields, in place of its own (its photos stay), with
+                                                          "was": its rev as the page read it (#1563; none: refused)
   DELETE /api/profiles/{pid}/insurance/{id}               the plan and its photos
   PUT    /api/profiles/{pid}/insurance/{id}/{side}        side front or back: the request body is the picture (checked and
                                                           cleaned as a journal photo is); nginx lets this one be large
@@ -23,7 +24,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, costplan, db as dbm, insurance, journal_photos as photos, ocr, records
+from . import activity, costplan, db as dbm, insurance, journal_photos as photos, ocr, records, stale
 from .main import DOC_CSP, _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -54,6 +55,7 @@ class Plan(BaseModel):
     years: List[str] = Field(default_factory=list, max_length=40)
     payers: List[str] = Field(default_factory=list, max_length=40)
     card: List[str] = Field(default_factory=list, max_length=20)
+    was: Optional[str] = Field(None, max_length=40)   # a change (PUT): its version as the page read it (rev, stale.py, #1563)
 
 
 def _checked(body):
@@ -129,6 +131,7 @@ def change(pid: int, iid: int, body: Plan, request: Request, s=Depends(user), db
     need(db, s, pid, "editor")
     plan = _checked(body)
     with dbm.transaction(db):
+        stale.check(db, "insurance_plans", pid, iid, body.was)   # (#1563) a page read before someone's save: refused
         if not insurance.change(db, pid, iid, s, plan):
             raise HTTPException(404, "That plan isn't here any more.")
         _log(db, s, pid, request, "change")

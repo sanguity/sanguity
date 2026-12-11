@@ -137,13 +137,16 @@ async function mmRemove(m) {
     if (await mmSend("PUT", "hidden", {key: m.key, hidden: false})) { mmOpen(m.key); announce(`${name} is shown again.`); }
   }}));
 }
+/* the version of what Edit changes (#1563): your own entry's, your change's, or "" for one of the records not changed */
+const mmRev = m => (m.own || m.change)?.rev || "";
 async function mmPutBack(m) {
-  const was = mmFields(m), j = await mmSend("PUT", "listed", {key: m.key, ...mmListed(m)});
+  const was = mmFields(m), j = await mmSend("PUT", "listed", {key: m.key, ...mmListed(m), was: mmRev(m)});
   if (!j) return;
-  medAgain(MEDS.find(x => x.key === m.key));
+  const now = MEDS.find(x => x.key === m.key), rev = now ? mmRev(now) : "";   // (#1563) Undo: refused if someone changed it since
+  medAgain(now);
   // (#1531) the times it was started again go with the change (the reply's "was" has them): Undo puts both back
   toast(`${was.name}: as the records list it again.`, {action: "Undo", onAction: async () => {
-    if (await mmSend("PUT", "listed", {key: m.key, ...was, again: j.was?.again || []})) { mmOpen(m.key); announce("Your change is back."); }
+    if (await mmSend("PUT", "listed", {key: m.key, ...was, again: j.was?.again || [], was: rev})) { mmOpen(m.key); announce("Your change is back."); }
   }});
 }
 
@@ -225,7 +228,9 @@ function medEditForm(m) {
         message: `It starts on ${fmtD(dayTs(out.start))}, after today. It isn't listed in today's doses until then.`,
         action: m ? "Save" : "Add medication", cancel: "Change the date", cls: "sg-ask-start"})) { if (form.isConnected) inp.start.focus(); return; }
     if (!form.isConnected || !drawer.classList.contains("open")) return;   // the drawer was closed meanwhile (Back, Discard): nothing is saved from it
-    const at = drawerNow(), j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg);
+    if (m) out.was = mmRev(m);   // (#1563) refused when someone saved it since
+    const at = drawerNow(), j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg, "medications",
+      m && (() => { const now = MEDS.find(x => x.key === m.key); if (now) medEditForm(now); else closeDrawer(); }));
     if (!j) return;
     if (drawerSaved(form, at)) mmOpen(j.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(m ? "Saved." : `${out.name} added.`);

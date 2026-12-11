@@ -258,7 +258,10 @@ async function drawInsurance(p, focus) {
     const got = await insForm(p, c, {canRead: d.can_read, rec});
     if (!got) return;
     act(async () => {
-      const j = await insCall(`profiles/${p.id}/insurance${c ? "/" + c.id : ""}`, c ? "PUT" : "POST", got.fields), iid = c ? c.id : j.id, removed = [];
+      // (#1563) a change sent with the version this list read: refused when someone saved it since, said in the card's line
+      // with the list drawn again as it's saved now (act), nothing of it saved, its photos not sent
+      const j = await insCall(`profiles/${p.id}/insurance${c ? "/" + c.id : ""}`, c ? "PUT" : "POST", c ? {...got.fields, was: c.rev} : got.fields),
+        iid = c ? c.id : j.id, removed = [];
       let photos = 0;
       for (const s of ["front", "back"]) {
         const st = got.sides[s];

@@ -626,13 +626,18 @@ const amountIn = v => {
     : x == null || x < 0 ? {wrong: (name, eg) => `Type the ${name} as an amount, such as ${eg}.`} : {t};
 };
 /* a plan year's or a bill's change; its reply's oop put in place. -> true saved, false refused (the server's answer, so
-   nothing was kept), null unknown (the server not reached) */
-async function costSend(path, method, body, msg, then) {
+   nothing was kept), null unknown (the server not reached). again: a form's, to draw it again once refused as changed
+   since (followups.js staleSaid, #1563) */
+async function costSend(path, method, body, msg, then, again = null) {
   sayIn(msg, "Saving…");
   try {
     const r = await api(`profiles/${PROFILE.id}/costs/${path}`, {method, body: body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save (${r.status}).`, true); return false; }
+    if (!r.ok) {
+      const said = typeof j.detail === "string" ? j.detail : `Couldn't save (${r.status}).`;
+      if (r.status === 409 && again) staleSaid(msg, said, again); else sayIn(msg, said, true);
+      return false;
+    }
     then();
     if (j.records) storeRecords(j.records); else storePut("oop", j);   // a bill's file is a document new to the page (#1128)
     return true;
@@ -828,8 +833,10 @@ function billForm(b) {   // a bill typed: new (b null) or changed
       try { body.file_import = await billFile(file, body.service, body.provider); }
       catch (e) { sayIn(msg, "The bill's file wasn't saved: " + e.message, true); return; }
     }
+    if (b) body.was = b.rev;   // (#1563) refused when someone saved it since
     const saved = await costSend(b ? `bills/${b.id}` : "bills", b ? "PUT" : "POST", body, msg, () => { billState.edit = null;
-      requestAnimationFrame(() => { ($(b ? `#bill-${b.id} .bill-change` : "#billAdd") || $("#billCard h3")).focus(); announce("Bill saved."); }); });
+      requestAnimationFrame(() => { ($(b ? `#bill-${b.id} .bill-change` : "#billAdd") || $("#billCard h3")).focus(); announce("Bill saved."); }); },
+      b && (() => { billState.edit = (DATA.oop?.bills || []).some(x => x.id === b.id) ? b.id : null; keepFocus(renderCosts); $("#bill-service")?.focus(); }));
     // the bill refused: its file's import taken back before the next Save can start, so it doesn't add a second copy
     // (#1228); its refusal stays said, and if the file can't be taken back, that too. Not when the server wasn't
     // reached: the bill may have been saved with it

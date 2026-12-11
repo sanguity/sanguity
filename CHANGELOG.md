@@ -278,8 +278,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   archived uploads, and the other profiles start as they were. A first start with the demo data no longer writes an
   empty summary over the demo's phone and watch readings (#596).
 - A save from a page opened before someone else changed the same item no longer puts back what that page showed:
-  changing a follow-up, a records request or a family history entry of your own is refused with "Someone changed this
-  since you opened it", and **Load it again** opens it as it's saved now to make the change on; a follow-up's **Mark
+  changing a follow-up, a records request, a family history entry of your own, a medication's schedule line, a
+  medication of your own or your change to one from the records (**Put back as listed** too), or a bill is refused with
+  "Someone changed this since you opened it", and **Load it again** opens it as it's saved now to make the change on;
+  an insurance plan's change is refused the same way, and the list shows it as it's saved now; a follow-up's **Mark
   done** changes only whether it's done; and Settings saved as they're picked (Home readings, Measures ticked, Units)
   are refused when changed elsewhere since, and shown as they are now (#1563).
 
