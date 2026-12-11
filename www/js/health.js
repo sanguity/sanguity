@@ -83,34 +83,54 @@ function hData() {
 }
 let H = null;
 /* the visits Settings' workout rules count (#1468): matched by the server (GET .../visit-workouts), so the page never
-   runs a rule's pattern. Asked as Body and activity is worked out (hData) for these records and these rules, again
-   once either has changed (an edit, the rules saved), and drawn again with the answer. An answer for other rules than
-   the page's (its fingerprint, rulesPrint: changed by someone else since the page read them) isn't used: the rules
-   are read again, and asked for again if they've changed. -> {matches: [[event id, index in CFG.visitWorkouts]],
-   slow: [the index of each rule left out as too slow], note: what to say on the card when there's no answer to use} */
-let HV = null;   // the answer, or the question on its way (no matches yet): {data, rules, print, matches, slow, note}
+   runs a rule's pattern. Asked (hAsk) with the records, before they're first drawn (app.js recordsDraw), and again once
+   the rules or the visits (their ids and titles: an edit, an import) have changed, not when the same records are
+   loaded again; Body and activity is drawn again with an answer that came after it was drawn without one (hAgain). An
+   answer for other rules than the page's (its fingerprint, rulesPrint: changed by someone else since the page read
+   them) isn't used: the rules are read again, and asked for again if they've changed. hMatched -> {matches: [[event
+   id, index in CFG.visitWorkouts]], slow: [the index of each rule left out as too slow], note: what to say on the card
+   when there's no answer to use} */
+let HV = null;   // the answer, or the question on its way (no matches yet): {rules, visits, print, got, drawn, matches, slow, note}
 const H_NONE = {matches: [], slow: [], note: ""};
-function hMatched() {
-  const rules = JSON.stringify(CFG.visitWorkouts);
-  if (!CFG.visitWorkouts.length || !PROFILE) return H_NONE;
-  if (HV && HV.data === DATA && HV.rules === rules) return HV.matches ? HV : {...H_NONE, note: HV.note || ""};
-  const asked = HV = {data: DATA, rules, print: rulesPrint(CFG.visitWorkouts)};
+const hVisitsOf = data => (data?.events || []).filter(e => e.k === "visit").map(e => e.id + "\t" + e.title).join("\n");
+/* data: the records (DATA, or the ones about to be) -> a promise of the answer, asked unless it's asked already */
+function hAsk(data = DATA) {
+  if (!CFG.visitWorkouts.length || !PROFILE) return Promise.resolve();
+  const rules = JSON.stringify(CFG.visitWorkouts), visits = hVisitsOf(data);
+  if (HV && HV.rules === rules && HV.visits === visits) return HV.got;
+  const asked = HV = {rules, visits, print: rulesPrint(CFG.visitWorkouts), drawn: false};
   const done = (j, note = "") => {
     if (HV !== asked) return;   // the records or the rules changed meanwhile: asked again for those
     const list = v => Array.isArray(v) ? v.filter(Array.isArray) : [];
     if (j) Object.assign(asked, {matches: list(j.matches), slow: Array.isArray(j.slow) ? j.slow : []});
     asked.note = note;
-    if (note || asked.matches?.length || asked.slow?.length) again();
+    if (asked.drawn && (note || asked.matches?.length || asked.slow?.length)) hAgain();
   };
-  const again = () => { H = null; if (state.tab === "health") keepFocus(renderHealth); };
-  api(`profiles/${PROFILE.id}/visit-workouts`).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+  return asked.got = api(`profiles/${PROFILE.id}/visit-workouts`).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
     if (!j) return done(null, "Visits counted as workouts couldn't be loaded, so none are shown here.");
     if (j.rules === asked.print) return done(j);
     // other rules than these: read again (settingsLoad, app.js); changed, they're asked for as the tab is drawn again
-    settingsLoad().then(() => HV !== asked ? null : JSON.stringify(CFG.visitWorkouts) !== rules ? again()
+    return settingsLoad().then(() => HV !== asked ? null : JSON.stringify(CFG.visitWorkouts) !== rules ? asked.drawn && hAgain()
       : done(null, "The workout rules were changed since this page read them: reload the page to count visits as workouts."));
   });
-  return H_NONE;
+}
+function hMatched() {
+  hAsk();
+  if (!CFG.visitWorkouts.length || !HV) return H_NONE;
+  if (HV.matches) return HV;
+  HV.drawn = true;   // drawn without it: drawn again once it's here
+  return {...H_NONE, note: HV.note || ""};
+}
+/* Body and activity drawn again with the answer, if it's shown, focus kept (keepFocus); a chart with focus keeps it too,
+   though its name changes with what it now counts (the steps' finding counts the visits as workouts) */
+function hAgain() {
+  H = null;
+  if (state.tab !== "health") return;
+  const a = document.activeElement, card = a instanceof SVGElement && a.getAttribute("role") === "application" ? a.closest(".card[id]") : null;
+  const at = card ? [...card.querySelectorAll("svg[role=application]")].indexOf(a) : -1, top = card ? a.getBoundingClientRect().top : 0;
+  keepFocus(renderHealth);
+  const s = card && document.activeElement === document.body ? document.getElementById(card.id)?.querySelectorAll("svg[role=application]")[at] : null;
+  if (s) { s.focus({preventScroll: true}); keepAt(s, top); keepSight(s, top); }
 }
 /* (#1468) a list of workout rules' fingerprint, as the server makes it (settings.rules_print): the SHA-256 of
    [[match, regex, name, minutes], ...] as JSON, in hex. A browser's crypto.subtle is only there over HTTPS, and
