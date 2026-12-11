@@ -153,41 +153,48 @@ _said = set()
 
 def managed():
     """{field: value} of the fields the environment manages now, each checked as the page checks it: one that doesn't
-    pass is left out (the page's, as if unset), said once without its value; but OIDC_ONLY is on then (#1714: never a
-    typo that lets passwords sign in again). (#1714) An issuer or client ID whose file can't be read and was never read
-    in this process is none, never the page's: signing in with the provider is off (and only() still on)."""
+    pass is left out (the page's, as if unset), said once without its value; but (#1714) OIDC_ONLY is on then (never a
+    typo that lets passwords sign in again), and an issuer or client ID is none, never the page's, as is one whose file
+    can't be read or is empty with nothing read from it before: signing in with the provider is off meanwhile, and
+    only() still on (unusable())."""
     out = {}
     for k, name in ENV.items():
-        text, unreadable = config.managed_state(name)
-        if text is None:
-            if unreadable and k in NEEDED:
-                out[k] = ""
-            continue
-        try:
-            out[k] = config._yes(text) if k == "only" else CHECKS[k](text)
-        except (OidcError, ValueError) as e:
-            if k == "only":
-                out[k] = True
-            if (name, text) not in _said:
-                _said.add((name, text))
-                print(f"{name} in the environment isn't one Sanguity takes ({type(e).__name__}): "
-                      + ("Sign in with OIDC only stays on until it's one it takes (on or off)." if k == "only"
-                         else "it's left out, and the page's is used."), flush=True)
+        value, _ = _env_field(k, name)
+        if value is not None:
+            out[k] = value
     return out
 
 
 NEEDED = ("issuer", "client_id")   # (#1714) without which there's no provider to sign in with
 
 
-def unreadable_files():
-    """(#1714) The variables (OIDC_ISSUER_FILE, OIDC_CLIENT_ID_FILE) naming a file that can't be read now, with no value
-    read from it before: signing in with the provider is off meanwhile."""
-    out = []
-    for k in NEEDED:
-        text, bad = config.managed_state(ENV[k])
-        if bad and text is None:
-            out.append(ENV[k] + "_FILE")
-    return out
+def _env_field(k, name):
+    """(value, why it can't be used) of field k as the environment manages it: value None where it doesn't; why, for an
+    issuer or client ID it names that can't be used, by the variable's name alone (never its path or value)."""
+    text, problem = config.managed_state(name)
+    src = config.managed_from(name)
+    if text is None:
+        return ("", f"{src} {problem}") if problem and k in NEEDED else (None, None)
+    try:
+        return (config._yes(text) if k == "only" else CHECKS[k](text)), None
+    except (OidcError, ValueError) as e:
+        if (name, text) not in _said:
+            _said.add((name, text))
+            print(f"{name} in {'the environment' if src == name else src} isn't one Sanguity takes ({type(e).__name__}): "
+                  + ("Sign in with OIDC only stays on until it's one it takes (on or off)." if k == "only"
+                     else "signing in with the provider is off until it's put right, and with Sign in with OIDC only "
+                          "on, passwords and passkeys on their own still don't sign in." if k in NEEDED
+                     else "it's left out, and the page's is used."), flush=True)
+        if k == "only":
+            return True, None
+        return ("", f"{src} isn't one Sanguity takes") if k in NEEDED else (None, None)
+
+
+def unusable():
+    """(#1714) Why the provider the environment names can't be used now (its issuer's or client ID's variable can't
+    be read, is empty with nothing read before, or isn't one Sanguity takes), by the variable's name: signing in with
+    the provider is off meanwhile, while Sign in with OIDC only stays on."""
+    return [why for k in NEEDED if (why := _env_field(k, ENV[k])[1])]
 
 
 def managed_vars():
@@ -218,10 +225,10 @@ def configured(cfg):
 
 
 def only(db):
-    """Sign in with OIDC only: on, and a provider set up, or (#1714) one the environment names in a file that can't be
-    read (signing in with it is off meanwhile, but passwords aren't let back in)."""
+    """Sign in with OIDC only: on, and a provider set up, or (#1714) one the environment names that can't be used
+    (unusable(): signing in with it is off meanwhile, but passwords aren't let back in)."""
     cfg = load(db)
-    return bool(cfg["only"]) and (configured(cfg) or bool(unreadable_files()))
+    return bool(cfg["only"]) and (configured(cfg) or bool(unusable()))
 
 
 def secret_source(db):
@@ -824,11 +831,11 @@ def brief(db):
     while no provider is set up."""
     cfg = load(db)
     if not configured(cfg):
-        if cfg["only"] and (gone := unreadable_files()):   # (#1714) said, by the variable's name alone (never its path)
+        if cfg["only"] and (gone := unusable()):   # (#1714) said, by the variable's name alone (never its path or value)
             return {"label": cfg["label"], "only": True,
-                    "off": f"The sign-in provider can't be used: the file {' and '.join(gone)} names on the server can't "
-                           "be read. An admin makes it readable again, or turns Sign in with OIDC only off from the "
-                           "server's command line: python -m server.manage oidc-only off."}
+                    "off": f"The sign-in provider can't be used: on the server, {' and '.join(gone)}. An admin puts it "
+                           "right, or turns Sign in with OIDC only off from the server's command line: python -m "
+                           "server.manage oidc-only off (or takes OIDC_ONLY out of the environment, where it's set)."}
         return None
     # (#1167) switched off under Outside connections (or every outside connection, or its issuer blocked): no button,
     # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in, never naming its host

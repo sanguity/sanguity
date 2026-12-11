@@ -153,50 +153,58 @@ def managed(name):
 
 
 def managed_state(name):
-    """(value, unreadable) of managed(name): unreadable is true where name is one of FAIL_CLOSED and NAME_FILE names a
-    file that can't be read now; then OIDC_ONLY's value is "1" (on), the others' the text last read from the file in
-    this process, or None."""
+    """(value, problem) of managed(name): problem is None, or, where name is one of FAIL_CLOSED and NAME_FILE names a
+    file that can't be read now or is empty (#1714's review: one being written again), "can't be read" or "is empty";
+    then OIDC_ONLY's value is "1" (on), the others' the text last read from the file in this process, or None."""
     text = os.environ.get(name, "").strip()
     if text:
-        return text, False
+        return text, None
     path = os.environ.get(name + "_FILE", "").strip()
     if not path:
-        return None, False
+        return None, None
     try:
         with open(path, encoding="utf-8") as f:
             text = f.read().strip() or None
+        why = None if text is not None or name not in FAIL_CLOSED else "is empty"
     except (OSError, ValueError) as e:
-        closed = name in FAIL_CLOSED
-        kept = ("1" if name == "OIDC_ONLY" else _managed_last.get((name, path))) if closed else None
-        if (name, path) not in _managed_warned:
-            _managed_warned.add((name, path))
-            print(f"{name}_FILE names {path}, which can't be read ({type(e).__name__}): {_unreadable_says(name, kept)}.",
-                  flush=True)
-        return kept, closed
-    _managed_warned.discard((name, path))   # (said again should it fail again)
-    if name in FAIL_CLOSED:
-        _managed_last[(name, path)] = text
-    return text, False
+        why = f"can't be read ({type(e).__name__})"
+    if why is None:
+        _managed_warned.discard((name, path))   # (said again should it fail again)
+        if name in FAIL_CLOSED:
+            _managed_last[(name, path)] = text
+        return text, None
+    closed = name in FAIL_CLOSED
+    kept = ("1" if name == "OIDC_ONLY" else _managed_last.get((name, path))) if closed else None
+    if (name, path) not in _managed_warned:
+        _managed_warned.add((name, path))
+        print(f"{name}_FILE names {path}, which {why}: {_unreadable_says(name, kept, why)}.", flush=True)
+    return kept, (why.split(" (")[0] if closed else None)
 
 
-def _unreadable_says(name, kept):
+def _unreadable_says(name, kept, why):
     if name not in FAIL_CLOSED:
         return "it's as if unset"
     if name == "OIDC_ONLY":
-        return ("Sign in with OIDC only stays on (passwords and passkeys on their own don't sign in) until it can be "
-                "read")
+        return ("Sign in with OIDC only stays on (passwords and passkeys on their own don't sign in) until "
+                + ("it holds on or off" if why == "is empty" else "it can be read"))
+    until = "it holds a value" if why == "is empty" else "it can be read"
     if kept is not None:
-        return "the value last read from it is kept until it can be read"
-    return ("signing in with the provider is off until it can be read, and with Sign in with OIDC only on, passwords "
-            "and passkeys on their own still don't sign in")
+        return f"the value last read from it is kept until {until}"
+    return (f"signing in with the provider is off until {until}, and with Sign in with OIDC only on, passwords and "
+            "passkeys on their own still don't sign in")
+
+
+def managed_from(name):
+    """(#1714) The variable a managed value of name would come from: NAME where it's set, else NAME_FILE."""
+    return name if os.environ.get(name, "").strip() else name + "_FILE"
 
 
 def managed_by(name):
     """The variable that manages name now (NAME or NAME_FILE), or None."""
     if os.environ.get(name, "").strip():
         return name
-    value, unreadable = managed_state(name)
-    return name + "_FILE" if value is not None or unreadable else None
+    value, problem = managed_state(name)
+    return name + "_FILE" if value is not None or problem else None
 
 
 # ---------------------------------------------------------------- the settings that tune the server (#999, #1158)
