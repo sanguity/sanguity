@@ -21846,6 +21846,42 @@ def main():
                     bad1459[f"{w1459} px"] = cut1459
                 c1459.close()
             check("With text at 200% every link of Settings' sidebar shows its words whole at 900 and 1400 px (#1459: “Connected sources (experimenta”)", not bad1459, bad1459)
+            # ---- #740, #809, #804, #667, #808, #1461 (folded into #1424): the browser's own text size at 200% (Chromium's standard
+            # font size 32 px, set before the page loads, so what a page measures as it draws is at that size too), a signed-in page
+            # in a context of its own
+            def big_page(width, path, tab=None, view=None, media=None, cookies=True):
+                c = browser.new_context(viewport={"width": width, "height": 900}, bypass_csp=True)
+                if cookies:
+                    c.add_cookies([{k: v[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for v in page.context.cookies() if v["name"] == "sg_session"])
+                q = c.new_page()
+                browser_text_size(q, 32)
+                if media:
+                    q.emulate_media(media=media)
+                q.goto(base + "/" + path)
+                q.wait_for_load_state("networkidle")
+                q.wait_for_timeout(1500)
+                if tab:
+                    q.evaluate("t => switchTab(t)", tab)
+                    q.wait_for_timeout(800)
+                if view:
+                    q.evaluate("v => document.querySelector(`#labsView button[data-view=${v}]`).click()", view)
+                    q.wait_for_timeout(800)
+                return c, q
+            # the Labs chart's keyboard readout (#740): stepped to a point on a phone with text at 200%, it doesn't cover the point
+            # it reads (it sat over the whole plot: it's as wide and as tall as the plot there)
+            cover740 = {}
+            for w740 in (412, 360):
+                c740, q740 = big_page(w740, "?profile=1", "labs", "chart")
+                q740.evaluate("document.querySelector('#charts .chart svg[role=application]').focus()")
+                q740.keyboard.press("ArrowRight")
+                q740.wait_for_timeout(600)
+                got740 = q740.evaluate("""() => { const s = document.querySelector('#charts .chart svg[role=application]'), ring = s.querySelector('.ck-ring:not([visibility=hidden])'), t = document.querySelector('.tip.sg-follow, #tip');
+                  if (!ring || !t || getComputedStyle(t).display === 'none') return 'no readout'; const p = ring.getBoundingClientRect(), r = t.getBoundingClientRect();
+                  const cx = p.left + p.width / 2, cy = p.top + p.height / 2; return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom ? 'covered' : ''; }""")
+                if got740:
+                    cover740[f"{w740} px"] = got740
+                c740.close()
+            check("With text at 200% on a phone the Labs chart's keyboard readout doesn't cover the point it reads, at 412 and 360 px (#740)", not cover740, cover740)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
