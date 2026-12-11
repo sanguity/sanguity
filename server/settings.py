@@ -1460,6 +1460,8 @@ def _read_saved(why=None):
                     _row_said.add(key)
                     print(f"[settings] The saved {key} can't be read back as it is: {said}. Save it again (on its "
                           f"page, or python -m server.manage config set {key} VALUE).", flush=True)
+    if out.get("outside.blocked") is None and "outside.blocked" in failed:   # which hosts were blocked isn't known
+        out["outside.blocked"], out["outside.none"] = [], True
     _row_said.intersection_update(failed)   # read well again: said again should it fail again
     return out
 
@@ -1470,15 +1472,15 @@ _row_said = set()   # (#1718's review) the keys whose saved row was said not to 
 def _read_back(key, text):
     """(#1718's review) A saved row of a setting that guards something, which doesn't pass its check (or isn't JSON):
     (the value in force, what the log says, never a value). One of STRICTEST's: its strictest. Blocked hosts: the hosts
-    that still pass, one by one."""
+    that still pass, one by one; None where it isn't a list at all."""
     if key in STRICTEST:
         return strictest()[key], "its strictest value is in force meanwhile"
     try:
         raw = json.loads(text)
     except ValueError:
         raw = None
-    if not isinstance(raw, list):
-        return [], "it isn't a list of hosts, so none of it is blocked"
+    if not isinstance(raw, list):   # (_read_saved turns "No outside connections at all" on: its strictest)
+        return None, "it isn't a list of hosts, so No outside connections at all is on meanwhile"
     kept, gone = [], 0
     for h in raw:
         try:

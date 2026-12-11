@@ -284,7 +284,6 @@ first, #919); HTTPS only, public addresses only (loopback, private, link-local a
 | A13 (2.10.1) | A receiver secrets file that's deleted after it existed lets the install's retired shared secret (`auth/watch_secret`, slot "") upload again, since no secrets file at all is how an install from before #46 looks (#1712). | Deleting it needs write access to `WATCH_DIR/keys/`, which is the app's and the receiver's alone and already holds every profile's secret; the app writes the file again at its next start and with every secret change, and an unreadable one fails closed. |
 | A14 (14.1.3) | A blank `OIDC_ISSUER` (or `OIDC_CLIENT_ID`) in the environment counts as unset: the page's value is used, and with no provider set up at all, Sign in with OIDC only doesn't apply (#1714's review). | The existing design (#1158): a variable left blank in a template is no value, as for every managed variable; only one that's set and fails its check, or a `_FILE` that's empty or can't be read, fails closed. |
 | A15 (4.1.3) | Under Sign in with OIDC only, a Blocked hosts change is asked first only where it covers a host of the provider's as written or as an address (#1719): a block of the address the issuer's name resolves to, and, after a restart before anyone has signed in, of a token endpoint's or JWKS's host other than the issuer's (not known until discovery is read), locks everyone out unasked. | Knowing them would take a DNS lookup or a discovery request from the confirmation itself, an outside contact an admin didn't ask for; both are refused at the gateway as any block is, the sign-in page says so, and `python -m server.manage oidc-only off` or `config set outside.blocked` is the way back. |
-| A16 (14.1.3) | A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value) counts as none blocked; one with some hosts that no longer pass keeps the rest (#1718's review). | Every value is saved through its check, so only an edit of the database by hand or a check made stricter by an upgrade gets there; the log says so once, naming the setting, never a value, and saving the list again puts it right. |
 
 ## Follow-ups
 
@@ -698,7 +697,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   Outside connections say so, and the values saved apply again by themselves once a read succeeds
   (`settings.saved_values`, `tests/test_outside.py` `test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch`).
   A saved row that reads but doesn't pass its check takes its strictest value (one of those limits, or "No outside
-  connections at all" on), and Blocked hosts keeps the hosts that still pass (A16); the log names the setting once,
+  connections at all" on), and Blocked hosts keeps the hosts that still pass, or, where it isn't a list of hosts at all,
+  turns "No outside connections at all" on; the log names the setting once,
   never a value (`settings._read_back`, `tests/test_settings.py`
   `test_a_saved_value_that_doesnt_read_back_never_falls_to_its_default`). While none could be read, the sign-in page
   names making the database readable or `oidc-only off`, never saving the switches over the admin's.
