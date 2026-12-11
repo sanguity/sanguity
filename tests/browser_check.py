@@ -4113,6 +4113,10 @@ def idle_page_check(check, browser, base, cookies):
         st = ctx.request.post(base + "/api/login", headers={"X-Sanguity": "1"}, data={"username": USER, "password": PW}).status
         token = next(c["value"] for c in ctx.cookies() if c["name"] == "sg_session")
         ctx.clock.install()
+        # (its fetches counted from the call to the last byte of the answer, or a failure: answered() below)
+        ctx.add_init_script("""(() => { const f = window.fetch; window.sgAsking1202 = 0;
+          window.fetch = function (...a) { window.sgAsking1202++; const p = f.apply(this, a);
+            p.then(r => r.clone().arrayBuffer()).catch(() => {}).finally(() => { window.sgAsking1202--; }); return p; }; })()""")
         pg = ctx.new_page()
         pg.route("**/login.html", lambda r: r.fulfill(body="<p>The sign-in page</p>", content_type="text/html"))   # (asking nothing itself)
         asked = []   # (path, background, status)
@@ -4131,21 +4135,45 @@ def idle_page_check(check, browser, base, cookies):
         return ctx, pg, asked, st, sec1202.token_hash(token)
 
     def later(pg, token_hash, s=10):   # s seconds on, on the page's clock and the server's (the sign-in's last use further back)
+        # what the page asked since (a key's tell, a timer's in the time between), answered before its clock jumps past
+        # the 10 s it gives an answer; then what that time sent: not a fixed wait a slow runner can outlast
+        answered(pg)
         db = dbm1202.connect()
         db.execute("UPDATE sessions SET last_seen=last_seen-?, expires=expires-? WHERE token_hash=?", (s, s, token_hash))
         db.close()
         pg.clock.run_for(s * 1000)
-        pg.wait_for_timeout(60)
+        answered(pg)
 
-    inflight = {}
+    inflight, held = {}, set()   # held: requests a route below never answers, on purpose (not waited for)
 
-    def answered(pg):   # every request to the API the page has made answered (or failed), by real time, the clock held:
+    def answered(pg):   # every fetch the page has made answered (or failed), by real time (10 s at most), held ones apart:
         # the last tell of a stretch of use (sent as its clock runs out) is that stretch's, however late a slow runner
-        # answers it, and not the next one's; nor is it cut off by the 10 s its clock would run on meanwhile
+        # answers it, and not the next one's; nor is it cut off by the 10 s its clock would run on meanwhile. The page's
+        # own count (sgAsking1202) has each from its call, before Playwright hears of it; Playwright's, each answer heard
         for _ in range(200):
-            if not inflight[pg]:
+            try:
+                asking = pg.evaluate("window.sgAsking1202 || 0")
+            except Exception:   # (between two pages)
+                asking = None
+            if asking is not None and asking <= len(held & inflight[pg]) and not inflight[pg] - held:
                 return
             pg.wait_for_timeout(50)
+
+    def ok(wait):   # True once wait() has returned; False if it timed out, for its check to say so (the part goes on)
+        try:
+            wait()
+            return True
+        except Exception:
+            return False
+
+    def told(pg, act):   # act (a key, a click) and the tell of use it sends, answered (False: none sent within 10 s)
+        def sent():
+            with pg.expect_request("**/api/me", timeout=10000):
+                act()
+        if not ok(sent):
+            return False
+        answered(pg)
+        return True
 
     def until_gone(pg, th, most=600):   # the seconds on until it went to the sign-in page (None: it stayed)
         for i in range(0, most, 10):
@@ -4182,8 +4210,8 @@ def idle_page_check(check, browser, base, cookies):
     # one key early, then nothing: told then, so gone 5 minutes (and a minute at most) after it
     ctx, pg, asked, st, th = signed_in()
     later(pg, th, 30)
-    pg.keyboard.press("Shift")
-    pg.wait_for_timeout(100)
+    pg.keyboard.press("Shift")   # (told when the minute since the page's load is up, not now)
+    answered(pg)
     gone = until_gone(pg, th)
     check("…one key 30 s in, then nothing: gone by 6 minutes after it (#1202)", gone is not None and 290 <= gone <= 360, [gone, asked])
     ctx.close()
@@ -4193,29 +4221,27 @@ def idle_page_check(check, browser, base, cookies):
     pg.evaluate("""() => { const f = document.createElement('iframe'); f.sandbox = 'allow-popups'; f.id = 'f1202';
       f.style.cssText = 'position:fixed;top:100px;left:100px;width:400px;height:300px;z-index:99';
       f.srcdoc = '<p>' + 'A record. '.repeat(400) + '</p>'; document.body.append(f); }""")
-    pg.wait_for_timeout(300)
+    framed = ok(lambda: pg.frame_locator("#f1202").locator("p").wait_for(timeout=10000))   # (its document in, to click into)
     asked.clear()
-    pg.mouse.click(300, 250)
-    pg.wait_for_timeout(300)
+    click = told(pg, lambda: pg.mouse.click(300, 250))
     check("…a click into a document's frame is use, told to the server (#1202)",
-          pg.evaluate("document.activeElement.id") == "f1202" and any(b is None for _, b, _ in mes(asked)), asked)
+          framed and click and pg.evaluate("document.activeElement.id") == "f1202" and any(b is None for _, b, _ in mes(asked)), [framed, click, asked])
     # a tell that fails: no offline notice, no new load
     later(pg, th, 70)
     pg.route("**/api/me", lambda r: r.abort())
     pg.evaluate("document.activeElement.blur()")   # (out of the frame, whose keys stay in it)
     asked.clear()
-    pg.keyboard.press("Shift")
-    pg.wait_for_timeout(500)
+    key = told(pg, lambda: pg.keyboard.press("Shift"))
     later(pg, th, 10)
     check("…a tell the server doesn't get puts up no offline notice and doesn't load the page again (#1202)",
-          asked and asked[-1][2] == 0 and pg.evaluate("window.sgMark1202 === 1 && !document.getElementById('offlineBanner') && "
+          key and asked and asked[-1][2] == 0 and pg.evaluate("window.sgMark1202 === 1 && !document.getElementById('offlineBanner') && "
                                                       "location.hash === '#labs-latest'"), asked)
     # the server not reachable once the end has passed: hidden at once, then the sign-in page
     gone = until_gone(pg, th)
     check("…the server not reachable past the end: the page goes to the sign-in page (#1202)", gone is not None and gone <= 360, [gone, asked])
     ctx.close()
     ctx, pg, asked, st, th = signed_in()
-    pg.route("**/api/me", lambda r: None)   # (never answered)
+    pg.route("**/api/me", lambda r: held.add(r.request))   # (never answered)
     later(pg, th, 300)
     later(pg, th, 2)
     hid = pg.evaluate("document.documentElement.hidden && location.hash === '#labs-latest'")
@@ -4227,24 +4253,22 @@ def idle_page_check(check, browser, base, cookies):
     # a key 5 s before the end, its tell never answered: the end passes while it's asked, and the page still goes
     ctx, pg, asked, st, th = signed_in()
     later(pg, th, 295)
-    pg.route("**/api/me", lambda r: None)   # (never answered)
-    pg.keyboard.press("Shift")
-    pg.wait_for_timeout(100)
+    pg.route("**/api/me", lambda r: held.add(r.request))   # (never answered)
+    key = told(pg, lambda: pg.keyboard.press("Shift"))
     gone = until_gone(pg, th, 120)
     check("…a key 5 s before the end, its tell never answered: the page still goes, within 30 s (#1202)",
-          gone is not None and gone <= 30, [gone, asked])
+          key and gone is not None and gone <= 30, [key, gone, asked])
     ctx.close()
     # a tell that failed is told again: a key at 100 s, its tell not got, then nothing: still signed in at 5 and a half minutes
     ctx, pg, asked, st, th = signed_in()
     later(pg, th, 100)
     pg.route("**/api/me", lambda r: r.abort(), times=1)
-    pg.keyboard.press("Shift")
-    pg.wait_for_timeout(300)
+    key = told(pg, lambda: pg.keyboard.press("Shift"))
     for _ in range(23):
         later(pg, th)
     here = pg.evaluate("location.hash")
     check("…a tell that failed is told again later: a key at 100 s whose tell failed still counts at 5 and a half minutes (#1202)",
-          here == "#labs-latest" and [s for _, b, s in mes(asked) if b is None][-2:] == [0, 200], [here, asked])
+          key and here == "#labs-latest" and [s for _, b, s in mes(asked) if b is None][-2:] == [0, 200], [key, here, asked])
     ctx.close()
     # the page's known end behind the server's (the sign-in used in another tab): hidden while it asks, and shown again
     # where it was, scrolled as it was and focus where it was
