@@ -376,6 +376,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   into **More…** as that takes, so dragging an edge of the overview strip to custom dates no longer moves the strip
   40 px down under the pointer, from about 1100 px wide up at the usual text size; in narrower windows and with larger
   text the date boxes still take a row of their own and can move it (#1323).
+- Uploading a file named .zip that isn't a zip (or is damaged) now says so: "isn't a zip file, or it's damaged: it can't be unpacked", instead of "didn't recognise these files" (#1503).
+- Your menu now shows the version this server runs to everyone signed in, not only an admin, with **Copy details for a bug report** (the version, browser, system, screen, light or dark and text size, copied and sent nowhere); a checkout says its last release, `-dev` and the commit, and `python -m server.manage version` prints the same. The menu button's name no longer reads "alex , your menu" (#1405).
 
 ### Security
 
