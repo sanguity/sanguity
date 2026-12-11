@@ -17006,6 +17006,47 @@ def main():
             check("#895: a drag moves nothing above the plot: Labs' first chart dragged, at 900×1500 with 150% text, at 412 and 360 px with 200% text and at "
                   "1400 px, the period bar, Labs' head and the event track keep their heights through it and the plot stays under the pointer, and once "
                   "it's let go and drawn for custom dates the plot is where it was on the screen", not bad895 and n895 == 40, bad895)
+            # ---- #1324: a press and drag on the stack's time axis pinned at the window's foot (.ck-foot) pans the charts as
+            # a drag on a plot does (#293) and selects nothing, so the browser's selection doesn't scroll the page (it ran
+            # 700 to 940 px in ten 8 px steps). Four labs charted and the page scrolled to the charts so the axis is pinned
+            # there, at 1400×900 and at 900×1400 with 150% text: pressed in the axis's middle and moved 8 px right ten times
+            # (back in time), the page hasn't scrolled, nothing is selected and the period starts earlier. What a screen
+            # reader hears is as it was: the axis drawn for the eye only (#293, aria-hidden), the period's dates said by the
+            # period bar (its words, or for custom dates the date boxes)
+            bad1324, n1324 = [], 0
+            for w1324, h1324, k1324 in ((1400, 900, 1), (900, 1400, 1.5)):
+                page.set_viewport_size({"width": w1324, "height": h1324})
+                js(ADOPT_CSS_JS, BIG895[k1324])
+                js("() => { state.tables.clear(); state.sel = new Set(['Hemoglobin', 'WBC', 'Platelet Count', 'Creatinine']); applyPreset('1y'); switchTab('labs', 'chart'); renderLabs(); scrollTo(0, 0); }")
+                settle(700)
+                js("() => scrollBy(0, document.querySelector('#charts .chart svg.ck').getBoundingClientRect().top)")
+                settle(300)
+                x1324, y1324, at1324 = js("""() => { const f = document.querySelector('#charts > .ck-foot'), r = f.getBoundingClientRect(), x = r.left + r.width / 2, y = (r.top + r.bottom) / 2;
+                  return [x, y, document.elementFromPoint(x, y)?.closest('.ck-foot') === f && r.bottom >= innerHeight - parseFloat(getComputedStyle(f).bottom) - 1]; }""")
+                if not at1324:
+                    bad1324.append(f"{w1324}×{h1324}: the time axis isn't pinned at the window's foot to be pressed")
+                    continue
+                y1324_0, from1324 = js("() => { getSelection().removeAllRanges(); return scrollY; }"), js("state.from")
+                page.mouse.move(x1324, y1324)
+                page.mouse.down()
+                for i1324 in range(1, 11):
+                    page.mouse.move(x1324 + i1324 * 8, y1324)
+                    settle(50)
+                    n1324 += 1
+                got1324 = js("[scrollY, getSelection().toString()]")
+                page.mouse.up()
+                settle(300)
+                said1324 = [js("document.querySelector('#charts > .ck-foot svg').getAttribute('aria-hidden')"),
+                            all(t in page.locator(".filters").aria_snapshot() for t in js("state.preset === 'custom' ? [isoDay(state.from), isoDay(state.to)] : [periodWords()]"))]
+                if got1324[0] != y1324_0 or got1324[1] or said1324 != ["true", True] or js("state.from") >= from1324:
+                    bad1324.append(f"{w1324}×{h1324}, text at {k1324:.0%}: scrolled {y1324_0} → {got1324[0]}, selected {got1324[1][:60]!r}; the period's start "
+                                   f"{(js('state.from') - from1324) / 864e5:+.0f} days; the axis aria-hidden, the period's dates said: {said1324}")
+            js("s => { document.adoptedStyleSheets = []; state.sel = new Set(s); applyPreset('all'); switchTab('labs', 'chart'); scrollTo(0, 0); }", sel895)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            settle(300)
+            check("#1324: a press on Labs' pinned time axis and ten 8 px moves pan the charts and scroll and select nothing, at 1400×900 and at 900×1400 "
+                  "with 150% text, and a screen reader hears what it did (the axis for the eye, the period's dates in the period bar)",
+                  not bad1324 and n1324 == 20, bad1324)
             # ---- #985: and a scroll the person makes around a gesture is theirs: #895 made up for how far the plot moved on
             # the screen since the gesture began, the person's scrolling with it, so a wheel's zoom then the page scrolled
             # 600 px within 300 ms went back to where it was, a drag past the records' end then a scroll at once didn't
