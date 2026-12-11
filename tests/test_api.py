@@ -148,6 +148,52 @@ class Api(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return c
 
+    def version_root(self, git):
+        """A copy of the source's top with a CHANGELOG and the given .git files, in place of the real one."""
+        d = tempfile.mkdtemp(prefix="sanguity-root-")
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(d, "CHANGELOG.md"), "w", encoding="utf-8") as f:
+            f.write("# Changelog\n\n## [Unreleased]\n\n## [0.3.0] - 2026-12-07\n\n## [0.2.1] - 2026-11-30\n")
+        os.makedirs(os.path.join(d, ".git", "refs", "heads"))
+        for name, text in git.items():
+            with open(os.path.join(d, ".git", *name.split("/")), "w", encoding="utf-8") as f:
+                f.write(text)
+        return d
+
+    def version_label(self, root, image=""):
+        from server import general
+        with mock.patch.object(general, "ROOT", root), mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": image}):
+            return general.version()["label"]
+
+    def test_version_a_checkout_says_its_last_release_and_commit(self):
+        sha = "abc1234def5678" + "0" * 26
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/dev\n", "refs/heads/dev": sha + "\n"})), "0.3.0-dev (abc1234)")
+        self.assertEqual(self.version_label(self.version_root({"HEAD": sha + "\n"})), "0.3.0-dev (abc1234)")   # detached
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/x\n", "packed-refs": f"# pack-refs\n{sha} refs/heads/x\n"})),
+                         "0.3.0-dev (abc1234)")
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/gone\n"})), "0.3.0-dev")   # no commit found
+        self.assertEqual(self.version_label(tempfile.gettempdir() + "/sanguity-no-such-root"), "a checkout")   # neither
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/dev\n", "refs/heads/dev": sha}), "dev"), "0.3.0-dev (abc1234)")
+
+    def test_version_the_image_says_its_own_version(self):
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "0" * 40}), "0.3.0"), "0.3.0")
+
+    def test_version_me_and_the_command_agree_for_everyone_signed_in(self):
+        import contextlib, io
+        from server import manage
+        sha = "abc1234def5678" + "0" * 26
+        root = self.version_root({"HEAD": sha})
+        from server import general
+        with mock.patch.object(general, "ROOT", root):
+            for name in ("ben",):
+                me = self.login(name).get("/api/me").json()
+                self.assertEqual(me["label"], "0.3.0-dev (abc1234)", name)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["version"])
+        self.assertEqual(out.getvalue().strip(), me["label"])
+        self.assertEqual(client().get("/api/me").status_code, 401)   # signed out: no version to see
+
     def test_a_flow(self):   # runs first: it does the first-run setup the other tests rely on
         anon = client()
         self.assertTrue(anon.get("/api/setup").json()["needed"])
