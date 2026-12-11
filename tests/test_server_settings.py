@@ -1067,9 +1067,114 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             s.sendall(b"GET /slow HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
             self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"), "the head arrived: the app may take its time")
         self.assertEqual(entry.HEAD_SECONDS, 60, "nginx's client_header_timeout")
-        self.assertEqual(https.config.limit_concurrency, 1024, "docker/nginx-main.conf's worker_connections")
+        self.assertEqual(entry.MOST_CONNECTIONS, 1024, "docker/nginx-main.conf's worker_connections")
         with open(os.path.join(ROOT, "docker", "nginx-main.conf"), encoding="utf-8") as f:
             self.assertIn("worker_connections 1024;", f.read())
+
+    def test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap(self):
+        """(#1640) A request body that stops arriving for a minute (nginx's client_body_timeout; a second here) is
+        closed, each part that arrives restarting the wait, as nginx's, but not while the app hasn't read what came (the
+        wait is then its own); and a connection past the cap (two here) is closed at once without an answer, rather
+        than held for uvicorn's own 503 that carries none of the app's headers, while the connections within it are
+        answered."""
+        import asyncio, socket, ssl, threading, time
+        from server import __main__ as entry
+
+        async def app(scope, receive, send):
+            if scope["type"] != "http":
+                return
+            if scope["path"] == "/later":   # the app takes its time before reading: reading paused, the wait is ours
+                await asyncio.sleep(1.5)
+            got = b""
+            while True:   # the whole body read before answering, as the app's routes do
+                message = await receive()
+                got += message.get("body", b"")
+                if not message.get("more_body"):
+                    break
+            body = b"%d" % len(got)
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"%d" % len(body))]})
+            await send({"type": "http.response.body", "body": body})
+        cert, key = make_certificate("body")
+        port = free_port()
+        # weakened: a 1 s body timeout instead of 60 s and a cap of 2 instead of 1024 so the test runs fast; the timer
+        # and the count are what is tested
+        with mock.patch.object(entry, "BODY_SECONDS", 1), mock.patch.object(entry, "MOST_CONNECTIONS", 2):
+            https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+            t = threading.Thread(target=https.run, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+                self.addCleanup(s.close)
+                return s
+
+            def rest(s):   # what the server sends until it closes (TimeoutError if it never does)
+                got = b""
+                try:
+                    while (chunk := s.recv(1024)):
+                        got += chunk
+                except (ConnectionError, ssl.SSLError):
+                    pass
+                return got
+
+            def answer(s):
+                got = b""
+                while not re.search(rb"\r\n\r\n\d+$", got):
+                    chunk = s.recv(1024)
+                    self.assertTrue(chunk, got)
+                    got += chunk
+                return got
+            head = b"POST /upload HTTP/1.1\r\nHost: health.example.test\r\nContent-Length: 1000\r\n\r\n"
+            s = connect()
+            s.sendall(head + b"x" * 10)   # then the rest never comes
+            began = time.monotonic()
+            got = rest(s)
+            took = time.monotonic() - began
+            self.assertEqual(got, b"", "closed without an answer")
+            self.assertTrue(0.9 <= took < 3, f"a body that stopped arriving closed after the timeout, not before ({took:.2f} s)")
+            s = connect()
+            s.sendall(head)
+            for _ in range(10):   # 100 bytes each 0.4 s: longer than the timeout in all, each part within it
+                time.sleep(0.4)
+                s.sendall(b"x" * 100)
+            got = answer(s)
+            self.assertTrue(got.startswith(b"HTTP/1.1 200") and got.endswith(b"\r\n\r\n1000"), got)
+            s.close()
+            s = connect()   # more than uvicorn buffers before pausing its reading, sent at once
+            s.sendall(b"POST /later HTTP/1.1\r\nHost: health.example.test\r\nContent-Length: 200000\r\n\r\n" + b"x" * 200000)
+            got = answer(s)
+            self.assertTrue(got.startswith(b"HTTP/1.1 200") and got.endswith(b"\r\n\r\n200000"), got[:200])
+            s.close()
+            time.sleep(0.3)   # the server sees it gone
+            first, second = connect(), connect()
+            third = connect()   # past the cap: closed at once, its request never answered
+            began = time.monotonic()
+            try:
+                third.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            except (ConnectionError, ssl.SSLError):
+                pass
+            self.assertEqual(rest(third), b"", "past the cap: no answer, uvicorn's 503 included")
+            self.assertLess(time.monotonic() - began, 0.9, "closed at once, not after a timeout")
+            for s in (first, second):   # the two within the cap are answered, not given uvicorn's 503
+                s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+                self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"), "a connection within the cap")
+            first.close()
+            time.sleep(0.3)
+            again = connect()   # one closed: room for one more
+            again.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            self.assertTrue(answer(again).startswith(b"HTTP/1.1 200"), "a connection once one has closed")
+            self.assertEqual(https.config.limit_concurrency, entry.MOST_CONNECTIONS + 1,
+                             "uvicorn's own 503 only past the cap, for requests still running after their connections closed")
+        self.assertEqual(entry.BODY_SECONDS, 60, "nginx's client_body_timeout")
 
     def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
         from server import server_settings as ss
