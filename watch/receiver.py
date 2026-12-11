@@ -19,8 +19,8 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   made to wait: one address sending 16 KB a second on each of four connections (bodies over about 7 MB, so fewer
   than BAD_FREE end in any 15 minutes), or about eight addresses sending nothing, can keep the four reads busy and
   signed uploads answered 503 for as long as they keep at it; uploads with a bearer secret are never held up by them.
-  At most AUTH_READS (4) uploads whose secret is right are read and parsed at once, a bearer one's body paced as an
-  unchecked one's; more are answered 503 too (#1482). An upload waiting to be folded in is queued as where it's
+  At most AUTH_READS (4) uploads whose secret is right are read and parsed at once, SLOT_READS (2) of them one
+  profile's, a bearer one's body paced as an unchecked one's; more are answered 503 too (#1482). An upload waiting to be folded in is queued as where it's
   archived, and the worker reads it from there: no body is held in memory past its archive (#1482).
 - An upload a profile already has (the same bytes; the newest 10,000 a profile) is answered "ok" and not archived or
   queued again (#1481).
@@ -151,6 +151,7 @@ IDLE = 30   # (#1221.2) seconds a connection may send nothing before it's closed
 PREAUTH_READS = 4   # (#1221.2) signed bodies read at once before their signature is checked; more are answered 503
 PREAUTH_RATE = 16 * 1024   # (#1221.2's review) bytes a second an unchecked body must average after IDLE's grace, else 408
 AUTH_READS = 4   # (#1482) uploads with a right secret read and parsed at once; more are answered 503
+SLOT_READS = 2   # (#1482) of those, at most this many for one profile, so its slow uploads can't hold up another's
 
 
 def _days(name, default):
@@ -222,6 +223,30 @@ class BadSignatures(security.Throttle):
 throttle = BadSignatures()
 reading = threading.BoundedSemaphore(PREAUTH_READS)   # (#1221.2) up to 128 MB held by callers not yet known
 authed = threading.BoundedSemaphore(AUTH_READS)   # (#1482) and by those known, as they're read, parsed and archived
+_reads, _reads_lock = {}, threading.Lock()   # (#1482) {slot: how many of AUTH_READS its uploads hold}
+
+
+def take_read(slot):
+    """(#1482) One of AUTH_READS for an upload to a slot; False when all are taken, or SLOT_READS by that slot."""
+    with _reads_lock:
+        if _reads.get(slot, 0) >= SLOT_READS or not authed.acquire(blocking=False):
+            return False
+        _reads[slot] = _reads.get(slot, 0) + 1
+        return True
+
+
+def give_read(slot):
+    with _reads_lock:
+        _reads[slot] -= 1
+        if not _reads[slot]:
+            del _reads[slot]
+        authed.release()
+
+
+def reads_held():
+    """(#1482) How many of AUTH_READS uploads hold now."""
+    with _reads_lock:
+        return sum(_reads.values())
 BUSY = b"Too many uploads are being checked at once. Try again in a minute."
 SLOW = b"The upload came in too slowly, so it was stopped. Try again on a better connection."
 
@@ -1950,13 +1975,13 @@ class H(BaseHTTPRequestHandler):
             throttle.fail(ip)
             log("rejected: bad signature from", who)
             return self._refuse(401)
-        if not authed.acquire(blocking=False):   # (#1482) as many as it reads and parses at once
+        if not take_read(slot):   # (#1482) as many as it reads and parses at once, two a profile
             log("refused: too many uploads being read at once, from", who)
             return self._refuse(503, 30, BUSY)
         try:
             self._keep(slot, body, n, who)
         finally:
-            authed.release()
+            give_read(slot)
 
     def _keep(self, slot, body, n, who):
         """An upload whose secret is right: read (a bearer one), its cycle records left out, archived and queued."""
