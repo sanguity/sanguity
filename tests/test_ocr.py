@@ -473,6 +473,47 @@ class Ocr(unittest.TestCase):
         self.assertTrue(r.ok, r)
         self.assertIsNone(r.value)
 
+    def test_ld_every_frame_of_a_gif_is_measured(self):
+        """(#1477, review) giflib reads every frame of a GIF (DGifSlurp), not its first alone, and holds them all at
+        once: a 1x1 first frame and a 40000x40000 second one was measured 1x1. Each frame is measured, past its own
+        colour table and image data, and a GIF is its frames stacked as one picture as wide as the widest, so frames
+        each within MAX_PIXELS but more than it together are too big; one whose frames can't all be walked (cut short,
+        or more blocks than GIF_BLOCKS) isn't read. A GIF of more than a megabyte of real image data is still measured,
+        in little time."""
+        def frame(w, h, table=False, data=b"\x02\x44\x01"):
+            return (b"\x21\xf9\x04\0\0\0\0\0" + b"\x2c" + struct.pack("<HHHHB", 0, 0, w, h, 0x80 if table else 0)
+                    + (b"\0" * 6 if table else b"") + b"\x02" + data + b"\0")
+
+        def gif(*frames, screen=(1, 1), end=b"\x3b"):
+            return b"GIF89a" + struct.pack("<HHBBB", *screen, 0x80, 0, 0) + b"\0" * 6 + b"".join(frames) + end
+
+        self.assertEqual(ocr.dimensions(gif(frame(40000, 40000, table=True))), [(40000, 40000)])
+        self.assertEqual(ocr.dimensions(gif(frame(1, 1), frame(40000, 40000, table=True))), [(40000, 40001)])
+        # each frame at least the screen: 20x20, 30x20 and 20x500, 11,000 pixels, stacked 30 wide
+        self.assertEqual(ocr.dimensions(gif(frame(1, 1), frame(30, 2), frame(10, 500), screen=(20, 20))), [(30, 367)])
+        self.assertEqual(ocr.dimensions(gif(*[frame(2000, 2000)] * 10)), [(2000, 20000)])   # 40 million: within it
+        self.assertEqual(ocr.dimensions(gif(*[frame(2000, 2000)] * 20)), [(2000, 40000)])   # 80 million: over
+        self.assertIsNone(ocr.dimensions(gif(frame(1, 1), frame(40000, 40000), end=b"")[:-12]), "cut short in a frame")
+        big = frame(520, 60, data=(b"\xff" + b"\0" * 255) * 8_000)   # 2 MB of image data, in 255-byte blocks
+        self.assertEqual(ocr.dimensions(gif(big)), [(520, 60)])
+        self.assertEqual(ocr.dimensions(gif(big, frame(520, 60))), [(520, 120)])
+        with mock.patch.object(ocr, "GIF_BLOCKS", 100):
+            self.assertIsNone(ocr.dimensions(gif(frame(1, 1, data=b"\x01\0" * 100))))
+            self.assertEqual(ocr.dimensions(gif(frame(1, 1, data=b"\x01\0" * 90))), [(1, 1)])
+        before = len(self.runs())
+        for frames in ([frame(1, 1), frame(40000, 40000)], [frame(2000, 2000)] * 20):   # one too big; too many together
+            path = os.path.join(TMP, "frames.gif")
+            with open(path, "wb") as f:
+                f.write(gif(*frames))
+            self.assertEqual(ocr.read(path, "gif"), {"state": "failed", "why": "too_big"}, len(frames))
+        self.assertEqual(len(self.runs()), before, "neither reached Tesseract")
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import bounded
+        for crafted in (gif(frame(1, 1, data=b"\x01\0" * 40_000_000)), gif(*[frame(1, 1)] * 2_000_000)):
+            r = bounded.run(ocr.dimensions, crafted, cpu_seconds=2, seconds=60)   # 80 MB of the smallest blocks, 46 MB of frames
+            self.assertTrue(r.ok, r)
+            self.assertIsNone(r.value)
+
     def test_lb_a_crafted_pnm_header_is_measured_in_linear_time(self):
         """(CodeQL py/redos) a document's content is anyone's (an upload's file, a connected source's server): a "png"
         that is P1 and " #" repeated backtracked exponentially in the PNM header's pattern, in the server's own process
