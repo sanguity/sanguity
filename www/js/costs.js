@@ -770,7 +770,20 @@ function renderSummary(box) {
       el("div", {class: "ov-row still"}, el("span", {class: "n", text: l}), el("span", {class: "v", text: usd(v)}), el("span", {class: "s", text: s}))))));
 }
 /* four figures (#1163): in a row where a quarter is wide enough, else two by two, else one under another (.stats.four) */
-const fourFigures = tiles => el("div", {class: "stats four"}, ...tiles);
+const fourFit = g => {
+  g.classList.remove("two", "one");
+  const wide = () => g.clientWidth && [...g.children].some(t => t.scrollWidth > t.clientWidth + 1);
+  if (wide()) { g.classList.add("two"); if (wide()) g.classList.add("one"); }
+};
+const fourSeen = new ResizeObserver(es => { for (const e of es) {
+  const g = e.target, w = Math.round(e.contentRect.width);
+  if (!g.isConnected) fourSeen.unobserve(g);
+  else if (g.sgW !== w) { g.sgW = w; fourFit(g); }   // not again for its own height, which the fit changes
+} });
+document.fonts?.ready.then(() => document.querySelectorAll(".stats.four").forEach(fourFit));
+/* a figure wider than its quarter (six figures at the tiles' size, #1692) puts them two a row, and one a row where two
+   don't fit either, as threeFigures does for three (.stats.four.two, .one): measured as its width changes and once the fonts are in */
+const fourFigures = tiles => { const g = el("div", {class: "stats four"}, ...tiles); fourSeen.observe(g); return g; };
 /* ---- bills (#1128): a provider's bill typed in (owners and editors), lined up against the claim's share, worked out
    by provider, date of service and amount or chosen (server: costplan.lined_up, DATA.oop.bills), with the payments
    matched to that claim. Plain facts. Its file, when given, is saved first as a document typed in (an import of its
