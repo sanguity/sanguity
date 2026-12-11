@@ -1165,6 +1165,37 @@ class OIDC(unittest.TestCase):
         self.assertNotIn(urllib.parse.urlsplit(self.idp.issuer).netloc, json.dumps(p), "(#1592) its host not named")
         self.assertNotIn("off", client().get("/api/login/oidc").json(), "readable again")
 
+    def test_the_sign_in_page_when_the_providers_switch_doesnt_read_back(self):   # #1735
+        """Under Sign in with OIDC only, a saved outside.signIn row that doesn't read back keeps the provider off (its
+        strictest), so nobody signs in: the sign-in page says so and the ways back, oidc-only off or saving the switch
+        again, never the provider's host; the command it names brings the provider back."""
+        ada = self.set_up()
+        self.only_on(ada)
+
+        def put_row(text):
+            db = dbm.connect()
+            db.execute(f"DELETE FROM settings WHERE key='outside.signIn' AND {settings.INSTALL_ROWS}")
+            if text is not None:
+                db.execute("INSERT INTO settings(key, value, changed) VALUES('outside.signIn', ?, 0)", (text,))
+            db.close()
+            settings.forget_saved()
+        self.addCleanup(put_row, None)
+        put_row("{not json")
+        with redirect_stdout(io.StringIO()):
+            p = client().get("/api/login/oidc").json()
+        said = p.get("off", "")
+        self.assertIn("won't contact the sign-in provider: Sign-in provider is off under Outside connections", said)
+        self.assertIn("python -m server.manage oidc-only off", said)
+        self.assertIn("python -m server.manage config set outside.signIn true", said)
+        self.assertNotIn(urllib.parse.urlsplit(self.idp.issuer).netloc, json.dumps(p), "(#1592) its host not named")
+        main.sec.throttle._fails.clear()
+        self.assertEqual(client().post("/api/login", json={"username": "ada", "password": PW["ada"]}, headers=H).status_code, 403)
+        with redirect_stdout(io.StringIO()):
+            manage.run(["config", "set", "outside.signIn", "true"])
+        settings.forget_saved()   # (the running app reads it again within a few seconds: at once here)
+        oidc._cache.clear()
+        self.assertNotIn("off", client().get("/api/login/oidc").json(), "saved again: the provider back")
+
     def test_blocking_the_providers_host_under_oidc_only_is_asked_first(self):   # #1719
         """Under Sign in with OIDC only, a Blocked hosts change that would cover the provider's host (whatever its port,
         or its address written another way) is asked first, as turning the provider off is: nobody can sign in, admins
