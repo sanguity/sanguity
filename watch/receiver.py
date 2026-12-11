@@ -1664,9 +1664,39 @@ def unarchive(path, slot):
 
 
 work = queue.Queue()
+SEEN_MAX = 10000   # (#1481) the newest digests remembered a slot
+seen, seen_lock = {}, threading.Lock()   # (#1481) {slot: {digest: None}}: what each slot has, folded in or queued
+
+
+def first_time(slot, digest):
+    """(#1481) Whether a slot hasn't an upload with this digest yet (its database had none at start, and none was taken
+    since), noting that it has now. One it has is answered "ok" and not archived or queued again: a replay archived
+    every time filled raw/ and held up the worker."""
+    with seen_lock:
+        got = seen.setdefault(slot, {})
+        if digest in got:
+            return False
+        got[digest] = None
+        if len(got) > SEEN_MAX:
+            del got[next(iter(got))]
+        return True
+
+
+def unseen(slot, digest):
+    """(#1481) An upload taken by first_time but not kept after all."""
+    with seen_lock:
+        seen.get(slot, {}).pop(digest, None)
+
+
+def seen_load(stores):
+    """(#1481) As the receiver starts, before it serves: each slot's newest SEEN_MAX uploads folded in."""
+    for slot, store in stores.items():
+        for (digest,) in reversed(store.db.execute("SELECT digest FROM processed ORDER BY rowid DESC LIMIT ?", (SEEN_MAX,)).fetchall()):
+            first_time(slot, digest)
 
 
 SWEEP_EVERY = 3600   # seconds between the worker's sweeps of slots nothing names and old restore folders (#593)
+SETTLE_EVERY = 60   # (#1481) seconds at most between settles while uploads keep coming
 
 
 def fold(stores, item):
@@ -1688,26 +1718,32 @@ def fold(stores, item):
 
 
 def worker(stores):
-    """Folds uploads in, one at a time; a slot's snapshot and summary are written once uploads stop coming."""
+    """Folds uploads in, one at a time; the sweeps run, and a slot's snapshot and summary are written, once uploads stop
+    coming for 5 seconds, and (#1481) at least every SETTLE_EVERY while they keep coming."""
     dirty, swept = set(), time.monotonic()
+    settled = swept
     while True:
         try:
             item = work.get(timeout=5)
         except queue.Empty:
-            try:
-                slot_sweep(stores)   # (#588)
-                if time.monotonic() - swept >= SWEEP_EVERY:   # (#593)
-                    swept = time.monotonic()
-                    orphan_sweep(stores)
-                    restore_sweep()
-                dirty &= set(stores)   # a deleted slot's summary isn't written again
-            except Exception as e:
-                log("FAILED the slots' sweep", quiet(e))
-            settle(stores, dirty)
-            dirty = set()
-            continue
-        if fold(stores, item):
-            dirty.add(item[0])
+            item = None
+        if item is not None:
+            if fold(stores, item):
+                dirty.add(item[0])
+            if time.monotonic() - settled < SETTLE_EVERY:
+                continue
+        try:
+            slot_sweep(stores)   # (#588)
+            if time.monotonic() - swept >= SWEEP_EVERY:   # (#593)
+                swept = time.monotonic()
+                orphan_sweep(stores)
+                restore_sweep()
+            dirty &= set(stores)   # a deleted slot's summary isn't written again
+        except Exception as e:
+            log("FAILED the slots' sweep", quiet(e))
+        settle(stores, dirty)
+        dirty, settled = set(), time.monotonic()
+
 
 def settle(stores, dirty):
     """Once uploads stop coming: the cycle sweep (#183), then each changed slot's snapshot and summary."""
@@ -1883,9 +1919,17 @@ class H(BaseHTTPRequestHandler):
             body = cycle.keep(body, cycle_on(slot))
         except ValueError:
             return self._send(400)
-        digest, path = _archive(body, slot)
+        digest = hashlib.sha256(body).hexdigest()
+        if not first_time(slot, digest):   # (#1481) sent before: kept already, or queued to be
+            return self._send(200, b"ok")
+        try:
+            path = _archive(body, slot)[1]
+        except BaseException:
+            unseen(slot, digest)   # not kept: sent again, it's taken
+            raise
         if slot not in live_slots():   # its secret went while this was checked and written (#593): not kept
             unarchive(path, slot)
+            unseen(slot, digest)
             log("rejected: the secret went before the upload was kept, from", who)
             return self._refuse(401)
         work.put((slot, body, digest))
@@ -2016,6 +2060,7 @@ if __name__ == "__main__":
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
     cycle_sweep(stores)   # cycle records of profiles that haven't turned tracking on: none kept, not even archived (#183)
+    seen_load(stores)   # (#1481) before serving: an upload each slot has isn't archived again
     said_prune()   # (#1619) only slots with a summary here
     log(f"taking uploads signed with {len(keys())} secret(s)")
     threading.Thread(target=worker, args=(stores,), daemon=True).start()
