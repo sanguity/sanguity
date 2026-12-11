@@ -136,8 +136,11 @@ const spark = pts => ckSpark(pts.map(([d, v, f, lo, hi, , , e]) => ckPt(zParse(d
    or more. A result's range from settings (its report gave none, #44) is said so (#649): the band's end "from
    settings", a mark flagged against it and the chart's name, as the table says "(settings)". Each mark's title says
    its value as given, as the table does ("<5", not 5: #718) */
+/* a trend's name in its table, its unit after it kept whole: not "(K/" over "µL)" (#1313); once, where the name ends
+   with it already ("Band neutrophils (%)", util.js unitAfter, #1695) */
+const sumLabCell = r => el("td", {}, r.label, unitAfter(r.label, r.unit) ? [" ", el("span", {class: "nw", text: `(${r.unit})`})] : null);
 function sumChart(r) {
-  const pts = r.spark.map(([d, v, f, lo, hi, rs, t, e]) => Object.assign(ckPt(zParse(d), v, lo, hi, f, e), {d, rs: rs || undefined, t})), name = r.label + (r.unit ? ` (${r.unit})` : "");
+  const pts = r.spark.map(([d, v, f, lo, hi, rs, t, e]) => Object.assign(ckPt(zParse(d), v, lo, hi, f, e), {d, rs: rs || undefined, t})), name = r.label + unitAfter(r.label, r.unit);   // (#1695: once)
   const out = pts.filter(p => p[4]), set = out.filter(p => p.rs).length;
   return el("figure", {class: "sum-chart"}, el("figcaption", {text: name}), ckSolo(pts, {h: 64,
     label: `${name}: a chart of ${pts.length} results, ${fmtDay(pts[0].d)} to ${fmtDay(pts.at(-1).d)}${out.length ? `, ${out.length} ${flaggedWords(out.map(p => p[4]))}` +
@@ -221,7 +224,7 @@ function renderPreview(s) {
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
       parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "Since", "", "Now's range"], s.trends.map(r => el("tr", {},
-        el("td", {}, r.label, r.unit ? [" ", el("span", {class: "nw", text: `(${r.unit})`})] : null),   // its unit kept whole: not "(K/" over "µL)" (#1313)
+        sumLabCell(r),
         r.then ? flagCell(r.then) : cell("none before"),   // flagged as on its chart (#649)
         r.now ? flagCell(r.now) : cell("no new result"),
         cell(r.change || ""), cell(String(r.since)), trendCell(r), rangeCell(r.now && r.now.range)))) : none("None of the key labs has results."), said("trends"));

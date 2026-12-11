@@ -203,7 +203,7 @@ function shLatest(list) {
       shTable(["Date", "Result", "Reference range"], s.results.map(p => [days.size < s.results.length ? shWhen(p.t) : shDay(p.t),
         el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag)] : [p.value]),   // (#1540: what was reported, beside it)
           p.reported ? el("small", {class: "muted", text: ` (reported ${p.reported})`}) : null), p.range]), "", "measures", `${s.label}: every result`,
-        `${s.label}${s.unit ? ` (${s.unit})` : ""}: every result`)));
+        `${s.label}${unitAfter(s.label, s.unit)}: every result`)));   // (#1695: its unit once)
     hists.push([open, hist]);
     // its ledger row's cells (lab-ledger.js, #1314): no change worked out (a clinician reads the history), the
     // sparkline from the link's first result, not 6 months

@@ -578,11 +578,14 @@ function unitsSaid(x) {   // every "unit" in what a page read (an object or a li
   }
   return x;
 }
-/* (#1695) " (unit)" to follow a lab's name where a list or picker names it with its unit, or "" where it has no unit
-   or its name ends with that unit in brackets already (lab-aliases.json's "Band neutrophils (%)", in %: said once) */
+/* (#1695) " (unit)" to follow a lab's name where a list, picker, chart or table names it with its unit, or "" where it
+   has no unit or its name ends with that unit in brackets already (lab-aliases.json's "Band neutrophils (%)", in %:
+   said once), letter case, spacing and µ/u aside ("Creatinine (umol/L)" in µmol/L). The server's units.unit_after is
+   the same rule, for the visit summary's PDF (tests/fixtures/unit-after.json holds the two alike) */
+const unitNorm = u => String(u).toLowerCase().replace(/[µμ]/g, "u").replace(/\s+/g, "");
 const unitAfter = (name, unit) => {
-  const u = typeof unit === "string" ? unit.trim() : "";
-  return u && !String(name ?? "").trimEnd().toLowerCase().endsWith(`(${u.toLowerCase()})`) ? ` (${unit})` : "";
+  const u = typeof unit === "string" ? unit.trim() : "", n = String(name ?? "").trimEnd(), i = n.lastIndexOf("(");
+  return u && !(n.endsWith(")") && i >= 0 && unitNorm(n.slice(i + 1, -1)) === unitNorm(u)) ? ` (${unit})` : "";
 };
 
 /* The Overview's key-lab tiles (#36), shared by the Overview and the Settings preview: the chosen labs this profile
