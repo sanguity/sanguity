@@ -308,6 +308,7 @@ class Rules(unittest.TestCase):
                               r"|\[<>|≤\|≥|<=\||=<\||(?:\\\.|\[[^\]]*[.,][^\]]*\])\(?(?:\?:)?\\d")
     PAGE_NUMBERS = {
         ("drawer.js", r"\d+(?:[.,]"): (1, "factSays: a fact's one number as written, matched to a key fact's value as written"),
+        ("nav.js", r"[\d."): (5, "Copy details: the browser's name and version from its user agent, for a bug report (#1405)"),
         ("trends.js", "[<>"): (1, "rangeNote: a range as rangeWords writes it, kept on one line"),
         ("trends.js", r"[\d."): (2, "rangeNote: a range as rangeWords writes it, kept on one line"),
         ("util.js", r"[\d."): (3, "keepDates: a date kept on one line; ipHost: an address"),
