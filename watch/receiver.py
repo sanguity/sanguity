@@ -1130,6 +1130,8 @@ class Store:
                 crypto.write_file(path, gzip.compress(kept))
                 self.db.execute("INSERT OR IGNORE INTO processed VALUES(?,?,?)", (0, hashlib.sha256(kept).hexdigest(), now))
                 n += 1
+        if n:
+            forget(self.slot)   # (#1481) one sent again is taken again
         self.meta("cycle_clean", 1)
         self.meta("cycle_left_out", cycle.LEFT_OUT)   # (#1239.5) with what it took out
         if token:
@@ -1468,6 +1470,7 @@ def _write_json(path, v):
 def _delete_slot(stores, slot):
     """Everything a slot keeps, and its database in memory. Returns whether anything was on disk."""
     stores.pop(slot, None)
+    forget(slot)   # (#1481)
     paths = [p for p in slot_paths(slot) if os.path.lexists(p)]
     for p in paths:
         _remove(p)
@@ -1747,6 +1750,12 @@ def unseen(slot, digest):
     """(#1481) An upload taken by first_time but not kept after all."""
     with seen_lock:
         seen.get(slot, {}).pop(digest, None)
+
+
+def forget(slot):
+    """(#1481) Every upload a slot had: its archive rewritten or deleted, they no longer stand for what it keeps."""
+    with seen_lock:
+        seen.pop(slot, None)
 
 
 def seen_load(stores):
