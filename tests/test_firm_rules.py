@@ -4,15 +4,21 @@ than waiting for a review to notice.
 
   www/js/*.js and www/sw.js, with comments gone and strings', templates' and regular expressions' text emptied: no
   markup from a string (innerHTML, outerHTML, insertAdjacentHTML, document.write, srcdoc, parseFromString,
-  createContextualFragment, setHTMLUnsafe, or one of those names as a string: el["innerHTML"]), no eval(), no
-  new Function, and no string as setTimeout's or setInterval's first argument.
-  server/ and watch/, by their syntax tree (ast), an import alias, getattr(m, "name") and import_module("m") followed:
+  createContextualFragment, setHTMLUnsafe, or one of those names as a string: el["innerHTML"]), no eval or
+  Function (called or not), and no string as setTimeout's or setInterval's first argument.
+  server/ and watch/, by their syntax tree (ast), an import alias, a name assigned (m = p), getattr(m, "name"),
+  import_module("m") and a star import followed:
   - an XML parse (ElementTree's fromstring, parse, XMLParser, iterparse and the like, expat's ParserCreate, minidom,
     sax, pulldom, lxml) only in the hardened readers XML_READERS names;
   - a pickle read (pickle.load, pickle.loads, Unpickler, shelve) only in server/sandbox.py's restricted unpickler;
   - no shell=True, os.system, os.popen, eval(), exec() or yaml anywhere.
 Each rule's allowed places are a table here with a reason each, and one listed but gone fails too. Each rule has a
 negative case: a line planted in a temporary copy of a real file makes its check fail.
+
+What it can't see, read from the source as it is: a name built as the code runs, by joining strings
+(el["inner" + "HTML"], getattr(pickle, "lo" + "ads")) or held in a variable (el[key], import_module(name)). The
+browser's policy (no eval, script-src 'self') and the network guard (tests/netguard.py) hold some of that at run time;
+review the rest.
 
 When a review finds the same kind of bug twice, its pattern is added here (CONTRIBUTING.md says so).
 
@@ -30,13 +36,13 @@ JS_RULES = {
     "innerHTML": r"\binnerHTML\b",
     "outerHTML": r"\bouterHTML\b",
     "insertAdjacentHTML": r"\binsertAdjacentHTML\b",
-    "document.write": r"\bdocument\s*\.\s*write(?:ln)?\b",
+    "document.write": r"\bdocument\s*\.\s*write(?:ln)?\b|\bdocument\s*\[",   # document["write"] too
     "srcdoc": r"\bsrcdoc\b",
     "parseFromString": r"\bparseFromString\b",
     "createContextualFragment": r"\bcreateContextualFragment\b",
     "setHTMLUnsafe": r"\bsetHTMLUnsafe\b",
-    "eval(": r"(?<![\w$])eval\s*\(",
-    "new Function": r"\bnew\s+Function\b|(?<![\w$.])Function\s*\(",
+    "eval": r"(?<![\w$])eval\b",              # called, or kept to call later: (0, eval)(x), const e = eval
+    "Function": r"(?<![\w$])Function\b",      # new Function, Function(x), window.Function
     "a string to setTimeout or setInterval": r"\b(?:setTimeout|setInterval)\s*\(\s*['\"`]",
 }
 # ... and a string whose whole text is one of these names: el["innerHTML"] = ..., Reflect.set(el, "srcdoc", ...)
@@ -177,7 +183,8 @@ def js_findings(root):
 # ------------------------------------------------------------------ server/ and watch/: XML, pickles, shells, code
 
 XML_PARSE = tuple("xml.etree.ElementTree." + n for n in ("fromstring", "fromstringlist", "XML", "XMLID", "parse",
-                                                          "iterparse", "XMLParser", "XMLPullParser", "ElementTree")) + (
+                                                          "iterparse", "XMLParser", "XMLPullParser",
+                                                          "ElementTree(file=)", "ElementTree().parse")) + (
     "xml.parsers.expat.ParserCreate", "pyexpat.ParserCreate", "xml.dom.minidom", "xml.dom.pulldom",
     "xml.dom.expatbuilder", "xml.sax", "lxml", "xmlrpc")
 XML_NOT_A_PARSE = ("xml.sax.saxutils",)   # escaping text for XML, nothing read
@@ -215,6 +222,11 @@ PY_RULES = {   # rule -> (what it forbids, its table); and SHELL: a call's shell
     SHELL: (SHELL_OR_CODE, SHELL_OR_CODE_ALLOWED),
 }
 BUILTINS = {"eval", "exec", "getattr", "__import__"}
+ET_TREE = "xml.etree.ElementTree.ElementTree"
+
+
+def _text(node):
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
 
 def _is(name, forbidden):
@@ -241,6 +253,14 @@ class _Reader:
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 for a in node.names:
                     self.names[a.asname or a.name] = f"{node.module}.{a.name}"
+        for _ in range(3):   # ... and by an assignment to a name, a chain of them too: p = __import__("pickle"); m = p
+            for node in ast.walk(tree):
+                target = node.targets if isinstance(node, ast.Assign) else [node.target] \
+                    if isinstance(node, ast.AnnAssign) and node.value is not None else []
+                if len(target) == 1 and isinstance(target[0], ast.Name) and target[0].id not in self.names:
+                    name = self.resolve(node.value)
+                    if name:
+                        self.names[target[0].id] = name
         self.visit(tree, "<module>")
 
     def resolve(self, node):
@@ -251,15 +271,15 @@ class _Reader:
         elif isinstance(node, ast.Attribute):
             base = self.resolve(node.value)
             name = base and f"{base}.{node.attr}"
-        elif isinstance(node, ast.Call) and node.args:
-            fn, first = self.resolve(node.func), node.args[0]
-            if fn in ("importlib.import_module", "builtins.__import__") and isinstance(first, ast.Constant) \
-                    and isinstance(first.value, str):
-                name = first.value
-            elif fn == "builtins.getattr" and len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) \
-                    and isinstance(node.args[1].value, str):
-                base = self.resolve(first)
-                name = base and f"{base}.{node.args[1].value}"
+        elif isinstance(node, ast.Call):
+            fn, args = self.resolve(node.func), node.args
+            if fn == ET_TREE:   # an ElementTree: given a file, it parses it; else what it does is its method's
+                name = ET_TREE + ("(file=)" if len(args) > 1 or any(k.arg == "file" for k in node.keywords) else "()")
+            elif fn in ("importlib.import_module", "builtins.__import__") and args and _text(args[0]) is not None:
+                name = _text(args[0])
+            elif fn == "builtins.getattr" and len(args) >= 2 and _text(args[1]) is not None:
+                base = self.resolve(args[0])
+                name = base and f"{base}.{_text(args[1])}"
             else:
                 return None
         else:
@@ -281,7 +301,13 @@ class _Reader:
                     self.add(s, a.name)
             elif isinstance(child, ast.ImportFrom) and child.level == 0 and child.module:
                 for a in child.names:
-                    self.add(s, child.module if a.name == "*" else f"{child.module}.{a.name}")
+                    if a.name != "*":
+                        self.add(s, f"{child.module}.{a.name}")
+                        continue
+                    rule = next((r for r, (forbidden, _) in PY_RULES.items()   # every name of a module with one
+                                 if any(_is(f, (child.module,)) for f in forbidden)), None)
+                    if rule:
+                        self.add(s, child.module + ".*", rule)
             if isinstance(child, ast.Call):
                 for k in child.keywords:   # shell=anything but False, or **{"shell": ...}
                     if k.arg == "shell" and not (isinstance(k.value, ast.Constant) and k.value.value is False) or \
@@ -360,9 +386,11 @@ class MarkupFromStrings(unittest.TestCase):
                            ("frame.srcdoc = x;", "srcdoc"), ("el('iframe', {srcdoc: x});", "srcdoc"),
                            ("new DOMParser().parseFromString(x, 'text/html');", "parseFromString"),
                            ("document.createRange().createContextualFragment(x);", "createContextualFragment"),
-                           ("box.setHTMLUnsafe(x);", "setHTMLUnsafe"), ("const v = eval(x);", "eval("),
-                           ("window.eval(x);", "eval("), ("const f = new Function('a', x);", "new Function"),
-                           ("const f = Function(x);", "new Function"),
+                           ("box.setHTMLUnsafe(x);", "setHTMLUnsafe"), ("const v = eval(x);", "eval"),
+                           ("window.eval(x);", "eval"), ("(0, eval)(x);", "eval"), ("const e = eval;", "eval"),
+                           ("const f = new Function('a', x);", "Function"), ("const f = Function(x);", "Function"),
+                           ("window.Function(x);", "Function"), ("new window.Function(x);", "Function"),
+                           ("document['write'](x);", "document.write"),
                            ("setTimeout('go()', 10);", "a string to setTimeout or setInterval"),
                            ("setInterval(`tick(${n})`, 10);", "a string to setTimeout or setInterval"),
                            ('box["innerHTML"] = x;', "innerHTML"), ("Reflect.set(f, 'srcdoc', x);", "srcdoc")):
@@ -421,6 +449,9 @@ class HardenedReaders(unittest.TestCase):
                 (fhir, "import xml.dom.minidom", XML), (fhir, "from xml.dom import pulldom", XML),
                 (fhir, "from xml import sax\nsax.parseString(b'', None)", XML),
                 (fhir, "import xml.etree.ElementTree as ET\nt = ET.ElementTree(file='x')", XML),
+                (fhir, "import xml.etree.ElementTree as ET\nt = ET.ElementTree()\nt.parse('x')", XML),
+                (fhir, "import importlib\nm = importlib.import_module('xml.etree.ElementTree')\nr = m.fromstring(b'')", XML),
+                (fhir, "from xml.etree.ElementTree import *", XML),
                 ("server/importers/ccda.py", "def planted(raw):\n    return ET.fromstring(raw)", XML),
                 ("server/importers/apple_health.py", "def planted(f):\n    return ET.parse(f)", XML),
                 ("watch/receiver.py", "import xml.etree.ElementTree as X\ndef planted(b):\n    return X.XML(b)", XML),
@@ -428,6 +459,9 @@ class HardenedReaders(unittest.TestCase):
                 (fhir, "from pickle import loads as x\ndef planted(b):\n    return x(b)", PICKLE),
                 (fhir, "import pickle\nx = getattr(pickle, 'load')", PICKLE),
                 (fhir, "x = __import__('pickle').Unpickler", PICKLE),
+                (fhir, "x = __import__('pickle')\ndef planted(b):\n    return x.loads(b)", PICKLE),
+                (fhir, "import pickle as p\nm = p\nn: object = m\ndef planted(b):\n    return n.load(b)", PICKLE),
+                (fhir, "from pickle import *", PICKLE),
                 (fhir, "import shelve", PICKLE),
                 ("server/sandbox.py", "def planted(b):\n    return pickle.loads(b)", PICKLE),
                 ("server/jobs.py", "import subprocess\nsubprocess.run('ls', shell=True)", SHELL),
@@ -452,7 +486,9 @@ class HardenedReaders(unittest.TestCase):
         for line in ("import pickle\nraw = pickle.dumps(1)", "from xml.sax.saxutils import escape\ns = escape('<')",
                      "import ast\nv = ast.literal_eval('1')", "import subprocess\nsubprocess.run(['ls'], shell=False)",
                      "import xml.etree.ElementTree as ET\nclass T(ET.TreeBuilder):\n    pass",
-                     "s = 'pickle.loads(b) eval(x) shell=True'"):
+                     "s = 'pickle.loads(b) eval(x) shell=True'",
+                     "import xml.etree.ElementTree as ET\nET.ElementTree(ET.Element('a')).write('x')",
+                     "from xml.etree.ElementTree import Element\nimport pickle as p\nm = p\nraw = m.dumps(1)"):
             with self.subTest(line):
                 tmp = _planted(fhir, line)
                 try:
