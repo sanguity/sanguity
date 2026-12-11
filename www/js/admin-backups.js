@@ -78,7 +78,7 @@ function bkLastSay() {
   const at = document.getElementById("giUpdBkLast");
   if (!at || !BK) return;
   at.textContent = BK.newest ? `The last backup was ${bkAgo(Date.now() / 1000 - BK.newest.at)} (${when(BK.newest.at)}).` : "No backups yet.";
-  document.getElementById("giUpdBk").disabled = !!BK.running;
+  hold(document.getElementById("giUpdBk"), !!BK.running);
 }
 
 /* what the next backup takes of the watch receiver's data (#227, backup.watch_status) */
@@ -93,8 +93,11 @@ function bkWatchSays(w) {
 }
 
 /* ---------------------------------------------------------------- Back up now, and following a run */
+/* (#1582) a button held while a run goes: aria-disabled, not disabled, so focus stays on it (a press does nothing) */
+const hold = (b, on) => { if (b) { if (on) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); } };
 let bkSayAt = "#bkNowMsg";   // where the Back up now pressed says how it went: Backups', or the update notice's (#1597)
 async function bkBackUpNow(at) {
+  if (bkSent || (BK && BK.running)) return;   // (one at a time; the button is only held, not off)
   bkSayAt = at;
   try {
     const r = await call("backups", "POST");
@@ -109,9 +112,9 @@ async function bkBackUpNow(at) {
 $("#bkNow").onclick = () => bkBackUpNow("#bkNowMsg");
 function drawRunning(run) {
   const box = $("#bkProgress");
-  $("#bkNow").disabled = !!run;
+  hold($("#bkNow"), !!run);
   bkLastSay();
-  for (const b of document.querySelectorAll("#bkList button")) b.disabled = !!run;
+  for (const b of document.querySelectorAll("#bkList button")) hold(b, !!run);
   box.hidden = !run;
   if (!run) { box.replaceChildren(); return; }
   const pct = run.total ? Math.min(100, Math.round(100 * run.done / run.total)) : null;
@@ -250,12 +253,13 @@ function drawList(st) {
       el("td", {}, when(b.at), el("div", {class: "muted bk-name", text: b.name})),
       el("td", {text: bkSize(b.size)}),
       el("td", {}, b.checked ? [icon(b.checked.ok ? "check" : "x"), ` ${b.checked.ok ? "good" : "not good"}, ${when(b.checked.at)}`] : "not yet"),
-      el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Check", disabled: !!st.running,
+      el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Check", "aria-disabled": st.running ? "true" : null,
         "aria-label": `Check the backup from ${when(b.at)}`, onclick: () => checkBackup(b)})))))),
     st.backups.length > 5 ? el("button", {class: "btn small", type: "button", text: bkShowAll ? "Show fewer" : `Show all ${st.backups.length}`,
       onclick: () => { bkShowAll = !bkShowAll; drawList(BK); }}) : null));
 }
 async function checkBackup(b) {
+  if (bkSent || (BK && BK.running)) return;
   try {
     const r = await call("backups/check", "POST", {name: b.name});
     $("#bkResult").replaceChildren();
