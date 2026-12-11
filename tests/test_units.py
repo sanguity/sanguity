@@ -168,6 +168,22 @@ class PageFigures(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [units.said(u) for u in UNIT_CASES])
 
+    def test_a_unit_after_a_name_said_once_alike_on_the_page_and_the_server(self):
+        """#1695: a lab's unit after its name only where the name doesn't end with it in brackets already ("Band
+        neutrophils (%)" in %), letter case, spacing and µ/u aside: util.js unitAfter and units.unit_after give the
+        same for every case of tests/fixtures/unit-after.json, and what it says"""
+        import json, re, subprocess
+        with open(os.path.join(ROOT, "tests", "fixtures", "unit-after.json"), encoding="utf-8") as f:
+            cases = json.load(f)["cases"]
+        want = [w for _, _, w in cases]
+        self.assertEqual([units.unit_after(n, u) for n, u, _ in cases], want, "the server's")
+        src = open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8").read()
+        rule = re.search(r"\nconst unitNorm = .*?\nconst unitAfter = .*?\n\};\n", src, re.S).group()
+        r = subprocess.run(["node", "-e", rule + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([n, u]) => unitAfter(n, u))))",
+                            json.dumps(cases)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), want, "the pages'")
+
 
 # units as reports code them, and as people write them (#1103: util.js unitSaid, units.said)
 UNIT_SAID = {"10*3/uL": "10³/µL", "x10E3/uL": "10³/µL", "10^9/L": "10⁹/L", "x10E12/L": "10¹²/L", "10*6/uL": "10⁶/µL",
