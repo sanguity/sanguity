@@ -58,7 +58,10 @@ function pointSources(s, p) {
 const sameValue = x => `${x.value} ${x.unit || ""}`.trim();
 const sameWhen = t => /^\d{4}-\d{2}-\d{2}$/.test(t) || /T(00:00|12:00):00$/.test(t) ? fmtD(t) : fmtDT(t);
 // after Not the same: the drawer's "From more than one source" heading if it's still there (another pair left), else its title
-const apartFocus = () => document.querySelector("#dbody .same .sect") || document.getElementById("dtitle");
+const apartFocus = old => () => {
+  const now = document.getElementById("dbody").firstElementChild;
+  return !now || now === old ? null : document.querySelector("#dbody .same .sect") || document.getElementById("dtitle");   // (not before it's drawn again)
+};
 async function sendSame(path, opts, msg, reopen) {
   const at = drawerNow();
   sayIn(msg, "Saving…");
@@ -66,7 +69,7 @@ async function sendSame(path, opts, msg, reopen) {
     const r = await api(`profiles/${PROFILE.id}/same${path}`, opts);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
-    afterEdit({...reopen, focus: reopen.focus === "link" ? () => document.querySelector(`#dbody [data-link="${j.id}"] button[aria-label^="Undo link"]`) : reopen.focus === "apart" ? apartFocus : null}, j, msg, at);
+    afterEdit({...reopen, focus: reopen.focus === "link" ? () => document.querySelector(`#dbody [data-link="${j.id}"] button[aria-label^="Undo link"]`) : reopen.focus === "apart" ? apartFocus(document.getElementById("dbody").firstElementChild) : null}, j, msg, at);
   } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
 }
 /* the lab day an event's result is listed in, to reopen once the records are back (the result itself may be gone by then) */
