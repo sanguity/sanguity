@@ -642,6 +642,33 @@ class Settings(unittest.TestCase):
             self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")), (False, []))
             self.assertEqual(out.getvalue(), said)
 
+    def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
+        """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
+        were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
+        the log names the setting once. Saved again, as saved."""
+        keys = ("outside.blocked", "outside.none")
+
+        def put_rows(values):
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE key IN (?, ?) AND {settings.INSTALL_ROWS}", keys)
+                for key, text in values.items():
+                    db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+            settings.forget_saved()
+        self.addCleanup(put_rows, {})
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:
+            for bad in ("not json", json.dumps({"records.example.org": True})):
+                with self.subTest(bad):
+                    put_rows({"outside.blocked": bad, "outside.none": "false"})
+                    for _ in range(2):
+                        self.assertIs(settings.install_value("outside.none"), True)
+                    put_rows({"outside.blocked": json.dumps(["records.example.org"]), "outside.none": "false"})
+                    self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")),
+                                     (False, ["records.example.org"]), "saved again: as saved")
+            said = out.getvalue()
+            self.assertEqual(said.count("The saved outside.blocked "), 2, f"once each time: {said!r}")
+            self.assertIn("No outside connections at all", said)
+            self.assertNotIn("records.example.org", said)
+
     def test_command_line_shows_and_resets_server_settings(self):
         """#1006: python -m server.manage config show lists every server setting, its value and where it comes from;
         config reset SETTING (its variable or its key) and --all take away what's saved in the app, logged as the
