@@ -721,44 +721,65 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     if u["must_change_pw"] and accounts.temp_password_expired(u):
         _audit("login.fail", request, u, step="password", reason="one-time password expired")
         raise HTTPException(401, "This one-time password has expired. Ask an admin for a new one.")
-    rehash = sec.hash_password(pw) if sec.needs_rehash(u["pw_hash"]) else None   # (slow: before the write lock)
-    # (#1568's review) asked and started in one transaction with what second_step reads afresh: a second factor turned
-    # on while the password was checked comes before it (a second step) or after it (its sign-out ends this session).
-    # (#1727) So is the hash the password was checked against: changed meanwhile (a password change, an admin's reset)
-    # or the account disabled, the sign-in is refused as a wrong password, as it would be after; and the rehash only
-    # replaces that hash
-    with dbm.transaction(db):
-        if (same := db.execute("SELECT 1 FROM users WHERE id=? AND pw_hash=? AND disabled=0", (u["id"], u["pw_hash"])).fetchone()):
-            sec.throttle.clear(keys[0])   # this person on this device got in; the address and account counts age out
-            if rehash:
-                db.execute("UPDATE users SET pw_hash=? WHERE id=? AND pw_hash=?", (rehash, u["id"], u["pw_hash"]))
-            once = _one_time_typed.digest(db, u["id"]) if u["temp_pw_expires"] else None   # (its one-time password typed)
-            if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
-                return step
-            device = _remember_device(request, response, db, u["id"])
-            _start_session(request, response, db, u["id"], "password", once=once, device_hash=device)
-    if not same:   # (outside the transaction: a failed sign-in is kept on a connection of its own, alerts.record)
-        sec.throttle.fail(*keys)
-        _audit("login.fail", request, u, step="password", reason="password changed or account disabled while checked")
-        raise HTTPException(401, "Wrong username or password.")
-    return {"must_change_pw": bool(u["must_change_pw"])}
+    for again in (False, True):
+        rehash = sec.hash_password(pw) if sec.needs_rehash(u["pw_hash"]) else None   # (slow: before the write lock)
+        # (#1568's review) asked and started in one transaction with what second_step reads afresh: a second factor
+        # turned on while the password was checked comes before it (a second step) or after it (its sign-out ends this
+        # session). (#1727) So is the hash the password was checked against: changed meanwhile (a password change, an
+        # admin's reset) or the account disabled, the sign-in is refused as a wrong password, as it would be after;
+        # and the rehash only replaces that hash
+        with dbm.transaction(db):
+            if (same := db.execute("SELECT 1 FROM users WHERE id=? AND pw_hash=? AND disabled=0", (u["id"], u["pw_hash"])).fetchone()):
+                sec.throttle.clear(keys[0])   # this person on this device got in; the address and account counts age out
+                if rehash:
+                    db.execute("UPDATE users SET pw_hash=? WHERE id=? AND pw_hash=?", (rehash, u["id"], u["pw_hash"]))
+                once = _one_time_typed.digest(db, u["id"]) if u["temp_pw_expires"] else None   # (its one-time password typed)
+                if (step := second_step(db, u, "password", once=once)):   # the password was right; now the code or a passkey
+                    return step
+                device = _remember_device(request, response, db, u["id"])
+                _start_session(request, response, db, u["id"], "password", once=once, device_hash=device)
+        if same:
+            return {"must_change_pw": bool(u["must_change_pw"])}
+        # (#1727's review) the hash changed: checked once more against the one there now, as another sign-in's rehash
+        # (the same password, hashed anew) changes it too
+        now = db.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
+        if (again or not now or now["disabled"] or now["pw_hash"] == u["pw_hash"]
+                or (now["must_change_pw"] and accounts.temp_password_expired(now)) or not sec.verify_password(now["pw_hash"], pw)):
+            break
+        u = now
+    # (outside the transaction: a failed sign-in is kept on a connection of its own, alerts.record)
+    sec.throttle.fail(*keys)
+    _audit("login.fail", request, u, step="password", reason="password changed or account disabled while checked")
+    raise HTTPException(401, "Wrong username or password.")
 
 
-def second_step(db, u, first, checked_at=True, once=None):
+def second_step(db, u, first, checked_at=True, once=None, identity=None):
     """The second step's answer after a right first one (first: "password", or "oidc" for a sign-in provider's that
     didn't say it used more than one factor, #1109), where account u has a code or a passkey; else None. checked_at:
     when the first step last checked its person, as _start_session takes it (the provider's auth_time, #1187). once:
     the password typed was the account's one-time password (_OneTimeTyped.digest), for the session the ticket starts.
     The account is read again here (#1568's review): u was read before the slow password or provider check, and a
-    second factor turned on meanwhile must be asked for."""
+    second factor turned on meanwhile must be asked for. identity: after the provider, its (issuer, subject). The
+    ticket keeps what the first step checked, for the second to confirm as it starts its session (_first_still)."""
     u = db.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
     keys_n = passkeys.count(db, u["id"])
     if not (u["totp_secret"] or keys_n):
         return None
-    return {"two_factor": True, "ticket": _tickets.issue(u["id"], first, checked_at, once),
+    proof = identity if first == "oidc" else sec.token_hash(u["pw_hash"])   # (the hash as checked: read in its transaction)
+    return {"two_factor": True, "ticket": _tickets.issue(u["id"], first, checked_at, once, proof),
             "methods": {"code": bool(u["totp_secret"]), "passkey": keys_n > 0,
                         **({"codes_stopped": True} if accounts.codes_stopped(u) else {}),   # (#928: a recovery code still works)
                         "sites": passkeys.sites(db, u["id"])}}   # where they were made, for a page at 127.0.0.1 (#535)
+
+
+def _first_still(db, uid, first, proof):
+    """(#1727's review) Read in the transaction that starts a second step's session: whether the account isn't
+    disabled and its first step still holds: the password's hash it checked unchanged (proof: its digest, as the
+    ticket keeps it), or the sign-in provider's identity (proof: issuer and subject) still linked to it."""
+    if first == "oidc":
+        return bool(proof) and oidc.still_linked(db, *proof, uid)
+    r = db.execute("SELECT pw_hash FROM users WHERE id=? AND disabled=0", (uid,)).fetchone()
+    return bool(r and r["pw_hash"] and proof) and secrets.compare_digest(sec.token_hash(r["pw_hash"]), proof)
 
 
 class _Tickets:
@@ -771,12 +792,12 @@ class _Tickets:
     def __init__(self):
         self._t, self._gen, self._lock = {}, {}, threading.Lock()
 
-    def issue(self, uid, first="password", checked_at=True, once=None):
+    def issue(self, uid, first="password", checked_at=True, once=None, proof=None):
         token, now = sec.new_token(), dbm.now()
         with self._lock:
             if len(self._t) >= self.MAX:
                 self._t = {k: v for k, v in self._t.items() if v[1] > now}
-            self._t[sec.token_hash(token)] = [uid, now + self.TTL, 0, first, checked_at, once, self._gen.get(uid, 0)]
+            self._t[sec.token_hash(token)] = [uid, now + self.TTL, 0, first, checked_at, once, self._gen.get(uid, 0), proof]
         return token
 
     def _valid(self, h, now):
@@ -790,14 +811,14 @@ class _Tickets:
             return t[0] if t else None
 
     def consume(self, token):
-        """Take a valid ticket once, atomically, returning (uid, first, checked_at, once) or None."""
+        """Take a valid ticket once, atomically, returning (uid, first, checked_at, once, proof) or None."""
         h, now = sec.token_hash(token or ""), dbm.now()
         with self._lock:
             t = self._valid(h, now)
             if not t:
                 return None
             del self._t[h]
-            return t[0], t[3], t[4], t[5]
+            return t[0], t[3], t[4], t[5], t[7]
 
     def invalidate(self, uid):
         """Drop every in-flight ticket for account uid and advance its generation (#1566)."""
@@ -896,7 +917,6 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
         taken = _tickets.consume(ticket)
         if not taken:
             raise HTTPException(401, "That took too long. Enter your password again.")
-        _, first, _, once = taken
     else:
         rows = db.execute("SELECT code_hash FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchall()
         match = next((r[0] for r in rows if twofactor.recovery_matches(r[0], body.code)), None)
@@ -908,22 +928,33 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
         taken = _tickets.consume(ticket)
         if not taken:
             raise HTTPException(401, "That took too long. Enter your password again.")
-        _, first, _, once = taken
-        hit = db.execute("UPDATE recovery_codes SET used_at=? WHERE user_id=? AND code_hash=? AND used_at IS NULL",
-                         (dbm.now(), uid, match)).rowcount
-        if not hit:
-            sec.throttle.fail(*keys)
-            _audit("login.fail", request, u, step="recovery code")
-            raise HTTPException(401, "That recovery code isn't right, or it was used already.")
-        accounts.code_right(db, uid)   # the authenticator's codes work again (#928)
-        # a recovery code may mean a lost phone: end every other sign-in; its new notification topic said (#1558)
-        out.update(_topic_new(accounts.sign_out_everywhere(db, uid)))
-        out["recovery_codes_left"] = left = db.execute(
-            "SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchone()[0]
-        activity.log(db, "2fa.recovery", u, detail={"left": left}, ip=_client_ip(request))
-    sec.throttle.clear(keys[0])
-    device = _remember_device(request, response, db, uid)
-    _start_session(request, response, db, uid, first + " + " + ("code" if code else "recovery code"), once=once, device_hash=device)
+    _, first, _, once, proof = taken
+    hit = None
+    # (#1727's review) started in one transaction with the first step still holding (_first_still): a password changed,
+    # an identity unlinked or the account disabled since the ticket was taken, and it's refused as a ticket gone stale
+    with dbm.transaction(db):
+        if (still := _first_still(db, uid, first, proof)) and not code:
+            hit = db.execute("UPDATE recovery_codes SET used_at=? WHERE user_id=? AND code_hash=? AND used_at IS NULL",
+                             (dbm.now(), uid, match)).rowcount
+            if hit:
+                accounts.code_right(db, uid)   # the authenticator's codes work again (#928)
+                # a recovery code may mean a lost phone: end every other sign-in; its new notification topic said (#1558)
+                out.update(_topic_new(accounts.sign_out_everywhere(db, uid)))
+                out["recovery_codes_left"] = left = db.execute(
+                    "SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchone()[0]
+                activity.log(db, "2fa.recovery", u, detail={"left": left}, ip=_client_ip(request))
+        if still and (code or hit):
+            sec.throttle.clear(keys[0])
+            device = _remember_device(request, response, db, uid)
+            _start_session(request, response, db, uid, first + " + " + ("code" if code else "recovery code"), once=once, device_hash=device)
+    if not still:   # (outside the transaction: a failed sign-in is kept on a connection of its own, alerts.record)
+        sec.throttle.fail(*keys)
+        _audit("login.fail", request, u, step="code" if code else "recovery code", reason="first step changed while checked")
+        raise HTTPException(401, "That took too long. Enter your password again.")
+    if not (code or hit):
+        sec.throttle.fail(*keys)
+        _audit("login.fail", request, u, step="recovery code")
+        raise HTTPException(401, "That recovery code isn't right, or it was used already.")
     return out
 
 
@@ -1025,25 +1056,28 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
         taken = _tickets.consume(ticket)
         if not taken or taken[0] != uid:
             raise HTTPException(401, "That took too long. Enter your password again.")
-        _, first, checked_at, once = taken
+        _, first, checked_at, once, proof = taken
         # (#1187's review) fresh from now only where the passkey verified its person (a PIN or a fingerprint) or the first
         # step was typed here: after a provider's sign-in, a tap alone keeps the provider's time, as its sign-in would
         if person:
             checked_at = True
     else:
-        first, checked_at, once = None, True, None   # (a passkey on its own types no one-time password)
+        first, checked_at, once, proof = None, True, None, None   # (a passkey on its own types no one-time password)
     # (#1727) started in one transaction with the passkey still there and its account not disabled: removed (or the
     # account disabled) while it was checked, the sign-in is refused as a passkey not registered here is, as it would
-    # be after; else the removal's sign-out ends this session
+    # be after; else the removal's sign-out ends this session. As the second step, its first step still holding too
+    # (_first_still, #1727's review), else refused as a ticket gone stale
     with dbm.transaction(db):
-        if (same := db.execute("SELECT 1 FROM passkeys JOIN users ON users.id=passkeys.user_id WHERE credential_id=? "
-                               "AND user_id=? AND disabled=0", (body.credential["id"][:1400], uid)).fetchone()):
+        there = db.execute("SELECT 1 FROM passkeys JOIN users ON users.id=passkeys.user_id WHERE credential_id=? "
+                           "AND user_id=? AND disabled=0", (body.credential["id"][:1400], uid)).fetchone()
+        if (same := there and (not ticket or _first_still(db, uid, first, proof))):
             device = _remember_device(request, response, db, uid)
             _start_session(request, response, db, uid, first + " + passkey" if first else "passkey", checked_at=checked_at, once=once, device_hash=device)
     if not same:
         sec.throttle.fail(*keys)
-        _audit("login.fail", request, step="passkey", reason="passkey removed or account disabled while checked", uid=uid)
-        raise HTTPException(401, passkeys.STALE)
+        _audit("login.fail", request, step="passkey", uid=uid, reason="passkey removed or account disabled while checked"
+               if not there else "first step changed while checked")
+        raise HTTPException(401, passkeys.STALE if not there else "That took too long. Enter your password again.")
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
@@ -1211,8 +1245,9 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
         raise HTTPException(400, "Choose a password different from the current one.")
     pw = sec.hash_password(body.new)
     with dbm.transaction(db):
-        db.execute("UPDATE users SET pw_hash=?, must_change_pw=0, temp_pw_expires=NULL, pw_short=?, totp_pending=NULL WHERE id=?",   # (#1435)
-                   (pw, int(len(body.new) < config.setting("PASSWORD_MIN_LENGTH")), s["id"]))
+        _session_holds(db, s)   # (#1727's review) and the UPDATE only over the hash it checked
+        db.execute("UPDATE users SET pw_hash=?, must_change_pw=0, temp_pw_expires=NULL, pw_short=?, totp_pending=NULL WHERE id=? AND pw_hash IS ?",   # (#1435)
+                   (pw, int(len(body.new) < config.setting("PASSWORD_MIN_LENGTH")), s["id"], s["pw_hash"]))
         # its calendar feeds end too (#597, the owner's decision), as signing out everywhere ends them (#590): a password
         # is changed when someone else may have had it, and so may a feed's address; the page said how many beforehand;
         # and their notification topic is made new (#1130), for the same reason
@@ -1311,6 +1346,15 @@ class TwoFactorStart(BaseModel):
 class TwoFactorConfirm(BaseModel):
     code: str
     password: str   # again (the page keeps what was typed at the start): a secret left pending is no way in
+
+
+def _session_holds(db, s):
+    """(#1727's review) Inside the transaction of a change made with a password checked against s, which was read
+    before that slow check: its session not ended meanwhile (a password change elsewhere, an admin's reset or disable)
+    and the account's password hash the one checked. Else 401, as for a session already ended."""
+    if not db.execute("SELECT 1 FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? "
+                      "AND users.pw_hash IS ? AND users.disabled=0", (s["sid"], s["pw_hash"])).fetchone():
+        raise HTTPException(401, "Not signed in.")
 
 
 def _password(request, db, s, password, action):
@@ -1438,6 +1482,7 @@ def two_factor_off(body: TwoFactorOff, request: Request, s=Depends(settled), db=
     _keeps_a_fresh_check(db, s, 0, passkeys.count(db, s["id"]))
     _password(request, db, s, body.password, "turn off two-factor sign-in")
     with dbm.transaction(db):
+        _session_holds(db, s)   # (#1727's review)
         # how many other devices it signs out, for the page to say (#1198), as a password change's reply does
         n = db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).fetchone()[0]
         topic = accounts.turn_off_2fa(db, s["id"])
