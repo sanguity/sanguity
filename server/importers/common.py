@@ -724,9 +724,9 @@ def panel_name(p):
     return _FIRST_LOWER.sub(lambda m: m.group(1) + m.group(2).upper(), _PANEL_WORD.sub(_panel_word, p), count=1)
 
 
+TIDY_LENGTH = 200   # tidy_lab_name's longest name
 # each pattern starting at the end of a name starts only where a run of spaces does (or at its comma): the same match
 # a search finds, without trying every space of a long run again (test_importer_redos)
-_TRAIL = re.compile(r"(?<!\s)\s*(?::|\s-)\Z", _A)                  # one ":" or " -" at the end
 _ALNUM = re.compile(r"[A-Za-z0-9]", _A)
 _AUTO = re.compile(r"(%|\babsolute),\s*auto\Z", _A | re.I)        # ", Auto" after a "%" or "Absolute" only
 _CELL = re.compile(r"\b(?:neut|lymph|mono|eos|baso|band|blast|seg|gran|myelo|promyel|metamyel|nrbc|retic)", _A | re.I)
@@ -784,13 +784,21 @@ def _split_tail(s):
     return s[:j], s[j:]
 
 
+def _trail(s):
+    """s without one ":" or " -" at its end, nor the spaces before it (#1622: a string step, not a pattern)."""
+    t = s.rstrip()
+    if t.endswith(":") or (t.endswith("-") and t[:-1] != t[:-1].rstrip()):
+        return t[:-1].rstrip()
+    return s
+
+
 def _tidy_once(s):
     split = _split_tail(s)
     if split is None:
         return s
     base, tail = split
     caps = not _HAS_LOWER.search(base)
-    b = _TRAIL.sub("", base, count=1)
+    b = _trail(base)
     if not _ALNUM.search(b):
         b = base
     b = _AUTO.sub(r"\1", b, count=1)
@@ -811,9 +819,10 @@ def tidy_lab_name(name):
     ("X (Y):", "X (Y"), spacing aside. "Abs" is never expanded (it's antibodies in "TPO Abs"), and only ", Auto"
     goes ("DAT Auto Control" keeps it). A name the rules would tidy again differently ("X::") is left as it is (spacing
     aside), so the result is always its own tidy name. Display text only, never a key or a match; lab_names decides
-    whether it's shown. tests/fixtures/lab-name-tidy.json pins the rules."""
+    whether it's shown. A name over TIDY_LENGTH characters keeps its spacing collapse alone (#1622: lab names are
+    short, and the rules' patterns needn't see a long one). tests/fixtures/lab-name-tidy.json pins the rules."""
     s = " ".join(str(name).split())
-    if not s or not s.isascii():
+    if not s or not s.isascii() or len(s) > TIDY_LENGTH:
         return s
     t = _tidy_once(s)
     return t if _tidy_once(t) == t else s
