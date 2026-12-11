@@ -667,12 +667,16 @@ function costBad(msg, field, text) {
   costClear(msg);
   sayIn(msg, text, true);
   field.setAttribute("aria-invalid", "true");
-  field.setAttribute("aria-describedby", msg.id);
+  field.setAttribute("aria-describedby", [msg.id, field.getAttribute("aria-describedby")].filter(Boolean).join(" "));
   field.addEventListener("input", () => costClear(msg), {once: true});
   field.focus();
 }
 function costClear(msg) {
-  for (const f of document.querySelectorAll(`[aria-describedby="${msg.id}"]`)) { f.removeAttribute("aria-invalid"); f.removeAttribute("aria-describedby"); }
+  for (const f of document.querySelectorAll(`[aria-describedby~="${msg.id}"]`)) {
+    const rest = f.getAttribute("aria-describedby").split(" ").filter(x => x !== msg.id).join(" ");
+    f.removeAttribute("aria-invalid");
+    if (rest) f.setAttribute("aria-describedby", rest); else f.removeAttribute("aria-describedby");
+  }
 }
 function planForm(p) {   // a plan year typed: new (p null) or changed
   const msg = el("p", {class: "hint", id: "planMsg"}), id = f => "plan-" + f;
