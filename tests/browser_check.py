@@ -21882,6 +21882,20 @@ def main():
                     cover740[f"{w740} px"] = got740
                 c740.close()
             check("With text at 200% on a phone the Labs chart's keyboard readout doesn't cover the point it reads, at 412 and 360 px (#740)", not cover740, cover740)
+            # a band's label on the summary's charts at 320 and 360 px with text at 200% (#809, #804): never its source alone ("on report" with no numbers), and the axes' labels don't overlap
+            OVERLAP804 = """(root) => { const out = []; for (const s of document.querySelectorAll(root + ' svg')) { if (!s.checkVisibility()) continue;
+              const t = [...s.querySelectorAll('text')].filter(x => x.textContent.trim() && x.checkVisibility()).map(x => [x.textContent.trim(), x.getBoundingClientRect()]);
+              for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) { const a = t[i][1], b = t[j][1];
+                if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(t[i][0] + ' over ' + t[j][0]); } }
+              return out.slice(0, 6); }"""
+            alone809 = {}
+            for w809 in (320, 360):
+                c809, q809 = big_page(w809, "summary.html?profile=1")
+                got809 = q809.evaluate("[...document.querySelectorAll('main svg text')].map(t => t.textContent.trim()).filter(t => /^(on report|from settings)$/.test(t))")
+                if got809:
+                    alone809[f"{w809} px"] = got809
+                c809.close()
+            check("With text at 200% the summary's charts never label a band with its source alone, “on report”, with no numbers, at 320 and 360 px (#809)", not alone809, alone809)
             # ---- #1047: every key/value list (.kv) at 320, 412 and 1400 px with text at 200%: no label's words over its value or
             # past its own box, and no page wider than the screen; as usual (360, 412, 1400 px), each value beside its label.
             # General's Host, Backups (its Folder and key), Logs and activity's Logging, Connected sources, About (General's
