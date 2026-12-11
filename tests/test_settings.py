@@ -815,6 +815,39 @@ class Settings(unittest.TestCase):
             self.assertEqual(said.count("The saved security.sessionHours can't be read back"), 1, said)
             self.assertNotIn("not json", said)
 
+    def test_the_activity_clean_up_goes_by_the_days_saved_now(self):   # #1735's re-review
+        """The daily clean-up goes by the days saved as it runs, not by a value read a moment before: put right by
+        another process (config set) while this one still holds the default it read for a row that didn't read back,
+        it keeps what the days saved keep."""
+        from server import activity
+        key, now = "activity.days", dbm.now()
+        self.addCleanup(self.put_install_row, key, None)
+        with contextlib.closing(dbm.connect()) as db:
+            old = db.execute("INSERT INTO activity(at, profile_id, actor, action) VALUES(?, NULL, 'fictional', 'view')",
+                             (now - 400 * 86400,)).lastrowid
+        with mock.patch.object(settings, "SAVED_SECONDS", 3600), contextlib.redirect_stdout(io.StringIO()):  # weakened: a long SAVED_SECONDS only holds the value read before, as a moment's wait does; nothing checked is skipped
+            self.put_install_row(key, "{not json")
+            self.assertEqual(config.setting("ACTIVITY_DAYS"), 365, "read now, and held")
+            with contextlib.closing(dbm.connect()) as db:   # another process puts it right: this one isn't told
+                db.execute(f"UPDATE settings SET value='3650' WHERE key=? AND {settings.INSTALL_ROWS}", (key,))
+                db.execute("UPDATE meta SET v='0' WHERE k='activity_pruned'")
+                activity.log(db, "view", None, 1, actor="fictional")
+                self.assertIsNotNone(db.execute("SELECT 1 FROM activity WHERE id=?", (old,)).fetchone(), "kept: 3650 days")
+
+    def test_a_section_reset_takes_away_a_row_that_doesnt_read_back(self):   # #1735's re-review
+        """Resetting a section takes away a saved row of it that doesn't pass its check (JSON all the same), which is
+        at its default meanwhile: before, nothing in the section counted as saved, and the row stayed."""
+        key = "sync.staleDays"
+        ada = self.c["ada"]
+        ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
+        self.addCleanup(self.put_install_row, key, None)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.put_install_row(key, json.dumps("a fictional word"))
+            r = ada.post("/api/settings/install/reset", json={"section": "sync"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("reset")), (200, [key]), r.text)
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertIsNone(db.execute(f"SELECT 1 FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,)).fetchone())
+
     def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
         """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
         were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
