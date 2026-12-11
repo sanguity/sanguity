@@ -407,8 +407,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   or start over with the defaults, with `docker compose run --rm app python -m server.manage config reset --all`
   (which also resets the settings saved in the app) or by moving the file aside.
 - **`OIDC_ONLY`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` in the environment**: a value Sanguity doesn't take, or a `_FILE`
-  that's empty or can't be read, no longer counts as unset: Sign in with OIDC only stays on and the provider is off for
-  signing in until it's put right, and the log says which variable (#1714).
+  that's empty or can't be read, no longer counts as unset: where Sign in with OIDC only was on, it stays on (and an
+  unusable `OIDC_ONLY` turns it on), the provider is off for signing in until it's put right, and the log says which
+  variable (#1714).
 
 ## [0.3.0] - 2026-12-07
 
