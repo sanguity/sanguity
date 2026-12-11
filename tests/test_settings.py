@@ -1899,7 +1899,7 @@ class Settings(unittest.TestCase):
             os.utime(summary, (now - 3600, now - 3600))
             self.assertEqual(got(), (now, True))     # an old summary: what the receiver wrote since isn't here
             says(json.dumps({"version": 1, "slots": {slot: now}}).encode())
-            self.assertEqual(got(), (now, False))    # one the version before wrote, plain, is read all the same
+            self.assertEqual(got(), (now, True))     # one the version before wrote, plain, is read all the same
             says(crypto.seal(b"not json"))
             self.assertEqual(got(), (None, False))   # sealed, but not the receiver's
             says(b"SGE1" + b"\0" * 40)

@@ -248,6 +248,7 @@ def last_upload(row, legacy):
 
 STATUS_NAME = "receiver-status.json"   # beside config.WATCH_KEYS, written by the receiver (watch/receiver.py said_written)
 STATUS_MAX = 64 * 1024   # bytes: a slot and a time each, for every profile; anything bigger isn't the receiver's
+STATUS_SEAL = 64         # bytes the seal adds
 MISMATCH_GRACE = 120     # seconds the receiver's time may run past the summary's (the write itself, clocks a little apart)
 
 
@@ -261,9 +262,10 @@ def receiver_wrote(row, legacy):
     slot = row.get("slot", "") if row else ""
     try:
         with open(os.path.join(os.path.dirname(config.WATCH_KEYS), STATUS_NAME), "rb") as f:
-            raw = f.read(STATUS_MAX + 1)
-        doc = json.loads(raw) if len(raw) <= STATUS_MAX else None
-    except (OSError, ValueError, RecursionError):   # (nested past the parser's depth: not the receiver's either)
+            raw = f.read(STATUS_MAX + STATUS_SEAL + 1)
+        # sealed, as the receiver writes it; one from the version before, plain, passes through unseal
+        doc = json.loads(crypto.unseal(raw)) if len(raw) <= STATUS_MAX + STATUS_SEAL else None
+    except (OSError, ValueError, RecursionError, crypto.KeyError_):   # (nested past the parser's depth: not the receiver's either)
         return None
     slots = doc.get("slots") if isinstance(doc, dict) else None
     t = slots.get(slot) if isinstance(slots, dict) else None
