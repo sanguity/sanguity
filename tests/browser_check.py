@@ -39638,7 +39638,13 @@ def main():
                                    __import__("base64").b64encode(png_square(60)).decode())
             ph.reload()
             until(LOADED, 20000)
-            until(COPY + ".then(c => !!c && !!c.cards && Object.keys(c.cards.photos).length === 1)", 10000)
+            # (flake 19) the copy kept whole before going offline: its card's photo, its watch data, and the settings the
+            # checks below read (the theme picked last, #416's lab name and Trends view). offline.js keeps the records
+            # first, then the cards (their photos fetched), then the settings and watch data: the photo alone was there
+            # while the settings were still to come, and the reload offline then found none (CI, PR #1717)
+            until(COPY + f""".then(c => {{ const s = c && JSON.parse(c.settings || '{{}}');
+              return !!c && !!c.cards && Object.keys(c.cards.photos).length === 1 && !!c.watch && s.theme === '{picked424[-1][1]}'
+                && Object.values(s.labNicknames || {{}}).includes('Nickname (#416)') && (s.trends?.views || []).some(v => v.name === 'Preset (#416)'); }})""", 10000)
             ctx.set_offline(True)
             ph.reload()
             until(LOADED, 20000)
