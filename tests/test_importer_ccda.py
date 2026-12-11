@@ -5,6 +5,7 @@ a truncated file and hostile entity files).
   python3 -m pytest tests/test_importer_ccda.py
 """
 import html, json, os, shutil, sys, tempfile, unittest
+import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "ccda")
@@ -438,6 +439,39 @@ class Refuse(unittest.TestCase):
         self.assertGreater(ccda.detect({"u16.xml": p}), 0)
         with self.assertRaisesRegex(ValueError, "DOCTYPE or ENTITY"):
             ccda.parse({"u16.xml": p})
+
+    def test_utf16_without_a_byte_order_mark_is_read_by_the_parser_for_declarations(self):
+        """(#1535) the declaration check was a byte search, which UTF-16 text without a byte-order mark got past (the
+        parser reads it all the same, and expanded its entities); it's the parser's own now. A UTF-16 document that
+        declares nothing still reads, the same as in UTF-8. (A MyChart export's visit records are read this way, and
+        CareSpace's CCD: detection here doesn't take UTF-16 without its mark.)"""
+        with open(os.path.join(FIX, "billion-laughs.xml"), encoding="utf-8") as f:
+            laughs = f.read().replace('encoding="UTF-8"', 'encoding="UTF-16"')
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), "rb") as f:
+            plain = f.read()
+        want = ET.tostring(ccda.load_bytes("m.xml", plain))
+        for enc in ("utf-16-le", "utf-16-be"):
+            with self.subTest(enc=enc):
+                with self.assertRaisesRegex(ValueError, r"^u16\.xml contains a DOCTYPE or ENTITY declaration\. Health "
+                                            r"summaries never need one, and it can be used to attack the server, so "
+                                            r"the file was not read\.$"):
+                    ccda.load_bytes("u16.xml", laughs.encode(enc))
+                self.assertEqual(ccda.header_org(laughs.encode(enc)), "")
+                raw = plain.decode().replace('encoding="UTF-8"', 'encoding="UTF-16"').encode(enc)
+                self.assertEqual(ET.tostring(ccda.load_bytes("m.xml", raw)), want)
+                self.assertEqual(ccda.header_org(raw), ccda.header_org(plain))
+                self.assertTrue(ccda.header_org(raw))
+
+    def test_a_declaration_is_one_only_where_the_parser_reads_one(self):
+        """(#1535) only the prolog declares anything: "<!DOCTYPE" inside a comment is text, and a declaration after the
+        root element is not well-formed XML."""
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), "rb") as f:
+            doc = f.read()
+        root = ccda.load_bytes("c.xml", doc.replace(b"</ClinicalDocument>",
+                                                    b'<!-- <!DOCTYPE x [<!ENTITY a "b">]> --></ClinicalDocument>'))
+        self.assertEqual(root.tag, ccda.H + "ClinicalDocument")
+        with self.assertRaisesRegex(ValueError, r"^c\.xml is not well-formed XML"):
+            ccda.load_bytes("c.xml", doc + b'<!DOCTYPE x [<!ENTITY a "b">]>')
 
     def test_a_document_over_25_mb_is_refused_with_its_size(self):
         """(#1218) a C-CDA is parsed whole in memory at about 22 times its size, and import jobs have no memory ceiling:
