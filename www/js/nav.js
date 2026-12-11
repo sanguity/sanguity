@@ -527,7 +527,7 @@ const SgNav = (() => {
   const verBox = el("div", {role: "group", "aria-label": "This version", hidden: true}, sep(), verText,
     el("div", {class: "menu-ver"}, copyBtn(() => bugDetails(verBox.dataset.label, verBox.dataset.stage), {what: "details for a bug report"})));
   const copy = verBox.querySelector(".copy-btn");
-  const wording = () => { copy.textContent = "Copy details for a bug report"; };   // (copyBtn goes back to "Copy" after its own 2 seconds)
+  const wording = () => { copy.textContent = "Copy details for a bug report"; copy.removeAttribute("aria-label"); };   // (its name is what it shows)   // (copyBtn goes back to "Copy" after its own 2 seconds)
   wording();
   user.onOpen = wording;
   copy.setAttribute("role", "menuitem");
