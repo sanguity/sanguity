@@ -211,6 +211,17 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   change or an admin's password or two-factor reset, a recovery-code sign-in, signing out other devices, a passkey
   removed, another notification server), rather than by **Make a new topic**, marks Settings → Notifications with "Your notification topic is new: subscribe to it again" until its address is copied
   or a test reaches it, so dose reminders no longer stop silently while the ntfy app stays on the old topic (#1558).
+- Labs: a result in another unit than its test's first series (the first with results), where the app knows the exact
+  conversion (such as 131 g/L of hemoglobin typed in beside results in g/dL, or glucose in mmol/L beside mg/dL), now
+  joins that series instead of starting a second trend of the same test: on Labs, Trends, the Overview and Settings'
+  preview of its tiles, in the visit summary, share links and the lab-day PDF, shown in that series' unit (or the units
+  you chose), with the value as reported beside it. It is stored as reported. A unit with no known exact conversion, a
+  result with another LOINC code than that series' (a urine creatinine beside a serum one), and a second unit within
+  one upload or one save still start their own series (#1540).
+- C-CDA and FHIR imports: a result with no value of its own whose interpretation is HL7's POS (positive) or DET
+  (detected) now keeps it as the result's text, "Positive" or "Detected", instead of dropping it; it sets no abnormal
+  flag, which only the report's own H, L or A flag does (#842). An older C-CDA uploaded again whose panel had such a
+  result with no value may show that panel a second time, as the result's text is part of how the panel is recognised.
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
