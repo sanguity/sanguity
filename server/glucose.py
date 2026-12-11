@@ -125,9 +125,13 @@ def specimen(s):
 
 
 def _instant(s):
+    """A reading's time, or None: unreadable, or in year 1 or 9999, which its offset can carry past the calendar's
+    ends (#1486)."""
     try:
         t = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
     except ValueError:
+        return None
+    if t.year in (1, 9999):
         return None
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 

@@ -153,11 +153,15 @@ def _parse(kind, r, app):
 
 
 def _instant(s):
+    """A record's time, or None: unreadable, or in year 1 or 9999, which its offset can carry past the calendar's ends
+    (#1486)."""
     if not isinstance(s, str):
         return None
     try:
         t = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
+        return None
+    if t.year in (1, 9999):
         return None
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 

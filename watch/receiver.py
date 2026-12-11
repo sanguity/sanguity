@@ -435,7 +435,14 @@ def slots_on_disk():
 
 
 def parse_t(s):
-    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+    """An upload's time; None in year 1 or 9999 (#1486)."""
+    return within(datetime.fromisoformat(s.replace("Z", "+00:00")))
+
+
+def within(t):
+    """(#1486) A time, or None in year 1 or 9999: any offset can carry those past the calendar's ends, where its day or
+    UTC can't be worked out, and the whole upload failed."""
+    return None if t is None or t.year in (1, 9999) else t
 
 
 def zone(name):
@@ -645,7 +652,7 @@ class Store:
         seq = seq if isinstance(seq, int) and not isinstance(seq, bool) else 0   # (a word kept made the next upload fail)
         app = IOS if p.get("source") == IOS else None   # which phone: an iPhone's readings are Apple Health's
         c = self.db.cursor()
-        n = 0
+        n = self.far = 0
         for key, (f1, f2) in SAMPLE_TYPES.items():
             for r in p.get(key) or []:
                 if "bucket_start" in r:
@@ -657,6 +664,9 @@ class Store:
                 if v is None:
                     continue
                 t = parse_t(r["time"])
+                if t is None:
+                    self.far += 1
+                    continue
                 c.execute("INSERT OR REPLACE INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES(?,?,?,?,?,?,?,?,?)",
                           (key, r.get("uuid") or f"{key}@{r['time']}", int(t.timestamp()), day(t),
                            v, number(r.get(f2)) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None, app))
@@ -667,12 +677,18 @@ class Store:
                     n += self._bucket(c, key, r, day)
         for r in p.get("sleep") or []:
             end = parse_t(r["session_end_time"])
+            if end is None:
+                self.far += 1
+                continue
             c.execute("INSERT OR REPLACE INTO sleep VALUES(?,?,?,?,?,?)",
                       (r.get("uuid") or f"sleep@{r['session_end_time']}", int(end.timestamp()), day(end),
                        number(r.get("duration_seconds")) or 0, json.dumps(stages_of(r.get("stages"))), r.get("source")))
             n += 1
         for r in p.get("exercise") or []:
             s, e = parse_t(r["start_time"]), parse_t(r["end_time"])
+            if s is None or e is None:
+                self.far += 1
+                continue
             c.execute(EXERCISE_INSERT,
                       (r.get("uuid") or f"ex@{r['start_time']}", int(s.timestamp()), int(e.timestamp()), day(s),
                        r.get("type"), r.get("name"), r.get("title"), number(r.get("duration_seconds")), r.get("source"), None))
@@ -700,10 +716,15 @@ class Store:
         c.execute("INSERT INTO processed VALUES(?,?,?)", (seq, digest, datetime.now(timezone.utc).isoformat()))
         self.meta("last_payload", p.get("timestamp") or "")
         self.db.commit()
+        if self.far:
+            log(f"left out {self.far} records whose time can't be put on a day")
         return f"{n} records"
 
     def _bucket(self, c, key, r, day):
         s, e = parse_t(r["bucket_start"]), parse_t(r["bucket_end"])
+        if s is None or e is None:
+            self.far += 1
+            return 0
         k = (key, int(s.timestamp()))
         old = c.execute("SELECT n, avg, min, max, total FROM buckets WHERE type=? AND start=?", k).fetchone()
         n, avg, mn, mx, tot = (number(r.get(f)) for f in ("sample_count", "avg", "min", "max", "total"))
@@ -1622,20 +1643,21 @@ def ecg_files(slot):
 
 def hae_when(s):
     """Health Auto Export's dates, "2024-03-09 08:00:00 -0500" (or on a 12-hour clock, "8:00:00 AM -0500", maybe with
-    a narrow space) -> an aware datetime in that offset, whose local date is the reading's day."""
+    a narrow space) -> an aware datetime in that offset, whose local date is the reading's day; None for one it can't
+    read, or in year 1 or 9999 (#1486)."""
     if not isinstance(s, str):
         return None
     s = " ".join(s.replace(" ", " ").split())
     if (t := ah._when(s)) is not None:
-        return t
+        return within(t)
     for fmt in ("%Y-%m-%d %I:%M:%S %p %z", "%Y-%m-%dT%H:%M:%S%z"):
         try:
-            return datetime.strptime(s, fmt)
+            return within(datetime.strptime(s, fmt))
         except ValueError:
             pass
     try:
         t = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        return t if t.tzinfo else None
+        return within(t) if t.tzinfo else None
     except ValueError:
         return None
 
