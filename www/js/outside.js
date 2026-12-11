@@ -62,6 +62,7 @@ const SgOutside = (() => {
       return setRow([el("p", {class: "set-row-name", id: id + "-l", text: name}), el("p", {class: "hint", id: id + "-h", text: help})], el("label", {class: "check switch"}, box));
     };
     return [sub("What may connect"),
+      sw.unreadable ? el("p", {class: "warn", id: "outUnreadable", text: sw.unreadable}) : null,   // (#1718)
       row("outNone", "No outside connections at all", "On: this server contacts nobody, whatever is switched on below; every feature that would says why.", sw.none, "outside.none",
         on => on ? "No outside connections at all: this server contacts nobody." : "Outside connections are as switched below."),
       ...sw.kinds.map(k => row("outK-" + k.kind, k.name, `${k.for} Off: ${k.off}${sw.none ? " (No outside connections at all is on.)" : ""}`, k.on, k.key,
