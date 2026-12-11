@@ -179,8 +179,10 @@ function rqForm(r) {
     if (v("rule") === "other" && !(+v("days") >= 1)) return bad("Give the number of days of your own rule.", inp.days);
     const out = {to: v("to"), sent: v("sent") || null, how: v("how"), rule: v("rule"), status: v("status"), received: v("received") || null,
       extended: ext.checked, from: v("from") || null, until: v("until") || null, kinds: v("kinds"), format: v("format"), name: v("name"),
-      note: inp.note.value.trim(), ...shows(), ...(v("rule") === "other" ? {days: +v("days"), ext_days: +v("ext_days") || 0} : {})};
-    const at = drawerNow(), j = await ownSend(r ? "PUT" : "POST", r ? `requests/${r.id}` : "requests", out, msg);
+      note: inp.note.value.trim(), ...shows(), ...(v("rule") === "other" ? {days: +v("days"), ext_days: +v("ext_days") || 0} : {}),
+      ...(r ? {was: r.rev} : {})};   // (#1563) refused when someone saved it since
+    const at = drawerNow(), j = await ownSend(r ? "PUT" : "POST", r ? `requests/${r.id}` : "requests", out, msg,
+      r && (() => rqById(r.id) ? rqForm(rqById(r.id)) : closeDrawer()));
     if (!j) return;
     if (drawerSaved(form, at)) openRequest(j.id);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(r ? "Saved." : "Records request added.");

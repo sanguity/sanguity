@@ -21,7 +21,7 @@ function famGroups() {
   for (const x of DATA.familyHistory || []) { const k = famOf(x); if (!g.has(k)) g.set(k, []); g.get(k).push(x); }
   return [...g.values()];
 }
-const famSend = (method, path, body, msg) => mmSend(method, path, body, msg, "family");
+const famSend = (method, path, body, msg, again) => mmSend(method, path, body, msg, "family", again);
 
 /* the command palette's Family history and Add a relative (palette.js), on this page or arriving from another
    (#family-history, #add-relative): the Overview, the card in sight and its first row focused, or the form for owners
@@ -141,7 +141,9 @@ function famEditForm(x) {
     const noName = rows.find(([n, o]) => !n.value.trim() && o.value.trim());
     if (noName) return bad("Give the condition's name, or leave its onset age empty.", noName[0]);
     if (out.deathAge && out.status !== "deceased") return bad("An age at death needs Deceased.", inp.status);
-    const at = drawerNow(), j = await famSend(x ? "PUT" : "POST", x ? `own/${x.own.id}` : "own", out, msg);
+    if (x) out.was = x.own.rev;   // (#1563) refused when someone saved it since
+    const now = () => (DATA.familyHistory || []).find(y => y.own?.id === x.own.id);
+    const at = drawerNow(), j = await famSend(x ? "PUT" : "POST", x ? `own/${x.own.id}` : "own", out, msg, x && (() => now() ? famEditForm(now()) : closeDrawer()));
     if (!j) return;
     if (drawerSaved(form, at)) openFamily(famOf(out));   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(x ? "Saved." : `${famWho(out)} added.`);

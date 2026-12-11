@@ -5,7 +5,7 @@ never who it went to).
 
   GET    /api/profiles/{pid}/requests                  {"requests": [...]}: an import's result asks which are open
   POST   /api/profiles/{pid}/requests                  {to, how, sent, rule, days, ext_days, extended, status, ...}
-  PUT    /api/profiles/{pid}/requests/{rid}            the same, all of it
+  PUT    /api/profiles/{pid}/requests/{rid}            the same, all of it, with "was": its rev as the page read it (#1563)
   PUT    /api/profiles/{pid}/requests/{rid}/import     {"import_id": n | null}: linked to an import of the profile
   DELETE /api/profiles/{pid}/requests/{rid}            -> {"removed": what it was, for an Undo to add again}
 """
@@ -14,7 +14,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, rec_requests as rq, records, settings
+from . import activity, db as dbm, rec_requests as rq, records, settings, stale
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -38,6 +38,7 @@ class RecordsRequest(BaseModel):
     note: Optional[str] = None
     show: Optional[bool] = None                # its words in the saver's own calendar feed; absent: as it was (#1194)
     show_others: Optional[bool] = None         # an owner's False: no longer in anyone else's feed either
+    was: Optional[str] = None                  # a change: its version as the page read it (rev, stale.py, #1563)
 
 
 class Link(BaseModel):
@@ -79,6 +80,7 @@ def change(pid: int, rid: int, body: RecordsRequest, request: Request, s=Depends
     with dbm.transaction(db):
         if rq.get(db, pid, rid) is None:
             raise HTTPException(404, "No such records request.")
+        stale.check(db, "records_requests", pid, rid, body.was)   # (#1563) a page read before someone's save: refused
         rq.change(db, pid, s, rid, b)
         activity.log(db, "request", s, pid, rq.log_detail("change"), _client_ip(request))
     return _reply(db, pid, {"id": rid})
