@@ -37,7 +37,7 @@ function giDraw(note) {
         el("a", {href: u.url || u.releases, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
         : el("p", {class: "hint", id: "giUpdSaid", text: said})],
       [el("label", {class: "check switch"}, upd), u.on ? el("button", {type: "button", class: "btn", id: "giUpdNow", text: "Check now", onclick: giCheck}) : null]),
-    u.newer ? giUpdate(u) : null,
+    ...present(u.newer ? giUpdate(u) : null),   // (#1732: a null itself is written as the text "null")
     el("h3", {class: "sub", text: "Defaults for new people"}),
     el("p", {class: "hint", text: "What someone starts with when they first sign in."}),   // (#494: one line; the rest behind its ⓘ)
     aboutWords("Each person can still change their own, under Settings → Display → Dates and times and Units; nobody who has chosen already is changed."),
