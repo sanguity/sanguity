@@ -566,6 +566,39 @@ class SetAsideCycle(Base):
         rx.cycle_sweep({"3": store})   # tracking never on: the sweep cleans raw/ of cycle records, nothing asked
         self.assertEqual(rx.unreadable("3"), aside)
 
+    def test_one_that_cant_be_removed_doesnt_stop_the_rest_and_isnt_said_done(self):
+        """A set-aside name that can't be removed (here a folder) stopped the deletion before the live database and
+        raw/: they kept the records too. Now those are cleaned all the same, the deletion isn't said done while it's
+        there (tried again at each sweep), and the log says so once, naming neither the profile nor the file."""
+        from unittest import mock
+        keys = dict(slots=["3"], profiles=[{"slot": "3", "secret": "fictional-secret-3"}])
+        self.sealed_keys(**keys, cycle=["3"])
+        store = rx.Store("3")
+        body = json.dumps(hc(menstruation_flow=[{"uuid": self.FLOW, "flow": 2, "time": T}])).encode()
+        rx.archive(body, "3")
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+        store.save()
+        stuck = os.path.join(rx.slot_dir("3"), "watch.db.unreadable-20261201100000000000")
+        os.mkdir(stuck)
+        self.sealed_keys(**keys, cycle=[], cycle_purge={"3": "tok-stuck"})
+        said = []
+        with mock.patch.object(rx, "log", lambda *a: said.append(" ".join(map(str, a)))):
+            rx.cycle_sweep({"3": store})
+            rx.cycle_sweep({"3": store})   # tried again: said once
+        self.assertEqual(store.db.execute("SELECT count(*) FROM cycle").fetchone()[0], 0)
+        self.assertEqual(rx.Store("3").db.execute("SELECT count(*) FROM cycle").fetchone()[0], 0, "nor on disk")
+        self.assertFalse(any(self.FLOW.encode() in rx.read_raw(p) for _, p in rx.raw_files("3")), "raw/ rewritten")
+        self.assertIsNone(store.meta("cycle_purged"), "not said done")
+        self.assertNotEqual((json.loads(crypto.read_file(rx.cycle_file("3"))) if os.path.exists(rx.cycle_file("3")) else {})
+                            .get("purged"), "tok-stuck")
+        stuck_said = [l for l in said if "set aside" in l]
+        self.assertEqual(len(stuck_said), 1, said)
+        self.assertNotIn("3", stuck_said[0].replace("#1728", ""), "not which profile")
+        self.assertNotIn(stuck, stuck_said[0])
+        os.rmdir(stuck)   # what kept it there is gone: the next sweep does it
+        rx.cycle_sweep({"3": store})
+        self.assertEqual(json.loads(crypto.read_file(rx.cycle_file("3")))["purged"], "tok-stuck")
+
 
 class UnsealedSetAside(Base):
     """(#596) A plaintext watch.db that isn't a database, met by Store itself (--reprocess runs no migrate): it and its
