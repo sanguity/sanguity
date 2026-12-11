@@ -724,10 +724,15 @@ jobs:
           python3 tests/docker_smoke.py --receiver http://127.0.0.1:8731
           docker compose -f compose.release.yaml down
 
-      - name: All in one container (read-only, as the Unraid template runs it), on fresh folders
+      - name: All in one container (read-only, with only its capabilities, as the Unraid template runs it), on fresh folders
         run: |
           d="$RUNNER_TEMP/aio"
-          docker run -d --name sanguity-aio --read-only --tmpfs /tmp -p 8740:8080 -p 8741:8081 \
+          # (#1643) the template's own flags (--read-only, --cap-drop ALL, the --cap-add the supervisor needs,
+          # no-new-privileges): its start, server.manage run as root and docker stop's exit code 0 prove them enough
+          extra=$(/usr/bin/python3 -I -c "import xml.etree.ElementTree as E; print(E.parse('deploy/unraid/sanguity.xml').getroot().findtext('ExtraParams'))")
+          echo "$extra" | grep -qF -- '--cap-drop ALL' || { echo "the template's flags weren't read: $extra"; exit 1; }
+          # $extra unquoted: each flag a word of its own, as Unraid passes them
+          docker run -d --name sanguity-aio $extra -p 8740:8080 -p 8741:8081 \
             -e PUID="$PUID" -e PGID="$PGID" -e TZ=Europe/London \
             -v "$d/data:/data" -v "$d/key:/run/secrets/sanguity" -v "$d/backups:/backups" -v "$d/watch:/watch" \
             -v "$d/records:/srv/records:ro" -v "$d/config:/config:ro" sanguity-release:ci
