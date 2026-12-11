@@ -398,11 +398,12 @@ class Edges(Tmp):
 
     def test_a_span_too_long_to_be_one_total(self):
         """(#1186) a summed record is split into its days: one from the year 1 to 9998 (288 bytes) was 3.6 million
-        days and 1.9 GB of the server's memory. One over MAX_SPAN is skipped, said; a week's total is still read."""
+        days and 1.9 GB of the server's memory. One over MAX_SPAN is skipped, said; a week's total is still read. (From
+        the year 2 here: a date in year 1 reads as none, #1486.)"""
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import bounded
         week = self.rec("HKQuantityTypeIdentifierStepCount", "count", 7000, "2024-01-01 00:00:00 +0000", "2024-01-08 00:00:00 +0000")
-        long = "".join(self.rec(f"HKQuantityTypeIdentifier{t}", u, 5, "0001-01-02 00:00:00 +0000", "9998-12-31 00:00:00 +0000", src=f"S{i}")
+        long = "".join(self.rec(f"HKQuantityTypeIdentifier{t}", u, 5, "0002-01-02 00:00:00 +0000", "9998-12-31 00:00:00 +0000", src=f"S{i}")
                        for i, (t, u) in enumerate([("StepCount", "count"), ("DistanceWalkingRunning", "km"),
                                                    ("ActiveEnergyBurned", "kcal")] * 2))
         files = self.write(HEAD + week + long + "</HealthData>")
@@ -438,6 +439,30 @@ class Edges(Tmp):
         self.assertEqual((pts(w, "hr_avg"), pts(w, "hr_max")), ({"2024-01-01": 70}, {"2024-01-01": 70}))
         self.assertEqual(pts(w, "weight"), {})
         self.assertEqual([(x["minutes"], x.get("hr")) for x in w["exercise"]], [(30, {"max": 150.0})])   # its start and end
+
+
+    def test_a_date_at_the_calendars_edge_is_a_date_it_couldnt_read(self):
+        """(#1486) a workout (or a record) at "0001-01-01 00:00:00 +0500" or in 9999 is past the calendar's edge in UTC,
+        or its next midnight is: it failed the whole import with an OverflowError. Year 1 and 9999 read as no date, so
+        it's counted with the dates it couldn't read and the rest imports."""
+        workout = ('<Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30" durationUnit="min" '
+                   'sourceName="Test Watch" startDate="{}" endDate="{}"/>\n')
+        files = self.write(HEAD + workout.format("0001-01-01 00:00:00 +0500", "0001-01-01 00:30:00 +0500")
+                           + workout.format("9999-12-31 23:00:00 -1000", "9999-12-31 23:30:00 -1000")
+                           + workout.format("2024-01-01 07:00:00 +0000", "2024-01-01 07:30:00 +0000")
+                           + self.rec("HKQuantityTypeIdentifierStepCount", "count", 300, "9999-12-31 12:00:00 +0000")
+                           + self.rec("HKQuantityTypeIdentifierHeartRate", "count/min", 70, "0001-01-01 00:00:00 +0500")
+                           + self.rec("HKQuantityTypeIdentifierStepCount", "count", 800, "2024-01-01 08:00:00 +0000")
+                           + "</HealthData>")
+        out = ah.parse(files)
+        w = out["data"]["watch"]
+        self.assertEqual([(x["start"], x["minutes"]) for x in w["exercise"]], [("2024-01-01T07:00:00+00:00", 30)])
+        self.assertEqual(pts(w, "steps"), {"2024-01-01": 800})
+        self.assertEqual(pts(w, "hr_avg"), {})
+        self.assertIn("Skipped 4 records with a date it couldn't read.", out["warnings"])
+        self.assertIsNone(ah._when("9999-01-01 00:00:00 +0000"))
+        self.assertIsNone(ah._when("0001-12-31 23:59:59 -0500"))
+        self.assertEqual(ah._when("9998-12-31 23:00:00 -1000").isoformat(), "9998-12-31T23:00:00-10:00")
 
 
 class HealthRecords(Tmp):
