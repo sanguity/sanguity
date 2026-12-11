@@ -465,6 +465,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   blocked or connections they turned off with "No outside connections at all" (#1718).
 - Blocking the sign-in provider's host under Sign in with OIDC only now asks first, as turning the provider off does,
   warning that nobody can sign in and naming the command that puts the blocked hosts back (#1719).
+- A sign-in with the old password whose check was still running as the password was changed (or reset by an admin,
+  or the account disabled), or with a passkey as it was removed, is now refused, instead of starting a session that
+  outlived the change's sign-out of other devices; and for a password hashed before the pepper, that sign-in no longer
+  writes the old password's hash back over the new one (#1727).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
