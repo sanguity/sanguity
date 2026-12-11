@@ -39708,6 +39708,21 @@ def main():
             db.close()
             check("…this person's only: another account signed in on this device since gets none of the settings or watch data the copy had (flake 19)",
                   other19 == [1, ["other19", None, None]], other19)
+            # …and only till the answers say otherwise: watch data gone since (#526: GET watch's 204) isn't kept from before
+            ph.route("**/api/profiles/1/watch", lambda r: r.fulfill(status=204), times=1)
+            t19 = ph.evaluate("Date.now()")
+            ph.reload()
+            until(LOADED, 20000)
+            try:
+                until(COPY + f".then(c => !!c && c.loaded >= {t19} && !!c.settings && c.watch === null)", 10000)
+            except TimeoutError:
+                pass
+            none19 = ph.evaluate(COPY + ".then(c => [!!c.settings, c.watch === null])")   # (not the data: a FAIL saying 401 is dropped below)
+            ph.reload()
+            until(LOADED, 20000)
+            until(COPY + ".then(c => !!c && !!c.settings && !!c.watch)", 10000)
+            check("…and none kept once the answers say there's none now: watch data gone since (#526), not the copy's from before (flake 19)",
+                  none19 == [True, True], none19)
             # (#1168) a plan with its card's photo: kept with the copy, for the card at the desk
             made1168 = ph.evaluate("""async png => { const j = await (await api('profiles/1/insurance', {method: 'POST', body: JSON.stringify({name: 'Fictional Desk Plan', member: 'FICT-DESK-1168'})})).json();
               const b = new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))], {type: 'image/png'});
