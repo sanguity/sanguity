@@ -169,10 +169,13 @@ const ckFoot = (g, L, R, B, line = "var(--axis)") => g.push(el("svg:line", {x1: 
 function ckAxis(g, tk, L, R, B, y1, line) {
   const ck = ckK(); y1 = B + (y1 - B) * ck;
   ckFoot(g, L, R, B, line);
-  for (const k of tk.ticks) {
-    g.push(el("svg:text", {class: k.yr ? "ck-yr yr" : null, x: k.x, y: y1, "text-anchor": "middle", text: k.label}));
+  tk.ticks.forEach((k, i) => {
+    // with larger text a first label hanging left of the plot sits over the value axis's lowest number ("0h" over "2025", #804): in line with the plot's start, where the next label leaves it room
+    const nx = tk.ticks[i + 1], hang = ck > 1 ? labelW(k.label, k.yr ? "ck-yr yr" : "") / 2 : 0;
+    const x = k.x - hang < L && (!nx || L + 2 * hang + 6 <= nx.x - labelW(nx.label, nx.yr ? "ck-yr yr" : "") / 2) ? L + hang : k.x;
+    g.push(el("svg:text", {class: k.yr ? "ck-yr yr" : null, x, y: y1, "text-anchor": "middle", text: k.label}));
     if (k.major) g.push(el("svg:text", {class: "ck-yr", x: k.mx, y: y1 + 14 * ck, text: k.major}));
-  }
+  });
 }
 /* the value axis: a hairline across the plot at each of vals, labelled left of it with fmt(v), the number as it is
    (ckNum) in whatever words fmt puts round it */
