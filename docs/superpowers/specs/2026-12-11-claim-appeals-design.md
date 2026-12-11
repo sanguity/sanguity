@@ -37,7 +37,12 @@ and nothing after it:
 
 - Sending anything: no e-mail, fax or portal submission. Nothing leaves the server.
 - Reading a denial reason or a decision out of a letter's text.
-- Tracking prior authorisations, grievances about care quality, or a Medicare appeal's later levels (ALJ, Council).
+- Tracking prior authorisations or grievances about care quality. (A Medicare appeal's later levels, ALJ to court,
+  are in: their filing dates come from the Medicare rules, 5.2; owner 2026-12-11.)
+- Medicare's fast appeals run by a Quality Improvement Organization when a hospital stay or covered services end
+  (42 CFR 405.1200-405.1206, 422.620-422.626): their clocks run in hours from a notice given at discharge, so there's no
+  date for the app to work out; Your own days covers them (owner 2026-12-11).
+- Amount-in-controversy minimums: the app neither checks nor shows a figure (5.2).
 - Changing a claim's amounts or status: an approved appeal shows up when the insurer's corrected claim is imported
   (a FHIR EOB's replacement, status "Replaced", `_fhir_claims.py:24-27`).
 
@@ -105,14 +110,15 @@ times with why (as `cost_bills`'). The body (`server/appeals.py`, `check(fields)
 | `of` | `"claim"` or `"bill"` | |
 | `claim` | the claim event's key (`edits.key_of`), for `of: claim` | ≤ 4000 characters, as a bill's |
 | `bill` | the bill's id, for `of: bill` | an id of this profile's `cost_bills` |
-| `level` | claim: `internal` (first), `internal2` (second), `external` (external review); bill: `provider` (with the provider's billing office), `independent` (an independent dispute process) | one of these |
+| `level` | claim, by `rule` (owner 2026-12-11): `aca` and `other`: `internal` (first), `internal2` (second), `external` (external review); `medicare`: `redetermination`, `reconsideration` (QIC), `alj`, `council`, `court`; `ma`: `plan` (the plan's reconsideration), `ire`, `alj`, `council`, `court`; `partd`: `redetermination`, `ire`, `alj`, `council`, `court`. Bill: `provider` (with the provider's billing office), `independent` (an independent dispute process) | one of the rule's levels |
 | `status` | `drafting`, `sent`, `decided`, `withdrawn` | |
 | `outcome` | when decided: `approved`, `partly`, `upheld` (the denial stands) | |
-| `denied` | the day of the denial notice (or the bill) | a day within `calendar.WITHIN` |
+| `denied` | the day on the notice this level appeals: the denial (or the bill) at the first level, the previous level's decision after it (owner 2026-12-11) | a day within `calendar.WITHIN` |
+| `prev` | the appeal id of the level before, when this one was made with **Next level…** (owner 2026-12-11) | an id of this profile's `claim_appeals` with the same claim, or none |
 | `filed` | the day it was sent | |
 | `decided` | the day of the decision | |
-| `rule` | `aca` or `other` (owner decision 2) | |
-| `care` | for `aca`: `before` (care not yet given), `after` (care given), `urgent` | |
+| `rule` | `aca` (US plan, ACA), `medicare` (Original Medicare, Parts A and B), `ma` (Medicare Advantage, Part C), `partd` (Medicare drug plan, Part D) or `other` (Your own days) (owner decision 2, owner 2026-12-11) | |
+| `care` | `aca`: `before` (care not yet given), `after` (care given), `urgent`; `ma`: `before`, `after`, `drug` (a Part B drug), `urgent`; `partd`: `before` (a drug not yet covered), `after` (paying back for a drug bought), `urgent`; none for `medicare` (owner 2026-12-11) | |
 | `days` | for `other`: days to file, days to decide (each optional, 1-365) | |
 | `amount` | the amount in question (default: the claim's share, or the bill's amount) | `costplan.amount` |
 | `ref` | the plan's or provider's reference for the appeal | ≤ 100 |
@@ -125,21 +131,121 @@ records each time.
 
 ### 5.2 Dates worked out
 
-`appeals.dates(body)` gives facts, each with the rule that gave it:
+`appeals.dates(body)` gives facts, each with the rule that gave it. The rules are a table in `appeals.py` (`RULES`,
+as `rec_requests.RULES`): for each rule and level, the days to file, the days to decide for each care choice, and the
+level after it. The app works out dates from them and nothing else: it never says whether to appeal, at which level,
+or what the outcome may be.
 
-- **File by** (status `drafting`): for `aca`, `internal` → `denied` + 180 days; `external` → `denied` (of the final
+**US plan rules (ACA), `aca`:**
+
+- **File by** (status `drafting`): `internal` → `denied` + 180 days; `external` → `denied` (of the final
   internal decision) + 4 months (`calendar.add_months`); `internal2` → none unless typed (plans differ); for `other`,
   `denied` + its days to file.
-- **Decision due** (status `sent`): for `aca`, internal levels → `filed` + 30 days (`before`), 60 days (`after`), or 72
+- **Decision due** (status `sent`): internal levels → `filed` + 30 days (`before`), 60 days (`after`), or 72
   hours (`urgent`, shown as a day and "72 hours"); `external` → `filed` + 45 days (72 hours urgent); for `other`,
   `filed` + its days to decide.
-- **Next level by** (decided, `upheld`): for `aca`, an `internal` upheld → external review by decision + 4 months.
+- **Next level by** (decided, `upheld`): an `internal` upheld → external review by decision + 4 months.
 - For a bill dispute, only the `other` rule (the person's own days) or no dates: there's no general rule to name.
 
-The page says each as "File by Aug 30 (180 days from the denial: the US plan rule you picked)" and, past it, "Past the
-date the rule you picked gives". Where the rule is picked, once: "These are the usual US rules for plans under the
-Affordable Care Act. Your plan's letter gives your own dates: if they differ, pick Your own days." No other wording
-judges anything (designer's call: the same stance as records requests, `rec_requests.py:7-8`).
+**Medicare rules (owner 2026-12-11).** Researched 2026-12-11 from the regulations as of 2026-12-07 (eCFR, title 42)
+and Medicare.gov; each row names its source, and the code's `RULES` entry carries the same citation as a comment.
+Every Medicare filing limit counts from the day the person *got* the notice, which the rules take to be 5 days after
+the notice's date unless shown otherwise; so the app's File by is the notice's date + 5 + the days (an MA plan's
+"60 days after receipt" is the "65 days from the date on the notice" Medicare.gov gives). Every decision limit counts
+from the day the deciding office *gets* the request; the app counts from `filed` (the day sent), and says so.
+
+*Original Medicare (Parts A and B), `medicare`* (no care choice: the fast appeals at a hospital discharge or when
+services end are a non-goal, section 2):
+
+| Level | Who decides | File by | Decision due | Source |
+|---|---|---|---|---|
+| `redetermination` | the Medicare Administrative Contractor | `denied` (the Medicare Summary Notice or the contractor's letter) + 5 + 120 days | `filed` + 60 days | 42 CFR 405.942(a), 405.950(a) |
+| `reconsideration` | a Qualified Independent Contractor (QIC) | redetermination decision + 5 + 180 days | `filed` + 60 days | 405.962(a), 405.970(a) |
+| `alj` | an Administrative Law Judge, Office of Medicare Hearings and Appeals | QIC decision + 5 + 60 days | `filed` + 90 days | 405.1002(a), 405.1014(c), 405.1016(a) |
+| `council` | the Medicare Appeals Council | ALJ decision + 5 + 60 days | `filed` + 90 days | 405.1102(a), 405.1100(c) |
+| `court` | Federal district court | Council decision + 5 + 60 days | none | 405.1130, 405.1136(c) |
+
+*Medicare Advantage (Part C), `ma`* (care: `before` a service or item, `after` it (payment), `drug` a Part B drug,
+`urgent`):
+
+| Level | Who decides | File by | Decision due | Source |
+|---|---|---|---|---|
+| `plan` | the plan (its reconsideration) | `denied` (the plan's organization determination) + 5 + 60 days | `filed` + 30 days (`before`), 60 (`after`), 7 (`drug`), 72 hours (`urgent`) | 42 CFR 422.582(b), 422.590(a)-(c), (e) |
+| `ire` | the Independent Review Entity | none: when the plan upholds its denial in whole or in part it sends the case on itself; the page says "Your plan sends this on to independent review" | `filed` (the day the plan's letter says it sent the case) + the same days as `plan` | 422.590(a)(2), (b)(2), (c)(2), 422.592(a); times: Medicare.gov, Medicare health plans |
+| `alj` | an Administrative Law Judge | IRE decision + 5 + 60 days | none (designer's call: no fixed number to cite for Part C) | 422.602(b) |
+| `council` | the Medicare Appeals Council | ALJ decision + 5 + 60 days | none | 422.608 (applies 405.1102) |
+| `court` | Federal district court | Council decision + 5 + 60 days | none | 422.612 (applies 405.1130-405.1136); Medicare.gov |
+
+A plan may take up to 14 more days on a service or item (not a Part B drug, 422.590(f)); the page says "Your plan's
+letter says if it takes longer" once, under the date.
+
+*Medicare drug plans (Part D), `partd`* (care: `before` a drug not yet covered, `after` paying back for one bought,
+`urgent`; an urgent appeal can't be only about paying back, so `urgent` with `after` is refused):
+
+| Level | Who decides | File by | Decision due | Source |
+|---|---|---|---|---|
+| `redetermination` | the plan | `denied` (the plan's coverage determination) + 5 + 60 days | `filed` + 7 days (`before`), 14 (`after`), 72 hours (`urgent`) | 42 CFR 423.582(b), 423.590(a), (b), (d) |
+| `ire` | the Independent Review Entity | redetermination decision + 5 + 60 days | the same as `redetermination` | 423.600(a), (d) |
+| `alj` | an Administrative Law Judge | IRE decision + 5 + 60 days | `filed` + 90 days (10 days `urgent`) | 423.2002(a), (d), 423.2016(a), (b) |
+| `council` | the Medicare Appeals Council | ALJ decision + 5 + 60 days | `filed` + 90 days (10 days `urgent`) | 423.2102(a), 423.2100(c), (d) |
+| `court` | Federal district court | Council decision + 5 + 60 days | none | Medicare.gov, Medicare drug plans |
+
+(Medicare.gov's drug-plan page says 60 days to ask the IRE; the regulation's 60 days after receipt is what the app
+counts, the same as the other levels.)
+
+**Amount in controversy.** An ALJ hearing and a court review need a minimum amount still in question, changed each
+year by the medical-care consumer price index (42 CFR 405.1006(b)-(c) for Parts A and B, 422.600 for C, 423.2006 for
+D) and published in the Federal Register: for 2026, $200 for an ALJ hearing and $1,960 for court (CMS-4209-N, 90 FR,
+2025-12-04, document 2025-21879); for 2027, $200 and $2,000 (CMS-4213-N, 2026-09-16, document 2026-19016). The app
+keeps no figure and checks nothing against it: at an `alj` or `court` level the form says once "A hearing and a court
+review need a minimum amount in question, set each year; your decision letter gives it." (owner 2026-12-11).
+
+**How levels chain (owner 2026-12-11).** Each level is its own appeal (`level`, `prev`). A decided appeal whose
+outcome is `upheld` or `partly`, at a level its rule has a next one for, gives **Next level by**: its `decided` day +
+the next level's file-by days (the receipt days included for Medicare), named with the next level ("Ask for a hearing
+by Oct 9"). **Next level…** (5.4) makes that next appeal with `denied` = this one's `decided`, so the new appeal's File
+by is the same date. The next level's deadline always counts from the previous decision's date, never from the first
+denial. Medicare Advantage's `plan` → `ire` has no Next level by (the plan sends it on). `approved` and `withdrawn`
+end the chain: no Next level by.
+
+**How a person picks the rule (owner 2026-12-11).** On the appeal, the **Deadlines by** menu (5.4), first in the
+form. Its default comes from the insurance card: insurance cards (`insurance.py`, #1137) gain **Appeal rules**
+(`appeals` in the plan's body, one of `aca`, `medicare`, `ma`, `partd` or "", no schema step, as #1168's fields; the
+card form's menu "US plan (Affordable Care Act) · Original Medicare · Medicare Advantage · Medicare drug plan (Part
+D) · Not set"). The appeal form picks the card whose `payers` names the claim's insurer, else the profile's only
+current medical card (or pharmacy card, for `partd`); it shows "(from the <card> card)" and the person can change it.
+With no card set, the default is US plan (ACA), as before. A bill dispute offers only Your own days or none. Changing
+an appeal's rule keeps its dates and refuses a level or care choice the new rule hasn't (the form clears them).
+
+**What the page says.** Each date as "File by Aug 30 (180 days from the denial: the US plan rule you picked)",
+"Ask for a reconsideration by Feb 2 (180 days after you got the decision, taken as 5 days after its date: the
+Original Medicare rule you picked)", "Decision due by Jun 1 (60 days from when you sent it: the Original Medicare rule
+you picked; their count starts when they get it)", and, past it, "Past the date the rule you picked gives". Where the
+rule is picked, once: for ACA "These are the usual US rules for plans under the Affordable Care Act. Your plan's
+letter gives your own dates: if they differ, pick Your own days."; for a Medicare rule "These are Medicare's rules for
+<Original Medicare | Medicare Advantage | drug plans>. The date on your notice is what counts: if it differs, pick
+Your own days." No other wording judges anything (designer's call: the same stance as records requests,
+`rec_requests.py:7-8`).
+
+**Sources** (read 2026-12-11):
+
+- eCFR, title 42, as of 2026-12-07 (https://www.ecfr.gov/current/title-42): part 405 subpart I (405.942, 405.950,
+  405.962, 405.970, 405.1002, 405.1006, 405.1014, 405.1016, 405.1100, 405.1102, 405.1130, 405.1136); part 422
+  subpart M (422.582, 422.590, 422.592, 422.602, 422.608, 422.612); part 423 subparts M and U (423.582, 423.590,
+  423.600, 423.2002, 423.2006, 423.2016, 423.2100, 423.2102).
+- Medicare.gov, Appeals in Original Medicare:
+  https://www.medicare.gov/providers-services/claims-appeals-complaints/appeals/original-medicare
+- Medicare.gov, Appeals in Medicare health plans:
+  https://www.medicare.gov/providers-services/claims-appeals-complaints/appeals/medicare-health-plans
+- Medicare.gov, Appeals in Medicare drug plans:
+  https://www.medicare.gov/providers-services/claims-appeals-complaints/appeals/drug-plans
+- CMS, Original Medicare (fee-for-service) appeals: https://www.cms.gov/medicare/appeals-grievances/fee-for-service
+- Federal Register, CY 2026 amount in controversy (2025-21879):
+  https://www.federalregister.gov/documents/2025/12/04/2025-21879/medicare-program-medicare-appeals-adjustment-to-the-amount-in-controversy-threshold-amounts-for;
+  CY 2027 (2026-19016): https://www.govinfo.gov/content/pkg/FR-2026-09-16/pdf/2026-19016.pdf
+
+When a rule changes, the change is a `RULES` edit with its new citation and a test; the dates of appeals already
+saved are worked out again at read, as records requests' are.
 
 ### 5.3 Routes
 
@@ -182,15 +288,29 @@ note stays.
 
 ```
 Appeal of Mercy Hospital · Mar 3, 2026 · $1,240.00 your share
-  Level          (•) First appeal  ( ) Second appeal  ( ) External review
+  Deadlines by   [US plan (Affordable Care Act) ▾]   (from the Blue Shield PPO card)
+                 US plan (Affordable Care Act) · Original Medicare (Parts A and B) ·
+                 Medicare Advantage (Part C) · Medicare drug plan (Part D) · Your own days
+                 Your own days: file within [ ] decide within [ ]
+  Level          (•) First appeal  ( ) Second appeal  ( ) External review     (the chosen rule's levels)
   Status         Drafting ▾      Outcome (when decided) ▾
   Denial notice  [2026-03-03]    Sent [          ]    Decided [          ]
-  Deadlines by   (•) US plan rules (Affordable Care Act)  ( ) Your own days: file within [ ] decide within [ ]
-  The care       (•) Already given  ( ) Not yet given  ( ) Urgent
+  The care       (•) Already given  ( ) Not yet given  ( ) Urgent              (the chosen rule's choices)
   In question    [$1,240.00]     Plan's reference [        ]
   Note           [                                      ]
   [Save]  [Cancel]  [Remove this appeal]
 ```
+
+The rule comes first, since it sets the levels and the care choices below it (owner 2026-12-11). With Original
+Medicare the care row is gone; the levels read "Redetermination · Reconsideration (QIC) · Hearing (ALJ) · Appeals
+Council · Federal court" (Medicare Advantage: "Plan reconsideration · Independent review · ...", Part D:
+"Redetermination · Independent review · ..."). On the Denial notice label at a later level: "Decision you're appealing,
+dated". The Denial notice and the other dates are what the person types from the letter; nothing is guessed.
+
+**Next level…** (owner 2026-12-11): a decided appeal whose outcome is `upheld` or `partly`, at a level its rule has a
+next one for, offers **Next level…** in the drawer: a new appeal of the same claim, rule and care, its level the next
+one, its `denied` the decided day, `prev` this one's id, status Drafting. The drawer lists a claim's appeals oldest
+level first, each with its own dates, so the chain reads top to bottom.
 
 **Claims view.** A claim with an appeal shows a chip after its status ("Appeal: sent", "Appeal: approved"), text not
 colour alone; "Denied only" becomes a filter menu: All · Denied · Appealed · Denied, not appealed (designer's call).
@@ -269,6 +389,27 @@ Nothing is kept of the draft; it's made in the browser from what the page has.
 - `check`: every field's limits; unknown level, status or rule refused; `of: bill` with a claim refused.
 - `dates`: ACA internal before/after/urgent, external after an upheld internal, other with and without days; a denial
   on Jan 31 + 4 months; dates past `calendar.WITHIN` refused at save, never a 500 at read (#1214's lesson).
+- Medicare `dates` (owner 2026-12-11), one case per table row in 5.2, each asserting the date and the rule named:
+  Original Medicare redetermination file by = notice + 125 days, decision due = filed + 60; reconsideration file by =
+  decision + 185; ALJ and Council file by = decision + 65, decision due + 90; court file by + 65, no decision due.
+  Medicare Advantage `plan` file by = notice + 65; decision due 30 / 60 / 7 days and 72 hours by care; `ire` has no
+  file by and the same decision days from `filed`; `alj`, `council`, `court` file by + 65, no decision due. Part D
+  redetermination file by = notice + 65, decision due 7 / 14 days and 72 hours; `ire` file by = decision + 65; `alj`
+  and `council` + 90 days (10 urgent). A date across a month end and a leap day (notice 2028-02-01 + 125 days).
+- Chaining: an `upheld` and a `partly` decision each give Next level by = `decided` + the next level's days and name
+  the next level; `approved` and `withdrawn` give none; the last level (`court`) gives none; MA `plan` → `ire` gives
+  none; Next level… makes an appeal whose `denied` is the decided day, `prev` the first's id, same rule and care, and
+  whose File by equals the first's Next level by.
+- `check` per rule: a level or care the rule hasn't refused (`ire` under `medicare`, `drug` under `partd`, any care
+  under `medicare`); `partd` `urgent` with `after` refused; `prev` of another claim's or another profile's appeal
+  refused (404 for another profile).
+- `RULES` pinned: a test lists every rule, level and number with its citation, so a change to a number fails it and
+  must change the test with the new source (as records requests' `RULES` test).
+- The insurance card's `appeals`: an unknown value refused; kept, exported and restored; the appeal form's default
+  from the card whose `payers` names the claim's insurer, else the only medical card, else ACA; old cards without it
+  read as "" (`DEFAULTS`).
+- Wording: no page text for any rule says "should", "must", "deadline" as a legal fact, or a dollar figure (the
+  amount-in-controversy line names none); checked in the browser check's text snapshot.
 - Keys: an appeal survives undo and re-import of its claim's import (a FHIR fixture); listed with `claim: null` while
   undone; follows a replacement EOB that names the original.
 - Roles: viewer 403 on writes, 200 on GET; another profile 404; `show` changes only the caller's.
@@ -281,12 +422,16 @@ Nothing is kept of the draft; it's made in the browser from what the page has.
 **browser_check part** (412 and 1400 px, doubled type tokens, light and dark, axe): the demo's claim drawer with its
 appeal; Appeal this claim… form filled and saved, its deadline line; the Claims view chip and filter; the Appeals card;
 a bill's Dispute; Documents' Appeal Details with Link to an appeal; a viewer sees the appeal and no controls. Failure
-cases: a Sent date before the denial is refused with its message announced and focus moved to it.
+cases: a Sent date before the denial is refused with its message announced and focus moved to it. With a Medicare
+rule (owner 2026-12-11): the form's levels and care choices change with Deadlines by (announced, focus kept on the
+menu); a decided Original Medicare redetermination shows Next level by and Next level… makes the reconsideration;
+the insurance card form's Appeal rules menu.
 
 ## 8. Slices (one PR each, after Documents slice 3)
 
 1. **Appeals of claims** (step APL): table, `appeals.py`, routes, records' `appeals`, the claim drawer's section and
-   form, the Kind Appeal and document links, export and restore. *Done when* 7's server tests for claims pass, a viewer
+   form, the Kind Appeal and document links, export and restore; `RULES` with ACA and the Medicare rules, Next
+   level…, and the insurance card's Appeal rules (owner 2026-12-11). *Done when* 7's server tests for claims pass, a viewer
    can't change one, and the drawer shows the demo's appeal.
 2. **Costs views**: the Claims chip and filter, the Appeals card, the Summary figure, the calendar feed, the letter
    draft. *Done when* the browser check passes and the feed test does.
@@ -308,6 +453,8 @@ cases: a Sent date before the denial is refused with its message announced and f
    - *Also Medicare's and Medicare Advantage's:* different numbers per level (120 or 65 days to appeal, 60-day
      decisions); more to keep right, for fewer people.
    - *No built-in rules, only dates typed:* no risk of a rule being out of date; the person works each date out.
-   - Pick: ACA plus own days.
+   - **Pick (owner 2026-12-11): the ACA plan rules plus Medicare's (Original Medicare, Medicare Advantage, Part D),
+     plus Your own days.** The Medicare rules are in 5.2 with their sources; the person picks one on the appeal, or
+     it comes from the insurance card's Appeal rules (5.2).
 
 Everything else marked "(designer's call)" above is decided here.

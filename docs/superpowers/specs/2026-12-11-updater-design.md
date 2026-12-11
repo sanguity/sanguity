@@ -255,7 +255,7 @@ app is the only writer of the database and the activity log.
      with 503 "Sanguity is updating to 0.4.1. Try again in a few minutes." (`Retry-After: 60`). Only the update's
      own status and cancel routes are let through. Sign-ins wait too, because they write a session.
    - **The background loops pause:** the backup schedule (`run_due`), sync pulls, import jobs and notification
-     sends, and every writer thread 0.4.0 adds: the off-site thread (#156), finance fetches (#1164), the OCR
+     sends, and every writer thread 0.4.0 adds: the off-site thread (#156), the OCR
      thread's text and Documents' `sha` backfill, and the refill check (reviewer: one `updater.frozen()` check each,
      tested with the freeze).
    - **After the backup** finishes, the app runs `backup.check()` on it.
@@ -473,7 +473,7 @@ the live region is polite, the dialog is the shared `ask()`, and focus returns t
 - Outside connections: the Docker daemon pulls from `ghcr.io`, not Sanguity, but the install should list it.
   `outside.record(db, None, "ghcr.io", "One-click update")` is called when the request is written. `outside.kind_of`
   maps that purpose to the existing `updates` kind (its switch is the update check, which Update now needs anyway),
-  so there is no new kind (reviewer: the outside-kinds pattern is owned by the finance design, §5.3).
+  so there is no new kind (reviewer: the outside-kinds pattern is owned by the off-site backups design, overview F2).
 
 ### 5.11 Implications
 - **Backups:** each update makes one backup with origin `update`. It counts against `keep` like any backup, and is

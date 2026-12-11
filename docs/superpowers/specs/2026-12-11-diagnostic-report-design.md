@@ -95,12 +95,11 @@ SQLite version, CPU architecture (enum: x86_64, aarch64, armv7l, other), the dat
   any is https (never the addresses), trusted proxies: "none", "some", "all" (`*`), Secure cookie (enum), log level
   (enum).
 - Outside connections: "No outside connections at all" (bool), each kind's switch (bool, by kind key from
-  outside.KINDS, including #1164's finance kind and #156's off-site backups when they land), how many hosts blocked
+  outside.KINDS, including #156's off-site backups when it lands), how many hosts blocked
   (int), outbound proxy set (bool) and its scheme (enum http/socks5), a sign-in provider set (bool), OIDC only (bool),
   a notification server set (bool), update check on (bool), text-recognition downloads on (bool), languages in use
   (int).
-- Experimental: connected sources (bool), finance apps (bool, #1164), connections by state (ints), finance links by
-  kind and state (ints).
+- Experimental: connected sources (bool), connections by state (ints).
 - Accounts: how many accounts, admins, accounts with a second factor (ints); two-factor required (bool).
 - Settings that aren't secret: every install setting of kind toggle, number or choice and every restart setting in
   `server_settings.DEFS` that is a number, a bool or a choice, **named in `diagnostic.SETTINGS_IN`**, with its value
@@ -123,7 +122,7 @@ in a random order (never the name, id or uid):
 - imports by origin (enum) and by format (the importers' fixed names, `importers.NAMES`; an unknown one is "other"),
   imports undone (int);
 - phone and watch data present (bool) and days of it (int), offline records on for this account (bool);
-- connections by state, finance links by kind (ints).
+- connections by state (ints); per format, whether a payments-file choice is remembered (bools, #1164).
 Never: cycle records or whether cycle tracking is on, condition presets, key labs or home tiles chosen, milestones'
 names, targets, ranges from settings (their count is left out too, designer's call: a count of "ranges of your own"
 is harmless but adds nothing to a bug report).
@@ -278,19 +277,21 @@ goes in `SETTINGS_IN` or `SETTINGS_OUT` in that slice (the test forces it):
 - **Server (admins):** sharing port on, its TLS mode (enum), trusted proxies set (bool), never the address
   (#1339); off-site kind (enum s3/sftp/webdav/off), escrow on, who deletes (enum), late, copies (int), never the
   host, bucket or secret (#156); updater present and ready (bools), last run's state (enum of `update_runs.state`)
-  (#1598); finance switch and links by kind and state (#1164); the `offsite` and `finance` outside kinds' switches;
+  (#1598); the `offsite` outside kind's switch;
   demo mode on (bool, #1176); `explanations.json` entry counts and its hash (#1520).
 - **What you can see (per profile):** documents, catalogue rows, tags, rules, Inbox count (Documents); appeals by
   status (enum counts); supply rows and how many have Remind me (refill); preps and items, never private ones'
   counts of other accounts (visit prep); `news_seen` present (bool); Waiting for you counts by section (records that
   need a look); household profiles shown (int, the account's own). New event kinds and import formats (Documents'
-  `documents`, `scan-labs`, `firefly`, `simplefin`) join the fixed lists.
+  `documents`, `scan-labs`; #1164's `payments-firefly`, `payments-actual`, `payments-ofx`, `payments-qif`) join the
+  fixed lists.
 
 ## Overlaps with other 0.4.0 work
 
-- **Payments from finance apps (#1164)** and **off-site backups (#156)**: their switches and counts join the report
-  (bools and ints only; never their addresses or tokens). Each adds its settings to SETTINGS_IN/OUT, which the test
-  forces.
+- **Payments from finance-app and bank exports (#1164)**: its import formats join the fixed list and
+  `costs.paymentChoices` goes in SETTINGS_OUT (sealed, personal). **Off-site backups (#156)**: its switch and counts
+  join the report (bools and ints only; never addresses or secrets). Each adds its settings to SETTINGS_IN/OUT, which
+  the test forces.
 - **Updater (#1598)**: the report's version and "update check on"; if the updater keeps a "last update failed"
   state, it can join as an enum.
 - **Sharing-only port (#1339)**: one bool (on/off), never its address.

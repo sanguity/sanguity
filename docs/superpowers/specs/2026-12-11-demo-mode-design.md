@@ -225,7 +225,7 @@ Applied in `main.guard` (`main.py:330`), after the host check and before the cro
   **Routes and pages other 0.4.0 designs add** (reviewer): each gets its DEMO verdict in the PR that adds it (the
   exhaustive test fails otherwise). Reads a viewer may make are ALLOW (Documents' listing, zip and doc-tags, appeals,
   explanations, news, supply, prep, household, diagnostic without errors); every write READ_ONLY; admin and
-  editor-only routes HIDDEN (look, finance, offsite, updates, scanned-lab reads). `household.html` is served.
+  editor-only routes HIDDEN (look, offsite, updates, scanned-lab reads). `household.html` is served.
   `PUT …/news/seen` is a background call, as `latest/seen` is. Visit prep removes `PUT …/summary/questions`; its PR
   takes the route out of the table. The updater's freeze is a third mode in the same hook, after this one.
   The demo must run with the app serving the pages (`SANGUITY_SERVE_STATIC=1`, or built-in HTTPS); start refuses
@@ -245,7 +245,7 @@ Applied in `main.guard` (`main.py:330`), after the host check and before the cro
 ### 5.5 No outside contact
 - `net.connection` and `net.open_socket` raise `net.Refused("Demo mode makes no outside contact.")` when
   `config.DEMO`, before any lookup. One place, so every permit (present and future: updater #1598, off-site backups
-  #156, Firefly/bank #1164) is covered by construction.
+  #156) is covered by construction.
 - The lifespan starts only `jobs` (idle: nobody can upload), `ocr` and the demo reset thread in demo mode; not
   `sync`, `notify`, `directory_update`, `backup_jobs`.
 - `tests/test_outside.py` already checks nothing else opens a socket.
@@ -282,8 +282,9 @@ sex, heights), the emergency card's fields, a key document mark on the demo repo
 `export.PARTS` part plus "insurance", not only three. The setup-build demo (`docker/setup.py`) and Settings → Demo
 profile get the fuller demo too. 0.4.0 features that add pages (Documents #1398-#1402, scanned lab reports, claim
 appeals, visit prep, household view) each add their fictional data here as part of their own slices; so do refill
-running low, visit summary conditions, What's new and records that need a look. Finance, off-site, updater and the
-sharing port add none (off in demo). (reviewer: this design owns the demo data; its slice 5 lands early, overview
+running low, visit summary conditions, What's new and records that need a look; payments from finance-app and bank
+exports (#1164) add a few fictional payments under their source keys. Off-site, updater and the sharing port add none
+(off in demo). (reviewer: this design owns the demo data; its slice 5 lands early, overview
 F4, so later features extend the fuller generator.)
 
 ### 5.9 What a visitor sees
