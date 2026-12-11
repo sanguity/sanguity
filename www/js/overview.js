@@ -173,6 +173,7 @@ function labTile(s, since, lastDraw) {
     el("span", {class: "lbl"}, el("span", {text: nice(n), "data-tip": real}), real ? el("span", {class: "vh", text: ` (${real})`}) : null,
       st ? el("span", {class: "st " + st.cls, "data-tip": st.title}, st.text) : null,
       st && st.title ? el("span", {class: "vh", text: `, ${st.title.toLowerCase()}`}) : null,
+      el("span", {class: "vh", text: `, ${c.posWords}, ${c.trendWords}`}),   // (#1532) the strip and the sparkline are drawn, not read
       refWords(last) ? el("span", {class: "lab-ref", "aria-hidden": "true", text: `${refWords(last)} ${s.unit}`}) : null),   // one-sided too ("≤ 5"), and a range from settings said so (#752)
     c.pos, c.val, c.orig,
     // the change as a signed figure ("+0.4", "−15", "±0"), said in words for a screen reader ("↑ 0.4", "no change",
