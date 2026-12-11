@@ -16,6 +16,7 @@ backreferences, lookarounds, inline flags); the accepted ones run fast on a host
   python3 tests/test_milestones.py
 """
 import contextlib, io, json, os, shutil, subprocess, sys, tempfile, time, unittest
+from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-milestones-test-")
@@ -244,6 +245,67 @@ class Milestones(unittest.TestCase):
         db.close()
         self.put("milestones", [])
 
+    # ---------------------------------------------------------------- visits counted as workouts, matched on the server (#1468)
+
+    def profile_of(self, name, events):
+        """A profile of robin's with these events, kim a viewer of it."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["kim"], pid))
+        folder = os.path.join(TMP, f"visits-{pid}")
+        write(os.path.join(folder, "data.json"), {**data(), "events": events})
+        prof.import_dataset(db, pid, folder)
+        db.close()
+        return pid
+
+    def ids(self, pid):
+        """{an event's day: its id in the records}"""
+        return {e["t"][:10]: e["id"] for e in self.c["robin"].get(f"/api/profiles/{pid}/data").json()["events"]}
+
+    def matched(self, pid, who="robin", status=200):
+        r = self.c[who].get(f"/api/profiles/{pid}/visit-workouts")
+        self.assertEqual(r.status_code, status, r.text)
+        return r
+
+    def test_visit_workouts_matched_on_the_server(self):
+        """The page asks the server which visits the rules count (#1468), so it never runs a person's pattern: the
+        rules in force for the person on the profile, plain text and regular expressions alike, matched against its
+        visits' titles, [[event id, rule index]], with the records' revision; another profile's rules give theirs; an
+        account the profile isn't shared with gets 404."""
+        visit = lambda i, title, k="visit": {"id": i, "t": f"2026-0{i}-10T09:15:00", "k": k, "title": title, "sub": "Dr. Fictional"}
+        pa = self.profile_of("Visits A (fictional)", [visit(1, "Physical Therapy  follow-up"), visit(2, "Outpatient physical therapy"),
+                                                     visit(3, "Annual physical"), visit(4, "Dentist cleaning"),
+                                                     visit(5, "Physical therapy panel", k="lab")])   # not a visit
+        pb = self.profile_of("Visits B (fictional)", [visit(1, "Physical therapy"), visit(2, "Dentist cleaning")])
+        self.put("visitWorkouts", [{"match": "physical therapy", "name": "PT", "minutes": 45},
+                                   {"match": "^annual|^dent", "regex": True, "name": "Checkups", "minutes": 20}], pid=pa)
+        self.put("visitWorkouts", [{"match": "dentist", "name": "Dentist", "minutes": 10}], pid=pb)
+        a, b = (lambda i: self.ids(pa)[f"2026-0{i}-10"]), (lambda i: self.ids(pb)[f"2026-0{i}-10"])
+        r = self.matched(pa, "kim")   # a viewer
+        self.assertEqual(r.json(), {"matches": [[a(1), 0], [a(2), 0], [a(3), 1], [a(4), 1]], "slow": []})
+        self.assertEqual(r.headers["X-Records-Rev"], self.c["kim"].get(f"/api/profiles/{pa}/data").headers["X-Records-Rev"])
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
+        self.assertEqual(self.matched(pb).json(), {"matches": [[b(2), 0]], "slow": []})
+        self.matched(pa, "zed", 404)   # not shared with them
+        self.assertEqual(self.matched(self.p3).json(), {"matches": [], "slow": []})   # no rules
+
+    def test_visit_workouts_bounded_in_time(self):
+        """(#1468) Fifty of the worst rules the checker takes, over 300 typed-in visits of 200 characters each, answer
+        in under a second: the rules that take too long are left out, and named ("slow"); a plain-text rule still
+        counts its visits."""
+        worst = "(.|)" * 5 + ".*.*!"
+        self.assertEqual(WorkoutRules.check([{"match": worst, "regex": True}])[0]["match"], worst)   # accepted
+        pid = self.profile_of("Many visits (fictional)", [
+            {"id": i, "t": f"{date(2025, 1, 1) + timedelta(days=i)}T09:15:00", "k": "visit",
+             "title": (f"Visit {i} typed in " + "a" * 200)[:settings.TITLE_MAX], "sub": ""} for i in range(1, 301)])
+        self.put("visitWorkouts", [{"match": worst, "regex": True, "name": f"Slow {n}", "minutes": 30} for n in range(49)]
+                 + [{"match": "visit 7 typed", "name": "Seventh", "minutes": 30}], pid=pid)
+        t = time.monotonic()
+        got = self.matched(pid).json()
+        self.assertLess(time.monotonic() - t, 1.0)
+        self.assertEqual(got["matches"], [[self.ids(pid)[str(date(2025, 1, 8))], 49]])
+        self.assertTrue(got["slow"] and set(got["slow"]) <= set(range(49)), got["slow"])
+
     def test_build_no_longer_reads_corrections_json(self):
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "data.json")
@@ -346,8 +408,8 @@ class WorkoutRules(unittest.TestCase):
             t = time.monotonic()
             settings.rule_matches(rule, hostile)   # only its first TITLE_MAX characters are matched
             self.assertLess(time.monotonic() - t, 0.25, p)
-        with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:   # the page cuts titles the same
-            self.assertIn(f"slice(0, {settings.TITLE_MAX})", f.read())
+        with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:   # the server matches them (#1468)
+            self.assertFalse("new RegExp(rule" in f.read(), "health.js runs a rule's pattern")
 
     def test_alternatives_counted_as_written(self):
         """The page's JavaScript runs a rule as written: (\\w|a) is two ways there, though Python makes it one set
