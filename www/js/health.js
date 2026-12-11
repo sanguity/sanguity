@@ -53,8 +53,9 @@ function hData() {
   const hr = ser("hr_avg").map(([t, v]) => [t, v, lo[isoDay(t)], hi[isoDay(t)]]);
   const ex = ((WATCH || {}).exercise || []).map(x => ({t: zParse(x.start), name: (x.name || "").replace(/_/g, " "), kind: x.kind, min: x.minutes || 0, hr: x.hr}));   // hr: its heart rate and zones (#197)
   // visits matching a settings rule (e.g. physical therapy) count as workouts: one per rule per day, past visits only.
-  // The server matches the rules (hMatched, #1468); those it left out as too slow are named on the card (slow)
-  const {matches, slow} = hMatched(), rules = CFG.visitWorkouts, days = new Map();
+  // The server matches the rules (hMatched, #1468); those it left out as too slow are named on the card (slow), as is
+  // an answer that couldn't be used (note)
+  const {matches, slow, note} = hMatched(), rules = CFG.visitWorkouts, days = new Map();
   const got = matches.map(([id, i]) => [byId.get(id), i]).filter(([e, i]) => e && e.k === "visit" && rules[i] && e.ts <= Date.now())
     .sort((p, q) => p[1] - q[1] || p[0].ts - q[0].ts);
   for (const [e, i] of got) {
@@ -66,7 +67,7 @@ function hData() {
   scale = kg(scale); clinic = kg(clinic);
   const bmi = bmiSeries([...scale, ...clinic].sort((p, q) => p[0] - q[0]), wu);   // #195: each weight with the height of its day
   const out = {scale, clinic, bmi, sleep, hr, ex, wOut: kg(ser("weight").filter(p => gone.has(isoDay(p[0])))), rest: ser("hr_rest"), steps: ser("steps"), fat: ser("body_fat"), lean: kg(ser("lean_mass")), bmr: ser("bmr"),
-    hrv: ser("hrv"), vit: hVitals(), fit: hFitness(), wu, wf, slow: [...new Set(slow.map(i => rules[i]).filter(Boolean).map(r => r.name || r.match))]};
+    hrv: ser("hrv"), vit: hVitals(), fit: hFitness(), wu, wf, slow: [...new Set(slow.map(i => rules[i]).filter(Boolean).map(r => r.name || r.match))], vwNote: note};
   // All's span (hSpan): from the first reading a card draws to the last, the visits' among them (#721: a weight or the
   // vitals taken at a visit before the phone's first day were on 2 years and not on All), the CGM's and meter's, and
   // the scale's left out, which the weight card names (#783: those after the last kept were on no period)
@@ -83,22 +84,68 @@ function hData() {
 let H = null;
 /* the visits Settings' workout rules count (#1468): matched by the server (GET .../visit-workouts), so the page never
    runs a rule's pattern. Asked as Body and activity is worked out (hData) for these records and these rules, again
-   once either has changed (an edit, the rules saved), and drawn again with the answer; nothing until then, or if it
-   fails. -> {matches: [[event id, index in CFG.visitWorkouts]], slow: [the index of each rule left out as too slow]} */
-let HV = null;   // the answer, or the question on its way (no matches yet): {data, rules, matches, slow}
-const H_NONE = {matches: [], slow: []};
+   once either has changed (an edit, the rules saved), and drawn again with the answer. An answer for other rules than
+   the page's (its fingerprint, rulesPrint: changed by someone else since the page read them) isn't used: the rules
+   are read again, and asked for again if they've changed. -> {matches: [[event id, index in CFG.visitWorkouts]],
+   slow: [the index of each rule left out as too slow], note: what to say on the card when there's no answer to use} */
+let HV = null;   // the answer, or the question on its way (no matches yet): {data, rules, print, matches, slow, note}
+const H_NONE = {matches: [], slow: [], note: ""};
 function hMatched() {
   const rules = JSON.stringify(CFG.visitWorkouts);
   if (!CFG.visitWorkouts.length || !PROFILE) return H_NONE;
-  if (HV && HV.data === DATA && HV.rules === rules) return HV.matches ? HV : H_NONE;
-  const asked = HV = {data: DATA, rules};
-  api(`profiles/${PROFILE.id}/visit-workouts`).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+  if (HV && HV.data === DATA && HV.rules === rules) return HV.matches ? HV : {...H_NONE, note: HV.note || ""};
+  const asked = HV = {data: DATA, rules, print: rulesPrint(CFG.visitWorkouts)};
+  const done = (j, note = "") => {
     if (HV !== asked) return;   // the records or the rules changed meanwhile: asked again for those
     const list = v => Array.isArray(v) ? v.filter(Array.isArray) : [];
-    Object.assign(asked, {matches: list(j?.matches), slow: Array.isArray(j?.slow) ? j.slow : []});
-    if (asked.matches.length || asked.slow.length) { H = null; if (state.tab === "health") keepFocus(renderHealth); }
+    if (j) Object.assign(asked, {matches: list(j.matches), slow: Array.isArray(j.slow) ? j.slow : []});
+    asked.note = note;
+    if (note || asked.matches?.length || asked.slow?.length) again();
+  };
+  const again = () => { H = null; if (state.tab === "health") keepFocus(renderHealth); };
+  api(`profiles/${PROFILE.id}/visit-workouts`).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+    if (!j) return done(null, "Visits counted as workouts couldn't be loaded, so none are shown here.");
+    if (j.rules === asked.print) return done(j);
+    // other rules than these: read again (settingsLoad, app.js); changed, they're asked for as the tab is drawn again
+    settingsLoad().then(() => HV !== asked ? null : JSON.stringify(CFG.visitWorkouts) !== rules ? again()
+      : done(null, "The workout rules were changed since this page read them: reload the page to count visits as workouts."));
   });
   return H_NONE;
+}
+/* (#1468) a list of workout rules' fingerprint, as the server makes it (settings.rules_print): the SHA-256 of
+   [[match, regex, name, minutes], ...] as JSON, in hex. A browser's crypto.subtle is only there over HTTPS, and
+   Sanguity is often reached over plain HTTP at home, so SHA-256 is worked out here (sha256Hex) */
+function sha256Hex(text) {
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1,
+    0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d,
+    0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+    0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3,
+    0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3,
+    0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb,
+    0xbef9a3f7, 0xc67178f2];
+  const b = new TextEncoder().encode(text), n = (b.length + 72) >> 6 << 6, m = new Uint8Array(n), v = new DataView(m.buffer);
+  m.set(b); m[b.length] = 0x80;
+  v.setUint32(n - 8, Math.floor(b.length / 2 ** 29)); v.setUint32(n - 4, b.length * 8 >>> 0);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Int32Array(64), rot = (x, k) => x >>> k | x << 32 - k;
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = v.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const x = w[i - 15], y = w[i - 2];
+      w[i] = (rot(x, 7) ^ rot(x, 18) ^ x >>> 3) + w[i - 16] + (rot(y, 17) ^ rot(y, 19) ^ y >>> 10) + w[i - 7] | 0;
+    }
+    let [a, c, d, e, f, g, k, l] = h;   // (a, b, c, d, e, f, g, h as the standard names them)
+    for (let i = 0; i < 64; i++) {
+      const t1 = l + (rot(f, 6) ^ rot(f, 11) ^ rot(f, 25)) + (f & g ^ ~f & k) + K[i] + w[i] | 0;
+      const t2 = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + (a & c ^ a & d ^ c & d) | 0;
+      l = k; k = g; g = f; f = e + t1 | 0; e = d; d = c; c = a; a = t1 + t2 | 0;
+    }
+    [a, c, d, e, f, g, k, l].forEach((x, i) => { h[i] = h[i] + x | 0; });
+  }
+  return h.map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+function rulesPrint(rules) {
+  return sha256Hex(JSON.stringify(rules.map(r => [r.match, r.regex, r.name, r.minutes])));
 }
 /* H, made again when Units' weight has changed since it was made */
 function hCurrent() { if (H && H.wu !== hWeightUnit()[0]) H = null; return H = H || hData(); }
@@ -599,7 +646,8 @@ function renderHealth() {
     const act = el("div", {class: "card", id: "h-activity"}, head("Steps and workouts", "#h-activity"), hFind(F.activity),
       el("p", {class: "hint", text: long ? "Average steps per day, by week, with a 30-day average line." : "Steps per day, with a 7-day average line."}),
       H.slow.length ? el("p", {class: "hint", text: (H.slow.length > 3 ? `${H.slow.length} workout rules` : listOf(H.slow.map(n => `“${n}”`)))
-        + ` took too long to match the visit titles, so ${H.slow.length === 1 ? "its visits aren't" : "their visits aren't"} counted here. A simpler rule is matched in time.`}) : null);
+        + ` took too long to match the visit titles, so ${H.slow.length === 1 ? "its visits aren't" : "their visits aren't"} counted here. A simpler rule is matched in time.`}) : null,
+      H.vwNote ? el("p", {class: "hint", text: H.vwNote}) : null);
     S.activity.append(act);
     const stBars = long ? weekly(H.steps) : H.steps;
     const sT = tgtIn("steps", "steps"), sSide = p => sT && !long ? tgtSide(p[1], ...sT, 0) : "";   // a target of the person's own (#234, #298): each day's steps

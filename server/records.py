@@ -1108,10 +1108,8 @@ def _entry(db, pid):
                 _cache[pid] = _cache.pop(pid)   # most recently used last
                 return hit
         data = _assemble(db, pid)
-    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}, "visits": []}
+    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}}
     if data is not None:
-        entry["visits"] = [(e["id"], e["title"]) for e in data.get("events") or []
-                           if isinstance(e, dict) and e.get("k") == "visit" and isinstance(e.get("title"), str)]
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
         entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
@@ -1164,10 +1162,16 @@ def document_title(db, pid, doc):
 
 
 def visits(db, pid):
-    """(the visits of profile pid's records [(event id, title as the page shows it)], the records' revision), or None
-    when there's no such profile: what its workout rules are matched against (settings.visit_workouts, #1468)."""
+    """(the records' revision, a function giving their visits [(event id, title as the page shows it)], read from them
+    only when it's called), or None when there's no such profile: what its workout rules are matched against
+    (settings.visit_workouts_kept, #1468)."""
     e = _entry(db, pid)
-    return e and (e["visits"], e["rev"])
+    if not e:
+        return None
+    page = e["page"]
+    return e["rev"], lambda: [] if page is None else [
+        (x["id"], x["title"]) for x in json.loads(page).get("events") or []
+        if isinstance(x, dict) and x.get("k") == "visit" and isinstance(x.get("title"), str)]
 
 
 def served(db, pid):
