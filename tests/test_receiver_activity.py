@@ -335,6 +335,20 @@ class WorkoutsSentByBoth(Base):   # #1480
         self.assertLess(took, 1, f"{n} workouts from each app took {took:.1f} s")
         self.assertEqual(sum(x["name"] == "Running" for x in got["exercise"]), n // 2)
 
+    def test_thousands_of_each_and_one_workout_of_fifty_years(self):
+        """One workout far longer than any other (a phone's clock gone wrong, or sent on purpose) doesn't make every
+        workout's check look at all the others again."""
+        t0, n = 1700000000, 4000
+        ld = [(t0 + i * 3600, t0 + i * 3600 + 1800) for i in range(n)] + [(t0 - 50 * 365 * 86400, t0 - 86400)]
+        hae = [(s + 1200, e + 1200) for s, e in ld[:n]]   # none the same
+        self.add(ld, hae)
+        import time
+        start = time.monotonic()
+        got = self.store.summary()
+        took = time.monotonic() - start
+        self.assertLess(took, 1, f"{n} workouts from each app and one of fifty years took {took:.1f} s")
+        self.assertEqual(sum(x["name"] == "Running" for x in got["exercise"]), n)
+
     def test_the_same_as_comparing_every_pair(self):
         import random
         r = random.Random(1480)
