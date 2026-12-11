@@ -228,7 +228,7 @@ function ckBandLabels(g, steps, x, y, L, R, T, B, at) {
     const st = steps[i], a = Math.max(L, x(st.a)), b = Math.min(R, x(st.b)), end = b >= R - .5, last = i === steps.length - 1;
     if (b - a < 1) continue;
     const room = end ? R - 4 - L : b - a - 8, spill = last || st.rs !== steps[i + 1].rs;
-    const words = fits(rangeSaid(st), room) ? rangeSaid(st) : fits(rangeSrc(st), spill ? R - L - 8 : room) ? rangeSrc(st) : null;
+    const words = fits(rangeSaid(st), room) ? rangeSaid(st) : fits(st.key, room) ? st.key : fits(rangeSrc(st), spill ? R - L - 8 : room) ? rangeSrc(st) : null;   // its numbers before its source alone (#809)
     if (!words) continue;
     const w = labelW(words, "ck-ref"), x0 = Math.max(L + 4, Math.min(R - 4 - w, (a + b - w) / 2));
     const box = end ? ckBandLabel(g, words, st, y, R, T, B, at, L, taken) : ckRefAt(g, words, st, y, x0, x0 + w, T, B, at, taken);
