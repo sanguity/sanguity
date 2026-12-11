@@ -322,9 +322,9 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.post(b, Authorization="bearer  fictional-first-profile-secret"), 200)
         q = self.queued()
         self.assertEqual([slot for slot, _, _ in q], ["7", ""])
-        self.assertEqual(q[0][1], b)
+        self.assertEqual(rx.read_raw(q[0][1]), b, "queued as archived")
         store = rx.Store("7")
-        self.assertTrue(store.ingest(json.loads(q[0][1]), q[0][2]).endswith("records"))
+        self.assertTrue(store.ingest(json.loads(rx.read_raw(q[0][1])), q[0][2]).endswith("records"))
         self.assertEqual(pts(store.summary(), "steps"), {"2024-03-09": 1000, "2024-03-10": 300})
 
     def test_wrong_or_missing_secret_refused(self):
@@ -429,6 +429,21 @@ class Upload(unittest.TestCase):
         for _ in range(n):
             authed.release()
         return n
+
+    def test_the_queue_holds_where_an_upload_is_archived_not_its_body(self):   # #1482
+        """However many uploads are waiting to be folded in, none of their bodies is held in memory: the worker reads
+        each from raw/."""
+        self.queued()
+        sent = [body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-14 08:00:00", 1000 + i))]}}) for i in range(3)]
+        for b in sent:
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 200)
+        q = self.queued()
+        self.assertEqual(len(q), 3)
+        self.assertFalse([x for item in q for x in item if isinstance(x, (bytes, bytearray, memoryview))], "no body queued")
+        archived = {p for _, p in rx.raw_files("7")}
+        self.assertEqual([rx.read_raw(path) for slot, path, _ in q if slot == "7" and path in archived], sent)
+        store = rx.Store("7")
+        self.assertTrue(rx.fold({"7": store}, q[0]), "folded in from raw/")
 
     # ---- refused before the body is read, and bad signatures slowed (#222)
     def setUp(self):
@@ -892,7 +907,7 @@ class QuietLog(Base):
         from unittest import mock
         b = body(hae_payload())
         with mock.patch.object(rx.Store, "ingest", self.failing), mock.patch.object(rx, "live_slots", lambda: {""}):
-            text = self.logged(lambda: rx.fold({"": self.store}, ("", b, hashlib.sha256(b).hexdigest())))
+            text = self.logged(lambda: rx.fold({"": self.store}, ("", rx._archive(b, "")[1], hashlib.sha256(b).hexdigest())))
         self.check(text, "FAILED to process payload")
         with mock.patch.object(rx.Store, "save", self.failing), mock.patch.object(rx, "cycle_sweep", self.failing):
             text = self.logged(lambda: rx.settle({"": self.store}, {""}))

@@ -320,7 +320,7 @@ class Ids(unittest.TestCase):
             self.assertEqual(rx.raw_files(slot), [], "not archived")
             self.assertTrue(rx.work.empty(), "nor folded in")
             stores = {}   # and an upload already queued for it isn't folded in either
-            rx.fold(stores, (slot, b'{"data": {"metrics": []}}', "0" * 64))
+            rx.fold(stores, (slot, os.path.join(rx.slot_dir(slot), "raw", "queued.json.gz"), "0" * 64))
             self.assertNotIn(slot, stores)
         finally:
             rx._archive = real

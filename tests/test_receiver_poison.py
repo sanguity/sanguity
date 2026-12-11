@@ -244,8 +244,8 @@ class FailedUpload(Base):
         store.save()
         before = self.state(store)
         bad = json.dumps(hc(heart_rate=[bucket(120, 30)], sleep=[{"uuid": "s1", "duration_seconds": 100}])).encode()
-        digest, _ = rx._archive(bad, "1")   # archived as the receiver does, then folded in
-        self.assertFalse(rx.fold({"1": store}, ("1", bad, digest)))
+        digest, path = rx._archive(bad, "1")   # archived as the receiver does, then folded in
+        self.assertFalse(rx.fold({"1": store}, ("1", path, digest)))
         self.assertEqual(self.state(store), before, "the bucket before the bad record isn't kept")
         store.save()   # as the next good upload's snapshot would
         for restart in (1, 2):
@@ -261,8 +261,8 @@ class FailedUpload(Base):
         store = rx.Store("1")
         dose = {"displayText": "Fictional Tablet", "start": f"2026-12-01 08:00:00 {Z}", "status": "Taken"}
         bad = json.dumps({"data": {"metrics": [], "workouts": 5, "medications": [dose]}}).encode()   # workouts not a list
-        digest, _ = rx._archive(bad, "1")
-        self.assertFalse(rx.fold({"1": store}, ("1", bad, digest)))
+        digest, path = rx._archive(bad, "1")
+        self.assertFalse(rx.fold({"1": store}, ("1", path, digest)))
         store.save()   # as the next good upload's snapshot, or the cycle sweep, would
         for restart in (1, 2):
             again = rx.Store("1")
