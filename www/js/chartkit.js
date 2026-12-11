@@ -568,13 +568,14 @@ function ckSync(svg, t) {
 function ckTip(svg, px, nodes) {
   if (!nodes.some(Boolean)) return hideTip();
   const p = svgPoint(svg, px, svg._geom.T);
-  showTip(nodes, {clientX: p.clientX, clientY: p.clientY - 14});   // showTip sets it 14 px below the point it's given
+  const at = {clientX: p.clientX, clientY: p.clientY - 14};
+  showTip(nodes, at);   // showTip sets it 14 px below the point it's given
   // too wide to sit beside the crosshair (a phone with larger text: it was the plot's width and most of its height, over
   // the point it reads, #740): under the chart, else over it
   const r = tip.getBoundingClientRect();
   if (r.left < p.clientX && r.right > p.clientX) {
-    const s = svg.getBoundingClientRect(), below = s.bottom + 8, top = below + r.height <= innerHeight - 8 ? below : Math.max(8, s.top - 8 - r.height);
-    tip.style.top = top + "px";
+    const s = svg.getBoundingClientRect(), below = s.bottom + 8;
+    showTip(nodes, at, below + r.height <= innerHeight - 8 ? below : Math.max(8, s.top - 8 - r.height));
   }
 }
 /* ---- every result at one time (#848): two results at one time (two imports' draws, a pair marked "Not the same",
