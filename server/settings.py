@@ -1385,9 +1385,16 @@ def stored(db, scope, pid=None, uid=None):
     return {**out, **_read_rows(own)[0]}
 
 
+def read_install(db):
+    """(#1735) ({key: value in force}, {keys whose saved row doesn't read back}) of the install's own saved settings, read
+    from db now (never the values held for SAVED_SECONDS)."""
+    out, failed = _read_rows(db.execute(f"SELECT key, value FROM settings WHERE {INSTALL_ROWS}").fetchall())
+    return out, set(failed)
+
+
 def unread_rows(db):
     """(#1735) The install settings whose saved row doesn't read back as it is (not JSON, or not passing its check)."""
-    return set(_read_rows(db.execute(f"SELECT key, value FROM settings WHERE {INSTALL_ROWS}").fetchall())[1])
+    return read_install(db)[1]
 
 
 def effective(db, pid, uid):
