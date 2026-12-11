@@ -78,11 +78,11 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
         const same = before && before.profile.id === pid && rev && before.rev === rev && before.details;   // #217
         // the profile's settings and watch data as this person's copy had them, till their answers below replace them:
         // a page put away while the cards and workouts are fetched (closed, a phone's tab frozen) left a copy with none
-        const mine = before && before.profile.id === pid, theirs = mine && before.user === who.user.username;
+        const sameProfile = before && before.profile.id === pid, theirs = sameProfile && before.user === who.user.username;
         copy = {v: 1, loaded: Date.now(), ends: who.session_ends, user: who.user.username,
           profile: {id: profile.id, name: profile.name, role: profile.role}, data: await text,
           settings: theirs ? before.settings || null : null, watch: theirs ? before.watch || null : null,
-          rev, details: same ? before.details : {}, cards: mine ? before.cards || null : null};
+          rev, details: same ? before.details : {}, cards: sameProfile ? before.cards || null : null};
         await write();
         await keepCards(pid);
         await keepWorkouts(pid);
