@@ -310,6 +310,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   marked as such (it would sign in again were that provider set back), each with Unlink; with no provider set up, the
   card still shows those left, to unlink (#1642).
 - On Costs, Summary, a large amount (six figures) no longer runs out of its tile and the card when the four tiles sit a row: where a figure is wider than its quarter the tiles go two a row, and one a row where two don't fit (#1692).
+- **Labs**: "ALT (SGPT)" and "AST (SGOT)" from a metabolic panel are no longer listed apart from the ALT and AST another
+  source gave: SGPT, SGOT and the tests' full names are ALT's and AST's in Sanguity's list of tests, so they're one ALT
+  and one AST, results saved before included (unless you kept one as its own test), with no new upload; a test is listed
+  under the panel most of its results came in rather than Other, a panel spelled two ways is listed once, and a name
+  that ends with its unit ("Band neutrophils (%)") no longer has it added again (#1695).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
