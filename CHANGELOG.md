@@ -248,6 +248,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Restore: a stop (Ctrl-C) just before today's files are moved aside no longer leaves a `before-restore-<time>/`
   folder holding the backup's database, nor the receiver's data staged; the restore is stopped and nothing is left
   (#1089).
+- Uploads: finishing a zip with too little room in the app's temporary folder for its decrypted copy (in the TrueNAS
+  app, a big Apple Health export) now answers 507 saying how much room it needs and how to give it more, as reading an
+  upload does, instead of a bare 500; a temporary or data folder that fills up while it unpacks answers 507 too, saying
+  which. The upload stays as it was, to finish again or discard (#1536).
+- The key file's new key, uploaded and other encrypted files, backups and the Docker setup's secrets are now flushed to
+  disk before they're renamed into place, so a power cut seconds after one is written no longer leaves an empty upload,
+  photo, key file or newest backup behind (#1523).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
