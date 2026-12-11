@@ -35267,9 +35267,21 @@ def main():
             check("…and linking it again from the drawer shows it once", len(js(hgb_day)) == 1, js(hgb_day))
             page.click("#dbody .same button:has-text('Undo link')")   # (#1541) and Not the same: focus on the section's heading or the drawer's title, said
             page.wait_for_selector("#dbody .same-line.possible", timeout=20000)
+            # (the records' reload held 1.5 s, as on a slow machine: focus waited 30 frames for the drawer to be drawn again, then
+            # stayed on its close button)
+            held1541, hold1541 = [], [True]
+            page.route("**/api/profiles/**", lambda r: held1541.append(r) if hold1541[0] and r.request.method == "GET" else r.continue_())
             page.click("#dbody .same-line.possible:has-text('Hemoglobin') button:has-text('Not the same')")
+            page.wait_for_timeout(1500)
+            hold1541[0] = False
+            for r in held1541:
+                r.continue_()
             page.wait_for_function("document.getElementById('sgStatus').textContent.includes('Kept apart.')", timeout=20000)
-            page.wait_for_timeout(500)
+            try:
+                page.wait_for_function("(a => a && (a.matches('.same .sect') || a.id === 'dtitle'))(document.activeElement)", timeout=10000)
+            except Exception:
+                pass   # (said below, where it is)
+            page.unroute("**/api/profiles/**")
             apart1541 = js("(a => [a.id, a.matches('.same .sect'), !!a.closest('.same-line.possible')])(document.activeElement)")
             check("…(#1541) after Not the same, focus is on the section's heading (or the drawer's title), not on another pair's button, and “Kept apart.” is said",
                   (apart1541[1] or apart1541[0] == "dtitle") and not apart1541[2], apart1541)
