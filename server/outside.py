@@ -454,14 +454,18 @@ net.POLICY, net.ADDRESS_POLICY = refusal, address_refusal
 
 def _locks_out(db, before, after, request=None, s=None, *, key):
     """Turning the sign-in provider off (or every outside connection) while Sign in with OIDC only is on: everyone who
-    signs in with it is locked out until it's on again; asked first."""
+    signs in with it is locked out until it's on again; asked first. (#1711) In the words of the rules then in force
+    (main._oidc_only): a password and a passkey on its own are refused too, so nobody new signs in at all."""
     from . import oidc
     off = (after is False) if key == "outside.signIn" else (after is True)
     if not off or not oidc.only(db):
         return None
     return {"count": 1, "type": "lock them out", "title": "Turn off signing in with the provider?", "action": "Turn it off",
-            "message": "Sign in with OIDC only is on: while the sign-in provider can't be contacted, nobody can sign in "
-                       "with it, admins included, unless they have a passkey. python -m server.manage config reset puts it back."}
+            "message": "Sign in with OIDC only is on, so while the sign-in provider can't be contacted nobody can sign in, "
+                       "admins included: not with the provider, and not with a password, nor a passkey on its own. "
+                       "Anyone signed in now stays signed in. To put it back, on the server's command line: "
+                       f"python -m server.manage config reset {key} (or python -m server.manage oidc-only off, which lets "
+                       "passwords and passkeys sign in again)."}
 
 
 for _k in ("outside.signIn", "outside.none"):
