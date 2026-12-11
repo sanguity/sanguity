@@ -1116,7 +1116,7 @@ table.data tr.link:hover td{background:var(--hover)}
 /* a head too narrow for its title beside the icon and the buttons (320 px; a phone with text at 150% or 200%: #1062, the title
    broke a letter or two a line and the head took most of the sheet): the icon and the buttons on a row, the title the
    whole width under them. The title's flex-basis is 0, so where there's room it never wraps under them */
-@container (width < 300px){
+@container (width < 18.75rem){
   #drawer .dh>.dtl{order:1;flex-basis:100%}
   #drawer .dh .acts{margin-left:auto}
 }
@@ -1491,7 +1491,7 @@ dialog.ins-desk:not([open]){display:none}
 .imp-tiles .imp-rows>.ov-row>.n{flex:1 1 8em;min-width:0;color:var(--ink2)}
 .imp-tiles .more{margin:var(--sp-1) 0 0;font-size:var(--fs-2)}
 .imp-tiles .imp-latest{display:none}
-@container (width < 480px){
+@container (width < 30rem){
   .imp-tiles{--tile:calc(50% - var(--sp-2));--tile-em:7.5em;gap:0 var(--sp-2)}   /* two a row, never three cramped ones; one where two
      would be narrower than a tile's words (larger text, as every grid's) */
   .imp-tiles>.tile{padding:var(--sp-2);margin-bottom:var(--sp-2);display:grid;grid-row:span 5}   /* every grid's shared rows again
@@ -1739,7 +1739,7 @@ ul.legend{padding:0;list-style:none}
 .sets .rules{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 80px 96px auto}
 .sets .set-line .set-tick{align-self:center}
 .sets .set-line .set-tick input{width:auto;justify-self:start}   /* its native size, not stretched across the column (#353) */
-@container (width < 480px){   /* (the setting row's control side, #286) */
+@container (width < 30rem){   /* (the setting row's control side, #286) */
   .sets :is(.set-lines,.c3,.ms,.rules){grid-template-columns:1fr}
   .sets .set-line .set-tick{display:flex;flex-direction:row;align-items:center;gap:var(--sp-2)}
   .sets .set-head{display:none}
@@ -2032,7 +2032,7 @@ ul.legend{padding:0;list-style:none}
    image, is in reach on a short one); under it narrower */
 #ecBody{container:ec-body / inline-size}
 .ec-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-4);align-items:start}
-@container ec-body (width >= 810px){
+@container ec-body (width >= 50.625rem){
   .ec-wrap{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
   .ec-out{position:sticky;top:calc(var(--bar-h,0px) + var(--sp-4));max-height:calc(100dvh - var(--bar-h,0px) - 2 * var(--sp-4));overflow:auto;
     padding:var(--sp-1);margin:calc(-1 * var(--sp-1))}   /* (room for a control's focus ring inside its scroll box) */
@@ -2210,7 +2210,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 /* settings page: reference ranges from settings (#44) */
 .sets .rng{max-width:860px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 92px 64px 64px 72px 72px auto}
 .sets .rng .set-line select{width:100%}
-@container (width < 720px){
+@container (width < 45rem){
   .sets .rng .set-head{display:none}
   .sets .rng{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sets .rng .set-line{border-bottom:1px solid var(--grid);padding-bottom:var(--sp-2)}
@@ -2228,13 +2228,13 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
    (share.js shTable's box, .share-cq) too: five columns or more (Costs') under 540 px, fewer under 400 (at 600-640 px
    a claim was 250 px tall, a cell a line, where it fits as a table in 90) */
 .acct :is(.share-list,.share-cq){container-type:inline-size}
-@container (width < 540px){
+@container (width < 33.75rem){
   .acct :is(.share-list,.share-cq:has(th:nth-child(5))) .tbl thead{display:none}
   .acct :is(.share-list,.share-cq:has(th:nth-child(5))) .tbl tr{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;border-top:1px solid var(--grid);padding:var(--sp-1) 0}
   .acct :is(.share-list,.share-cq:has(th:nth-child(5))) .tbl td{border:0;padding:0;overflow-wrap:anywhere}
   .acct :is(.share-list,.share-cq:has(th:nth-child(5))) .tbl td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-medium);overflow-wrap:normal}
 }
-@container (width < 400px){
+@container (width < 25rem){
   .acct .share-cq .tbl thead{display:none}
   .acct .share-cq .tbl tr{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;border-top:1px solid var(--grid);padding:var(--sp-1) 0}
   .acct .share-cq .tbl td{border:0;padding:0;overflow-wrap:anywhere}
@@ -2246,7 +2246,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
    window's, as the app's sidebar takes 248 px of it; a column of 860 less the card's padding, each side 393 px), kept in
    sight under the top bar as they scroll */
 .acct .share-links{container:share-links / inline-size}
-@container share-links (width >= 810px){
+@container share-links (width >= 50.625rem){
   .acct .share-form{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-5);align-items:start}
   .acct .share-side{position:sticky;top:calc(var(--bar-h,0px) + var(--sp-4))}
 }
@@ -2353,7 +2353,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
    and its details beside it. The badge is drawn for the eye; the date's words (share.js shDated) are said instead, and
    are what's shown wider and printed. The columns' names kept for a screen reader, not drawn on the cells (#320) */
 .share-date>.share-badge{display:none}
-@container (width < 400px){
+@container (width < 25rem){
   .acct .share-cq .tbl.share-dated>thead{display:table-header-group;position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* (as Latest results', above) */
   .acct .share-cq .tbl.share-dated tr{grid-template-columns:60px minmax(0,1fr);column-gap:var(--sp-3);row-gap:0;align-items:start;padding:var(--sp-1) 0}
   .acct .share-cq .tbl.share-dated td[data-label]::before{content:none}
@@ -2470,7 +2470,7 @@ svg.ck-span,svg.ck-span svg{display:block;width:100%;height:28px;overflow:visibl
 .ck-span-dose{fill:var(--other-mark)}
 .ck-span-dose.skipped{fill:var(--other)}   /* (with the label's count: shorter, not by its colour alone) */
 @media (forced-colors:active){ .ck-span-bar,.ck-span-fill,.ck-span-dose{fill:CanvasText} .ck-span-bar{stroke:Canvas} }
-@container (width < 470px){
+@container (width < 29.375rem){
   .med-cols{display:none}
   .med-rows>.med-row,.med-rows.past>.med-row{grid-template-columns:52px minmax(0,1fr);grid-template-areas:"date n" "date s" "date r" "date c" "date strip" "date sched"}
   .med-row>svg.ck-span{margin-top:var(--sp-1)}

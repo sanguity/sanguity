@@ -22,8 +22,8 @@
    px): side by side from 860 px (at 1400 px beside the sidebar), the preview 502 px there, kept in sight as the options
    scroll; narrower, each across both columns */
 .sum-panes{container:sum-panes / inline-size;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:var(--sp-5);align-items:start}
-@container sum-panes (width < 860px){ .sum-panes>*{grid-column:1 / -1} }
-@container sum-panes (width >= 860px){
+@container sum-panes (width < 53.75rem){ .sum-panes>*{grid-column:1 / -1} }
+@container sum-panes (width >= 53.75rem){
   .sum-panes:has(#prevBody .sum-notice) #notice{display:none}   /* the notice said once, at the preview's foot (#492) */
   .sum-preview{position:sticky;top:calc(var(--bar-h,0px) + var(--sp-4))}
 }
@@ -56,7 +56,7 @@
 /* #523: and so where the pane is too narrow for a table's columns (beside the sidebar at 768-800 px, the trends' seven
    ran 50 px past it): a row a card there too, its cells named (labelCells, util.js); a measure's table stays one (#225) */
 #prevBody{container-type:inline-size}
-@container (width < 496px){   /* (496: the trends' fit) */
+@container (width < 31rem){   /* (496 px at the usual size, 31rem: the trends' fit) */
   .sum-preview .tbl:not(.measures) thead{display:none}
   .sum-preview .tbl:not(.measures) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px var(--sp-2);border-top:1px solid var(--grid);padding:var(--sp-1) 0}
   .sum-preview .tbl:not(.measures) td{border:0;padding:0;overflow-wrap:break-word}
@@ -74,7 +74,7 @@
   .sum-preview .sum-tr-chart>:is(.spark,.ck-pos){width:70px;margin:0}
 }
 /* #1231: narrower still (a phone with text at 200%), a row's cells one under the other, so a day kept whole fits */
-@container (width < 240px){
+@container (width < 15rem){
   .sum-preview .tbl:not(.measures) tr{grid-template-columns:minmax(0,1fr)}
 }
 }
