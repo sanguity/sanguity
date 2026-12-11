@@ -497,7 +497,7 @@ class Ocr(unittest.TestCase):
         big = frame(520, 60, data=(b"\xff" + b"\0" * 255) * 8_000)   # 2 MB of image data, in 255-byte blocks
         self.assertEqual(ocr.dimensions(gif(big)), [(520, 60)])
         self.assertEqual(ocr.dimensions(gif(big, frame(520, 60))), [(520, 120)])
-        with mock.patch.object(ocr, "GIF_BLOCKS", 100):
+        with mock.patch.object(ocr, "GIF_BLOCKS", 100):   # weakened: a small block cap so a GIF past it is built quickly; the walk itself runs unmocked
             self.assertIsNone(ocr.dimensions(gif(frame(1, 1, data=b"\x01\0" * 100))))
             self.assertEqual(ocr.dimensions(gif(frame(1, 1, data=b"\x01\0" * 90))), [(1, 1)])
         before = len(self.runs())
