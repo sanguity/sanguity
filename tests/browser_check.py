@@ -21788,6 +21788,7 @@ def main():
             p1424.wait_for_timeout(400)
             got1424["review"] = p1424.evaluate(W1424)
             snap1424 = p1424.locator(".import-job").last.aria_snapshot()
+            p1424.evaluate("document.documentElement.style.fontSize = ''")
             p1424.set_viewport_size({"width": 1400, "height": 900})   # (wide enough for each kind's tile to list a few of what it holds)
             p1424.wait_for_timeout(400)
             snap1424w = p1424.locator(".import-job").last.aria_snapshot()
