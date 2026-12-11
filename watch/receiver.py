@@ -1651,6 +1651,7 @@ def settle(stores, dirty):
 
 STATUS_NAME = "receiver-status.json"   # beside $KEYS_FILE: {"version": 1, "slots": {slot: when its summary was last written}}
 STATUS_MAX = 64 * 1024   # bytes, as the app reads it (server/watch_keys.py): a bigger file is taken for none
+STATUS_SEAL = 64         # bytes the seal adds (marker, key id, nonce, tag)
 
 
 def status_file():
@@ -1662,8 +1663,9 @@ def _said_slots():
     parser's depth, the wrong shape), so the next write replaces it."""
     try:
         with open(status_file(), "rb") as f:
-            raw = f.read(STATUS_MAX + 1)
-        doc = json.loads(raw) if len(raw) <= STATUS_MAX else None
+            raw = f.read(STATUS_MAX + STATUS_SEAL + 1)
+        # sealed (as it's written now); one the version before wrote, plain, passes through unseal and is sealed by the next write
+        doc = json.loads(crypto.unseal(raw)) if len(raw) <= STATUS_MAX + STATUS_SEAL else None
     except Exception:
         return {}
     said = doc.get("slots") if isinstance(doc, dict) else None
@@ -1687,17 +1689,10 @@ def said_written(times, drop=()):
             kept.pop(s, None)
         if kept == before:
             return
-        tmp = f"{path}.{os.getpid()}.tmp"
         try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"version": 1, "slots": kept}, f, separators=(",", ":"))
-            os.replace(tmp, path)
+            crypto.write_file(path, json.dumps({"version": 1, "slots": kept}, separators=(",", ":")).encode())   # sealed, a temporary file renamed into place
         except OSError as e:
             log("couldn't say when it wrote the summaries, in", path, type(e).__name__)
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
     except Exception as e:
         log("FAILED to say when it wrote the summaries", quiet(e))
 
