@@ -253,7 +253,8 @@ or rotates secrets in a secret manager would. While one is set it wins and the a
 the environment**; each may instead be `NAME_FILE`, the path of a file holding it (a Docker secret), read at each use.
 A sign-in file that can't be read never lets passwords back in: `OIDC_ONLY_FILE` (or an `OIDC_ONLY` value it doesn't
 take, like a typo) keeps Sign in with OIDC only on, and `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` keeps the value last
-read from it (none read yet, signing in with the provider is off); the app's log says which file.
+read from it (none read yet, signing in with the provider is off); an empty file is one that can't be read, and an
+issuer or client ID it doesn't take is none, never the page's; the app's log says which variable.
 Take it out and the app's own value is used again. See `.env.example`. The environment's client secret and proxy
 password go only to the issuer or proxy (its scheme, host and port) they were first sent to, whatever their value later,
 so an admin who points the app elsewhere doesn't receive them: after moving the provider or the proxy on purpose, run
@@ -325,8 +326,10 @@ says why.
 
 If `server-settings.json` can't be read (damaged, or not readable by the app's user), a running server keeps the values
 it has and refuses changes and **Restart now** until it can; a server starting without a good copy refuses to start and
-says so in its log, rather than drop the outbound proxy or raise the upload limits. Make the file readable again or
-restore it from a backup, or move it aside to start with the defaults.
+says so in its log, rather than drop the outbound proxy or raise the upload limits. Give the file back to the app's
+user (`chown` it to `PUID:PGID`) or restore it from a backup; or start with the defaults by moving it aside, or with
+`docker compose run --rm app python -m server.manage config reset --all` (which also resets the settings saved in the
+app).
 
 ### Updating
 
