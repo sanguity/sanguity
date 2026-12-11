@@ -122,9 +122,9 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
     issuer, sub, label = entry["issuer"], claims["sub"], oidc.load(db)["label"]
     # (#1641) the mark stays: the session this starts sets it again (_start_session), and one not started leaves it
     if entry["purpose"] == "link":
-        return _linked(db, request, entry, issuer, sub, claims)
+        return _linked(db, request, response, entry, issuer, sub, claims)
     if entry["purpose"] == "reauth":
-        return _reauthed(db, request, entry, issuer, sub, claims)
+        return _reauthed(db, request, response, entry, issuer, sub, claims)
     uid = oidc.account_for(db, issuer, sub)
     u = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid else None
     if not u or u["disabled"]:
@@ -145,18 +145,21 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
-def _here(db, request, entry, what):
-    """The session that started a link or a fresh check, still signed in here."""
+def _here(db, request, response, entry, what):
+    """The session that started a link or a fresh check, still signed in here. Its person just signed in at the
+    provider in this browser, so (#1641's review) the browser is marked as at a session's start, for what's left of
+    it: one from before the provider was set up had no mark."""
     s = _session(request, db)
     if not s or s["sid"] != entry["sid"] or s["id"] != entry["uid"]:
         raise HTTPException(401, f"You're signed out of Sanguity here, so {what}. Sign in, then try again.")
+    signed_out(request, response, db, max(0, s["expires"] - dbm.now()))
     return s
 
 
-def _reauthed(db, request, entry, issuer, sub, claims):
+def _reauthed(db, request, response, entry, issuer, sub, claims):
     """The fresh check at the provider: signed in again there just now (oidc.finish checked auth_time), as an identity
     linked to this session's account. It stands in for the password while OIDC only is on (main._password)."""
-    s = _here(db, request, entry, "it couldn't confirm it's you")
+    s = _here(db, request, response, entry, "it couldn't confirm it's you")
     if oidc.account_for(db, issuer, sub) != s["id"]:
         _audit("reauth.fail", request, s, action="fresh check", step="oidc", reason="another identity")
         raise HTTPException(403, "That identity at the provider isn't the one linked to your account here.")
@@ -164,9 +167,9 @@ def _reauthed(db, request, entry, issuer, sub, claims):
     return {"reauth": True, **_verified(db, s, stepped=True)}
 
 
-def _linked(db, request, entry, issuer, sub, claims):
+def _linked(db, request, response, entry, issuer, sub, claims):
     """The link started under Sign-in and security: for the session that started it, still signed in."""
-    s = _here(db, request, entry, "the identity wasn't linked")
+    s = _here(db, request, response, entry, "the identity wasn't linked")
     name = oidc.shown_name(claims)
     try:
         with dbm.transaction(db):
