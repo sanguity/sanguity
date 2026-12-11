@@ -320,13 +320,16 @@ def _zone(off):
 
 
 def _when(s):
-    """"2024-03-09 23:41:07 -0500" -> an aware datetime in that offset (its local date is the record's day)."""
+    """"2024-03-09 23:41:07 -0500" -> an aware datetime in that offset (its local date is the record's day); None in
+    year 1 or 9999 (#1486: in UTC, or at its next midnight, it can be past the calendar's edge)."""
     try:
         if len(s) == 25 and s[19] == " ":
-            return datetime.fromisoformat(s[:19]).replace(tzinfo=_zone(s[20:]))
-        return datetime.strptime(s, "%Y-%m-%d %H:%M:%S %z")
+            t = datetime.fromisoformat(s[:19]).replace(tzinfo=_zone(s[20:]))
+        else:
+            t = datetime.strptime(s, "%Y-%m-%d %H:%M:%S %z")
     except (TypeError, ValueError, IndexError):
         return None
+    return t if 1 < t.year < 9999 else None
 
 
 def _split_days(start, end):
