@@ -259,6 +259,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   the setup build again: re-encrypting a build file keeps its times, and setup keeps its built `data.json`,
   `settings.json` and `corrections.json` when what they hold is the same, so the build's records keep their ids.
   A real rebuild now keeps the name given to the build's import and a records request's link to it (#1544).
+- The all-in-one container (`docker run`, the Unraid template) now stops before writing anything when `/data` or
+  `/run/secrets/sanguity` isn't mounted, saying what to mount (`-v <folder>:/data`), since the records or the key would
+  otherwise stay in the container and go with it at the next update; an unmounted `/backups` or `/watch` is warned about
+  in its log. The image also has a health check of the app, nginx and the watch receiver, and the all-in-one container
+  allows PGID 0 with another user, as setup does (#1539).
+- `server.manage` run as root (as `docker exec` and `docker run` run it on the all-in-one container, which starts as
+  root) now runs as the data folder's owner, saying so, so a restore, backup or import no longer leaves files only
+  root can open, which the app couldn't read (with the folder root's own or not there yet it stays root and says so);
+  the README and the Unraid notes give the all-in-one's whole restore command, after a first start on a new machine
+  (#1538).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
