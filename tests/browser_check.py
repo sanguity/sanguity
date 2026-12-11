@@ -27606,11 +27606,12 @@ def main():
 
             def lv_check(body, *a, **k):   # (each units PUT looked at, in turn: refused or not)
                 try:
-                    lv_ok(body, *a, **k)
+                    r = lv_ok(body, *a, **k)
                 except Exception:
                     lv_seen.append([body.value, "refused"])
                     raise
                 lv_seen.append([body.value, "saved"])
+                return r
             lv_settings.get_def, lv_routes._unchanged = lv_hold, lv_check
             try:
                 page.click(f"#sec-units label:has(#units-weight-{lv_to['weight']})")
