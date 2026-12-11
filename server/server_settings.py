@@ -590,15 +590,13 @@ def start(now=None, say=_say):
     """As the server starts (server/__main__.py, before anything reads a setting): the values this process uses. The
     pending ones when there are, marked "trying" first; the good ones when the last start that tried pending ones
     didn't come up healthy (and why, recorded in the file), or when the marker can't be written."""
-    global _started
-    global _last_good
+    global _started, _last_good
     now = int(now if now is not None else time.time())
     with _lock:
         doc, err = read_doc()
         if err:   # (#1713) never the defaults: the last good values, else no start at all
             _state.update(tried=False, fell_back=None, unreadable=err)
-            if _last_good is None:
-                say(f"[settings] {_unreadable_at_start(err)}")
+            if _last_good is None:   # (said once, as python -m server exits with it)
                 raise _unreadable_at_start(err)
             say(f"[settings] {err}: the values in force are kept until it can be read")
             _started = dict(_last_good)
