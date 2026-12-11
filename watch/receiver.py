@@ -408,33 +408,55 @@ def secret():
         return None
 
 
-_keys = {"sig": False, "doc": None}
+_keys = {"sig": False, "doc": None, "said": None}
 
 
 def keys():
     """[(slot, secret)] the receiver takes now: every profile's from $KEYS_FILE (read again when it changes), and
-    the install's single secret for slot "" while that's still in use."""
+    the install's single secret for slot "" while that's still in use. (#1712) A file there that can't be read takes
+    nothing new: see _unreadable."""
     try:
         st = os.stat(KEYS_FILE)
         sig = (st.st_mtime_ns, st.st_size)
     except FileNotFoundError:
         sig = None
+    except OSError as e:   # there, but not to be looked at (its folder's permissions)
+        return _unreadable(e)
     if sig != _keys["sig"]:
         doc = None
         if sig is not None:
             try:
                 doc = json.loads(crypto.read_file(KEYS_FILE))
-            except Exception as e:   # unreadable: keep what was read last, and try again next time
-                log("couldn't read", KEYS_FILE, type(e).__name__, e)
-                return _from(_keys["doc"])
-        _keys.update(sig=sig, doc=doc)
+                if not isinstance(doc, dict):
+                    raise ValueError("not a secrets file")
+            except Exception as e:   # unreadable: try again next time
+                return _unreadable(e)
+        _keys.update(sig=sig, doc=doc, said=None)
     return _from(_keys["doc"])
+
+
+def _unreadable(e):
+    """(#1712) The secrets file is there but can't be read (damaged, sealed with a key the key file lacks, not the
+    app's, not a file): the secrets read from it last stay in force; with none read yet, every upload is refused. Never
+    the retired shared secret (slot "") in their place: that's taken only while there's no secrets file at all (an
+    install from before #46). Said once until it's read again, by the error's type alone (never a secret)."""
+    kept = isinstance(_keys["doc"], dict)
+    said = (f"can't read the secrets file {KEYS_FILE} ({type(e).__name__}): "
+            + ("keeping the secrets read from it last until it can be read" if kept
+               else "refusing every upload until it can be read"))
+    if _keys["said"] != said:
+        _keys["said"] = said
+        log(said)
+    return _from(_keys["doc"]) if kept else []
 
 
 def _from(doc):
     out = []
     if isinstance(doc, dict):
-        for p in doc.get("profiles") or []:
+        ps = doc.get("profiles")
+        for p in ps if isinstance(ps, list) else []:
+            if not isinstance(p, dict):
+                continue
             slot, sec = str(p.get("slot", "")), p.get("secret")
             if (slot == "" or slot.isdigit()) and isinstance(sec, str) and sec:
                 out.append((slot, sec.encode()))
