@@ -334,6 +334,26 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   opened the record (#1484).
 - Demo profile: only the people it's shared with see its name on Settings → Install → General, and only its owner
   can remove it, as for any profile; an admin it isn't shared with is told there's one, and nothing of it (#1474).
+- Phone receiver: two blood pressure or temperature readings on one day so large that their average is past the
+  largest number no longer put Infinity in the profile's phone and watch summary, which the page couldn't read, so it
+  showed none of that profile's phone and watch data; that day's average is left out (#1479).
+- Phone receiver: a workout sent by both Life Dashboard and Health Auto Export is now found by its time among the
+  few that could overlap it, instead of by comparing every pair, so thousands of workouts no longer hold up every
+  profile's uploads for seconds to hours after each upload (#1480).
+- Phone receiver: an upload it already has (sent again by the phone, or replayed by someone who captured it) is
+  answered as taken without being archived or queued again, and while uploads keep coming the profiles' summaries,
+  cycle record deletions and deleted profiles' data are seen to at least once a minute, not only after 5 quiet
+  seconds (#1481).
+- Phone receiver: at most four uploads whose secret is right are read and parsed at once, two of them one
+  profile's (more are answered 503, saying so), one with a bearer secret is cut off when it comes in too slowly as an unchecked one is, uploads waiting
+  to be folded in are read back from their archived copy instead of held in memory, and Health Auto Export's time
+  offsets are remembered only in ASCII digits, so a profile's phone, or someone with its secret, can no longer make
+  the receiver run out of memory (#1482).
+- Phone receiver: a deleted reading's id is matched as it is, so a deletion whose id is `%` or `_` no longer deletes
+  every heart rate reading of the profile, and one in other capitals no longer deletes another reading's series (#1483).
+- Phone receiver: a reading, sleep, workout, glucose or cycle record whose time is in year 1 or 9999 (which its time
+  zone can carry past the calendar's end) is left out, counted in one log line, instead of failing the whole upload
+  (#1486).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
