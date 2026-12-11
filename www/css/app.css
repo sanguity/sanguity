@@ -977,7 +977,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 .lt-row>.lt-pos{grid-area:pos;display:grid;gap:var(--sp-1)}
 .lt-row>svg{grid-area:spark;width:120px;height:30px;margin:0}
 .lt-row>.c{grid-area:chg;text-align:right;font-size:var(--fs-2);color:var(--ink2);font-variant-numeric:tabular-nums}
-.lt-row>.c>.s{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago (#995) */
+.lt-row>.c>.s{display:block;font-size:var(--fs-1);color:var(--muted)}   /* "since" the day of the result before (#1694) */
 .lt-row.old,.lt-row.old :is(.n,.c,.val:not(.out>*)){color:var(--muted)}   /* taken a year or more ago (#995): still 4.5:1 */
 #ltRows>.lab-panel{font-size:var(--fs-4);line-height:1.3;margin:0 0 2px}   /* a panel's name the size of Key labs' (.ov-panel) */
 #ltRows>.lt-list+.lab-panel{margin-top:var(--sp-4)}
