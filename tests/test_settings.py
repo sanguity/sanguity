@@ -717,6 +717,32 @@ class Settings(unittest.TestCase):
                 row = db.execute(f"SELECT value FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,)).fetchone()
             self.assertEqual(row[0], "false", "saved again: put right")
 
+    def test_config_reset_takes_away_a_row_that_doesnt_read_back(self):   # #1735's review
+        """config reset SETTING and config reset --all take away a saved row that isn't JSON, of a switch that fails
+        closed and of a plain setting alike, saying so without its value (before, each stopped with a KeyError)."""
+        rows = {"outside.signIn": "{not json", "instance.name": "{not json"}
+        with contextlib.closing(dbm.connect()) as db:   # (--all takes away the rest saved here: put back after)
+            kept = [tuple(r) for r in db.execute(f"SELECT key, value, sealed, changed, changed_by FROM settings WHERE {settings.INSTALL_ROWS}")]
+
+        def put_back():
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE {settings.INSTALL_ROWS}")
+                db.executemany("INSERT INTO settings(key, value, sealed, changed, changed_by) VALUES(?, ?, ?, ?, ?)", kept)
+            settings.forget_saved()
+        self.addCleanup(put_back)
+        with contextlib.redirect_stdout(io.StringIO()):
+            for args in ([["reset", key] for key in rows], [["reset", "--all"]]):
+                for key, text in rows.items():
+                    self.put_install_row(key, text)
+                for a in args:
+                    said = self.config_run(*a)
+                    self.assertNotIn("not json", said)
+                with contextlib.closing(dbm.connect()) as db:
+                    left = db.execute(f"SELECT key FROM settings WHERE key IN (?, ?) AND {settings.INSTALL_ROWS}", tuple(rows)).fetchall()
+                self.assertEqual(left, [], args)
+                settings.forget_saved()
+                self.assertEqual((settings.install_value("outside.signIn"), settings.install_value("instance.name")), (True, ""))
+
     def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
         """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
         were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
