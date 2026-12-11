@@ -302,6 +302,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Emergency card: a card at the editor's limits (40 lines of 300 characters in every section, long words with no space) now makes its
   wallet and page PDFs in a second or two, not minutes; the PDFs are the same as before (#1557).
 - The browser install step in CI tries its package and browser downloads up to three times, and the upgrade and smoke checks wait for the app and the watch receiver to answer after a restart and send a read again, so one dropped connection no longer fails a run (#1645).
+- Sign in with OIDC: a browser's sign-ins with the provider now ask the provider to sign its person in again
+  (`prompt=login`) after a session that expired, was signed out for being idle or was ended elsewhere, not only after
+  **Log out**: every session started while a provider is set up marks its browser, so on a shared browser the next
+  person no longer lands in the last person's account (#1641).
+- Settings → You → Sign-in provider now lists every sign-in linked to one's account, one linked at an earlier provider
+  marked as such (it would sign in again were that provider set back), each with Unlink; with no provider set up, the
+  card still shows those left, to unlink (#1642).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
