@@ -1480,7 +1480,7 @@ async function logOut() {
     return;
   }
   SgLogout.tell();   // the other tabs, to the sign-in page (#432)
-  try { sessionStorage.removeItem("sg-asked"); } catch (e) {}   // (#1501: the next sign-in here starts on the records page)
+  try { sessionStorage.removeItem("sg-asked"); sessionStorage.removeItem("sg-asked-who"); } catch (e) {}   // (#1501: the next sign-in here starts on the records page)
   location.replace("login.html");
 }
 

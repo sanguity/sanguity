@@ -181,16 +181,25 @@ document.getElementById("other").addEventListener("click", ev => {
    sg-asked), when it's one: at this server, in the app's folder, the records page or another page of the app by its
    name alone (not the sign-in, setup or a share link's page), its address as that page had it and nothing more; else
    the records page. Taken away either way, so it's used once. Another site ("https://…", "//host", a backslash), a
-   scheme or a folder is refused */
-function askedPage() {
-  let v = null;
-  try { v = sessionStorage.getItem("sg-asked"); sessionStorage.removeItem("sg-asked"); } catch (e) {}
+   scheme or a folder is refused; and the last account this tab's pages heard of (sg-asked-who), when it isn't the
+   one signing in now: a sign-in the server ended, found by a page's own request, isn't the next person's way to the
+   last one's page. Resolves to the address */
+async function askedPage() {
+  let v = null, was = null;
+  try {
+    v = sessionStorage.getItem("sg-asked"); was = sessionStorage.getItem("sg-asked-who");
+    sessionStorage.removeItem("sg-asked"); sessionStorage.removeItem("sg-asked-who");
+  } catch (e) {}
   if (!v || /[\\\s]|^[^?#]*[/:]/.test(v)) return "./";   // (its page's name alone before its query: no folder, host or scheme)
   let u = null;
   try { u = new URL(v, SgOffline.base); } catch (e) { return "./"; }
   const name = u.pathname.slice(SgOffline.base.pathname.length);
   if (u.origin !== location.origin || !u.pathname.startsWith(SgOffline.base.pathname) || !/^([a-z][a-z0-9-]*\.html)?$/.test(name)
       || /^(login|setup|share)\.html$/.test(name)) return "./";
+  if (was) {
+    const me = await api("me").then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!me || !me.user || String(me.user.id) !== was) return "./";
+  }
   return u.href;
 }
 function signedIn(j) {
@@ -199,7 +208,7 @@ function signedIn(j) {
   // (#433): asked here, at most half a second, so a dark account's first page doesn't start light (#436)
   const themed = Promise.race([api("settings/user").then(r => r.ok ? r.json() : null).then(s => s && applyTheme(s.theme, s.inRange, s.tone)).catch(() => {}),
     new Promise(r => setTimeout(r, 500))]);
-  const next = () => themed.then(() => location.replace(j.must_change_pw ? "settings.html#password" : asked));
+  const next = () => Promise.all([themed, asked]).then(([, to]) => location.replace(j.must_change_pw ? "settings.html#password" : to));
   if (j.recovery_codes_left == null) { next(); return; }
   // a recovery code was used: say what that means before going on, on the page with a Continue (#210: not a pop-up)
   const note = el("p", {id: "recoveryNote"}), go = el("button", {type: "button", class: "btn primary large", id: "recoveryGo", text: "Continue", onclick: next});

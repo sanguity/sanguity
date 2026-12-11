@@ -166,12 +166,14 @@ const SG_SIGNED_IN = !/\/(login|setup|share)\.html$/.test(location.pathname);   
 /* (#1501) a page of a sign-in keeps its own address in this tab (sessionStorage), from the app's folder on, for the
    sign-in page to come back to once signed in (login.js askedPage), when this page finds itself signed out. A sign-in
    that ended or was ended (sgSignedOut below, util.js logOut) takes it away, so the next person to sign in here
-   starts on the records page, not on the last one's page */
+   starts on the records page, not on the last one's page. With it, the account this tab's pages last heard of
+   (sg-asked-who, SgIdle heard): one the server ended, found by a page's own request, goes back there only for the
+   same account */
 if (SG_SIGNED_IN && location.href.startsWith(SgOffline.base.href)) try { sessionStorage.setItem("sg-asked", location.href.slice(SgOffline.base.href.length)); } catch (e) {}
 /* a page whose sign-in has ended (Log out elsewhere, idle sign-out): what it shows goes at once, then the sign-in page */
 function sgSignedOut() {
   try { sgLeaving = true; } catch (e) {}   // (util.js's: the page's "Leave site?" guards stand aside)
-  try { sessionStorage.removeItem("sg-asked"); } catch (e) {}
+  try { sessionStorage.removeItem("sg-asked"); sessionStorage.removeItem("sg-asked-who"); } catch (e) {}
   try { document.body.replaceChildren(); } catch (e) {}
   location.replace(new URL("login.html", SgOffline.base));
 }
@@ -222,6 +224,7 @@ const SgIdle = (() => {
     if (!j || j.offline) return;   // (offline.js answering from the copy: nothing heard from the server)
     if (other(j)) return ended(true);
     who ||= j.user && j.user.id;   // (the account the page was loaded for)
+    if (who) try { sessionStorage.setItem("sg-asked-who", String(who)); } catch (e) {}   // (#1501, above)
     idle = ((j.session && j.session.idle_minutes) || 0) * 60000;
     end = typeof j.session_left === "number" ? Date.now() + j.session_left * 1000 : 0;
     fixed = !(idle && j.session_idle_end);
