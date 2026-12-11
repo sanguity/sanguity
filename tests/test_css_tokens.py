@@ -707,6 +707,20 @@ class CssTokens(unittest.TestCase):
         self.assertRegex(css, r"^(?:\s|/\*(?s:.*?)\*/)*@layer reset, tokens, base, components, pages, utilities;",
                          "tokens.css declares the layers' order first (every page loads it first)")
 
+    def test_container_queries_move_with_the_text_size(self):   # #1462
+        """a container query switches a layout at a width, so one in px switches at the same width however large the text, while its
+        words need room that grows with it: each width is in rem (or em), and a px part is allowed only where it's added to
+        one in em (calc(450px + 14em): the fixed strips beside the words)"""
+        bad = []
+        for path in files("css"):
+            with open(path, encoding="utf-8") as f:
+                css = blank_comments(f.read(), r"/\*.*?\*/")
+            for m in re.finditer(r"@container\b([^{]*)\{", css):
+                cond = m.group(1)
+                if re.search(r"\d\s*px", cond) and not re.search(r"calc\([^)]*\d\s*r?em\b", cond):
+                    bad.append(f"{rel(path)} line {css.count(chr(10), 0, m.start()) + 1}: @container{cond.rstrip()}")
+        self.assertEqual(bad, [], "a container query's width is in rem or em, so it moves with the text size (#1462)")
+
     def test_one_focus_ring(self):
         """the ring for whatever has keyboard focus is one rule, in base.css, which every page loads (#310): no stylesheet
         or page's <style>, in a subfolder too, rings focus again for every element or every element of a kind (a
