@@ -151,6 +151,31 @@ class Gateway(unittest.TestCase):
         conn.close()
         self.assertEqual(netguard.take(), ["203.0.113.9:80"])
 
+    def test_the_guard_catches_the_app_going_around_the_gateway_even_to_a_test_server(self):   # #1341
+        """At run time too, where Static's test of the imports can be got past (an import alias, getattr): a function
+        of the app's (server/ or watch/) that connects with no server/net.py frame on the stack is refused, even to a
+        server this test started; the same function through net.py, and the test's own connection, are not."""
+        import socket
+        srv = _echo_host()
+        port = srv.server_address[1]
+        try:
+            for folder in ("server", "watch"):
+                planted = {}
+                exec(compile("import socket as s\n"
+                             "def reach(port):\n    getattr(s, 'create_connection')(('127.0.0.1', port), 2).close()\n"
+                             "def through(net, port):\n    net.open_socket('127.0.0.1', port, timeout=2).close()\n",
+                             os.path.join(ROOT, folder, "planted.py"), "exec"), planted)
+                with self.assertRaises(ConnectionRefusedError, msg=folder):
+                    planted["reach"](port)
+                self.assertEqual(netguard.take(), [f"127.0.0.1:{port} from {folder}/planted.py:reach, around server/net.py"])
+                planted["through"](net, port)
+                self.assertEqual(netguard.take(), [], folder)
+            socket.create_connection(("127.0.0.1", port), 2).close()
+            self.assertEqual(netguard.take(), [])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     def test_through_the_outbound_proxy(self):   # #1159
         """An HTTP (CONNECT) or SOCKS5 proxy with a username and password: the permit still decides, the name goes to
         the proxy (never looked up here), an address checked beforehand is the one asked for, a wrong password is said

@@ -420,6 +420,47 @@ class TestSmokeRetry(unittest.TestCase):
         for l in lines:
             self.assertIn("8731/healthz", l, l)
 
+def unlisted(test_files, wf):
+    """The test files (tests/test_*.py names) check.yml doesn't both compile (its "Python files compile" step, a glob
+    there too) and run in a step of their own (python tests/test_x.py, or unittest discover's pattern), each with what
+    it lacks. Importer tests (test_importer_*.py) are found by the discover step, as CONTRIBUTING says."""
+    import fnmatch, shlex
+    compiled, ran = [], []
+    for job in wf["jobs"].values():
+        for st in job.get("steps", []):
+            run = str(st.get("run", ""))
+            if run.startswith("python -m py_compile "):
+                compiled += [a.removeprefix("tests/") for a in shlex.split(run)[3:] if a.startswith("tests/")]
+                continue
+            ran += re.findall(r"\bpython3?\b(?: -I)? tests/(test_\w+\.py)\b", run)
+            ran += re.findall(r"-m unittest discover -s tests -p \"([^\"]+)\"", run)
+    return sorted(f"{name}: " + " and ".join(what for what, places in (("not compiled", compiled), ("not run", ran))
+                                             if not any(fnmatch.fnmatchcase(name, p) for p in places))
+                  for name in test_files
+                  if not name.startswith("test_importer_") and not all(any(fnmatch.fnmatchcase(name, p) for p in places)
+                                                                     for places in (compiled, ran)))
+
+
+class TestFilesInCI(unittest.TestCase):
+    """Every test file is compiled and run by check.yml (a step of its own), but the importers' own, which its discover
+    step finds (#1341's review: tests/test_taxreport.py ran nowhere)."""
+
+    def test_every_test_file_is_in_check_yml(self):
+        names = sorted(os.path.basename(p) for p in os.listdir(os.path.join(changelog.ROOT, "tests"))
+                       if p.startswith("test_") and p.endswith(".py"))
+        self.assertGreater(len(names), 80)
+        self.assertEqual(unlisted(names, workflow()), [], "add each to check.yml's compile step and as a step of its own")
+
+    def test_a_planted_test_file_fails_it(self):
+        wf = workflow()
+        self.assertEqual(unlisted(["test_api.py", "test_importers.py", "test_importer_planted.py"], wf), [])
+        self.assertEqual(unlisted(["test_planted.py"], wf), ["test_planted.py: not compiled and not run"])
+        compile_step = next(st for st in wf["jobs"]["tests"]["steps"] if str(st.get("run", "")).startswith("python -m py_compile "))
+        compile_step["run"] += " tests/test_planted.py"
+        self.assertEqual(unlisted(["test_planted.py"], wf), ["test_planted.py: not run"])
+        wf["jobs"]["tests"]["steps"].append({"run": "python tests/test_planted.py"})
+        self.assertEqual(unlisted(["test_planted.py"], wf), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
