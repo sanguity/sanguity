@@ -2954,6 +2954,7 @@ main[tabindex="-1"]:focus{outline:none}
 dialog.sg-ask{width:min(440px,calc(100vw - 32px));padding:var(--sp-4) var(--sp-5) var(--sp-4)}
 .sg-ask h2{margin:0 0 var(--sp-2);font-size:var(--fs-5);font-weight:var(--fw-semibold);line-height:1.3}
 .sg-ask-msg p{margin:0 0 var(--sp-2);color:var(--ink2)}
+.sg-ask-msg .copy-field{width:100%;margin:0 0 var(--sp-2);resize:vertical;font-family:var(--font-mono)}   /* a value to copy by hand (util.js copyBtn, #1733) */
 .sg-ask-msg label{display:block;margin:var(--sp-3) 0 var(--sp-3);font-weight:var(--fw-medium);font-size:var(--fs-3);color:var(--ink2)}
 .sg-ask-msg input{display:block;width:100%;margin-top:var(--sp-1)}
 .sg-ask-acts{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-4)}
