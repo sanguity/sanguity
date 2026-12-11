@@ -750,6 +750,19 @@ def listed(db, pid, shown, series=None):
     return {sid: canon for sid, (_, _, name, canon) in want.items() if norm(name) not in kept}
 
 
+def joined_names(db, pid):
+    """(#1695) {a name charted no more: the lab it's charted as} for profile pid's series that listed charts as their
+    lab ("ALT (SGPT)": "ALT"), for a setting saved under such a name to apply to its lab (settings.carried, a share
+    link's pick)."""
+    series, shown = _series(db, pid), refiled_as(db, pid)
+    joined = listed(db, pid, shown, series)
+    out = {}
+    for sid, _, _, b in series:
+        if sid in joined:
+            out.setdefault(str(shown.get(sid, b["name"])), joined[sid])
+    return out
+
+
 def follow_rebuild(db, pid, old_imports, iid):
     """(#1190) After a rebuild of the setup build (profiles.import_dataset, origin "build"), inside its transaction,
     before old_imports (the build's before) are dropped: a re-file of one of their series follows to the series of new
