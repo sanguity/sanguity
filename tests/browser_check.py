@@ -39689,7 +39689,9 @@ def main():
                 got = ph.evaluate(COPY + ".then(" + expr + ")")
                 for r in held:
                     r.continue_()
-                ph.unroute("**/api/profiles/1/insurance")   # (any asked since: let through as it's removed)
+                # (a request the handler took after the loop above, never handled, goes on to the server as the route is
+                # removed: unroute falls back on it, and a continue_() after it fails, "Route is already handled")
+                ph.unroute("**/api/profiles/1/insurance")
                 return [len(held), got]
             until(COPY + ".then(c => !!c && !!c.settings && !!c.watch)", 10000)
             mid19 = mid_keep("""c => { const s = JSON.parse(c.settings || 'null');
@@ -39709,7 +39711,7 @@ def main():
             db.close()
             mine19 = [c for c in ctx.cookies() if c["name"] == sg_config.COOKIE]
             ctx.add_cookies([{"name": sg_config.COOKIE, "value": token19, "url": base, "httpOnly": True, "sameSite": "Strict"}])
-            other19 = mid_keep("c => [c.user, c.settings, c.watch]")
+            other19 = mid_keep("c => [c.user, c.settings === null, c.watch === null]")   # (not the data: no settings or watch printed)
             ctx.add_cookies(mine19)
             ph.reload()
             until(LOADED, 20000)
@@ -39720,7 +39722,7 @@ def main():
             db.execute("DELETE FROM users WHERE id=?", (uid19,))
             db.close()
             check("…this person's only: another account signed in on this device since gets none of the settings or watch data the copy had (flake 19)",
-                  other19 == [1, ["other19", None, None]], other19)
+                  other19 == [1, ["other19", True, True]], other19)
             # …and only till the answers say otherwise: watch data gone since (#526: GET watch's 204) isn't kept from before
             ph.route("**/api/profiles/1/watch", lambda r: r.fulfill(status=204), times=1)
             t19 = ph.evaluate("Date.now()")
