@@ -223,11 +223,13 @@ function cmpMsDraw(svg, rows, m) {
   const [lo, hi] = ckPosSpan(rows.flatMap(r => [r.before?.pos, r.after?.pos].filter(v => v != null))), x = ckScale(lo, hi, L, R);
   // each row's words on one line, or the name over its figures where they don't fit; cut with "…" where even it doesn't
   const fit = (t, room) => { if (labelW(t, "db-name") <= room) return t; for (let n = t.length - 1; n > 1; n--) if (labelW(t.slice(0, n) + "…", "db-name") <= room) return t.slice(0, n) + "…"; return "…"; };
+  // …on more lines where they don't fit, between words; cut only a word wider than the row (#667: “↓ 49 poi…” at 200% text)
+  const wrap = (t, room) => { const out = []; let cur = ""; for (const wd of t.split(" ")) { const next = cur ? cur + " " + wd : wd; if (!cur || labelW(next, "db-name") <= room) cur = next; else { out.push(cur); cur = wd; } } out.push(cur); return out.map(l => fit(l, room)); };
   // each row: its words, then its line in a strip of the scale (the grid and the band, 0–100%, behind it, not the words)
   let yy = 0;
   const lay = rows.map(r => {
     const name = nice(r.s.name) + ":", rest = cmpMsWords(r).slice(name.length), one = labelW(name + rest, "db-name") <= w - 8;
-    const lines = one ? [[name, rest]] : [[fit(name, w), ""], ["", fit(rest.trim(), w)]];
+    const lines = one ? [[name, rest]] : [...wrap(name, w).map(t => [t, ""]), ...wrap(rest.trim(), w).map(t => ["", t])];
     const top = yy; yy += (lines.length * 16 + 26) * k;
     return {r, lines, top, cy: yy - 13 * k};
   });
