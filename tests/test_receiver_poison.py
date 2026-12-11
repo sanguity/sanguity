@@ -213,6 +213,20 @@ class Ingest(Base):
         self.assertEqual(sorted(d for (d,) in store.db.execute("SELECT duration FROM exercise")), [1800, 1800], "from start and end")
 
 
+class Deletions(Base):   # #1483
+    def test_a_deletions_uuid_is_matched_as_it_is_never_as_a_pattern(self):
+        """A deletion takes its sample and the series' samples ("<uuid>#<n>"); "%" or "_" in it are just characters."""
+        store = rx.Store()
+        self.ingest(store, hc(heart_rate=[{"uuid": "a#1", "bpm": 61, "time": T}, {"uuid": "b#1", "bpm": 62, "time": T},
+                                          {"uuid": "a", "bpm": 63, "time": T}]))
+        left = lambda: sorted(u for (u,) in store.db.execute("SELECT uuid FROM samples WHERE type='heart_rate'"))
+        for u in ("%", "_", "_#%", "%#1"):
+            self.ingest(store, {"source": "health_connect", "timezone": "UTC", "deleted_records": [{"type": "heart_rate", "uuid": u}]})
+            self.assertEqual(left(), ["a", "a#1", "b#1"], u)
+        self.ingest(store, {"source": "health_connect", "timezone": "UTC", "deleted_records": [{"type": "heart_rate", "uuid": "a"}]})
+        self.assertEqual(left(), ["b#1"])
+
+
 class FailedUpload(Base):
     """(#1577) An upload that fails part-way leaves nothing behind: not in the store that took it, and not after each
     restart that reads it again from raw/."""
