@@ -953,8 +953,10 @@ svg text.hm-l2,#hm text.hm-l2{font-size:var(--fs-2)} svg text.hm-l3,#hm text.hm-
    under it; each line in its slot's ink and dash; a dumbbell's row marked while it's hovered or stepped to */
 .cmp-pick{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);align-items:start;margin:var(--sp-3) 0}
 .cmp-slot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sp-1) var(--sp-2);align-items:center;flex:1 1 14em;max-width:24em}
-.cmp-slot>select{width:100%;min-width:0;max-width:100%}   /* all the room there is: a select's text can't wrap (#808) */
-@media (max-width:640px){ .cmp-slot:has(>label){grid-template-columns:minmax(0,1fr)} }   /* the milestone's name over its select, which then has the row (#808) */
+@media (max-width:640px){   /* a phone: the milestone's name over its select, and every select all the room there is, as its text can't wrap (#808) */
+  .cmp-slot:has(>label){grid-template-columns:minmax(0,1fr)}
+  .cmp-slot>select{width:100%;min-width:0;max-width:100%}
+}
 .cmp-slot>.read{grid-column:2;font-size:var(--fs-2);color:var(--ink2)}
 #labsCompare svg:not(.icon,.cmp-k){width:100%;display:block}
 .cmp-line,.db-bar{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
