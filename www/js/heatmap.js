@@ -43,8 +43,9 @@ const hmDraw = (p, k) => EV.filter(e => e.k === "lab" && isoDay(e.ts) === k && e
 /* another of a day's results, in the tip of one (#471): "Also at 8:31 AM: 0.89 mg/dL · In range" */
 const hmAlso = (s, p) => `Also at ${fmtTime(p.ts)}: ${p[5] || fmtNum(p[1])} ${s.unit}${statusOf(p) ? " · " + statusOf(p).text : ""}`;
 /* the labs the heatmap has a row for: every lab with ranges, whatever its panel and however few its results (#1731: a
-   floor of twenty results left out the demo's Magnesium, and every lab of a profile from a FHIR export) */
-const hmLabs = () => SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null));
+   floor of twenty results left out the demo's Magnesium, and every lab of a profile from a FHIR export); a visit's
+   Vitals aside, as they're no draw's (store.js, timeline.js): their days were empty columns, their cells opened nothing */
+const hmLabs = () => SERIES.filter(s => !s.watch && s.panel !== "Vitals" && s.pts.some(p => p[2] != null || p[3] != null));
 /* the grid's name (#712): one picture, its cells hovered or pressed but no tab stop (#202); by keyboard and to a screen
    reader its table is how it's read, every result in it (Grid | Table, renderHeatmap), and its name says so */
 const hmSays = (n, m) => `Heatmap of lab values against reference ranges: ${n && m ? `${n} lab${n === 1 ? "" : "s"} on ${m} draw day${m === 1 ? "" : "s"}` : "none in these dates"}. `
