@@ -366,7 +366,8 @@ class Reach(unittest.TestCase):
                 p + "/look", p + "/look/count"]),
             (O, [p + "/activity", p + "/links"]),
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
-                "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory"]),
+                "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory",
+                "/api/diagnostic?errors=1"]),
             (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user",
                 "/api/diagnostic", "/api/explanations"]),
         ]

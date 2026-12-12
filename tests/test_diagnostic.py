@@ -19,7 +19,7 @@ for d in ("records", "keys"):
 sys.path.insert(0, ROOT)
 
 from server import main   # noqa: E402,F401  (first: the route modules import it)
-from server import (accounts, crypto, db as dbm, diagnostic, general, journal, notify, oidc, outside, profiles as prof,   # noqa: E402
+from server import (accounts, clock, crypto, db as dbm, diagnostic, general, journal, notify, oidc, outside, profiles as prof,   # noqa: E402
                     records, server_settings, settings, share_links, twofactor)
 
 
@@ -213,6 +213,13 @@ class Build(People):
         r = diagnostic.build(self.db, self.session("bea"))
         self.assertEqual(r["server"], {"role": "admin, second factor needed"})
         self.assertFalse({"accounts", "backups", "settings", "settings_default"} & set(r))
+
+    def test_made_is_on_the_app_s_clock(self):
+        clock.start("2026-11-15T12:00:00+00:00")
+        try:
+            self.assertEqual(diagnostic.build(self.db, self.session("vic"))["sanguity"]["made"], "2026-11-15")
+        finally:
+            clock.start(None)
 
     def test_versions(self):
         for env, want in (("0.4.0-rc.1", "0.4.0-rc.1"), ("nightly", "unknown"), ("0.4.0 Zq7", "unknown")):
@@ -448,6 +455,9 @@ class Route(People):
         super().setUpClass()
         cls.c = {"ada": signed_in("ada", ADA_SECRET), "vic": signed_in("vic")}
 
+    def setUp(self):
+        diagnostic.ERRORS.clear()
+
     @contextlib.contextmanager
     def held_at_password_change(self, name):
         self.db.execute("UPDATE users SET must_change_pw=1 WHERE username=?", (name,))
@@ -488,6 +498,33 @@ class Route(People):
         self.assertIsNone(row["profile_id"])
         self.assertEqual(row["actor"], "ada")
         self.assertEqual(json.loads(crypto.dec(row["detail"])), {"errors": False})
+
+    def test_errors_for_an_admin_who_asks(self):
+        logged(thread="sanguity-sync")
+        j = self.c["ada"].get("/api/diagnostic?errors=1").json()
+        self.assertEqual([(e["thread"], e["type"]) for e in j["report"]["errors"]], [("sync", "KeyError")])
+        self.assertRegex(j["report"]["errors"][0]["hour_utc"], r"^\d{4}-\d{2}-\d{2}T\d{2}$")
+        self.assertIn("error", j["fields"])
+        self.assertNotIn("errors", self.c["ada"].get("/api/diagnostic").json()["report"])
+        row = self.db.execute("SELECT detail FROM activity WHERE action='diagnostic' ORDER BY id DESC").fetchone()
+        self.assertEqual(json.loads(crypto.dec(row["detail"])), {"errors": False})
+
+    def test_errors_are_for_admins_alone(self):
+        logged()
+        r = self.c["vic"].get("/api/diagnostic?errors=1")
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Only an admin can do that."))
+        r = signed_in("bea").get("/api/diagnostic?errors=1")   # an admin without a second factor, several accounts
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "admin_two_factor_required"))
+        self.assertEqual(self.c["ada"].get("/api/diagnostic?errors=2").status_code, 422)
+        self.assertNotIn("errors", diagnostic.build(self.db, self.session("bea"), errors=True))
+
+    def test_newest_first_and_the_activity_says_so(self):
+        logged(thread="sanguity-jobs")
+        logged(thread="sanguity-backups")
+        j = self.c["ada"].get("/api/diagnostic?errors=1").json()
+        self.assertEqual([e["thread"] for e in j["report"]["errors"]], ["backups", "jobs"])
+        row = self.db.execute("SELECT detail FROM activity WHERE action='diagnostic' ORDER BY id DESC").fetchone()
+        self.assertEqual(json.loads(crypto.dec(row["detail"])), {"errors": True})
 
     def test_a_bad_value_is_a_500_without_it(self):
         # weakened: _sanguity is replaced only to make build() return a value check() refuses; no real input can, which is the point of check
@@ -711,6 +748,20 @@ class Canary(unittest.TestCase):
         for who in ("ada", "vic"):
             with self.subTest(who=who):
                 self.clean(node("diagText(DATA, {})", self.c[who].get(BASE + "/api/diagnostic").json()))
+
+    def test_errors_hold_no_canary(self):
+        diagnostic.ERRORS.clear()
+        for thread in ("sanguity-jobs", None):
+            logged(thread=thread)   # KeyError("Zq7Canary"), the canary also as the log's %s argument
+        try:
+            raise ValueError(f"{CANARY} canary@example.org 203.0.113.77 1913-04-05")
+        except ValueError:
+            logging.getLogger("sanguity.sync").exception("pull of connection %s", CANARY)
+        j = self.c["ada"].get(BASE + "/api/diagnostic?errors=1").json()
+        self.assertEqual(len(j["report"]["errors"]), 3)
+        self.clean(json.dumps(j["report"]))
+        if shutil.which("node") or os.environ.get("CI"):
+            self.clean(node("diagText(DATA, {})", j))
 
 
 if __name__ == "__main__":
