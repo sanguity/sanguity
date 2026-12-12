@@ -1891,6 +1891,78 @@ class Api(unittest.TestCase):
         self.assertEqual(owner.get("/api/me").status_code, 200)
         db.close()
 
+    def _during_password_check(self, action):
+        """(#1727's review) A patch of main._password_right that runs action() once, right after the next check returns;
+        -> (the patch, the list action's answer goes in)"""
+        real, done = main._password_right, []
+
+        def checked(*a, **k):
+            ok = real(*a, **k)
+            if not done:
+                done.append(None)   # (marked first: action may check a password too)
+                done[0] = action()
+            return ok
+        return mock.patch.object(main, "_password_right", checked), done   # weakened: stands in for the slow password check so another request lands mid-check; the checks after it are what is tested
+
+    def test_a_password_change_racing_a_rehash_goes_on(self):   # #1727's review
+        """A password change whose current password is checked as another device's sign-in replaces the hash from
+        before the pepper (the same password, hashed anew) goes on: its session stays, and the new password signs in."""
+        from server import accounts
+        old, new = "ivo1727 keeps a long passphrase", "ivo1727 chose another passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='ivo1727'").fetchone():
+            accounts.create(db, "ivo1727", password=old)
+        me = self.login("ivo1727", old)
+        db.execute("UPDATE users SET pw_hash=? WHERE username='ivo1727'", (sec._ph.hash(old),))   # (from before the pepper)
+        db.close()
+        patch, done = self._during_password_check(lambda: client().post("/api/login", json={"username": "ivo1727", "password": old}, headers=H))
+        with patch:
+            r = me.post("/api/me/password", json={"current": old, "new": new}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(me.get("/api/me").status_code, 200)
+        self.login("ivo1727", new)
+
+    def test_a_password_change_sent_twice_keeps_its_session(self):   # #1727's review
+        """The password form sent twice from one session (a double-click, or two tabs): the second, whose current
+        password was checked as the first changed it, is refused with 403, saying so, never 401, which the pages read as
+        signed out (#1224); the session stays, and the first's password is the one that signs in."""
+        from server import accounts
+        old, one, two = "jan1727 keeps a long passphrase", "jan1727 tab one's passphrase", "jan1727 tab two's passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='jan1727'").fetchone():
+            accounts.create(db, "jan1727", password=old)
+        db.close()
+        me = self.login("jan1727", old)
+        patch, done = self._during_password_check(lambda: me.post("/api/me/password", json={"current": old, "new": one}, headers=H))
+        with patch:
+            r = me.post("/api/me/password", json={"current": old, "new": two}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 403, r.text)
+        self.assertIn("changed", r.json()["detail"])
+        self.assertEqual(me.get("/api/me").status_code, 200)
+        self.login("jan1727", one)
+        self.assertEqual(client().post("/api/login", json={"username": "jan1727", "password": two}, headers=H).status_code, 401)
+
+    def test_two_factor_start_from_a_session_ended_mid_check_is_refused(self):   # #1727's review
+        """Starting the authenticator app's setup, with the password checked as the owner changes it from another
+        session (which ends this one), is refused: no secret is given out or kept waiting, so the owner's own setup
+        doesn't hand out one the ended session holds."""
+        from server import accounts
+        old, new = "kai1727 keeps a long passphrase", "kai1727 chose another passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='kai1727'").fetchone():
+            accounts.create(db, "kai1727", password=old)
+        owner, other = self.login("kai1727", old), self.login("kai1727", old)
+        patch, done = self._during_password_check(lambda: owner.post("/api/me/password", json={"current": old, "new": new}, headers=H))
+        with patch:
+            r = other.post("/api/me/2fa/start", json={"password": old}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertIsNone(db.execute("SELECT totp_pending FROM users WHERE username='kai1727'").fetchone()[0])
+        self.assertEqual(owner.post("/api/me/2fa/start", json={"password": new}, headers=H).status_code, 200)
+        db.close()
+
     def test_first_second_factor_drops_in_flight_sign_in_tickets(self):   # #1568's review
         """A ticket made by a password step before the authenticator app or a first passkey was turned on (from
         another session) no longer finishes its sign-in; a new one, after, does."""
