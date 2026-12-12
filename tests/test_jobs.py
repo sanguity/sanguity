@@ -7,7 +7,7 @@ Uploads go through server/uploads.py (#19), as the import page's do. Fictional d
 
   python3 tests/test_jobs.py
 """
-import contextlib, io, json, os, shutil, sys, tempfile, threading, time, unittest
+import contextlib, io, json, os, shutil, sys, tempfile, threading, time, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -890,6 +890,54 @@ class Jobs(unittest.TestCase):
         self.assertEqual(r.status_code, 400, r.text)
         self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()["state"], "preview", "still waiting")
         self.discard(jid)
+
+    def test_1164_saved_keeps_only_the_chosen_and_drops_the_file(self):
+        """Design 7 "Nothing else kept": after the save, none of the rows not chosen is in the database, the profile's
+        files, the activity log, the app's log or an Export everything; the file is gone; the history still names it."""
+        self.remember(None)
+        caught = []
+        catch = logging.Handler()
+        catch.emit = lambda rec: caught.append(rec.getMessage())
+        logging.getLogger().addHandler(catch)
+        try:
+            up = self.chooser()
+            jid = self.start(up)
+            self.wait(jid, confirm=False)
+            self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"categories": ["Medical", "Dental", "Pharmacy"]}}, headers=H)
+            self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+            j = self.wait(jid)
+        finally:
+            logging.getLogger().removeHandler(catch)
+        self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 4), j)
+        payees, amounts = ("Harbor Market", "Maple Court", "Example Employer", "Transfer from", "Transfer to"), ("1450", "86.2", "2300")
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
+            self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
+            self.assertEqual(settings.stored(db, "profile", self.pid)["costs.paymentChoices"], {"actual": self.MINE}, "remembered at confirm")
+            said = [json.dumps(records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (j["import_id"],)).fetchone()["meta"]))]
+            said += [crypto.dec(r[0]) for r in db.execute("SELECT summary FROM jobs WHERE id=?", (jid,))]
+            said += [crypto.dec(r[0]) for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND detail IS NOT NULL", (self.pid,))]
+            said += [crypto.dec(r[0]) for r in db.execute("SELECT sealed FROM settings WHERE profile_id=? AND sealed IS NOT NULL", (self.pid,))]
+        finally:
+            db.close()
+        self.assertEqual([x for x in payees + amounts for s in said if x in s], [], "database")
+        self.assertEqual([x for x in payees for m in caught if x in m], [], "the app's log")
+        kept = []
+        for d, _, names in os.walk(prof.profile_dir(self.pid)):
+            for n in names:
+                try:
+                    kept.append(crypto.read_file(os.path.join(d, n)))
+                except Exception:   # not sealed (a .tmp, a lock): as it is
+                    with open(os.path.join(d, n), "rb") as f:
+                        kept.append(f.read())
+        self.assertEqual([x for x in payees for b in kept if x.encode() in b], [], "the profile's files")
+        z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{self.pid}/export").content))
+        self.assertEqual([(x, n) for n in z.namelist() for x in payees if x.encode() in z.read(n)], [], "Export everything")
+        mine = next(h for h in self.robin.get(f"/api/profiles/{self.pid}/imports").json()["imports"] if h["id"] == j["import_id"])
+        self.assertEqual((mine["files"], mine["file_count"]), (["budget-1164.csv"], 1), "the history names the file it came from")
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200, "undone with its file gone")
+        self.remember(None)
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
