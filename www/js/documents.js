@@ -32,6 +32,7 @@ const docWords = q => q.toLowerCase().split(/\s+/).filter(Boolean);
 function docLoad() {
   const pid = PROFILE && PROFILE.id;
   if (pid == null || docList && docList.pid === pid) return;
+  if (!DATA || !(DATA.events || []).length) { docList = {pid, docs: []}; return; }   // no record, so no document: said at once (#199)
   const mine = docList = {pid, loading: true};   // the records changing, or another profile, while it's on its way: its answer dropped
   api(`profiles/${pid}/documents`).then(r => r.ok ? r.json() : Promise.reject())
     .then(j => { if (docList === mine) docList = {pid, docs: j.docs || []}; }, () => { if (docList === mine) docList = {pid, failed: true}; })
