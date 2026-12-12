@@ -19,11 +19,43 @@ for d in ("records", "keys", "build", "config", "profiles"):
     os.makedirs(os.path.join(TMP, d), exist_ok=True)
 sys.path.insert(0, ROOT)
 
-from server import lab_keys, lab_pages   # noqa: E402
+from server import explanations, lab_keys, lab_pages   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
+# a fictional, minimal good file, so the checker is proved apart from the real one
+GOOD = {"_about": "What a lab is, in plain words.", "_review": "A second contributor checks each entry.",
+        "_style": "Plain English, never what a result means.",
+        "sources": {"medlineplus": {"credit": "Adapted from MedlinePlus, U.S. National Library of Medicine",
+                                    "licence": "public domain (U.S. government work)"},
+                    "sanguity": {"credit": "Written for Sanguity", "licence": "AGPL-3.0, with the app"}},
+        "labs": [{"labs": ["718-7"], "measures": "Hemoglobin is a protein in red blood cells that carries oxygen.",
+                  "why": "It's part of a complete blood count.", "source": "medlineplus",
+                  "checked": ["https://medlineplus.gov/lab-tests/hemoglobin-test/"], "reviewed": False}],
+        "panels": [{"id": "cbc", "names": ["Blood count"], "aka": ["CBC W/ AUTO DIFF"],
+                    "text": "A complete blood count is a group of tests on the cells in blood.", "source": "medlineplus",
+                    "checked": ["https://medlineplus.gov/lab-tests/complete-blood-count-cbc/"],
+                    "page": "https://medlineplus.gov/lab-tests/complete-blood-count-cbc/", "reviewed": False}],
+        "units": [{"units": ["g/dL"], "says": "grams per decilitre",
+                   "text": "Grams in each decilitre, a tenth of a litre, of the fluid tested.", "source": "sanguity"}],
+        "terms": [{"id": "plan-paid", "group": "costs", "term": "Plan paid", "where": ["claim", "costs-claims"],
+                   "text": "What the insurance plan paid the provider for this claim, as the claims file says.",
+                   "source": "sanguity", "checked": ["https://www.healthcare.gov/glossary/"]}]}
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def bad(change, size=None):
+    d = copy.deepcopy(GOOD)
+    change(d)
+    return " ".join(explanations.check(d, size))
+
+
+L0 = lambda d: d["labs"][0]   # noqa: E731
 
 
 class LabKeys(unittest.TestCase):
@@ -46,7 +78,52 @@ class LabKeys(unittest.TestCase):
 
     def test_lab_pages_uses_it(self):
         self.assertFalse(hasattr(lab_pages, "spellings"))
-        self.assertEqual(lab_pages.check(json.load(open(os.path.join(ROOT, "lab-test-pages.json"), encoding="utf-8"))), [])
+        self.assertEqual(lab_pages.check(read(os.path.join(ROOT, "lab-test-pages.json"))), [])
+
+
+class Check(unittest.TestCase):
+    """What explanations.check() refuses: a contributor's draft must pass it, and every fault has its own sentence."""
+
+    def test_the_good_doc_passes(self):
+        self.assertEqual(explanations.check(GOOD), [])
+
+    def test_shape_and_sources(self):
+        self.assertIn("needs its _style text", bad(lambda d: d.pop("_style")))
+        self.assertIn("needs a list of labs", bad(lambda d: d.update(labs=[])))
+        self.assertIn("panels, units and terms", bad(lambda d: d.pop("terms")))
+        self.assertIn("unknown keys", bad(lambda d: d.update(notes="x")))
+        self.assertIn("sources must be among", bad(lambda d: d["sources"].update(wikipedia={"credit": "W", "licence": "CC BY-SA"})))
+        self.assertIn("sources must be among", bad(lambda d: d["sources"]["sanguity"].pop("licence")))
+        self.assertIn("source must name one of sources", bad(lambda d: L0(d).update(source="nci")))   # not in this doc's sources
+
+    def test_lab_keys(self):   # the matcher's own sentences, through Keys
+        self.assertIn("isn't a LOINC code", bad(lambda d: L0(d).update(labs=["718-8"])))
+        self.assertIn("by its code, 718-7", bad(lambda d: L0(d).update(labs=["Hemoglobin"])))
+        self.assertIn("is also on", bad(lambda d: d["labs"].append({**copy.deepcopy(L0(d)), "labs": ["718-7"]})))
+        self.assertIn("another test", bad(lambda d: L0(d).update(aka=["HCT"])))
+        self.assertIn("unknown keys", bad(lambda d: L0(d).update(value="12.1")))
+        self.assertIn("reviewed must be true or false", bad(lambda d: L0(d).update(reviewed="no")))
+
+    def test_checked(self):
+        for urls in ([], ["https://a.medlineplus.gov/x/"] * 4, ["http://medlineplus.gov/x/"], ["https://example.com/x/"],
+                     ["https://medlineplus.gov.example.com/x/"], ["https://medlineplus.gov/x/?q=1"], ["https://medlineplus.gov/x/#a"],
+                     ["https://medlineplus.gov:8443/x/"], ["https://someone@medlineplus.gov/x/"]):
+            self.assertIn("checked must be 1 to 3 https addresses", bad(lambda d: L0(d).update(checked=urls)), urls)
+        self.assertEqual(bad(lambda d: L0(d).update(checked=["https://www.cancer.gov/about-cancer/", "https://www.nhlbi.nih.gov/health/"])), "")
+
+    def test_text_rules(self):
+        m = lambda v: bad(lambda d: L0(d).update(measures=v))   # noqa: E731
+        self.assertIn("over 350 characters", m("A " + "word " * 80 + "end."))
+        self.assertIn("more than 3 sentences", m("One. Two. Three. Four."))
+        self.assertIn("more than 2 sentences", bad(lambda d: L0(d).update(why="One. Two. Three.")))
+        for v in ("It is <b>bold</b>.", "See https://medlineplus.gov/ for more.", "See www.example.com today.", "Salt & water."):
+            self.assertIn("no markup or web address", m(v), v)
+        for v in (" Leading space.", "Doubled  space.", "Trailing space. "):
+            self.assertIn("no doubled or outer spaces", m(v), v)
+        for v in ("It’s curly.", "A no\u00a0break space.", "Fullwidth ５ digit.", "An – en dash."):
+            self.assertIn("plain letters and punctuation", m(v), v)
+        for v in ("lower case start.", "No full stop"):
+            self.assertIn("start with a capital and end with a full stop", m(v), v)
 
 
 if __name__ == "__main__":
