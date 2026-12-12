@@ -131,8 +131,8 @@ function renderDocuments() {
 function docFacet(name, legend, values, rows, pick) {
   if (values.length < 2) return null;
   const on = docState.facets[name];
-  return el("fieldset", {class: "doc-facet"}, el("legend", {text: legend}), ...values.map(([v, text]) => {
-    const id = `docF-${name}-${String(v).replace(/[^\w-]/g, "_")}`, n = rows.filter(r => pick(r) === v).length;
+  return el("fieldset", {class: "doc-facet"}, el("legend", {text: legend}), ...values.map(([v, text], i) => {
+    const id = `docF-${name}-${i}`, n = rows.filter(r => pick(r) === v).length;
     const box = el("input", {type: "checkbox", id, checked: on.has(v) || null});
     box.addEventListener("change", () => { box.checked ? on.add(v) : on.delete(v); docState.shown = DOC_PAGE; keepFocus(docDraw); });
     return el("div", {class: "doc-check"}, box, el("label", {for: id}, text, el("span", {class: "muted", text: ` (${n})`})));
@@ -219,7 +219,7 @@ function docRow(r) {
    drawer, as the palette opens a record (palette.js openEv) */
 function docOnTimeline(e) {
   const y = zdate(e.ts).getFullYear();
-  setRange(dayTs(y + "-01-01"), dayTs(y + "-12-31") + DAY - 1);
+  setRange(dayTs(y + "-01-01") - DAY / 2, dayTs(y + "-12-31") + DAY / 2 - 1);   // (dayTs is a day's noon: from its first moment to its last)
   pickTab("timeline", "timeline");
   openEvent(e);
 }

@@ -14371,7 +14371,7 @@ def main():
             # owners, none for viewers) and its phone bar (Documents under More, #1103 with SECOND); the Filters sheet; fits
             # 320 and 412 px, at 200% text too; axe light and dark. Its document_text row put in as text recognition leaves it
             from server import crypto as crypto1399, db as dbm1399, profiles as prof1399, records as rec1399
-            ev1399, edit1399, lpid1399 = None, None, None
+            ev1399, edit1399, lpid1399, key1399 = None, None, None, None
             row_docs1399 = "[...document.querySelectorAll('#docList .doc-row')].map(b => b.dataset.doc)"
             try:
                 page.set_viewport_size({"width": 1400, "height": 900})
@@ -14380,7 +14380,13 @@ def main():
                     const files = DATA.events.filter(e => doc(e)), n = {};
                     for (const e of files) n[doc(e)] = (n[doc(e)] || 0) + 1;
                     const pdf = files.find(e => DATA.details[e.id].ext === 'pdf' && n[doc(e)] === 1) || files.find(e => DATA.details[e.id].ext === 'pdf');
-                    return {all: [...new Set(files.map(doc))].sort(), id: pdf.id, title: pdf.title, doc: doc(pdf), only: n[doc(pdf)] === 1}; })()""")
+                    const other = files.find(e => doc(e) !== doc(pdf) && ['document', 'letter', 'imaging', 'study', 'procedure', 'visit', 'contact', 'message'].includes(e.k));
+                    return {all: [...new Set(files.map(doc))].sort(), id: pdf.id, title: pdf.title, doc: doc(pdf), only: n[doc(pdf)] === 1, other: other && other.id}; })()""")
+                # another document marked a key document (as Key documents does, #1135): two Kinds, so the Kind facet is there
+                if ev1399["other"]:
+                    key1399 = js("id => api('profiles/1/keydocs', {method: 'PUT', body: JSON.stringify({event: id, kind: 'poa', kept: ''})}).then(r => r.status)", ev1399["other"])
+                    page.reload()
+                    page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
                 db = dbm1399.connect()
                 db.execute("INSERT OR REPLACE INTO document_text(doc_id, state, source, pages, read, tries, at, body) VALUES(?, 'found', 'ocr', 1, 1, 1, 0, ?)",
                            (ev1399["doc"], crypto1399.enc("FICTIONAL CLINIC\nA scanned letter about zinnwaldite,\nread by text recognition.")))
@@ -14437,7 +14443,7 @@ def main():
                 page.wait_for_function("state.tab === 'timeline' && document.getElementById('drawer').classList.contains('open')", timeout=10000)
                 settle(300)
                 tl1399 = js("""id => { const e = byId.get(id), y = zdate(e.ts).getFullYear();
-                    return [state.selEv === id, zdate(state.from).getFullYear() === y && zdate(state.to).getFullYear() === y && state.from <= e.ts + 864e5 && state.to >= e.ts]; }""", ev1399["id"])
+                    return [state.selEv === id, zdate(state.from).getFullYear() === y && zdate(state.to).getFullYear() === y && state.from <= e.ts && state.to >= e.ts]; }""", ev1399["id"])
                 check("…a row opened by keyboard (Enter) opens its record in the drawer; its Download is the document's ?download=1, named "
                       "“<date> <title>.pdf”; Open on the Timeline shows the Timeline over its year with the record open",
                       row_t1399.endswith(dl1399[0]) and (dl1399[1] or "").endswith("?download=1")
@@ -14445,11 +14451,16 @@ def main():
                 js("closeDrawer({force: true})")
                 # a record hidden: its document leaves the list (when it's the document's only record)
                 if ev1399["only"]:
-                    edit1399 = js("id => api('profiles/1/edits', {method: 'POST', body: JSON.stringify({event: id, action: 'hide'})}).then(r => r.json()).then(j => j.id)", ev1399["id"])
+                    got1399 = js("id => api('profiles/1/edits', {method: 'POST', body: JSON.stringify({event: id, action: 'hide'})}).then(async r => [r.status, (await r.json()).id])", ev1399["id"])
+                    edit1399 = got1399[1]
                     page.goto(base + "/?profile=1#documents")
                     page.wait_for_function(f"typeof booted !== 'undefined' && booted && state.tab === 'documents' && {drawn1399}", timeout=20000)
+                    try:   # (the page's records as the server has them now, should it show a kept copy first)
+                        page.wait_for_function(f"d => !{row_docs1399}.includes(d)", arg=ev1399["doc"], timeout=10000)
+                    except Exception:
+                        pass
                     hidden1399 = js(row_docs1399)
-                    check("…a record hidden (an edit), the page loaded again: its document's row is gone", ev1399["doc"] not in hidden1399, hidden1399)
+                    check("…a record hidden (an edit), the page loaded again: its document's row is gone", got1399[0] == 201 and ev1399["doc"] not in hidden1399, [got1399, hidden1399])
                     js("id => api('profiles/1/edits/' + id, {method: 'DELETE'}).then(r => r.status)", edit1399)
                     edit1399 = None
                     page.goto(base + "/?profile=1#documents")
@@ -14519,6 +14530,8 @@ def main():
                 db.close()
                 if edit1399:
                     js("id => api('profiles/1/edits/' + id, {method: 'DELETE'}).then(r => r.status)", edit1399)
+                if key1399:
+                    js("id => api('profiles/1/keydocs/' + id, {method: 'DELETE'}).then(r => r.status)", ev1399["other"])
                 if lpid1399:
                     drop_profile([page], lpid1399)
                 page.emulate_media(color_scheme="light")
