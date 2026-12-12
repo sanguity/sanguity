@@ -39,7 +39,7 @@ any other, with Undo, and never owns the document.
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, io, json, logging, os, posixpath, queue, re, threading
+import collections, contextlib, json, logging, os, posixpath, queue, re, threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -774,13 +774,13 @@ def read_results(db, pid, doc, uid, ip=None):
         raise Refused("Lab results are read from a PDF or a picture (PNG, JPEG, TIFF, GIF, WebP or BMP).", 400)
     if ext != "pdf" and not ocr.available():
         raise Refused("This server has no text recognition, so it can't read a scanned picture.", 409)
-    if os.path.getsize(path) > ocr.MAX_BYTES:
+    if (crypto.plain_size(path) or 0) > ocr.MAX_BYTES:   # the file's own size, as ocr.layout counts it
         raise Refused(f"It is larger than {ocr.MAX_BYTES // config.MB} MB, which is more than is read.", 400)
     if reading_job(db, pid, doc):
         raise Refused(READING_ALREADY, 409)
     up = uploads.create(db, pid, uid)
     try:
-        uploads.add_file(db, pid, up, f"{doc}.{ext}", io.BytesIO(crypto.read_file(path)))
+        uploads.add_file(db, pid, up, f"{doc}.{ext}", crypto.iter_file(path))   # a piece at a time, never the whole file in memory
         uploads.finish(db, pid, up, unzip=False)
         with dbm.transaction(db):   # checked again where the job is made: two presses at once make one job
             if reading_job(db, pid, doc):
