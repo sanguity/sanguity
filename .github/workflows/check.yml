@@ -319,11 +319,15 @@ jobs:
 
       - name: "Household compiles (#1669; a step of its own so the shared compile line stays as it was)"
         if: matrix.shard == 1
-        run: python -m py_compile tests/test_household.py
+        run: python -m py_compile tests/test_household.py tests/test_household_page.py
 
       - name: "Household (#1669: today's doses, appointments and follow-ups for each profile one is on; roles, left off, activity)"
         if: matrix.shard == 3
         run: python tests/test_household.py
+
+      - name: "Household's page (#1669: its pure parts in node; a dose logged once, roles, what it says)"
+        if: matrix.shard == 3
+        run: python tests/test_household_page.py
 
       - name: Out-of-pocket costs (sources, receipts, HSA/FSA, matched to claims, counted once; marks, roles, encrypted)
         if: matrix.shard == 3

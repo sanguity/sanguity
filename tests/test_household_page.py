@@ -34,7 +34,7 @@ BEN = """
 """
 
 
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_cardcrop)
 class HouseholdModel(unittest.TestCase):
     def test_doses_named_for_their_profile(self):
         expr = "(() => {" + BEN + """
@@ -92,7 +92,7 @@ class HouseholdModel(unittest.TestCase):
         self.assertEqual(re.findall(r"\b(PROFILE|MEDS|DOSES|DATA|state|canEdit|storePut|storeChanged|openMedication|drawer\w*|innerHTML|localStorage|sessionStorage)\b", code), [])
 
 
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_cardcrop)
 class HouseholdSection(unittest.TestCase):
     def test_an_editors_section(self):
         expr = "(() => {" + BEN + """
