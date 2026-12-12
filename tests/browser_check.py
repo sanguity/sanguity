@@ -6458,7 +6458,7 @@ def main():
             strict.wait_for_selector("#importer", state="visible", timeout=10000)
             check("under the CSP: the Sources page's scripts run, import.html opening Upload files",
                   strict.evaluate("document.querySelectorAll('#profile option').length") == 2 and strict.evaluate(
-                      "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Portals and health plans", "Phone and watch",
+                      "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Waiting for you", "Portals and health plans", "Phone and watch",
                       "Upload files", "Type records in", "Paste a Health Link", "Import history"])
             for sel in ("#srcList .src-in", "#historyList li", "#watch .w-addr", "#connList p"):
                 strict.wait_for_selector(sel, state="attached", timeout=10000)
@@ -30525,11 +30525,11 @@ def main():
                   and all(ts <= set(said524[r][q]) for r, qs in among524.items() for q, ts in qs.items())
                   and not any(f[0] in ("Sign-in and security", "This device") or f[1].startswith(("Settings › Sign-in and security", "Settings › This device"))
                               for q in ("remove account", "new account") for f in swept524["editor"]["phrases"][q]), said524)
-            labs528 = {role: {g: [lab for lab, _ in sw["groups"].get(("sources", g), [])] for g in ("portals", "overview")} for role, sw in swept524.items()}
+            labs528 = {role: {g: [lab for lab, _ in sw["groups"].get(("sources", g), [])] for g in ("portals", "waiting")} for role, sw in swept524.items()}   # (Waiting for you a group of its own, needs-a-look 1)
             check("…(#528) and the sweep sees Portals' connection controls (Sync now, What it pulls, Disconnect, Sign in again) and Waiting for "
                   "you's Fix it, each finding Sources first (they had no words); an admin's “account password” finds Password first (Accounts "
                   "did), “require 2fa” Require two-factor sign-in and “remove someone” Who has access or Accounts (they found nothing)",
-                  all({"Sync now", "What it pulls", "Disconnect", "Sign in again"} <= set(labs528[r]["portals"]) and "Fix it" in labs528[r]["overview"]
+                  all({"Sync now", "What it pulls", "Disconnect", "Sign in again"} <= set(labs528[r]["portals"]) and "Fix it" in labs528[r]["waiting"]
                       for r in ("admin", "owner", "editor"))
                   and said524["admin"]["account password"][:1] == ["Password"] and said524["admin"]["require 2fa"][:1] == ["Require two-factor sign-in"]
                   and said524["admin"]["remove someone"][:1] in (["Who has access"], ["Accounts and sign-in"]), [labs528, {q: said524["admin"][q] for q in ("account password", "require 2fa", "remove someone")}])
