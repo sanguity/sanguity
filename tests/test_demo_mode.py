@@ -160,7 +160,7 @@ class Table(unittest.TestCase):
 
     def test_pages(self):
         self.assertEqual({p for p in rp.pages("demo") if p.endswith(".html")}, {"index.html", "account.html", "settings.html", "summary.html", "guide.html",
-                                            "providers.html", "sharing.html", "login.html"})
+                                            "providers.html", "sharing.html", "login.html", "household.html"})
         for path in ("/", "/index.html", "/login.html", "/css/app.css", "/js/app.js", "/fonts/x.woff2", "/icons/i.svg",
                      "/manifest.webmanifest", "/sw.js"):
             self.assertTrue(rp.served("demo", path), path)
