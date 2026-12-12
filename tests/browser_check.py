@@ -15860,6 +15860,11 @@ def main():
                 strip = js("medStrip(MEDS.find(m => m.key === 'examplocin'), dayTs('2025-07-01')).getAttribute('aria-label')")
                 check("…(refill 1) the hover and a row's 6 months count fills, not the denied claim",
                       "3 pharmacy fills in the records" in tip and "4 pharmacy fills" not in tip and "3 pharmacy fills" in strip, [tip, strip])
+                page.locator(f'#tl .medfill[data-fill="{MED_RECORDS + 6}"]').hover()
+                tipv = page.inner_text("#tip")
+                says = js("[medFillSays({void: 'denied'}), medFillSays({void: 'replaced', supply: 30}), medFillSays({supply: 30}), medFillSays({})]")
+                check("…(refill 1 follow-up) a void fill's hover says it was denied; the ledger's words for denied, replaced and a fill",
+                      "Claim denied" in tipv and says == ["Claim denied", "Claim replaced", "30 days’ supply", ""], [tipv, says])
                 bar.click()
                 settle(200)
                 body = page.inner_text("#dbody")
@@ -15876,11 +15881,6 @@ def main():
                   return [medLastFill(v), medPastWhen(v).join(''), medTo(v) === dayTs('2025-06-14'), medLastFill(old)?.t]; })()""")
                 check("…(refill 1) a medication with only a denied claim has no last fill and says so; one from before still counts",
                       pure == [None, "no pharmacy fill in the records", True, "2025-02-05"], pure)
-                page.locator(f'#tl .medfill[data-fill="{MED_RECORDS + 6}"]').hover()
-                tipv = page.inner_text("#tip")
-                says = js("[medFillSays({void: 'denied'}), medFillSays({void: 'replaced', supply: 30}), medFillSays({supply: 30}), medFillSays({})]")
-                check("…(refill 1 follow-up) a void fill's hover says it was denied; the ledger's words for denied, replaced and a fill",
-                      "Claim denied" in tipv and says == ["Claim denied", "Claim replaced", "30 days’ supply", ""], [tipv, says])
                 facts406 = js("""(() => { const b = document.getElementById('dbody'), head = document.getElementById('dsub').textContent.toLowerCase();
                     return {kv: !!b.querySelector(':scope > dl.kv'), facts: [...b.querySelectorAll(':scope > dl.facts > div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
                             said: [...b.querySelectorAll(':scope > dl.facts dd')].some(d => head.split(' · ').flatMap(x => x.split(' – ')).includes(d.textContent.toLowerCase()))}; })()""")
