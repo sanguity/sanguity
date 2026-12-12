@@ -114,7 +114,7 @@ function medTip(m, ds, ev) {
     medSpanSays(s) && medSpanSays(s) !== m.name ? el("div", {class: "s", text: medSpanSays(s)}) : null,
     s.status ? el("div", {class: "s", text: "Status: " + s.status}) : null,
     s.prescriber ? el("div", {class: "s", text: "Prescribed by " + s.prescriber}) : null,
-    m.fills.length ? el("div", {class: "s", text: `${m.fills.length} pharmacy fill${m.fills.length > 1 ? "s" : ""} in the records`}) : null], ev);
+    (k => k ? el("div", {class: "s", text: `${k} pharmacy fill${k > 1 ? "s" : ""} in the records`}) : null)(medKept(m).length)], ev);   // (refill 1) not a void claim
 }
 
 /* ---------------------------------------------------------------- Labs: the same rows on the event track, when ticked */

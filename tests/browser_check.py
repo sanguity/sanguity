@@ -15544,6 +15544,9 @@ def main():
                 tip = page.inner_text("#tip")
                 check("hovering a span says what the records list, dated in this person's format", "Examplocin" in tip and "Dr. Rowan Vale" in tip
                       and js("fmtD(dayTs('2025-02-03'))") in tip, tip)
+                strip = js("medStrip(MEDS.find(m => m.key === 'examplocin'), dayTs('2025-07-01')).getAttribute('aria-label')")
+                check("…(refill 1) the hover and a row's 6 months count fills, not the denied claim",
+                      "3 pharmacy fills in the records" in tip and "4 pharmacy fills" not in tip and "3 pharmacy fills" in strip, [tip, strip])
                 bar.click()
                 settle(200)
                 body = page.inner_text("#dbody")

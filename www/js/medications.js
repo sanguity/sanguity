@@ -131,12 +131,12 @@ function medRows(label, heads, list, row) {
 const MED_STRIP = 182 * DAY;
 function medStrip(m, b) {
   const a = b - MED_STRIP, n = (k, one, many = one + "s") => `${k} ${k === 1 ? one : many}`;
-  const fills = m.fills.map(f => f.ts).filter(t => t >= a && t <= b), doses = dosesOf(m).filter(d => d.ts >= a && d.ts <= b);
+  const fills = m.fills.map(f => f.ts).filter(t => t >= a && t <= b), kept = medKept(m).filter(f => f.ts >= a && f.ts <= b).length, doses = dosesOf(m).filter(d => d.ts >= a && d.ts <= b);
   const spans = m.spans.map((s, i) => ({ts: s.ts, te: medEnd(s), alt: i % 2 === 1})), listed = spans.filter(s => s.te >= a && s.ts <= b).length;
   const when = b >= Date.now() - DAY ? "The last 6 months" : `The 6 months to ${fmtD(b)}`;
   const c = doseCounts(doses), how = [c.taken - c.late && `${c.taken - c.late} taken`, c.late && `${c.late} taken late`, c.skipped && `${c.skipped} skipped`].filter(Boolean);
   return ckSpanStrip(a, b, {spans, fills, doses,
-    label: `${when}: ${listed ? n(listed, "listing") : "no listing"}, ${fills.length ? n(fills.length, "pharmacy fill") : "no pharmacy fill"}`
+    label: `${when}: ${listed ? n(listed, "listing") : "no listing"}, ${kept ? n(kept, "pharmacy fill") : "no pharmacy fill"}`   // (refill 1) every tick, a void claim uncounted
       + (doses.length ? `, ${n(doses.length, "dose")} logged (${how.join(", ")})` : "") + "."});
 }
 
