@@ -6,7 +6,7 @@
   (GET and HEAD /api/profiles/{pid}/calendar.ics). Deny by default: every other route is HIDDEN in that mode, whatever
   the method (demo mode's "an unlisted write is READ_ONLY" doesn't apply).
 - The mode is the listener's mark in the ASGI scope (scope["sanguity.listener"] == "sharing"), which wins over demo
-  mode; never a header, and no other mark.
+  mode; never a header. Any other mark is its own, unknown mode, refused for everything (fail closed).
 - A refusal in that mode is the share route's own bare 404 (routes_share_links._bare()), so a refused route can't be
   told from a wrong token.
 - pages("sharing") is the share page and exactly the files it loads (its src/href and its stylesheets' fonts), without
@@ -100,11 +100,13 @@ class Table(unittest.TestCase):
         with mock.patch.object(config, "DEMO", False):
             self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "sharing"}), "sharing")
             self.assertIsNone(route_policy.mode_of({"type": "http", "headers": [(b"sanguity-listener", b"sharing")]}))
-            self.assertIsNone(route_policy.mode_of({"type": "http", "sanguity.listener": "other"}))
+            # a mark no listener should set is its own mode, unknown, so refused: a mistyped listener serves nothing
+            self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "other"}), "other")
+            self.assertIs(route_policy.verdict("other", "GET", "/api/me"), route_policy.Verdict.HIDDEN)
             self.assertIsNone(route_policy.mode_of({"type": "http"}))
         with mock.patch.object(config, "DEMO", True):   # the mark first (demo §5.3)
             self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "sharing"}), "sharing")
-            self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "other"}), "demo")
+            self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "other"}), "other")
             self.assertEqual(route_policy.mode_of({"type": "http"}), "demo")
 
     def test_share_page_files_match_share_html(self):

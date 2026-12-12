@@ -364,11 +364,10 @@ def route_of(scope) -> Optional[Route]:
 
 
 def mode_of(scope) -> Optional[str]:
-    """The mode the request is served in: the sharing listener's mark always wins, then demo mode; None for the normal
-    app. Only the mark the listener sets in the scope counts, never a header, and no mark but "sharing"."""
-    if scope.get(LISTENER) == SHARING_MODE:
-        return SHARING_MODE
-    return "demo" if config.DEMO else None
+    """The mode the request is served in: the listener's mark always wins, then demo mode; None for the normal app.
+    Only the mark the listener sets in the scope counts, never a header. A mark with no table (a mistyped listener) is
+    returned as it is, an unknown mode, so verdict refuses everything: fail closed."""
+    return scope.get(LISTENER) or ("demo" if config.DEMO else None)
 
 
 def verdict(mode: str, method: str, template: Optional[str]) -> Verdict:
