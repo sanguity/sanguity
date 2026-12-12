@@ -178,6 +178,33 @@ class Settings(unittest.TestCase):
             db.close()
         self.assertEqual(self.c["lee"].delete("/api/profiles/1/settings/costs.paymentChoices", headers=H).status_code, 200)
 
+    def test_payment_choices_never_in_a_viewers_answers(self):   # #1164: every answer that carries the merged object
+        self.put("costs.paymentChoices", {"actual": {"words": ["clinic"]}}, who="lee")
+        r = self.c["kim"].put("/api/profiles/1/settings/theme", json={"value": "dark"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("paymentChoices", r.json()["costs"])
+        r = self.c["kim"].post("/api/profiles/1/settings/reset", json={"section": "appearance"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("paymentChoices", r.json()["settings"]["costs"])
+        d = settings.SETTINGS["costs.paymentChoices"]
+        d.screen = True   # the Settings screen (slice 6) will show it: still not to a viewer
+        try:
+            def keys(who):
+                secs = self.c[who].get("/api/profiles/1/settings/sections").json()["sections"]
+                return {st["key"] for sec in secs for st in sec["settings"]}
+            self.assertNotIn("costs.paymentChoices", keys("kim"))
+            self.assertIn("costs.paymentChoices", keys("lee"))
+        finally:
+            d.screen = False
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='kim'").fetchone()["id"]
+            self.assertNotIn("paymentChoices", settings.merged(db, 1, uid).get("costs", {}), "no role given: the least is given")
+            self.assertIn("paymentChoices", settings.merged(db, 1, uid, role="editor")["costs"])
+        finally:
+            db.close()
+        self.c["lee"].delete("/api/profiles/1/settings/costs.paymentChoices", headers=H)
+
     def test_a_value_that_is_not_a_finite_number_is_refused_not_a_500(self):   # #1579
         for word in ("NaN", "Infinity", "-Infinity"):
             r = self.c["robin"].put("/api/profiles/1/settings/costs.taxStart", content=b'{"value": %s}' % word.encode(),
