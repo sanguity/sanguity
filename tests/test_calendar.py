@@ -265,6 +265,31 @@ class Calendar(unittest.TestCase):
             finally:
                 self.drop(pid=pid)
 
+    # ---------------------------------------------------------------- an appointment's identity (visit-prep 1, #1668)
+
+    def test_appointment_ident_rule(self):   # the calendar's rule, byte for byte: its UIDs are hashed from it
+        from server import visitprep
+        u = {"t": "2026-12-20T10:30:00", "title": "Follow-up visit; bring list, please", "who": "Dr. Fictional Example",
+             "where": "Riverside Clinic, Suite 4"}
+        self.assertEqual(visitprep.ident(u), "upcoming|2026-12-20T10:30:00|Follow-up visit; bring list, please|Riverside Clinic, Suite 4")
+        self.assertEqual(visitprep.ident({**u, "key": "fhir:Appointment/fict-1"}), "upcoming|fhir:Appointment/fict-1")
+        self.assertEqual(visitprep.ident({**u, "key": ""}), visitprep.ident(u), "an empty key: the date, title and place")
+        self.assertEqual(visitprep.ident({**u, "key": None}), visitprep.ident(u))
+        self.assertEqual(visitprep.ident({"t": "2026-12-20", "title": "Eye exam (fictional)"}),
+                         "upcoming|2026-12-20|Eye exam (fictional)|None", "no place reads None, as the feed's UIDs always had it")
+        self.assertEqual(visitprep.ident({}), "upcoming|None|None|None")
+
+    def test_appointment_ident_not_tidied(self):   # no trimming or case-folding; a key outlives a move
+        from server import visitprep
+        u = {"t": "2026-12-20", "title": "Eye exam (fictional)", "who": "Dr A", "where": "Lakeside"}
+        self.assertNotEqual(visitprep.ident(u), visitprep.ident({**u, "title": "Eye exam (fictional) "}))
+        self.assertNotEqual(visitprep.ident(u), visitprep.ident({**u, "title": "eye exam (fictional)"}))
+        self.assertEqual(visitprep.ident({**u, "who": "Dr B"}), visitprep.ident(u), "who isn't part of it")
+        self.assertNotEqual(visitprep.ident({**u, "t": "2026-12-27"}), visitprep.ident(u), "unkeyed and moved: another appointment")
+        self.assertEqual(visitprep.ident({**u, "key": "fhir:Appointment/fict-2"}),
+                         visitprep.ident({**u, "key": "fhir:Appointment/fict-2", "t": "2026-12-27", "where": "Riverside"}),
+                         "keyed and moved: the same one")
+
     # ---------------------------------------------------------------- the feed's format and contents
 
     def test_valid_ics_and_stable_uids(self):
