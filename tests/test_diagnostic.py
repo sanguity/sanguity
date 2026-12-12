@@ -18,7 +18,7 @@ for d in ("records", "keys"):
 sys.path.insert(0, ROOT)
 
 from server import main   # noqa: E402,F401  (first: the route modules import it)
-from server import diagnostic, general   # noqa: E402
+from server import diagnostic, general, server_settings, settings   # noqa: E402
 
 
 class Check(unittest.TestCase):
@@ -59,6 +59,35 @@ class Check(unittest.TestCase):
     def test_public_fields_is_json(self):
         json.dumps(diagnostic.public_fields())
         self.assertIsInstance(diagnostic.public_fields()["server"]["role"], list)
+
+
+class Settings(unittest.TestCase):
+    def every(self):
+        return {k for k, d in settings.SETTINGS.items() if d.scope == "install"} | set(server_settings.DEFS)
+
+    def test_every_install_setting_is_classified(self):
+        self.assertEqual(diagnostic.SETTINGS_IN | set(diagnostic.SETTINGS_OUT), self.every(),
+                         "a new install or restart setting: add it to diagnostic.SETTINGS_IN or SETTINGS_OUT (with why)")
+        self.assertEqual(diagnostic.SETTINGS_IN & set(diagnostic.SETTINGS_OUT), set())
+        self.assertEqual(set(settings.SETTINGS) & set(server_settings.DEFS), set(), "the two registries' names never meet")
+
+    def test_in_is_of_a_safe_kind_and_out_says_why(self):
+        for k in diagnostic.SETTINGS_IN:
+            kind, where = (settings.SETTINGS[k].kind, "install") if k in settings.SETTINGS else (server_settings.DEFS[k].kind, "restart")
+            self.assertIn(kind, diagnostic.SAFE_KINDS[where], k)
+        for k, why in diagnostic.SETTINGS_OUT.items():
+            self.assertRegex(why, r"^[A-Z].{8,}\.$", k)
+
+    def test_defaults_pass_their_type(self):
+        for k in diagnostic.SETTINGS_IN:
+            d = settings.SETTINGS[k].default if k in settings.SETTINGS else server_settings.DEFS[k].default
+            diagnostic.check({"settings": {k: d}, "settings_default": {k: True}})
+
+    def test_today_s_classification(self):   # (2026-12-12: 25 + 22 in, 8 + 9 out, 64 in all)
+        self.assertEqual((len(diagnostic.SETTINGS_IN), len(diagnostic.SETTINGS_OUT)), (47, 17))
+        self.assertIn("security.cookieSecure", diagnostic.SETTINGS_IN)
+        for k in ("instance.name", "TZ", "OUTBOUND_PROXY_USER", "ocr.languages", "sync.attachTypes"):
+            self.assertIn(k, diagnostic.SETTINGS_OUT)
 
 
 if __name__ == "__main__":
