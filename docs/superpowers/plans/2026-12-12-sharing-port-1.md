@@ -216,6 +216,8 @@ git add server/route_policy.py server/main.py tests/test_sharing_port.py
 git commit -m "Sharing port (#1339) slice 1: in the sharing listener's mode the guard answers every route but the share view and the feed with the share link's bare 404, before the cross-site check and with no security-log line; no session or once-only key is read from a cookie there"
 ```
 
-## Owner questions
+## Owner's decision
+
+**Owner's decision (2026-12-12): the manifest is not served on the sharing port, as recommended.** The question as it was put:
 
 1. **The share page's app manifest on the sharing port.** `share.html` links `manifest.webmanifest`, whose `start_url` is `./` and whose four icons live in `icons/`. On the sharing port `/` is a 404 by design, so a clinician who taps "Add to Home Screen" gets an app that opens "Not found." (a) Don't serve the manifest there (the link fails quietly; no install offer on someone else's share page). (b) Serve it and its four icons as the design lists. **Recommended: (a)**; this plan implements (a). If the owner picks (b), Task 1 adds `manifest.webmanifest` and the manifest's icons to `pages("sharing")` and drops the exclusion from the test.

@@ -363,6 +363,8 @@ git add tests/browser_check.py
 git commit -m "browser check: Waiting for you as its own group, its sections and actions, a viewer, 375 px and axe (needs-a-look 1)"
 ```
 
-## Owner question
+## Owner's decision
+
+**Owner's decision (2026-12-12): list both `dup` and `twin`, each labelled, as recommended.** The question as it was put:
 
 **Payments already counted once (`dup`, on evidence since #1193): list them in Waiting for you, or only the undecided ones (`twin`, counted twice until someone says)?** The design (written before it noticed `twin`) lists `dup`s; `twin`s are the real open questions. Listing `dup`s lets a person confirm or undo Sanguity's own judgement, at the cost of items that change nothing when confirmed. **Recommended: list both, as the plan does** (each says "counted once" or not, so it reads as a check, not an alarm); if the owner says `twin` only, Task 1's `same_payments` drops the `dup` branch and its test line.

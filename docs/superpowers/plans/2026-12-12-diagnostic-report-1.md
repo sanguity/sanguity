@@ -460,6 +460,8 @@ git add server/route_policy.py 2>/dev/null || true
 git commit -m "Diagnostic report (#1118): GET /api/diagnostic for anyone signed in, logged without its content; a canary install yields none of its names"
 ```
 
-## Open question for the owner
+## Owner's decision
+
+**Owner's decision (2026-12-12): keep them IN, as recommended.** The question as it was put:
 
 1. **Sign-in limits in a public report.** `SETTINGS_IN` holds `security.triesHere/Address/Account`, `security.passwordMin*`, session lengths and `HASH_PARALLEL`: an issue is public, so these say how hard a server is to guess into. The report names no server (no address, name or host), so the reader can't tell which one. **Recommended: keep them IN** (they explain most sign-in bugs); the alternative is to move the three `tries*` to OUT, one line each.

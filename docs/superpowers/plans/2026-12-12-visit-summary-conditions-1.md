@@ -41,7 +41,7 @@ with `docs/superpowers/specs/2026-12-11-0.4.0-overview.md` §2 F8 and §4 (wave 
 | Importers | FHIR drops entered-in-error/refuted Conditions by verificationStatus and writes clinicalStatus through `cap()` ("Entered in error", "Remission", "Recurrence"); C-CDA's status may be `None` (unknown statusCode); typed problems default "Active"; Carespace takes the table's words | `conditions()` normalises case, whitespace and hyphens before comparing, and takes `None` as "" (Review Focus) |
 | For slice 2 (not handled here) | `summary.py` lines still hold (SECTIONS 54-56, `sections()` 81, `options()` 450, `build()` 468, `render()` 948, `MAX_PAGES` 64); `routes_summary` activity entry is now 99-108 and also logs a questions count; `summary.js` `chosen()` 17-19, left-out text 211; `sections()` has 18 ids and `Options.sections` is `max_length=20`, so two more is exactly the cap; the demo has two problems and **no allergy** | Slice 2's plan: raise the `sections` bound, add a demo allergy. visit-prep only swaps `questions` for `prep` and does not touch `problems.py` |
 
-**Owner question:** should the emergency card's condition suggestions follow `conditions()` (Recurrence, Relapse and
+**Owner's decision (2026-12-12): yes, the card's suggestions follow `conditions()`; Task 3 is in.** The question was: should the emergency card's condition suggestions follow `conditions()` (Recurrence, Relapse and
 no status count as current; the newest record's status wins)? Recommended: yes; a relapse is the case an emergency
 card most needs, and suggestions never change a saved card. If no, skip Task 3 and in Task 1 also move `_problems`
 verbatim to `problems.active_problems(data)`.
@@ -183,7 +183,7 @@ git add server/problems.py tests/test_emergency.py
 git commit -m "problems.conditions: every condition the records list, merged by name, the newest status as recorded (#1373)"
 ```
 
-### Task 3: the emergency card suggests the current conditions (owner question; skip if the answer is no)
+### Task 3: the emergency card suggests the current conditions (the owner said yes, 2026-12-12)
 
 **Files:**
 - Modify: `server/emergency.py:141-147` (`_problems` removed), `:223-224` (caller), module docstring line "the active
