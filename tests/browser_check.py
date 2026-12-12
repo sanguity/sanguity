@@ -10269,6 +10269,26 @@ def main():
             js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; renderHeatmap(); }", theme300)
             check("…“in range” the reference band's wash, the legend's key the same, in light and dark (#1300)",
                   all(v["mid"] == v["range"] and v["key"] for v in c300.values()) and c300["light"]["mid"] != c300["dark"]["mid"], c300)
+            # #1731: every lab with results in the period has a row, whatever its panel and however few its results: the
+            # demo's Magnesium (in Other, under 20 results) on All, in the grid and its table; and a profile whose labs, a
+            # FHIR export's, have no panel and a few results each (it said "0 labs … No lab draws in this date range")
+            hm1731 = js("""(() => { const was = SERIES, tables = [...state.tables];
+                const seen = () => { state.tables.delete('#hm'); renderHeatmap(); const grid = document.querySelectorAll('#hm text.row').length, label = document.getElementById('hm').getAttribute('aria-label');
+                  state.tables.add('#hm'); renderHeatmap(); const table = [...document.querySelectorAll('#hmTable tbody th[scope=row]')].map(t => t.textContent);
+                  return {grid, label, table}; };
+                applyPreset('all'); const mg = SERIES.find(s => s.name === 'Magnesium'), demo = seen();
+                const few = was.filter(s => !s.watch && s.panel !== 'Vitals' && s.pts.slice(-3).some(p => p[2] != null || p[3] != null)).slice(0, 4)
+                  .map(s => ({...s, panel: '', pts: s.pts.slice(-3), n: 3}));
+                SERIES = few; let bare; try { bare = seen(); } finally { SERIES = was; }
+                state.tables.clear(); tables.forEach(t => state.tables.add(t)); renderHeatmap();
+                return {mgN: mg && mg.n, demo: {grid: demo.grid, table: demo.table.length, mg: demo.table.some(n => n.startsWith(nice('Magnesium')))},
+                  bare: {...bare, want: few.map(s => nice(s.name))}}; })()""")
+            check("heatmap (#1731): a lab outside any panel with under 20 results, the demo's Magnesium, has its row on All, in the grid and its table",
+                  hm1731["mgN"] and hm1731["mgN"] < 20 and hm1731["demo"]["mg"] and hm1731["demo"]["grid"] == hm1731["demo"]["table"], hm1731["demo"] | {"mgN": hm1731["mgN"]})
+            check("…and a profile whose labs have no panel and three results each shows every one of them, a row each, on draw days",
+                  len(hm1731["bare"]["want"]) == 4 and hm1731["bare"]["grid"] == 4 and len(hm1731["bare"]["table"]) == 4
+                  and all(any(t.startswith(w) for t in hm1731["bare"]["table"]) for w in hm1731["bare"]["want"])
+                  and "none in these dates" not in hm1731["bare"]["label"], hm1731["bare"])
             # Body and activity: each card's charts, or one table; a chart steps from the keyboard
             js("state.tables.clear(); switchTab('health')")
             settle(500)
@@ -20742,8 +20762,8 @@ def main():
             check("…the saved views stay beside them", page.is_visible("#viewPick"))
             page.click("#labsView button[data-view=heatmap]")
             settle(400)
-            hm_all = js("SERIES.filter(s => !s.watch && s.n >= 20 && s.pts.some(p => p[2] != null || p[3] != null)).length")
-            hm_want = js("SERIES.filter(s => !s.watch && s.n >= 20 && s.pts.some(p => p[2] != null || p[3] != null) && labMatch(s)).length")
+            hm_all = js("SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null)).length")
+            hm_want = js("SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null) && labMatch(s)).length")
             hm_rows = lambda: js("document.querySelectorAll('#hm text.row').length")
             check("…the heatmap has the same filter in its header, its rows and count filtered by it",
                   page.input_value("#hmQ") == "hemo" and hm_rows() == hm_want > 0 and page.inner_text("#hmQn") == f"{hm_want} of {hm_all}",
@@ -20970,12 +20990,15 @@ def main():
             settle(400)
             hm279 = js("""(() => { const g = [...document.querySelectorAll('#hm text.grp')].map(t => [+t.getAttribute('y'), t.firstChild.textContent]);
               return [...document.querySelectorAll('#hm text.row')].map(t => [t.dataset.key, g.filter(x => x[0] < +t.getAttribute('y')).pop()?.[1]]); })()""")
-            same279 = lambda n, g: want279.get(n) == g or (g or "").endswith("…") and want279.get(n, "").startswith(g[:-1])   # a long name cut short
+            # (#300: a panel with one row on the heatmap is in Other there, as since #1731 the demo's Respiratory rate, Vitals' only one with a range)
+            one279 = {p for p in {want279.get(n) for n, _ in hm279} if sum(1 for m, _ in hm279 if want279.get(m) == p) == 1}
+            hm_want279 = lambda n: "Other" if want279.get(n) in one279 else want279.get(n, "")
+            same279 = lambda n, g: hm_want279(n) == g or (g or "").endswith("…") and hm_want279(n).startswith(g[:-1])   # a long name cut short
             check("…the heatmap's rows under the same panels", hm279 and all(same279(n, g) for n, g in hm279), hm279)
             page.click("#hmHd .view-seg button:text-is('Table')")
             settle(300)
             hmt279 = js("""[...document.querySelectorAll('#hmTable tbody')].map(b => [b.querySelector('tr.grp th').textContent, b.querySelectorAll('tr:not(.grp)').length])""")
-            check("…and its table's row groups too", [g for g, _ in hmt279] == list(dict.fromkeys(want279.get(n) for n, _ in hm279))
+            check("…and its table's row groups too", [g for g, _ in hmt279] == list(dict.fromkeys(hm_want279(n) for n, _ in hm279))
                   and sum(k for _, k in hmt279) == len(hm279), [hmt279, hm279])
             # #464: scrolled right, each panel's name still shows at the left of its row, as the labs' names do (its cell is
             # the row's width, so it scrolled away, leaving an empty band; on ten years the latest draws are 21,000 px right)
@@ -22473,7 +22496,7 @@ def main():
             open_tab("heatmap")
             settle(400)
             hm_tp = js("[...document.querySelectorAll('#hm g.hm-tq')].map(g => [g.querySelector('circle').dataset.tp, g.querySelector('title').textContent])")
-            hm_want = js("SERIES.filter(s => !s.watch && s.n >= 20 && s.pts.some(p => p[2] != null || p[3] != null) && testPage(s.name)).length")
+            hm_want = js("SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null) && testPage(s.name)).length")
             js("window.__open = []; window.__realOpen = window.open; window.open = (...a) => { window.__open.push(a); return null; }; null")
             js("document.querySelector('#hm g.hm-tq circle').dispatchEvent(new MouseEvent('click', {bubbles: true}))")   # under its icon (#257)
             opened = js("window.__open")
@@ -22603,7 +22626,7 @@ def main():
             tpg.click("#labsView button[data-view=heatmap]")
             tpg.evaluate("state.tables.add('#hm'); renderHeatmap()")
             for width in (1400, 375):
-                tpg.set_viewport_size({"width": width, "height": 900 if width > 400 else 1100})   # a phone's names wrap (#469): its rows are taller
+                tpg.set_viewport_size({"width": width, "height": 900 if width > 400 else 1400})   # a phone's names wrap (#469): its rows are taller (1400: the demo's 13 rows since #1731)
                 tpg.wait_for_timeout(300)
                 hm379[width] = tpg.evaluate("""(w => w && [w.scrollHeight, w.clientHeight, w.querySelectorAll('tr:last-child .rename-btn').length,
                     parseFloat(getComputedStyle(w).maxHeight)])(document.querySelector('.tablewrap.hm-table'))""")
@@ -32432,12 +32455,13 @@ def main():
             hm752 = js("Object.fromEntries(SERIES.filter(s => !s.watch).map(s => [s.name, s.pts.map(p => Math.sign(hmLevel(p) || 0))]))")
             bad752 += [f"the heatmap's {n}: {hm752.get(n)}" for n, j in M752.JUDGED.items()
                        if hm752.get(n) != [{"H": 1, "L": -1}.get(f, 0) for f, *_ in j]]
-            # #782: the heatmap reads a flag before a range. Its one row, Chloride, Blood (twenty results), has two its report
+            # #782: the heatmap reads a flag before a range. Its row Chloride, Blood (twenty results), has two its report
             # flagged with no range printed (a grey "no range" cell each, counted 0, no word in its table, while Labs said 1
             # outside): each its way's colour with its ▲ or ▼, counted, said in the table, the rest as Labs flags them. Its
             # latest its report flags "A" inside its range: the range's grey with a ◆ (as Labs marks it), counted, said
             # "flagged" in its table and named in the legend (it was kept with no flag, so shown as any result in range)
             bad782 = []
+            js("() => { state.labQ = 'chloride, blood'; renderHeatmap(); }")   # (its row alone: since #1731 the matrix's other labs, under twenty results, have rows too)
             hm782 = js("""() => { const cells = [...document.querySelectorAll('#hm rect.cell[data-s="Chloride, Blood"]')].sort((a, b) => a.dataset.k < b.dataset.k ? -1 : 1);
               return [cells.map(c => { const lv = c.dataset.lv; return lv === "" || lv == null ? null : Math.sign(+lv); }),
                 document.querySelectorAll('#hm .hm-mark').length, [...document.querySelectorAll('#hm text')].map(t => t.textContent).filter(t => /^\\d+$/.test(t)),
@@ -32455,7 +32479,7 @@ def main():
             want782 = [str(want782[1])] + [f"{v:g}" + {"H": " ▲ high", "L": " ▼ low", "A": " ◆ flagged"}.get(f, "") for (_, v, *_), (f, *_) in zip(M752.CASES["Chloride, Blood"], cl782)]
             if hmt782 != want782:
                 bad782.append(f"the heatmap's table: {hmt782} not {want782}")
-            js("() => { state.tables.delete('#hm'); renderHeatmap(); }")
+            js("() => { state.labQ = ''; state.tables.delete('#hm'); renderHeatmap(); }")
             # Compare: a value given as a bound placed as one ("<0%", ">113%"), and left out of its medians, said so
             js("""() => { cmpSel = ['Amylase', 'Hemoglobin'].map(n => cmpKey(SERIES.find(s => s.name === n))).concat(''); state.tables.add('#cmp'); switchTab('labs', 'compare'); renderCompare(); }""")
             settle(400)
