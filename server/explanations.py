@@ -91,13 +91,26 @@ _NAME = re.compile(r"\b(?:[A-Z]|[A-Za-z]{2,})\d{1,2}[A-Za-z]*\b")
 # reviewer adds a token here, by a reviewed code change, as with REFUSED.
 NAME_TOKENS = ("A1c", "A1C", "HbA1c", "HgbA1c", "ABL1", "B1", "B6", "B9", "B12", "B2M", "C3", "C4", "CD4", "CD8", "CO2",
                "D2", "D3", "E2", "FT3", "FT4", "PR3", "T3", "T4")
-# other ways to write a number: a Roman numeral to XXXIX as a word of its own, in capitals (never the pronoun I; an
-# X-ray's X is joined to its word) or in lower case if two letters or more (iii, xiv), anything -fold, and a percent
-# sign. Case-sensitive, so "Mix" and "Vi" aren't numerals.
-_ROMAN = r"X{0,3}(?:IX|IV|V?I{0,3})"
-_OTHER_NUMBERS = re.compile(r"(?<![\w-])(?=[IVX])(?!I(?![\w-]))" + _ROMAN + r"(?![\w-])"
-                            r"|(?<![\w-])(?=[ivx]{2})" + _ROMAN.lower() + r"(?![\w-])"
-                            r"|\b\w+-?fold\b|%")
+# other ways to write a number: anything -fold, a percent sign, and a Roman numeral (_roman)
+_OTHER_NUMBERS = re.compile(r"\b\w+-?fold\b|%")
+# A Roman numeral to C, as a word of its own or after a hyphen (Type-II, the III of II-III; an X-ray's X is joined to
+# the word after it): two letters or more in any case (II, iii, Xiv, xl), or a lone V or X. Never the pronoun I, nor a
+# lone C or L (Hepatitis C, mmol/L). A numeral in capitals may carry a letter after it (IIA, IVa, IA, Factor Xa), or an
+# s when it has two letters or more (IIs); never after a lone C or L (Ca).
+_ROMAN = re.compile(r"C|(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
+_WORD = re.compile(r"(?<!\w)[A-Za-z]+(?![\w-])")
+
+
+def _roman(word):
+    """Whether a word is a Roman numeral, as _ROMAN's comment says."""
+    if word and _ROMAN.fullmatch(word.upper()):
+        return len(word) >= 2 or word in ("V", "X")
+    core, end = word[:-1], word[-1:]
+    if not core or not core.isupper() or core in ("C", "L") or not _ROMAN.fullmatch(core):
+        return False
+    if core == "I":
+        return end in "ABCDabc"
+    return end in "ABCDabcd" or (end == "s" and len(core) >= 2)
 # The words FLAG_SAYS (www/js/ranges.js) shows for a flag ("▲ High", "▼ Low", "Above range", "Below range"): a results
 # term may say the one its own name shows, and no other word.
 FLAG_WORDS = ("high", "low", "above", "below")
@@ -174,6 +187,9 @@ def lint(text, allow=(), exempt=()):
             found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
     for m in _OTHER_NUMBERS.finditer(text):
         found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
+    for m in _WORD.finditer(text):
+        if _roman(m.group(0)):
+            found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
     for w in NUMBER_WORDS:
         if _words(w).search(text):
             found.append(f"has a number (“{w}”), which can read as a value or a cut-off.")
