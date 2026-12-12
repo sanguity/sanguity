@@ -555,6 +555,12 @@ class Words(unittest.TestCase):
         self.assertIn('<a href="settings.html#report">Report a problem</a>', done)
         self.assertNotIn("settings.html#report", html[html.index('id="step-view"'):])   # Ruling 5: the end step only
 
+    def test_the_changelog_says_so(self):
+        with open(os.path.join(ROOT, "changelog.d", "1118.added.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("Report a problem", text)
+        self.assertIn("(#1118)", text)
+
 
 class Route(People):
     """GET /api/diagnostic: anyone signed in with nothing left to set up (main.user), logged without its content."""
