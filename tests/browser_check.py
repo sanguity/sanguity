@@ -704,6 +704,7 @@ def start_app():
     add_workout_hr(os.path.join(TMP, "watch"))   # #197
     sys.path.insert(0, ROOT)
     from server import clock
+    assert CHECK_NOW.timestamp() <= time.time(), "CHECK_NOW is ahead of this host's clock: its pages' 'ago' would be wrong (#1751)"
     clock.start(CHECK_NOW)   # (#1751) the server's clock, this process's, from the run's instant (its imports' children too)
     import uvicorn
     from server import atrest, db as dbm, main, profiles, security
