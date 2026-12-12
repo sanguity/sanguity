@@ -263,12 +263,27 @@ class Wall(unittest.TestCase):
             r = VERA.post("/api/test-only/write", headers=H)
         self.assertEqual((r.status_code, r.json()["code"]), (403, "demo_read_only"))
         said.assert_called_once_with("demo: a write reached the database: %s %s", "POST", "/api/test-only/write")
-        self.assertIsNone(dbm.meta_get(dbm.connect(), "demo_test_write"))
+        db = dbm.connect()
+        try:
+            self.assertIsNone(dbm.meta_get(db, "demo_test_write"))
+        finally:
+            db.close()
 
     def test_outside_demo_a_write_is_saved(self):
+        def clean():
+            c = dbm.connect()
+            try:
+                dbm.meta_set(c, "demo_test_write", None)
+            finally:
+                c.close()
+        self.addCleanup(clean)
         with mock.patch.object(config, "DEMO", False), extra_route("POST", "/api/test-only/write", self.write, rp.ALLOW):
             self.assertEqual(VERA.post("/api/test-only/write", headers=H).status_code, 200)
-        db = dbm.connect(); self.assertEqual(dbm.meta_get(db, "demo_test_write"), "1"); dbm.meta_set(db, "demo_test_write", None)
+        db = dbm.connect()
+        try:
+            self.assertEqual(dbm.meta_get(db, "demo_test_write"), "1")
+        finally:
+            db.close()
 
     def test_other_database_errors_are_not_read_only(self):   # the handler re-raises them: a 500, as before
         def broken(db=Depends(main.get_db)):
