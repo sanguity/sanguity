@@ -19,7 +19,9 @@ os.environ.update(SANGUITY_DATA=os.path.join(TMP, "data"), SANGUITY_RECORDS=os.p
                   SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), SANGUITY_KEY_FILE=os.path.join(TMP, "auth", "data_key"))
 sys.path.insert(0, ROOT)
 
-from server import edits, export, journal_photos, settings   # noqa: E402
+from unittest import mock   # noqa: E402
+
+from server import accounts, atrest, config, crypto, db as dbm, demo, edits, export, insurance, journal_photos, profiles as prof, records, settings   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -100,6 +102,85 @@ class ProfileSettings(unittest.TestCase):
     def test_settings_json_stays_the_builds(self):
         out = os.path.join(TMP, "s3"); generate(out, "2026-11-15")
         self.assertEqual(set(settings.from_file(settings.read_file(os.path.join(out, "settings.json")))), {"visitWorkouts"})
+
+
+DB = UID = PID = None
+
+
+def setUpModule():   # one demo profile for the read-only tests: generating it takes a few seconds
+    global DB, UID, PID
+    dbm.init()
+    DB = dbm.connect()
+    atrest.check_key(DB); atrest.load_pepper(DB)
+    UID = accounts.create(DB, "ada", is_admin=True, password="a long password here")[0]
+    PID = demo.add(DB, UID)
+
+
+class DemoProfile(unittest.TestCase):
+    def test_demo_data_fills_every_page(self):
+        p = export.plan(DB, PID)
+        for part in export.PARTS + ("insurance",):
+            self.assertTrue(p["data"].get(part), part)
+        self.assertEqual((len(p["photos"]), len(p["cards"])), (2, 2))
+        self.assertTrue(KEYS <= set(settings.stored(DB, "profile", PID)))
+        served = json.loads(records.served(DB, PID))
+        self.assertEqual([e["title"] for e in served["events"] if e.get("keyDoc")], ["PET/CT end of treatment (PDF)"])
+
+    def test_photo_reader_stays_in_its_folder(self):
+        folder = os.path.join(TMP, "reader"); os.makedirs(os.path.join(folder, "journal", "photos"))
+        with open(os.path.join(TMP, "outside.png"), "wb") as f:
+            f.write(b"x")
+        os.symlink(os.path.join(TMP, "outside.png"), os.path.join(folder, "journal", "photos", "5.png"))
+        os.symlink(os.path.join(TMP), os.path.join(folder, "insurance"))   # a folder of the name, pointing out
+        read = demo._photo_reader(folder)
+        for name in ("../outside.png", "journal/photos/../../outside.png", "/etc/passwd", "journal/photos/1.jpg",
+                     "insurance/1-side.png", "journal/photos/9.png", "journal/photos/5.png", "insurance/1-front.png",
+                     os.path.join(TMP, "outside.png"), "journal/photos/1.png\n", 5, None):
+            self.assertIsNone(read(name), name)
+        self.assertIsNone(demo._photo_reader(None)("journal/photos/1.png"))
+
+    def test_photo_reader_reads_a_sealed_photo_in_its_folder(self):
+        folder = os.path.join(TMP, "reader2"); os.makedirs(os.path.join(folder, "journal", "photos"))
+        crypto.write_file(os.path.join(folder, "journal", "photos", "3.png"), b"picture")
+        self.assertEqual(demo._photo_reader(folder)("journal/photos/3.png"), b"picture")
+
+    def test_renew_keeps_todays_parts(self):
+        pid = prof.create_profile(DB, "Build", owner_id=UID)
+        data = generate(os.path.join(TMP, "renew"), "2026-11-15")
+        with dbm.transaction(DB):
+            demo.own_parts(DB, pid, data, renew=True)
+        for table in ("journal", "med_entries", "cost_plans", "cost_bills", "family_entries", "insurance_plans",
+                      "followups", "records_requests"):
+            self.assertEqual(DB.execute(f"SELECT count(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0], 0, table)
+        self.assertGreater(DB.execute("SELECT count(*) FROM med_doses WHERE profile_id=?", (pid,)).fetchone()[0], 80)
+        self.assertFalse(KEYS & set(settings.stored(DB, "profile", pid)))
+
+    def test_failed_own_parts_take_their_photos_back(self):   # the profile stays (demo mode's reset), its photos don't
+        pid = prof.create_profile(DB, "Kept", owner_id=UID)
+        out = os.path.join(TMP, "failed"); data = generate(out, "2026-11-15")
+        for root, _, files in os.walk(out):   # sealed, as demo._generate leaves them
+            for n in files:
+                with open(os.path.join(root, n), "rb") as f:
+                    body = f.read()
+                crypto.write_file(os.path.join(root, n), body)
+        with mock.patch.object(insurance, "restore", side_effect=ValueError("refused")):
+            with self.assertRaises(ValueError), dbm.transaction(DB):
+                demo.own_parts(DB, pid, data, folder=out)
+        left = [n for r, _, fs in os.walk(prof.profile_dir(pid)) for n in fs]
+        self.assertEqual(left, [])
+        self.assertEqual(DB.execute("SELECT count(*) FROM journal WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+
+    def test_z_failed_add_leaves_no_photo_files(self):   # (z: runs last, and puts the shared demo back)
+        global PID
+        demo.remove(DB)
+        with mock.patch.object(insurance, "restore", side_effect=ValueError("refused")):
+            with self.assertRaises(ValueError):
+                demo.add(DB, UID)
+        self.assertIsNone(demo.profile_id(DB))
+        left = [os.path.join(r, n) for r, _, fs in os.walk(os.path.join(config.DATA_DIR, "profiles"))
+                for n in fs if os.sep + "journal" + os.sep in r or os.sep + "insurance" + os.sep in r]
+        self.assertEqual(left, [])
+        PID = demo.add(DB, UID)   # put the shared demo back for the other tests
 
 
 if __name__ == "__main__":
