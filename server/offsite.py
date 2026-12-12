@@ -374,7 +374,9 @@ def _key_of(text):
 def open_envelope(blob, entropy):
     """{"format": 1, "keys": [bytes, ...], "writer": str, "updated": int} from a key envelope. WrongPhrase if it
     wasn't sealed under this phrase (known from its key id, before any decryption); Refused(ENVELOPE_DAMAGED) for
-    anything that isn't a whole, unchanged envelope of exactly that shape. ValueError if entropy isn't 16 bytes."""
+    anything that isn't a whole, unchanged envelope of exactly that shape. ValueError if entropy isn't 16 bytes.
+    About 1 wrong phrase in 2^32 gives a K_phrase with the same 4-byte key id; GCM then refuses it, and that phrase is
+    reported as ENVELOPE_DAMAGED, not WrongPhrase."""
     _check_entropy(entropy)
     if not isinstance(blob, (bytes, bytearray)) or not _SGE_LEAST <= len(blob) <= _ENVELOPE_MOST \
             or blob[:4] != crypto.MAGIC:
@@ -429,5 +431,6 @@ def next_envelope_name(names):
 
 def other_writer(envelope, uid, now):
     """True while another install's envelope holds its lease: written by a writer other than uid less than LEASE
-    seconds before now. An envelope dated after now counts too, so a skewed clock never permits deletes."""
+    seconds before now. An envelope dated after now counts too, so a skewed clock never permits deletes.
+    envelope: open_envelope's checked output (writer a str, updated an int that isn't a bool), never raw JSON."""
     return envelope["writer"] != uid and now - envelope["updated"] < LEASE

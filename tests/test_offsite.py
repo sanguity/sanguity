@@ -468,6 +468,45 @@ class Sealing(unittest.TestCase):
                 offsite.unseal_file(src, dest)
             self.assertNothingLeft(dest)
 
+    def test_a_refused_candidate_lets_the_next_be_tried(self):
+        # A real copy, and two candidates under its id: the wrong one first. GCM refuses it, the right one opens the
+        # copy, and no .part is left. Then again with the first candidate's close() failing, as on a full disk.
+        right = crypto.keyring.load()[0]
+        src = self.out("n.sge")
+        s = offsite.seal_file(self.backup, src)
+        kid = bytes.fromhex(s.key_id)
+
+        def cands(data_keys):
+            return {kid: [offsite.outer_key(bytes(range(32, 64))), offsite.outer_key(right)]}
+
+        with mock.patch.object(offsite, "_candidates", cands):
+            self.assertEqual(offsite.unseal_file(src, self.out("n1.tar.gz")), s.key_id)
+        self.assertEqual(read(self.out("n1.tar.gz")), read(self.backup))
+        self.assertFalse(os.path.exists(self.out("n1.tar.gz.part")))
+
+        real, opened = os.fdopen, []
+
+        class Breaks:                                # the first candidate's file: its close fails
+            def __init__(self, f):
+                self.f = f
+
+            def write(self, b):
+                return self.f.write(b)
+
+            def close(self):
+                self.f.close()
+                raise OSError(28, "No space left on device")
+
+        def fdopen(fd, mode):
+            opened.append(fd)
+            return Breaks(real(fd, mode)) if len(opened) == 1 else real(fd, mode)
+
+        with mock.patch.object(offsite, "_candidates", cands), mock.patch.object(offsite.os, "fdopen", fdopen):
+            self.assertEqual(offsite.unseal_file(src, self.out("n2.tar.gz")), s.key_id)
+        self.assertEqual(len(opened), 2)
+        self.assertEqual(read(self.out("n2.tar.gz")), read(self.backup))
+        self.assertFalse(os.path.exists(self.out("n2.tar.gz.part")))
+
     def test_a_real_backup_round_trips_and_verifies(self):
         dbm.init()                                  # a tiny fictional install
         path = backup.create(dest=FOLDER)
