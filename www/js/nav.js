@@ -839,6 +839,9 @@ const SgNav = (() => {
     requestAnimationFrame(fit);
   }).observe(header);
   for (const x of [wrap, menus]) new ResizeObserver(() => requestAnimationFrame(fit)).observe(x);
+  // (#1807) the column's sticky foot (Add and your menu) as --foot-h, so a link focused or scrolled to stops above it, as large as the text is
+  function footH() { const r = document.documentElement.style; r.setProperty("--foot-h", menus.offsetHeight + "px"); }
+  new ResizeObserver(footH).observe(menus);
   // (#1272) the column or what's in it a new size (the window, the text larger, the profile's menu shown once its
   // profiles are known): the one you're on shown in it again
   for (const x of [header, wrap, tabs, header.querySelector(".side-manage")]) new ResizeObserver(() => { railCur = null; requestAnimationFrame(railShow); }).observe(x);
