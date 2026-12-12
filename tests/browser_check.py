@@ -5900,6 +5900,88 @@ def dose_time_check(check, browser, base, cookies):
         ctx.close()
     return errs
 
+def dose_rows_check(check, browser, base, cookies):
+    """(household 2, #1669) Today's dose rows on the Medications tab, as the owner whose cookies are given, on profile 1,
+    as they were before doserow.js drew them: a scheduled row's Taken and Taken late and As needed's Log a dose named for
+    the medication, the amount and the time; Taken marks the row logged, puts focus on its medication and says what was
+    logged in a toast with Undo; Undo removes the dose, brings the buttons back and puts focus on the medication again;
+    Log a dose opens the form with the usual amount, today, Taken chosen and focused, Cancel going back to the
+    medication, Log dose logging it as needed. Two medications of its own (one with a schedule at 00:00 and 00:01 every
+    day, one As needed), removed after with their doses and schedules; the page's clock is today's noon in UTC, as
+    dose_time_check's. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.clock.install(time=check_now().replace(hour=12, minute=0, second=0, microsecond=0))   # (#1751: the run's day)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    made = {"own": [], "rem": []}
+    keys = []
+    send = """([path, method, body]) => fetch('api/profiles/1/medications/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    try:
+        page.goto(base + "/")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        tz = js("Intl.DateTimeFormat().resolvedOptions().timeZone")
+        own = js(send, ["own", "POST", {"name": "Rowcheck 1669", "start": "2026-01-01", "dose": "1 tablet"}])
+        made["own"].append(own["id"]); a = own["key"]; keys.append(a)
+        own = js(send, ["own", "POST", {"name": "Rowcheck as needed 1669", "start": "2026-01-01", "dose": "4 mg"}])
+        made["own"].append(own["id"]); o = own["key"]; keys.append(o)
+        every = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        made["rem"].append(js(send, ["reminders", "POST", {"med": a, "times": ["00:00", "00:01"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
+                                                          "days": every, "start": "2026-01-01", "on": False, "tz": tz}])["id"])
+        made["rem"].append(js(send, ["reminders", "POST", {"med": o, "times": [], "asneeded": True, "dose": {"amount": 4, "unit": "mg"},
+                                                          "days": every, "start": "2026-01-01", "on": False, "tz": tz}])["id"])
+        page.reload()
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        js("switchTab('medications')")
+        k0, k1, kn = f"{a} 00:00", f"{a} 00:01", f"{o} "
+        t0, t1 = js("[mrTime('00:00'), mrTime('00:01')]")
+        labels = lambda k: js("""k => { const r = document.querySelector(`#medToday [data-dose-row="${k}"]`);
+            return r && [...r.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent.trim()); }""", k)
+        check("Today's rows keyed and named as before doserow.js (household 2): Taken, Taken late, As needed's Log a dose",
+              f"Taken: Rowcheck 1669, 1 tablet at {t0}" in (labels(k0) or []) and f"Taken late: Rowcheck 1669, 1 tablet at {t1}" in (labels(k1) or [])
+              and "Log a dose: Rowcheck as needed 1669, as needed" in (labels(kn) or []), [labels(k0), labels(k1), labels(kn)])
+        page.click(f"#medToday [data-dose-row='{k0}'] .dose-quick button:text-is('Taken')")
+        page.wait_for_selector(f"#medToday [data-dose-row='{k0}'].logged", timeout=10000)
+        page.wait_for_selector(".sg-toast", timeout=5000)
+        got = js("""k => ({focus: document.activeElement.matches(`[data-dose-row="${k}"] .dose-med`),
+            toast: [...document.querySelectorAll('.sg-toast')].map(t => t.textContent).join(' ')})""", k0)
+        check("…Taken: the row says so, focus on its medication, a toast with Undo saying what was logged",
+              got["focus"] and f"Logged. Taken: Rowcheck 1669, 1 tablet at {t0}." in got["toast"] and "Undo" in got["toast"], got)
+        page.locator(".sg-toast button", has_text="Undo").click()
+        page.wait_for_selector(f"#medToday [data-dose-row='{k0}']:not(.logged) .dose-quick", timeout=10000)
+        page.wait_for_function("k => document.activeElement.matches(`[data-dose-row=\"${k}\"] .dose-med`)", arg=k0, timeout=5000)
+        check("…Undo: the dose gone, the row's buttons back, focus on its medication",
+              not js("k => DATA.doses.some(d => d.med === k)", a))
+        page.click(f"#medToday [data-dose-row='{kn}'] button:text-is('Log a dose')")
+        page.wait_for_selector("#dbody form.jform", timeout=5000)
+        form = js("""({amt: document.querySelector('#dbody [id^=dose-amt-]').value, unit: document.querySelector('#dbody [id^=dose-unit-]').value,
+            on: document.activeElement.dataset.st, date: document.querySelector('#dbody [id^=dose-date-]').value === zToday()})""")
+        page.click("#dbody form.jform button:text-is('Cancel')")
+        page.wait_for_function("() => drawer.classList.contains('open') && !document.querySelector('#dbody form.jform')", timeout=5000)
+        check("…As needed's Log a dose: the form with its usual amount, today, Taken chosen and focused; Cancel back to the medication",
+              form == {"amt": "4", "unit": "mg", "on": "taken", "date": True}, form)
+        page.click(f"#medToday [data-dose-row='{kn}'] button:text-is('Log a dose')")
+        page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_function("k => DATA.doses.some(d => d.med === k && d.asneeded && d.amount === 4 && d.unit === 'mg')", arg=o, timeout=10000)
+        check("…Log dose: logged as needed with 4 mg, the form gone", not js("document.querySelector('#dbody form.jform')"))
+    finally:
+        try:
+            js("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
+            for d in js(send, ["doses", "GET", None])["doses"]:
+                if d["med"] in keys:
+                    js(send, [f"doses/{d['id']}", "DELETE", None])
+            for r in made["rem"]:
+                js(send, [f"reminders/{r}", "DELETE", None])
+            for i in made["own"]:
+                js(send, [f"own/{i}", "DELETE", None])
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
 def key_documents_check(check, browser, base, cookies):
     """(#1135) Key documents, as the owner whose cookies are given, on profile 1: a document's drawer marks it as an
     advance directive with where it's kept (its ⋯ menu's Mark as a key document…), said in the drawer; the Overview's
@@ -37039,6 +37121,8 @@ def main():
             check("…and no script fails there (#1359)", not errs1359, errs1359)
             errs1361 = dose_time_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1361)", not errs1361, errs1361)
+            errs1669 = dose_rows_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (household 2, #1669)", not errs1669, errs1669)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
