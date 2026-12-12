@@ -140,6 +140,8 @@
     <p class="hint">Nothing is sent from here: you download the report and attach it to an issue yourself.</p>
     <p>A diagnostic report tells whoever looks at your issue how this server is set up and how many records of each kind
       you can see. It never holds what records say: no names, values, addresses, account names or secrets. Issues on GitHub are public.</p>
+    <!-- (#1118, slice 3) an admin with access to Install's pages alone: shown by reportStart -->
+    <label class="check" id="reportErrorsRow" hidden><input type="checkbox" id="reportErrors"> Include recent errors (where in Sanguity's code they happened, not what it was reading)</label>
     <div class="row"><button class="btn primary" id="reportMake" type="button">Make the report</button><span class="msg" id="reportMsg" role="status"></span></div>
     <div id="reportOut" hidden>
       <h3 id="reportHd">Diagnostic report (read it before you download it)</h3>

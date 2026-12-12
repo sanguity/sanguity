@@ -40251,6 +40251,111 @@ def main():
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"check stopped (Report a problem): {stopped(e)}")
+        # ---- Settings → You → Report a problem's Include recent errors (#1118, slice 3): an admin with access to Install's
+        # pages alone gets the tick, before Make in Tab order; anyone else (an admin still needing a second factor) doesn't;
+        # a real 500 through uvicorn becomes one entry, its route, thread, class and server/ frames, never its message;
+        # ticking by keyboard makes the report again with it, focus kept on the tick; the download is still the text shown.
+        # USER with a second factor of its own for the while (Install needs one once there are other accounts).
+        try:
+            start_part("pages-6")
+            from server import config as re_config, crypto as re_crypto, db as re_db, diagnostic as re_diag, security as re_sec, \
+                twofactor as re_tf
+            re_dbc = re_db.connect()
+            re_had_totp = re_dbc.execute("SELECT totp_secret FROM users WHERE username=?", (USER,)).fetchone()[0]
+            if not re_had_totp:
+                re_dbc.execute("UPDATE users SET totp_secret=? WHERE username=?", (re_crypto.enc(re_tf.new_secret()), USER))
+            re_backups = re_diag._backups
+            try:
+                re_token, re_now = re_sec.new_token(), re_db.now()
+                re_uid = re_dbc.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+                re_dbc.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at) VALUES(?,?,?,?,?,?,?,?)",
+                               (re_sec.token_hash(re_token), re_uid, re_now, re_now, re_now + 3600, "127.0.0.1", "browser check", re_now))
+                re_ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+                re_ctx.add_cookies([{"name": re_config.COOKIE, "value": re_token, "url": base, "httpOnly": True, "sameSite": "Strict"}])
+                rq = re_ctx.new_page()
+                re_bad, re_asked = [], []   # (the 500 below is on purpose: its HTTP and console lines are left out)
+                rq.on("pageerror", lambda e: re_bad.append(f"script error (recent errors): {e}"))
+                rq.on("console", lambda m: m.type == "error" and re_bad.append(f"console error (recent errors): {m.text}"))
+                rq.on("response", lambda r: r.status >= 400 and re_bad.append(f"HTTP {r.status} (recent errors): {r.url}"))
+                rq.on("request", lambda r: "/api/diagnostic" in r.url and re_asked.append(r.url))
+                RE_NAME = "Include recent errors (where in Sanguity's code they happened, not what it was reading)"
+                re_shown = "!document.getElementById('report').hidden"
+                # 11. the admin's tick: shown, named, before Make in Tab order
+                rq.goto(base + "/settings.html?profile=1#report")
+                rq.wait_for_function(re_shown, timeout=15000)
+                rq.focus("#reportErrors")
+                rq.keyboard.press("Tab")
+                re_tick = [rq.is_visible("#reportErrorsRow"), rq.get_by_role("checkbox", name=RE_NAME, exact=True).count(),
+                           rq.evaluate("document.activeElement.id")]
+                check("Report a problem: an admin with access to Install's pages gets the Include recent errors tick, named so, before Make the report in Tab order (#1118)",
+                      re_tick == [True, 1, "reportMake"], re_tick)
+                # 12. not for anyone else: an admin still needing a second factor (as /api/me says) has no tick
+                def re_me(route):
+                    r = route.fetch()
+                    j = r.json()
+                    j["user"]["admin_needs_two_factor"] = True
+                    route.fulfill(response=r, json=j)
+                rq.route("**/api/me", re_me)
+                rq.reload()
+                rq.wait_for_function(re_shown, timeout=15000)
+                re_other = rq.evaluate("document.getElementById('reportErrorsRow').hidden")
+                rq.unroute("**/api/me", re_me)
+                rq.reload()
+                rq.wait_for_function(re_shown, timeout=15000)
+                check("…an admin who still needs a second factor (who Install refuses) has no tick (#1118)", re_other is True, re_other)
+                # 13. a real 500 through uvicorn becomes one entry: where, never what
+                def re_raise(db, now):
+                    raise RuntimeError("Zq7Canary 203.0.113.77")
+                re_diag._backups = re_raise
+                try:
+                    re_500 = rq.evaluate("fetch('api/diagnostic', {headers: {'X-Sanguity': '1'}}).then(r => r.status)")
+                finally:
+                    re_diag._backups = re_backups
+                rq.click("#reportMake")
+                rq.wait_for_function("!document.getElementById('reportOut').hidden", timeout=15000)
+                re_plain = rq.evaluate("document.getElementById('reportText').textContent")
+                re_before = len(re_asked)
+                rq.focus("#reportErrors")
+                rq.keyboard.press("Space")
+                rq.wait_for_function("document.getElementById('reportText').textContent.includes('## Recent errors')", timeout=15000)
+                re_text = rq.evaluate("document.getElementById('reportText').textContent")
+                re_focus = rq.evaluate("[document.activeElement.id, document.getElementById('reportErrors').checked]")
+                re_made = (re.search(r"^made: (\d{4}-\d{2}-\d{2})$", re_text, re.M) or [None, None])[1]
+                re_ours = [e for e in re_text.split("\n### Error ")[1:]
+                           if all(x in e for x in ("\nroute: GET /api/diagnostic\n", "\nthread: request\n", "\ntype: RuntimeError\n", "\n  server/diagnostic.py:"))]
+                re_hour = (re.search(r"^hour_utc: (\d{4}-\d{2}-\d{2})T\d{2}$", re_ours[0], re.M) or [None, None])[1] if re_ours else None
+                check("…a real 500 through uvicorn is one entry once the tick is pressed by keyboard (a request with errors=1, focus kept on the tick): "
+                      "its route, thread, class and server/ frames, on the run's day, never its message (#1118)",
+                      re_500 == 500 and "## Recent errors" not in re_plain and len(re_asked) == re_before + 1 and "errors=1" in re_asked[-1]
+                      and re_focus == ["reportErrors", True] and len(re_ours) >= 1 and re_made is not None and re_hour == re_made
+                      and "zq7canary" not in re_text.lower() and "203.0.113" not in re_text,
+                      [re_500, re_asked[re_before:], re_focus, re_made, re_hour, len(re_ours), re_text[re_text.find("## Recent errors"):][:600]])
+                # 14. download = preview, still
+                with rq.expect_download() as re_dl_info:
+                    rq.click("#reportDl")
+                with open(re_dl_info.value.path(), "rb") as f:
+                    re_bytes = f.read()
+                re_shown_text = rq.evaluate("document.getElementById('reportText').textContent")
+                check("…Download the report still saves the very text shown, recent errors included (#1118)",
+                      re_bytes.decode("utf-8") == re_shown_text and "## Recent errors" in re_shown_text, [len(re_bytes), len(re_shown_text)])
+                # 15. axe on the card with the tick shown, light and dark
+                re_axe = []
+                for re_theme in ("light", "dark"):
+                    rq.evaluate("t => { document.documentElement.dataset.theme = t; }", re_theme)
+                    re_axe += axe_check(rq, f"Report a problem with recent errors, {re_theme}")[0]
+                rq.evaluate("delete document.documentElement.dataset.theme")
+                check("…no serious axe finding with the tick shown, in light or dark (#1118)", not re_axe, re_axe)
+                problems.extend(x for x in re_bad if "500" not in x)
+                re_ctx.close()
+            finally:
+                re_diag._backups = re_backups
+                if not re_had_totp:
+                    re_dbc.execute("UPDATE users SET totp_secret=NULL, totp_last_step=0 WHERE username=?", (USER,))
+                re_dbc.close()
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped (recent errors): {stopped(e)}")
         # ---- install as a phone app (#56), on a phone-sized page under the real CSP: the manifest and service worker
         # meet the install criteria; offline, with offline records off, the app's shell opens and says records aren't
         # available; turned on, the last profile opens read-only with the time it was loaded; turning it off, the

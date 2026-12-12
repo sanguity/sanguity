@@ -198,11 +198,15 @@ function diagEnv() {
 
 /* the card shown and wired (settings-nav.js, once Settings knows who's signed in). Make the report asks the server
    (an activity entry each time); a failure hides the last report and its text, so none is left to download as if new,
-   and the button says Try again */
-function reportStart() {
+   and the button says Try again. canErrors: an admin with access to Install's pages (what the server allows), who gets
+   the Include recent errors tick; ticking it while a report is shown makes the report again with the new choice, focus
+   kept on the tick; ticking it before the first report only sets the next one. */
+function reportStart(canErrors = false) {
   const card = document.getElementById("report");
   if (!card) return;
   const make = $("#reportMake"), msg = $("#reportMsg"), out = $("#reportOut"), pre = $("#reportText"), dl = $("#reportDl");
+  const errorsBox = $("#reportErrors");
+  if (canErrors) $("#reportErrorsRow").hidden = false;
   let text = "", name = "";
   dl.after(copyBtn(() => text, {what: "the report", sel: pre}));
   dl.onclick = () => {   // a file saved from memory, as the emergency card's (emergency.js ecSaveFile)
@@ -212,11 +216,11 @@ function reportStart() {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     sayIn(msg, `Downloaded ${name}.`);
   };
-  make.onclick = async () => {
+  const run = async after => {
     if (make.getAttribute("aria-disabled") === "true") return;   // (not disabled: focus stays on it)
     make.setAttribute("aria-disabled", "true");
     try {
-      const answer = await call("diagnostic"), browser = diagBrowser(diagEnv(), answer.fields.browser);
+      const answer = await call(canErrors && errorsBox.checked ? "diagnostic?errors=1" : "diagnostic"), browser = diagBrowser(diagEnv(), answer.fields.browser);
       text = diagText(answer, browser);
       name = diagFileName(answer.report);
       pre.textContent = text;
@@ -233,7 +237,9 @@ function reportStart() {
     } finally {
       make.removeAttribute("aria-disabled");
     }
-    make.focus();
+    after.focus();
   };
+  make.onclick = () => run(make);
+  errorsBox.onchange = () => { if (!out.hidden) run(errorsBox); };
   card.hidden = false;
 }
