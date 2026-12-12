@@ -15675,7 +15675,7 @@ def main():
                 strip = js("medStrip(MEDS.find(m => m.key === 'examplocin'), dayTs('2025-07-01')).getAttribute('aria-label')")
                 check("…(refill 1) the hover and a row's 6 months count fills, not the denied claim",
                       "3 pharmacy fills in the records" in tip and "4 pharmacy fills" not in tip and "3 pharmacy fills" in strip, [tip, strip])
-                page.locator(f'#tl .medfill[data-fill="{MED_RECORDS + 6}"]').hover()
+                page.locator('#tl .medfill[data-fill="' + str(js("MEDS.find(m => m.key === 'examplocin').fills.find(f => f.void).id")) + '"]').hover()
                 tipv = page.inner_text("#tip")
                 says = js("[medFillSays({void: 'denied'}), medFillSays({void: 'replaced', supply: 30}), medFillSays({supply: 30}), medFillSays({})]")
                 check("…(refill 1 follow-up) a void fill's hover says it was denied; the ledger's words for denied, replaced and a fill",
