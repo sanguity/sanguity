@@ -432,8 +432,6 @@ function docFrame(html, h = 420, title = "The record as it was sent") {   // tit
 const onAndroid = () => navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
 const pdfInline = () => navigator.pdfViewerEnabled !== false && !onAndroid();
 const fileSize = n => n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " bytes";
-/* a PDF the drawer can't show (pdfInline): its name, "PDF" and its size (asked of the server without its bytes, not
-   logged as opened), and "Open the PDF", which opens it in a tab of its own only when it's pressed */
 // (documents 1, #1227) a document's Download: the document's own address with ?download=1, so the server names it by
 // its record's day and title ("2026-10-26 Letter from Dr. Lin.pdf"); an HTML record's page in its folder downloads
 // its own file, as before (the document's id is the folder's)
@@ -442,6 +440,8 @@ function docDownload(url) {
   return m ? url.slice(0, m.index) + m[1] + `api/profiles/${m[2]}/documents/${m[3]}?download=1` : url;
 }
 
+/* a PDF the drawer can't show (pdfInline): its name, "PDF" and its size (asked of the server without its bytes, not
+   logged as opened), and "Open the PDF", which opens it in a tab of its own only when it's pressed */
 function pdfCard(url, title) {
   const what = el("span", {class: "muted", text: "PDF"});
   fetch(url.split("#")[0], {method: "HEAD"}).then(r => { const n = r.ok && +r.headers.get("content-length"); if (n) what.textContent = `PDF, ${fileSize(n)}`; }).catch(() => {});
