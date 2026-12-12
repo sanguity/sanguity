@@ -537,6 +537,15 @@ class LintGaps2(unittest.TestCase):
                      "Interleukin (IL) here.", "Its activities.", "A mix of cells."):
             self.assertEqual(explanations.lint(text), [], text)
 
+    def test_number_words_complete(self):   # ordinals, plurals, multiples, -ish and -something forms passed
+        for w in ("thirteenth", "nineteenth", "sixtieth", "seventieth", "eightieth", "ninetieth", "millionth",
+                  "billionth", "billions", "trillion", "trillions", "quadrupled", "quadruples", "thirds", "fifths",
+                  "tenths", "hundredths", "thousandths", "fortyish", "tenish", "twentysomething", "fortysomething",
+                  "percentage", "percentages", "percentile", "percentiles", "quartile", "decile", "quintuple"):
+            self.assertTrue(explanations.lint(f"A {w} here."), w)
+        for text in ("Some seconds later.", "Tenderness here.", "Fortunately so."):   # a time unit, words that only begin so
+            self.assertEqual(explanations.lint(text), [], text)
+
 
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
