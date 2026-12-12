@@ -161,5 +161,58 @@ class Words(unittest.TestCase):
         self.assertIsNone(ocr_lines.words("\n".join([HEAD] + [row(i) for i in range(20_001)])))
 
 
+def unpng(data):
+    """(width, height, bit depth, colour type, rows) of a PNG written with filter 0 on every row; every chunk's CRC checked."""
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    i, chunks = 8, {}
+    while i < len(data):
+        n, kind = struct.unpack(">I4s", data[i:i + 8])
+        body = data[i + 8:i + 8 + n]
+        assert struct.unpack(">I", data[i + 8 + n:i + 12 + n])[0] == zlib.crc32(kind + body), kind
+        chunks[kind] = chunks.get(kind, b"") + body
+        i += 12 + n
+    w, h, depth, ctype = struct.unpack(">IIBB", chunks[b"IHDR"][:10])
+    stride = (w * depth * (3 if ctype == 2 else 1) + 7) // 8
+    raw = zlib.decompress(chunks[b"IDAT"])
+    rows = [raw[r * (stride + 1):(r + 1) * (stride + 1)] for r in range(h)]
+    assert b"IEND" in chunks and len(raw) == h * (stride + 1) and all(r[0] == 0 for r in rows)
+    return w, h, depth, ctype, [r[1:] for r in rows]
+
+
+class Pictures(unittest.TestCase):
+    def test_a_pnm_page_made_a_png(self):
+        self.assertEqual(unpng(ocr_lines.png(b"P5\n3 2\n255\n" + bytes([0, 128, 255, 10, 20, 30]))),
+                         (3, 2, 8, 0, [bytes([0, 128, 255]), bytes([10, 20, 30])]))
+        self.assertEqual(unpng(ocr_lines.png(b"P6\n1 2\n255\n" + bytes([1, 2, 3, 4, 5, 6])))[2:], (8, 2, [bytes([1, 2, 3]), bytes([4, 5, 6])]))
+        self.assertEqual(unpng(ocr_lines.png(b"P4\n10 2\n" + bytes([0b10000000, 0b01000000, 0xFF, 0xC0])))[2:],
+                         (1, 0, [bytes([0b01111111, 0b10111111]), bytes([0x00, 0x3F])]), "a PBM's 1 is black, a 1-bit PNG's 0")
+        with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.pbm"), "rb") as f:
+            pbm = f.read()
+        _, size, bits = pbm.split(b"\n", 2)
+        w, h = map(int, size.split())
+        got = unpng(ocr_lines.png(pbm))
+        self.assertEqual((got[0], got[1], b"".join(got[4])), (w, h, bits[:(w + 7) // 8 * h].translate(bytes(255 - i for i in range(256)))))
+
+    def test_anything_else_is_none(self):
+        for bad in (b"P5\n3 2\n255\n" + b"\0" * 5, b"P5\n3 2\n15\n" + b"\0" * 6, b"P2\n1 1\n255\n0", b"P6 1 1 255\n\0\0\0",
+                    b"\x89PNG", b"", b"P5\n0 2\n255\n", b"P4\n# x\n1 1\n\0", b"P4\n99999999 1\n\0",
+                    b"P6\n999999999 999999999\n255\n" + b"\0" * 9, b"P5\n" + b"9" * 5000 + b" 1\n255\n"):
+            self.assertIsNone(ocr_lines.png(bad), bad[:20])
+
+    def test_which_pages_keep_a_picture(self):
+        jpg = b"\xff\xd8\xff\xe0" + b"\0" * 20
+        with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png"), "rb") as f:
+            png = f.read()
+        self.assertEqual([ocr_lines.picture(k, d) for k, d in (("jpg", jpg), ("jpeg", jpg), ("png", png))],
+                         [("image/jpeg", jpg), ("image/jpeg", jpg), ("image/png", png)])
+        self.assertEqual(ocr_lines.picture("pgm", b"P5\n1 1\n255\n\x80")[0], "image/png")
+        self.assertEqual(ocr_lines.picture("png", jpg), ("image/jpeg", jpg), "kept as what its bytes are")
+        for kind, data in (("tif", b"II*\x00"), ("gif", b"GIF89a"), ("webp", b"RIFF"), ("bmp", b"BM"), ("jpg", b"<svg/>"),
+                           ("pgm", b"<svg/>")):
+            self.assertIsNone(ocr_lines.picture(kind, data), kind)
+        with mock.patch.object(ocr_lines, "PICTURE_BYTES", 10):
+            self.assertIsNone(ocr_lines.picture("jpg", jpg))
+
+
 if __name__ == "__main__":
     unittest.main()
