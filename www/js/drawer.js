@@ -677,6 +677,7 @@ function readResults(e, d) {
   const box = el("div", {class: "scan-read"}), msg = el("p", {class: "hint edit-msg", role: "status"});
   const button = el("button", {class: "btn needs-server", type: "button", text: "Read lab results from this…", "aria-haspopup": "dialog"});
   button.onclick = async () => {
+    if (button.getAttribute("aria-disabled") === "true") return;   // one read at a time: pressed again while it starts or follows
     if (!await ask({title: "Read lab results from this report?", action: "Read the results",
       message: "Sanguity reads Quest Diagnostics and Labcorp reports. It reads this document again for its results table and shows you what it found before anything is saved. Text recognition can misread a value: check each one against the report."})) return;
     button.setAttribute("aria-disabled", "true");
