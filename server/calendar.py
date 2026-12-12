@@ -32,8 +32,9 @@ A calendar may sync to a phone vendor's cloud, so how much it says is the person
                           medication's name, the amount at each time, and its instructions as the records list them
 Neither ever carries results, diagnoses or procedures.
 
-Each event's UID is a keyed hash of the profile and the record (its source key, or its date and title), so a
-calendar app replaces an event on the next fetch rather than adding a copy, and the UID tells nothing.
+Each event's UID is a keyed hash of the profile and the record (its source key, or its date, title and place:
+visitprep.ident, which visit prep keys its preps by), so a calendar app replaces an event on the next fetch rather
+than adding a copy, and the UID tells nothing.
 Times: the records hold local times with no zone. The feed is made with the zone of the browser that set it up
 (calendar_feeds.tz) and sends UTC; if this server doesn't know that zone, local "floating" times (RFC 5545 3.3.5),
 which calendar apps show as written, with X-WR-TIMEZONE naming the zone. A time an import gave with Z or an offset is
@@ -349,17 +350,18 @@ def upcoming_rows(db, pid):
 
 def pick(rows, today, zone=None):
     """The appointments of upcoming_rows' rows from today to AHEAD_DAYS on, each once, by day and time."""
+    from . import visitprep
     out, seen = [], set()
     for label, u in rows:
         d, dt = _when(u.get("t"), zone)
         if d is None or d < today or d > today + timedelta(days=AHEAD_DAYS):
             continue
-        ident = u.get("key") or f"{u.get('t')}|{u.get('title')}|{u.get('where')}"
+        ident = visitprep.ident(u)
         if ident in seen:
             continue
         seen.add(ident)
         out.append({"day": d, "at": dt, "title": str(u.get("title") or "").strip(), "where": str(u.get("where") or "").strip(),
-                    "who": str(u.get("who") or "").strip(), "source": label, "ident": "upcoming|" + ident})
+                    "who": str(u.get("who") or "").strip(), "source": label, "ident": ident})
     wall = lambda dt: dt.astimezone(zone or timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt   # (aware and naive don't compare)
     out.sort(key=lambda a: (a["day"], wall(a["at"]) if a["at"] else datetime.min))
     return out
