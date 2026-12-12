@@ -67,7 +67,7 @@ EXPECTED_READ_ONLY = {
 def setUpModule():   # the app's start-up once; a viewer of the fictional demo profile, signed in
     global CTX, VERA, NOBODY, PID
     CTX = TestClient(main.app, raise_server_exceptions=False).__enter__()
-    with mock.patch.object(config, "DEMO", False):
+    with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
         db = dbm.connect()
         uid = {n: accounts.create(db, n, password=pw, is_admin=(n == "ada"))[0] for n, pw in PW.items()}
         PID = demo.add(db, uid["ada"])
@@ -84,7 +84,7 @@ def tearDownModule():
 
 
 def demo_on():
-    return mock.patch.object(config, "DEMO", True)
+    return mock.patch.object(config, "DEMO", True)   # weakened: config.DEMO is the switch under test, read at call time so tests set it
 
 
 @contextlib.contextmanager
@@ -130,9 +130,9 @@ class Table(unittest.TestCase):
         self.assertIs(rp.verdict("no-such-mode", "GET", "/api/me"), rp.HIDDEN)
 
     def test_mode_of(self):
-        with mock.patch.object(config, "DEMO", False):
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             self.assertIsNone(rp.mode_of(scope("GET", "/")))
-        with mock.patch.object(config, "DEMO", True):
+        with mock.patch.object(config, "DEMO", True):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             self.assertEqual(rp.mode_of(scope("GET", "/")), "demo")
             self.assertEqual(rp.mode_of(scope("GET", "/", **{"sanguity.listener": "sharing"})), "sharing")
 
@@ -197,7 +197,7 @@ class Guard(unittest.TestCase):
         def endpoint(request: Request):
             seen.append(request.scope.get("sanguity.verdict", "absent"))
             return {}
-        with mock.patch.object(config, "DEMO", False), extra_route("GET", "/api/test-only/verdict", endpoint, rp.PREVIEW):
+        with mock.patch.object(config, "DEMO", False), extra_route("GET", "/api/test-only/verdict", endpoint, rp.PREVIEW):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             NOBODY.get("/api/test-only/verdict")
         self.assertEqual(seen, ["absent"])
 
@@ -230,7 +230,7 @@ class Guard(unittest.TestCase):
         self.assertEqual(c.get("/index.html").json(), {"detail": "Not found."})
 
     def test_normal_mode_is_untouched(self):
-        with mock.patch.object(config, "DEMO", False):
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             self.assertEqual(NOBODY.get("/api/setup").status_code, 200)
             self.assertEqual(NOBODY.get("/setup.html").status_code, 200)
             r = VERA.put(f"/api/profiles/{PID}/latest/seen", json={}, headers=H)
@@ -277,7 +277,7 @@ class Wall(unittest.TestCase):
             finally:
                 c.close()
         self.addCleanup(clean)
-        with mock.patch.object(config, "DEMO", False), extra_route("POST", "/api/test-only/write", self.write, rp.ALLOW):
+        with mock.patch.object(config, "DEMO", False), extra_route("POST", "/api/test-only/write", self.write, rp.ALLOW):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             self.assertEqual(VERA.post("/api/test-only/write", headers=H).status_code, 200)
         db = dbm.connect()
         try:
