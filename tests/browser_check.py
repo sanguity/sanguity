@@ -6974,6 +6974,74 @@ def household_choose_check(check, browser, base, cookies):
     return errs
 
 
+def household_start_check(check, browser, base, cookies):
+    """(household 4, #1669) Start on Household, as an account of its own on the check account's two profiles: off, signing in opens the records; turned on under Settings → Display, signing in opens Household, and so does the app's root, but an address naming a profile opens its records; on one profile, the records as before. The account removed in finally. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    other = None
+    sdb = None
+    c2 = None
+    name, pw = "hh1669s", "household start passphrase 1669"
+    def sign_in(pg):
+        pg.goto(base + "/login.html")
+        pg.evaluate("sessionStorage.clear()")   # (the page the last sign-in was asked for isn't this check's question)
+        pg.fill("#u", name)
+        pg.fill("#p", pw)
+        pg.click("#b")
+    try:
+        page.goto(base + "/household.html")
+        ids = [p["id"] for p in page.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles)") if not p.get("demo")]
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        other = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (name, security.hash_password(pw))).lastrowid
+        for i in ids[:2]:
+            sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (other, i))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        p2.on("pageerror", lambda e: errs.append(str(e)))
+        sign_in(p2)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        check("Household 4: Start on Household off, signing in opens the records", "/household.html" not in p2.url, p2.url)
+        p2.goto(base + "/settings.html#display")
+        p2.wait_for_selector("[id='household.start']", timeout=20000)
+        p2.click("#sec-household label:has([id='household.start'])")
+        p2.wait_for_function("(document.querySelector('#sec-household .set-msg')?.textContent || '').startsWith('Saved')", timeout=10000)
+        c2.clear_cookies()
+        sign_in(p2)
+        p2.wait_for_url("**/household.html*", timeout=20000)
+        p2.wait_for_selector("#hhList > section", timeout=20000)
+        check("…turned on, signing in opens Household, both profiles there",
+              p2.evaluate("document.querySelectorAll('#hhList > section').length") == 2, p2.url)
+        p2.goto(base + "/")
+        p2.wait_for_url("**/household.html*", timeout=20000)
+        check("…and so does the app's root", "/household.html" in p2.url, p2.url)
+        p2.goto(base + f"/?profile={ids[0]}")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        check("…but an address naming a profile opens its records", "/household.html" not in p2.url and "profile=" in p2.url, p2.url)
+        sdb.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (other, ids[1]))
+        sdb.commit()
+        p2.goto(base + "/")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        check("…on one profile, the records as before", "/household.html" not in p2.url, p2.url)
+    finally:
+        if other is not None and sdb is not None:
+            try:
+                sdb.execute("DELETE FROM settings WHERE user_id=?", (other,))
+                sdb.execute("DELETE FROM memberships WHERE user_id=?", (other,))
+                sdb.execute("DELETE FROM users WHERE id=?", (other,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  household_start_check: couldn't remove the account: {e}")
+        if c2 is not None:
+            c2.close()
+        ctx.close()
+    return errs
+
+
 def key_documents_check(check, browser, base, cookies):
     """(#1135) Key documents, as the owner whose cookies are given, on profile 1: a document's drawer marks it as an
     advance directive with where it's kept (its ⋯ menu's Mark as a key document…), said in the drawer; the Overview's
@@ -7750,7 +7818,7 @@ def main():
             strict.goto(base + "/settings.html")
             strict.wait_for_selector("#sec-units .set", state="attached", timeout=10000)   # (Settings opens on Sign-in and security)
             check("under the CSP: settings.js runs on Settings, with your own sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()")
-                  == "sec-appearance,sec-dates,sec-units")
+                  == "sec-appearance,sec-dates,sec-household,sec-units")
             check("no Settings card shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
             check("…and Settings has no Watch and scale any more (#166)", not strict.evaluate("!!document.getElementById('watch')")
                   and "Watch and scale" not in strict.evaluate("document.getElementById('setNav').textContent"))
@@ -27511,7 +27579,7 @@ def main():
             page.wait_for_selector("#sec-units .set", state="attached", timeout=10000)
             page.wait_for_function("document.getElementById('groupTitle').textContent === 'Sign-in and security'", timeout=10000)
             check("Settings shows your own sections alone (#1166: a profile's are on its own page)", js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)") ==
-                  ["Appearance", "Dates and times", "Units"], js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
+                  ["Appearance", "Dates and times", "Household", "Units"], js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
             check("…but not the server's sync defaults among them: those, with outside connections, are its Install's (#167, #991), and Connected sources isn't a group",
                   js("document.getElementById('sec-sync').parentElement.matches('main') && !!document.getElementById('outside') && !document.querySelector('.set-nav-list a[data-group=sources]')"
                      " && !!document.querySelector('.set-nav-list a[data-group=outside]')"))
@@ -38154,6 +38222,8 @@ def main():
             check("…and no script fails there (household 4's settings, #1669)", not errs1669s, errs1669s)
             errs1669c = household_choose_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 4's Choose profiles, #1669)", not errs1669c, errs1669c)
+            errs1669t = household_start_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (household 4's start, #1669)", not errs1669t, errs1669t)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
