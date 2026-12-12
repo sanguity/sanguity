@@ -516,6 +516,13 @@ class Tolerant(unittest.TestCase):
         self.assertIsNone(t.row(["CALCIUM", "9.4X", "8.6-10.4 mg/dL", "AMD"]))
         self.assertIs(t.HEADER, quest.HEADER)
 
+    def test_a_kept_gap_keeps_its_own_whitespace(self):
+        for line in ("A\t; B", "A ;\t\tB", "A\u00a0; B", "GLUCOSE\t\t; 88   65-99 mg/dL   AMD"):
+            text, removed, keep = scan_read.unstray(line)
+            self.assertEqual(removed, [";"], line)
+            self.assertEqual("".join(line[i] for i in keep), text, line)
+            self.assertEqual(text.split(), [t for t in line.split() if t != ";"], line)
+
 
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
 class RealTesseract(unittest.TestCase):
