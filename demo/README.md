@@ -25,6 +25,15 @@ Two years ending on `--end` (default: today):
 | After treatment | Clear PET/CT, port removed, 8 weeks of physical therapy, follow-ups every 3 months | Timeline, Health |
 | Throughout | Claims with a coinsurance cap and one denied claim, premiums and bill payments | Costs |
 | From a month before diagnosis | Watch (steps, heart rate, HRV, sleep stages, workouts) and smart scale (weight, body fat) | Health |
+| Throughout | Journal, own medication, plan years and bills, insurance card, follow-ups, records requests, the emergency card | Timeline, Meds, Costs, Profile, Overview |
+
+## Adding demo data for a new page
+
+1. Write it in `generate.py`'s "the profile's own" section, in the export's shape, without drawing from `R`.
+2. A new export part needs no change in `server/demo.py`: `own_parts` passes data.json whole to `export.restore`.
+3. A new profile setting goes in `demo-profile.json`.
+4. Add its check to `tests/test_demo_data.py`. `test_every_part_is_filled` already fails for a new `export.PARTS`
+   part the demo leaves empty.
 
 ## Ten years of records (`--big`)
 
