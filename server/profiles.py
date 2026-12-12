@@ -117,7 +117,7 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
             if before:
                 before(db)
             old = records.imports(db, pid, "build" if origin == "build" else None)
-            before = [records._dec(r["body"]) for r in db.execute(
+            old_events = [records._dec(r["body"]) for r in db.execute(
                 "SELECT body FROM events WHERE profile_id=? AND import_id IN (SELECT value FROM json_each(?))",
                 (pid, json.dumps(old)))] if origin == "build" else []
             q = """SELECT id, path, ext FROM documents
@@ -138,8 +138,8 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
                     db.execute("""UPDATE records_requests SET import_id=? WHERE profile_id=?
                                   AND import_id IN (SELECT value FROM json_each(?))""", (iid, pid, json.dumps(old)))
             records.drop(db, pid, old)   # and, by cascade, the documents the new import no longer links to
-            if before:   # a rebuild: edits on build events whose title changed follow them
-                edits.follow_rebuild(db, pid, before, data["events"])
+            if old_events:   # a rebuild: edits on build events whose title changed follow them
+                edits.follow_rebuild(db, pid, old_events, data["events"])
             db.execute("DELETE FROM documents WHERE profile_id=? AND import_id IS NULL", (pid,))
             src_settings = os.path.join(folder, "settings.json")
             if mirror_settings:
