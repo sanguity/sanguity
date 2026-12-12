@@ -34,6 +34,7 @@ const medEnd = s => s.te ?? Math.max(s.ts, Date.now());
 const medFrom = m => Math.min(...m.spans.map(s => s.ts), ...m.fills.map(f => f.ts));
 /* (refill 1) its fills but a pharmacy claim the insurer denied or replaced (void, medications.history): never its last
    fill, its count or a days' supply; its tick still drawn, and its history still lists it. A copy from before has no void */
+const medFillSays = f => f.void === "denied" ? "Claim denied" : f.void === "replaced" ? "Claim replaced" : f.supply ? `${f.supply} days’ supply` : "";
 const medKept = m => m.fills.filter(f => !f.void);
 const medTo = m => Math.max(...m.spans.map(medEnd), ...m.fills.map(f => f.ts), ...medKept(m).map(f => f.ts + (f.supply || 0) * DAY));
 /* q: the Timeline's search; the Labs charts show every medication, whatever was searched there (#192) */
@@ -106,7 +107,7 @@ TL_LANES.med = {
 };
 function medTip(m, ds, ev) {
   if (!m) return hideTip();
-  if (ds.fill) { const e = byId.get(+ds.fill); if (e) return showEvTip(e, ev); }
+  if (ds.fill) { const e = byId.get(+ds.fill); if (e) { const f = m.fills.find(x => x.id === +ds.fill); return showEvTip(e, ev, f?.void ? medFillSays(f) : null); } }
   if (ds.dose != null) return doseTip(m, +ds.dose, ev, ds.doses ? ds.doses.split(",").map(Number) : null);   // a dose logged (medlog.js, #235), or a run of them (#1289)
   const s = m.spans[+ds.span]; if (!s) return hideTip();
   showTip([el("div", {class: "v", text: m.name}),
@@ -236,7 +237,7 @@ function openMedication(m) {
     // the pharmacy only where it's given
     // (refill 1) a claim the insurer denied or replaced said as one, with no days' supply
     const other = f => f.title && f.title.toLowerCase() !== m.name.toLowerCase(),
-      days = f => f.void === "denied" ? "Claim denied" : f.void === "replaced" ? "Claim replaced" : f.supply ? `${f.supply} days’ supply` : "";
+      days = medFillSays;
     body.append(el("div", {class: "sect", text: "Pharmacy fills"}), medDayRows("medfills", "Pharmacy fills", m.fills.map(f => ({ts: f.ts,
       say: other(f) ? f.title : days(f) || "Filled", r: [fmtD(f.ts), other(f) && days(f)].filter(Boolean).join(" · "), s: f.pharmacy || "", open: opens(f.id)}))));
   }
