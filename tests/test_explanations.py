@@ -505,6 +505,19 @@ class LintGaps(unittest.TestCase):
             self.assertEqual(bad(lambda d: P0(d).update(text=text, allow={"text": [phrase]})), "", phrase)
 
 
+class LintGaps2(unittest.TestCase):
+    """What the review of the gap fixes found the lint still let through (#1520), each text passing before its fix."""
+
+    def test_advice_with_words_between(self):   # an inserted word broke "get care", "call a doctor", "ought to"
+        for text in ("Ought not to.", "Ought really to.", "Need urgent care.", "Seek medical care.", "Get emergency care.",
+                     "Call the doctor.", "Calling a physician.", "Got care.", "Gotten care.", "Sought care.",
+                     "Saw a doctor.", "Spoke to a nurse.", "Spoke to."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("Doctors follow it.", "It is done at a checkup.", "Results get sent to the lab.",
+                     "A care team reads it.", "The test is called a panel."):
+            self.assertEqual(explanations.lint(text), [], text)
+
+
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
 
