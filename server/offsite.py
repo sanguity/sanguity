@@ -148,7 +148,7 @@ def unseal_file(src, dest, data_keys=None):
     """Open the off-site copy src into dest, the local backup it holds (mode 600), and return the outer key id (hex).
     data_keys: the data keys to try (default: every key in the key file). FileExistsError if dest (or dest + ".part")
     is already there; Refused, with nothing left behind, for anything that isn't a whole, unchanged copy sealed under
-    one of those keys."""
+    one of those keys. OSError (a missing source, a full disk) propagates as itself, not as Refused."""
     if os.path.lexists(dest):
         raise FileExistsError(17, "There's already a file where the copy would be opened.", dest) from None
     part = dest + ".part"
@@ -169,18 +169,24 @@ def unseal_file(src, dest, data_keys=None):
                 for piece in crypto._stream_chunks(f, keys={head[4:8]: key}):
                     out.write(piece)
             except (crypto.KeyError_, InvalidTag, ValueError):
-                out.close()
-                _remove(part)
+                try:
+                    out.close()
+                finally:
+                    _remove(part)
                 continue
             except BaseException:
-                out.close()
-                _remove(part)
+                try:
+                    out.close()
+                finally:
+                    _remove(part)
                 raise
             try:
                 crypto.replace_synced(out, part, dest)
             except BaseException:
-                out.close()
-                _remove(part)
+                try:
+                    out.close()
+                finally:
+                    _remove(part)
                 raise
             return head[4:8].hex()
     raise Refused(Refused.DAMAGED) from None
