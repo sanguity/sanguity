@@ -33,6 +33,7 @@ class Clock(unittest.TestCase):
             self.assertEqual(clock.time(), 1797000000.5)   # (exactly the real clock's, nothing added)
         self.assertLess(abs((clock.now() - datetime.datetime.now()).total_seconds()), 1)
         self.assertEqual(clock.today(), datetime.date.today())
+        # weakened: only the time-zone setting is given; local_now and the clock run as they are
         with mock.patch.object(settings, "effective", return_value={"dates.timeZone": [""]}):
             self.assertLess(abs((settings.local_now(object(), 1) - datetime.datetime.now()).total_seconds()), 1)
 
@@ -61,9 +62,11 @@ class Clock(unittest.TestCase):
 
     def test_the_app_takes_today_from_it(self):
         clock.start(INSTANT)
+        # weakened: only the time-zone setting is given; local_now and the clock run as they are
         with mock.patch.object(settings, "effective", return_value={"dates.timeZone": ["America/New_York"]}):
             ny = settings.local_now(object(), 1)
         self.assertEqual((ny.date(), ny.hour), (datetime.date(2026, 11, 15), 7))   # noon UTC is 7 AM in New York
+        # weakened: only the time-zone setting is given; local_now and the clock run as they are
         with mock.patch.object(settings, "effective", return_value={"dates.timeZone": [""]}):
             self.assertEqual(settings.local_now(object(), 1).date(), datetime.date(2026, 11, 15))
         self.assertEqual(summary.today(), datetime.date(2026, 11, 15))
@@ -73,6 +76,7 @@ class Clock(unittest.TestCase):
 
     def test_a_sandboxed_import_keeps_the_tests_clock(self):
         tests = os.path.dirname(os.path.abspath(__file__))
+        # weakened: only a fake job module is preloaded; sandbox.run and its child process run as they are
         with mock.patch.object(sandbox, "PRELOAD", [(tests, "job_fakes")]):
             real = sandbox.run("job_fakes:today")
             clock.start(INSTANT)
