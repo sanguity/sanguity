@@ -827,6 +827,7 @@ class Jobs(unittest.TestCase):
     def test_1164_the_claims_are_read_only_for_a_file_that_may_be_chosen_from(self):
         db = dbm.connect()
         try:
+            # weakened: a spy: the test asserts it isn't called for a file that may be chosen from
             with mock.patch.object(jobs, "_payee_words", return_value=[]) as words:
                 jobs._read(db, 0, "sanguity", self.fixture_files(), self.pid)
                 self.assertEqual(words.call_count, 0, "an importer that doesn't choose isn't given the claims' words")
@@ -955,6 +956,7 @@ class Jobs(unittest.TestCase):
             self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
             a = db.execute("SELECT actor, detail FROM activity WHERE action='discard' ORDER BY id DESC LIMIT 1").fetchone()
             self.assertEqual((a["actor"], json.loads(crypto.dec(a["detail"]))["waited"]), (activity.TIME_LIMIT, 7))
+            # weakened: a spy: the test asserts the hourly sweep calls it
             with mock.patch.object(jobs, "sweep_waiting", return_value=0) as swept:
                 backup_jobs._sweep_uploads(db)
             swept.assert_called_once()
@@ -981,12 +983,14 @@ class Jobs(unittest.TestCase):
     def test_1164_one_failing_sweep_does_not_stop_the_other(self):
         db = dbm.connect()
         try:
+            # weakened: the failure is injected; the test is that the other sweep still runs
             with mock.patch.object(uploads, "sweep_stale", side_effect=RuntimeError("x")), \
-                    mock.patch.object(jobs, "sweep_waiting", return_value=0) as swept:
+                    mock.patch.object(jobs, "sweep_waiting", return_value=0) as swept:   # weakened: a spy: the test asserts it still runs after the other fails
                 backup_jobs._sweep_uploads(db)
             swept.assert_called_once()
+            # weakened: the failure is injected; the test is that the other sweep still runs
             with mock.patch.object(jobs, "sweep_waiting", side_effect=RuntimeError("x")), \
-                    mock.patch.object(uploads, "sweep_stale", return_value=0) as stale:
+                    mock.patch.object(uploads, "sweep_stale", return_value=0) as stale:   # weakened: a spy: the test asserts it ran before the other failed
                 backup_jobs._sweep_uploads(db)
             stale.assert_called_once()
         finally:

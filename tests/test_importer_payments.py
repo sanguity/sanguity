@@ -131,6 +131,7 @@ OTHERS = ("Harbor Market", "Maple Court", "Example Employer", "Transfer from", "
 
 class Registry(unittest.TestCase):
     def setUp(self):
+        # weakened: the test-only payments stand-in; the real importers come in finance 2-6
         for p in (mock.patch.object(reg, "importers", job_fakes.importers),
                   mock.patch.object(sandbox, "PRELOAD", [(os.path.dirname(os.path.abspath(__file__)), "job_fakes")])):
             p.start()
@@ -180,6 +181,7 @@ class Registry(unittest.TestCase):
                 "outOfPocket": {"payments": [{"d": "2026-03-06", "payee": "Harbor Market (fictional)", "amount": 86.2}]}}
         leaky = types.SimpleNamespace(NAME="leaky-test", LABEL="Leaky test format", CHOOSES="actual", detect=lambda files: 1.0,
                                       parse=lambda files, choose=None, hints=(): {"data": leak, "warnings": [], "choices": {}})
+        # weakened: one made-up importer that chooses nothing, the case under test
         with mock.patch.object(reg, "importers", lambda: reg.accept([leaky])):
             self.assertEqual(reg.read(lambda name: None, None, self.files, False), {"importer": "leaky-test", "problems": [reg.CHOSE_NOTHING]})
 
