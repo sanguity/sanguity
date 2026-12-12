@@ -90,11 +90,15 @@ def lint(text, allow=(), exempt=()):
 
 
 def _signs(phrase):
-    """Whether an allow phrase is one a reviewer may sign: it holds a refused verdict word, and no advice or number."""
+    """Why an allow phrase isn't one a reviewer may sign, or None: it must hold one refused verdict word, and no advice
+    or number."""
     if any(_words(p).search(phrase) for p in ADVICE) or re.search(r"\d", phrase):
         return "can't pass advice or a number."
-    if not any(_words(w).search(phrase) for w in REFUSED):
+    verdicts = sum(1 for w in REFUSED if _words(w).search(phrase))
+    if not verdicts:
         return "passes no word the lint refuses."
+    if verdicts > 1:
+        return "passes more than one verdict word: sign each on its own, in the words round it."
     return None
 
 
