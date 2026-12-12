@@ -32049,7 +32049,7 @@ def main():
             want991 = {r: {"profile": ["My records' profile", "Emergency card", "Sources", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1166: the profile's own page)
                            "gone": [], "focus": ["Sign-in and security"] * 2,
                            "parts": {"This person": [],   # (#1166: the profile's page's)
-                                     "You": ["Sign-in and security", "This device", "Display"],
+                                     "You": ["Sign-in and security", "This device", "Display", "Report a problem"],   # (#1118)
                                      "Install": ["General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)",
                                                  "Outside connections", "About"] if r == "admin" else []},   # (#1114: Lab name matches, the profile's card; #1153)
                            "install": None if r == "admin" else [403] * 6,   # (the admin's: refused too here, till they have a second factor, #75)
@@ -37919,9 +37919,9 @@ def main():
             check("an old section link of Account's still opens its card, in Settings → Sign-in and security (#991)", js(display, "twofa") != "none" and js("location.hash") == "#twofa"
                   and js("document.querySelector('#setNav [aria-current=page]').textContent") == "Sign-in and security", js("location.hash"))
             # #169: You (Account before #991) is you and this device, a group each in the sidebar, then how things look
-            check("You: Sign-in and security, This device and Display, and nothing else shown in the first (#991)",
+            check("You: Sign-in and security, This device, Display and Report a problem (#1118), and nothing else shown in the first (#991)",
                   js("[...[...document.querySelectorAll('#setNav .set-nav-grp')].find(li => li.querySelector('.set-nav-part').textContent === 'You').querySelectorAll('a')].map(a => a.textContent).join('|')")
-                  == "Sign-in and security|This device|Display"
+                  == "Sign-in and security|This device|Display|Report a problem"
                   and js(display, "installApp") == "none" and js(display, "offlineRecords") == "none"
                   and js("document.getElementById('groupTitle').textContent") == "Sign-in and security"
                   and js("[...document.querySelectorAll('main > section, #sections > section')].filter(s => s.checkVisibility()).every(s => ['password', 'twofa', 'passkeys', 'sessions'].includes(s.id))"))
@@ -40044,7 +40044,7 @@ def main():
             rp_dbc.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at) VALUES(?,?,?,?,?,?,?,?)",
                            (rp_sec.token_hash(rp_token), rp_uid, rp_now, rp_now, rp_now + 3600, "127.0.0.1", "browser check", rp_now))
             rp_dbc.close()
-            rp_ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+            rp_ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
             rp_ctx.add_cookies([{"name": rp_config.COOKIE, "value": rp_token, "url": base, "httpOnly": True, "sameSite": "Strict"}])
             rp = rp_ctx.new_page()
             rp_bad, rp_asked = [], []   # (the 500 below is on purpose: its HTTP and console lines are left out)
@@ -40076,9 +40076,9 @@ def main():
                   and rp_box == ["region", "reportHd", "0", f"Report shown in full: {rp_n} lines."], [rp_before, rp_asked, rp_box, rp_n])
             # 3. nothing identifying: no account name, no profile's name, no address
             rp_me = rp.evaluate("fetch('api/me', {headers: {'X-Sanguity': '1'}}).then(r => r.json())")
-            rp_names = [USER] + [p["name"] for p in rp_me.get("profiles", [])]
-            check("…and it holds no account or profile name, no address (#1118)",
-                  not [x for x in rp_names + ["127.0.0.1", "://"] if x and x in rp_text], rp_names)
+            rp_names = [USER] + [p["name"] for p in rp_me.get("profiles", [])]   # (as words: "demo", the account, is in the field demo_profile)
+            rp_found = [x for x in rp_names if x and re.search(r"(?<![\w-])" + re.escape(x) + r"(?![\w-])", rp_text)] + [x for x in ("127.0.0.1", "://") if x in rp_text]
+            check("…and it holds no account or profile name, no address (#1118)", not rp_found, [rp_found, rp_names])
             # 4. the file downloaded is the text shown
             with rp.expect_download() as rp_dl_info:
                 rp.click("#reportDl")
@@ -40137,7 +40137,8 @@ def main():
             rp.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true})")
             rp.click("#reportActs .copy-btn")
             rp.wait_for_timeout(200)
-            rp_sel = rp.evaluate("[document.querySelector('#reportActs .copy-btn').textContent, getSelection().toString() === document.getElementById('reportText').textContent]")
+            # (a selection's text leaves out the <pre>'s last line break, as Chromium gives it: the whole report is selected)
+            rp_sel = rp.evaluate("[document.querySelector('#reportActs .copy-btn').textContent, getSelection().toString() === document.getElementById('reportText').textContent.replace(/\\n$/, '')]")
             check("…Copy, where the browser keeps the clipboard from the page, selects the whole report and says so (#1118)",
                   rp_sel == ["Selected", True], rp_sel)
             # 10. a failure: its message and Try again, focus on it, and no old report left to download; then made again
