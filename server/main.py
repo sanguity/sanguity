@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, config, crypto, db as dbm, demo, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, config, crypto, db as dbm, demo, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -326,6 +326,19 @@ async def unsavable_text(request: Request, exc: UnicodeEncodeError):
     return JSONResponse({"detail": "The text has a character that can't be saved."}, status_code=400)
 
 
+def _policy(request: Request, mode: str) -> Optional[Response]:
+    """(#1176) The refusal for this request in this mode (route_policy), or None to let it through. An API request gets
+    its route's verdict (no route matched: HIDDEN), kept in the scope as "sanguity.verdict" for what runs after; any
+    other path is served only if the mode serves it. An unknown mode refuses everything."""
+    path = request.url.path
+    known = route_policy.MODES.get(mode)
+    if path.startswith("/api/"):
+        v = route_policy.verdict(mode, request.method, (route_policy.route_of(request.scope) or (None, None))[1])
+        request.scope["sanguity.verdict"] = v
+        return known.answer(v) if known else route_policy.demo_answer(route_policy.HIDDEN)
+    return None if route_policy.served(mode, path) else route_policy.demo_answer(route_policy.HIDDEN)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
@@ -336,13 +349,18 @@ async def guard(request: Request, call_next):
         _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
         # (#1592) its public address not named: the refused name may be anyone's page
         return JSONResponse({"detail": "This address isn't one of this server's."}, status_code=400)
-    if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+    # (#1176) a mode other than the normal app's (the public demo): what its table doesn't allow is refused here, before
+    # the cross-site check, and the refusal gets the API's headers below
+    refused = _policy(request, mode) if (mode := route_policy.mode_of(request.scope)) is not None else None
+    if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
         if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request)):
             _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
     began = time.monotonic()
-    if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
+    if refused is not None:
+        resp = refused
+    elif request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
         token = request.cookies.get(config.session_cookie(_secure(request))[0])
         resp = await once.handle(request, call_next, token)
     else:
