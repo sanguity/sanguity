@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Reading lab results from a scanned lab report (#1672; server/ocr_lines.py, server/ocr.py): Tesseract's words with
+their places made lines whose column gaps the PDF lab layouts split on; a turned page straightened; crafted TSV
+dropped or capped; PNM pages as PNG; the caps. Tesseract is stood in for by tests/fake_tesseract.py. Fictional data
+only.
+
+  python3 tests/test_scan_labs.py
+  python3 tests/test_scan_labs.py Lines.test_the_quest_table_read_exactly
+"""
+import json, math, os, struct, sys, tempfile, threading, time, unittest, zlib
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TMP = tempfile.mkdtemp(prefix="sanguity-scan-labs-test-")
+FAKE_DATA = os.path.join(TMP, "tessdata")
+CONTROL = os.path.join(TMP, "fake.json")
+os.environ.pop("SANGUITY_SAVED_SETTINGS", None)
+os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
+                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
+                  SANGUITY_BACKUPS=os.path.join(TMP, "backups"), PASSWORD_MIN_LENGTH="12",
+                  SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
+                  SANGUITY_TESSERACT=os.path.join(TMP, "bin", "tesseract"), SANGUITY_TESSDATA=FAKE_DATA)
+for d in ("records", "keys", "bin", "tessdata", "backups"):
+    os.makedirs(os.path.join(TMP, d))
+sys.path.insert(0, ROOT)
+with open(os.path.join(TMP, "bin", "tesseract"), "w") as f:   # the stand-in, as a program on its own
+    f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "{os.path.join(ROOT, "tests", "fake_tesseract.py")}" "{CONTROL}" "$@"\n')
+os.chmod(os.path.join(TMP, "bin", "tesseract"), 0o755)
+with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
+    f.write(b"\0" * 64)
+
+sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
+import generate   # noqa: E402
+from server import ocr, ocr_lines   # noqa: E402
+from server.importers import pdf_labs   # noqa: E402
+from server.importers.pdf_layouts import quest   # noqa: E402
+
+S, CW = 200 / 72, 5.0   # pixels a point at 200 dpi; one character's width, in points
+HEAD = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"
+QUEST_PDF = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest", "quest-report.pdf")
+TRUTH = pdf_labs._read_report("quest-report.pdf", pdf_labs._pages("quest-report.pdf", QUEST_PDF), quest)
+PAGE1 = {r[0] for r in generate.QUEST_ROWS[:generate.QUEST_ROWS.index("PAGE")] if r[1] is not None}
+
+
+def placed(page, turn=0.0):
+    """One of generate.quest()'s pages as Tesseract's TSV would place its words at 200 dpi: every character CW points
+    wide, a cell's words where its text puts them, a box 0.7 of the type size tall above the baseline; turned by
+    `turn` degrees about the page's middle."""
+    out, (mx, my), a = [], (306 * S, 396 * S), math.radians(turn)
+    for x, y, text, size, _bold in page:
+        at = 0
+        for w in text.split(" "):
+            if w:
+                left, top = (x + at * CW) * S, (792 - y - size * 0.7) * S
+                width, height = len(w) * CW * S, size * 0.7 * S
+                cx, cy = left + width / 2 - mx, top + height / 2 - my
+                cx, cy = cx * math.cos(a) - cy * math.sin(a), cx * math.sin(a) + cy * math.cos(a)
+                out.append({"text": w, "left": round(cx + mx - width / 2), "top": round(cy + my - height / 2),
+                            "width": round(width), "height": round(height), "conf": 95})
+            at += len(w) + 1
+    return out
+
+
+def tsv(words):
+    return "\n".join([HEAD] + [f"5\t1\t1\t1\t1\t{i}\t{w['left']}\t{w['top']}\t{w['width']}\t{w['height']}\t{w['conf']}\t{w['text']}"
+                               for i, w in enumerate(words, 1)]) + "\n"
+
+
+def results(pages_lines):   # each page's line texts, read by the Quest layout as pdf_labs reads a PDF's pages
+    return pdf_labs._read_report("scan", ["\n".join(t) for t in pages_lines], quest)
+
+
+class Lines(unittest.TestCase):
+    def read(self, turn=0.0, change=None):
+        pages = [placed(p, turn) for p in generate.quest()]
+        if change:
+            change(pages)
+        return results([[l["text"] for l in ocr_lines.lines(ws)] for ws in pages])
+
+    def test_the_quest_table_read_exactly(self):
+        got, meta, problems = self.read()
+        self.assertEqual((got, meta), TRUTH[:2])
+        self.assertEqual((problems["unmatched"], len(got)), ([], 27))
+
+    def test_a_turned_page_still_reads_exactly(self):
+        for turn in (1.5, -1.5, 2.0):
+            self.assertEqual(self.read(turn)[0], TRUTH[0], turn)
+
+    def test_a_page_turned_too_far_reads_nothing_wrong(self):
+        for turn in (4.0, -4.0, 10.0):
+            self.assertEqual([r for r in self.read(turn)[0] if r not in TRUTH[0]], [], turn)
+
+    def test_a_speck_or_a_flag_set_apart_leaves_its_row_unread(self):
+        def speck(pages):   # a mark after GLUCOSE's lab code
+            g = next(w for w in pages[0] if w["text"] == "GLUCOSE")
+            pages[0].append({**g, "text": ".", "left": round(600 * S), "width": 4})
+        def apart(pages):   # CREATININE's "H" two characters from "1.32"
+            for w in pages[0]:
+                if w["text"] == "H":
+                    w["left"] += round(CW * S)
+        for change, name in ((speck, "GLUCOSE"), (apart, "CREATININE")):
+            got, _, problems = self.read(change=change)
+            self.assertEqual(got, [r for r in TRUTH[0] if r["name"] != name], name)
+            self.assertEqual(len(problems["unmatched"]), 1, name)
+
+    def test_gaps_and_indents_in_characters(self):
+        w = lambda text, col, top: {"text": text, "left": col * 10, "top": top, "width": len(text) * 10, "height": 20, "conf": 90}
+        got = ocr_lines.lines([w("D", 10, 100), w("AB", 4, 100), w("X", 6, 140), w("C", 7, 100), w("E", 13, 100)])
+        self.assertEqual([l["text"] for l in got], ["AB C  D  E", "  X"])
+
+    def test_a_lines_box_and_its_least_sure_word(self):
+        ws = [{"text": "GLUCOSE", "left": 100, "top": 50, "width": 70, "height": 20, "conf": 96},
+              {"text": "88", "left": 300, "top": 53, "width": 20, "height": 18, "conf": 61}]
+        self.assertEqual(ocr_lines.lines(ws), [{"text": "GLUCOSE" + " " * 13 + "88", "box": [100, 50, 220, 21], "conf": 61}])
+        self.assertEqual(ocr_lines.lines([]), [])
+
+    def test_lines_are_what_the_layouts_number(self):   # slice 2 finds a result's box by its (page, line)
+        for p in generate.quest():
+            got = [l["text"] for l in ocr_lines.lines(placed(p))]
+            self.assertEqual(pdf_labs._lines("\n".join(got)), got)
+
+    def test_twenty_thousand_words_quickly(self):
+        ws = [{"text": "WORD", "left": 60 * (i % 40), "top": 30 * (i // 40), "width": 40, "height": 20, "conf": 90} for i in range(20_000)]
+        t = time.perf_counter()
+        self.assertEqual(len(ocr_lines.lines(ws)), 500)
+        self.assertLess(time.perf_counter() - t, 2.0)
+
+
+class Words(unittest.TestCase):
+    def test_only_whole_word_rows_are_taken(self):
+        rows = [HEAD, "1\t1\t0\t0\t0\t0\t0\t0\t1700\t2200\t-1\t", "4\t1\t1\t1\t1\t0\t100\t50\t300\t20\t-1\t",
+                "5\t1\t1\t1\t1\t1\t100\t50\t70\t20\t96.4\tGLUCOSE", "5\t1\t1\t1\t1\t2\t300\t50\t20\t20\t91.2\t88",
+                "5\t1\t1\t1\t1\t3\t330\t50\t20\t20\t-1\t ", "5\t1\t1\t1\t1\t4\t360\t50\t20\t20\t90\tA\tB",
+                "5\t1\t1\t1\t1\t5\tx\t50\t20\t20\t90\tC", "5\t1\t1\t1\t1\t6\t400\t50\t0\t20\t90\tD",
+                "5\t1\t1\t1\t1\t7\t400\t50\t20\t20\tnan\tE", "5\t1\t1\t1\t1\t8\t400\t50\t20\t20\t101\tF",
+                "5\t1\t1\t1\t1\t9\t-4\t50\t20\t20\t90\tG", "5\t1\t1\t1\t1\t10\t1234567\t50\t20\t20\t90\tH"]
+        self.assertEqual(ocr_lines.words("\n".join(rows)),
+                         [{"text": "GLUCOSE", "left": 100, "top": 50, "width": 70, "height": 20, "conf": 96},
+                          {"text": "88", "left": 300, "top": 50, "width": 20, "height": 20, "conf": 91}])
+
+    def test_a_words_text_is_cleaned_and_cut(self):
+        row = lambda t: f"5\t1\t1\t1\t1\t1\t10\t10\t20\t20\t90\t{t}"
+        got = ocr_lines.words("\n".join([HEAD] + [row(t) for t in ("1.\x0732", "GLU COSE", "A B", "88\r", "x" * 500, "\x00​")]))
+        self.assertEqual([w["text"] for w in got], ["1.32", "GLUCOSE", "AB", "88", "x" * 200])
+
+    def test_more_than_twenty_thousand_words_is_none(self):
+        row = lambda i: f"5\t1\t1\t1\t1\t{i}\t{i % 1000}\t{i // 1000 * 30}\t5\t20\t90\tw"
+        self.assertEqual(len(ocr_lines.words("\n".join([HEAD] + [row(i) for i in range(20_000)]))), 20_000)
+        self.assertIsNone(ocr_lines.words("\n".join([HEAD] + [row(i) for i in range(20_001)])))
+
+
+if __name__ == "__main__":
+    unittest.main()
