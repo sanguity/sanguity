@@ -128,6 +128,25 @@ class HouseholdSection(unittest.TestCase):
           return [!!named(s, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"), !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben")]; })()"""
         self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [False, True])
 
+    def test_a_section_opened_on_a_phone_stays_open(self):   # (fix round 1) only the first draw closes the 4th and later
+        expr = "(() => {" + BEN + """
+          PHONE.matches = true;
+          const ps = [1, 2, 3, 4, 5].map(id => ({id}));
+          hhSeed(ps);
+          const first = [...HH.closed];
+          HH.closed.delete(4);      // opened by the person
+          hhSeed(ps);               // the next redraw
+          return [first, [...HH.closed]]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [[4, 5], [5]])
+
+    def test_a_second_mark_done_click_sends_nothing(self):
+        expr = "(() => {" + BEN + """
+          const msg = el("p", {});
+          hhMark(P, P.followups[0], msg); hhMark(P, P.followups[0], msg);
+          return CALLS.map(c => [c[0], c[1], c[2] || c[3]]); })()"""
+        got = page_js(expr, HH_FILES, HH_PAGE)
+        self.assertEqual([c[:2] for c in got], [["profiles/2/followups/3", "PATCH"]])
+
     def test_unreadable_empty_closed_and_more(self):
         expr = "(() => {" + BEN + """
           const empty = {...P, id: 6, name: "Sam", role: "owner", doses: [], asneeded: [], appointments: [], followups: []};
