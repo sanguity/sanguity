@@ -486,6 +486,15 @@ class LintGaps(unittest.TestCase):
         for text in ("Forget it.", "A target.", "The settings.", "A pointer here."):
             self.assertEqual(explanations.lint(text), [], text)
 
+    def test_more_numbers(self):   # carry-over: forties, doubled, quarter, halves, tens of, XXI, lower-case Roman passed
+        for text in ("In their forties.", "A doubled count.", "A quarter of it.", "In halves.", "Tens of cells.",
+                     "Stage XXI here.", "Stage XXXIX here.", "Part iii of it.", "Part xiv here.", "Dozens of them.",
+                     "The twelfth test."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("I think so.", "An X-ray.", "The properties of blood.", "Its activities.", "A mix of cells.",
+                     "Hepatitis C."):
+            self.assertEqual(explanations.lint(text), [], text)
+
 
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
