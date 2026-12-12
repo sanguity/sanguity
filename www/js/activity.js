@@ -8,7 +8,7 @@ const KIND_NAME = {visit: "Visits", contact: "Chart activity", procedure: "Proce
 const setVal = v => v === true ? "on" : v === false ? "off" : Array.isArray(v) ? (v.length ? v.join(", ") : "none")
   : v === "" || v == null ? "none" : String(v);
 const WHAT = {
-  view: () => "opened the records",
+  view: d => d.on === "household" ? "opened the records on Household" : "opened the records",
   document: d => d.title ? `opened the document “${d.title}”` : `opened ${d.name || "a document"}`,   // its record's title (#342); before, its file's name
   create: () => "created the profile",
   rename: d => `renamed the profile from “${d.from}” to “${d.to}”`,

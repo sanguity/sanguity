@@ -113,6 +113,7 @@ check changes without updating the list, and it exercises this table against a l
 | "What is this test?" pages (#163, `GET /api/lab-test-pages`): the app's own table of links, nothing of anyone's | Yes | Yes | Yes | Yes | No | No |
 | Explanations (#1520, `GET /api/explanations`): what a lab, panel, unit or word on the page means, the app's own text, nothing of anyone's; never what a result means | Yes | Yes | Yes | Yes | No | No |
 | The diagnostic report (#1118): `GET /api/diagnostic`, typed fields only; the install's part to admins alone; the profiles part only for the profiles one is on, an admin's too | Their own | Their own | Their own | The install's part, and recent errors when they ask; no profile they aren't on | No | No |
+| Household (#1669, `GET /api/household`): for each profile one is a member of, today's scheduled doses and what was logged, the next three appointments, follow-ups dated within 14 days, the role; nothing of any other profile, an admin's included; each profile shown logged as opening its records (once a session) | Their own profiles' | Their own profiles' | Their own profiles' | Only profiles they're on | No | No |
 
 Someone signed in to an account a profile isn't shared with gets 404 on every route of that profile. A share link
 or a feed address opens nothing but itself: with it and no session, every other route answers 401, and a feed's
@@ -1255,6 +1256,20 @@ plain on purpose (`AtRest`).
   `test_errors_hold_no_canary`, `test_every_install_setting_is_classified`, `test_only_memberships_even_for_an_admin`,
   `test_errors_are_for_admins_alone`, `test_a_user_agent_never_reaches_it`,
   `test_a_logged_error_is_noted_without_its_message`, `test_frames_outside_server_are_library`.
+
+### Household (#1669)
+- **Input:** none (`GET /api/household`, `server/routes_household.py`): no profile id; `household.left` ids not the
+  caller's are ignored.
+- **Who:** anyone signed in past the password-change and second-factor gates; memberships read in the request
+  (`main._profiles_for`), an admin's too (`is_admin` is never read). A digest is kept per profile in memory, keyed by
+  the records' revision, and read only after the membership is.
+- **Limits:** 30 profiles, 20 doses each, 3 appointments; one profile that can't be read is `error: true`, its error
+  logged without its message.
+- **What's sent:** nothing; no notification, share link, feed or export carries it.
+- **At rest:** nothing but the two plain settings (profile ids, a boolean).
+- **Review:** met (4.1.1, 4.1.3, 4.2.1, 7.1.2). No finding.
+- **Tests:** `tests/test_household.py` `test_each_profile_one_is_on_with_its_role`, `test_access_ends_between_two_requests`,
+  `test_left_off_and_stale_ids`, `test_a_viewer_cant_write_through_it`, `test_each_look_is_logged_once_a_session`.
 
 ### The firm rules, held by tests
 - CONTRIBUTING's rules are checked, not only written: every route with its session dependency and least role

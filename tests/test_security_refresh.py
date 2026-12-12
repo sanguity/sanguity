@@ -89,6 +89,7 @@ ROUTES = {
     ("POST", "/api/profiles"): (USER, None), ("GET", "/api/uploads/limits"): (USER, None), ("GET", "/api/lab-names"): (USER, None),
     ("GET", "/api/lab-test-pages"): (USER, None),                     # "What is this test?" pages: the app's own table (#163)
     ("GET", "/api/explanations"): (USER, None),   # what records mean: the app's own text (#1520)
+    ("GET", "/api/household"): (USER, None),   # Household: today across the profiles one is on, only those (#1669)
     ("GET", "/api/settings/user"): (USER, None), ("PUT", "/api/settings/user/{key}"): (USER, None),
     ("GET", "/api/settings/user/sections"): (USER, None), ("POST", "/api/settings/user/reset"): (USER, None),
     ("GET", "/api/directory"): (USER, None), ("GET", "/api/directory/entry"): (USER, None),
@@ -370,7 +371,7 @@ class Reach(unittest.TestCase):
                 "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory",
                 "/api/diagnostic?errors=1"]),
             (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user",
-                "/api/diagnostic", "/api/explanations"]),
+                "/api/diagnostic", "/api/explanations", "/api/household"]),
         ]
         for rule, paths in table:
             for path in paths:
