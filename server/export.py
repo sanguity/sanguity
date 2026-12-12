@@ -73,6 +73,8 @@ def plan(db, pid, cycle=False, activity=False, shown=False):
         data["corrections"] = fixes
     if data is not None and not shown and (plans := insurance.for_export(db, pid)):   # (#1137) not records: their own table
         data["insurance"] = plans
+    from . import jobs   # (jobs imports this module)
+    held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
     watch =watch_store.load(db, pid)   # the merged summary (receiver + imports), or None
     waves = {}   # ECG samples (#225): file name -> where they are, for each recording the summary lists
     for e in (watch or {}).get("ecg") or []:
@@ -81,7 +83,7 @@ def plan(db, pid, cycle=False, activity=False, shown=False):
         if path:
             waves[name[:-8]] = path
     return {"pid": pid, "name": p["name"], "docs": docs, "activity": log,
-            "data": data, "uploads": uploads.stored_files(db, pid),
+            "data": data, "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held],
             "settings": settings.to_file(db, pid), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161
