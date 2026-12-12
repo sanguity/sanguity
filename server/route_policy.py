@@ -1,8 +1,9 @@
 """What each API route and page does in a mode other than the normal app's (#1176, docs/superpowers/specs/2026-12-11-demo-mode-design.md §5.3).
 
 A mode is how this server is being run for the request: "demo" (SANGUITY_DEMO=1, the public demo: the app read-only on
-fictional records only), and later "sharing" (the sharing-only port) and "updating" (while the updater works). Each
-mode has a table giving every API route, as (method, path template), one verdict:
+fictional records only), "sharing" (a request that came in on the sharing-only port, #1339: share links and calendar
+feeds only), and later "updating" (while the updater works). Each mode has a table giving API routes, as (method, path
+template), one verdict:
 
 - ALLOW: the request goes through as usual (a read a viewer can make);
 - PREVIEW: it goes through, as it renders without saving (a summary's or a card's preview, a PDF, a search);
@@ -11,13 +12,16 @@ mode has a table giving every API route, as (method, path template), one verdict
   sign-in and setup, outside contact).
 
 It fails closed: a route missing from a mode's table gets the mode's `absent` verdict (in demo mode HIDDEN for GET and
-HEAD, READ_ONLY otherwise), a request no API route matches is HIDDEN, and an unknown mode HIDDEN for everything.
-tests/test_demo_mode.py fails until every route has an entry, so `absent` is only the last line of defence.
+HEAD, READ_ONLY otherwise; in sharing mode HIDDEN for every method), a request no API route matches is HIDDEN, and an
+unknown mode HIDDEN for everything. tests/test_demo_mode.py fails until every route has an entry in DEMO, so there
+`absent` is only the last line of defence; SHARING lists only its ALLOW routes, so there `absent` is the rule
+(tests/test_sharing_port.py). In sharing mode every refusal is the share route's bare 404 (routes_share_links._bare()),
+so a refused route can't be told from a wrong token.
 
-Extension rule: a later mode adds itself to MODES with its own Mode: "sharing" its own table, absent=lambda m: HIDDEN,
-its own answer and pages; "updating" an absent of ALLOW for GET/HEAD and READ_ONLY otherwise, and an answer giving
-503 with Retry-After: 60. For the updater, one check is appended to mode_of after the demo check. The listener mark
-(scope["sanguity.listener"], set by the port the request came in on) always wins.
+The mode comes from mode_of: the listener mark (scope[LISTENER], set only by the port the request came in on, never
+read from a header) always wins, then demo mode. Extension rule: a later mode adds itself to MODES with its own Mode;
+"updating" an absent of ALLOW for GET/HEAD and READ_ONLY otherwise, and an answer giving 503 with Retry-After: 60, and
+one check appended to mode_of after the demo check.
 """
 import dataclasses, enum
 from typing import Callable, Mapping, Optional
@@ -279,7 +283,44 @@ def demo_answer(v: Verdict) -> Optional[JSONResponse]:
     return JSONResponse({"detail": NOT_FOUND_SAID}, 404)
 
 
-MODES: dict[str, Mode] = {"demo": Mode(DEMO, _gets_hidden, demo_answer, DEMO_PAGES, DEMO_DIRS)}
+# ---------------------------------------------------------------- the sharing port's (#1339)
+LISTENER = "sanguity.listener"   # the scope key the listener a request came in on marks it with
+SHARING_MODE = "sharing"
+
+# Deny by default: only these answer on the sharing port, every other route is HIDDEN whatever the method. Adding a key
+# here puts a route on the internet (#1339), so it needs the security review's sign-off. The calendar feed is one route
+# answering GET and HEAD, so both are listed.
+SHARING: dict[Route, Verdict] = {
+    ("POST", "/api/share/view"): ALLOW,
+    ("GET", "/api/profiles/{pid}/calendar.ics"): ALLOW,
+    ("HEAD", "/api/profiles/{pid}/calendar.ics"): ALLOW,
+}
+
+# the share page and exactly the files it loads (www/share.html's src/href, its stylesheets' fonts); no manifest, no
+# folder served whole. tests/test_sharing_port.py keeps this equal to the files; the server never parses HTML.
+SHARING_PAGES = frozenset({
+    "share.html",
+    "css/tokens.css", "css/base.css", "css/app.css",
+    "fonts/inter-v4.001-latin.woff2", "fonts/inter-v4.001-latin-ext.woff2",
+    "js/theme.js", "js/util.js", "js/dates.js", "js/ranges.js", "js/chartkit.js", "js/units.js", "js/lab-ledger.js",
+    "js/share.js",
+    "icons/sprite.svg", "icons/apple-touch-icon.png",
+})
+
+
+def sharing_answer(v: Verdict) -> Optional[Response]:
+    """None lets ALLOW through; anything else is the share route's own bare 404, so a refused route and a wrong token
+    answer the same."""
+    if v is ALLOW:
+        return None
+    from .routes_share_links import _bare   # here, not at the top: the routes import the app's modules
+    return _bare()
+
+
+MODES: dict[str, Mode] = {
+    "demo": Mode(DEMO, _gets_hidden, demo_answer, DEMO_PAGES, DEMO_DIRS),
+    SHARING_MODE: Mode(SHARING, lambda m: HIDDEN, sharing_answer, SHARING_PAGES, ()),
+}
 
 
 # ---------------------------------------------------------------- the app's routes
@@ -323,8 +364,11 @@ def route_of(scope) -> Optional[Route]:
 
 
 def mode_of(scope) -> Optional[str]:
-    """The mode the request is served in: the listener's mark always wins, then demo mode; None for the normal app."""
-    return scope.get("sanguity.listener") or ("demo" if config.DEMO else None)
+    """The mode the request is served in: the sharing listener's mark always wins, then demo mode; None for the normal
+    app. Only the mark the listener sets in the scope counts, never a header, and no mark but "sharing"."""
+    if scope.get(LISTENER) == SHARING_MODE:
+        return SHARING_MODE
+    return "demo" if config.DEMO else None
 
 
 def verdict(mode: str, method: str, template: Optional[str]) -> Verdict:

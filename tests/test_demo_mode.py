@@ -223,11 +223,11 @@ class Guard(unittest.TestCase):
             self.assertEqual(r.headers["Cache-Control"], "no-store")
 
     def test_an_unknown_mode_refuses_everything(self):
-        async def marked(scope, receive, send):
-            await main.app({**scope, "sanguity.listener": "no-table-yet"}, receive, send)
-        c = TestClient(marked)   # never `with`: that would run the app's start-up a second time
-        self.assertEqual(c.get("/api/healthz").status_code, 404)
-        self.assertEqual(c.get("/index.html").json(), {"detail": "Not found."})
+        # weakened: replaces a scope marked "no-table-yet": mode_of reads only the mark "sharing" (#1339 slice 1;
+        # tests/test_sharing_port.py), so a mode without a table reaches the guard only through mode_of itself
+        with mock.patch.object(rp, "mode_of", lambda scope: "no-table-yet"):
+            self.assertEqual(NOBODY.get("/api/healthz").status_code, 404)
+            self.assertEqual(NOBODY.get("/index.html").json(), {"detail": "Not found."})
 
     def test_normal_mode_is_untouched(self):
         with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
