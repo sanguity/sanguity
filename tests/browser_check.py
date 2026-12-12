@@ -36033,6 +36033,11 @@ def main():
             fake.signin_patient = "pat-1"   # who "signs in" at the fake's authorize page
             fake.register_client("sanguity-browser-check", [base + "/connect/return"])
             allowed.add(origin(fake.fhir_base))   # its sign-in page, which the browser visits
+            # (#502) Install's provider directory read held, as on a slow server, until the walk-through's first test has said
+            # how it went: the last of Install's cards drawn then took the view to Set up a source's top, the test's button
+            # out of sight (flake: pages-5 under load)
+            held502, hold502 = [], [True]
+            page.route("**/api/provider-directory", lambda r: held502.append(r) if hold502[0] else r.continue_())
             page.goto(base + "/connect.html#admin")   # its old address: the setup is Settings → Connected-source apps now (#167, #991)
             page.wait_for_url(re.compile(r"/settings\.html(\?[^#]*)?#admin$"), timeout=10000)
             page.wait_for_selector("#sourceList", state="attached")
@@ -36063,19 +36068,27 @@ def main():
             sees502 = """(sel => { const a = document.activeElement, r = a.getBoundingClientRect(), row = a.closest('#sourceList .prof');
                 return [a.id || a.dataset.act || a.tagName, row?.querySelector('b').textContent || null,
                   (sel ? document.querySelector(sel) : row?.querySelector('.src-msg'))?.textContent.slice(0, 15) || '', r.top >= 0 && r.bottom <= innerHeight]; })"""
+            epic502 = "[...document.querySelectorAll('#sourceList .prof')].find(p => p.querySelector('b')?.textContent === 'Fake Epic sandbox')"
             for ok in (False, True):
                 said = "Discovery works" if ok else "Test failed"
                 if not ok:
                     page.route(test502, fail502)
                 page.click("#walkTest")
                 page.wait_for_function(f"document.getElementById('walkResult').textContent.startsWith('{said}')", timeout=10000)
-                settle(500)   # (an OK one's list drawn again)
+                if ok:   # (flake: an OK one draws the list again after saying so, which a later row's Test raced; its row says "tested" then)
+                    page.wait_for_function(f"(p => p && p.textContent.includes('tested ') && !p.textContent.includes('not tested'))({epic502})", timeout=10000)
+                else:    # (the directory let through, and drawn)
+                    hold502[0] = False
+                    for r in held502:
+                        r.continue_()
+                    page.wait_for_function("document.getElementById('dirSources').childElementCount > 0", timeout=10000)
+                    page.unroute("**/api/provider-directory")
                 src502[f"walk-through, {'OK' if ok else 'failing'}"] = js(sees502, "#walkResult")
+                js(f"{epic502}.dataset.was502 = '1'")   # (an OK one draws the list again: its new row, unmarked, has the result)
                 page.locator("#sourceList .prof", has_text="Fake Epic sandbox").get_by_role("button", name="Test this connection").click()
-                page.wait_for_function("[...document.querySelectorAll('#sourceList .prof')].some(p => p.textContent.includes('Fake Epic sandbox') && "
-                                       f"p.querySelector('.src-msg').textContent.startsWith('{said}')" +
-                                       (" && p.textContent.includes('tested ') && !p.textContent.includes('not tested')" if ok else "") + ")", timeout=10000)
-                settle(500)
+                page.wait_for_function(f"(p => p && p.querySelector('.src-msg').textContent.startsWith('{said}')" +
+                                       (" && !p.dataset.was502 && p.textContent.includes('tested ') && !p.textContent.includes('not tested')" if ok else "") +
+                                       f")({epic502})", timeout=10000)
                 src502[f"row, {'OK' if ok else 'failing'}"] = js(sees502, None)
                 if not ok:
                     page.unroute(test502, fail502)
