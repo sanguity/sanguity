@@ -45,6 +45,7 @@ CTX = VERA = NOBODY = PID = None
 P = "/api/profiles/{pid}"
 EXPECTED_ALLOW = {("GET", p) for p in (
     "/api/me", "/api/healthz", "/api/lab-names", "/api/lab-test-pages", "/api/settings/user", "/api/settings/user/sections",
+    "/api/diagnostic",
     *(P + x for x in ("/data", "/details", "/visit-workouts", "/watch", "/watch/ecg/{name}", "/documents/{doc}",
                       "/documents/{doc}/{part:path}", "/document-text/{doc}", "/imports", "/labmaps", "/settings",
                       "/settings/sections", "/calendar", "/journal", "/journal/photos/{photo_id}", "/summary", "/emergency",
@@ -108,11 +109,11 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 265)
+        self.assertEqual(len(rp.DEMO), 266)
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
-        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 35
+        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 36
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 19
         self.assertEqual(len(by(rp.HIDDEN)), 204)

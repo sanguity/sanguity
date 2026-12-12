@@ -2349,6 +2349,7 @@ app.include_router(__import__("server.routes_insurance", fromlist=["router"]).ro
 app.include_router(__import__("server.routes_followups", fromlist=["router"]).router)   # follow-ups from a visit (#1138)
 app.include_router(__import__("server.routes_requests", fromlist=["router"]).router)    # records requests (#1133)
 app.include_router(__import__("server.routes_latest", fromlist=["router"]).router)      # what's new on Labs → Latest (#1259)
+app.include_router(__import__("server.routes_diagnostic", fromlist=["router"]).router)  # the diagnostic report (#1118)
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

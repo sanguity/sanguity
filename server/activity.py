@@ -115,6 +115,7 @@ Account events (no profile), readable by admins:
                 token), someone's own topic made new (never the topic); notify.fail {"kind", "tries", "why"}: a
                 notification that didn't go through after its tries, by actor NOTIFICATIONS (notify.py, #1130; never
                 what it said)
+  diagnostic {"errors"}: made a diagnostic report (diagnostic.py; never its content)
   records.rekey {"left": [what]}: records saved before #1022 that start-up couldn't key as they are now, left as they
                 were, by actor START_UP (records.rekey_stamped, #1044)
   records.copies {"events", "results", "entries", "marks"}: the copies #1022's bug made, keyed alike by
@@ -137,7 +138,7 @@ ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "ac
                    "labmap.remove", "labmap.undo", "settings.user", "settings.install", "connect.source", "outside",
                    "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.restore", "backup.replaced", "directory.update",
                    "records.rekey", "records.copies", "server.restart", "notify.test", "notify.fail", "notify.token", "notify.topic",
-                   "ocr.language", "outside.cleared")
+                   "ocr.language", "outside.cleared", "diagnostic")
 COMMAND_LINE, SETUP_BUILD = "command line", "setup build"
 SCHEDULED_SYNC = "scheduled sync"   # a connected source's pull on its schedule (sync.py)
 SHARE_LINK = "share link"           # whoever holds a share link, opening it (share_links.py)
