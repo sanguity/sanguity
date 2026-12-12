@@ -7,7 +7,7 @@ only.
   python3 tests/test_scan_labs.py
   python3 tests/test_scan_labs.py Lines.test_the_quest_table_read_exactly
 """
-import json, math, os, struct, sys, tempfile, threading, time, unittest, zlib
+import json, math, os, re, struct, sys, tempfile, threading, time, unittest, zlib
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -478,6 +478,32 @@ class Tolerant(unittest.TestCase):
         line = "  ; ALBUMIN   4.3 :   3.6-5.1 g/dL   AMD"
         text, _, keep = scan_read.unstray(line)
         self.assertEqual("".join(line[i] for i in keep), text)
+
+    def test_a_two_space_column_gap_stays_one(self):
+        text = scan_read.unstray("GLUCOSE  ; 88   65-99 mg/dL   AMD")[0]
+        self.assertEqual(text, "GLUCOSE  88   65-99 mg/dL   AMD")
+        self.assertEqual(quest.row(re.split(r"\s{2,}", text.strip()))["value"], "88")
+
+    def test_a_run_of_specks_is_one_gap(self):
+        self.assertEqual(scan_read.unstray("A ; ; B")[0], "A B")
+        self.assertEqual(scan_read.unstray("1.32 ; ; H")[0], "1.32 H")
+        self.assertEqual(scan_read.unstray("A ; ; B")[1], [";", ";"])
+
+    def test_a_line_of_specks_only_keeps_valid_positions(self):
+        for line in (";", ".", "|", "; ;", "  ;  ", ""):
+            text, _, keep = scan_read.unstray(line)
+            self.assertEqual("".join(line[i] for i in keep), text, line)
+
+    def test_every_leading_speck_is_indent(self):
+        self.assertEqual(scan_read.unstray("; ; GLUCOSE   88")[0], "    GLUCOSE   88")
+
+    def test_keep_maps_and_no_words_join(self):
+        lines = [l for p in pdf_labs._pages("quest-report.pdf", QUEST_PDF) for l in p.split("\n")] + ["A ; ; B", "; ; X  ; Y", "X ;", "X  ;", "X ; ;", "a   ;  b", "a ;   b", ";"]
+        for line in lines:
+            text, _, keep = scan_read.unstray(line)
+            self.assertEqual("".join(line[i] for i in keep), text, line)
+            real = [t for t in line.split() if not re.fullmatch(r"[%s]{1,2}" % re.escape(scan_read.STRAY_CHARS), t)]
+            self.assertEqual(text.split(), real, line)
 
     def test_the_header_matches_through_specks(self):
         self.assertTrue(quest.HEADER.match(scan_read.unstray("Test Name  ;  In Range   Out Of Range  | Reference Range   Lab")[0]))

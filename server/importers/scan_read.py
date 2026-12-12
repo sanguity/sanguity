@@ -13,44 +13,53 @@ GLUED = re.compile(r"([<>]?=?\d[\d.,]*)(HH|LL|H|L|AA|A)")
 UNSURE_BELOW = 80   # a line's words (stray tokens apart) below this confidence are marked
 
 
+def _gap(left, right):
+    """How many spaces stay where a speck was taken out, given the spaces on its left and right: the wider side (the
+    speck goes with one space of the left), and a gap that was a column gap (two or more) stays one."""
+    return max(left - 1, right, 2 if left - 1 + right >= 2 else 1)
+
+
 def unstray(line):
     """(text, removed, keep): the line without its stray tokens, the tokens removed, and for each character of text its
-    index in line. A stray token before the first real word becomes spaces (columns stay); any other is deleted along
-    with one space to its left."""
-    out, removed, keep, pos = [], [], [], 0
-    seen_word = False
-    for m in STRAY.finditer(line):
-        before = line[pos:m.start()]
-        if not seen_word and not re.search(r"\S", line[:m.start()]):
-            # nothing real yet: the token becomes spaces
-            out.append(before + " " * (m.end() - m.start()))
-            keep.extend(range(pos, m.start()))
-            # the blanked token's places point at a neighbouring space, so line[keep[i]] is text[i]
-            space = m.start() - 1 if m.start() > 0 else m.end()
-            keep.extend([space] * (m.end() - m.start()))
-            removed.append(m.group())
-            pos = m.end()
-            continue
-        seen_word = True
-        ls = m.start()
-        while ls > pos and line[ls - 1] == " ":
-            ls -= 1
-        end = m.end()
-        while end < len(line) and line[end] == " ":
-            end += 1
-        left, right = m.start() - ls, end - m.end()
-        out.append(line[pos:ls])
-        keep.extend(range(pos, ls))
-        # the token goes with one space of its left gap; the gap that stays is the wider of the two sides (a column
-        # gap stays a gap, two words are never joined), and is made of spaces that were on the line
-        gap = 0 if end == len(line) else (max(left - 1, right, 1) if left else right)
-        spaces = list(range(ls, m.start())) + list(range(m.end(), end))
-        out.append(" " * gap)
-        keep.extend(spaces[:gap])
-        removed.append(m.group())
-        pos = end
-    if not removed:
+    index in line (line[keep[i]] == text[i]). A stray token before the line's first real word becomes spaces (the
+    indent stays). Any other is deleted with one space of its left gap, the gap that stays being `_gap`'s; a run of
+    specks is one gap, counted once. A speck at the end takes the spaces before it."""
+    toks = [(m.start(), m.end(), bool(STRAY.fullmatch(m.group()))) for m in re.finditer(r"\S+", line)]
+    if not any(t[2] for t in toks):
         return line, [], list(range(len(line)))
+    first_real = next((i for i, t in enumerate(toks) if not t[2]), len(toks))
+    blank = line.find(" ")
+    out, keep, removed, pos, i = [], [], [], 0, 0
+    while i < len(toks):
+        s, e, stray = toks[i]
+        if not stray:
+            out.append(line[pos:e])
+            keep.extend(range(pos, e))
+            pos = e
+            i += 1
+        elif i < first_real:
+            out.append(line[pos:s])
+            keep.extend(range(pos, s))
+            if blank >= 0:
+                out.append(" " * (e - s))
+                keep.extend([blank] * (e - s))
+            removed.append(line[s:e])
+            pos = e
+            i += 1
+        else:
+            cur = list(range(pos, s))
+            out.append("")
+            while i < len(toks) and toks[i][2]:
+                s, e, _ = toks[i]
+                nxt = toks[i + 1][0] if i + 1 < len(toks) else len(line)
+                last = i + 1 == len(toks)
+                right = list(range(e, nxt))
+                cur = [] if last else (cur + right)[:_gap(len(cur), len(right))]
+                removed.append(line[s:e])
+                pos = nxt
+                i += 1
+            out.append(" " * len(cur))
+            keep.extend(cur)
     out.append(line[pos:])
     keep.extend(range(pos, len(line)))
     return "".join(out), removed, keep
