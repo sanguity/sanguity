@@ -15939,6 +15939,27 @@ def main():
                       today235 and all(r[2] in (0, 3) for r in today235["rows"]) and today235["week"].startswith(("This week: ", "No scheduled doses this week"))
                       and not re.search(r"(?i)\b(due|should|missed|overdue)\b", today235["text"]), today235 and today235["week"])
                 sweep235("Overview with today's doses", "#ovDoses")
+                # (#1751) what follows logs the medication's doses with its rows' quick buttons (Taken, the ⋯) on the
+                # Overview and the Medications tab. Its line above is on weekdays: on a Saturday or Sunday it has no dose
+                # today, only an "Any time" row, which with the dose logged above offers Log another dose alone (#1547),
+                # and the walk took another medication's row. There a line of this walk's own for today's day alone, at
+                # the same times, Remind me off (no calendar event), gives it today's rows as on a weekday; removed once
+                # the Medications tab's last dose is logged from them (#439's)
+                line1751 = None
+                if today235 and not today235["weekday"]:
+                    line1751 = js("""async k => { const r = DATA.reminders.find(r => r.med === k), day = MR_DAYS[(zdate(Date.now()).getDay() + 6) % 7][0];
+                        const x = await api(`profiles/${PROFILE.id}/medications/reminders`, {method: 'POST', body: JSON.stringify({med: k, times: ['08:00', '20:00'],
+                          days: [day], start: zToday(), until: r.until, tz: r.tz, on: false})});
+                        const j = await x.json(); if (!x.ok) return null; storePut('reminders', j); return j.id; }""", cur["key"])
+                    SCHED1751 = """w => [...document.querySelectorAll('#ovDoses .dose-today')].some(r => r.querySelector('.dose-med').textContent === w
+                        && r.querySelector('.dose-slot').textContent !== 'Any time' && r.querySelector('.dose-quick'))"""
+                    try:
+                        page.wait_for_function(SCHED1751, arg=cur["name"], timeout=10000)
+                    except Exception:
+                        pass
+                    settle(300)
+                    check("…on a Saturday or Sunday, a schedule line of today's day alone gives the medication today's doses to log (#1751)",
+                          bool(line1751) and js(SCHED1751, cur["name"]), [line1751, js("document.getElementById('ovDoses').innerText")])
                 row = page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).first
                 what = row.locator(".dose-med").inner_text()
                 js("window.sg271 = 1")   # gone if the page loads again (#271)
@@ -16294,6 +16315,9 @@ def main():
                     const r = await api(`profiles/${PROFILE.id}/medications/doses/${d.id}`, {method: 'DELETE'}); storePut('doses', await r.json()); } }""", ids439)
                 js("setPeriod('all'); renderAll()")
                 settle(300)
+                if line1751:   # (#1751) the weekend's line of this walk's own, gone, its last dose logged from a row of it (#439's)
+                    js("""async id => storePut('reminders', await (await api(`profiles/${PROFILE.id}/medications/reminders/${id}`, {method: 'DELETE'})).json())""", line1751)
+                    settle(200)
                 # a fill's claims on Costs: the link, for each current medication with pharmacy claims, opens Costs with them
                 # listed, its search focused; from What you paid too, on Claims then (#439), with only the drug's filters on
                 links275 = js("[document.querySelectorAll('#view-medications a.med-costs').length, MEDS.filter(mrCurrent).filter(m => medClaims(m).length).length]")
