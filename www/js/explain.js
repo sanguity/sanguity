@@ -116,9 +116,24 @@ function explainPop() {
   document.body.append(p);
   return p;
 }
-/* open a lab's explanation from its ?, fill it again in place from another ?, or close it from the ? holding it open */
+/* open a lab's explanation from its ?, fill it again in place from another ?, or close it from the ? holding it open.
+   On a phone (700 px or narrower, as at the press: util.js ABOUT_PHONE) in the bottom sheet the ⓘs share (aboutSheet),
+   headed "What is <lab>?", its words without the title, the ✕ closing it and focus going back to the ? */
 function explainOpen(name, from) {
   const p = explainPop(), open = p.matches(":popover-open");
+  if (ABOUT_PHONE.matches) {
+    const body = explainBody(name, {title: false}); if (!body.length) return;
+    if (open) p.hidePopover();   // (opened wider, the window since narrowed)
+    explainOpen.from = null;
+    p.setAttribute("aria-label", `What is ${nice(name)}?`);
+    p.replaceChildren(...body);
+    aboutSheet(from, p);   // util.js: the words move into the sheet, and back as it closes
+    if (!(from instanceof HTMLElement)) {   // the heatmap grid's ?, part of a picture: no aria-expanded on it, now or as it closes
+      from.removeAttribute("aria-expanded");
+      aboutSheet.d.addEventListener("close", () => from.removeAttribute("aria-expanded"), {once: true});
+    }
+    return;
+  }
   if (open && explainOpen.from === from) { p.hidePopover(); return; }
   const body = explainBody(name); if (!body.length) return;
   const host = from.closest("dialog") || document.body;
