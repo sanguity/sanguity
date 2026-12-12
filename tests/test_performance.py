@@ -50,6 +50,8 @@ BUDGETS = {
     "details_s": 0.25,                  # GET .../details?ids=: a lab day's results, as the drawer opens it (#217)
     "documents_s": 0.25,                # GET .../documents: the Documents tab's list of 1,000 documents, nothing changed (documents 1)
     "documents_cold_s": 2.5,            # the same right after the records changed: worked out with them, no file read
+    "household_cold_s": 2.5,            # GET /api/household right after the records changed (#1669): the big profile's medications put together once
+    "household_s": 0.25,                # GET /api/household again, nothing changed (each profile's digest kept)
     "watch_bytes": 1_500_000,           # GET .../watch: ten years of daily watch data, and home readings (#180, #184)
     "watch_s": 0.5,
     "build_load_s": 5,                  # the big build loaded into a profile (the first start, `setup rebuild`)
@@ -332,6 +334,21 @@ class ServerBudgets(unittest.TestCase):
         self.assertGreaterEqual(len(listed.json()["docs"]), 1000)
         self.assertBudget("documents_s", median_time(lambda: CLIENT.get("/api/profiles/1/documents")))
         measure("documents_bytes", len(listed.content))
+
+    def test_household_api(self):
+        """(#1669) Household with the big profile and three small ones: after a change (records.forget empties the
+        digests too, so the big profile's medications are put together again) and again with nothing changed."""
+        def cold():
+            records.forget()
+            r = CLIENT.get("/api/household")
+            self.assertEqual(r.status_code, 200)
+            return r
+        self.assertBudget("household_cold_s", median_time(cold))
+        self.assertBudget("household_s", median_time(lambda: CLIENT.get("/api/household")))
+        got = CLIENT.get("/api/household").json()
+        self.assertEqual(len(got["profiles"]), 4)
+        big = next(p for p in got["profiles"] if p["id"] == 1)
+        self.assertTrue(big["doses"], "the demo's schedule gives today's doses")
 
     def test_watch_api(self):
         body = CLIENT.get("/api/profiles/1/watch").content

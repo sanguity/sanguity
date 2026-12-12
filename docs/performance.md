@@ -58,6 +58,8 @@ machines pass while a regression like the one fixed below (seconds instead of a 
 | `details_s` | A lab day's results as the drawer opens it, `GET /api/profiles/{id}/details?ids=…` (4.2 KB, #217) | 0.003 s | 0.25 s |
 | `documents_s` | The Documents tab's list of the big profile's 1,000 documents, `GET /api/profiles/{id}/documents` (113 KB, documents 1): the records kept, one query, each file's 19-byte header for its size, no file read | 0.04 s | 0.25 s |
 | `documents_cold_s` | That request right after the records changed, the records put together again first | 0.55 s | 2.5 s |
+| `household_cold_s` | `GET /api/household` (#1669) with the big profile and three small ones, after the records changed: the big profile's medications put together once | 0.45 s | 2.5 s |
+| `household_s` | `GET /api/household` with the big profile and three small ones again, nothing changed (each profile's digest kept) | 0.004 s | 0.25 s |
 | `watch_bytes`, `watch_s` | `GET /api/profiles/{id}/watch`: ten years of watch and scale days, with the glucose and the home readings | 1.46 MB, 0.02 s | 1.5 MB, 0.5 s |
 | `build_load_s` | The big build loaded into a profile (the first start, `setup rebuild`) | 0.23 s | 5 s |
 | `export_s` | **Export everything** of the big profile: a 1.4 MB zip with its 1,000 documents | 0.38 s | 6 s |
