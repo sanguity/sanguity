@@ -159,7 +159,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
     // icon, which takes no clicks itself, #257): a lab with an explanation opens it here (data-ex), one with a page alone
     // its page (data-tp); by keyboard, the ? in the table or a chart
     const ex = !!explainLab(s.name), tp = ex ? null : testPage(s.name), nx = LW - (ex || tp ? 24 * k : 8);
-    if (ex || tp) g.push(el("svg:g", {class: "hm-tq"}, el("svg:title", {text: ex ? `What is ${nm}?` : testPageName(s.name, tp)}),
+    if (ex || tp) g.push(el("svg:g", {class: "hm-tq"}, el("svg:title", {text: ex ? explainName(s.name) : testPageName(s.name, tp)}),
       el("svg:circle", {cx: LW - 14 * k, cy: ry + rowH / 2, r: 7 * k, ...(ex ? {"data-ex": s.name} : {"data-tp": tp.url})}),
       el("svg:use", {class: "icon", href: `${ICON_SPRITE}#i-circle-question-mark`, x: LW - 21 * k, y: ry + rowH / 2 - 7 * k, width: 14 * k, height: 14 * k})));
     g.push(el("svg:text", {class: "row " + lc + (edit ? " renamable" : ""), x: nx, y: baseY(ry), "text-anchor": "end",

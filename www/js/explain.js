@@ -51,6 +51,8 @@ function explainLab(name) {
   return n == null ? null : EXPLAIN.labs[n] || null;
 }
 const explainAny = name => !!(explainLab(name) || testPage(name));
+/* a lab's ? and its explanation, named as one: "What is Hemoglobin?" (its shown name) */
+const explainName = name => `What is ${nice(name)}?`;
 const testPageName = (name, p) => `What is this test? ${nice(name)}: “${p.title}” on ${p.site}, opens in a new tab`;
 /* a lab's ?: with an entry, a button opening its explanation (compact: the "?" alone, named "What is Hemoglobin?";
    else the words "What is this test?" too, its name starting with them, as a name must hold the words it shows), the
@@ -67,7 +69,7 @@ function explainButton(name, compact = false) {
       onclick: ev => ev.stopPropagation()},   // a drawer row's or a list row's own click stays its own
       compact ? icon("circle-question-mark") : [icon("circle-question-mark"), el("span", {text: EXPLAIN_SAYS.worded}), icon("external-link")]);
   }
-  const say = compact ? `What is ${nice(name)}?` : `${EXPLAIN_SAYS.worded} ${nice(name)}`;
+  const say = compact ? explainName(name) : `${EXPLAIN_SAYS.worded} ${nice(name)}`;
   const b = el("button", {type: "button", class: "test-page" + (compact ? " tq" : ""), "aria-controls": "explainPop", "aria-expanded": false, "aria-label": say, "data-tip": say,
     onclick: ev => { ev.preventDefault(); ev.stopPropagation(); explainOpen(name, b); }},
     icon("circle-question-mark"), compact ? null : el("span", {text: EXPLAIN_SAYS.worded}));
@@ -101,7 +103,7 @@ function explainPop() {
     if (ev.newState === "open") {
       addEventListener("scroll", follow, {capture: true, passive: true});
       addEventListener("resize", follow);
-      redrawn.observe(document.body, {childList: true, subtree: true});
+      redrawn.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"]});   // (and hidden: another tab)
       return;
     }
     removeEventListener("scroll", follow, {capture: true});
@@ -126,7 +128,7 @@ function explainOpen(name, from) {
     if (open) p.hidePopover();   // (opened wider, the window since narrowed)
     if (explainOpen.from) explainExpanded(explainOpen.from, false);   // (closing did it already; said here too, whatever closed it)
     explainOpen.from = null;
-    p.setAttribute("aria-label", `What is ${nice(name)}?`);
+    p.setAttribute("aria-label", explainName(name));
     p.replaceChildren(...body);
     aboutSheet(from, p);   // util.js: the words move into the sheet, and back as it closes
     if (!(from instanceof HTMLElement)) {   // the heatmap grid's ?, part of a picture: no aria-expanded on it, now or as it closes
@@ -146,7 +148,7 @@ function explainOpen(name, from) {
   if (was && was !== from) explainExpanded(was, false);
   explainOpen.from = from;
   explainOpen.at = {name, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
-  p.setAttribute("aria-label", `What is ${nice(name)}?`);
+  p.setAttribute("aria-label", explainName(name));
   p.replaceChildren(...body);
   explainExpanded(from, true);
   if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);
@@ -157,13 +159,13 @@ explainOpen.at = null;   // what opened it, to find it again once drawn again: {
 explainOpen.moving = false;
 /* aria-expanded on a ? button (the heatmap's grid ? is part of a picture: none) */
 const explainExpanded = (x, on) => { if (x.hasAttribute("aria-controls")) x.setAttribute("aria-expanded", on ? "true" : "false"); };
-/* the ? that opened it was drawn again while it's open (renderLabs, the heatmap, the drawer): it follows the one drawn
-   in its place, the same lab's ? in the same part of the page, focus on to it where it was on the old one; with none
+/* the ? that opened it was drawn again while it's open (renderLabs, the heatmap, the drawer), or hidden with its part of
+   the page (another tab, picked by keyboard or Back: no press elsewhere to close it): it follows the one drawn in its place, the same lab's ? in the same part of the page, focus on to it where it was on the old one; with none
    (or more than one) in its place, it closes; where focus was in its words or is lost, it goes to the part of the page
    the ? was in (that part, where it takes focus, else the first thing in it that does), else the dialog it's in */
 function explainRetie() {
   const p = document.getElementById("explainPop"), from = explainOpen.from, at = explainOpen.at;
-  if (!p || !from || from.isConnected || !at || !p.matches(":popover-open")) return;
+  if (!p || !from || !at || !p.matches(":popover-open") || from.isConnected && from.getClientRects().length) return;
   const near = at.near?.isConnected ? at.near : document, svg = !(from instanceof HTMLElement);
   const now = [...near.querySelectorAll(svg ? "g.hm-tq circle[data-ex]" : "[aria-controls=explainPop]")]
     .filter(x => svg ? x.dataset.ex === at.name : x.getAttribute("aria-label") === at.label)
