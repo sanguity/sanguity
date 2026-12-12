@@ -234,7 +234,7 @@ class Pictures(unittest.TestCase):
         pnm = b"P5\n1 1\n255\n\x80"
         for kind in ("jpg", "tif", "png", "gif"):
             self.assertIsNone(ocr_lines.picture(kind, pnm), kind)
-        self.assertIsNone(ocr_lines.picture("pgm", memoryview(pnm)), "picture takes bytes only, as png does")
+        self.assertEqual(ocr_lines.picture("pgm", memoryview(pnm))[0], "image/png", "picture takes what png takes")
 
     def test_a_png_over_the_cap_is_not_kept(self):
         with mock.patch.object(ocr_lines, "PICTURE_BYTES", 100):
