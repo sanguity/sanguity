@@ -712,6 +712,7 @@ function openEvent(e) {
     // and size, opening it in a tab of its own (where the device hands it to its PDF app) only when it's pressed
     const noPdf = d.ext === "pdf" && !pdfInline();
     go.push(noPdf ? null : el("a", {class: "btn", href: d.url, target: "_blank", rel: "noopener", text: "Open in new tab"}), el("a", {class: "btn", href: docDownload(d.url), download: "", text: "Download"}));
+    if (state.tab === "documents") go.push(goBtn("Open on the Timeline", () => drawerGuard(() => docOnTimeline(e))));   // (documents.js, #1399)
     // documents fill the panel's remaining height so the viewer's own scrollbar and toolbar stay on screen
     // HTML records: no scripts (the sandbox has no allow-scripts, and the server sends script-src 'none'), but
     // same-origin, so the record can load the pictures and stylesheet saved beside it (an opaque origin can't)
