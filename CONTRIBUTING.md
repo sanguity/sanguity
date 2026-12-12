@@ -37,6 +37,21 @@ Open `http://127.0.0.1:8000/` and enter the setup code from the output to create
 demo records. `dev-data/` and `dev-keys/` are ignored by git. To try a branch beside a real install instead, see
 "Testing a branch beside your real install" in the [README](README.md#testing-a-branch-beside-your-real-install).
 
+To try roles and sharing, `tools/app_test_accounts.py` makes the accounts the demo seed doesn't, after the seed and
+before or while the app runs: an admin, a member (editor) and a viewer, each with a one-time password, a second
+profile, a share link and a phone (watch) secret, and prints them all (the share link as its path, `/share.html#…`):
+
+```sh
+python3 -I tools/app_test_accounts.py dev-data      # [--key-file F] [--records DIR] [--watch-file F]
+```
+
+It takes the other three `SANGUITY_*` paths from the data folder as above (the key at `dev-keys/…/data_key`, the
+records and the watch summary inside it), so they needn't be repeated; a data folder outside `dev-data/` needs
+`--key-file`. Run again, it says what's there and makes nothing twice; a password, a link or a secret is shown only
+when it's made, so seed again for new ones. For the app test's throwaway install (`.proofmark.toml`, `[app_test]`),
+run it on `dev-data/app-test` after its seed. For anything else, `python3 -m server.manage` takes the same four `SANGUITY_*` variables
+as the server (without them it looks in `/data`).
+
 ## Run the tests
 
 CI ([`.github/workflows/check.yml`](.github/workflows/check.yml)) runs all of these on every pull request that can

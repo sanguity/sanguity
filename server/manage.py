@@ -133,6 +133,58 @@ SETTINGS_KEPT = ("The server's own settings were kept as they are today, not the
                  "(server-settings.json) and built-in HTTPS's certificate and key.")
 
 
+def create_user(db, username, admin=False):
+    """create-user's account (tools/app_test_accounts.py makes its accounts with it too): a one-time password, and with
+    admin, the install's first account takes the profiles nobody has access to. Logged as the command line's. Returns
+    (user id, one-time password, the profiles it took); exits saying why when it can't be made."""
+    name, claimed = username.strip(), []
+    temp = accounts.temp_password()
+    temp_hash = sec.hash_password(temp)   # (the slow hash before the write lock: the app's writers don't wait on it)
+    # (#1575) one transaction: the account, whether it's the install's first (as first-run setup checks, inside its
+    # own) and what it takes, so a setup or another create-user at the same moment can't make both "first"
+    with dbm.transaction(db):
+        try:
+            uid, pw = accounts.create(db, username, is_admin=admin, temp=temp, pw_hash=temp_hash)
+        except accounts.AccountError as e:
+            sys.exit(str(e))
+        activity.log(db, "account.create", detail={"username": name, **({"admin": True} if admin else {})},
+                     actor=activity.COMMAND_LINE)
+        if admin:   # an admin created here also finishes first-time setup
+            if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1:
+                # only the install's first account takes the profiles nobody has access to (the records already
+                # here), as first-run setup's does: a later admin gets no records by being one
+                claimed = accounts.claim_unowned(db, uid)
+                for pid in claimed:
+                    activity.log(db, "share", profile_id=pid, detail={"username": name, "role": "owner", "claimed": True},
+                                 actor=activity.COMMAND_LINE)
+            else:
+                accounts.forget_setup_code(db)
+    return uid, pw, claimed
+
+
+def share(db, pid, u, role):
+    """share's access: the account u (its users row) is given role on profile pid, or has it changed, as the app's
+    Sharing does; logged when it changed. Returns the role it had (None). Exits when there's no such profile."""
+    if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
+        sys.exit(f"No profile {pid}.")
+    old = main.role_of(db, u["id"], pid)
+    accounts.end_lost_access(db)   # as the app's Sharing does (#590): what ended with lost access stays ended
+    db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)
+                  ON CONFLICT(user_id, profile_id) DO UPDATE SET role=excluded.role""", (u["id"], pid, role))
+    accounts.end_lost_access(db)
+    if old != role:
+        activity.log(db, "share", profile_id=pid, detail={"username": u["username"], "role": role, **({"from": old} if old else {})},
+                     actor=activity.COMMAND_LINE)
+    return old
+
+
+def create_profile(db, name, u):
+    """create-profile's profile: a new, empty one named name, owned by u (its users row), logged. Returns its id."""
+    pid = prof.create_profile(db, name.strip()[:80] or "Profile", owner_id=u["id"])
+    activity.log(db, "create", profile_id=pid, actor=activity.COMMAND_LINE)
+    return pid
+
+
 def _say_server_files(got):
     """(#1177) What a disaster recovery did with the backup's server files (backup._put_server_files), in words."""
     if got.get("restored"):
@@ -493,28 +545,8 @@ def _command(db, argv):
                 "SELECT u.username, m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.profile_id=?", (p["id"],)))
             print(f"profile {p['id']:>3}  {p['name']}" + ("  [setup build]" if p["linked_build"] else "") + f"  {who or 'no members'}")
     elif cmd == "create-user" and args:
-        name, claimed = args[0].strip(), []
-        temp = accounts.temp_password()
-        temp_hash = sec.hash_password(temp)   # (the slow hash before the write lock: the app's writers don't wait on it)
-        # (#1575) one transaction: the account, whether it's the install's first (as first-run setup checks, inside its
-        # own) and what it takes, so a setup or another create-user at the same moment can't make both "first"
-        with dbm.transaction(db):
-            try:
-                uid, pw = accounts.create(db, args[0], is_admin="--admin" in args, temp=temp, pw_hash=temp_hash)
-            except accounts.AccountError as e:
-                sys.exit(str(e))
-            activity.log(db, "account.create", detail={"username": name, **({"admin": True} if "--admin" in args else {})},
-                         actor=activity.COMMAND_LINE)
-            if "--admin" in args:   # an admin created here also finishes first-time setup
-                if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1:
-                    # only the install's first account takes the profiles nobody has access to (the records already
-                    # here), as first-run setup's does: a later admin gets no records by being one
-                    claimed = accounts.claim_unowned(db, uid)
-                    for pid in claimed:
-                        activity.log(db, "share", profile_id=pid, detail={"username": name, "role": "owner", "claimed": True},
-                                     actor=activity.COMMAND_LINE)
-                else:
-                    accounts.forget_setup_code(db)
+        name = args[0].strip()
+        uid, pw, claimed = create_user(db, args[0], admin="--admin" in args)
         print(f"Created {name}. One-time password: {pw}  (they choose their own at first sign-in, within {config.setting('TEMP_PASSWORD_DAYS')} days)")
         for pid in claimed:
             pname = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
@@ -542,16 +574,7 @@ def _command(db, argv):
             print("Note: Sign in with OIDC only is on, so passwords don't sign in: it works once `oidc-only off` turns that off.")
     elif cmd == "share" and len(args) == 3 and args[2] in main.RANK:
         pid, u = int(args[0]), _user(db, args[1])
-        if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
-            sys.exit(f"No profile {pid}.")
-        old = main.role_of(db, u["id"], pid)
-        accounts.end_lost_access(db)   # as the app's Sharing does (#590): what ended with lost access stays ended
-        db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)
-                      ON CONFLICT(user_id, profile_id) DO UPDATE SET role=excluded.role""", (u["id"], pid, args[2]))
-        accounts.end_lost_access(db)
-        if old != args[2]:
-            activity.log(db, "share", profile_id=pid, detail={"username": u["username"], "role": args[2], **({"from": old} if old else {})},
-                         actor=activity.COMMAND_LINE)
+        share(db, pid, u, args[2])
         print(f"{u['username']} is now {args[2]} of profile {pid}.")
     elif cmd == "import" and len(args) == 2:
         pid = int(args[0])
@@ -607,8 +630,7 @@ def _command(db, argv):
               + (" Their password was only allowed with it, so they'll choose a new one at sign-in." if u["pw_short"] else ""))
     elif cmd == "create-profile" and len(args) == 2:
         u = _user(db, args[1])
-        pid = prof.create_profile(db, args[0].strip()[:80] or "Profile", owner_id=u["id"])
-        activity.log(db, "create", profile_id=pid, actor=activity.COMMAND_LINE)
+        pid = create_profile(db, args[0], u)
         print(f"Created profile {pid}, \"{args[0].strip()[:80]}\", owned by {u['username']}.")
     elif cmd == "link-build" and args:
         pid = int(args[0])
