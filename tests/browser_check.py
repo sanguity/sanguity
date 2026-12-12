@@ -5420,6 +5420,19 @@ def explain_check(check, browser, base, cookies):
         js("renderLabs()")
         check("…its ? removed with none in its place while focus is on Read more: the popover closes and focus isn't left on the page",
               gone == [False, False, True], gone)
+        # another tab picked by keyboard while it's open (no press elsewhere to close it): its ? is hidden with Labs, so
+        # it closes rather than stay over the Overview
+        page.click("label[for=s_Hemoglobin] button.test-page")
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        page.focus("#tab-overview")
+        page.keyboard.press("Enter")
+        page.wait_for_function("state.tab === 'overview'", timeout=10000)
+        page.wait_for_timeout(100)
+        away = js("[state.tab, !!document.querySelector('#explainPop:popover-open')]")
+        check("…another tab picked by keyboard while it's open: the popover closes with its tab", away == ["overview", False], away)
+        js("explainPop().hidePopover()")
+        tab_click(page, "#tab-labs")
+        page.click("#labsView button[data-view=chart]")
         tab_click(page, "#tab-labs")
         page.click("#labsView button[data-view=heatmap]")
         page.wait_for_function("!!document.querySelector('#hm g.hm-tq')", timeout=10000)
