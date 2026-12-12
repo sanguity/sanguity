@@ -160,3 +160,60 @@ function diagIssueUrl(answer, browser) {
   return "https://github.com/sanguity/sanguity/issues/new?template=" + encodeURIComponent(answer.issue_template) +
     "&version=" + encodeURIComponent(answer.report.sanguity.version) + "&browser=" + encodeURIComponent(diagBrowserWords(browser));
 }
+
+/* ---------------------------------------------------------------- the page (Settings → You → Report a problem) */
+
+/* this browser's facts, as diagBrowser reads them; read here, kept here */
+function diagEnv() {
+  const mq = q => matchMedia(q).matches, uad = navigator.userAgentData, theme = document.documentElement.dataset.theme;
+  return {ua: navigator.userAgent, brands: uad?.brands || null, platform: uad?.platform || null, touchPoints: navigator.maxTouchPoints || 0,
+    viewport: [innerWidth, innerHeight], screen: [screen.width, screen.height], dpr: devicePixelRatio, touch: mq("(pointer: coarse)"),
+    scheme: mq("(prefers-color-scheme: dark)") ? "dark" : mq("(prefers-color-scheme: light)") ? "light" : "no-preference",
+    theme: theme === "light" || theme === "dark" ? theme : null, reducedMotion: mq("(prefers-reduced-motion: reduce)"),
+    forcedColors: mq("(forced-colors: active)"),
+    contrast: ["more", "less", "custom"].find(c => mq(`(prefers-contrast: ${c})`)) || "no-preference",
+    standalone: mq("(display-mode: standalone)"), serviceWorker: !!navigator.serviceWorker?.controller,
+    cookies: navigator.cookieEnabled, offlineRecords: typeof SgOffline !== "undefined" && SgOffline.on()};
+}
+
+/* the card shown and wired (settings-nav.js, once Settings knows who's signed in). Make the report asks the server
+   (an activity entry each time); a failure hides the last report and its text, so none is left to download as if new,
+   and the button says Try again */
+function reportStart() {
+  const card = document.getElementById("report");
+  if (!card) return;
+  const make = $("#reportMake"), msg = $("#reportMsg"), out = $("#reportOut"), pre = $("#reportText"), dl = $("#reportDl");
+  let text = "", name = "";
+  dl.after(copyBtn(() => text, {what: "the report", sel: pre}));
+  dl.onclick = () => {   // a file saved from memory, as the emergency card's (emergency.js ecSaveFile)
+    if (!text) return;
+    const url = URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"})), a = el("a", {href: url, download: name, hidden: true});
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    sayIn(msg, `Downloaded ${name}.`);
+  };
+  make.onclick = async () => {
+    if (make.getAttribute("aria-disabled") === "true") return;   // (not disabled: focus stays on it)
+    make.setAttribute("aria-disabled", "true");
+    try {
+      const answer = await call("diagnostic"), browser = diagBrowser(diagEnv(), answer.fields.browser);
+      text = diagText(answer, browser);
+      name = diagFileName(answer.report);
+      pre.textContent = text;
+      $("#reportLines").textContent = `Report shown in full: ${text.split("\n").length - 1} lines.`;
+      $("#reportIssue").href = diagIssueUrl(answer, browser);
+      out.hidden = false;
+      make.textContent = "Make it again";
+      sayIn(msg, "Report made. Read it before you download it.");
+    } catch (e) {
+      out.hidden = true;
+      text = name = pre.textContent = "";
+      sayIn(msg, e.message, true);
+      make.textContent = "Try again";
+    } finally {
+      make.removeAttribute("aria-disabled");
+    }
+    make.focus();
+  };
+  card.hidden = false;
+}

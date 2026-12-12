@@ -1217,6 +1217,10 @@ html.sg-docked #drawer{width:var(--dock)}
 .msg .mh b{color:var(--ink)}
 .msg pre,.doc-words pre{white-space:pre-wrap;font:inherit;margin:0}
 .doc-words{max-height:20em;overflow:auto;overflow-wrap:anywhere}   /* a scan's text (#1129, drawer.js docText) */
+/* Settings → Report a problem (#1118): the diagnostic report, whole, in a box that scrolls (by keyboard too: focusable) and wraps at 320 px */
+.diag-box{max-height:28rem;overflow:auto;border:1px solid var(--ring);border-radius:var(--r-md);background:var(--raised);margin:var(--sp-2) 0}
+.diag-box:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.diag-pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:var(--sp-2);font:var(--fs-2)/1.5 var(--font-mono)}
 pre.report{white-space:pre-wrap;font:var(--fs-2)/1.5 var(--font-mono);background:var(--raised);border:1px solid var(--ring);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin:0;overflow-x:auto}
 iframe.doc{width:100%;border:1px solid var(--ring);border-radius:var(--r-md);background:var(--paper);min-height:200px}
 /* a section's heading in the drawer (drawer.js drawerSect, #1296): an Overview card's (.ov-card-h h3), in sentence case,

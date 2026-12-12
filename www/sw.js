@@ -46,6 +46,7 @@ const FILES = [
   "js/gen-instance.js",
   "js/restart.js",
   "js/gen-ocr.js",
+  "js/report.js",
   "guide.html", "js/guide.js",
   "js/cycle.js", "js/sources-cycle.js",
   "js/targets.js",

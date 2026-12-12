@@ -9084,15 +9084,16 @@ def main():
             page.set_viewport_size({"width": 1400, "height": 900})
             settle(200)
             foot = js("""(() => { const v = document.querySelector('#footVer'), a = v.querySelector('a'),
-                ls = [...document.querySelectorAll('.pagefoot a[target]')].map(l => [l.getAttribute('href'), l.target, l.rel]);
+                ls = [...document.querySelectorAll('.pagefoot a[target]')].map(l => [l.getAttribute('href'), l.target, l.rel]),
+                  rp = [...document.querySelectorAll('.pagefoot a')].find(l => l.textContent === 'Report a problem');
                 return [getComputedStyle(document.getElementById('notice')).textAlign, v.textContent.startsWith('Sanguity'),
-                        a ? a.getAttribute('href') : null, ME.user.is_admin, ls]; })()""")
+                        a ? a.getAttribute('href') : null, ME.user.is_admin, ls, rp && [rp.getAttribute('href'), rp.hasAttribute('target')]]; })()""")
             check("the page ends at its footer, past it only a phone's tab bar's room (Labs' charts and the Overview at 1000 and 412 px, "
                   "a closed toast stack not counted); the notice centred; the foot's version, Install's About for an admin (#1153), Source "
-                  "code and Report a problem in a new tab with no referrer",
+                  "code in a new tab with no referrer, and Report a problem Settings' own, in this tab (#1118)",
                   all(abs(v) <= 2 for v in ends.values()) and foot[:2] == ["center", True] and foot[2] == ("settings.html#install-about" if foot[3] else None)
-                  and foot[4] == [["https://github.com/sanguity/sanguity", "_blank", "noopener noreferrer"],
-                                  ["https://github.com/sanguity/sanguity/issues", "_blank", "noopener noreferrer"]], [ends, foot])
+                  and foot[4] == [["https://github.com/sanguity/sanguity", "_blank", "noopener noreferrer"]]
+                  and foot[5] == ["settings.html#report", False], [ends, foot])
 
             # ---- next to out-of-range highlighting (#57): a caption on each tab that colours it, in light and dark, at 375 px
             flagged = {   # the tab's out-of-range highlighting, and its caption (Labs has one for both its views)
@@ -40030,6 +40031,136 @@ def main():
                 pass
             if "pk" in locals():
                 problems.append(f"passkey page at {pk.url}: " + str(pk.evaluate("document.body.innerText.slice(0, 300)")))
+        # ---- Settings → You → Report a problem (#1118): the footer's link goes there; the report is made only when asked,
+        # holds nothing identifying, and the text shown is the file downloaded and the text copied; the GitHub link carries
+        # the report's version and the browser in words; by keyboard, at 320 px with 200 % text, in light, dark and forced
+        # colours; and a failure leaves no old report to download. Signed in as USER with a session of its own, at 1400 px.
+        try:
+            start_part("pages-6")   # #1029: pages-6 too
+            from server import config as rp_config, db as rp_db, security as rp_sec
+            rp_dbc = rp_db.connect()
+            rp_token, rp_now = rp_sec.new_token(), rp_db.now()
+            rp_uid = rp_dbc.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+            rp_dbc.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, ip, agent, verified_at) VALUES(?,?,?,?,?,?,?,?)",
+                           (rp_sec.token_hash(rp_token), rp_uid, rp_now, rp_now, rp_now + 3600, "127.0.0.1", "browser check", rp_now))
+            rp_dbc.close()
+            rp_ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+            rp_ctx.add_cookies([{"name": rp_config.COOKIE, "value": rp_token, "url": base, "httpOnly": True, "sameSite": "Strict"}])
+            rp = rp_ctx.new_page()
+            rp_bad, rp_asked = [], []   # (the 500 below is on purpose: its HTTP and console lines are left out)
+            rp.on("pageerror", lambda e: rp_bad.append(f"script error (Report a problem): {e}"))
+            rp.on("console", lambda m: m.type == "error" and rp_bad.append(f"console error (Report a problem): {m.text}"))
+            rp.on("response", lambda r: r.status >= 400 and rp_bad.append(f"HTTP {r.status} (Report a problem): {r.url}"))
+            rp.on("request", lambda r: "/api/diagnostic" in r.url and rp_asked.append(r.url))
+            # 1. the footer's Report a problem: Settings' group, in this tab
+            rp.goto(base + "/?profile=1")
+            rp.wait_for_function("document.querySelector('#footVer')", timeout=15000)
+            rp_foot = rp.evaluate("""() => { const a = [...document.getElementById('footVer').parentElement.querySelectorAll('a')].find(l => l.textContent === 'Report a problem');
+                return a && [a.getAttribute('href'), a.hasAttribute('target')]; }""")
+            rp.click(".pagefoot a[href='settings.html#report']")
+            rp.wait_for_function("document.querySelector('main.sets')?.dataset.group === 'report' && !document.getElementById('report').hidden", timeout=15000)
+            rp_group = rp.evaluate("[document.getElementById('groupTitle').textContent, document.getElementById('introHint').textContent]")
+            check("the footer's Report a problem opens Settings → You → Report a problem in this tab, just for you (#1118)",
+                  rp_foot == ["settings.html#report", False] and rp_group[0] == "Report a problem" and rp_group[1].startswith("Just for you"), [rp_foot, rp_group])
+            # 2. made when asked, shown whole, in a region a keyboard can scroll
+            rp.wait_for_timeout(500)
+            rp_before = len(rp_asked)
+            rp.click("#reportMake")
+            rp.wait_for_function("!document.getElementById('reportOut').hidden", timeout=15000)
+            rp_text = rp.evaluate("document.getElementById('reportText').textContent")
+            rp_box = rp.evaluate("""() => { const b = document.getElementById('reportBox');
+                return [b.getAttribute('role'), b.getAttribute('aria-labelledby'), b.getAttribute('tabindex'), document.getElementById('reportLines').textContent]; }""")
+            rp_n = rp_text.count("\n")
+            check("Report a problem: no report is made until Make the report is pressed, then it's shown whole in a region a keyboard can scroll, its lines counted (#1118)",
+                  rp_before == 0 and len(rp_asked) == 1 and rp_text.startswith("# Sanguity diagnostic report\n")
+                  and rp_box == ["region", "reportHd", "0", f"Report shown in full: {rp_n} lines."], [rp_before, rp_asked, rp_box, rp_n])
+            # 3. nothing identifying: no account name, no profile's name, no address
+            rp_me = rp.evaluate("fetch('api/me', {headers: {'X-Sanguity': '1'}}).then(r => r.json())")
+            rp_names = [USER] + [p["name"] for p in rp_me.get("profiles", [])]
+            check("…and it holds no account or profile name, no address (#1118)",
+                  not [x for x in rp_names + ["127.0.0.1", "://"] if x and x in rp_text], rp_names)
+            # 4. the file downloaded is the text shown
+            with rp.expect_download() as rp_dl_info:
+                rp.click("#reportDl")
+            rp_dl = rp_dl_info.value
+            with open(rp_dl.path(), "rb") as f:
+                rp_bytes = f.read()
+            check("…Download the report saves the very text shown, named for its version and day (#1118)",
+                  rp_bytes.decode("utf-8") == rp_text and re.fullmatch(r"sanguity-diagnostic-(checkout|unknown|\d+\.\d+(\.\d+)?(-rc\.\d+)?)-\d{4}-\d{2}-\d{2}\.txt",
+                                                                       rp_dl.suggested_filename) is not None, [rp_dl.suggested_filename, len(rp_bytes), len(rp_text)])
+            # 5. the GitHub link: the report's version (never the footer's label) and the browser in words, in a new tab
+            rp_link = rp.evaluate("(() => { const a = document.getElementById('reportIssue'); return [a.href, a.target, a.rel]; })()")
+            rp_q = urllib.parse.parse_qs(urllib.parse.urlsplit(rp_link[0]).query)
+            check("…Open an issue on GitHub opens the bug form with the report's version and the browser in words, in a new tab with no referrer (#1118)",
+                  rp_link[0].startswith("https://github.com/sanguity/sanguity/issues/new?template=bug-report.yml&version=")
+                  and rp_q.get("version") == [rp_me.get("version") or "checkout"]
+                  and re.fullmatch(r"(Chrome \d+|other browser) on (Linux|Windows|macOS)", (rp_q.get("browser") or [""])[0]) is not None
+                  and rp_link[1] == "_blank" and "noopener" in rp_link[2], [rp_link, rp_me.get("version")])
+            # 6. by keyboard: Make, then the box, Download, Copy and the link; the box scrolls with the arrow keys
+            rp.focus("#reportMake")
+            rp_tabs = []
+            for _ in range(4):
+                rp.keyboard.press("Tab")
+                rp_tabs.append(rp.evaluate("document.activeElement.id || document.activeElement.getAttribute('aria-label')"))
+            rp.focus("#reportBox")
+            rp_over = rp.evaluate("(() => { const b = document.getElementById('reportBox'); b.scrollTop = 0; return b.scrollHeight > b.clientHeight; })()")
+            for _ in range(3):
+                rp.keyboard.press("ArrowDown")
+            rp.wait_for_timeout(300)
+            rp_top = rp.evaluate("document.getElementById('reportBox').scrollTop")
+            check("…by keyboard: Make, then the report's box, Download, Copy and the GitHub link; the box scrolls with the arrow keys (#1118)",
+                  rp_tabs == ["reportBox", "reportDl", "Copy the report", "reportIssue"] and (rp_top > 0 or not rp_over), [rp_tabs, rp_over, rp_top])
+            # 7. 320 px, and 320 px with 200 % text, and 1400 px: the page doesn't scroll sideways, the text wraps
+            rp_fit = {}
+            for rp_w, rp_css in ((320, ""), (320, BIG_TEXT_CSS), (1400, "")):
+                rp.set_viewport_size({"width": rp_w, "height": 640 if rp_w == 320 else 900})
+                rp.evaluate(ADOPT_CSS_JS, rp_css)
+                rp.wait_for_timeout(300)
+                rp_fit[f"{rp_w}{' 200%' if rp_css else ''}"] = rp.evaluate("""() => { const p = document.getElementById('reportText');
+                    return [document.documentElement.scrollWidth <= innerWidth, p.scrollWidth <= p.clientWidth]; }""")
+            rp.evaluate(ADOPT_CSS_JS, "")
+            rp.set_viewport_size({"width": 1400, "height": 900})
+            check("…at 320 px, at 320 px with 200 % text and at 1400 px the page doesn't scroll sideways, and the report wraps (#1118)",
+                  all(v == [True, True] for v in rp_fit.values()), rp_fit)
+            # 8. axe in light and dark; the box drawn in forced colours
+            rp_axe = []
+            for rp_theme in ("light", "dark"):
+                rp.evaluate("t => { document.documentElement.dataset.theme = t; }", rp_theme)
+                rp_axe += axe_check(rp, f"Report a problem, {rp_theme}")[0]
+            rp.evaluate("delete document.documentElement.dataset.theme")
+            rp.emulate_media(forced_colors="active")
+            rp_border = rp.evaluate("getComputedStyle(document.getElementById('reportBox')).borderTopStyle")
+            rp.emulate_media(forced_colors="none")
+            check("…no serious axe finding in light or dark, and the box keeps its border in forced colours (#1118)",
+                  not rp_axe and rp_border != "none", [rp_axe, rp_border])
+            # 9. Copy where there's no clipboard (plain HTTP): it selects the whole report and says so
+            rp.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true})")
+            rp.click("#reportActs .copy-btn")
+            rp.wait_for_timeout(200)
+            rp_sel = rp.evaluate("[document.querySelector('#reportActs .copy-btn').textContent, getSelection().toString() === document.getElementById('reportText').textContent]")
+            check("…Copy, where the browser keeps the clipboard from the page, selects the whole report and says so (#1118)",
+                  rp_sel == ["Selected", True], rp_sel)
+            # 10. a failure: its message and Try again, focus on it, and no old report left to download; then made again
+            RP_FAIL = "The diagnostic report couldn't be made. Try again; if it keeps failing, report that."
+            rp_fail = lambda r: r.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": RP_FAIL}))   # noqa: E731
+            rp.route("**/api/diagnostic", rp_fail)
+            rp.click("#reportMake")
+            rp.wait_for_function("document.getElementById('reportMake').textContent === 'Try again'", timeout=10000)
+            rp_failed = rp.evaluate("""() => { const m = document.getElementById('reportMsg');
+                return [document.getElementById('reportOut').hidden, m.textContent, m.classList.contains('bad'), document.activeElement.id,
+                        document.getElementById('reportText').textContent]; }""")
+            rp.unroute("**/api/diagnostic", rp_fail)
+            rp.click("#reportMake")
+            rp.wait_for_function("!document.getElementById('reportOut').hidden", timeout=15000)
+            rp_again = rp.evaluate("[document.getElementById('reportText').textContent.startsWith('# Sanguity diagnostic report'), document.getElementById('reportMake').textContent]")
+            check("…a failure says the server's message with Try again, focus on it, and leaves no old report to download; pressed again, the report is back (#1118)",
+                  rp_failed == [True, RP_FAIL, True, "reportMake", ""] and rp_again == [True, "Make it again"], [rp_failed, rp_again])
+            problems.extend(x for x in rp_bad if "500" not in x)
+            rp_ctx.close()
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped (Report a problem): {stopped(e)}")
         # ---- install as a phone app (#56), on a phone-sized page under the real CSP: the manifest and service worker
         # meet the install criteria; offline, with offline records off, the app's shell opens and says records aren't
         # available; turned on, the last profile opens read-only with the time it was loaded; turning it off, the
