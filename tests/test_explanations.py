@@ -7,7 +7,7 @@ signs one verdict word in allow), the shipped file and what it covers, and the r
 
   python3 tests/test_explanations.py
 """
-import copy, json, os, subprocess, sys, tempfile, unittest
+import copy, json, os, re, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-explanations-test-")
@@ -64,7 +64,7 @@ L0 = lambda d: d["labs"][0]   # noqa: E731
 
 
 def explained(name, code=None):
-    """The entry the page would show, as test-pages.js matches: by code, then by name."""
+    """The entry the page would show, as explain.js matches: by code, then by name."""
     ix = explanations.index()
     n = ix["codes"].get(code or "")
     return n if n is not None else ix["names"].get(name.strip().lower())
@@ -726,6 +726,22 @@ class Route(unittest.TestCase):
             explanations.load.cache_clear(), explanations.index.cache_clear()
             os.unlink(f.name)
         self.assertEqual(self.c["vera"].get("/api/explanations").status_code, 200, "the failure wasn't kept")
+
+
+class PageWords(unittest.TestCase):
+    """The popover's fixed words (www/js/explain.js EXPLAIN_SAYS) pass the same lint as the file's text (#1520)."""
+    def test_fixed_words_pass_the_lint(self):
+        src = open(os.path.join(ROOT, "www", "js", "explain.js"), encoding="utf-8").read()
+        says = json.loads(re.search(r"const EXPLAIN_SAYS = (\{.*?\});", src, re.S).group(1))
+        self.assertEqual(says["general"], "This is about the test in general, not about any result in these records.")
+        self.assertEqual(says["notReviewed"], "Not reviewed by a clinician yet.")
+        for k, v in says.items():
+            self.assertEqual(explanations.lint(v), [], k)
+
+    def test_no_page_loads_the_old_file(self):
+        for f in ("www/index.html", "www/sw.js"):
+            self.assertNotIn("test-pages.js", open(os.path.join(ROOT, f), encoding="utf-8").read(), f)
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "www", "js", "test-pages.js")))
 
 
 if __name__ == "__main__":

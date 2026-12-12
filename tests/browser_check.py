@@ -5259,6 +5259,116 @@ def oidc_check(check, browser, base, cookies):
     return errs
 
 
+def explain_check(check, browser, base, cookies):
+    """(#1520) A lab's explanation in the app, on a wide screen, as the owner whose cookies are given, on profile 1's
+    Labs: the list has a ? button for each lab with an entry in explanations.json, the page's link for a lab with a page
+    alone, nothing for the rest. The button opens one shared popover, named for the lab, with what the test measures,
+    why it's done, the general line, the credit and review line, and Read more (the page's own address, a new tab, no
+    referrer); its text comes from the file and never from the person's results. Activating it leaves the row's box as
+    it was; Tab reaches Read more, Escape closes it with focus back on its ?, a second ? refills it in place, the chart
+    header's worded ? opens the same text, and a renamed lab's button and heading say the rename while the text stays
+    the lab's. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    js = page.evaluate
+    with open(os.path.join(ROOT, "explanations.json"), encoding="utf-8") as f:
+        hgb = next(e for e in json.load(f)["labs"] if "718-7" in e["labs"])
+    POP = """() => { const p = document.getElementById('explainPop'), a = p && p.querySelector('a.ex-more');
+      return p && {open: p.matches(':popover-open'), role: p.getAttribute('role'), label: p.getAttribute('aria-label'),
+        text: [...p.children].map(c => c.textContent).join('\\n'), title: p.querySelector('.ex-title')?.textContent ?? null,
+        href: a && a.getAttribute('href'), target: a && a.getAttribute('target'), rel: a && a.getAttribute('rel'), name: a && a.getAttribute('aria-label')}; }"""
+    ROW_Q = "n => [...document.querySelectorAll('#seriesRows input[data-lab]')].find(i => i.dataset.lab === n)?.closest('label').querySelector('.test-page')"
+    try:
+        page.goto(base + "/?profile=1#labs")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=30000)
+        page.click("#labsView button[data-view=chart]")
+        js("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
+        page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"Hemoglobin\"]')", timeout=10000)
+
+        rows = js("""[...document.querySelectorAll('#seriesRows .srow')].map(r => { const t = r.querySelector('.test-page');
+          return [r.querySelector('input').dataset.lab, !t ? null : t.tagName === 'BUTTON' ? ['button', t.getAttribute('aria-label')] : ['a', t.getAttribute('href')]]; })""")
+        want = js("""SERIES.filter(s => !s.watch && s.n >= 1).map(s => [s.name, explainLab(s.name) ? ['button', `What is ${nice(s.name)}?`]
+          : testPage(s.name) ? ['a', testPage(s.name).url] : null])""")
+        bp = js("!!document.querySelector('#s_Blood_pressure__systolic') && !document.querySelector('label[for=s_Blood_pressure__systolic] .test-page')")
+        buttons = [n for n, t in rows if t and t[0] == "button"]
+        check("Explanations (#1520): Labs' list has a ? button named “What is <lab>?” for each lab with an entry, a link for one with a page alone, none for the rest",
+              sorted(rows, key=str) == sorted(want, key=str) and len(buttons) >= 5 and any(t and t[0] == "a" for _, t in rows) and bp,
+              [buttons, len(rows), bp, [r for r in rows if r not in want][:4]])
+
+        odd = js("['constructor', '__proto__', 'toString', 'hasOwnProperty'].filter(n => explainLab(n) || testPage(n) || explainButton(n, true))")
+        check("…a lab an imported file names for an object's own key (“constructor”, “__proto__”) finds no entry and no page", odd == [], odd)
+        was = js("document.getElementById('s_Hemoglobin').checked")
+        page.click("label[for=s_Hemoglobin] button.test-page")
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        got = js(POP)
+        says = js("EXPLAIN_SAYS")
+        exp = js("document.querySelector('label[for=s_Hemoglobin] button.test-page').getAttribute('aria-expanded')")
+        check("…activating it opens one popover, named “What is Hemoglobin?”, with what it measures, why it's done, the general line, the credit and review line, and Read more",
+              got and got["open"] and got["role"] == "group" and got["label"] == "What is Hemoglobin?" and js("document.querySelectorAll('#explainPop').length") == 1
+              and hgb["measures"] in got["text"] and hgb["why"] in got["text"] and says["general"] in got["text"]
+              and "Adapted from MedlinePlus, U.S. National Library of Medicine. Not reviewed by a clinician yet." in got["text"]
+              and got["href"] == "https://medlineplus.gov/lab-tests/hemoglobin-test/" and got["target"] == "_blank"
+              and sorted((got["rel"] or "").split()) == ["noopener", "noreferrer"]
+              and got["name"] == "Read more on MedlinePlus: “Hemoglobin Test”, opens in a new tab" and exp == "true", [got, exp])
+        at = js("""(() => { const r = document.getElementById('explainPop').getBoundingClientRect(), b = document.querySelector('label[for=s_Hemoglobin] button.test-page').getBoundingClientRect();
+          return [r.top >= b.bottom || r.bottom <= b.top, r.left >= 8 && r.right <= document.documentElement.clientWidth - 8 && r.top >= 0 && r.bottom <= innerHeight, Math.round(r.left - b.left)]; })()""")
+        check("…placed beside its ?, under or over it, inside the screen", at[:2] == [True, True], at)
+        check("…the Labs row's box stays as it was", js("document.getElementById('s_Hemoglobin').checked") == was, was)
+        mine = js("(() => { const s = SERIES.find(x => x.name === 'Hemoglobin'), L = latest(s); return [String(L[5] || fmtNum(L[1])), fmtD(L[0]), s.unit]; })()")
+        leaks = [w for w in mine + ["High", "Low", "Flagged", "range"] if w and w in got["text"]]
+        check("…it never shows the person's data", got and not leaks, [leaks, mine])
+        hgb_text = got["text"]
+
+        page.keyboard.press("Tab")
+        on_more = js("document.activeElement.matches('#explainPop a.ex-more')")
+        page.keyboard.press("Escape")
+        back = js("[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector('label[for=s_Hemoglobin] button.test-page'), document.querySelector('label[for=s_Hemoglobin] button.test-page').getAttribute('aria-expanded')]")
+        check("…Tab from the open ? reaches Read more", on_more)
+        check("…Escape closes it and focus is back on its ?", back == [False, True, "false"], back)
+
+        page.keyboard.press("Enter")   # the ? again, from the keyboard
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        page.click("label[for=s_Creatinine] button.test-page")   # a press on another ? (not one "elsewhere": it's the popover's too)
+        got2 = js(POP)
+        exps = js(f"['Hemoglobin', 'Creatinine'].map(n => ({ROW_Q})(n)?.getAttribute('aria-expanded'))")
+        check("…a second ? (Creatinine) replaces the first's text in place",
+              got2 and got2["open"] and got2["label"] == "What is Creatinine?" and got2["text"] != hgb_text and exps == ["false", "true"], [got2, exps])
+        page.keyboard.press("Escape")
+
+        hd = js("""(() => { const b = document.querySelector('#charts .chart[data-lab="Hemoglobin"] .hd .test-page');
+          return b && [b.tagName, b.textContent.trim(), b.getAttribute('aria-label'), b.getAttribute('aria-expanded'), !!b.querySelector('.i-external-link')]; })()""")
+        page.click('#charts .chart[data-lab="Hemoglobin"] .hd button.test-page')
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        got3 = js(POP)
+        check("…the chart header's ? says “What is this test?”, is named “What is this test? Hemoglobin”, and opens the same text",
+              hd == ["BUTTON", "What is this test?", "What is this test? Hemoglobin", "false", False] and got3["label"] == "What is Hemoglobin?"
+              and got3["text"] == hgb_text, [hd, got3])
+        page.click('#charts .chart[data-lab="Hemoglobin"] .hd button.test-page')
+        again = js("""[document.getElementById('explainPop').matches(':popover-open'),
+          document.querySelector('#charts .chart[data-lab="Hemoglobin"] .hd button.test-page').getAttribute('aria-expanded')]""")
+        check("…the same ? again closes it", again == [False, "false"], again)
+
+        js("window.__nick1520 = CFG.labNicknames; CFG.labNicknames = {...CFG.labNicknames, Hemoglobin: 'Hgb (mine)'}; renderLabs()")
+        try:
+            nm = js(f"({ROW_Q})('Hemoglobin')?.getAttribute('aria-label')")
+            js(f"({ROW_Q})('Hemoglobin').click()")
+            got4 = js(POP)
+        finally:
+            js("CFG.labNicknames = window.__nick1520; renderLabs()")
+        check("…a renamed lab: the button and heading say the rename, the text is Hemoglobin's",
+              nm == "What is Hgb (mine)?" and got4["label"] == "What is Hgb (mine)?" and got4["title"] == "Hgb (mine)"
+              and hgb["measures"] in got4["text"] and hgb["why"] in got4["text"], [nm, got4])
+    except Exception as e:
+        check("Explanations (#1520) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def emergency_card_check(check, browser, base, cookies):
     """(#1126, #1162) The emergency card, as the owner whose cookies are given, on profile 1: Settings → About this
     person takes a blood type (the bar's Save) and emergency contacts (added, moved up, in order); Sharing → Emergency
@@ -23037,30 +23147,32 @@ def main():
             open_tab("labs")
             js("clearLabFilter()")
             settle(300)
-            rows_tp = js("""[...document.querySelectorAll('#seriesRows .srow')].map(r => [r.querySelector('input').id,
-              (r.querySelector('a.test-page') || {}).href || null])""")
-            want_tp = js("SERIES.filter(s => !s.watch && s.n >= 2).map(s => ['s_' + s.name.replace(/\\W/g, '_'), (testPage(s.name) || {}).url || null])")
+            # (#1520) a lab with an explanation has a ? button opening it in the app (explain_check, below), its link
+            # Read more in there: "button" here; a lab with a page alone keeps its link
+            rows_tp = js("""[...document.querySelectorAll('#seriesRows .srow')].map(r => { const t = r.querySelector('.test-page');
+              return [r.querySelector('input').id, !t ? null : t.tagName === 'BUTTON' ? 'button' : t.href || null]; })""")
+            want_tp = js("SERIES.filter(s => !s.watch && s.n >= 2).map(s => ['s_' + s.name.replace(/\\W/g, '_'), explainLab(s.name) ? 'button' : (testPage(s.name) || {}).url || null])")
             check("What is this test? (#163): the Labs list has a ? beside each lab with a page, none beside the rest",
                   sorted(rows_tp) == sorted(want_tp) and sum(1 for _, u in rows_tp if u) >= 11
-                  and dict(rows_tp).get("s_Hemoglobin") == "https://medlineplus.gov/lab-tests/hemoglobin-test/"
+                  and dict(rows_tp).get("s_Hemoglobin") == "button" and dict(rows_tp).get("s_WBC", "").startswith("https://medlineplus.gov/")
                   and dict(rows_tp).get("s_Blood_pressure__systolic", "x") is None, [rows_tp, want_tp])
-            hd_tp = js("[...document.querySelectorAll('#charts .chart .hd')].map(h => [h.querySelector('.name').textContent, (h.querySelector('a.test-page') || {}).textContent || null])")   # its ↗ an icon (#257)
-            check("…each chart's header says “What is this test?” where its lab has a page",
+            hd_tp = js("[...document.querySelectorAll('#charts .chart .hd')].map(h => [h.querySelector('.name').textContent, (h.querySelector('.test-page') || {}).textContent || null])")   # its ↗ an icon (#257)
+            check("…each chart's header says “What is this test?” where its lab has a page or an explanation",
                   hd_tp and all(t == "What is this test?" for _, t in hd_tp if t) and sum(1 for _, t in hd_tp if t) == js(
-                      "SERIES.filter(s => !s.watch && state.sel.has(s.name) && testPage(s.name)).length") > 0, hd_tp)
+                      "SERIES.filter(s => !s.watch && state.sel.has(s.name) && explainAny(s.name)).length") > 0, hd_tp)
             tp_all = js(TP_LINKS, "#seriesRows a.test-page") + js(TP_LINKS, "#charts a.test-page")
             check("…each the page's own address, nothing of the result or the person, in a new tab with no referrer, named for where it goes",
                   tp_all and not tp_bad(tp_all, "Labs"), tp_bad(tp_all, "Labs")[:4] or tp_all[:2])
             check("…the words say what it's about and where, as “What is this test? <lab>: “<page>” on MedlinePlus, opens in a new tab”",
-                  js("document.querySelector('#seriesRows label[for=s_Hemoglobin] a.test-page').getAttribute('aria-label')")
-                  == "What is this test? Hemoglobin: “Hemoglobin Test” on MedlinePlus, opens in a new tab")
+                  js("document.querySelector('#seriesRows label[for=s_WBC] a.test-page').getAttribute('aria-label')")
+                  == f"What is this test? WBC: “{js('testPage(\'WBC\').title')}” on MedlinePlus, opens in a new tab")
             # following one (its default action stopped here, so nothing leaves the machine) neither ticks the row's lab nor
             # opens the drawer row's trend
             follow = """sel => { const a = document.querySelector(sel); let went = null; a.addEventListener('click', e => { went = a.href; e.preventDefault(); }, {once: true});
               a.click(); return went; }"""
-            was = js("document.getElementById('s_Hemoglobin').checked")
-            went = js(follow, "#seriesRows label[for=s_Hemoglobin] a.test-page")
-            check("…following the list's ? leaves its lab ticked or not as it was", went and js("document.getElementById('s_Hemoglobin').checked") == was, [went, was])
+            was = js("document.getElementById('s_WBC').checked")
+            went = js(follow, "#seriesRows label[for=s_WBC] a.test-page")
+            check("…following the list's ? leaves its lab ticked or not as it was", went and js("document.getElementById('s_WBC').checked") == was, [went, was])
             open_tab("heatmap")
             settle(400)
             hm_tp = js("[...document.querySelectorAll('#hm g.hm-tq')].map(g => [g.querySelector('circle').dataset.tp, g.querySelector('title').textContent])")
@@ -23242,6 +23354,10 @@ def main():
                   not tp_seen, tp_seen[:6])
             open_tab("labs")
             settle(300)
+
+            # ---- #1520: a lab's explanation in the app (explain.js): Labs' list and its chart header open the popover
+            errs1520 = explain_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1520)", not errs1520, errs1520)
 
             # ---- Timeline: event sort toggle
             tab_click(page, "#tab-timeline")
@@ -33686,7 +33802,7 @@ def main():
             # the "What is this test?" link was inside the box's label, so a screen reader heard "Hemoglobin What is this
             # test? Hemoglobin: “Hemoglobin Test” on MedlinePlus, opens in a new tab 14.4 g/dL". The link beside it, named
             # on its own, as the accessibility tree gives them, for every lab of the matrix with a row
-            bad872, links872 = [], 0
+            bad872, links872, buttons872 = [], 0, 0
             for n872, j872 in M752.JUDGED.items():
                 if len(j872) < 2 or n872 not in ids866:
                     continue
@@ -33694,17 +33810,22 @@ def main():
                 shown872 = js(f"{row872}.querySelector('.nm').textContent")
                 want872 = f"{shown872}, {M752.CASES[n872][-1][5]} {unit_said(M752.UNITS[n872])}" + (f", {FLAG752[f872].split(' ', 1)[1]}" if f872 else "")
                 said872 = ax_said(page, "#" + ids866[n872])
-                tq872 = js(f"(() => {{ const a = {row872}.querySelector('a.test-page'); if (!a) return null; a.id ||= '{ids866[n872]}_tq'; return a.id; }})()")
-                link872 = ax_said(page, "#" + tq872) if tq872 else None
+                tq872 = js(f"(() => {{ const a = {row872}.querySelector('.test-page'); if (!a) return null; a.id ||= '{ids866[n872]}_tq'; return [a.id, a.tagName]; }})()")
+                link872 = ax_said(page, "#" + tq872[0]) if tq872 else None
                 if not said872 or said872[0] != want872:
                     bad872.append(f"{n872}: named “{said872 and said872[0]}”, not “{want872}”")
-                if tq872:
+                if tq872 and tq872[1] == "BUTTON":   # (#1520) a lab with an explanation: a ? button opening it in the app
+                    buttons872 += 1
+                    if not (link872 and link872[0] == f"What is {shown872}?"):
+                        bad872.append(f"{n872}: its ? button named “{link872 and link872[0]}”")
+                elif tq872:
                     links872 += 1
                     if not (link872 and link872[0].startswith(f"What is this test? {shown872}: ") and link872[0].endswith(", opens in a new tab")):
                         bad872.append(f"{n872}: its link named “{link872 and link872[0]}”")
             js("document.querySelectorAll('#seriesRows details').forEach(d => d.open = false)")
             check("#872: each lab's box in Labs' list is named by the lab and its latest alone (“Hemoglobin, 14.4 g/dL”, “ALT, 20 U/L, Flagged”), its "
-                  "“What is this test?” link beside it with its own name, not in the box's (as the accessibility tree gives them)", not bad872 and links872 >= 5, bad872 or links872)
+                  "“What is this test?” link (or ? button, #1520) beside it with its own name, not in the box's (as the accessibility tree gives them)",
+                  not bad872 and links872 + buttons872 >= 5, bad872 or [links872, buttons872])
             leave_profile(page)
             drop_profile([page], mpid)
             # ---- #781: one result twice, and a lab in two units (tests/ranges_matrix.py's COPIES): two imports, the same
