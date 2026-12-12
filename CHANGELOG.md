@@ -437,6 +437,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   as unreadable, which kept the cycle records until the profile was deleted (#1728).
 - Import history: undoing an export loaded with `server.manage import` discards only the uploads that load put back,
   never those an earlier load put back, whose records it had replaced, nor one an install from before kept (#1729).
+- Settings → Display → Units: two units picked in a row (weight, then height) and the page left at once no longer lose
+  the second on a slow network, where the one sent as the page is left could reach the server before the first and be
+  refused as changed since; now whichever arrives first, both are saved (#1730).
 
 ### Security
 
@@ -476,6 +479,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   session ended while its password was checked is refused, so it no longer lands over an admin's reset, starts a new
   session or leaves behind an authenticator secret for the owner's own setup to hand out. For a
   password hashed before the pepper, a sign-in no longer writes the old password's hash back over the new one (#1727).
+- An Outside connections switch (Health Link fetching, the sign-in provider, notifications, provider directory
+  updates) whose saved value can't be read back, saved on or off, is off until it's saved again, instead of falling
+  back to on; config show and the page say so, and saving it there works. Any saved server setting that can't be read back is
+  named once in the log; a sign-in length that can't be read ends no sign-in, the daily activity clean-up deletes
+  nothing while how many days to keep can't be read, and config reset and resetting a section take one away (#1735).
 
 ### Upgrade notes
 - **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
