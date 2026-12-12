@@ -1,0 +1,115 @@
+"""The documents of a profile's records, as the Documents page lists them (documents 1, #1399).
+
+A document of the records is a stored file (a row of `documents`) that a record's details link to: details of type
+"file" whose url names it (`DOC_URL`), on a record the assembled records still hold (one hidden by an edit isn't
+there, so neither is a document only it linked to). One file linked from two records (a letter listed on its own and
+attached to the visit it came with) is one document with both records' ids; its title, date and Kind are the first
+record's with a title, in the details' order (as the activity log names an opened document, records.document_title).
+
+Its Kind, until the catalogue's (documents 3) says otherwise, is the one this slice can work out from the records
+alone (design §5.2): a key document (keydocs) is "key"; a record a bill or a payment's receipt points at is "bill"; a
+record found by a lab PDF's key ("pdf-labs:file:...") is "lab"; then by the record's kind: a letter or a message is
+"letter", a procedure, visit or contact "report", imaging or a study "imaging"; else "other".
+
+A download is named on the server from the records, never from the request (file_name): the record's day, a space,
+its title as shown, every character but letters, digits, spaces and .,()&'- made a space, at most 120 characters,
+then the stored file's extension; disposition() makes the Content-Disposition header of it.
+
+listing() is what GET /api/profiles/{pid}/documents answers: the records' part kept with the records' revision
+(records.document_list), joined with the documents rows, their text's state and their size (crypto.plain_size, which
+reads a file's 19-byte header, never its content).
+"""
+import re
+import unicodedata
+import urllib.parse
+
+from . import edits
+
+DOC_URL = re.compile(r"/documents/([^/#?]+)")
+
+KINDS = {"letter": "Letter", "report": "Report", "imaging": "Imaging", "lab": "Lab report", "referral": "Referral",
+         "rx": "Prescription", "bill": "Bill or statement", "insurance": "Insurance", "form": "Form or consent",
+         "key": "Key document", "other": "Other"}
+
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_EXT = re.compile(r"[a-z0-9]{1,8}")
+_KEPT = set(".,()&'-")
+STEM_MAX = 120
+
+
+def default_kind(e, bills):
+    """The Kind a document takes from the record that names it (see the module's docstring); bills: the ids of the
+    records a bill or a payment's receipt points at."""
+    if e.get("keyDoc"):
+        return "key"
+    if e.get("id") in bills:
+        return "bill"
+    if any(isinstance(k, str) and k.startswith("pdf-labs:file:") for k in edits.keys_of(e)):
+        return "lab"
+    k = e.get("k")
+    if k in ("letter", "message"):
+        return "letter"
+    if k in ("procedure", "visit", "contact"):
+        return "report"
+    if k in ("imaging", "study"):
+        return "imaging"
+    return "other"
+
+
+def _bills(data):
+    oop = data.get("oop") if isinstance(data.get("oop"), dict) else {}
+    out = {b.get("file") for b in oop.get("bills") or [] if isinstance(b, dict)}
+    out |= {p.get("receipt") for p in oop.get("payments") or [] if isinstance(p, dict)}
+    out.discard(None)
+    return out
+
+
+def listed(data):
+    """{document id: {"events": [the ids of the records linking to it, ascending], "title", "t" (YYYY-MM-DD), "kind"}}
+    of the assembled records data (see the module's docstring)."""
+    events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}
+    bills = _bills(data)
+    links, first = {}, {}
+    for k, d in (data.get("details") or {}).items():
+        if not (isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str)):
+            continue
+        if not str(k).lstrip("-").isdigit() or int(k) not in events:
+            continue
+        m = DOC_URL.search(d["url"])
+        if not m:
+            continue
+        doc, e = m.group(1), events[int(k)]
+        links.setdefault(doc, set()).add(int(k))
+        title = e.get("title")
+        if doc not in first or (not first[doc][1] and isinstance(title, str) and title.strip()):
+            first[doc] = (e, isinstance(title, str) and bool(title.strip()))
+    out = {}
+    for doc, ids in links.items():
+        e = first[doc][0]
+        title = e.get("title").strip() if isinstance(e.get("title"), str) and e.get("title").strip() else None
+        t = e.get("t")
+        out[doc] = {"events": sorted(ids), "title": title,
+                    "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None,
+                    "kind": default_kind(e, bills)}
+    return out
+
+
+def file_name(title, day, ext):
+    """A download's file name: "YYYY-MM-DD <title>.<ext>" (Global Constraints of documents 1), safe in any file system
+    and in a header: letters, digits, spaces and .,()&'- only; no leading dot; at most 120 characters before the ext."""
+    t = unicodedata.normalize("NFC", title if isinstance(title, str) else "")
+    t = "".join(c if c == " " or c in _KEPT or unicodedata.category(c)[0] == "L" or unicodedata.category(c) == "Nd"
+                else " " for c in t)
+    t = " ".join(t.split()).lstrip(". ")
+    if not t:
+        t = "Document"
+    stem = (day + " " + t) if isinstance(day, str) and _DAY.fullmatch(day) else t
+    stem = stem[:STEM_MAX].rstrip(". ") or "Document"
+    return stem + "." + ext if isinstance(ext, str) and _EXT.fullmatch(ext) else stem
+
+
+def disposition(name):
+    """The Content-Disposition header downloading a file as name (RFC 6266: an ASCII fallback, then the UTF-8 name)."""
+    plain = "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in name)   # file_name makes none of
+    # the quote, backslash or control characters, but a header can't be split by a name made some other way
+    return 'attachment; filename="' + plain + "\"; filename*=UTF-8''" + urllib.parse.quote(name, safe="")
