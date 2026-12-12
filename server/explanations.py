@@ -15,7 +15,7 @@ connection, #59); the checked addresses are for reviewers and never reach the pa
 check() on the file; python3 -m server.explanations [FILE] runs it on a draft. SANGUITY_EXPLANATIONS points elsewhere
 (tests only).
 """
-import json, os, re, urllib.parse
+import json, os, re, sys, urllib.parse
 
 from . import lab_keys, lab_pages
 
@@ -34,6 +34,60 @@ _TOP = {"_about", "_review", "_style", "sources", "labs", "panels", "units", "te
 _LAB = {"labs", "aka", "measures", "why", "source", "checked", "reviewed", "allow"}
 _PLAIN = re.compile(r"[A-Za-z0-9 .,;:'()/%-]+")
 _MARKUP = re.compile(r"[<>&\"]|http|www\.", re.I)
+
+
+# The wording lint: words that can read as a verdict on a result (which way it went, or what it is worth). The
+# design's list, plus the same verdicts in their other forms. It is a floor, not a fence: a reviewer who meets another
+# verdict word adds it here. Matched as whole words in any case, so "follow" and "highlight" pass.
+REFUSED = ("normal", "abnormal", "high", "low", "elevated", "raised", "decreased", "increased", "above", "below",
+           "means", "indicates", "sign of", "risk of",
+           "normally", "abnormally", "abnormality", "higher", "lower", "highest", "lowest", "increase", "increases",
+           "decrease", "decreases", "rise", "rises", "rising", "falls", "indicate", "indicated", "healthy", "unhealthy",
+           "dangerous", "worrying", "concerning")
+# words that speak to the reader about their own results or care: never passed by allow
+ADVICE = ("you should", "your result", "your results", "if your", "you have", "you need", "you must", "your doctor",
+          "your provider")
+# numbers that read as a range or a cut-off, or a value with its unit: never passed by allow. Units in words ("grams
+# per decilitre") pass.
+_NUMBERS = ((re.compile(r"\d(?:[.,]\d+)?\s*(?:-|to)\s*\d", re.I), "has a number range or cut-off"),
+            (re.compile(r"[<>]\s*\d"), "has a number range or cut-off"),
+            (re.compile(r"\d\s*(?:%|[a-z]+/|(?:mg|g|kg|mcg|ug|ng|pg|mol|mmol|umol|nmol|pmol|meq|iu|u|l|dl|ml|ul|fl|mm|cm"
+                        r"|mmhg|bpm)\b)", re.I), "has a number with a unit"))
+
+
+def _words(phrase):
+    """A phrase as whole words in any case, any run of spaces between its words."""
+    return re.compile(r"\b" + r"\s+".join(map(re.escape, phrase.split())) + r"\b", re.I)
+
+
+def lint(text, allow=(), exempt=()):
+    """What in a text can read as a verdict, a range, a cut-off or advice, each as the end of a sentence (empty:
+    nothing). allow phrases (whole words) are taken out before the verdict words are looked for; exempt words are
+    skipped. Advice and numbers are looked for in the whole text: no allow passes them."""
+    found = []
+    for p in ADVICE:
+        if _words(p).search(text):
+            found.append(f"says “{p}”, which speaks to the reader with advice.")
+    for rx, what in _NUMBERS:
+        for m in rx.finditer(text):
+            found.append(f"{what} (“{m.group(0)}”).")
+    rest = text
+    for p in allow:
+        rest = _words(p).sub(" ", rest)
+    skip = {w.lower() for w in exempt}
+    for w in REFUSED:
+        if w not in skip and _words(w).search(rest):
+            found.append(f"says “{w}”, which can read as a verdict on a result.")
+    return found
+
+
+def _signs(phrase):
+    """Whether an allow phrase is one a reviewer may sign: it holds a refused verdict word, and no advice or number."""
+    if any(_words(p).search(phrase) for p in ADVICE) or re.search(r"\d", phrase):
+        return "can't pass advice or a number."
+    if not any(_words(w).search(phrase) for w in REFUSED):
+        return "passes no word the lint refuses."
+    return None
 
 
 class ExplanationsError(ValueError):
@@ -108,10 +162,25 @@ def check(doc, size=None):
         if not isinstance(e.get("source"), str) or e["source"] not in sources:
             bad.append(f"{where}: source must name one of sources ({', '.join(sources) or 'none given'}).")
 
-    def text(e, where, field, most_sentences, most_chars, **kw):
-        fault = _text_fault(e.get(field), most_sentences, most_chars, **kw)
+    def text(e, where, field, most_sentences, most_chars, exempt=(), **kw):
+        v = e.get(field)
+        fault = _text_fault(v, most_sentences, most_chars, **kw)
         if fault:
             bad.append(f"{where}: {field} {fault}")
+        if isinstance(v, str):
+            allow = e.get("allow") if isinstance(e.get("allow"), list) else []
+            bad.extend(f"{where}: {field} {x}" for x in lint(v, [p for p in allow if isinstance(p, str)], exempt))
+
+    def allowed(e, where, fields):
+        allow = e.get("allow", [])
+        if not isinstance(allow, list) or not all(lab_pages._text(p) for p in allow):
+            bad.append(f"{where}: allow must be a list of phrases.")
+            return
+        said = " ".join(e[f] for f in fields if isinstance(e.get(f), str))
+        for p in allow:
+            fault = _signs(p) or (None if _words(p).search(said) else "isn't in its text.")
+            if fault:
+                bad.append(f"{where}: allow “{p}” {fault}")
 
     keys = lab_keys.Keys()
     for i, e in enumerate(labs):
@@ -130,8 +199,54 @@ def check(doc, size=None):
             bad += keys.add(where, ls, aka)
         text(e, where, "measures", 3, 350)
         text(e, where, "why", 2, 250)
+        allowed(e, where, ("measures", "why"))
         source(e, where)
         bad += _checked(e, where, need=True)
         if not isinstance(e.get("reviewed"), bool):
             bad.append(f"{where}: reviewed must be true or false.")
+    for i, e in enumerate(doc.get("panels") if isinstance(doc.get("panels"), list) else []):
+        if isinstance(e, dict):
+            where = f"panel {e.get('id')}"
+            text(e, where, "text", 3, 350)
+            allowed(e, where, ("text",))
+    for i, e in enumerate(doc.get("units") if isinstance(doc.get("units"), list) else []):
+        if isinstance(e, dict):
+            us = e.get("units")
+            where = f"unit {us[0] if isinstance(us, list) and us else '?'}"
+            text(e, where, "text", 1, 160)
+            v = e.get("says")
+            if isinstance(v, str):
+                bad.extend(f"{where}: says {x}" for x in lint(v, [p for p in e.get("allow", []) if isinstance(p, str)]))
+            allowed(e, where, ("text", "says"))
+    for i, e in enumerate(doc.get("terms") if isinstance(doc.get("terms"), list) else []):
+        if isinstance(e, dict):
+            where = f"term {e.get('id')}"
+            own = [w for w in REFUSED if isinstance(e.get("term"), str) and _words(w).search(e["term"])] \
+                if e.get("group") == "results" else []
+            text(e, where, "text", 3, 350, exempt=own)
+            allowed(e, where, ("text",))
     return bad
+
+
+def main(argv):
+    """python3 -m server.explanations [FILE]: the checks and the wording lint on FILE (the shipped file if none), so a
+    reviewer runs on a draft what tests/test_explanations.py runs."""
+    path = argv[0] if argv else EXPLANATIONS_FILE
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"{path}: can't be read as JSON ({e}).")
+        return 1
+    bad = check(doc, os.path.getsize(path))
+    for b in bad:
+        print(b)
+    if bad:
+        return 1
+    print(f"{path}: {len(doc['labs'])} labs, {len(doc['panels'])} panels, {len(doc['units'])} units, "
+          f"{len(doc['terms'])} terms; no problems.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
