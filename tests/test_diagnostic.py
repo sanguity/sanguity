@@ -782,12 +782,23 @@ class Canary(unittest.TestCase):
             raise ValueError(f"{CANARY} canary@example.org 203.0.113.77 1913-04-05")
         except ValueError:
             logging.getLogger("sanguity.sync").exception("pull of connection %s", CANARY)
+        # a route whose path holds the canary ({doc}): its template is kept, never the path (main.guard reads
+        # scope["route"], not request.url); logged as uvicorn logs it
+        # weakened: _document is made to fail only so a request through a route with a path parameter raises; the route, guard and filter are real
+        with mock.patch.object(main, "_document", side_effect=KeyError(CANARY)):
+            try:
+                self.c["ada"].get(BASE + f"/api/profiles/{self.pids[0]}/documents/{CANARY}-letter.pdf")
+            except KeyError as exc:
+                logging.getLogger("uvicorn.error").error("Exception in ASGI application\n", exc_info=exc)
         j = self.c["ada"].get(BASE + "/api/diagnostic?errors=1").json()
-        self.assertEqual(len(j["report"]["errors"]), 3)
+        self.assertEqual(len(j["report"]["errors"]), 4)
+        doc = j["report"]["errors"][0]
+        self.assertEqual((doc.get("route"), doc["thread"]), ("GET /api/profiles/{pid}/documents/{doc}", "request"))
+        self.assertIn("server/main.py:", " ".join(doc["frames"]))
         self.clean(json.dumps(j["report"]))
         if shutil.which("node") or os.environ.get("CI"):
             self.clean(node("diagText(DATA, {})", j))
-            self.assertIn("## Recent errors\nerrors: 3\n", node("diagText(DATA, {})", j))
+            self.assertIn("## Recent errors\nerrors: 4\n", node("diagText(DATA, {})", j))
 
 
 if __name__ == "__main__":
