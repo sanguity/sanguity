@@ -96,14 +96,17 @@ def tolerant(lay):
 
 
 # ------------------------------------------------------------------ reading a document's pages, with marks
-CODES = ("unsure", "tenfold", "decimals", "flag", "glued", "stray")
-WHY = ("not_result", "not_number", "no_table")
+CODES = ("unsure", "tenfold", "decimals", "flag", "norange", "glued", "stray")
+WHY = ("not_result", "not_number", "no_table", "panel_digits", "panel_empty", "undated")
 _STRAY_TOKEN = re.compile("[" + re.escape(STRAY_CHARS) + "]{1,2}")
 _LETTERS = re.compile(r"[A-Za-z]{1,2}")
 _TIMES = {10: "ten times", 100: "a hundred times"}
 _PART = {10: "a tenth", 100: "a hundredth"}
 _UNREAD = {"not_result": "This line is in the results table, but it couldn't be read as a result.",
-           "no_table": "The results table's headings weren't read on this page, so this line wasn't read as a result."}
+           "no_table": "The results table's headings weren't read on this page, so this line wasn't read as a result.",
+           "panel_digits": "This line looks like a section heading but holds numbers: if it is a result, enter it.",
+           "panel_empty": "Nothing was read under this heading: check the report for results here.",
+           "undated": "We couldn't read when these results were collected: enter the date and the result."}
 
 
 def _flat(line):
@@ -163,6 +166,8 @@ def _checks(r, lay, removed, confs, line):
             say("flag", f'Read with the flag "{flag}", which doesn\'t fit "{value}" against the printed range ({rng}).')
         elif not flag and way in ("H", "L"):
             say("flag", f'Read with no flag, though "{value}" is outside the printed range ({rng}).')
+    if x is not None and lo is None and hi is None:
+        say("norange", "Its range wasn't read, so the value couldn't be checked against it: compare it with the report.")
     if r.get("_glued"):
         say("glued", f'The value and its flag were read run together ("{r["_glued"]}").')
     if removed:
@@ -220,11 +225,28 @@ def read(pages, sources, marks, lay):
             got.append(unstray(line) if ocr else (line, [], list(range(len(line)))))
         clean.append(got)
         texts.append([i for i, (t, _, _) in enumerate(got) if t.strip()])
-    at = []
+    ocr = lambda p: sources[p - 1:p] == ["ocr"]   # noqa: E731  page p (1-based) recognised
+    at, seen = [], []
     results, meta, problems = pdf_labs._read_report("scan", ["\n".join(clean[p][i][0] for i in texts[p]) for p in range(len(clean))],
-                                                    tolerant(lay), at=at)
+                                                    tolerant(lay), at=at, seen=seen,
+                                                    heading=lambda p, text: not (ocr(p) and any(c.isdigit() for c in text)))
     original = lambda p, i: _flat(pages[p][i])   # noqa: E731
     unread = []
+    line_of = lambda p, n: texts[p - 1][n - 1]   # noqa: E731  the page's line from _read_report's count of its non-blank lines
+    under = [(p, n) for p, n in at] + [(p, n) for kind, p, n in seen if kind == "undated"]   # rows read, dated or not
+    heads = [(p, n) for kind, p, n in seen if kind == "panel"]
+    for kind, p, n in seen:
+        if not ocr(p):
+            continue
+        if kind == "panel":
+            nxt = min((m for q, m in heads if q == p and m > n), default=None)
+            if any(q == p and m > n and (nxt is None or m < nxt) for q, m in under):
+                continue
+            kind = "panel_empty"
+        elif kind == "heading":
+            kind = "panel_digits"
+        i = line_of(p, n)
+        unread.append((p, i + 1, original(p - 1, i).strip(), kind, _UNREAD[kind]))
     for p, n, _ in problems["unmatched"]:
         if sources[p - 1:p] == ["ocr"]:
             i = texts[p - 1][n - 1]

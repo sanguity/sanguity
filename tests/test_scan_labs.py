@@ -569,11 +569,7 @@ class Marks(unittest.TestCase):
                          'Read as "43", about ten times the printed range (3.5-5.3). A lost decimal point reads this way.')
 
     def test_a_glued_flag_and_a_missed_digit(self):
-        def glue(ws):
-            v, f = word(ws, "11.4", "HEMOGLOBIN"), word(ws, "L", "HEMOGLOBIN")
-            v.update(text="1.4L", width=f["left"] + f["width"] - v["left"])
-            ws.remove(f)
-        got = scanned(glue)
+        got = scanned(glue_hemoglobin)
         row = next(r for r in got["rows"] if r["name"] == "HEMOGLOBIN")
         self.assertEqual((row["value"], row["flag"]), ("1.4", "L"))
         self.assertEqual(codes(got, "HEMOGLOBIN"), ["tenfold", "glued"])   # 1.4 is under 11.7-15.5, as "L" says: no flag mark
@@ -668,6 +664,93 @@ class Marks(unittest.TestCase):
         got = scan_read.read([[l["text"] for l in ls]], ["ocr"], [None], quest)
         self.assertEqual(next(c["words"] for r in got["rows"] if r["name"] == "GLUCOSE" for c in r["checks"]),
                          'Stray marks were read on this line (";", ";", ";", ";", ";" and 4 more). Specks on a page can hide a decimal point.')
+
+
+def page1(edit, source="ocr"):
+    """Page 1's recognised lines, changed by `edit(lines)`, read by scan_read as a `source` page (no marks)."""
+    lines = [l["text"] for l in ocr_lines.lines(placed(generate.quest()[0]))]
+    edit(lines)
+    return scan_read.read([lines], [source], [None], quest), lines
+
+
+def at(lines, start):   # the index of the line that starts (after its indent) with `start`
+    return next(i for i, t in enumerate(lines) if t.strip().startswith(start))
+
+
+def why(got):
+    return [(u["why"]["code"], u["text"]) for u in got["unread"]]
+
+
+class FixRound1(unittest.TestCase):
+    """The review's probes (2026-12-12, rulings R1-R3): a value or a line with something on it never goes by unmarked."""
+
+    def test_a_number_without_its_range_is_marked_norange(self):
+        probe = "  POTASSIUM        43 H     mmol/L    AMD"
+        def edit(lines):
+            lines[at(lines, "POTASSIUM")] = probe
+        got, _ = page1(edit)
+        row = next(r for r in got["rows"] if r["name"] == "POTASSIUM")
+        self.assertEqual((row["value"], row["flag"], row["range"], codes(got, "POTASSIUM")), ("43", "H", "", ["norange"]))
+        self.assertEqual(row["checks"][0]["words"],
+                         "Its range wasn't read, so the value couldn't be checked against it: compare it with the report.")
+        self.assertEqual(codes(page1(edit, "layer")[0], "POTASSIUM"), [])
+
+    def test_flag_and_decimals_need_a_range_read(self):
+        for line in ("  POTASSIUM        43 H     AMD", "  POTASSIUM        4.312     AMD",
+                     "  POTASSIUM        43 H     NON-REACTIVE    AMD", "  POTASSIUM        43     NON-REACTIVE    AMD",
+                     "  POTASSIUM        4.312     NON-REACTIVE    AMD"):
+            def edit(lines):
+                lines[at(lines, "POTASSIUM")] = line
+            got, _ = page1(edit)
+            self.assertEqual(codes(got, "POTASSIUM"), ["norange"], line)
+
+    def test_a_text_value_without_a_range_is_not_marked(self):
+        def edit(lines):
+            lines[at(lines, "POTASSIUM")] = "  POTASSIUM        NON-REACTIVE     AMD"
+        got, _ = page1(edit)
+        self.assertEqual(codes(got, "POTASSIUM"), [])
+        self.assertEqual(next(r["value"] for r in got["rows"] if r["name"] == "POTASSIUM"), "NON-REACTIVE")
+
+    def test_a_heading_with_digits_is_listed_and_names_no_panel(self):
+        probe = "SODIUM 140 136-145 mmol/L AMD"
+        def edit(lines):
+            lines.insert(at(lines, "GLUCOSE") + 1, probe)
+        got, lines = page1(edit)
+        self.assertEqual(why(got), [("panel_digits", probe)])
+        self.assertEqual(got["unread"][0]["line"], lines.index(probe) + 1)
+        self.assertEqual(got["unread"][0]["why"]["words"],
+                         "This line looks like a section heading but holds numbers: if it is a result, enter it.")
+        self.assertEqual(next(r["panel"] for r in got["results"] if r["name"] == "UREA NITROGEN (BUN)"), "COMPREHENSIVE METABOLIC PANEL")
+        self.assertEqual([r for r in got["results"] if r["panel"] == probe], [])
+        layer = page1(edit, "layer")[0]   # a text layer as today: the line is the panel of the rows after it
+        self.assertEqual((layer["unread"], next(r["panel"] for r in layer["results"] if r["name"] == "UREA NITROGEN (BUN)")), ([], probe))
+
+    def test_a_heading_with_nothing_under_it_is_listed(self):
+        def before_next(lines):
+            lines.insert(at(lines, "CBC (INCLUDES"), "GLUCOSE")
+        def at_page_end(lines):
+            lines.insert(at(lines, "Page 1 of 2"), "GLUCOSE")
+        for edit in (before_next, at_page_end):
+            got, lines = page1(edit)
+            self.assertEqual(why(got), [("panel_empty", "GLUCOSE")], edit.__name__)
+            self.assertEqual(got["unread"][0]["line"], lines.index("GLUCOSE") + 1, edit.__name__)
+            self.assertEqual(got["unread"][0]["why"]["words"], "Nothing was read under this heading: check the report for results here.")
+            self.assertEqual(len(got["results"]), 20, edit.__name__)
+            self.assertEqual(page1(edit, "layer")[0]["unread"], [], edit.__name__)
+
+    def test_rows_without_a_date_read_are_each_listed(self):
+        def edit(lines):
+            i = at(lines, "Gender:")
+            lines[i] = lines[i].replace("Collected:", "Col1ected:")
+        got, lines = page1(edit)
+        self.assertEqual((got["results"], got["rows"], got["problems"]["undated"]), ([], [], 20))
+        self.assertEqual({u["why"]["code"] for u in got["unread"]}, {"undated"})
+        self.assertEqual([u["line"] for u in got["unread"]],
+                         [i + 1 for i, t in enumerate(lines) if t.startswith("  ") and t.rstrip().endswith("AMD")])
+        self.assertEqual(got["unread"][0]["why"]["words"],
+                         "We couldn't read when these results were collected: enter the date and the result.")
+        layer = page1(edit, "layer")[0]
+        self.assertEqual((layer["unread"], layer["problems"]["undated"]), ([], 20))
 
 
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran

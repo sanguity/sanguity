@@ -202,9 +202,14 @@ def _when(m):
     return f"{y:04d}-{mo:02d}-{d:02d}T{h:02d}:{mi:02d}:00" + _TZ.get((m.groupdict().get("tz") or "").upper(), "")
 
 
-def _read_report(rel, pages, lay, at=None):
-    """(results, meta, problems) for one report. With `at` a list, each result appended also appends its (page, line). problems: {"unmatched": ["page 1 line 14", ...], "undated": n,
-    "unreadable_pages": [n, ...]}."""
+def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
+    """(results, meta, problems) for one report. problems: {"unmatched": ["page 1 line 14", ...], "undated": n,
+    "unreadable_pages": [n, ...]}.
+
+    For a scanned read (scan_read): with `at` a list, each result appended also appends its (page, line); with `seen`
+    a list, each panel heading taken appends ("panel", page, line), each result left out for want of a date
+    ("undated", page, line), and each heading `heading(page, text)` refused ("heading", page, line). A refused heading
+    names no panel: the rows after it keep the panel before it."""
     results, meta = [], {"provider": "", "specimen": ""}
     unmatched, undated, bad_pages = [], 0, []
     collected, panel = None, ""
@@ -238,6 +243,8 @@ def _read_report(rel, pages, lay, at=None):
             if r:
                 if not collected:
                     undated += 1
+                    if seen is not None:
+                        seen.append(("undated", p, n))
                     continue
                 if indent <= header_indent + 1:   # a lone test, printed at the panels' level: its own order
                     panel = ""
@@ -245,7 +252,13 @@ def _read_report(rel, pages, lay, at=None):
                 if at is not None:
                     at.append((p, n))
             elif len(cells) == 1 and indent <= header_indent + 1 and lay.PANEL.fullmatch(stripped):
+                if heading is not None and not heading(p, stripped):
+                    if seen is not None:
+                        seen.append(("heading", p, n))
+                    continue
                 panel = stripped
+                if seen is not None:
+                    seen.append(("panel", p, n))
             else:
                 unmatched.append((p, n, stripped))
     return results, meta, {"unmatched": unmatched, "undated": undated, "bad_pages": bad_pages}
