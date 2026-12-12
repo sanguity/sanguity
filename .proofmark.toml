@@ -172,5 +172,8 @@ user_docs = ["README.md"]
 [deploy]
 dev_after_merge = true
 
+[git]
+pr_base = "dev"
+
 [handoff]
 dir = "~/sanguity-handoff"
