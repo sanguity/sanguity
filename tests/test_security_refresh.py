@@ -175,6 +175,7 @@ ROUTES = {
     ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"), ("PATCH", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1563: done alone)
     # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
     ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
+    ("GET", "/api/diagnostic"): (USER, None),   # the diagnostic report (#1118)
     ("GET", "/api/profiles/{pid}/requests"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/requests"): (USER, "editor"),   # (#1133)
     ("PUT", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"),
     ("PUT", "/api/profiles/{pid}/requests/{rid}/import"): (USER, "editor"),
@@ -363,7 +364,8 @@ class Reach(unittest.TestCase):
             (O, [p + "/activity", p + "/links"]),
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
                 "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory"]),
-            (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user"]),
+            (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user",
+                "/api/diagnostic"]),
         ]
         for rule, paths in table:
             for path in paths:

@@ -116,7 +116,10 @@ FIELDS["settings_default"] = {k: BOOL for k in sorted(SETTINGS_IN)}
 
 
 class Invalid(ValueError):
-    """A report that isn't only typed fields; its message is the section and field, never the value."""
+    """A report that isn't only typed fields; its message, and `where`, the section and field, never the value."""
+    def __init__(self, where):
+        super().__init__(where)
+        self.where = where
 
 
 # [0-9], not \d (which takes any script's digits); fullmatch, so no trailing newline gets through

@@ -6,7 +6,7 @@ section and field, never the value. Fictional data only.
 
   python3 tests/test_diagnostic.py
 """
-import json, os, sys, tempfile, unittest
+import contextlib, json, os, re, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,8 +19,8 @@ for d in ("records", "keys"):
 sys.path.insert(0, ROOT)
 
 from server import main   # noqa: E402,F401  (first: the route modules import it)
-from server import (accounts, crypto, db as dbm, diagnostic, general, profiles as prof, records, server_settings,   # noqa: E402
-                    settings, share_links)
+from server import (accounts, crypto, db as dbm, diagnostic, general, journal, notify, oidc, outside, profiles as prof,   # noqa: E402
+                    records, server_settings, settings, share_links, twofactor)
 
 
 CTX = None
@@ -37,6 +37,25 @@ def tearDownModule():
 
 
 PEOPLE = {"ada": True, "bea": True, "vic": False}   # name: an admin
+PASSWORD, ADA_SECRET = "a fictional long passphrase", "JBSWY3DPEHPK3PXP"
+H = {"X-Sanguity": "1"}
+
+
+def client():
+    from fastapi.testclient import TestClient
+    return TestClient(main.app, base_url="http://testserver")
+
+
+def signed_in(username, secret=None, base=""):
+    """A client signed in as username (with the authenticator app's code now when it has one), under the URL base."""
+    c = client()
+    r = c.post(base + "/api/login", json={"username": username, "password": PASSWORD}, headers=H)
+    assert r.status_code == 200, r.text
+    if secret:
+        code = twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        r = c.post(base + "/api/login/code", json={"ticket": r.json()["ticket"], "code": code}, headers=H)
+        assert r.status_code == 200, r.text
+    return c
 
 
 def people(db):
@@ -44,8 +63,8 @@ def people(db):
     admins the install has several accounts, so an admin needs a second factor of their own (main.admin)."""
     for name, admin in PEOPLE.items():
         if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
-            accounts.create(db, name, password="a fictional long passphrase", is_admin=admin)
-    db.execute("UPDATE users SET totp_secret=? WHERE username='ada'", (crypto.enc("JBSWY3DPEHPK3PXP"),))
+            accounts.create(db, name, password=PASSWORD, is_admin=admin)
+    db.execute("UPDATE users SET totp_secret=? WHERE username='ada'", (crypto.enc(ADA_SECRET),))
 
 
 class People(unittest.TestCase):
@@ -148,7 +167,7 @@ class Build(People):
     def test_admin_needing_a_second_factor_gets_the_short_report(self):
         r = diagnostic.build(self.db, self.session("bea"))
         self.assertEqual(r["server"], {"role": "admin, second factor needed"})
-        self.assertNotIn("settings", r)
+        self.assertFalse({"accounts", "backups", "settings", "settings_default"} & set(r))
 
     def test_versions(self):
         for env, want in (("0.4.0-rc.1", "0.4.0-rc.1"), ("nightly", "unknown"), ("0.4.0 Zq7", "unknown")):
@@ -238,6 +257,163 @@ class Profiles(People):
 
     def test_working_links(self):
         self.assertEqual((share_links.working(self.db, self.p1), share_links.working(self.db, self.p3)), (1, 0))
+
+
+class Route(People):
+    """GET /api/diagnostic: anyone signed in with nothing left to set up (main.user), logged without its content."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.c = {"ada": signed_in("ada", ADA_SECRET), "vic": signed_in("vic")}
+
+    @contextlib.contextmanager
+    def held_at_password_change(self, name):
+        self.db.execute("UPDATE users SET must_change_pw=1 WHERE username=?", (name,))
+        try:
+            yield
+        finally:
+            self.db.execute("UPDATE users SET must_change_pw=0 WHERE username=?", (name,))
+
+    @contextlib.contextmanager
+    def two_factor_required(self):
+        dbm.meta_set(self.db, "require_2fa", "1")
+        try:
+            yield
+        finally:
+            dbm.meta_set(self.db, "require_2fa", None)
+
+    def test_gates(self):
+        self.assertEqual(client().get("/api/diagnostic").status_code, 401)
+        with self.held_at_password_change("vic"):
+            self.assertEqual(self.c["vic"].get("/api/diagnostic").status_code, 403)
+        with self.two_factor_required():   # vic has no second factor: held at its setup, as at every user route
+            self.assertEqual(self.c["vic"].get("/api/diagnostic").status_code, 403)
+        self.assertEqual(self.c["vic"].get("/api/diagnostic").status_code, 200)
+
+    def test_answer(self):
+        r = self.c["vic"].get("/api/diagnostic")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers["cache-control"], "no-store")
+        j = r.json()
+        self.assertEqual((j["issue_template"], j["report"]["server"]), ("bug-report.yml", {"role": "not an admin"}))
+        self.assertIn("browser", j["fields"])
+        self.assertEqual(j["fields"], diagnostic.public_fields())
+        self.assertEqual(self.c["ada"].get("/api/diagnostic").json()["report"]["server"]["role"], "admin")
+
+    def test_activity_entry_without_content(self):
+        self.c["ada"].get("/api/diagnostic")
+        row = self.db.execute("SELECT * FROM activity WHERE action='diagnostic' ORDER BY id DESC").fetchone()
+        self.assertIsNone(row["profile_id"])
+        self.assertEqual(row["actor"], "ada")
+        self.assertEqual(json.loads(crypto.dec(row["detail"])), {"errors": False})
+
+    def test_a_bad_value_is_a_500_without_it(self):
+        with mock.patch.object(diagnostic, "_sanguity", lambda now: {"version": "Zq7Canary"}), \
+                self.assertLogs(level="ERROR") as logs:
+            r = client_as(self.c["vic"], raise_server_exceptions=False).get("/api/diagnostic")
+        self.assertEqual(r.status_code, 500)
+        self.assertNotIn("Zq7Canary", r.text + "\n".join(logs.output))
+        self.assertIn("sanguity.version", "\n".join(logs.output))
+
+
+def client_as(c, **kw):
+    """A new client with c's cookies (its session), made with kw."""
+    from fastapi.testclient import TestClient
+    out = TestClient(main.app, base_url="http://testserver", **kw)
+    out.cookies.update(c.cookies)
+    return out
+
+
+CANARY = "Zq7Canary"
+# a fictional install filled with the canary in every free-text place there is (#1118, the issue's "done when")
+CANARY_DATA = {
+    "built": "2026-11-01T00:00:00+00:00", "source": "fictional",
+    "events": [{"id": 1, "t": "1913-04-05T09:00:00", "k": "visit", "title": "Zq7Canary visit", "sub": "Dr. Zq7Canary"},
+               {"id": 2, "t": "1913-04-05", "k": "claim", "title": "Zq7Canary Clinic", "sub": "Zq7Canary Clinic"},
+               {"id": 3, "t": "1913-04-05T08:00:00", "k": "labitem", "title": "Zq7Canary lab", "sub": ""}],
+    "details": {"2": {"type": "claim", "provider": "Zq7Canary Clinic", "billed": 120.0}},
+    "labs": [{"name": "Zq7Canary lab", "unit": "g/dL", "panel": "Zq7Canary panel", "n": 1, "txt": [],
+              "pts": [["1913-04-05T08:00:00", 13.1, 12, 16, ""]]}],
+    "outOfPocket": {"payments": [{"date": "1913-04-05", "amount": 25.0, "payee": "Zq7Canary Pharmacy",
+                                  "memo": "canary@example.org"}]}}
+CANARY_RESTART = {"URL_BASE": "/zq7canary", "FORWARDED_ALLOW_IPS": "203.0.113.77", "RECEIVER_TRUSTED_PROXIES": "203.0.113.78",
+                  "TZ": "America/Chicago", "OUTBOUND_PROXY": "http://zq7canary-proxy.example.org:3128",
+                  "OUTBOUND_PROXY_USER": "zq7canary-user", "OUTBOUND_PROXY_BYPASS": "zq7canary-bypass.example.org"}
+CANARY_INSTALL = {"instance.name": "Zq7Canary", "host.publicOrigins": ["https://zq7canary.example.org"],
+                  "phone.uploadUrl": "https://zq7canary-phone.example.org", "notify.url": "https://zq7canary-notify.example.org",
+                  "outside.blocked": ["zq7canary-blocked.example.org"], "ocr.languages": ["deu", "zqcanary"]}
+CANARY_SECRET = "KRUGS4ZANFZSAYJA"
+BASE = CANARY_RESTART["URL_BASE"]
+
+
+class Canary(unittest.TestCase):
+    """Every place a person or an admin types text holds the canary; the report, an admin's and a viewer's, has none
+    of it, nor an address, a host, a time zone, a date other than today's or an IP."""
+    @classmethod
+    def setUpClass(cls):
+        db = cls.db = dbm.connect()
+        uid = {}
+        for who, admin in (("ada", True), ("vic", False)):
+            uid[who] = accounts.create(db, f"zq7canary-{who}", password=PASSWORD, is_admin=admin)[0]
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(CANARY_SECRET), uid["ada"]))
+        cls.uid = uid
+        cls.pids = [prof.create_profile(db, "Zq7Canary Example", owner_id=uid["vic"]),
+                    prof.create_profile(db, "Zq7Canary Other", owner_id=uid["ada"])]
+        p = cls.pids[0]
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (uid["ada"], p))
+        for k, v in CANARY_INSTALL.items():
+            assert settings.put(db, k, v) == v, k   # stored as given: its own check took it
+        for k, v in (("labNicknames", {"Hemoglobin": "Zq7Canary Hgb"}), ("milestones", [{"date": "1913-04-05", "label": CANARY}]),
+                     ("overview.keyLabs", ["Zq7Canary lab"])):
+            settings.put(db, k, v, pid=p)
+        oidc.save(db, oidc.clean(oidc.load(db), {"issuer": "https://zq7canary-idp.example.org", "client_id": "zq7canary-client"}),
+                  secret="zq7canary-secret")
+        notify.set_token(db, "zq7canary-token")
+        outside.set_proxy_password(db, "zq7canary-pass", for_proxy=CANARY_RESTART["OUTBOUND_PROXY"])
+        vic = dict(db.execute("SELECT * FROM users WHERE id=?", (uid["vic"],)).fetchone())
+        with dbm.transaction(db):
+            iid = records.store(db, p, CANARY_DATA, "dataset")
+            records.rename_import(db, p, iid, "Zq7Canary import")
+            journal.add(db, p, vic, journal.check(db, p, {"kind": "note", "t": "1913-04-05", "title": CANARY, "note": CANARY}))
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, ?)",
+                       ("zq7canary-document", p, crypto.enc("zq7canary/Zq7Canary letter.pdf"), "pdf"))
+            share_links.create(db, p, vic, "Zq7Canary link", {"sections": []}, 24)
+        real = server_settings.in_force
+        cls.restart = mock.patch.object(server_settings, "in_force", lambda: {**real(), **CANARY_RESTART})
+        cls.restart.start()   # (signed in under the URL base: its cookie is named and kept for it)
+        cls.c = {"ada": signed_in("zq7canary-ada", CANARY_SECRET, BASE), "vic": signed_in("zq7canary-vic", base=BASE)}
+
+    @classmethod
+    def tearDownClass(cls):   # the install's settings back as they were, for the other classes
+        cls.restart.stop()
+        settings.clear(cls.db, list(CANARY_INSTALL), "install")
+        oidc.save(cls.db, {**oidc.load(cls.db), "issuer": "", "client_id": ""}, secret="")
+        notify.set_token(cls.db, "") if settings.install_value("notify.url") else None
+        outside.set_proxy_password(cls.db, "", for_proxy=None)
+        cls.db.close()
+
+    def test_the_canary_is_in_place(self):   # so the test below isn't passing on an empty install
+        r = self.c["ada"].get(BASE + "/api/diagnostic").json()["report"]
+        s = r["server"]
+        self.assertEqual((s["public_addresses"], s["public_https"], s["blocked_hosts"], s["ocr_languages"]), (1, True, 1, 2))
+        self.assertEqual((s["url_base_set"], s["proxy_set"], s["proxy_scheme"], s["trusted_proxies"]), (True, True, "http", "some"))
+        self.assertTrue(s["sign_in_provider"] and s["notification_server"])
+        mine = [p for p in self.c["vic"].get(BASE + "/api/diagnostic").json()["report"]["profiles"] if p["role"] == "owner"]
+        self.assertEqual(len(mine), 1)
+        p = mine[0]
+        self.assertEqual((p["events.visit"], p["events.claim"], p["lab_results"], p["payments"], p["journal"], p["documents"],
+                          p["share_links"], p["shared_with"]), (1, 1, 1, 1, 1, 1, 1, 1))
+
+    def test_nothing_identifying(self):
+        for who in ("ada", "vic"):
+            text = json.dumps(self.c[who].get(BASE + "/api/diagnostic").json()["report"])
+            with self.subTest(who=who):
+                self.assertNotIn(CANARY.lower(), text.lower())
+                for bad in ("@", "://", "1913", "Chicago", "203.0.113", "Example"):
+                    self.assertNotIn(bad, text)
+                self.assertNotRegex(text, r"\b\d{1,3}(\.\d{1,3}){3}\b")
+                self.assertNotRegex(text, r"[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,}")
+                self.assertEqual(set(re.findall(r"\d{4}-\d{2}-\d{2}", text)), {time.strftime("%Y-%m-%d", time.gmtime())})
 
 
 if __name__ == "__main__":

@@ -103,7 +103,7 @@ DEMO: dict[Route, Verdict] = {
     # READ_ONLY; upload limits (no uploads here), outside contact and the directory, and a connected source's return
     # (an editor's) HIDDEN
     ("POST", "/api/profiles"): READ_ONLY, ("GET", "/api/uploads/limits"): HIDDEN, ("GET", "/api/lab-names"): ALLOW,
-    ("GET", "/api/lab-test-pages"): ALLOW,
+    ("GET", "/api/lab-test-pages"): ALLOW, ("GET", "/api/diagnostic"): ALLOW,   # (#1118) the report: a read, nothing kept
     ("GET", "/api/settings/user"): ALLOW, ("PUT", "/api/settings/user/{key}"): READ_ONLY,
     ("GET", "/api/settings/user/sections"): ALLOW, ("POST", "/api/settings/user/reset"): READ_ONLY,
     ("GET", "/api/directory"): HIDDEN, ("GET", "/api/directory/entry"): HIDDEN,
