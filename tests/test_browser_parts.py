@@ -2,8 +2,12 @@
 without a browser. An `import` inside main() makes the name main()'s own in every part, so a part that uses a module
 another part imports stops at once when run alone ("cannot access local variable 'io'", found when the parts were
 cut finer). Every name main() binds only by importing it is imported in the shared code or earlier in each part that
-uses it."""
-import ast, os, unittest
+uses it.
+
+And the replay (--checks, --until, #86 of the suggestion box): which check functions it knows, the names it takes, in
+their order, the close matches it offers for a name it doesn't know, the parts --until may stop in, the arguments it
+calls a check with, and the stop after --until's check. Imports browser_check (Playwright installed), never starts it."""
+import ast, os, shutil, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "tests", "browser_check.py")
@@ -78,6 +82,90 @@ def main():
 '''
         self.assertEqual(unbound_imports(src), [("io", "b", 11)])
         self.assertEqual(unbound_imports(src.replace("def main():\n", "def main():\n    import io\n")), [], "imported in the shared code")
+
+
+
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+import browser_check as bc   # noqa: E402  (its import makes a temporary folder, removed below)
+shutil.rmtree(bc.TMP, ignore_errors=True)
+
+
+class Replay(unittest.TestCase):
+    def test_knows_the_check_functions_in_source_order(self):
+        known = list(bc.check_functions())
+        for name in ("general_security_check", "general_backups_check", "general_about_check", "oidc_check", "meds_stopped_check"):
+            self.assertIn(name, known)
+        for name in ("axe_check", "fresh_check", "main", "start_app", "check_line"):   # helpers, not checks main() calls with a sign-in
+            self.assertNotIn(name, known)
+        lines = [bc.check_functions()[n].__code__.co_firstlineno for n in known]
+        self.assertEqual(lines, sorted(lines))
+
+    def test_names_in_the_order_given(self):
+        self.assertEqual(bc.select_checks(checks="oidc_check, general_about_check,oidc_check"),
+                         (["oidc_check", "general_about_check", "oidc_check"], None))
+
+    def test_unknown_name_refused_with_close_matches(self):
+        with self.assertRaises(ValueError) as e:
+            bc.select_checks(checks="general_about_check,general_about")
+        self.assertIn("general_about", str(e.exception))
+        self.assertIn("general_about_check", str(e.exception).split("general_about", 1)[1])
+        with self.assertRaises(ValueError) as e:
+            bc.select_checks(checks="")
+        self.assertIn("no check named", str(e.exception))
+
+    def test_until_in_a_part_that_calls_it(self):
+        self.assertEqual(bc.parts_calling("general_about_check"), {"opening"})
+        self.assertEqual(bc.parts_calling("oidc_check"), {"pages-5"})
+        self.assertEqual(bc.parts_calling("meds_stopped_check"), {"records-3", "pages", "pages-2"})
+        self.assertEqual(bc.select_checks(until="general_about_check", part="opening"), (None, "general_about_check"))
+        self.assertEqual(bc.select_checks(until="oidc_check"), (None, "oidc_check"))   # a whole run, up to it
+        with self.assertRaises(ValueError) as e:
+            bc.select_checks(until="oidc_check", part="opening")
+        self.assertIn("pages-5", str(e.exception))
+        with self.assertRaises(ValueError) as e:
+            bc.select_checks(until="oidc", part="pages-5")
+        self.assertIn("oidc_check", str(e.exception))
+
+    def test_checks_alone(self):
+        for kw in ({"part": "opening"}, {"until": "oidc_check"}):
+            with self.assertRaises(ValueError):
+                bc.select_checks(checks="oidc_check", **kw)
+
+    def test_arguments_as_main_passes_them(self):
+        jar = [{"name": "sg_session", "value": "s"}, {"name": "sg_theme", "value": "dark"}]
+
+        def browser_first(browser, base, cookies, check, db_path, pw=None):
+            pass
+
+        def check_first(check, browser, base, cookies):
+            pass
+        got = bc.check_args(browser_first, "CHECK", "BROWSER", "BASE", jar)
+        self.assertEqual(got, {"browser": "BROWSER", "base": "BASE", "cookies": jar[:1], "check": "CHECK",
+                               "db_path": os.path.join(bc.TMP, "sanguity.db")})
+        self.assertEqual(bc.check_args(check_first, "CHECK", "BROWSER", "BASE", jar),
+                         {"check": "CHECK", "browser": "BROWSER", "base": "BASE", "cookies": jar})
+
+    def test_until_stops_after_its_check(self):
+        calls, checked = [], []
+
+        def fake_check(check, browser, base, cookies):
+            calls.append(browser)
+            return ["script error: x"]
+        bc.fake_check = fake_check
+        try:
+            bc.stop_after("fake_check")
+            self.assertFalse(bc.STOP)
+            bc.start_part("records")   # (a whole run: every part runs till then)
+            with self.assertRaises(bc.Skip):
+                bc.fake_check(lambda name, ok, detail="": checked.append((name, ok)), "b", "u", [])
+            self.assertEqual(calls, ["b"])
+            self.assertEqual(checked, [("…and no script fails in fake_check", False)], "its script errors still checked")
+            self.assertTrue(bc.STOP)
+            with self.assertRaises(bc.Skip):
+                bc.start_part("records")
+        finally:
+            del bc.fake_check
+            bc.STOP = False
 
 
 if __name__ == "__main__":

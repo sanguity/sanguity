@@ -97,7 +97,8 @@ python tests/test_drawer_guard.py      # the drawer closes or draws anew only th
 python tests/test_firm_rules.py        # firm rules: no markup from strings in www/js, XML and pickles only through the hardened readers (#1341)
 python tests/test_qr.py                # the QR encoder (www/js/qr.js, in node) against known vectors, read back (#284)
 python tests/test_cardcrop.py          # an insurance card found and straightened in fixture photos (www/js/cardcrop.js, in node, #1168)
-python tests/test_browser_parts.py     # each part of the browser check imports what it uses, so it runs alone
+python tests/test_browser_parts.py     # each part of the browser check imports what it uses, so it runs alone;
+                                       # and the replay's choice of checks (--checks, --until)
 python tests/browser_check.py          # headless browser: every tab, the drawer, pan/zoom, every page at 375 px,
                                        # axe-core's WCAG 2.2 AA rules and a keyboard walk (docs/accessibility.md);
                                        # --part views for one of its parts, as CI runs each (--parts lists them),
@@ -105,6 +106,20 @@ python tests/browser_check.py          # headless browser: every tab, the drawer
                                        # BROWSER_CHECK_FULL=1 for every width of its size sweeps, as CI does nightly
 python tests/test_performance.py       # the performance budgets on ten years of fictional records (docs/performance.md)
 ```
+
+A browser check failure that shows only inside a whole part, after what earlier checks left, can be replayed without
+running the part. The check functions (`--list-checks` lists them: the functions of `tests/browser_check.py` called with
+a signed-in session) take two options; either starts the app, the fixture and the sign-in exactly as a part does,
+prints each failure as a whole run does and exits non-zero on any:
+
+```sh
+python tests/browser_check.py --checks general_about_check,stage_tag_check   # only these, in this order (seconds)
+python tests/browser_check.py --part opening --until general_backups_check  # the part's checks up to this one, then stop
+```
+
+To bisect, move `--until` along the part's check functions, then replay the ones before the failure with `--checks` to
+find which leaves the state behind. An unknown name is refused with the close matches, and `--until` with a part that
+never calls its check names the parts that do.
 
 CI also checks that the Python files compile, the JSON templates parse, `compose.yaml` is valid, the demo data is
 the same on every run, and the lock files match `requirements.in`. A second job builds the Docker install and runs
