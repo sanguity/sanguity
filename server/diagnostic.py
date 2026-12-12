@@ -144,7 +144,10 @@ _VERSION = re.compile(r"[0-9]+\.[0-9]+(\.[0-9]+)?(-rc\.[0-9]+)?")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _SIZE = re.compile(r"[0-9]{2,5}x[0-9]{2,5}")
 _HOUR = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}")
-_ROUTE = re.compile(r"(GET|POST|PUT|PATCH|DELETE) /api/[A-Za-z0-9_{}/.:-]*")
+# a route's template, never a real path: each part a word of letters, - and _ (2fa and calendar.ics, the app's only
+# others, by name: tests/test_diagnostic.py checks every template passes) or a {name} (its converter too, {part:path});
+# no other digit or dot, so no id, day or file name passes
+_ROUTE = re.compile(r"(GET|POST|PUT|PATCH|DELETE) /api(/([A-Za-z_-]+|2fa|calendar\.ics|\{[A-Za-z_][A-Za-z0-9_]*(:[a-z]+)?\}))+")
 _EXCEPTION = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 _FRAME = re.compile(r"server/[a-z0-9_]+(/[a-z0-9_]+)*\.py:[0-9]+ in ([A-Za-z_][A-Za-z0-9_]*|<[a-z]+>)")
 

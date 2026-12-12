@@ -16,7 +16,7 @@
 
 const DIAG_VERSION = /^[0-9]+\.[0-9]+(\.[0-9]+)?(-rc\.[0-9]+)?$/, DIAG_DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/,
   DIAG_SIZE = /^[0-9]{2,5}x[0-9]{2,5}$/, DIAG_HOUR = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2})$/,
-  DIAG_ROUTE = /^(GET|POST|PUT|PATCH|DELETE) \/api\/[A-Za-z0-9_{}/.:-]*$/,
+  DIAG_ROUTE = /^(GET|POST|PUT|PATCH|DELETE) \/api(\/([A-Za-z_-]+|2fa|calendar\.ics|\{[A-Za-z_][A-Za-z0-9_]*(:[a-z]+)?\}))+$/,   // a template, never a path (as diagnostic._ROUTE)
   DIAG_EXCEPTION = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/,
   DIAG_FRAME = /^server\/[a-z0-9_]+(\/[a-z0-9_]+)*\.py:[0-9]+ in ([A-Za-z_][A-Za-z0-9_]*|<[a-z]+>)$/, DIAG_MAX_FRAMES = 12;
 
