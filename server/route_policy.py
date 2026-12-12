@@ -160,6 +160,7 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/jobs"): HIDDEN, ("GET", "/api/profiles/{pid}/jobs/{jid}"): HIDDEN,
     ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): HIDDEN, ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): HIDDEN,
     ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/documents/{doc}/read-results"): HIDDEN,   # an editor's: a document's lab results read as an import (scanned lab results 2, #1672)
     ("GET", "/api/profiles/{pid}/look"): HIDDEN, ("GET", "/api/profiles/{pid}/look/count"): HIDDEN,   # Waiting for you: editors'
     ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): HIDDEN, ("PUT", "/api/profiles/{pid}/imports/{iid}/name"): HIDDEN,
     ("GET", "/api/profiles/{pid}/edits"): HIDDEN, ("POST", "/api/profiles/{pid}/edits"): HIDDEN,
