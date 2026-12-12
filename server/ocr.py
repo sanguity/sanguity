@@ -1,7 +1,8 @@
 """Text recognition for scanned documents (#1129): the words of a scanned letter or report, read on this server by
 Tesseract, so the Timeline's search and the command palette's find the document. Nothing leaves the machine. The
-text is for finding a document only: it is never read for lab values or anything else, and never shown as the
-document's data (the drawer has it behind "Text found by text recognition", drawer.js).
+text kept is for finding a document only: it is never read for lab values or anything else, and never shown as the
+document's data (the drawer has it behind "Text found by text recognition", drawer.js). When a person asks for a
+document's lab results, layout() reads its file again, with each line's place on the page, and keeps nothing.
 
 What's read: a document of a type in TYPES, a PDF or a picture. A PDF page with text of its own (a text layer) is
 read from that, never recognised; a page without has its picture recognised (the largest image on it). PDFs are
@@ -32,12 +33,14 @@ English. Each run gets a folder of its own in the temporary folder with links to
   read_picture(data)              the text of one picture read now and kept nowhere: an insurance card's photo, for
                                   the suggestions its dialog makes (#1168, insurance.from_text), with the same
                                   limits, languages and Tesseract run as a document's, one at a time
+  layout(path, ext, codes)        a document read again now for its lines and their places, and its pages' pictures,
+                                  kept nowhere; one at a time (#1672)
 
   python -m server.ocr check      recognises SAMPLE with the built-in English (CI's Docker jobs run it)
 """
 import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.parse
 
-from . import config, crypto, db as dbm, net, records, settings
+from . import config, crypto, db as dbm, net, ocr_lines, records, settings
 
 log = logging.getLogger("sanguity.ocr")
 
@@ -57,6 +60,9 @@ MAX_PIXELS = 60_000_000      # a page's picture bigger than this isn't (an A4 pa
 TIFF_ENTRIES = 1000          # a TIFF directory with more entries than this isn't a page (a scan's has a dozen or two)
 GIF_BLOCKS = 1_000_000       # a GIF's blocks walked to measure its frames (encoders write 255 bytes a block: 255 MB)
 MAX_CHARS = 200_000          # text kept of one document
+LAYOUT_PSM = "6"             # Tesseract's page segmentation for layout(): one block of text, rows kept as rows
+TSV_BYTES = 8 * config.MB    # a page's TSV longer than this isn't read (cut, it would lose the bottom rows silently)
+PICTURES_BYTES = 100 * config.MB   # the page pictures layout() keeps of one document
 LAYER_CHARS = 32             # a PDF page with this many letters and digits of its own is read from its text layer
 MEMORY = 1024 * config.MB    # address-space limit of the PDF reader's process, where the system has one
 TESSERACT_MEMORY = 1536 * config.MB   # ... and of each Tesseract run's
@@ -111,6 +117,10 @@ class _Unreadable(Exception):
     pass
 
 
+class _TooMuch(Exception):
+    pass
+
+
 # ---------------------------------------------------------------- Tesseract
 
 def binary():
@@ -160,13 +170,16 @@ def _limited():
 NO_FILES = ["-c", "debug_file=/dev/null", "-c", "tessedit_write_params_to_file="]
 
 
-def _tesseract(image, folder, codes, deadline, dpi=None, page=None):
-    """The text Tesseract finds in image (bytes of a picture it reads; page: one page of a TIFF of several). Raises
-    _OutOfTime, or _Unreadable."""
+def _tesseract(image, folder, codes, deadline, dpi=None, page=None, tsv=False):
+    """The text Tesseract finds in image (bytes of a picture it reads; page: one page of a TIFF of several); with tsv,
+    its TSV of the words and their places, all of it. Raises _OutOfTime, _Unreadable, or _TooMuch (a TSV over
+    TSV_BYTES)."""
     left = deadline - time.monotonic()
     if left < 1:
         raise _OutOfTime()
     cmd = [binary() or "tesseract", "stdin", "stdout", "--tessdata-dir", folder, "-l", "+".join(codes), *NO_FILES]
+    if tsv:
+        cmd += ["--psm", LAYOUT_PSM, "-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"]
     if dpi:
         cmd += ["--dpi", str(int(dpi))]
     if page is not None:
@@ -183,6 +196,10 @@ def _tesseract(image, folder, codes, deadline, dpi=None, page=None):
         raise _Unreadable() from None
     if p.returncode != 0:
         raise _Unreadable()
+    if tsv:
+        if len(p.stdout) > TSV_BYTES:
+            raise _TooMuch()
+        return p.stdout.decode("utf-8", "replace")
     return p.stdout[:MAX_CHARS * 4].decode("utf-8", "replace")
 
 
@@ -312,10 +329,10 @@ def _tiff(data):
 
 # ---------------------------------------------------------------- a PDF's pages, in a process of its own
 
-# python -I -B -c _PDF_READER max_pages memory max_chars layer_chars max_pixels, the PDF on its standard input. It
+# python -I -B -c _PDF_READER max_pages memory max_chars layer_chars max_pixels mode, the PDF on its standard input. It
 # writes one JSON line {"count": pages} (or {"error": "encrypted" | "unreadable" | "nopypdf"}), then one per page read:
 # {"page", "text"}, {"page", "image": "jpg" | "tif" | "pbm" | "pgm" | "ppm", "dpi", "size"} followed by size bytes of
-# the picture, or {"page", "none": why}
+# the picture, or {"page", "none": why}. mode "layout" has the text of each page in pypdf's layout mode, else plain.
 _PDF_READER = r"""
 import io, json, re, sys
 try:
@@ -336,6 +353,7 @@ except ImportError:
 import logging
 logging.disable(logging.CRITICAL)
 max_pages, max_chars, layer, max_px = int(sys.argv[1]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+layout = len(sys.argv) > 6 and sys.argv[6] == "layout"
 try:
     r = pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read()))
     if r.is_encrypted and not r.decrypt(""):
@@ -420,7 +438,7 @@ for i in range(min(n, max_pages)):
     try:
         page = r.pages[i]
         try:
-            text = page.extract_text() or ""
+            text = (page.extract_text(extraction_mode="layout") if layout else page.extract_text()) or ""
         except Exception:
             text = ""
         if len(re.findall(r"\w", text)) >= layer:
@@ -438,10 +456,11 @@ for i in range(min(n, max_pages)):
 """
 
 
-def _pdf_pages(data, deadline):
-    """(header, picture bytes) for each page the reader sends, as it sends them; it's stopped at the deadline."""
+def _pdf_pages(data, deadline, mode="plain"):
+    """(header, picture bytes) for each page the reader sends, as it sends them; it's stopped at the deadline. mode
+    "layout": a page's text as pypdf lays it out, its lines' columns kept."""
     p = subprocess.Popen([sys.executable, "-I", "-B", "-c", _PDF_READER, str(MAX_PAGES), str(MEMORY), str(MAX_CHARS),
-                          str(LAYER_CHARS), str(MAX_PIXELS)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          str(LAYER_CHARS), str(MAX_PIXELS), mode], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, env=_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     stop = threading.Timer(max(1.0, deadline - time.monotonic()), p.kill)
     stop.start()
@@ -661,6 +680,125 @@ def read_picture(data):
         except _Unreadable:
             return {"state": "failed", "why": "unreadable"}
     return {"state": "found", "text": text} if re.search(r"[^\W_]{3,}", text) else {"state": "none"}
+
+
+_results = threading.Lock()   # one document's lines read at a time (layout())
+
+
+def layout(path, ext, codes=("eng",)):
+    """One document read again for its lines and their places on the page, and its pages' pictures, kept nowhere:
+    {"state": "failed", "why"} as read() says it (and "off": no text recognition for a picture), or {"state": "read",
+    "why": None, "count", "capped", "pages": [{"n", "source": "ocr" | "layer" | None, "lines": [{"text", "box",
+    "conf"}], "size", "picture": (mime, bytes) | None, "none": why the page has no lines | None}]}, one entry for each
+    page reached, in order. A text PDF page is read from its own layout text; a picture is recognised (Tesseract's
+    TSV, ocr_lines.lines). One document at a time; the time is counted from when it's this one's turn."""
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return {"state": "failed", "why": "missing"}
+    if size > MAX_BYTES:
+        return {"state": "failed", "why": "too_big"}
+    data = crypto.read_file(path)
+    sizes = None
+    if ext != "pdf":
+        sizes = dimensions(data)
+        if not sizes:
+            return {"state": "failed", "why": "unreadable"}
+        if any(w * h > MAX_PIXELS for w, h in sizes[:MAX_PAGES]):
+            return {"state": "failed", "why": "too_big"}
+        if not available():
+            return {"state": "failed", "why": "off"}
+    with _results:
+        deadline = time.monotonic() + MAX_SECONDS
+        with _tessdata(codes) as folder:
+            if ext == "pdf":
+                return _layout_pdf(data, folder, codes, deadline)
+            return _layout_picture(data, ext, sizes, folder, codes, deadline)
+
+
+def _recognised(image, folder, codes, deadline, dpi=None, page=None):
+    """(lines, none) of one picture: its lines, or why it has none. Raises _OutOfTime."""
+    try:
+        found = ocr_lines.words(_tesseract(image, folder, codes, deadline, dpi, page, tsv=True))
+    except _TooMuch:
+        return [], "words"
+    except _Unreadable:
+        return [], "unreadable"
+    if found is None:
+        return [], "words"
+    got = ocr_lines.lines(found)
+    return (got, None) if got else ([], "no text")
+
+
+class _Pictures:
+    """The page pictures kept of one document, PICTURES_BYTES at most."""
+    def __init__(self):
+        self.left = PICTURES_BYTES
+
+    def keep(self, kept):
+        if kept and len(kept[1]) <= self.left:
+            self.left -= len(kept[1])
+            return kept
+        return None
+
+
+def _layout_picture(data, ext, sizes, folder, codes, deadline):
+    keep, pages, capped = _Pictures(), [], None
+    if len(sizes) == 1:
+        try:
+            got, none = _recognised(data, folder, codes, deadline)
+        except _OutOfTime:
+            return {"state": "failed", "why": "time"}
+        pages.append({"n": 1, "source": "ocr", "lines": got, "size": list(sizes[0]),
+                      "picture": keep.keep(ocr_lines.picture(ext, data)), "none": none})
+        return {"state": "read", "why": None, "count": 1, "capped": None, "pages": pages}
+    for i in range(min(len(sizes), MAX_PAGES)):   # a TIFF of several pages: each on its own
+        try:
+            got, none = _recognised(data, folder, codes, deadline, page=i)
+        except _OutOfTime:
+            capped = "time"
+            break
+        pages.append({"n": i + 1, "source": "ocr", "lines": got, "size": list(sizes[i]), "picture": None, "none": none})
+    more = len(sizes) > MAX_PAGES
+    return {"state": "read", "why": None, "count": None if more else len(sizes), "capped": capped or ("pages" if more else None),
+            "pages": pages}
+
+
+def _layout_pdf(data, folder, codes, deadline):
+    keep, pages, count, capped = _Pictures(), [], None, None
+    for h, payload in _pdf_pages(data, deadline, mode="layout"):
+        if "error" in h:
+            return {"state": "failed", "why": h["error"] if h["error"] in ("encrypted", "nopypdf") else "unreadable"}
+        if "count" in h:
+            count = int(h["count"])
+            continue
+        page = {"n": len(pages) + 1, "source": None, "lines": [], "size": None, "picture": None, "none": None}
+        if "text" in h:
+            page.update(source="layer", lines=[{"text": t.rstrip(), "box": None, "conf": None}
+                                               for t in h["text"].replace("\r", "").split("\n") if t.strip()])
+        elif "image" in h:
+            size = dimensions(payload)   # the picture's own header, not the size the PDF declared for it
+            if not size or len(size) > 1 or size[0][0] * size[0][1] > MAX_PIXELS:
+                page["none"] = "unreadable"
+            elif not available():
+                page["none"] = "off"
+            else:
+                page.update(source="ocr", size=list(size[0]), picture=keep.keep(ocr_lines.picture(h["image"], payload)))
+                try:
+                    page["lines"], page["none"] = _recognised(payload, folder, codes, deadline, h.get("dpi"))
+                except _OutOfTime:
+                    capped = "time"
+                    break
+        else:
+            page["none"] = str(h.get("none") or "unreadable")
+        pages.append(page)
+    if count is None:
+        return {"state": "failed", "why": "time" if time.monotonic() >= deadline - 1 else "unreadable"}
+    if capped is None and len(pages) < min(count, MAX_PAGES) and time.monotonic() >= deadline - 1:
+        capped = "time"
+    if capped is None and count > MAX_PAGES:
+        capped = "pages"
+    return {"state": "read", "why": None, "count": count, "capped": capped, "pages": pages}
 
 
 def in_use():

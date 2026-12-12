@@ -6,11 +6,15 @@ to}.
   - every language in -l must be a file in the tessdata folder whose first four bytes are a small count, and that
     doesn't hold b"BROKEN" (exit 1 otherwise, as Tesseract fails on a language file it can't load)
   - the picture on standard input must start as a PNG, JPEG, TIFF, GIF, BMP, WebP or PNM file does (exit 1 otherwise)
+  - with "tessedit_create_tsv=1" on its command line it answers in TSV: the control's "tsv" as it is, else a header and
+    one level-5 row per word of its text (left 10 + 60 * i, top 10, 50 by 20, conf 96); a blank picture gets the header
+    alone
   - a blank one says nothing: a PNM with no dark pixel, or tests/fixtures/ocr/blank.png; any other says "text"
 """
 import hashlib, json, os, struct, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+HEAD = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"
 MAGIC = (b"\x89PNG", b"\xff\xd8", b"II*\x00", b"MM\x00*", b"GIF8", b"BM", b"RIFF", b"P4", b"P5", b"P6")
 
 
@@ -45,7 +49,14 @@ def main(control, args):
         sys.stderr.write("Error in pixReadMem: Unknown format\n")
         return 1
     time.sleep(float(c.get("sleep") or 0))
-    if not blank(data):
+    if "tessedit_create_tsv=1" in args:
+        if c.get("tsv") is not None:
+            sys.stdout.write(c["tsv"])
+        else:
+            words = [] if blank(data) else c.get("text", "Scanned letter about zinnwaldite").split()
+            sys.stdout.write("\n".join([HEAD] + [f"5\t1\t1\t1\t1\t{i}\t{10 + 60 * (i - 1)}\t10\t50\t20\t96\t{w}"
+                                                 for i, w in enumerate(words, 1)]) + "\n")
+    elif not blank(data):
         sys.stdout.write(c.get("text", "Scanned letter about zinnwaldite") + "\n")
     return 0
 
