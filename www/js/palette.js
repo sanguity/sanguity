@@ -277,7 +277,7 @@ const SgPalette = (() => {
         for (const [title, id, words, needs, copy] of g.finds || []) if ((!needs || role >= RANK[needs]) && !(off && g.csHas.includes(id))) out.push({icon: sgIcon(P.page.replace(".html", "/") + id), title, ctx: `${name} › ${g.title}`, at: g.place, words, here, up, later: !!copy && !here, go: () => goTo(P, id, true)});
       }
     }
-    if (page !== "household.html" && (ME?.profiles || []).filter(x => !x.demo).length >= 2) out.push({icon: sgIcon("household"), title: "Household", ctx: "Page", words: "household family everyone today", go: () => { location.href = "household.html"; }});
+    if (page !== "household.html" && (ME?.profiles || []).filter(x => !x.demo).length >= 2) out.push({icon: sgIcon("household"), title: "Household", ctx: "Page", words: "household family everyone today", go: () => { location.href = "household.html" + (pid() ? "?profile=" + encodeURIComponent(pid()) : ""); }});
     if (page !== "guide.html") out.push({icon: sgIcon("guide"), title: "Getting started", ctx: "Page", words: "guide first records", go: () => { location.href = "guide.html" + (pid() ? "?profile=" + encodeURIComponent(pid()) : ""); }});
     return out;
   }

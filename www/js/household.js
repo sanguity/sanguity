@@ -4,7 +4,7 @@
    answer made into the inputs doseList draws. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
-const HH = {answer: null, seen: null, closed: new Set(), seeded: false, marking: new Set()};
+const HH = {answer: null, seen: null, closed: new Set(), seeded: false, marking: new Set(), seq: 0};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 
 const hhRole = role => role === "owner" ? "you're an owner" : role === "editor" ? "you're an editor" : role === "viewer" ? "you can view" : role;
@@ -145,11 +145,12 @@ function hhDraw(answer) {
   const list = document.getElementById("hhList"), was = document.activeElement;
   // focus kept across the redraw: the element with the same name in the same section, else the row's medication, else the heading's button
   const sec = was && was.closest ? was.closest("#hhList > section") : null;
-  const keep = sec ? {sec: sec.id, label: was.getAttribute("aria-label"), row: was.closest("[data-dose-row]")?.dataset.doseRow} : null;
+  const keep = sec ? {sec: sec.id, label: was.getAttribute("aria-label"), row: was.closest("[data-dose-row]")?.dataset.doseRow, href: was.getAttribute("href")} : null;
   document.getElementById("hhDay").textContent = _fmt(dayTs(answer.day), {weekday: "long", month: "long", day: "numeric"});
   const same = answer.day === zToday(), profiles = answer.profiles || [];
   const kids = [];
   if (!same) kids.push(el("p", {class: "hint hh-offday", role: "status", text: HH_OFF_DAY}));
+  if (!profiles.length) kids.push(el("p", {class: "hint", text: "Household lists every profile you look after; there are none to show."}));
   if (profiles.length === 1) kids.push(el("p", {class: "hint", text: "Household lists every profile you look after; you have one."}));
   hhSeed(profiles);
   profiles.forEach(p => kids.push(hhSection(p, {day: answer.day, away: OFFLINE.on, write: same, open: !HH.closed.has(p.id)})));
@@ -159,17 +160,20 @@ function hhDraw(answer) {
   const s = document.getElementById(keep.sec);
   const to = s && ((keep.label && [...s.querySelectorAll("[aria-label]")].find(x => x.getAttribute("aria-label") === keep.label))
     || (keep.row != null && [...s.querySelectorAll("[data-dose-row]")].find(x => x.dataset.doseRow === keep.row)?.querySelector(".dose-med"))
+    || (keep.href && [...s.querySelectorAll("a[href]")].find(x => x.getAttribute("href") === keep.href))
     || s.querySelector(".hh-toggle"));
   to?.focus({preventScroll: true});
 }
 
 async function hhLoad() {
   const msg = document.getElementById("hhMsg");
+  const seq = ++HH.seq;   // loads can answer out of order: only the latest one's answer is drawn
   let r;
   try { r = await api("household"); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
   if (r.status === 401) { location.replace("login.html"); return; }
   if (!r.ok) { sayIn(msg, `Couldn't load Household (${r.status}).`, true); return; }
   const answer = await r.json();
+  if (seq !== HH.seq) return;
   sayIn(msg, "");
   HH.answer = answer;
   HH.seen = zToday();
