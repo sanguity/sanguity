@@ -66,6 +66,7 @@ function sideNav(o) {
   // load or change (the change's own words say what it did)
   const state = el("p", {class: "set-found", id: pre + "Found", hidden: ""});
   let current = null, chosen = false, pending = false, drawn = null, shown = [], loneInfo = null, fromTop = false;
+  let acted = false;   // a click, key, wheel or touch since the address was last followed: again() leaves the view where it is
   const dirtyIn = ps => ps.filter(p => p.hasAttribute("data-dirty") && !p.closest("[inert]"));
   const bar = o.bar ? groupBar() : null;
 
@@ -316,8 +317,9 @@ function sideNav(o) {
     search.addEventListener("input", apply);
     aboutWire.after = refresh;   // a card's ⓘ made once it's drawn (util.js): moved beside the h1 if the card's alone
     // Back to the address with no # (#1384: the page kept the group it showed, Sources' Type records in): the first group
-    addEventListener("hashchange", () => { const r = fromHash(); if (r.g) show(r.g, {scrollTo: r.el, push: !r.el, by: true}); else if (!location.hash.slice(1)) show(null, {by: true}); });
+    addEventListener("hashchange", () => { acted = false; const r = fromHash(); if (r.g) show(r.g, {scrollTo: r.el, push: !r.el, by: true}); else if (!location.hash.slice(1)) show(null, {by: true}); });
     for (const p of pools) new MutationObserver(refresh).observe(p, {childList: true});
+    for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(t, () => { acted = true; }, {capture: true, passive: true});
     // a part shown, hidden or changed: only a real change (a hidden set again to what it was is a record too)
     new MutationObserver(rs => { if (rs.some(r => r.oldValue !== r.target.getAttribute(r.attributeName))) refresh(); })
       .observe(main, {attributes: true, attributeOldValue: true, subtree: true, attributeFilter: ["hidden", "data-dirty", "data-role", "inert"]});
@@ -325,8 +327,10 @@ function sideNav(o) {
   }
   return SG_SIDE = {nav, start, show, follow, refresh, partsOf, found: sayState, current: () => current,
     // once the parts have their content; a group not listed yet (Settings' Install, drawn before the rest is: #991)
-    // stays the one to show once it is
-    again: () => { const r = fromHash(); if (r.el && listed().includes(r.g)) { pending = false; show(r.g, {scrollTo: r.el}); } else apply(); },
+    // stays the one to show once it is. Scrolled to the address's part only while the person hasn't acted yet (#502: on
+    // a slow server, Install's last card drawn took the view from the walk-through's test just pressed to Set up a
+    // source's top)
+    again: () => { const r = fromHash(); if (r.el && listed().includes(r.g)) { pending = false; show(r.g, {scrollTo: acted ? null : r.el}); } else apply(); },
     // none: no group is shown any more (Sharing's last profile left, #523), so the title is the page's alone; it kept
     // the last group's, put back by each change that redraws the list
     hide(none = false) { nav.hidden = true; main.classList.remove("with-nav"); if (none) { current = null; apply(); } }};
