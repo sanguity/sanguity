@@ -5,7 +5,7 @@
    to the person's own household.left) and the line saying which are left off. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
-const HH = {answer: null, seen: null, closed: new Set(), seeded: false, me: null, marking: new Set(), seq: 0};
+const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 
 const hhRole = role => role === "owner" ? "you're an owner" : role === "editor" ? "you're an editor" : role === "viewer" ? "you can view" : role;
@@ -172,10 +172,12 @@ async function hhReadLeft() {
 }
 
 async function hhChoose() {
+  if (HH.choosing) return;   // a second click or Enter while it's opening or open opens nothing
+  HH.choosing = true;
   const page = document.getElementById("hhMsg");
   let raw;
   try { raw = await hhReadLeft(); }
-  catch (err) { sayIn(page, "Couldn't open Choose profiles: " + err.message, true); return; }
+  catch (err) { HH.choosing = false; sayIn(page, "Couldn't open Choose profiles: " + err.message, true); return; }
   const profiles = HH.me.profiles;
   const d = el("dialog", {class: "sheet hh-dlg hh-choose", "aria-labelledby": "hhChooseT"});
   const close = () => d.close();
@@ -202,7 +204,7 @@ async function hhChoose() {
   d.append(el("div", {class: "sheet-hd"}, el("h2", {id: "hhChooseT", text: "Choose profiles"}),
       el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: close})),
     el("p", {class: "hint", text: "Ticked profiles are listed on Household."}), form);
-  d.addEventListener("close", () => { d.remove(); document.getElementById("hhChoose")?.focus(); });
+  d.addEventListener("close", () => { HH.choosing = false; d.remove(); document.getElementById("hhChoose")?.focus(); });
   document.body.append(d);
   openDialog(d, {as: PHONE.matches ? "sheet" : "center"});
   fieldset.querySelector("input[type=checkbox]")?.focus();

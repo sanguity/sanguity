@@ -3853,6 +3853,9 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
    (a chevron turning with aria-expanded); its lists under small headings, a line a row */
 .hh .hh-sec{margin-top:var(--sp-4)}
 .hh .hh-sec h2{margin:0;font-size:var(--fs-5)}
+.hh-choose-row{margin:var(--sp-2) 0}
+.hh-choose fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-2)}
+.hh-choose legend{padding:0;margin-bottom:var(--sp-1);font-weight:var(--fw-semibold)}
 .hh-toggle{display:flex;align-items:center;gap:var(--sp-2);width:100%;padding:var(--sp-2) 0;border:0;background:none;color:var(--ink);font:inherit;font-weight:var(--fw-semibold);text-align:left;cursor:pointer;border-radius:var(--r-sm)}
 .hh-toggle::after{content:"";width:.5em;height:.5em;margin-left:auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform var(--dur-1) var(--ease-out)}
 .hh-toggle[aria-expanded=true]::after{transform:rotate(45deg)}
@@ -3877,6 +3880,3 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 /* said, not shown: the text is there for screen readers */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 }
-.hh-choose-row{margin:var(--sp-2) 0}
-.hh-choose fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-2)}
-.hh-choose legend{padding:0;margin-bottom:var(--sp-1);font-weight:var(--fw-semibold)}

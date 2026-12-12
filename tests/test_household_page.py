@@ -239,6 +239,22 @@ class HouseholdChoose(unittest.TestCase):
         self.assertEqual((got["done"], got["again"]), ([[2]], 1))
         self.assertEqual(got["said"], ["\u201cProfiles on Household\u201d was changed since this page read it.", True])
 
+    def test_a_second_activation_while_opening_opens_one_dialog(self):
+        expr = "(async () => {" + BEN + """
+          const dialogs = [];
+          el = (tag, attrs, ...k) => { const x = {tag, attrs: attrs || {}, kids: k.flat(Infinity), classList: {add() {}}, addEventListener() {}, append() {}, querySelector: () => null, querySelectorAll: () => [], replaceChildren() {}, focus() {}, remove() {}};
+                                       if (tag === "dialog") dialogs.push(x); return x; };
+          document.getElementById = () => el("p", {});
+          document.body = {append() {}};
+          openDialog = () => {};
+          api = async () => ({ok: true, status: 200, json: async () => ({})});
+          HH.me = {profiles: [{id: 1, name: "A", demo: false}, {id: 2, name: "B", demo: false}]};
+          const n0 = dialogs.length;
+          hhChoose(); hhChoose();
+          await tick();
+          return dialogs.length - n0; })()"""
+        self.assertEqual(page_js(expr, ("groups.js",) + HH_FILES, CHOOSE_PAGE), 1)
+
     def test_what_is_left_off_is_said(self):
         expr = "(() => {" + BEN + """
           const box = el("div", {}), day = el("p", {});
