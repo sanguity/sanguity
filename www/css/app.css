@@ -2737,9 +2737,13 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .adm .adm-gate{font-size:var(--fs-3);margin:var(--sp-2) 0 0}
 /* the Sources page (#166, sources.html): Settings' sidebar (main.sets) with the import, connect and provider cards */
 .src .src-more{margin:var(--sp-3) 0 0;font-size:var(--fs-3)}
-/* its Overview (#283): what's waiting for you, then a ledger row per way in (#1306: the Overview's .ov-row), its name
-   the link to its section (the whole row answers a press); on a phone the rows are the way in, the sidebar put away, a
-   link back over the other sections. The latest imports beside them where the page has room (#1306), else under them */
+/* its Overview (#283): a ledger row per way in (#1306: the Overview's .ov-row), its name the link to its section (the
+   whole row answers a press); on a phone the rows are the way in, the sidebar put away, a link back over the other
+   sections. The latest imports beside them where the page has room (#1306), else under them. Waiting for you (needs-a-look
+   1), a group of its own: its lead and status line, then a card per section, a row each (.src-wait-row), its buttons
+   beside its words, under them where there's no room */
+.src #waiting>.hint{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-3)}
+.src #lookMsg:empty{display:none}
 .src :is(.src-wait,.src-ways,.src-in-list,.src-latest){list-style:none;margin:0;padding:0}
 .src .src-wait-row{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);align-items:center;padding:var(--sp-3) 0;border-top:1px solid var(--grid)}
 .src .src-wait-row:first-child{border:0;padding-top:0}

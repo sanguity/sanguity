@@ -20,7 +20,7 @@
    address naming one that isn't, true to put the group shown in the address instead; o.shown(g, was), after another
    group is shown; o.intro(g, q), after every change (g null while searching for q); o.found(g), the group's state in
    a sentence (#1311: "Two-factor sign-in is off."), shown under its title, over the line intro() writes: null till it's
-   known, else a string or a list of them, where {warn: words} is a warning, in --warn; o.label(g), the line above a part
+   known, else a string or a list of them, where {warn: words} is a warning, in --warn, and {href, text} a link; o.label(g), the line above a part
    a search finds; o.alias {old: group or part id}; o.later [[pattern, group id]], for parts drawn later; o.watch,
    elements whose children arriving redraw it, as hidden, data-dirty or data-role changing anywhere in main does; a
    group with rest: true holds their children no other group names.
@@ -187,7 +187,8 @@ function sideNav(o) {
     if (state.dataset.says === key) return;
     state.dataset.says = key;
     state.replaceChildren(...parts.flatMap((w, i) => [i ? " " : "",
-      typeof w === "string" ? w : el("span", {class: "set-found-warn"}, icon("triangle-alert"), w.warn)]));
+      typeof w === "string" ? w : w.href ? el("a", {href: w.href, text: w.text})   // a link (All sources' "2 things are waiting for you.")
+        : el("span", {class: "set-found-warn"}, icon("triangle-alert"), w.warn)]));
     state.hidden = !parts.length;
   }
   function show(g, {push = false, scrollTo = null, by = false} = {}) {

@@ -116,7 +116,7 @@ and labs and ranges) and **Sharing** (below). Over the profile's settings it say
 everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
 Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
-way records reach the profile and when each last brought something; what stays connected (the phone and watch); one-off ways in (upload, type in, paste a Health Link); and the import history.
+way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, possibly the same result or payment, dates that can't be right), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, type in, paste a Health Link); and the import history.
 Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
 roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
 profile menu's.

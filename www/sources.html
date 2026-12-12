@@ -44,17 +44,37 @@
     <p class="page-lead" id="introHint"></p>
   </div>
 
+  <!-- Waiting for you (sources-waiting.js, needs-a-look 1), for owners and editors: what Sanguity can't settle on its
+       own (GET .../look), a card per section, each hidden while it has nothing: imports left at their preview (Review
+       opens one under them), portals that need you, possibly the same result or payment, dates that can't be right -->
+  <div id="waiting" hidden>
+    <p class="hint">Imports and records Sanguity can't settle on its own. Nothing here changes until you choose.</p>
+    <p class="msg" id="lookMsg"></p>
+    <section class="card" id="lookImports" hidden>
+      <h2>Imports to review</h2>
+      <ul class="src-wait" id="srcWait"></ul>
+      <div id="srcReview"></div>
+    </section>
+    <section class="card" id="lookPortals" hidden>
+      <h2>Portals</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <section class="card" id="lookSame" hidden>
+      <h2>Possibly the same</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <section class="card" id="lookDates" hidden>
+      <h2>Dates that can't be right</h2>
+      <ul class="src-wait"></ul>
+    </section>
+  </div>
+
   <!-- All sources, its id overview (sources-overview.js, #283, #1273): its state in a sentence under the title (#1306),
-       then what's waiting for you (an import left to review, a portal to sign in to again) and a row per way records
-       come in, each opening its section (on a phone, the way into them); beside them where there's room, the latest
+       ending with how many things are waiting for you (the link to Waiting for you), then a row per way records come
+       in, each opening its section (on a phone, the way into them); beside them where there's room, the latest
        imports. The columns' box isn't a part of the group: empty under the others -->
   <div class="src-cols" id="srcCols">
     <div class="src-cols-main">
-      <section class="card" id="waiting" hidden>
-        <h2>Waiting for you</h2>
-        <ul class="src-wait" id="srcWait"></ul>
-        <div id="srcReview"></div>
-      </section>
       <section class="card" id="srcOverview" hidden>
         <h2>Where records come from</h2>
         <p class="hint">Every way records reach this profile, and when each last brought something.</p>
@@ -239,5 +259,6 @@
 <script src="js/sources-watch.js"></script>
 <script src="js/sources-cycle.js"></script>
 <script src="js/sources-overview.js"></script>
+<script src="js/sources-waiting.js"></script>
 </body>
 </html>

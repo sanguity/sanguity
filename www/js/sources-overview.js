@@ -1,9 +1,6 @@
-/* Sanguity · Sources → All sources (#166, #283, #1273: its id overview): the hub of the Sources page.
-   - Waiting for you (#waiting), for the profile's owners and editors: each import left at its preview, a portal's first
-     pull among them (nav.js sgWaiting), the latest few and then "Show N more" (#490), each saying what it would bring
-     as the server reads it now, with Review (its preview, opened here: import-jobs.js) and Cancel import…; and
-     each portal that needs you (access ended, or stopped syncing), with the way to it. A preview left open when a tab
-     was closed is found again here. Add's "Waiting for you" (nav.js) opens it, and is told its count.
+/* Sanguity · Sources → All sources (#166, #283, #1273: its id overview): the hub of the Sources page. Waiting for you
+   is a group of its own (sources-waiting.js, needs-a-look 1); here, for the profile's owners and editors, how many
+   things are, the sentence's link to it, and Add's count (nav.js) told.
    - Where records come from (#srcOverview): a ledger row per way in (#1306), each with how it's doing ("Connected",
      "Not set up"), how many it has brought and when it last did, its name the link to its section; on a phone, where
      the sidebar gives way to them (app.css), one line each, the way into each section. A profile nothing has come into
@@ -11,18 +8,17 @@
      it records, and the history.
    - Latest imports (#srcLatest, #1306): the last few, beside them where there's room.
    Above them, under the title, the group's state in a sentence (srcFound, for sidebar.js o.found: "The phone sent
-   readings 2 h ago; nothing is waiting for review"), in place of the page's line about whose records these are.
+   readings 2 h ago. 2 things are waiting for you."), in place of the page's line about whose records these are.
    Read again when the profile changes, each time All sources is shown, and once an import is saved or undone while
    it's shown (#513, #521).
      GET api/profiles/{pid}/connections         what each connection is doing, and when it last pulled (connect.js's)
      GET api/profiles/{pid}/imports             every import, a sync's naming its connection (import-history.js's)
      GET api/profiles/{pid}/watch/receiver      the phone's setup and its last upload (owners and editors)
-     GET api/profiles/{pid}/jobs?state=preview  the imports left at their preview (owners and editors)
-     POST api/profiles/{pid}/jobs/{id}/discard  Cancel import… */
+     GET api/profiles/{pid}/look/count          how many things are waiting for you (owners and editors) */
 "use strict";   // $, el and api come from util.js
 (() => {
   const when = fmtWhen;   // dates.js
-  const box = $("#srcOverview"), wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview");
+  const box = $("#srcOverview");
   let seq = 0, cs = false;   // cs: connected sources on (#1096: groups.js sgConnected), else no portals' card or request
 
   async function get(path) {
@@ -39,79 +35,6 @@
       : d < 7 * 86400 ? `${Math.floor(d / 86400)} day${d < 2 * 86400 ? "" : "s"} ago` : fmtD(s * 1000);
   }
   const plural = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-
-  /* ---------------------------------------------------------------- Waiting for you */
-  /* an import's preview, opened here: the card it has already (a first pull's, connect.js, or one left open in Upload
-     files) brought here and drawn again as the server reads it now (#490: the same file may have been saved since), or
-     a new one following it, titled by its format as its row is; focus on it. Once it's saved or cancelled the list is
-     read again; the card stays, saying so, until another section is shown (sources-page.js) */
-  function open(job) {
-    let card = document.querySelector(`.import-job[data-job="${job.id}"]:not([data-settled])`);
-    if (card) { review.append(card.closest(".job") || card); window.sanguityImport.fresh(card); }   // its whole card (#281)
-    else {
-      window.sanguityImport.follow({profileId: SgSources.pid(), jobId: job.id, container: review, title: job.label || "An import",   // its format, as its row (#490)
-                                    text: "Opening its preview…"}).then(() => load());
-      card = review.lastElementChild.querySelector(".import-job");   // the job's own part of its card (#281)
-    }
-    card.tabIndex = -1;
-    card.focus();
-    load();
-  }
-  async function cancel(job, conn) {
-    if (!await ask({title: "Cancel this import?", danger: true, action: "Cancel import", cancel: "Keep it",
-                    message: conn ? `Nothing from ${conn.source}'s first pull is saved. You can pull again from Portals and health plans.`
-                                  : "Nothing from it is saved, and the files uploaded for it are removed. You can upload them again."})) return;
-    let r;
-    try { r = await api(`profiles/${SgSources.pid()}/jobs/${job.id}/discard`, {method: "POST"}); }
-    catch (e) { toast("Not cancelled: the server can't be reached."); return; }
-    if (!r.ok) { const e = await r.json().catch(() => ({})); toast(`Not cancelled: ${typeof e.detail === "string" ? e.detail : r.status}`); return; }
-    document.querySelector(`.job[data-job="${job.id}"]`)?.remove();   // its card elsewhere, with a Save that can't work now
-    toast("Cancelled: nothing from that import was saved.");
-    await load();
-    // focus on what's there now: the next thing waiting, else the heading
-    const next = waitList.querySelector("button, a");
-    if (next) next.focus();
-    else { const h = $("#groupTitle"); h.tabIndex = -1; h.focus(); }
-  }
-  function waitRow(w) {
-    const {job, conn} = w, r = job && job.range;
-    if (job) {
-      const said = [job.new === false && !job.stale ? "All in the profile already" : "Ready to review",   // (stale: read before the profile changed, #490)
-        r ? (r.from === r.to ? `records from ${fmtD(dayTs(r.from))}` : `records from ${fmtD(dayTs(r.from))} to ${fmtD(dayTs(r.to))}`) : null,
-        `${conn ? "pulled" : "uploaded"} ${ago(job.created)}`].filter(Boolean).join(" · ");
-      return el("li", {class: "src-wait-row", "data-job": job.id}, icon(conn ? "plug" : "upload"),
-        el("div", {class: "src-wait-t"}, el("b", {text: conn ? `${conn.source}: its first pull` : job.label || "An import"}), el("p", {text: said})),
-        el("div", {class: "src-wait-acts"},
-          el("button", {class: "btn primary small needs-server", type: "button", "data-key": "review" + job.id, onclick: () => open(job)}, "Review"),
-          el("button", {class: "btn small needs-server", type: "button", "data-key": "cancel" + job.id, onclick: () => cancel(job, conn)}, "Cancel import…")));
-    }
-    const ended = conn.state === "needs reconnect";
-    return el("li", {class: "src-wait-row bad"}, icon("triangle-alert", {label: "Warning:"}),
-      el("div", {class: "src-wait-t"}, el("b", {text: ended ? `${conn.source}: access ended` : conn.source}),
-        el("p", {text: ended ? "Sign in again to keep it up to date." : conn.warning.text})),
-      el("div", {class: "src-wait-acts"}, el("a", {class: "btn small", href: "#conn-" + conn.id, text: ended ? "Sign in again" : "Fix it"})));
-  }
-  /* the latest few (#490: a dozen left open would push the ways in far down), then "Show N more" for the rest, which
-     stay shown until the profile changes */
-  const FEW = 5;
-  let all = false;
-  function drawWaiting(items) {
-    const shown = items.filter(w => !w.job || !review.querySelector(`.import-job[data-job="${w.job.id}"]:not([data-settled])`));   // (one open below)
-    const had = waitList.contains(document.activeElement) && document.activeElement.dataset.key;
-    const few = all || shown.length <= FEW + 1 ? shown : shown.slice(0, FEW);
-    waitList.replaceChildren(...few.map(waitRow));
-    if (few.length < shown.length) {
-      const n = shown.length - few.length;
-      waitList.append(el("li", {class: "src-wait-more"}, el("button", {class: "btn quiet small", type: "button", "data-key": "more", onclick: () => {
-        all = true;
-        drawWaiting(items);
-        waitList.children[FEW]?.querySelector("button, a")?.focus();   // the first of the rest
-      }}, `Show ${n.toLocaleString("en-US")} more`)));
-    }
-    if (!shown.length && review.children.length) waitList.append(el("li", {class: "src-wait-none", text: "Nothing else is waiting for you."}));
-    if (had) waitList.querySelector(`[data-key="${had}"]`)?.focus();
-    wait.hidden = !shown.length && !review.children.length;
-  }
 
   /* ---------------------------------------------------------------- the ways in */
   /* a ledger row each (#1306, the Overview's .ov-row): its icon and name (the link to its section, when it can be
@@ -183,11 +106,12 @@
 
   /* ---------------------------------------------------------------- the sentence */
   /* All sources' state, under its title (#1306, sidebar.js o.found): a portal that needs you, as a warning (--warn,
-     never --crit: nothing's out of range); then what last brought records, and when, and what's waiting for review.
-     Only what the requests above said; null till they have */
+     never --crit: nothing's out of range); then what last brought records, and when; then how many things are waiting
+     for you, the link to Waiting for you (sidebar.js draws {href, text} as a link). Only what the requests above said;
+     null till they have */
   let said = null;
   const since = s => (Date.now() / 1000 - s < 7 * 86400 ? "" : "on ") + ago(s);   // "2 h ago", "on Dec 3, 2026"
-  function sentence({edit, conns, done, watch, items}) {
+  function sentence({edit, conns, done, watch, waiting}) {
     const last = done[0], ph = watch && (watch.has_secret || watch.legacy) && watch.last || 0;
     const lastWords = ph && (!last || ph >= last.at) ? `the phone sent readings ${since(ph)}`
       : !last ? null
@@ -198,9 +122,9 @@
       : "You can view this profile: nothing has come into it yet."];
     const warns = conns.filter(c => c.state !== "disconnected" && (c.state === "needs reconnect" || c.warning))
       .map(c => ({warn: c.state === "needs reconnect" ? `${c.source} needs you to sign in again.` : `${c.source} has stopped syncing.`}));
-    const n = items.filter(w => w.job).length;
-    const waits = n ? `${plural(n, "import is", "imports are")} waiting for review` : "nothing is waiting for review";
-    return [...warns, lastWords ? `${capFirst(lastWords)}; ${waits}.` : n ? `${capFirst(waits)}.` : "Nothing has come into this profile yet."];
+    const n = waiting || 0;   // (null: the count couldn't be read, so not said)
+    const waits = waiting == null ? null : n ? {href: "#waiting", text: `${plural(n, "thing is", "things are")} waiting for you.`} : "Nothing is waiting for you.";
+    return [...warns, lastWords ? `${capFirst(lastWords)}.` : n ? null : "Nothing has come into this profile yet.", lastWords || n ? waits : null];
   }
   window.srcFound = () => said;
 
@@ -217,18 +141,17 @@
   async function load() {
     const pid = SgSources.pid(), mine = ++seq, edit = SgSources.canEdit();
     if (!pid) return;
-    let conns, imps, watch = null, jobs = null;
+    let conns, imps, watch = null, waits = null;
     try {
-      [conns, imps, watch, jobs] = await Promise.all([cs ? get(`profiles/${pid}/connections`) : {connections: []}, get(`profiles/${pid}/imports`),
-        edit ? get(`profiles/${pid}/watch/receiver`).catch(() => null) : null, edit ? get(`profiles/${pid}/jobs?state=preview`).catch(() => null) : null]);
+      [conns, imps, watch, waits] = await Promise.all([cs ? get(`profiles/${pid}/connections`) : {connections: []}, get(`profiles/${pid}/imports`),
+        edit ? get(`profiles/${pid}/watch/receiver`).catch(() => null) : null, edit ? get(`profiles/${pid}/look/count`).catch(() => null) : null]);
     } catch (e) {
       if (mine === seq) { $("#srcList").replaceChildren(el("p", {class: "msg bad", role: "alert", text: "Couldn't read this profile's sources: " + e.message})); box.hidden = false; $("#srcLatest").hidden = true; }
       return;
     }
     if (mine !== seq) return;   // another profile was chosen meanwhile
-    const imports = imps.imports || [], items = edit && jobs ? sgWaiting(jobs, conns) : [];
-    drawWaiting(items);
-    if (jobs) SgNav.waited(pid, items.length);   // Add's count (nav.js)
+    const imports = imps.imports || [], waiting = edit && waits ? waits.total || 0 : null;
+    if (waits) SgNav.waited(pid, waiting);   // Add's count (nav.js)
     const done = imports.filter(e => e.state === "active"), total = done.length, live = conns.connections.filter(c => c.state !== "disconnected");
     const set = watch && (watch.has_secret || watch.legacy);
     const ways = [
@@ -243,7 +166,7 @@
     box.hidden = false;
     if (total) latest(done);
     $("#srcLatest").hidden = !total;
-    said = sentence({edit, conns: conns.connections, done, watch, items});
+    said = sentence({edit, conns: conns.connections, done, watch, waiting});
     sideFound();   // sidebar.js
   }
 
@@ -251,10 +174,10 @@
     const me = await SgSources.ready;
     if (!me) return;
     cs = sgConnected(me);
-    $("#profile").addEventListener("change", () => { review.replaceChildren(); all = false; said = null; $("#srcLatest").hidden = true; sideFound(); load(); });
+    $("#profile").addEventListener("change", () => { said = null; $("#srcLatest").hidden = true; sideFound(); load(); });
     document.addEventListener("sources:group", ev => { if (ev.detail === "overview") load(); });
     // an import of the profile saved or undone, wherever it was (import-jobs.js told, #513: a Review here added, a
-    // toast's Undo): the cards and what's waiting read again, if All sources is shown (sidebar.js's grp-off); else
+    // toast's Undo): the cards and how many are waiting read again, if All sources is shown (sidebar.js's grp-off); else
     // when it's next shown, not refreshing every waiting preview meanwhile beside the one under review (#521)
     document.addEventListener("sg:imports", ev => { if (ev.detail.pid === SgSources.pid() && !box.classList.contains("grp-off")) ev.detail.wait(load()); });
     load();

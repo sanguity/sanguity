@@ -56,7 +56,7 @@ function watchId(x, k, used) {
 }
 const SgPalette = (() => {
   const btn = document.getElementById("barSearch");
-  if (!btn || typeof SG_PAGES === "undefined") return {open() {}, resume() {}};
+  if (!btn || typeof SG_PAGES === "undefined") return {open() {}, resume() {}, openEvent() {}};
   const onRecords = !!document.getElementById("view-overview"), page = location.pathname.split("/").pop() || "index.html";
   const KEY = "sg-palette";   // sessionStorage: what to do once another page is there ({do, v, pid})
   const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -620,5 +620,5 @@ const SgPalette = (() => {
     const ob = new MutationObserver(() => { if (!drawn()) return; ob.disconnect(); if (dlg.open) draw(); });
     ob.observe(document.querySelector("main"), {childList: true});
   }
-  return {open, resume};
+  return {open, resume, openEvent: openEv};   // openEvent: Sources' Waiting for you's Open (needs-a-look 1)
 })();
