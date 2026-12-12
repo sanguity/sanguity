@@ -2764,6 +2764,92 @@ HOLD1165 = """e => { const r = e.getBoundingClientRect(), a = document.activeEle
   return {y: scrollY, top: r.top, focus: a.getAttribute('aria-label') || a.value || a.id || a.tagName, ftop: q.top, fin: q.bottom > 0 && q.top < innerHeight}; }"""
 
 
+def scan_labs_check(browser, base, cookies, check):
+    """(scanned lab results 2, #1672) Read lab results from a document's drawer, as an owner on a fictional profile of
+    its own: the fictional Quest PDF imported, then its document's Read lab results from this… asks first (Escape
+    back to the button), starts the read, follows it in the drawer to its review, labelled as a scanned read and
+    experimental, every result already in the profile; a second read is refused in words; a viewer has no button.
+    1400 and 412 px, light and dark, axe. The app has no text recognition here (start_app), so the document is a PDF
+    with text of its own. Removes the profile after. Returns the page's script errors."""
+    from server import db as dbm1672, profiles as prof1672
+    db = dbm1672.connect()
+    pid = prof1672.create_profile(db, "Scanned read 1672 (fictional)",
+                                  owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+    db.close()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+    ctx.add_cookies(cookies)
+    pg, errs, h = ctx.new_page(), [], {"X-Sanguity": "1"}
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    rq = lambda m, path, **kw: getattr(ctx.request, m)(f"{base}/api/profiles/{pid}/{path}", headers=kw.pop("headers", h), **kw)  # noqa: E731
+    try:
+        up = rq("post", "uploads").json()["id"]
+        with open(os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest", "quest-report.pdf"), "rb") as f:
+            rq("put", f"uploads/{up}/files?path=quest-report.pdf", data=f.read())
+        rq("post", f"uploads/{up}/finish")
+        jid = rq("post", f"uploads/{up}/import", data=json.dumps({"importer": "pdf-labs"}), headers={**h, "Content-Type": "application/json"}).json()["id"]
+        for state in ("preview", "done"):
+            for _ in range(200):
+                if rq("get", f"jobs/{jid}").json()["state"] == state:
+                    break
+                time.sleep(0.1)
+            if state == "preview":
+                rq("post", f"jobs/{jid}/confirm")
+        pg.goto(base + f"/?profile={pid}")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && EV.some(e => e.k === 'document')", timeout=20000)
+        open_doc = "(async () => { const e = EV.find(x => x.k === 'document'); await loadDetails([e.id]); openEvent(e); })()"
+        pg.evaluate(open_doc)
+        btn = "[...document.querySelectorAll('#dbody .dgo button')].find(b => b.textContent.startsWith('Read lab results'))"
+        pg.wait_for_function(f"!!{btn}", timeout=10000)
+        pg.evaluate(f"{btn}.focus()")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+        asked = pg.evaluate("[document.querySelector('dialog.sg-ask[open] h2')?.textContent, document.querySelector('dialog.sg-ask[open]').textContent]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!document.querySelector('dialog.sg-ask[open]')", timeout=10000)
+        back = pg.evaluate(f"document.activeElement === {btn}")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+        pg.evaluate("[...document.querySelectorAll('dialog.sg-ask[open] button')].find(b => b.textContent === 'Read the results').click()")
+        pg.wait_for_function("!!document.querySelector('#dbody .scan-read .imp-actions')", timeout=60000)
+        card = pg.evaluate("""[document.querySelector('#dbody .scan-read .imp-from')?.textContent,
+            document.querySelector('#dbody .scan-read .howto')?.textContent,
+            document.querySelector('#dbody .scan-read .imp-title')?.nextElementSibling?.nextElementSibling?.textContent,
+            [...document.querySelectorAll('#dbody .edit-msg')].map(m => m.textContent).join(' ')]""")
+        check("Read lab results from this… (#1672): an owner's document drawer asks first, its words promising the review and saying a value can be "
+              "misread; Escape is back on the button; the read follows to its review in the drawer, labelled a scanned read and experimental, "
+              "every result already in the profile, and says it waits under Sources → Waiting for you",
+              asked[0] == "Read lab results from this report?" and "Text recognition can misread a value" in asked[1] and back
+              and (card[0] or "").startswith("Lab results read from a scanned report")
+              and card[1] == "Experimental: read by text recognition. Check each value against the report before adding."
+              and (card[2] or "").startswith("Everything in this upload is in this profile already")
+              and "You can leave this page: it waits for you under Sources → Waiting for you." in card[3], [asked, back, card])
+        axe = []
+        for width in (1400, 412):
+            for theme in ("light", "dark"):
+                pg.set_viewport_size({"width": width, "height": 900})
+                pg.emulate_media(color_scheme=theme)
+                axe += axe_check(pg, f"Read lab results' card in the drawer, {width} px, {theme}")[0]
+        check("…its card in the drawer passes axe at 1400 and 412 px, light and dark (#1672)", not axe, axe[:4])
+        pg.emulate_media(color_scheme="light")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        again = pg.evaluate(f"(async () => {{ {btn}.click(); await new Promise(r => setTimeout(r, 300)); "
+                            "[...document.querySelectorAll('dialog.sg-ask[open] button')].find(b => b.textContent === 'Read the results').click(); "
+                            "await new Promise(r => setTimeout(r, 1500)); return [...document.querySelectorAll('#dbody .edit-msg')].map(m => m.textContent).join(' '); })()")
+        viewer = pg.evaluate("""(async () => { const e = EV.find(x => x.k === 'document'), role = PROFILE.role; PROFILE.role = 'viewer';
+            openEvent(e); await new Promise(r => setTimeout(r, 300)); const got = [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent);
+            PROFILE.role = role; return got; })()""")
+        check("…a second read is refused in words while the first waits; a viewer's drawer has no Read lab results (#1672)",
+              "Its results are being read already" in again and not any(t.startswith("Read lab results") for t in viewer), [again, viewer])
+    except Exception as e:
+        check("Read lab results from this… (#1672) ran", False, stopped(e))
+    finally:
+        ctx.close()
+        db = dbm1672.connect()
+        prof1672.delete_profile(db, pid)
+        db.close()
+    return errs
+
+
 def dashboard_edit_check(browser, base, cookies, check):
     """The profile's page → Dashboard by tab (#1165), as an owner whose sign-in cookies are given, on profile 1: a
     section per tab it changes (Overview, Labs, Body and activity, Costs, then Tabs), each named by its tab with a link
@@ -39668,6 +39754,9 @@ def main():
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1137)", not errs1137, errs1137)
+            # #1672: Read lab results from this…, in a document's drawer, to its review
+            errs1672 = scan_labs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1672)", not errs1672, errs1672)
             # #1165: Settings → Dashboard by tab, every lab to tick, each edit keeping its place
             errs1165 = dashboard_edit_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1165)", not errs1165, errs1165)

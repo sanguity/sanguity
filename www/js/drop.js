@@ -9,6 +9,7 @@
    would open them in place of the page, and go nowhere but a file field under them (#497). Files dropped on a form's own
    file field (or its label: a letter typed in, a journal entry's photos) go into that field, as its picker would put
    them, not into an upload (#489); the veil makes way while they're over it.
+   SgDrop.load(): the card's scripts (chartkit.js, import-jobs.js), for a card drawn elsewhere (the document drawer's, #1672).
    SgDrop.here(target, show): the page's own target (dropTarget, import.js) and how to bring it into view. */
 "use strict";
 const SgDrop = (() => {
@@ -159,5 +160,9 @@ const SgDrop = (() => {
     if (r && r.status === 200) (DATA ? recordsAgain : recordsFirst)(await r.json());   // (its watch data and cycle records too, #522)
   }
 
-  return {here(target, show) { here = {target, show}; }};
+  /* the scripts of an import's card (the review's split, the card itself), for a page that draws one where it isn't
+     a drop: the document drawer's Read lab results from this… (drawer.js, #1672) */
+  const load = async () => { for (const s of ["js/chartkit.js", "js/import-jobs.js"]) await script(s); };
+
+  return {here(target, show) { here = {target, show}; }, load};
 })();

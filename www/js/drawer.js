@@ -583,11 +583,12 @@ const note = text => el("p", {class: "hint dnote", text});
    closed, under its own name, never as the document's data; or a line saying why there's none. Filled in once the
    server says (GET document-text), in the place kept for it */
 const TEXT_TYPES = new Set(["pdf", "png", "jpg", "jpeg", "gif", "tif", "tiff", "webp", "bmp"]);
-function docText(d) {
+function docText(d, onState = null) {
   const doc = /\/documents\/([^/#?]+)/.exec(d.url)?.[1];
   if (!doc || !TEXT_TYPES.has(d.ext) || !PROFILE) return null;
   const box = el("div", {class: "doc-text"});
   api(`profiles/${PROFILE.id}/document-text/${doc}`).then(r => r.ok ? r.json() : null).then(t => {
+    if (t) onState?.(t.state);   // (the Read lab results button: not offered for a picture when there's no text recognition)
     if (!t || !box.isConnected) return;
     const of = `${t.read} of its ${t.pages ?? `more than ${t.max_pages}`} pages`, part = t.capped === "pages" ? `Only the first ${of} were read.`
       : t.capped === "time" ? `Reading stopped after ${t.max_minutes} minutes, with ${of} read.` : t.pages > t.read ? `${of[0].toUpperCase() + of.slice(1)} could be read.` : "";
@@ -666,6 +667,37 @@ function labDayPdf(e) {
   };
   return {button, part: [form, msg]};
 }
+/* (#1672) Read lab results from this…: an owner's or editor's button in a document's drawer. It asks first; yes copies
+   the document into an upload read in the background for a Quest or Labcorp results table (POST read-results), and the
+   import's own card (sanguityImport.follow, import-jobs.js) is drawn in a box under the buttons, to its review. Nothing
+   is saved until the review's Add. A refusal is said in words beside the button, and focus stays on it */
+function readResults(e, d) {
+  const doc = /\/documents\/([^/#?]+)/.exec(d.url)?.[1];
+  if (!canEdit() || !doc || !TEXT_TYPES.has(d.ext)) return null;
+  const box = el("div", {class: "scan-read"}), msg = el("p", {class: "hint edit-msg", role: "status"});
+  const button = el("button", {class: "btn needs-server", type: "button", text: "Read lab results from this…", "aria-haspopup": "dialog"});
+  button.onclick = async () => {
+    if (!await ask({title: "Read lab results from this report?", action: "Read the results",
+      message: "Sanguity reads Quest Diagnostics and Labcorp reports. It reads this document again for its results table and shows you what it found before anything is saved. Text recognition can misread a value: check each one against the report."})) return;
+    button.setAttribute("aria-disabled", "true");
+    try {
+      const r = await api(`profiles/${PROFILE.id}/documents/${doc}/read-results`, {method: "POST"});
+      if (r.status === 401) { location.replace("login.html"); return; }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { sayIn(msg, (typeof j.detail === "string" && j.detail) || "Its results couldn't be read.", true); button.focus(); return; }
+      await SgDrop.load();
+      sayIn(msg, "You can leave this page: it waits for you under Sources → Waiting for you.");
+      const pid = PROFILE.id;
+      const out = await sanguityImport.follow({profileId: pid, jobId: j.id, container: box, title: e.title, text: "Reading the scanned page…"});
+      if (out?.state === "done" && PROFILE?.id === pid) {   // saved from the card: the records read again, as drop.js does
+        const again = await api(`profiles/${pid}/data`).catch(() => null);
+        if (again && again.status === 200) recordsAgain(await again.json());
+      }
+    } catch (err) { sayIn(msg, err.message || "Its results couldn't be read.", true); }
+    finally { button.removeAttribute("aria-disabled"); }
+  };
+  return {button, part: [box, msg]};
+}
 function openEvent(e) {
   if (drawerHeld(openEvent, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   if (!e) return;
@@ -683,7 +715,7 @@ function openEvent(e) {
   { const wait = detailsWait(e, body); if (wait) { body.append(drawerSkeleton()); showDrawer(); return wait; } }   // its details, loaded when it's opened (details.js, #217)
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
   const main = [], go = [], facts = rows => main.push(drawerFacts(rows, "facts")), kv = rows => main.push(drawerFacts(rows));
-  let pdf = null;
+  let pdf = null, read = null;
   if (d.type === "result") main.push(...resultBody(d, e.id, true));
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean);
@@ -722,7 +754,8 @@ function openEvent(e) {
     else if (noPdf) main.push(pdfCard(d.url, e.title));
     else if (d.ext === "pdf") { body.classList.add("fill"); main.push(el("iframe", {class: "doc", src: d.url + (d.url.includes("#") ? "" : "#view=FitH"), title: e.title})); }
     else if (d.ext === "tif" || d.ext === "tiff") main.push(note("Scanned TIFF document — browsers can't preview TIFF; use Download and open it in Photos or a PDF viewer."));
-    const text = docText(d);
+    read = readResults(e, d); if (read) go.push(read.button);   // (#1672)
+    const text = docText(d, st => { if (read && st === "off" && d.ext !== "pdf") read.button.hidden = true; });
     if (text) main.push(text);
   } else if (d.type === "stay") {
     if (d.discharge) {
@@ -783,7 +816,7 @@ function openEvent(e) {
   { const mh = medHistoryAction(e); if (mh) go.push(mh); }   // a medication's whole history (meds.js, #50)
   go.push(journalAddAction(e));   // "Add a journal note" for this day (journal.js)
   const acts = drawerActs(...go);   // its follow-ups' Add a follow-up on the same row (#1296)
-  body.append(...present(fixes, ...main, acts, pdf?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
+  body.append(...present(fixes, ...main, acts, pdf?.part, read?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
     eventSource(e, !fixes?.querySelector(".edited"))));   // where it came from (sources.js), "Edited" once
   showDrawer();
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));
