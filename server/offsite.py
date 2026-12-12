@@ -6,12 +6,22 @@ sentence, raised `from None`, and never holds a key, a key's hex or base64, or a
 
 Formats: only crypto's existing ones, unchanged on disk, with a key of their own passed explicitly (never cached):
   copy   an SGS1 stream (see crypto) of the local backup's bytes, chunk size crypto.CHUNK, under K_out.
+  key envelope  SGE1 under K_phrase of JSON {"format": 1, "keys": [base64, ...], "updated": int, "writer": str}
+         (compact, keys sorted): the data keys a copy may need, so the phrase alone can open every copy. Stored as
+         sanguity-keys.sge, or sanguity-keys-<n>.sge where old objects can't be overwritten (the highest n is newest).
 The local backup inside is an ordinary one: its fields and files are still sealed with the data key, as today.
 
 Keys (derived when needed, never stored):
   K_out = HKDF-SHA256(data key, length 32, salt none, info b"sanguity offsite v1"), so the data key alone can't open a
           copy and a copy's key id (crypto.key_id(K_out)) says nothing about the data key's own id.
+  K_phrase = scrypt(the phrase's 16 bytes, salt b"sanguity recovery v1", n 2^15, r 8, p 1, length 32), with
+          cryptography's Scrypt (hashlib's refuses that cost under OpenSSL's default memory limit). The salt is fixed:
+          the input is 128 generated bits, and recovery would have no way to find another. A wrong phrase is known
+          from the envelope's key id before anything is decrypted.
 What is stored: nothing here. Data keys stay in the key file, as today.
+
+Writer lease: an envelope names the install that wrote it and when (epoch seconds, passed in by the caller). Another
+install's envelope younger than LEASE (or dated in the future) holds off this one's deletes.
 
 Recovery phrase: 16 random bytes (128 bits) written as 10 words of EFF's large wordlist (server/wordlist/, CC BY 3.0),
 a base-7776 number, most significant word first, as in diceware: an encoding, not cryptography. Ten words could hold
@@ -24,12 +34,13 @@ name to the backup's manifest, so a copy renamed or swapped at the provider is r
 Unsealing fails closed: the plaintext goes to dest + ".part" (mode 600, made new), which becomes dest only after the
 last chunk authenticates; on any failure nothing is left behind and Refused is raised.
 """
-import contextlib, datetime, functools, hashlib, itertools, os, re, secrets
+import base64, binascii, contextlib, datetime, functools, hashlib, itertools, json, os, re, secrets
 from collections import namedtuple
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from . import crypto
 
@@ -43,6 +54,14 @@ PHRASE_BYTES, PHRASE_WORDS, BASE = 16, 10, 7776
 _WORDLIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wordlist", "eff-large.txt")
 _LINE = re.compile(r"(\d{5})\t([a-z]+(?:-[a-z]+)*)")
 _NUMBER = re.compile(r"\d+\.?")   # "1", "3.": a sheet's numbering, dropped
+PHRASE_SALT = b"sanguity recovery v1"   # fixed: the input is 128 generated bits, and recovery couldn't find another
+SCRYPT = {"n": 2**15, "r": 8, "p": 1}
+ENVELOPE_FORMAT = 1
+ENVELOPE = re.compile(r"^sanguity-keys(?:-([1-9]\d{0,8}))?\.sge$")
+LEASE = 7 * 86400   # seconds another install's envelope holds off this one's deletes
+MOST_KEYS = 64
+_ENVELOPE_MOST = 1 << 16   # bytes: 64 keys come to about 3.5 KB sealed, so anything this big isn't an envelope
+_SGE_HEAD, _SGE_LEAST = 8, 4 + 4 + 12 + 16   # SGE1: magic (4), key id (4); then nonce (12), ciphertext, tag (16)
 
 Sealed = namedtuple("Sealed", "size sha256 key_id")   # the sealed file's size, SHA-256 (hex), outer key id (8 hex)
 
@@ -53,6 +72,15 @@ class Refused(Exception):
     NO_KEY = "This off-site copy was sealed with a key this install doesn't have."
     DAMAGED = "This off-site copy failed its integrity check: it is damaged, cut short or was changed."
     OTHER_BACKUP = "This copy holds a different backup than its name says."
+    ENVELOPE_DAMAGED = "The key envelope at this target failed its integrity check."
+
+
+class WrongPhrase(Refused):
+    """A recovery phrase that isn't the one the key envelope was sealed under."""
+    MESSAGE = "Those words don't open the key envelope at this target."
+
+    def __init__(self, message=MESSAGE):
+        super().__init__(message)
 
 
 # ---------------------------------------------------------------- the outer key
@@ -278,3 +306,128 @@ def new_phrase():
 def positions():
     """Two different word positions (1-10), sorted, to ask for back when the phrase is confirmed."""
     return tuple(sorted(secrets.SystemRandom().sample(range(1, PHRASE_WORDS + 1), 2)))
+
+
+# ---------------------------------------------------------------- the key envelope
+
+def _check_entropy(entropy):
+    if not isinstance(entropy, (bytes, bytearray)) or len(entropy) != PHRASE_BYTES:
+        raise ValueError("A recovery phrase is made from 16 bytes.") from None
+
+
+def phrase_key(entropy):
+    """K_phrase: scrypt (RFC 7914) of the phrase's 16 bytes, salt PHRASE_SALT, cost SCRYPT. Derived when needed, never
+    stored or cached."""
+    _check_entropy(entropy)
+    return Scrypt(salt=PHRASE_SALT, length=32, **SCRYPT).derive(bytes(entropy))
+
+
+def _is_count(x):
+    return type(x) is int and x >= 0   # (not a bool, not a float)
+
+
+def _check_writer(writer):
+    return isinstance(writer, str) and 0 < len(writer) <= 64
+
+
+def seal_envelope(entropy, keys, writer, updated):
+    """The key envelope: the data keys (1 to MOST_KEYS different 32-byte keys, in order), the writing install's id
+    (writer, 1-64 characters) and when it wrote (updated, epoch seconds), as JSON sealed SGE1 under phrase_key(entropy).
+    ValueError, with a fixed message, for anything else."""
+    _check_entropy(entropy)
+    if not isinstance(keys, (list, tuple)) or not 1 <= len(keys) <= MOST_KEYS:
+        raise ValueError("A key envelope holds 1 to 64 keys.") from None
+    if not all(isinstance(k, (bytes, bytearray)) and len(k) == 32 for k in keys):
+        raise ValueError("Each key in a key envelope is 32 bytes.") from None
+    if len({bytes(k) for k in keys}) != len(keys):
+        raise ValueError("A key envelope holds each key once.") from None
+    if not _check_writer(writer):
+        raise ValueError("A key envelope's writer is 1 to 64 characters.") from None
+    if not _is_count(updated):
+        raise ValueError("A key envelope's time is a whole number of seconds, 0 or more.") from None
+    body = json.dumps({"format": ENVELOPE_FORMAT, "keys": [base64.b64encode(bytes(k)).decode("ascii") for k in keys],
+                       "updated": updated, "writer": writer}, separators=(",", ":"), sort_keys=True).encode()
+    return crypto.seal(body, key=phrase_key(entropy))
+
+
+def _unique(pairs):
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a field twice")
+    return out
+
+
+def _no_constant(_):
+    raise ValueError("not a number JSON allows")
+
+
+def _key_of(text):
+    """32 bytes from standard base64 written exactly as seal_envelope writes it; ValueError otherwise."""
+    if not isinstance(text, str):
+        raise ValueError("not a key")
+    key = base64.b64decode(text.encode("ascii"), validate=True)
+    if len(key) != 32 or base64.b64encode(key).decode("ascii") != text:
+        raise ValueError("not a key")
+    return key
+
+
+def open_envelope(blob, entropy):
+    """{"format": 1, "keys": [bytes, ...], "writer": str, "updated": int} from a key envelope. WrongPhrase if it
+    wasn't sealed under this phrase (known from its key id, before any decryption); Refused(ENVELOPE_DAMAGED) for
+    anything that isn't a whole, unchanged envelope of exactly that shape. ValueError if entropy isn't 16 bytes."""
+    _check_entropy(entropy)
+    if not isinstance(blob, (bytes, bytearray)) or not _SGE_LEAST <= len(blob) <= _ENVELOPE_MOST \
+            or blob[:4] != crypto.MAGIC:
+        raise Refused(Refused.ENVELOPE_DAMAGED) from None
+    key = phrase_key(entropy)
+    kid = crypto.key_id(key)
+    if bytes(blob[4:_SGE_HEAD]) != kid:
+        raise WrongPhrase() from None
+    try:
+        body = crypto.unseal(bytes(blob), keys={kid: key})   # this key alone: never cached
+    except crypto.KeyError_:
+        raise Refused(Refused.ENVELOPE_DAMAGED) from None
+    try:
+        d = json.loads(body.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_no_constant)
+        if not isinstance(d, dict) or set(d) != {"format", "keys", "updated", "writer"}:
+            raise ValueError("fields")
+        fmt, texts, updated, writer = d["format"], d["keys"], d["updated"], d["writer"]
+        if type(fmt) is not int or fmt != ENVELOPE_FORMAT:
+            raise ValueError("format")
+        if not isinstance(texts, list) or not 1 <= len(texts) <= MOST_KEYS:
+            raise ValueError("keys")
+        keys = [_key_of(t) for t in texts]
+        if len(set(keys)) != len(keys) or not _check_writer(writer) or not _is_count(updated):
+            raise ValueError("shape")
+    except (ValueError, UnicodeDecodeError, binascii.Error, RecursionError):
+        raise Refused(Refused.ENVELOPE_DAMAGED) from None
+    return {"format": fmt, "keys": keys, "writer": writer, "updated": updated}
+
+
+def _envelope_number(name):
+    m = ENVELOPE.fullmatch(name) if isinstance(name, str) else None   # fullmatch: no trailing newline slips by
+    if m is None:
+        return None
+    return int(m.group(1) or 0)
+
+
+def envelope_names(names):
+    """The key envelopes' names among names, highest number first; the plain sanguity-keys.sge counts as 0."""
+    found = {n: k for n in names if (k := _envelope_number(n)) is not None}
+    return sorted(found, key=found.get, reverse=True)
+
+
+def next_envelope_name(names):
+    """The name for a new envelope when old ones can't be overwritten (object lock): one above the highest among
+    names, or sanguity-keys-1.sge. ValueError if that number wouldn't fit ENVELOPE (it would never be found again)."""
+    top = max((k for n in names if (k := _envelope_number(n)) is not None), default=0)
+    name = f"sanguity-keys-{top + 1}.sge"
+    if not ENVELOPE.fullmatch(name):
+        raise ValueError("No key envelope number is left at this target.") from None
+    return name
+
+
+def other_writer(envelope, uid, now):
+    """True while another install's envelope holds its lease: written by a writer other than uid less than LEASE
+    seconds before now. An envelope dated after now counts too, so a skewed clock never permits deletes."""
+    return envelope["writer"] != uid and now - envelope["updated"] < LEASE
