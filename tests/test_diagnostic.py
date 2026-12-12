@@ -6,7 +6,7 @@ section and field, never the value. Fictional data only.
 
   python3 tests/test_diagnostic.py
 """
-import contextlib, json, os, re, sys, tempfile, time, unittest
+import base64, contextlib, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -257,6 +257,46 @@ class Profiles(People):
 
     def test_working_links(self):
         self.assertEqual((share_links.working(self.db, self.p1), share_links.working(self.db, self.p3)), (1, 0))
+
+
+class Unreadable(People):
+    """A profile whose records can't be read (a key rotated by hand, a torn write) is its role and readable: no, the
+    rest of the report as ever; the log names the exception's class, never its message or the profile."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        db = cls.db
+        bea = db.execute("SELECT id FROM users WHERE username='bea'").fetchone()[0]
+        cls.pid = prof.create_profile(db, "Damaged Example (fictional)", owner_id=bea)
+        with dbm.transaction(db):
+            records.store(db, cls.pid, P1_DATA, "dataset")
+        cls.bodies = db.execute("SELECT id, body FROM events WHERE profile_id=?", (cls.pid,)).fetchall()
+        damaged = crypto.FIELD + base64.b64encode(b"\x00" * 40).decode()   # a key id no key file has
+        db.execute("UPDATE events SET body=? WHERE profile_id=?", (damaged, cls.pid))
+
+    @classmethod
+    def tearDownClass(cls):
+        for r in cls.bodies:
+            cls.db.execute("UPDATE events SET body=? WHERE id=?", (r["body"], r["id"]))
+        super().tearDownClass()
+
+    def test_a_damaged_profile_is_one_line(self):
+        with self.assertLogs("sanguity", level="WARNING") as logs:
+            got = diagnostic.build(self.db, self.session("bea"))["profiles"]
+        bad = [p for p in got if p["readable"] is False]
+        self.assertEqual(bad, [{"role": "owner", "readable": False}])
+        self.assertTrue(all(p["readable"] is True and "events.visit" in p for p in got if p not in bad))
+        said = "\n".join(logs.output)
+        self.assertIn("KeyError_", said)
+        self.assertNotIn("damaged", said.lower())   # never the profile's name, nor the exception's message
+
+    def test_the_route_answers(self):
+        r = signed_in("bea").get("/api/diagnostic")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn({"role": "owner", "readable": False}, r.json()["report"]["profiles"])
+
+    def test_readable_is_a_field(self):
+        self.assertEqual(diagnostic.FIELDS["profile"]["readable"], diagnostic.BOOL)
 
 
 class Route(People):

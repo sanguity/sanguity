@@ -7,10 +7,12 @@ type it could pass as. A count that points at a condition is never made.
 
 A new field, or a new install or restart setting, is added here in the slice that brings it; check() refuses a field
 it doesn't know. An Invalid error names the section and field, never the value."""
-import datetime, math, platform, random, re, sqlite3, sys
+import datetime, logging, math, platform, random, re, sqlite3, sys
 
 from . import (accounts, backup_jobs, config, connections, db as dbm, demo, general, oidc, outside, records, server_settings,
                settings, share_links, watch_store)
+
+log = logging.getLogger("sanguity")
 
 BOOL, INT, VERSION, DAY, SIZE, QUARTER = "bool", "int", "version", "day", "size", "quarter"   # an enum is a tuple of words
 
@@ -35,7 +37,7 @@ FIELDS = {
                "ocr_languages": INT, **{f"connections.{s}": INT for s in connections.STATES}, "demo_profile": BOOL},
     "accounts": {"accounts": INT, "admins": INT, "second_factor": INT, "two_factor_required": BOOL},
     "backups": {"scheduled": BOOL, "keep": INT, "late": BOOL, "last_ok": BOOL, "days_since_last": INT, "encrypted": BOOL},
-    "profile": {"role": PROFILE_ROLES, "shared_with": INT, "share_links": INT,
+    "profile": {"role": PROFILE_ROLES, "readable": BOOL, "shared_with": INT, "share_links": INT,
                 **{f"events.{k}": INT for k in EVENT_KINDS + ("other",)},
                 **{k: INT for k in ("lab_series", "lab_results", "medications_own", "payments", "bills", "plan_years",
                                     "journal", "followups", "records_requests", "documents", "insurance_cards",
@@ -313,13 +315,14 @@ def _keyed(values, fixed):
 
 
 def _profile(db, pid, role):
-    """What a profile holds, as counts by kind: never its name, its id or anything typed in it."""
+    """What a profile holds, as counts by kind: never its name, its id or anything typed in it. A profile that can't be
+    read is its role and readable: false (_profiles)."""
     data = records.assemble(db, pid) or {}
     events = [e.get("k") for e in data.get("events") or [] if isinstance(e, dict)]
     payments = (data.get("outOfPocket") or {}).get("payments") or []
     imports = db.execute("SELECT origin, format FROM imports WHERE profile_id=?", (pid,)).fetchall()
     states = db.execute("SELECT state, COUNT(*) FROM connections WHERE profile_id=? GROUP BY state", (pid,)).fetchall()
-    out = {"role": role,
+    out = {"role": role, "readable": True,
            "shared_with": db.execute("SELECT COUNT(*) FROM memberships WHERE profile_id=?", (pid,)).fetchone()[0] - 1,
            "share_links": share_links.working(db, pid),
            **{f"events.{k}": n for k, n in _keyed(events, EVENT_KINDS).items()},
@@ -339,9 +342,17 @@ def _profile(db, pid, role):
 
 
 def _profiles(db, s):
-    """One per profile the person is on (an admin's too: no other), in a random order, so none can be told by its place."""
-    out = [_profile(db, r["profile_id"], r["role"])
-           for r in db.execute("SELECT profile_id, role FROM memberships WHERE user_id=?", (s["id"],)).fetchall()]
+    """One per profile the person is on (an admin's too: no other), in a random order, so none can be told by its place.
+    One whose records can't be read (a damaged blob, bad JSON, an unreadable watch file) is its role and readable:
+    false, and the log names only the exception's class: its message might quote stored text."""
+    out = []
+    for r in db.execute("SELECT profile_id, role FROM memberships WHERE user_id=?", (s["id"],)).fetchall():
+        try:
+            one = _profile(db, r["profile_id"], r["role"])
+        except Exception as e:
+            log.warning("diagnostic report: a profile couldn't be read (%s)", type(e).__name__)
+            one = {"role": r["role"], "readable": False}
+        out.append(one)
     random.SystemRandom().shuffle(out)
     return out
 
