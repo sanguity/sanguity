@@ -1,0 +1,217 @@
+"""What the finance formats share (Firefly III, Actual Budget, OFX/QFX, QIF; #1164, design §5.2).
+
+A payments file holds every payment its owner made, and most of them are not care. So an importer that CHOOSES (its
+CHOOSES attribute names its format) is read twice: first for the names and counts to choose from, with no payments;
+then with a choice, and only the chosen rows ever leave `parse`. The first read offers, in `summary.choices`:
+
+  {"total", "from", "to", "lists": [{"key", "label", "items": [{"name", "n", "label"?}], "more"}],
+   "flags": [{"key", "label", "on"}], "words": {"label", "suggested": [{"word", "n"}], "of"} | None}
+
+and a read with a choice adds `summary.choice = {"applied", "read", "kept", "left_out": [{"n", "what"}]}`. A choice is
+`{list key: [names], flag key: bool, "words": [words]}`; `check` accepts one only if it was made from what was offered.
+
+This file holds the choice and its check, the helpers that filter and key a row, text cleaning, and the care words and
+codes. It imports only the standard library and its neighbours, and contacts nothing: it reads what it is given.
+"""
+import collections
+import math
+import re
+import unicodedata
+
+from ._claims import hkey
+from .common import too_much_money
+from .payments_csv import group_of
+
+MAX_ROWS = 50_000
+MAX_OFFERED = 500
+MAX_WORDS = 60
+MAX_WORD = 40
+MAX_HINTS = 30
+NAME_MAX = 120
+PAYEE_MAX = 200
+MEMO_MAX = 500
+ACCOUNT_MAX = 120
+FORMATS = ("firefly", "actual", "ofx", "qif")
+
+# Merchant category codes and words that name care, as the design lists them (§5.2).
+CARE_CODES = frozenset({"4119", "5047", "5122", "5912", "5975", "5976", "8011", "8021", "8031", "8041", "8042", "8043",
+                        "8049", "8050", "8062", "8071", "8099"})
+CARE_WORDS = ("pharmacy", "dental", "dentist", "medical", "clinic", "hospital", "optometr", "urgent care", "lab",
+              "physical therapy", "orthodont")
+
+REFUSED = "Choose only from what this file's review offered."
+WORDS_LABEL = "Payees with these words"
+
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_KEY = re.compile(r"^[a-z]{1,20}$")
+
+
+def clean(text, most):
+    """A text from a file, safe to keep and show: every control, format and direction character out, whitespace runs
+    to one space, cut to `most` characters. Anything but a string is empty."""
+    if not isinstance(text, str):
+        return ""
+    kept = "".join(" " if ch.isspace() else ch for ch in text if ch.isspace() or unicodedata.category(ch)[0] != "C")
+    return " ".join(kept.split())[:most]
+
+
+def even(text):
+    """Lower-cased, every run of non-alphanumerics one space, stripped."""
+    return " ".join(re.sub(r"[\W_]+", " ", text.lower()).split()) if isinstance(text, str) else ""
+
+
+def hits(text, word):
+    """Whether `word` starts a word of `text` (case and punctuation ignored); no regular expression on the file's text."""
+    w = even(word)
+    return bool(w) and (" " + even(text)).find(" " + w) >= 0
+
+
+def suggest(texts, hints=()):
+    """The care words (then `hints`, the profile's own) that hit these texts, each with how many, commonest first."""
+    seen, words = set(), []
+    for w in (*CARE_WORDS, *list(hints)[:MAX_HINTS]):
+        w = clean(w, MAX_WORD)
+        e = even(w)
+        if e and e not in seen:
+            seen.add(e)
+            words.append(w)
+    folded = [" " + even(t) for t in texts]
+    found = []
+    for w in words:
+        n = sum(1 for t in folded if t.find(" " + even(w)) >= 0)
+        if n:
+            found.append({"word": w, "n": n})
+    found.sort(key=lambda x: (-x["n"], x["word"]))
+    return {"label": WORDS_LABEL, "of": len(texts), "suggested": found[:MAX_WORDS]}
+
+
+def offer(key, label, counts, labels=None):
+    """A list to choose from: names with how many rows each, commonest first, the first MAX_OFFERED, `more` past it."""
+    merged = collections.Counter()
+    for name, n in counts.items():
+        name = clean(name, NAME_MAX)
+        if name:
+            merged[name] += n
+    ranked = sorted(merged.items(), key=lambda x: (-x[1], x[0]))
+    items = []
+    for name, n in ranked[:MAX_OFFERED]:
+        item = {"name": name, "n": n}
+        if labels and labels.get(name):
+            item["label"] = clean(labels[name], NAME_MAX)
+        items.append(item)
+    return {"key": key, "label": label, "items": items, "more": max(0, len(ranked) - MAX_OFFERED)}
+
+
+def choices(total, days, lists, flags=(), words=None):
+    """What a first read offers: the row count, the dates' span, the lists, flags and words."""
+    ok = sorted(d for d in days if isinstance(d, str) and _DAY.match(d))
+    return {"total": total, "from": ok[0] if ok else None, "to": ok[-1] if ok else None, "lists": list(lists),
+            "flags": [dict(f) for f in flags], "words": words}
+
+
+def _words(v):
+    if not isinstance(v, list) or len(v) > MAX_WORDS:
+        raise ValueError(REFUSED)
+    out, seen = [], set()
+    for w in v:
+        if not isinstance(w, str) or len(w) > MAX_WORD:
+            raise ValueError(REFUSED)
+        w = clean(w, MAX_WORD)
+        e = even(w)
+        if not e:
+            raise ValueError(REFUSED)
+        if e not in seen:
+            seen.add(e)
+            out.append(w)
+    return out
+
+
+def check(sent, offered):
+    """A choice sent back, checked against what was offered; the choice to read with, or ValueError(REFUSED), which
+    never repeats the text sent."""
+    if not isinstance(sent, dict) or not sent:
+        raise ValueError(REFUSED)
+    lists = {x["key"]: {i["name"] for i in x["items"]} for x in offered.get("lists") or []}
+    flags = {x["key"]: x.get("on") for x in offered.get("flags") or []}
+    has_words = bool(offered.get("words"))
+    for k, v in sent.items():
+        if k in lists:
+            if not isinstance(v, list) or len(v) > MAX_OFFERED or not all(isinstance(n, str) and n in lists[k] for n in v):
+                raise ValueError(REFUSED)
+        elif k in flags:
+            if not isinstance(v, bool):
+                raise ValueError(REFUSED)
+        elif not (k == "words" and has_words):
+            raise ValueError(REFUSED)
+    out = {k: sorted(set(sent.get(k, []))) for k in lists}
+    out.update({k: sent.get(k, bool(on)) for k, on in flags.items()})
+    if has_words:
+        out["words"] = _words(sent.get("words", []))
+    return out
+
+
+def clean_choice(v):
+    """A remembered choice, in its stored shape, with no offered list to check against."""
+    if not isinstance(v, dict) or len(v) > 10:
+        raise ValueError("A remembered choice is a few lists and switches.")
+    out = {}
+    for k, x in v.items():
+        if not isinstance(k, str) or not _KEY.match(k):
+            raise ValueError("A remembered choice has a name it can't keep.")
+        if isinstance(x, bool):
+            out[k] = x
+        elif isinstance(x, list):
+            if k == "words":
+                out[k] = _words_stored(x)
+            elif len(x) > MAX_OFFERED or not all(isinstance(n, str) for n in x):
+                raise ValueError("A remembered list is too long or isn't names.")
+            else:
+                out[k] = [n for n in (clean(n, NAME_MAX) for n in x) if n]
+        else:
+            raise ValueError("A remembered choice holds lists and switches.")
+    return out
+
+
+def _words_stored(x):
+    if len(x) > MAX_WORDS or not all(isinstance(w, str) and len(w) <= MAX_WORD for w in x):
+        raise ValueError("A remembered list of words is too long.")
+    return [w for w in (clean(w, MAX_WORD) for w in x) if w]
+
+
+def picked(choice, values, text):
+    """Whether a row is chosen: a value in a chosen list, or a chosen word starting a word of its text."""
+    for key, v in values.items():
+        chosen = choice.get(key)
+        if isinstance(chosen, list) and any(x in chosen for x in ([v] if isinstance(v, str) else v)):
+            return True
+    return any(hits(text, w) for w in choice.get("words") or [])
+
+
+class Keys:
+    """Source keys for rows without an id of their own: the same payment twice gets ":2", ":3"..."""
+
+    def __init__(self, name):
+        self.name = name
+        self.seen = collections.Counter()
+
+    def __call__(self, *fields):
+        base = hkey(self.name, *fields)
+        self.seen[base] += 1
+        return base if self.seen[base] == 1 else f"{base}:{self.seen[base]}"
+
+
+def payment(d, payee, amount, account, memo, category, keys, hsa=None):
+    """One payment in the shape the importers return; None when the amount isn't a usable number."""
+    if not isinstance(amount, (int, float)) or not math.isfinite(amount) or too_much_money(amount):
+        return None
+    payee, account, memo = clean(payee, PAYEE_MAX), clean(account, ACCOUNT_MAX), clean(memo, MEMO_MAX)
+    p = {"d": d, "payee": payee, "group": group_of(clean(category, NAME_MAX), memo, payee), "amount": round(amount, 2),
+         "account": account, "memo": memo, "est": False, "key": keys(d, payee, f"{amount:.2f}", account, memo)}
+    if hsa:
+        p["hsa"] = hsa
+    return p
+
+
+def applied(choice, read, kept, left_out):
+    """What a read with a choice did, in counts only."""
+    return {"applied": choice, "read": read, "kept": kept, "left_out": [{"n": n, "what": w} for n, w in left_out if n > 0]}
