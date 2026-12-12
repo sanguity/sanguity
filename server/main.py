@@ -1228,12 +1228,15 @@ def me(s=Depends(any_user), db=Depends(get_db)):
     required = accounts.two_factor_required(db)
     second = accounts.has_second_factor(db, s)
     needs_2fa = required and not accounts.signed_in_with_two(db, s)   # (#1109: this sign-in's provider's counts)
+    from . import household
+    mine = _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else []
     out = {"user": {"id": s["id"], "username": s["username"], "is_admin": bool(s["is_admin"]),
                     "must_change_pw": must_change(db, s), "two_factor": second,
                     "needs_two_factor": needs_2fa, "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)},
            "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
            "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
-           "profiles": _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else [],
+           "profiles": mine,
+           "household_start": household.opens_first(db, s["id"], mine),   # (household 4, #1669) app.js opens Household at the root
            "password_min": _password_min(db, s), "session_ends": clock.shown((ends := _session_ends(db, s))[0]),   # (#1751: on the page's clock)
            "session_left": ends[0] - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
            "session_idle_end": ends[1],   # (#1593) whether it's idle sign-out's, which use moves: the page's warning says so

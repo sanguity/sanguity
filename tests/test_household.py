@@ -33,7 +33,8 @@ logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
 # robin owns, kim views, pat edits, lee is a stranger to robin's profiles (and has one of his own)
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "pat": "granite willow saffron owl",
-      "lee": "copper meadow violin tide", "ash": "lighthouse thistle amber fern"}   # ash: an admin on none of them
+      "lee": "copper meadow violin tide", "ash": "lighthouse thistle amber fern",
+      "sam": "orchard falcon pewter rain"}   # ash: an admin on none of them; sam: on no profile until Start gives him some
 UID = {}
 _ctx = []
 
@@ -81,9 +82,39 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.c["robin"].put("/api/settings/user/household.start", json={"value": "yes"}, headers=H).status_code, 400)
         self.c["robin"].put("/api/settings/user/household.left", json={"value": None}, headers=H)
 
-    def test_not_on_the_settings_screen_yet(self):
-        keys = {st["key"] for sec in self.c["robin"].get("/api/settings/user/sections").json()["sections"] for st in sec["settings"]}
-        self.assertFalse({"household.left", "household.start"} & keys)
+    def test_on_settings_display(self):   # (household 4) Settings → You → Display (ash: no test here stores a value for him)
+        secs = {sec["id"]: sec for sec in login("ash").get("/api/settings/user/sections").json()["sections"]}
+        self.assertEqual(secs["household"]["title"], "Household")
+        self.assertEqual([(st["key"], st["label"], st["kind"], st["value"], st["from"], st["can_change"]) for st in secs["household"]["settings"]],
+                         [("household.left", "Profiles on Household", "profiles", None, "default", True),
+                          ("household.start", "Start on Household", "toggle", False, "default", True)])
+
+
+class Start(unittest.TestCase):
+    """(household 4) GET /api/me's household_start: Start on Household on, and two or more profiles that aren't the demo."""
+
+    def test_me_says_whether_to_start_on_household(self):
+        c = login("sam")
+        start = lambda: c.get("/api/me").json()["household_start"]   # noqa: E731
+        put = lambda v: c.put("/api/settings/user/household.start", json={"value": v}, headers=H)   # noqa: E731
+        self.addCleanup(put, False)
+        a = new_profile("Sam one (fictional)", "sam")
+        self.addCleanup(sql, "DELETE FROM memberships WHERE profile_id=?", a)
+        self.assertIs(start(), False)                          # off, one profile
+        self.assertEqual(put(True).status_code, 200)
+        self.assertIs(start(), False)                          # on, but one profile
+        b = new_profile("Sam two (fictional)", None, sam="viewer")
+        self.addCleanup(sql, "DELETE FROM memberships WHERE profile_id=?", b)
+        self.assertIs(start(), True)                           # on, two (a viewer's counts)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        dbm.meta_set(db, demo.META, str(b))
+        self.addCleanup(dbm.meta_set, db, demo.META, "")
+        self.assertIs(start(), False)                          # one of the two is the demo
+        dbm.meta_set(db, demo.META, "")
+        put(False)
+        self.assertIs(start(), False)                          # two, but off
+        self.assertIs(login("kim").get("/api/me").json()["household_start"], False)   # someone else's is their own
 
 
 DAY = date(2026, 12, 11)

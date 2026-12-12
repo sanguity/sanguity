@@ -2116,7 +2116,7 @@ class Settings(unittest.TestCase):
         r = self.c["zed"].get("/api/settings/user/sections")
         self.assertEqual(r.status_code, 200, r.text)
         secs = {sec["id"]: sec for sec in r.json()["sections"]}
-        self.assertEqual(set(secs) - {"testing"}, {"appearance", "dates", "units"})   # (this file's own section)
+        self.assertEqual(set(secs) - {"testing"}, {"appearance", "dates", "household", "units"})   # (this file's own section)
         every = [st for sec in secs.values() for st in sec["settings"]]
         self.assertTrue(all(st["scope"] == "user" and st["can_change"] for st in every))
         self.assertIn("choices", {st["key"]: st for st in every}["units"])   # what the units editor draws from
