@@ -20,6 +20,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Visit summary: Allergies and Conditions, first in What to include and ticked by default, as the records list them
   (conditions not active under their own heading, with the status each record gives); any condition can be left out
   of a summary, and that choice isn't saved (#1373).
+- Explanations: `explanations.json` holds plain-language text on what a lab measures and why it is commonly done, five
+  labs to start, each checked by a wording lint that keeps out anything about a person's own result, and anyone signed
+  in can read it from `GET /api/explanations`; the pages show it in a later release step (#1520).
 
 ### Changed
 - Emergency card: the conditions it suggests now include those the records call a recurrence or relapse, or give no status, and

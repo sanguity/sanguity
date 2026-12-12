@@ -1233,6 +1233,8 @@ lab-aliases.json    Canonical lab names, LOINC codes, other spellings that map o
                     and Sanguity's name shown for a lab (its "display", #1332; CONTRIBUTING.md says how to add one)
 lab-test-pages.json "What is this test?": a plain-language page about each lab, by LOINC code or name (CONTRIBUTING.md
                     says how to add one)
+explanations.json   What a lab, panel, unit or word on the page means, in plain words, never what a result means
+                    (server/explanations.py checks it)
 condition-presets.json  Profile → Dashboard's presets by condition: labs by LOINC code, home readings, a guideline
                     each (docs/condition-presets.md says how to add one)
 nginx.conf          Web server: the app's pages and security headers; passes /api/ to the app
