@@ -492,10 +492,90 @@
      Waiting for you, or another import of the profile saved on the page, #490): the server reads the preview again,
      so the same file saved meanwhile shows as already here; the choices made keep (#497): a series typed, a
      duplicate or a possible match ticked, where it's still offered */
+  // (#1164) A payments file chosen from, its first read: which categories and accounts are care, whether money in under
+  // them counts as refunds, and the payee words that do. -> {part, sent}: sent() is what's asked to be read with
+  function chooseForm(j, applied) {
+    const c = j.choices, lists = [], flags = [];
+    const range = c.from ? (c.from === c.to ? day(c.from) : `${day(c.from)} – ${day(c.to)}`) : "";
+    const box = (text, value, on) => {
+      const i = node("input", {type: "checkbox", value});
+      i.checked = !!on;
+      return [i, node("label", {class: "imp-choose-box"}, i, document.createTextNode(text))];
+    };
+    const parts = [node("p", {class: "imp-choose-lead", text: `${(c.total || 0).toLocaleString("en-US")} transactions${range ? ", " + range : ""}. Which are care? Only those are kept; the rest aren't saved.`})];
+    for (const l of c.lists || []) {
+      const had = new Set(applied?.[l.key] || []);
+      const made = (l.items || []).map(it => box(`${it.label || it.name} (${it.n})`, it.name, had.has(it.name)));
+      lists.push({key: l.key, made, items: l.items || []});
+      const hide = made.length > 8 && !made.slice(8).some(([i]) => i.checked);
+      const rest = made.slice(8).map(([, lab]) => lab);
+      if (hide) rest.forEach(lab => { lab.hidden = true; });
+      const more = hide ? node("button", {class: "btn", type: "button", "aria-expanded": "false", text: `Show all ${made.length}`}) : null;
+      if (more) more.addEventListener("click", () => { rest.forEach(lab => { lab.hidden = false; }); more.remove(); });
+      parts.push(node("fieldset", {class: "imp-choose-list"}, node("legend", {text: l.label}), ...made.map(m => m[1]),
+        more, l.more ? node("p", {class: "hint", text: `${l.more.toLocaleString("en-US")} more not listed`}) : null));
+    }
+    for (const fl of c.flags || []) {
+      const m = box(fl.label, fl.key, applied?.[fl.key] ?? fl.on);
+      flags.push({key: fl.key, input: m[0]});
+      parts.push(m[1]);
+    }
+    let words = null;
+    if (c.words) {
+      const sug = new Map((c.words.suggested || []).map(w => [w.word, w.n]));
+      words = (applied?.words || [...sug.keys()]).slice(0, 60);
+      const list = node("ul", {class: "imp-choose-chips"});
+      const input = node("input", {type: "text", maxlength: "40", autocomplete: "off", "aria-label": "A word to add"});
+      const pick = node("p", {class: "imp-choose-pick", role: "status"});
+      const render = () => {
+        list.replaceChildren(...words.map(w => {
+          const rm = node("button", {class: "btn", type: "button", "aria-label": `Remove ${w}`, text: "×"});
+          rm.addEventListener("click", () => { words.splice(words.indexOf(w), 1); render(); input.focus(); });
+          return node("li", {}, node("span", {text: w}), rm);
+        }));
+        const n = Math.min(c.words.of || 0, words.reduce((t, w) => t + (sug.get(w) || 0), 0));
+        pick.textContent = `Would pick up to ${n.toLocaleString("en-US")} of ${(c.words.of || 0).toLocaleString("en-US")}` + (words.some(w => !sug.has(w)) ? "; new words are counted when read" : "");
+      };
+      const add = () => {
+        const w = input.value.trim().slice(0, 40).toLowerCase();
+        if (w && words.length < 60 && !words.includes(w)) { words.push(w); render(); }
+        input.value = "";
+        input.focus();
+      };
+      const plus = node("button", {class: "btn", type: "button", text: "Add a word"});
+      plus.addEventListener("click", add);
+      input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+      render();
+      parts.push(node("fieldset", {class: "imp-choose-words"}, node("legend", {text: c.words.label}), list,
+        node("div", {class: "imp-choose-add"}, input, plus), pick));
+    }
+    parts.push(node("p", {class: "hint", text: "The file is kept, encrypted, only until you save or discard this, then deleted."}));
+    return {part: node("div", {class: "imp-choose"}, ...parts), sent: () => ({
+      ...Object.fromEntries(lists.map(l => [l.key, l.made.filter(([i]) => i.checked).map(([i]) => i.value)])),
+      ...Object.fromEntries(flags.map(x => [x.key, x.input.checked])),
+      ...(words ? {words: [...words]} : {})})};
+  }
+  // (#1164) a review read with a choice says what it was, with a way to change it, and how many rows it took
+  function chosenLine(j, change) {
+    const a = j.choice.applied || {}, said = [];
+    for (const l of j.choices?.lists || []) {
+      const had = new Set(a[l.key] || []), names = (l.items || []).filter(it => had.has(it.name)).map(it => it.label || it.name);
+      if (names.length) said.push(`${String(l.label).toLowerCase()} ${names.join(", ")}`);
+    }
+    if ((a.words || []).length) said.push(`words ${a.words.join(", ")}`);
+    const out = (j.choice.left_out || []).map(x => `${x.n} ${x.what}`).join(" and ");
+    const ch = node("button", {class: "btn", type: "button", text: "Change"});
+    ch.addEventListener("click", change);
+    return [node("p", {class: "imp-chosen"}, `Read with your choice for ${j.label} files: ${said.join("; ") || "nothing chosen"}. `, ch),
+      node("p", {class: "imp-chosen-counts", text: `${j.choice.read.toLocaleString("en-US")} transactions read, ${j.choice.kept.toLocaleString("en-US")} kept.${out ? ` ${out} left out.` : ""}`}),
+      node("p", {class: "hint", text: "The file is kept, encrypted, only until you save or discard this, then deleted."})];
+  }
+
   function jobReview(job, card) {
     const pid = job.profile_id, base = `profiles/${encodeURIComponent(pid)}/jobs/${job.id}`, f = FRAMES.get(card);
     return new Promise(done => {
       let shown = null;   // the choices drawn: kept when it's drawn again (#497)
+      let changing = false;   // (#1164) a payments file's choice asked again, after it was read with one
       function draw(j, again) {
         const range = j.range ? (j.range.from === j.range.to ? day(j.range.from) : `${day(j.range.from)} – ${day(j.range.to)}`) : "";
         const labs = labTable(j), same = sameChoices(j), dups = dupChoices(j), changes = changeChoices(j);
@@ -591,6 +671,39 @@
           showCancelled(card);
           done(j);
         });
+        if (j.choices && (!j.choice || changing)) {   // (#1164) a payments file chosen from: which are care, before anything is read
+          const form = chooseForm(j, changing ? j.choice?.applied : null);
+          const read = node("button", {class: "btn primary", type: "button", text: "Read with these"});
+          cancel.textContent = "Discard";
+          read.addEventListener("click", async () => {
+            f.held = card.contains(document.activeElement);
+            busy(true); read.disabled = true; say("Reading it…");
+            const ok = await act("reread", {choose: form.sent()});
+            if (ok === null) return;
+            if (!ok) { busy(false); read.disabled = false; back(read); return; }
+            changing = false;
+            card.replaceChildren();
+            f.step("find", STAGES.parsing);
+            f.progress(null);
+            f.hold();
+            done(poll(card, pid, j.id, STAGES.parsing));
+          });
+          fill(card,
+            node("p", {class: "imp-state", text: stateWords(j)}),
+            node("h3", {class: "imp-title", text: j.label || j.importer}),
+            node("p", {class: "imp-from"}, keepDates([j.label || j.importer, range].filter(Boolean).join(" · "))),
+            form.part,
+            node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Read this file with your choice or discard it"},
+              node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Nothing saved yet"}), msg),
+              node("span", {class: "sg-bar-acts"}, cancel, read)));
+          sgFoot();
+          if (again) return;
+          f.step("review");
+          f.text("");
+          f.progress(false);
+          if (!f.focus() && !f.card.hidden) announce(`${stateWords(j)}: ${f.title}.`);
+          return;
+        }
         fill(card,
           node("p", {class: "imp-state", text: stateWords(j)}),
           node("h3", {class: "imp-title", text: headline(j)}),   // (#1307: what it brings; the format and its dates under it, then the split it draws)
@@ -599,6 +712,7 @@
             : sgNothing(j) ? "Nothing in this upload is left to add to this profile. Cancel it to remove the upload."
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
           j.importer === "pdf-labs" ? node("p", {class: "howto", text: "Experimental: check each value against the PDF before adding."}) : null,   // (#1122)
+          ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j),
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg),
@@ -617,6 +731,7 @@
         try { const r = await call(base); if (r.ok) j = await r.json(); } catch (e) {}
         if (j?.state === "discarded" && f.card.dataset.step === "review") { showCancelled(card, j.message); done(j); return; }   // (#539: nothing left once cycle tracking was turned off)
         if (!j || j.state !== "preview" || f.card.dataset.step !== "review") return;   // (saved or cancelled meanwhile)
+        if (card.querySelector(".imp-choose")) return;   // (#1164) a form being filled in isn't drawn over
         // each list's open state, and focus on the same control, found again by what it's for (#500), where it's
         // still offered; else on the card
         const a = document.activeElement, had = card.contains(a), back = had && a !== card ? spot(card, a) : null;
@@ -630,7 +745,7 @@
   }
   // what a review says it is: one with nothing in it (#534: its cycle records left out once tracking was turned off)
   // isn't all duplicates
-  const stateWords = j => j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import" : "All duplicates";
+  const stateWords = j => j.choices && !j.choice ? "Choose what counts as care" : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import" : "All duplicates";
   // a review drawn again (f.fresh, above): one opened again (Sources' Waiting for you), or each other one of the
   // profile on the page once an import of it is saved
   const fresh = card => FRAMES.get(card)?.fresh?.();

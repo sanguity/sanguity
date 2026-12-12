@@ -1505,6 +1505,19 @@ dialog.ins-desk:not([open]){display:none}
 .import-job .imp-state{margin:0;font-size:var(--fs-2);font-weight:var(--fw-semibold);color:var(--ink2)}
 .import-job .imp-title{margin:0;font-size:var(--fs-5);text-wrap:pretty}   /* a sentence of what it brings (#1307) */
 .import-job .imp-from{margin:0;font-size:var(--fs-3);color:var(--ink2)}   /* the format and its dates, under it */
+/* (#1164) a payments file chosen from: lists to tick, a flag, payee word chips; stacked, wrapping, nothing wider than 320 px */
+.imp-choose{display:flex;flex-direction:column;gap:var(--sp-3);min-width:0}
+.imp-choose-lead,.imp-choose .hint{margin:0}
+.imp-choose fieldset{margin:0;padding:var(--sp-2) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-sm);min-width:0}
+.imp-choose legend{padding:0 var(--sp-1);font-weight:var(--fw-semibold)}
+.imp-choose-box{display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-1) 0;overflow-wrap:anywhere}
+.imp-choose-box[hidden]{display:none}
+.imp-choose-chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);list-style:none;margin:0 0 var(--sp-2);padding:0}
+.imp-choose-chips li{display:inline-flex;align-items:center;gap:var(--sp-1);padding:0 0 0 var(--sp-2);border:1px solid var(--line);border-radius:var(--r-sm);max-width:100%;overflow-wrap:anywhere}
+.imp-choose-add{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.imp-choose-add input{flex:1 1 10rem;min-width:0}
+.imp-choose-pick,.imp-chosen-counts{margin:var(--sp-2) 0 0;color:var(--ink2)}
+.imp-chosen{margin:0}
 @media (max-width:600px){ .import-job .imp-title{font-size:var(--fs-4)} }   /* (a phone's: three lines, not five) */
 .import-job .d,.imp-tiles .more,.imp-labs .loinc{color:var(--muted);font-variant-numeric:tabular-nums}
 .imp-k{flex:none;box-sizing:content-box;padding:var(--sp-1);border-radius:var(--r-sm);background:color-mix(in srgb,currentColor 14%,transparent)}

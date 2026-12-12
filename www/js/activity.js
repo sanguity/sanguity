@@ -16,7 +16,7 @@ const WHAT = {
     d.claimed ? `made ${d.username}, the install's first account, its owner (nobody had access to it)` :   // (#1575) manage create-user
     d.from ? `changed ${d.username}’s role from ${d.from} to ${d.role}` : `shared it with ${d.username} as ${d.role}`,
   unshare: (d, e) => d.username === e.actor ? "left the profile" : `removed ${d.username}’s access`,
-  import: d => d.counts ? `imported an upload${d.skipped && (d.skipped.events || d.skipped.results)
+  import: d => d.action === "choose" ? `read a payments file again with a choice of what counts as care, keeping ${d.kept} of ${d.read}` : d.counts ? `imported an upload${d.skipped && (d.skipped.events || d.skipped.results)
     ? `, skipping ${d.skipped.events + d.skipped.results} duplicate${d.skipped.events + d.skipped.results === 1 ? "" : "s"}` : ""}` +
     (d.labs && d.labs.matched ? `, matching ${d.labs.matched} lab name${d.labs.matched === 1 ? "" : "s"} to existing series` : "")
     : `imported records (${d.documents} documents)`,
@@ -27,7 +27,7 @@ const WHAT = {
     : `made an emergency card PDF${d.form === "wallet" ? ", wallet card" : ""}${d.paper === "a4" ? " (A4)" : ""}`,   // #1126, #1162
   upload: d => d.source === "smart-health-link" ? `imported a SMART Health Link from ${d.host}` : `uploaded ${d.files} file${d.files === 1 ? "" : "s"} to import`,
   outside: d => `had Sanguity contact ${d.host} (${d.purpose})`,
-  discard: () => "cancelled an import at its preview",
+  discard: d => d.waited ? `discarded an import left waiting ${d.waited} days, with its file` : "cancelled an import at its preview",
   // family history (#1134), never who or what
   family: d => ({add: "added a family history entry", back: "put back a family history entry", change: "changed a family history entry",
     delete: "removed a family history entry", hide: "hid a family history entry of the records", show: "showed a family history entry of the records again"}[d.change] || "changed the family history"),

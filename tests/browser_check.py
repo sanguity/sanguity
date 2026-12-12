@@ -2083,6 +2083,121 @@ def family_check(browser, base, cookies, check):
     return errs
 
 
+FIXTURE_1164 = os.path.join(ROOT, "tests", "fixtures", "payments-choose", "actual-budget.csv")
+
+
+def payments_choose_check(browser, base, cookies, check, db_path):
+    """(#1164, finance 1) A payments file chosen from, on profile 1: the stand-in importer of tests/job_fakes.py (an
+    Actual Budget-shaped file, fictional), installed here and in the child an upload is read in (sandbox.PRELOAD). The
+    first read's form (fieldsets and legends, counts in the labels, a flag, word chips added and removed by keyboard,
+    the live "would pick" line), at 320 px and with text at 200 %, light, dark and forced colours; read with a choice,
+    saved, the file deleted and the choice remembered; a second upload read with it at once, Change ticked as
+    remembered, discarded. Leaves profile 1 as it found it. Returns the pages' script errors."""
+    import sqlite3, job_fakes
+    from unittest import mock
+    from server import importers as reg, sandbox
+    with open(FIXTURE_1164, "rb") as f:
+        body = f.read()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+    ctx.add_cookies(cookies)
+    pg, errs, iid = ctx.new_page(), [], None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    api = lambda path, method="GET", b=None: pg.evaluate(  # noqa: E731
+        "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+        "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, b])
+    card = last_card
+    upload = lambda: (pg.goto(base + "/import.html?profile=1"), pg.wait_for_selector("#importer", state="visible", timeout=10000),  # noqa: E731
+                      pg.set_input_files("#pickFiles", files=[{"name": "budget-1164.csv", "mimeType": "text/csv", "buffer": body}]))
+    with mock.patch.object(reg, "importers", job_fakes.importers), \
+            mock.patch.object(sandbox, "PRELOAD", [(os.path.dirname(os.path.abspath(__file__)), "job_fakes")]):
+        try:
+            upload()
+            pg.wait_for_function(f"{card}?.querySelector('.imp-choose')", timeout=30000)
+            form = pg.evaluate(f"""(() => {{ const c = {card};
+                return [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-choose legend')].map(l => l.textContent),
+                  [...c.querySelectorAll('.imp-choose-list')][0] ? [...[...c.querySelectorAll('.imp-choose-list')][0].querySelectorAll('label')].map(l => l.textContent) : [],
+                  [...c.querySelectorAll('.imp-choose input[type=checkbox]')].filter(b => b.checked).map(b => b.closest('label').textContent),
+                  [...c.querySelectorAll('.imp-choose-words li button')].map(b => b.getAttribute('aria-label')),
+                  c.querySelector('.imp-choose-pick').textContent, c.querySelector('.imp-choose-lead').textContent,
+                  [...c.querySelectorAll('.imp-actions button')].map(b => b.textContent)]; }})()""")
+            check("a payments file chosen from (#1164): its first read asks which are care, in fieldsets with legends and counts in "
+                  "the labels, the flag ticked, the suggested words as chips each with a named Remove, the live count, Discard and Read with these",
+                  form[0] == "Choose what counts as care" and form[1] == ["Categories", "Accounts", "Payees with these words"]
+                  and form[2] == ["Medical (2)", "Dental (1)", "Groceries (1)", "Income (1)", "Pharmacy (1)", "Rent (1)"]
+                  and form[3] == ["Count money in under these as refunds"]
+                  and {"Remove clinic", "Remove dental", "Remove pharmacy"} <= set(form[4]) and re.fullmatch(r"Would pick up to \d+ of 9", form[5])
+                  and form[6].startswith("9 transactions, ") and form[6].endswith("Which are care? Only those are kept; the rest aren't saved.")
+                  and form[7] == ["Discard", "Read with these"], form)
+            # a word added by keyboard, then removed by keyboard: focus back on the input
+            pg.locator(".imp-choose-words input").last.focus()
+            pg.keyboard.type("sunrise")
+            pg.keyboard.press("Enter")
+            added = [pg.evaluate(f"{card}.querySelector('.imp-choose-pick').textContent"),
+                     pg.locator(".imp-choose-words button[aria-label='Remove sunrise']").count()]
+            pg.locator(".imp-choose-words button[aria-label='Remove sunrise']").focus()
+            pg.keyboard.press("Enter")
+            removed = [pg.locator(".imp-choose-words button[aria-label='Remove sunrise']").count(),
+                       pg.evaluate("document.activeElement.matches('.imp-choose-words input')")]
+            check("…a word typed and Entered is a chip, counted when read; its Remove by keyboard takes it away, focus back on the input",
+                  added[0].endswith("; new words are counted when read") and added[1] == 1 and removed == [0, True], [added, removed])
+            # how it looks: 320 px and 1400 px, text at 200 %, light, dark and forced colours
+            seen = []
+            for w, big, scheme, forced in ((320, False, "light", "none"), (320, True, "light", "none"), (1400, False, "dark", "none"),
+                                           (1400, False, "light", "active")):
+                pg.set_viewport_size({"width": w, "height": 900})
+                pg.emulate_media(color_scheme=scheme, forced_colors=forced)
+                pg.evaluate(f"document.documentElement.style.fontSize = '{'200%' if big else ''}'")
+                pg.evaluate("window.scrollTo(0, 0)")
+                seen.append([w, big, scheme, forced, pg.evaluate("document.documentElement.scrollWidth <= innerWidth"),
+                             axe_check(pg, f"#1164 choose form {w}px{' 200%' if big else ''} {scheme} {forced}")[0]])
+            pg.evaluate("document.documentElement.style.fontSize = ''")
+            pg.emulate_media(color_scheme="light", forced_colors="none")
+            pg.set_viewport_size({"width": 1400, "height": 900})
+            check("…the form fits at 320 px and with text at 200 %, and passes axe in light, dark and forced colours",
+                  all(s[4] and not s[5] for s in seen), seen)
+            # Medical, Dental and Pharmacy ticked, every word chip removed; read with these, then saved
+            for name in ("Medical (2)", "Dental (1)", "Pharmacy (1)"):
+                pg.locator(".import-job .imp-choose-list label", has_text=name).last.click()
+            while pg.locator(".import-job .imp-choose-words li button").count():
+                pg.locator(".import-job .imp-choose-words li button").last.click()
+            pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
+            pg.wait_for_function(f"{card}?.querySelector('.imp-chosen')", timeout=30000)
+            chosen = pg.evaluate(f"[{card}.querySelector('.imp-chosen').textContent, {card}.querySelector('.imp-chosen-counts').textContent]")
+            check("…read with the choice: the review says what was chosen, with Change, and how many were read, kept and left out",
+                  chosen == ["Read with your choice for Choosing test format files: categories Medical, Dental, Pharmacy. Change",
+                             "9 transactions read, 4 kept. 2 transfers left out."], chosen)
+            pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
+            pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
+            iid = max(i["id"] for i in api("profiles/1/imports")[1]["imports"])
+            mine = next(i for i in api("profiles/1/imports")[1]["imports"] if i["id"] == iid)
+            con = sqlite3.connect(db_path)
+            try:
+                up = con.execute("SELECT u.state FROM jobs j JOIN uploads u ON u.id = j.upload_id WHERE j.import_id=?", (iid,)).fetchone()
+            finally:
+                con.close()
+            remembered = api("profiles/1/settings")[1]["costs"].get("paymentChoices")
+            check("…saved: its upload deleted, the history naming the file, the choice remembered for the next one",
+                  up == ("discarded",) and mine["files"] == ["budget-1164.csv"]
+                  and remembered == {"actual": {"categories": ["Dental", "Medical", "Pharmacy"], "accounts": [], "deposits": True, "words": []}},
+                  [up, mine.get("files"), remembered])
+            # a second upload: read with the remembered choice at once; Change shows it ticked; discarded
+            upload()
+            pg.wait_for_function(f"{card}?.querySelector('.imp-chosen')", timeout=30000)
+            pg.evaluate(f"{card}.querySelector('.imp-chosen button').click()")
+            pg.wait_for_function(f"{card}?.querySelector('.imp-choose')", timeout=10000)
+            ticked = pg.evaluate(f"[...{card}.querySelectorAll('.imp-choose-list input:checked')].map(b => b.closest('label').textContent)")
+            check("…a second upload is read with the remembered choice at once, and Change shows it ticked",
+                  ticked == ["Medical (2)", "Dental (1)", "Pharmacy (1)"], ticked)
+            pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Discard').click()")
+            pg.wait_for_function(f"{card}?.textContent.startsWith('Cancelled.')", timeout=10000)
+        finally:
+            if iid:
+                api(f"profiles/1/imports/{iid}/undo", "POST")
+            api("profiles/1/settings/costs.paymentChoices", "DELETE")
+            ctx.close()
+    return errs
+
+
 def lab_matches_check(browser, base, cookies, check):
     """The profile's page → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
     on profile 1: Keep separate left beside a test a review offered is saved like a match and listed here; Add a match
@@ -38907,6 +39022,10 @@ def main():
             # #1097: a profile's own lab name matches, in This person → Labs and ranges, and Labs' Same test as…
             errs1097 = lab_matches_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1097)", not errs1097, errs1097)
+            # #1164 (finance 1): a payments file chosen from, its form, a choice read, saved and remembered
+            errs1164 = payments_choose_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check,
+                                             os.path.join(TMP, "sanguity.db"))
+            check("…and no script fails there (#1164)", not errs1164, errs1164)
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1137)", not errs1137, errs1137)
