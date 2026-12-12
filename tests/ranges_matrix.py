@@ -339,7 +339,9 @@ def words(lo, hi, edge=""):
 
 
 def day(n, today=None):
-    return ((today or datetime.date.today()) - datetime.timedelta(days=n)).isoformat() + "T08:00:00"
+    """n days before today (the app's clock.today(): the browser check's run day, #1751), at 08:00."""
+    from server import clock
+    return ((today or clock.today()) - datetime.timedelta(days=n)).isoformat() + "T08:00:00"
 
 
 def printed_range(lo, hi, edge=""):

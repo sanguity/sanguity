@@ -82,6 +82,17 @@ def big(send, n):
     return "a" * n
 
 
+def today(send):
+    """sandbox.run's stand-in for an import that reads today (#1751): the child's clock's today, and what the importers'
+    "after today" note says of a result dated that day and of one two days later (importers.ahead_of_today)."""
+    import datetime
+    from server import clock
+    day = clock.today()
+    later = (day + datetime.timedelta(days=2)).isoformat()
+    lab = lambda d: {"labs": [{"pts": [[d, 1.0]]}]}
+    return [day.isoformat(), bool(reg.ahead_of_today(lab(day.isoformat()))), bool(reg.ahead_of_today(lab(later)))]
+
+
 def starts(send, pidfile):
     """sandbox.run's stand-in for a child that starts a process of its own (pdf_labs' reader) and outlives its time."""
     import subprocess, sys

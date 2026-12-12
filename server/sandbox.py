@@ -18,7 +18,7 @@ server: a fork of a threaded server can stop in a lock another thread held (SQLi
 Where pipes can't be waited on (Windows), the function runs in the server's own process, as before."""
 import importlib, io, os, pickle, select, signal, struct, subprocess, sys, time
 
-from . import config
+from . import clock, config
 
 MEMORY = 1536 * 1024 ** 2    # the child's address space
 SECONDS = 600                # ... and how long it may take, in all
@@ -89,6 +89,9 @@ try:
     held = job["saved"]
     if held is not None:
         config.saved = lambda: held
+    if job.get("clock"):   # (#1751) a test's clock (clock.start), as the app's: an import's "after today" is its day
+        from server import clock
+        clock.OFFSET = float(job["clock"])
     for folder, name in job["preload"]:
         sys.path.insert(0, folder)
         mod = __import__(name)
@@ -125,7 +128,7 @@ def run(target, *args, on_message=None, seconds=None, memory=None):
         module, name = target.split(":")
         return getattr(importlib.import_module(module), name)(on_message or (lambda message: None), *args)
     job = pickle.dumps({"target": target, "args": args, "saved": config.saved() if config.saved is not None else None,
-                        "preload": list(PRELOAD)}, protocol=pickle.HIGHEST_PROTOCOL)
+                        "preload": list(PRELOAD), "clock": clock.OFFSET}, protocol=pickle.HIGHEST_PROTOCOL)
     p = subprocess.Popen([sys.executable, "-I", "-B", "-c", _CHILD, ROOT, str(memory), str(MAX_RESULT)],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, close_fds=True, start_new_session=True)
     end = time.monotonic() + seconds
