@@ -5474,6 +5474,98 @@ def explain_check(check, browser, base, cookies):
         leaks = sorted({w for w in mine + ["High", "Low", "Flagged", "Normal", "range"] for t in alltext if w and w in t})
         check("…the popover's text is the same from all six places and holds none of each row's value, date, unit or flag word",
               len(texts) == 6 and len(alltext) == 1 and not leaks, [sorted(texts), len(alltext), leaks])
+
+        # ---- Task 3 of #1520: the modal drawer, a phone's sheet, larger text, and axe over what's open
+        HGB_DRAW = "(() => { const p = SERIES.find(s => s.name === 'Hemoglobin').pts.at(-1); return openEvent(EV.find(e => e.k === 'lab' && e.res?.some(([, q]) => q === p))); })()"
+        DR_Q = '#drawer button.test-page[aria-label="What is Hemoglobin?"]'
+        axe1520 = []
+        js("setWide(true)")   # the wider panel never docks: over the page, modal, at 1400 px too
+        try:
+            js(HGB_DRAW)
+            page.wait_for_function(f"!!document.querySelector({json.dumps(DR_Q)})", timeout=10000)
+            modal = js("document.getElementById('drawer').matches(':modal')")
+            page.click(DR_Q)
+            page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+            host = js("document.getElementById('explainPop').parentElement.id")
+            page.keyboard.press("Tab")
+            on_more = js("document.activeElement.matches('#explainPop a.ex-more')")
+            page.keyboard.press("Shift+Tab")
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                axe1520 += axe_check(page, f"Explanation popover in the modal drawer, 1400 px, {scheme}")[0]
+            page.emulate_media(color_scheme="light")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(100)
+            esc = js(f"""[document.getElementById('explainPop').matches(':popover-open'), document.getElementById('drawer').open,
+              document.activeElement === document.querySelector({json.dumps(DR_Q)})]""")
+            check("…at 1400 px with the drawer not docked (modal), the popover is inside the drawer's dialog, Read more can take focus, and Escape closes the popover alone (the drawer stays open)",
+                  modal and host == "drawer" and on_more and esc == [False, True, True], [modal, host, on_more, esc])
+        finally:
+            js("setWide(false); closeDrawer()")
+
+        hgb_body = hgb_text.split("\n", 1)[1]   # (the popover's title line is the sheet's heading)
+        SHEET = """() => { const d = aboutSheet.d, b = d && d.querySelector('.sheet-body');
+          return d && {open: d.open, h: d.querySelector('.sheet-hd h2').textContent, text: [...b.children].map(c => c.textContent).join('\\n'), pop: document.getElementById('explainPop').matches(':popover-open')}; }"""
+        page.set_viewport_size({"width": 390, "height": 844})
+        try:
+            page.wait_for_timeout(200)
+            js(HGB_DRAW)
+            page.wait_for_function(f"!!document.querySelector({json.dumps(DR_Q)})", timeout=10000)
+            page.click(DR_Q)
+            page.wait_for_function("aboutSheet.d && aboutSheet.d.open", timeout=5000)
+            sh = js(SHEET)
+            exp = js(f"document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded')")
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                axe1520 += axe_check(page, f"Explanation sheet, 390 px, {scheme}")[0]
+            page.emulate_media(color_scheme="light")
+            page.click("dialog.sheet[open] .sheet-x")
+            page.wait_for_function("!aboutSheet.d.open", timeout=5000)
+            page.wait_for_timeout(100)
+            back = js(f"""[document.activeElement === document.querySelector({json.dumps(DR_Q)}), document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded'),
+              document.getElementById('drawer').open]""")
+            check("…at 390 px the ? opens the bottom sheet headed “What is Hemoglobin?”, its text the same; its ✕ closes it and focus is back on the ?",
+                  sh and sh["open"] and not sh["pop"] and sh["h"] == "What is Hemoglobin?" and sh["text"] == hgb_body and exp == "true"
+                  and back == [True, "false", True], [sh, exp, back])
+
+            page.set_viewport_size({"width": 320, "height": 640})
+            js(ADOPT_CSS_JS, big_text_css(2))
+            page.wait_for_timeout(300)
+            page.click(DR_Q)
+            page.wait_for_function("aboutSheet.d && aboutSheet.d.open", timeout=5000)
+            page.wait_for_timeout(300)
+            fits = phone_fits(page, "Explanation sheet at 320 px, 200% text")
+            sc = js("""(() => { const d = aboutSheet.d, b = d.querySelector('.sheet-body');
+              const s = [b, d].find(x => x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY));
+              if (!s) return [false, false, document.documentElement.scrollWidth <= innerWidth];
+              s.scrollTop = s.scrollHeight;
+              const last = b.lastElementChild.getBoundingClientRect(), box = s.getBoundingClientRect();
+              return [true, last.bottom <= Math.min(box.bottom, innerHeight) + 1 && last.top >= box.top - 1, document.documentElement.scrollWidth <= innerWidth]; })()""")
+            check("…at 320 px with text at 200% (big_text_css(2)), the sheet scrolls inside and nothing scrolls sideways",
+                  not fits and sc == [True, True, True], [fits[:4], sc])
+            js("aboutSheet.d.close()")
+            js(ADOPT_CSS_JS, "")
+
+            # the heatmap's grid ? on a phone: the same sheet; the grid's mark (part of a picture) gets no aria-expanded
+            js("closeDrawer()")
+            page.set_viewport_size({"width": 390, "height": 844})
+            tab_click(page, "#tab-labs")
+            page.click("#labsView button[data-view=heatmap]")
+            page.wait_for_function("!!document.querySelector('#hm g.hm-tq circle[data-ex=\"Hemoglobin\"]')", timeout=10000)
+            js("""document.querySelector('#hm g.hm-tq circle[data-ex="Hemoglobin"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))""")
+            page.wait_for_function("aboutSheet.d && aboutSheet.d.open", timeout=5000)
+            shg = js(SHEET)
+            g_open = js("""document.querySelector('#hm g.hm-tq circle[data-ex="Hemoglobin"]').closest('g').hasAttribute('aria-expanded')""")
+            js("aboutSheet.d.close()")
+            g_shut = js("""document.querySelector('#hm g.hm-tq circle[data-ex="Hemoglobin"]').closest('g').hasAttribute('aria-expanded')""")
+            check("…at 390 px the heatmap grid's ? opens the same sheet, its mark in the picture given no aria-expanded",
+                  shg and shg["open"] and shg["h"] == "What is Hemoglobin?" and shg["text"] == hgb_body and [g_open, g_shut] == [False, False], [shg, g_open, g_shut])
+        finally:
+            js(ADOPT_CSS_JS, "")
+            page.set_viewport_size({"width": 1400, "height": 900})
+            page.emulate_media(color_scheme="light")
+            js("closeDrawer()")
+        check("…the open popover and sheet, light and dark, at 1400 and 390 px: axe-core finds nothing serious", not axe1520, axe1520[:6])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
