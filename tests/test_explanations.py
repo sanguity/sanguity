@@ -554,6 +554,16 @@ class LintGaps2(unittest.TestCase):
             self.assertTrue(explanations.lint(text), text)
         for text in ("A highlight.", "The lowlands.", "Badminton.", "Toward the liver."):
             self.assertEqual(explanations.lint(text), [], text)
+
+    def test_recommend_advise_excessive(self):   # advice and verdict words that weren't on the lists
+        for w in ("recommend", "recommends", "recommended", "recommending", "recommendation", "recommendations",
+                  "advise", "advises", "advised", "advising", "advice", "advisable", "inadvisable", "excessive",
+                  "excessively"):
+            for text in (f"It is {w} here.", f"{w.capitalize()} here."):
+                self.assertTrue(explanations.lint(text), text)
+        self.assertTrue(explanations.lint("Stage XXXX here."))
+        for text in ("Advisory board.", "An excess of cells."):   # neither is on the lists
+            self.assertEqual(explanations.lint(text), [], text)
         self.assertEqual(bad(lambda d: P0(d).update(text="Called high-density lipoprotein.",
                                                     allow={"text": ["high-density"]})), "")
 
