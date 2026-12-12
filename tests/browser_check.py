@@ -11182,6 +11182,14 @@ def main():
             page.set_viewport_size({"width": 1400, "height": 900})
             check("…at 375 px, in light and dark, the claims don't scroll sideways: each one a stacked row, its Your share in sight, the page fitting; axe finds nothing",
                   all(p[0] <= 0 and p[1] > 0 and p[2] == 0 and p[3] == 0 and p[4] <= 375 and not bad for _, p, bad in phone278) and not axe278, [phone278, axe278[:4]])
+            js("costState.view = 'claims'; costState.q = ''; costState.cat = null; applyPreset('all'); renderCosts()")
+            settle(250)
+            words1667 = js("""[[...document.querySelectorAll('#view-costs .tile')].map(t => t.textContent).join(' | '),
+                [...document.querySelectorAll('#view-costs .card h3')].map(h => h.textContent).find(t => /^Prescriptions/.test(t)) || '',
+                [...document.querySelectorAll('#view-costs .card th')].map(h => h.textContent)]""")
+            check("Costs counts pharmacy claims as claims, a denied one among them (refill 1 follow-up)",
+                  "pharmacy claims" in words1667[0] and "pharmacy fills" not in words1667[0]
+                  and re.fullmatch(r"Prescriptions \(\d+ claims\)", words1667[1]) and "Fills" not in words1667[2], words1667)
             # #443: no Costs table scrolls sideways at any width: the claims stack where their box is under 680 px (they
             # scrolled from 601 to 680), Prescriptions, every amount out of pocket, the HSA and FSA by year and the charts'
             # tables where theirs is under 560, each cell named by its column; at 375, 601, 640 and 680 px, both views,
@@ -15868,6 +15876,11 @@ def main():
                   return [medLastFill(v), medPastWhen(v).join(''), medTo(v) === dayTs('2025-06-14'), medLastFill(old)?.t]; })()""")
                 check("…(refill 1) a medication with only a denied claim has no last fill and says so; one from before still counts",
                       pure == [None, "no pharmacy fill in the records", True, "2025-02-05"], pure)
+                page.locator(f'#tl .medfill[data-fill="{MED_RECORDS + 6}"]').hover()
+                tipv = page.inner_text("#tip")
+                says = js("[medFillSays({void: 'denied'}), medFillSays({void: 'replaced', supply: 30}), medFillSays({supply: 30}), medFillSays({})]")
+                check("…(refill 1 follow-up) a void fill's hover says it was denied; the ledger's words for denied, replaced and a fill",
+                      "Claim denied" in tipv and says == ["Claim denied", "Claim replaced", "30 days’ supply", ""], [tipv, says])
                 facts406 = js("""(() => { const b = document.getElementById('dbody'), head = document.getElementById('dsub').textContent.toLowerCase();
                     return {kv: !!b.querySelector(':scope > dl.kv'), facts: [...b.querySelectorAll(':scope > dl.facts > div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
                             said: [...b.querySelectorAll(':scope > dl.facts dd')].some(d => head.split(' · ').flatMap(x => x.split(' – ')).includes(d.textContent.toLowerCase()))}; })()""")
