@@ -48,6 +48,8 @@ on any script error, console error, failed request, request to another host or N
   python3 tests/browser_check.py                       # every check, one after another (about 50 minutes)
   python3 tests/browser_check.py --part records        # what every part shares, then one part's checks (--parts lists them)
   python3 tests/browser_check.py --part smoke          # a pull request's quick check, under a minute (never in a whole run)
+  python3 tests/browser_check.py --checks a_check,b_check          # what every part shares, then only these check functions, in order
+  python3 tests/browser_check.py --part opening --until a_check   # a part's checks up to a check function (--list-checks lists them)
   BROWSER_CHECK_FULL=1 python3 tests/browser_check.py  # the size sweeps at every width, not their sample (#1029)
 """
 import io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
@@ -114,8 +116,122 @@ def start_part(*names):
     """#1029: a part's try block's first line: the block is skipped unless this run is one of those parts', or all of
     them. A block of two parts makes what a later part's checks need of an earlier one's: run in each."""
     assert set(names) <= set(PARTS), names
-    if PART not in names and (PART is not None or set(names) <= set(QUICK)):
+    if STOP or (PART not in names and (PART is not None or set(names) <= set(QUICK))):
         raise Skip(names)
+
+
+# --checks and --until (#86 of the suggestion box): a failure that shows only after earlier checks, replayed in a minute or
+# two instead of a part's run. `--checks a_check,b_check` runs what every part shares (the app, the browser and its hooks,
+# the sign-in), then only those check functions, in that order (every part's block skipped: PART is REPLAY); `--part P
+# --until a_check` runs part P as usual and stops once a_check has run (its later blocks skipped, as start_part skips a
+# part). A check function is one of this file's functions main() calls with a signed-in session: its parameters check,
+# browser, base and cookies (and db_path, the app's database).
+REPLAY = "(replay)"   # PART while --checks runs: in no part, so every part's block is skipped
+CHECKS = None   # --checks: the check functions' names, in order
+STOP = False    # True once --until's check has run: every part's block after it is skipped
+CHECK_PARAMS = {"check", "browser", "base", "cookies"}
+
+
+def check_functions():
+    """{name: function} of the check functions --checks and --until take, in their order in this file."""
+    import inspect
+    found = []
+    for name, f in list(globals().items()):
+        if inspect.isfunction(f) and name.endswith("_check") and f.__module__ == __name__:
+            params = inspect.signature(f).parameters
+            rest = [k for k, v in params.items() if k not in CHECK_PARAMS | {"db_path"} and v.default is v.empty]
+            if CHECK_PARAMS <= set(params) and not rest:
+                found.append((f.__code__.co_firstlineno, name, f))
+    return {name: f for _, name, f in sorted(found)}
+
+
+def parts_calling(name):
+    """The parts whose blocks of main() call the check function `name` (main()'s source read as test_browser_parts reads it)."""
+    import ast, warnings
+    with open(os.path.abspath(__file__), encoding="utf-8") as f, warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)   # (said once already, as the file was compiled)
+        tree = ast.parse(f.read())
+    body = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+    blocks = [(n.lineno, n.end_lineno, {a.value for a in n.body[0].value.args}) for n in ast.walk(body)
+              if isinstance(n, ast.Try) and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Call)
+              and getattr(n.body[0].value.func, "id", "") == "start_part"]
+    parts = set()
+    for n in ast.walk(body):
+        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == name:
+            inner = [b for b in blocks if b[0] <= n.lineno <= b[1]]
+            parts |= min(inner, key=lambda b: b[1] - b[0])[2] if inner else set(PARTS)
+    return parts
+
+
+def select_checks(checks=None, until=None, part=None):
+    """(--checks' names in their order, or None; --until's name, or None), each a check function; ValueError, saying why
+    and naming the close matches, for a name it doesn't know, --until in a part that never calls its check, or --checks
+    with --part or --until."""
+    import difflib
+    known = list(check_functions())
+
+    def known_name(n):
+        if n not in known:
+            close = difflib.get_close_matches(n, known, n=6, cutoff=0.5) or [k for k in known if n and n in k][:6]
+            raise ValueError(f"no check named {n!r}" + (f"; close matches: {', '.join(close)}" if close else "")
+                             + " (--list-checks lists them all)")
+        return n
+    if checks is not None:
+        if part or until:
+            raise ValueError("--checks runs only what every part shares, then its checks: not with --part or --until")
+        return [known_name(n.strip()) for n in checks.split(",") if n.strip()] or [known_name("")], None
+    if until is not None:
+        known_name(until)
+        calling = parts_calling(until)
+        if part and part not in calling:
+            raise ValueError(f"part {part} never calls {until}; it's called in {', '.join(sorted(calling)) or 'no part'}")
+    return None, until
+
+
+def check_args(f, check, browser, base, cookies):
+    """The arguments main() calls check function f with: the session's cookies, only sg_session for a function that takes
+    the browser first (as main() passes them); db_path, the app's database, if it takes one."""
+    import inspect
+    params = list(inspect.signature(f).parameters)
+    args = {"check": check, "browser": browser, "base": base,
+            "cookies": [c for c in cookies if c["name"] == "sg_session"] if params[0] == "browser" else cookies}
+    if "db_path" in params:
+        args["db_path"] = os.path.join(TMP, "sanguity.db")
+    return {k: args[k] for k in params if k in args}
+
+
+def stop_after(name):
+    """--until: the check function `name`, once it has run, ends the run: every part's block from there on is skipped
+    (STOP), its own left at once (Skip)."""
+    import inspect
+    run = globals()[name]
+
+    def then_stop(*a, **k):
+        global STOP
+        try:
+            errs = run(*a, **k)
+            if errs is not None:   # (main()'s own check of them, after the call, is skipped with the rest)
+                inspect.signature(run).bind(*a, **k).arguments["check"](f"…and no script fails in {name}", not errs, errs)
+        finally:
+            STOP = True
+            print(f"--until {name}: it has run; every check after it is skipped", flush=True)
+        raise Skip(name)
+    globals()[name] = then_stop
+
+
+def replay(names, check, problems, browser, base, cookies):
+    """--checks: each named check function in order, called as main() calls it, its script errors checked as main()
+    checks them; one that stops ends the replay, as it ends its part's block in a full run."""
+    for name in names:
+        f = globals()[name]
+        print(f"--checks: {name}", flush=True)
+        try:
+            errs = f(**check_args(f, check, browser, base, cookies))
+        except Exception as e:
+            problems.append(f"check stopped in {name}: {stopped(e)}")
+            return
+        if errs is not None:
+            check(f"…and no script fails in {name}", not errs, errs)
 
 
 # what each records tab draws when it has rendered (a count each, or several joined by ","; every one above 0): the records
@@ -8920,6 +9036,8 @@ def main():
             if t in ("labs", "heatmap"):
                 page.click("#labsView button[data-view=%s]" % ("heatmap" if t == "heatmap" else "chart"))
         view_of = lambda t: "labs" if t == "heatmap" else t
+        if CHECKS:   # --checks: the named check functions, after what every part shares (every part's block is skipped)
+            replay(CHECKS, check, problems, browser, base, page.context.cookies())
 
         try:
             start_part("smoke")   # --part smoke (only by name): a pull request's quick check, under a minute
@@ -41234,10 +41352,20 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="The browser check (BROWSER_CHECK_FULL=1: every width of the size sweeps, #1029).")
     ap.add_argument("--part", choices=PARTS, help="only this part's checks, after what every part shares (CI runs each in a job of its own); all of them without it")
     ap.add_argument("--parts", action="store_true", help="print the parts' names, a line each, and stop")
+    ap.add_argument("--checks", metavar="A_CHECK,B_CHECK", help="replay: what every part shares, then only these check functions, in this order (--list-checks lists them)")
+    ap.add_argument("--until", metavar="A_CHECK", help="stop once this check function has run (with --part: that part's checks up to it)")
+    ap.add_argument("--list-checks", action="store_true", help="print the check functions --checks and --until take, a line each, and stop")
     args = ap.parse_args()
-    if args.parts:
-        print("\n".join(PARTS))
+    if args.parts or args.list_checks:
+        print("\n".join(PARTS if args.parts else check_functions()))
         shutil.rmtree(TMP, ignore_errors=True)
         sys.exit(0)
-    PART = args.part
+    try:
+        CHECKS, until = select_checks(args.checks, args.until, args.part)
+    except ValueError as e:
+        shutil.rmtree(TMP, ignore_errors=True)
+        ap.error(str(e))
+    PART = REPLAY if CHECKS else args.part
+    if until:
+        stop_after(until)
     main()
