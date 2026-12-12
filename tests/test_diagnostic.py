@@ -602,6 +602,7 @@ class Ring(People):
 
     def test_a_route_error_has_its_template(self):   # logged as uvicorn logs it (h11_impl.py:415-416)
         c = client_as(signed_in("vic"))
+        # weakened: _sanguity is made to fail only so a request raises through a real route; guard and the filter are real
         with mock.patch.object(diagnostic, "_sanguity", side_effect=KeyError(CANARY)):
             try:
                 c.get("/api/diagnostic?zq7canary=1")
@@ -683,7 +684,8 @@ class Ring(People):
             boom()
         except KeyError as exc:
             r = logging.LogRecord("sanguity", logging.ERROR, __file__, 1, "x", None, (KeyError, exc, exc.__traceback__))
-        with mock.patch.object(diagnostic, "_frames", side_effect=RuntimeError):   # weakened: forces the one failure the filter must swallow
+        # weakened: forces the one failure the filter must swallow (no real traceback makes _frames fail)
+        with mock.patch.object(diagnostic, "_frames", side_effect=RuntimeError):
             self.assertTrue(main.QuietTracebacks().filter(r))
         self.assertIn("KeyError", r.exc_text)
         self.assertEqual(len(diagnostic.ERRORS), 0)
@@ -723,6 +725,17 @@ CANARY_INSTALL = {"instance.name": "Zq7Canary", "host.publicOrigins": ["https://
                   "outside.blocked": ["zq7canary-blocked.example.org"], "ocr.languages": ["deu", "zqcanary"]}
 CANARY_SECRET = "KRUGS4ZANFZSAYJA"
 BASE = CANARY_RESTART["URL_BASE"]
+CANARY_DAY = "2026-11-15"   # the report's day in Canary: a fixed clock at its noon, so no run straddles UTC midnight
+
+
+@contextlib.contextmanager
+def fixed_clock():
+    """The app's clock at CANARY_DAY's noon (UTC) for the while: the report's made and each error's hour fall on it."""
+    clock.start(CANARY_DAY + "T12:00:00+00:00")
+    try:
+        yield
+    finally:
+        clock.start(None)
 
 
 class Canary(unittest.TestCase):
@@ -789,20 +802,24 @@ class Canary(unittest.TestCase):
             self.assertNotIn(bad, text)
         self.assertNotRegex(text, r"\b\d{1,3}(\.\d{1,3}){3}\b")
         self.assertNotRegex(text, r"[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,}")
-        self.assertEqual(set(re.findall(r"\d{4}-\d{2}-\d{2}", text)), {time.strftime("%Y-%m-%d", time.gmtime())})
+        self.assertEqual(set(re.findall(r"\d{4}-\d{2}-\d{2}", text)), {CANARY_DAY})   # the fixed clock's day alone (fixed_clock)
 
     def test_nothing_identifying(self):
         for who in ("ada", "vic"):
-            with self.subTest(who=who):
+            with self.subTest(who=who), fixed_clock():
                 self.clean(json.dumps(self.c[who].get(BASE + "/api/diagnostic").json()["report"]))
 
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_cardcrop)
     def test_the_rendered_text_too(self):
         for who in ("ada", "vic"):
-            with self.subTest(who=who):
+            with self.subTest(who=who), fixed_clock():
                 self.clean(node("diagText(DATA, {})", self.c[who].get(BASE + "/api/diagnostic").json()))
 
     def test_errors_hold_no_canary(self):
+        with fixed_clock():
+            self.errors_hold_no_canary()
+
+    def errors_hold_no_canary(self):
         diagnostic.ERRORS.clear()
         for thread in ("sanguity-jobs", None):
             logged(thread=thread)   # KeyError("Zq7Canary"), the canary also as the log's %s argument
