@@ -157,10 +157,26 @@ class Check(unittest.TestCase):
         for b in bad:
             with self.subTest(b=b), self.assertRaises(diagnostic.Invalid):
                 diagnostic.check({"errors": [{**self.GOOD_ERROR, **b}]})
+        for path in ("GET /api/profiles/1/documents/{doc}", "GET /api/profiles/{pid}/documents/letter.pdf",
+                     "GET /api/profiles/{pid}/documents/Zq7Canary", "GET /api/profiles/{pid}/journal/2026-12-12",
+                     "GET /api/me/2fa2", "GET /api/profiles/{pid}/letter.ics", "GET /api/profiles/{pid}/x/{a b}", "GET /api/profiles/{pid}/"):   # a real path, not a template
+            with self.subTest(path=path), self.assertRaises(diagnostic.Invalid):
+                diagnostic.check({"errors": [{**self.GOOD_ERROR, "route": path}]})
         with self.assertRaises(diagnostic.Invalid):
             diagnostic.check({"errors": self.GOOD_ERROR})        # a list, never one section
         with self.assertRaises(diagnostic.Invalid):
             diagnostic.check({"error": self.GOOD_ERROR})         # the field list's name, not a section
+
+    def test_every_route_template_passes(self):   # the route kind refuses a real path, never one of the app's templates
+        def walk(rs):   # (FastAPI keeps an included router as one entry, as test_security_refresh walks it)
+            for r in rs:
+                yield from walk(r.original_router.routes) if hasattr(r, "original_router") else (r,)
+        got = [(m, r.path) for r in walk(main.app.routes) if getattr(r, "path", "").startswith("/api/")
+               for m in sorted(getattr(r, "methods", None) or ()) if m in ("GET", "POST", "PUT", "PATCH", "DELETE")]
+        self.assertGreater(len(got), 100)
+        self.assertIn(("GET", "/api/me/2fa"), got)   # (the literal words with a digit or a dot: these alone)
+        self.assertIn(("GET", "/api/profiles/{pid}/calendar.ics"), got)
+        self.assertEqual([f"{m} {p}" for m, p in got if not diagnostic._ok(diagnostic.ROUTE, f"{m} {p}")], [])
 
     def test_public_fields_is_json(self):
         json.dumps(diagnostic.public_fields())
@@ -384,6 +400,8 @@ class Page(unittest.TestCase):
     def test_error_kinds_match_the_server_s(self):
         cases = [("hour", "2026-12-12T14"), ("hour", "2026-12-12T24"), ("hour", "2026-02-30T01"), ("hour", "2026-12-12 14"),
                  ("route", "PUT /api/profiles/{pid}/costs/mark"), ("route", "GET /api/x?y=1"), ("route", "GET /api/" + "a" * 200),
+                 ("route", "GET /api/profiles/1/labs"), ("route", "GET /api/profiles/{pid}/documents/a.pdf"), ("route", "POST /api/me/2fa/start"), ("route", "GET /api/profiles/{pid}/calendar.ics"), ("route", "GET /api/x/calendarxics"),
+                 ("route", "GET /api/profiles/{pid}/documents/{doc}/{part:path}"), ("route", "GET /api/Zq7Canary"),
                  ("exception", "server.crypto.KeyError_"), ("exception", "KeyError: 'x'"), ("exception", "other"), ("exception", "x" * 121),
                  ("frames", ["server/main.py:390 in guard", "<library>"]), ("frames", []), ("frames", ["<library>"] * 13),
                  ("frames", ["/home/x/server/main.py:1 in f"]), ("frames", ["server/main.py:1 in <module>"]), ("frames", "<library>")]
