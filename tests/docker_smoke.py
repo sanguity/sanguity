@@ -150,6 +150,8 @@ def main():
         # ---- (#1195) "What is this test?" links: the server has lab-test-pages.json (compose.yaml mounts it for a checkout)
         st, _, body = req("/api/lab-test-pages")
         check("the lab test pages load (#163, #1195)", st == 200 and len(json.loads(body).get("pages", [])) > 10, (st, body[:200]))
+        st, _, body = req("/api/explanations")
+        check("the explanations load (#1520)", st == 200 and len(json.loads(body).get("labs", [])) >= 5, (st, body[:200]))
 
         # ---- (#1195) a child's growth percentile in the visit summary: the server finds the page's growth tables in
         # this install's layout (the image keeps them in nginx's folder, a checkout's app has them mounted at /srv/www)
