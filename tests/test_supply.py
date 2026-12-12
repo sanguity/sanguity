@@ -66,6 +66,29 @@ class Count(unittest.TestCase):
                                   rx(3, "2026-05-01", True, 60), rx(4, "2026-07-01", "²", "1e999 TAB")])
         self.assertEqual([(f["supply"], f["qty"]) for f in got], [(30, None), (None, None), (None, None), (None, None)])
 
+    def days(self, *fills, usual=None):
+        b = supply.days_basis(supply.merge_fills(list(fills)), usual)
+        return b and (b["end"], b["carried"])
+
+    def test_days_one_fill(self):
+        self.assertEqual(self.days(rx(1, "2026-11-16", 30)), ("2026-12-16", 0))
+
+    def test_days_an_early_refill_carries_over(self):
+        self.assertEqual(self.days(rx(1, "2026-10-20", 30), rx(2, "2026-11-15", 30)), ("2026-12-19", 4))
+
+    def test_days_carry_over_capped_at_the_new_fills_days(self):   # a 90-day fill, then a 30-day replacement
+        self.assertEqual(self.days(rx(1, "2026-11-01", 90), rx(2, "2026-11-10", 30)), ("2027-01-09", 30))
+
+    def test_days_a_gap_restarts_at_the_later_fill(self):
+        self.assertEqual(self.days(rx(1, "2026-08-01", 30), rx(2, "2026-10-01", 30)), ("2026-10-31", 0))
+
+    def test_days_usual_supply_for_a_fill_without_one(self):
+        self.assertEqual(self.days(rx(1, "2026-11-16"), usual=28), ("2026-12-14", 0))
+        self.assertIsNone(self.days(rx(1, "2026-11-16", None, "30 TAB")))
+
+    def test_days_a_fill_400_days_before_the_latest_still_carries(self):   # the window's edge, inclusive
+        self.assertEqual(self.days(rx(1, "2025-01-09", 400), rx(2, "2026-02-10", 30)), ("2026-03-15", 3))
+
     def test_no_words_of_advice(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
         self.assertEqual([w for w in supply.WORDS.values() if bad.search(w)], [])

@@ -123,3 +123,29 @@ def merge_fills(fills):
             continue
         out.append(x)
     return out
+
+
+def _usual_days(v):
+    return _days(v) if isinstance(v, (int, float)) else None
+
+
+def days_basis(fills, usual_days=None):
+    """The days basis of merged fills (merge_fills'), oldest first: {end: the day after the last one counted
+    ("YYYY-MM-DD"), fill: the latest fill counted, days: its days, carried: the days carried into it}, or None when no
+    fill gives days. Fills more than WINDOW days before the latest are left out (Ruling 8); a fill without a days'
+    supply counts usual_days (the person's own, refill 3), or is passed over; an early refill carries what was left of
+    the one before, at most its own days (Ruling 5)."""
+    if not fills:
+        return None
+    usual = _usual_days(usual_days)
+    first = _date(fills[-1]["t"]) - timedelta(days=WINDOW)
+    end, got = None, None
+    for f in fills:
+        day = _date(f["t"])
+        days = f.get("supply") or usual
+        if day < first or not days:
+            continue
+        carried = min(max(0, (end - day).days), days) if end else 0
+        end = day + timedelta(days=carried + days)
+        got = {"end": end.isoformat(), "fill": f, "days": days, "carried": carried}
+    return got
