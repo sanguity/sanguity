@@ -36,6 +36,7 @@ import collections, contextlib, json, logging, os, posixpath, queue, re, threadi
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .importers import _payments
 from . import activity, config, crossmatch, crypto, db as dbm, export, importers as registry, labmap, preview, profiles as prof, records, uploads, watch_store
 
 log = logging.getLogger("sanguity.jobs")
@@ -238,6 +239,10 @@ def _import(db, j, options=None):
             raise
     if not n:
         _remove(path)
+    elif options and options.get("by") and extra.get("choice"):   # (#1164) counts only: never a category, word or payee
+        c = extra["choice"]
+        activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
+                                                         "read": c["read"], "kept": c["kept"]}, ip=_ips.get(jid))
 
 
 NOT_FINITE = ("These files hold a number too large to keep or not a number at all (such as Infinity or NaN), so they "
@@ -580,9 +585,12 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
     in labs isn't one its review offered (#927: never any text sent)."""
     keep = [str(r)[:40] for r in keep or []][:20000]
     labs = {str(k)[:20]: labmap.clean_target(v) for k, v in list((labs or {}).items())[:5000]}
-    held = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone() if labs else None
+    held = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
     if held and held["summary"]:   # (not waiting in preview: refused below)
         shown = json.loads(crypto.dec(held["summary"]))
+        if shown.get("choices") and not shown.get("choice"):   # (#1164) a file to choose from, nothing chosen yet: nothing to save
+            raise Refused("Nothing has been chosen from this file yet.", 400)
+    if labs and held and held["summary"]:
         try:
             labs = labmap.check_sent(shown.get("labs"), shown.get("lab_targets"), labs)
         except labmap.NotOffered as e:
@@ -599,16 +607,37 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
         _q.put(jid)
 
 
-def reread(db, pid, jid, money_out, ip=None):
+def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
     """Read a previewed payments spreadsheet again (#1199), each file's money out the sign its review said
     ({file: "negative" or "positive"}, files its review listed): back in the queue, its review again once it's read.
     Refused unless the job is waiting in "preview" and read as one (400 for a file or a sign its review didn't
-    offer)."""
+    offer). With choose, a payments file chosen from (#1164) read again with what's chosen, {"categories": [...],
+    "accounts": [...], "deposits": bool, "words": [...]}, checked against what its review offered (400, never the
+    text sent); who is the account, for the activity entry once it's read."""
     r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
     if not r:
         _refuse_not_preview(db, pid, jid)
     mod = registry.get(r["importer"]) if r["importer"] else None
-    shown = (json.loads(crypto.dec(r["summary"])) if r["summary"] else {}).get("signs") or {}
+    summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
+    if choose is not None:
+        if not getattr(mod, "CHOOSES", None) or not summary.get("choices") or money_out:
+            raise Refused(_payments.REFUSED, 400)
+        try:
+            checked = _payments.check(choose, summary["choices"])
+        except ValueError:
+            raise Refused(_payments.REFUSED, 400) from None
+        opts = {"choose": {mod.CHOOSES: checked}, "by": {"id": who["id"], "username": who["username"]} if who else None}
+        with preview_lock(jid):
+            if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                              (jid, pid)).rowcount:
+                _refuse_not_preview(db, pid, jid)
+            _remove(preview_path(pid, jid))
+        _opts[jid] = opts
+        _ips[jid] = ip
+        if _q is not None:
+            _q.put(jid)
+        return
+    shown = summary.get("signs") or {}
     if not getattr(mod, "MONEY_OUT", False) or not isinstance(money_out, dict) or not money_out or \
             any(k not in shown or v not in ("negative", "positive") for k, v in money_out.items()):
         raise Refused("Only a payments spreadsheet's files its review listed can be read the other way.", 400)

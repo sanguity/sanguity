@@ -839,7 +839,7 @@ class Jobs(unittest.TestCase):
         return {os.path.relpath(os.path.join(d, n), FIXTURE).replace(os.sep, "/"): os.path.join(d, n)
                 for d, _, names in os.walk(FIXTURE) for n in names}
 
-    def until(self, jid, ok, timeout=20):
+    def until_that(self, jid, ok, timeout=20):
         end = time.time() + timeout
         while time.time() < end:
             j = self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()
@@ -862,7 +862,7 @@ class Jobs(unittest.TestCase):
         self.assertEqual(self.kim.post(url, json={"choose": {"categories": ["Medical"]}}, headers=H).status_code, 403, "a viewer can't")
         r = self.robin.post(url, json={"choose": {"categories": ["Medical", "Dental", "Pharmacy"]}}, headers=H)
         self.assertEqual(r.status_code, 202, r.text)
-        j = self.until(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+        j = self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
         self.assertEqual((j["choice"]["read"], j["choice"]["kept"], j["counts"]["payments"], j["choice"]["applied"]), (9, 4, 4, self.MINE))
         db = dbm.connect()
         try:

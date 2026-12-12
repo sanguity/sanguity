@@ -11,7 +11,7 @@ other change.
                                                  "same": [refs of possible matches that are the same result]} optional
   POST /api/profiles/{pid}/jobs/{id}/discard     throw it away, with its upload unless another job uses it
 """
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -87,15 +87,17 @@ def confirm_job(pid: int, jid: int, request: Request, body: Optional[Confirm] = 
 
 class Reread(BaseModel):
     money_out: Dict[str, str] = {}   # a payments spreadsheet's files its review listed: "negative" or "positive" (#1199)
+    choose: Any = None   # (#1164) a payments file chosen from, read again with what's chosen (checked against what it offered)
 
 
 @router.post("/api/profiles/{pid}/jobs/{jid}/reread", status_code=202)
 def reread_job(pid: int, jid: int, request: Request, body: Reread, s=Depends(user), db=Depends(get_db)):
-    """Read a previewed payments spreadsheet again, with the sign for money paid out its review offered to flip.
+    """Read a previewed payments spreadsheet again, with the sign for money paid out its review offered to flip, or a
+    payments file chosen from, with the categories, accounts and words chosen (400 for any its review didn't offer).
     It's read in the background: poll GET .../jobs/{id} until it's waiting in preview again."""
     need(db, s, pid, "editor")
     try:
-        jobs.reread(db, pid, jid, body.money_out, _client_ip(request))
+        jobs.reread(db, pid, jid, body.money_out, _client_ip(request), body.choose, s)
     except jobs.Refused as e:
         raise HTTPException(e.status, str(e)) from None
     return {"id": jid}
