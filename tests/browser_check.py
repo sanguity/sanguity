@@ -40645,7 +40645,10 @@ def main():
                 rq.on("response", lambda r: r.status >= 400 and re_bad.append(f"HTTP {r.status} (recent errors): {r.url}"))
                 rq.on("request", lambda r: "/api/diagnostic" in r.url and re_asked.append(r.url))
                 RE_NAME = "Include recent errors (where in Sanguity's code they happened, not what it was reading)"
-                re_shown = "!document.getElementById('report').hidden"
+                # (shown: its group's, once Settings knows who's signed in. reportStart unhides the card before the sidebar
+                # shows its group, and until then it's display: none: focusing the tick did nothing, and Tab went to the
+                # page's start)
+                re_shown = "document.querySelector('main.sets').dataset.group === 'report' && document.getElementById('report').checkVisibility()"
                 # 11. the admin's tick: shown, named, before Make in Tab order
                 rq.goto(base + "/settings.html?profile=1#report")
                 rq.wait_for_function(re_shown, timeout=15000)
