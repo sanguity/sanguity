@@ -527,6 +527,16 @@ class LintGaps2(unittest.TestCase):
         self.assertEqual(bad(lambda d: P0(d).update(text="Called high-density lipoprotein.",
                                                     allow={"text": ["high-density"]})), "")
 
+    def test_roman_numerals(self):   # suffixes, ranges, mixed case and numerals past XXXIX passed
+        for text in ("Grade II-III here.", "Stage IIA here.", "Stage IVa here.", "Stage IIs here.", "Stage Iii here.",
+                     "Stage Xiv here.", "Stage XLIX here.", "Stage xl here.", "Stage XC here.", "Type-II here.",
+                     "Stage IA here.", "Factor Xa here.", "Stage LXXX here."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("I think so.", "An X-ray.", "Hepatitis C.", "Vitamin C.", "Is it done.", "Via a blood draw.",
+                     "Calcium (Ca) here.", "Grams per L.", "Millimoles per L here.", "A CBC here.", "LDL and HDL.",
+                     "Interleukin (IL) here.", "Its activities.", "A mix of cells."):
+            self.assertEqual(explanations.lint(text), [], text)
+
 
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
