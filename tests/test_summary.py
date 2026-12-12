@@ -1131,8 +1131,9 @@ class Summary(unittest.TestCase):
             self.assertNotIn(gone, text)
         e = self.c["robin"].get(f"/api/profiles/{pid}/activity?action=summary").json()[0]["detail"]
         self.assertEqual((e["sections"], e["left_out_conditions"]), (["allergies"], 3), "the count only")
-        self.assertEqual(self.c["robin"].post(url, json=self.opts(appointment=None, sections=["conditions"], leave_out=every), headers=H).status_code, 400,
-                         "nothing else ticked: as with no section ticked")
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=["conditions"], leave_out=every), headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (400, "Every condition is unticked. Tick one, or pick another section."),
+                         "nothing else ticked: said as it is, not 'Pick at least one section.' beside a ticked box")
         # a profile that really has none still says so
         self.assertIn("No conditions in the records.", text_of(self.c["robin"].post(
             f"/api/profiles/{self.problems_profile('Really none (fictional)', [])}/summary/pdf",
