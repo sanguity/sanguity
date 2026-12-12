@@ -9,38 +9,6 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
-### Added
-- Demo data: the demo generator (`demo/generate.py`) now also writes what a person keeps of their own, in an export's
-  shapes: journal entries (side effects in the first treatment cycles, a rash with its photo, two notes, one with a
-  photo, and a month of moods), an over-the-counter medication, two plan years and two bills on Costs, a family history
-  entry, an insurance plan with photos of its card, two follow-ups and two records requests; and the demo profile's own
-  settings in `demo-profile.json`: About this person, an emergency card, the end-of-treatment PET/CT report marked a
-  key document, and a symptom group. The setup build's `settings.json` stays as it was. All fictional, and the same
-  files byte for byte for the same `--end` (#1176).
-- Visit summary: Allergies and Conditions, first in What to include and ticked by default, as the records list them
-  (conditions not active under their own heading, with the status each record gives); any condition can be left out
-  of a summary, and that choice isn't saved (#1373).
-- Explanations: `explanations.json` holds plain-language text on what a lab measures and why it is commonly done, five
-  labs to start, each run through a wording lint that checks for words about a person's own result, and anyone
-  signed in can read it from `GET /api/explanations`; the pages show it in a later release step (#1520).
-
-### Changed
-- Emergency card: the conditions it suggests now include those the records call a recurrence or relapse, or give no status, and
-  leave out one a newer record says has resolved (#1373).
-- The demo profile now fills every page: a journal with photos, an own medication, plan years and bills, an insurance
-  card, follow-ups, records requests, the person's details, an emergency card and a key document (#1176).
-- Sources: Waiting for you is a group of its own, and lists results and payments that may be the same and dates that
-  can't be right (after today, before the birth date, before 1900), each settled there; Add's count counts them too.
-- Medications: a pharmacy claim the insurer denied or replaced is kept in a medication's history, said as "Claim denied"
-  or "Claim replaced", but is no longer taken as its last fill, counted among its fills or drawn with a days' supply
-  (#1667).
-
-### Fixed
-- A button clicked just before the visit summary's or the emergency card's preview was drawn again (or a document
-  search was asked) no longer ignores the next click until that preview's answer is in: a preview or a search changes
-  nothing, so it holds no button (#1206). On a profile's page just opened, Reset to defaults asked, cancelled and
-  clicked again could do nothing.
-
 ## [0.3.7] - 2026-12-12
 
 ### Added
