@@ -5,11 +5,13 @@ keys are never cached, need no key file, and refuse plaintext; and offsite's out
 (any change, cut, hostile header or wrong key refused, nothing left behind), object names and check_name; and the
 recovery phrase, 128 random bits as 10 words of EFF's large wordlist, whose errors never echo a word; and the key
 envelope under the phrase's scrypt key (wrong phrase known before decrypting, any change or odd shape refused), its
-numbered names and the writer lease. Fictional data and fictional keys only.
+numbered names and the writer lease; which data keys are kept, and which copies retention keeps; and that no key,
+phrase entropy or word reaches a log line or an error, and the module has no way out. Fictional data and fictional
+keys only.
 
   python3 tests/test_offsite.py
 """
-import base64, datetime, hashlib, json, os, re, stat, sys, tempfile, time, unittest
+import ast, base64, datetime, hashlib, json, os, re, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 from cryptography.exceptions import InvalidTag
@@ -72,6 +74,11 @@ def read(p):
 def write(p, data):
     with open(p, "wb") as f:
         f.write(data)
+
+
+def write_to(p, data):
+    write(p, data)
+    return p
 
 
 def sha256_of(p):
@@ -982,6 +989,89 @@ class Retention(unittest.TestCase):
         with self.assertRaises(ValueError):
             offsite.keep(self.names, self.TODAY, protect="sanguity-backup-20251115-030000.tar.gz")
         self.assertEqual(offsite.keep([], self.TODAY), set())
+
+
+class NoLeaks(unittest.TestCase):
+    """No key, phrase entropy or phrase word reaches a log line or an exception's text; offsite.py has no logger, no
+    print, no clock of its own and no way out (no network module, not server/net.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.backup = os.path.join(FOLDER, "sanguity-backup-20261211-050000.tar.gz")
+        fd = os.open(cls.backup, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(os.urandom(crypto.CHUNK + 4321))
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(dir=TMP)
+
+    def out(self, name):
+        return os.path.join(self.dir, name)
+
+    def test_no_secret_in_logs_or_errors(self):
+        dk = crypto.keyring.load()[0]; e, ws = offsite.new_phrase(); kp = offsite.phrase_key(e); ko = offsite.outer_key(dk)
+        secrets_ = [x for k in (dk, ko, kp, e) for x in (k.hex(), base64.b64encode(k).decode(), repr(k))] + ws
+        texts = []
+        with self.assertNoLogs(level="DEBUG"):
+            s = offsite.seal_file(self.backup, self.out("n.sge")); texts.append(repr(s))
+            blob = offsite.seal_envelope(e, [dk], "u", 1); offsite.open_envelope(blob, e)
+            for call in (lambda: offsite.unseal_file(self.out("n.sge"), self.out("n.tar.gz"), [b"\x01" * 32]),
+                         lambda: offsite.unseal_file(write_to(self.out("c.sge"), read(self.out("n.sge"))[:-1]), self.out("c.tar.gz")),
+                         lambda: offsite.open_envelope(blob, bytes(16)), lambda: offsite.open_envelope(flip(blob, 30), e),
+                         lambda: offsite.entropy_of(ws[:9]), lambda: offsite.entropy_of(ws[:2] + ["zq7canary"] + ws[3:]),
+                         lambda: offsite.seal_envelope(e, [bytes(31)], "u", 1), lambda: crypto.seal(b"x", key=dk[:31])):
+                try: call()
+                except Exception as x: texts += [str(x), repr(x), repr(x.__cause__), repr(x.__context__) if x.__suppress_context__ is False else ""]
+        blob_text = "\n".join(texts)
+        for sec in secrets_:
+            self.assertNotIn(sec, blob_text)
+        self.assertNotIn(ko, crypto._ciphers); self.assertNotIn(kp, crypto._ciphers)
+
+    def test_a_wrong_length_secret_is_not_echoed(self):
+        """A key or entropy of the wrong length, cut from a real one, is refused without its bytes in the error."""
+        dk = crypto.keyring.load()[0]; e, _ = offsite.new_phrase(); ko = offsite.outer_key(dk)
+        bad_keys = [dk[:31], dk + b"\x00", ko[:31], bytearray(dk[:31])]
+        bad_entropy = [e[:15], e + b"\x00"]
+        secrets_ = [x for k in bad_keys + bad_entropy for x in (bytes(k).hex(), base64.b64encode(k).decode(), repr(k),
+                                                                repr(bytes(k)))]
+        calls = []
+        for k in bad_keys:
+            calls += [lambda k=k: offsite.outer_key(k), lambda k=k: offsite.outer_key_id(k),
+                      lambda k=k: offsite.seal_file(self.backup, self.out("w.sge"), k),
+                      lambda k=k: offsite.seal_envelope(e, [dk, k], "u", 1),
+                      lambda k=k: offsite.envelope_keys([k], [], set()), lambda k=k: offsite.envelope_keys([dk], [k], set()),
+                      lambda k=k: crypto.seal(b"x", key=k)]
+        for b in bad_entropy:
+            calls += [lambda b=b: offsite.phrase_key(b), lambda b=b: offsite.words_of(b),
+                      lambda b=b: offsite.seal_envelope(b, [dk], "u", 1),
+                      lambda b=b: offsite.open_envelope(offsite.seal_envelope(e, [dk], "u", 1), b)]
+        texts = []
+        with self.assertNoLogs(level="DEBUG"):
+            for call in calls:
+                with self.assertRaises(Exception) as cm:
+                    call()
+                x = cm.exception
+                texts += [str(x), repr(x), repr(x.__cause__), "" if x.__suppress_context__ else repr(x.__context__)]
+        joined = "\n".join(texts)
+        for sec in secrets_:
+            self.assertNotIn(sec, joined)
+        self.assertFalse(os.path.exists(self.out("w.sge")))
+
+    def test_no_logger_and_no_way_out(self):
+        with open(os.path.join(ROOT, "server", "offsite.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertNotRegex(src, r"\blogging\b|\bprint\(")
+        tree = ast.parse(src)
+        imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | \
+                   {f"{n.module or ''}.{a.name}".lstrip(".") for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+        self.assertFalse({"net", "socket", "http.client", "urllib.request", "ssl"} & {i.split(".")[-1] if i.startswith("net") else i for i in imported})
+        # also "from .net import x", "from server import net" and any module that reaches out, by any part of its name
+        out = {"net", "socket", "ssl", "http", "urllib", "urllib3", "requests", "httpx", "aiohttp", "ftplib", "smtplib",
+               "imaplib", "poplib", "telnetlib", "xmlrpc", "asyncio", "subprocess"}
+        self.assertEqual([i for i in imported if out & set(i.split("."))], [])
+        self.assertNotRegex(src, r"__import__|importlib")
+        self.assertNotRegex(src, r"date\.today\(|datetime\.now\(|time\.time\(")
+        self.assertEqual(netguard.violations, [])
 
 
 if __name__ == "__main__":
