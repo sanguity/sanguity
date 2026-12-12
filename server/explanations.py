@@ -110,27 +110,45 @@ _VERBS = {"should", "must", "ask", "consult", "need", "ought", "mean", "suggest"
 _ENDINGS = r"(?:s|es|ed|d|ing|n['’]?t|['’](?:s|d|ll|ve|re))?"
 # one syllable, ending consonant, vowel, consonant (get, drop): its last letter doubles before an ending (getting)
 _CVC = re.compile(r"[^aeiou]*[aeiou][^aeiouwxy]")
+# the irregular past forms of the verbs the lint matches
+_IRREGULAR = {"get": ("got", "gotten"), "seek": ("sought",), "see": ("saw", "seen"), "speak": ("spoke", "spoken"),
+              "tell": ("told",), "go": ("went", "gone"), "fall": ("fell", "fallen"), "mean": ("meant",)}
 
 
 def _forms(verb):
     """The regex alternatives for a refused verb: with _ENDINGS, and -ingly or -edly (exceedingly, pointedly); a verb
     ending in e without its e (reducing, reducedly); a one-syllable consonant-vowel-consonant verb with its last letter
-    doubled (getting, dropped, dropper), -ly too (droppingly)."""
+    doubled (getting, dropped, dropper), -ly too (droppingly); an irregular past form (got, sought, saw)."""
     v = re.escape(verb)
-    forms = [v + _ENDINGS, v + r"(?:ing|ed)ly"]
-    if verb.lower().endswith("e"):
+    forms = [v + _ENDINGS, v + r"(?:ing|ed)ly"] + list(_IRREGULAR.get(verb.lower(), ()))
+    if verb.lower().endswith("e") and not verb.lower().endswith("ee"):
         forms.append(re.escape(verb[:-1]) + r"(?:ing|ingly|ed|edly)")
     if _CVC.fullmatch(verb.lower()):
         forms.append(v + re.escape(verb[-1]) + r"(?:ing|ingly|ed|edly|er|ers)")
     return forms
 
 
+@functools.lru_cache(maxsize=None)
 def _words(phrase):
     """A phrase as whole words in any case, spaces or hyphens between its words ("out-of-range"), a verb in its forms
     (_forms)."""
     parts = ["(?:" + "|".join(_forms(w)) + ")" if w.lower() in _VERBS else re.escape(w)
              for w in re.split(r"[\s-]+", phrase.strip())]
     return re.compile(r"\b" + r"(?:\s*-\s*|\s+)".join(parts) + r"\b", re.I)
+
+
+# Advice with words between its verb and what it sends someone to ("seek medical care", "call the doctor", "ought not
+# to"): an advice verb in any of its forms, up to two words, then a person or place to turn to. Never passed by allow.
+_ADVICE_VERBS = ("ought", "need", "seek", "get", "call", "see", "ask", "talk", "speak", "contact", "consult", "visit",
+                 "phone", "tell")
+_ADVICE_TO = ("care", "doctor", "doctors", "physician", "physicians", "clinician", "clinicians", "provider",
+              "providers", "nurse", "nurses", "team", "911", "GP", "specialist", "specialists", "pharmacist", "help",
+              "attention")
+_ADVICE_PHRASE = re.compile(
+    r"\b(?:" + "|".join(f for v in _ADVICE_VERBS for f in _forms(v)) + r")(?:[\s-]+[\w'’]+){0,2}?[\s-]+(?:"
+    + "|".join(_ADVICE_TO) + r")\b"
+    r"|\b(?:" + "|".join(f for v in ("ought", "speak", "talk") for f in _forms(v)) + r")(?:[\s-]+[\w'’]+){0,2}?"
+    r"[\s-]+to\b", re.I)
 
 
 # the -ingly and -edly adverb of a refused verb that's only refused inside a phrase ("point to": pointedly), on its own;
@@ -148,6 +166,8 @@ def lint(text, allow=(), exempt=()):
     for p in ADVICE:
         if _words(p).search(text):
             found.append(f"says “{p}”, which speaks to the reader or tells them what to do.")
+    for m in _ADVICE_PHRASE.finditer(text):
+        found.append(f"says “{m.group(0)}”, which speaks to the reader or tells them what to do.")
     names = [m.span() for m in _NAME.finditer(text) if m.group(0) in NAME_TOKENS]
     for m in _DIGITS.finditer(text):
         if not any(a <= m.start() and m.end() <= b for a, b in names):
@@ -178,7 +198,8 @@ _FILLER = ("the", "and", "its", "for", "are", "was", "has", "had", "but", "not",
 def _signs(phrase):
     """Why an allow phrase isn't one a reviewer may sign, or None: it must hold one refused verdict word, a word of
     three letters or more besides it that isn't a filler (_FILLER), and no advice or number."""
-    if any(_words(p).search(phrase) for p in ADVICE + NUMBER_WORDS) or re.search(r"\d", phrase):
+    if any(_words(p).search(phrase) for p in ADVICE + NUMBER_WORDS) or _ADVICE_PHRASE.search(phrase) \
+            or re.search(r"\d", phrase):
         return "can't pass advice or a number."
     hits = [w for w in REFUSED if _words(w).search(phrase)]
     if not hits:
