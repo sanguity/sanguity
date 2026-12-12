@@ -15,6 +15,10 @@ www/data.json.tmp
 www/settings.json
 www/watch/
 www/files*/
+www/payments.csv
+www/journal/
+www/insurance/
+www/demo-profile.json
 config/
 sources.json
 corrections.json
