@@ -27881,18 +27881,22 @@ def main():
             lv_settings.put = lv_put
             check("…exactly two PUTs of them reach the server, the page left as the first was on its way (#457)", len(lv_puts) == 2, lv_puts)
             check("…(the units put back as they were, again)", js(api_put, ["settings/user/units", un_was]) == 200)
-            # #1730: the same, but the lb save slow to reach the server (held 1.5 s before it's looked at, as on a slow
+            # #1730: the same, but the lb save slow to reach the server (held before it's looked at, as on a slow
             # network): ft/in, sent as the page is left (saveLeft), is there first, and is saved with lb in it; lb, coming
-            # after, is refused as changed since, and doesn't put the height back
+            # after, is refused as changed since, and doesn't put the height back. lb is held until ft/in has been looked
+            # at (10 s at most): held a fixed 1.5 s, a browser slow to click ft/in and leave under load let lb in first
             page.reload()   # (the units as they were put back)
             page.wait_for_selector("#sec-units input[name=units-height][value=ftin]", timeout=10000)
             lv_def, lv_held, lv_seen = lv_settings.get_def, [], []
             lv_ok = lv_routes._unchanged
 
-            def lv_hold(key, *a, **k):   # (the first units PUT held before it's looked at)
+            def lv_hold(key, *a, **k):   # (the first units PUT held before it's looked at, till another one has been)
                 if key == "units" and not lv_held:
                     lv_held.append(1)
-                    time.sleep(1.5)
+                    for _ in range(200):
+                        if lv_seen:
+                            break
+                        time.sleep(0.05)
                 return lv_def(key, *a, **k)
 
             def lv_check(body, *a, **k):   # (each units PUT looked at, in turn: refused or not)
@@ -27908,7 +27912,7 @@ def main():
                 page.click(f"#sec-units label:has(#units-weight-{lv_to['weight']})")
                 page.click(f"#sec-units label:has(#units-height-{lv_to['height']})")
                 page.goto("about:blank")
-                for _ in range(100):   # (both looked at: up to 5 s)
+                for _ in range(300):   # (both looked at: up to 15 s, past lb's hold)
                     if len(lv_seen) >= 2:
                         break
                     settle(50)
