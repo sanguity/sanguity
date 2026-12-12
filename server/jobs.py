@@ -507,6 +507,8 @@ def _save(db, j):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running", NOTHING_NEW)
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
                     db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(ALL_HERE), jid))
+                if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
+                    _remember_choice(db, pid, mod.CHOOSES, held["choice"]["applied"], who["id"] if who else None)
         if not cancelled:
             iid = None
             if getattr(mod, "CHOOSES", None):   # (#1164) what was chosen is remembered for the next file of its kind; the file's
@@ -774,9 +776,12 @@ def _summary_of(db, jid):
 
 def _used_elsewhere(db, upload_id, jid):
     """Whether a job other than jid uses the upload: one queued, being read or waiting in review, or one saved as an
-    import (#547: not one that failed, was cancelled or kept nothing)."""
-    return db.execute("""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
-                         OR state='done' AND import_id IS NOT NULL) LIMIT 1""", (upload_id, jid)).fetchone() is not None
+    import (#547: not one that failed, was cancelled or kept nothing). A payments file chosen from (#1164) isn't used by
+    its saved import: the rows are saved and the file is deleted, so a saved one doesn't keep it."""
+    marks = ",".join("?" * len(registry.chooses()))
+    return db.execute(f"""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
+                         OR state='done' AND import_id IS NOT NULL AND IFNULL(importer, '') NOT IN ({marks or "''"})) LIMIT 1""",
+                      (upload_id, jid, *registry.chooses())).fetchone() is not None
 
 
 def _drop_upload(db, pid, upload_id, jid):

@@ -995,7 +995,8 @@ class Jobs(unittest.TestCase):
     def test_1164_a_save_finding_everything_here_still_remembers_the_choice(self):
         self.remember(None)
         a, b = self.chosen_review(self.chooser()), self.chosen_review(self.chooser())
-        self.assertEqual(self.wait(a)["state"], "done")
+        done = self.wait(a)
+        self.assertEqual(done["state"], "done")
         self.remember(None)
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{b}/confirm", headers=H).status_code, 202)
         self.until(b, ("discarded",))
@@ -1004,6 +1005,7 @@ class Jobs(unittest.TestCase):
             self.assertEqual(settings.stored(db, "profile", self.pid).get("costs.paymentChoices"), {"actual": self.MINE})
         finally:
             db.close()
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200)
         self.remember(None)
 
     def test_1164_two_reviews_of_one_upload_the_file_goes_with_the_last(self):
@@ -1021,6 +1023,7 @@ class Jobs(unittest.TestCase):
         finally:
             db.close()
         self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200)
         self.remember(None)
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
