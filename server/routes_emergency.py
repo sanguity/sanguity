@@ -28,7 +28,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, db as dbm, ecard, emergency, profiles as prof, settings, summary
+from . import activity, config, db as dbm, ecard, emergency, profiles as prof, settings, summary
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -49,6 +49,8 @@ def _view(db, s, pid, card):
 
 
 def _log(db, s, pid, request, what):
+    if config.DEMO:   # (#1176) nothing is logged in the demo
+        return
     with dbm.transaction(db):
         activity.log(db, "emergency", s, pid, what, _client_ip(request))
 

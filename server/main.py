@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import ipaddress, json, logging, os, secrets, string, sys, threading, time, urllib.parse
+import ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -318,6 +318,17 @@ async def too_large(request: Request, exc: OverflowError):
     return JSONResponse({"detail": "Not found."}, status_code=404)
 
 
+@app.exception_handler(sqlite3.OperationalError)
+async def read_only_database(request: Request, exc: sqlite3.OperationalError):
+    """(#1176) The demo's second wall: its connections are query_only (get_db), so a write the route table let through
+    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. Anything else is a bug."""
+    if not (config.DEMO and "attempt to write a readonly database" in str(exc)):
+        raise exc
+    log.error("demo: a write reached the database: %s %s", request.method,
+              getattr(request.scope.get("route"), "path", "(no route)"))
+    return route_policy.demo_answer(route_policy.READ_ONLY)
+
+
 @app.exception_handler(UnicodeEncodeError)
 async def unsavable_text(request: Request, exc: UnicodeEncodeError):
     """(#1561) Text with a lone surrogate (from JSON "\\ud800") can't be stored as UTF-8: 400, not 500."""
@@ -393,6 +404,8 @@ app.add_middleware(UrlBase)
 
 def get_db():
     db = dbm.connect()
+    if config.DEMO:   # (#1176) the second wall: nothing a demo request does is saved (read_only_database answers)
+        db.execute("PRAGMA query_only=ON")
     try:
         yield db
     finally:
@@ -462,9 +475,14 @@ def _session(request, db):
     now = dbm.now()
     if not s:
         return None
+    # (#1176) in demo mode a session is only read: an ended one isn't deleted and use isn't noted (slice 2's visitor
+    # replaces this path there)
     if _over(db, s, now):
-        db.execute("DELETE FROM sessions WHERE id=?", (s["sid"],))
+        if not config.DEMO:
+            db.execute("DELETE FROM sessions WHERE id=?", (s["sid"],))
         return None
+    if config.DEMO:
+        return s
     idle = config.setting("SESSION_IDLE_MINUTES") * 60
     # note use at most once a minute, or more often when the idle limit is short enough for that to matter; never for
     # what the page asks on its own (#1063: a poll, a background refresh, marked BACKGROUND by util.js background()),
@@ -1132,6 +1150,8 @@ def _remember_device(request, response, db, uid):
 
 @app.post("/api/logout")
 def logout(request: Request, response: Response, db=Depends(get_db)):
+    if config.DEMO:   # (#1176) the demo's visitor stays signed in: signing out ends no session and writes nothing
+        return {"ok": True}
     for name in config.session_cookies():
         if (token := request.cookies.get(name)) and len(token) <= 200:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (sec.token_hash(token),))
