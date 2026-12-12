@@ -222,10 +222,12 @@ def add_med_records(build):
     for t, title in (("2025-02-05T17:00:00", "EXAMPLOCIN 5MG TAB"), ("2025-03-07T17:00:00", "EXAMPLOCIN 5MG TAB"), ("2025-05-14T17:00:00", "EXAMPLOCIN 10MG TAB")):
         data["events"].append({"id": i, "t": t, "k": "rx", "title": title, "sub": "Pharmacy fill · 30-day supply"})
         i += 1
-    data["events"].append({"id": i, "t": "2025-06-14T17:00:00", "k": "rx", "title": "EXAMPLOCIN 10MG TAB",
+    # (refill 1) a denied pharmacy claim (void) as a claims importer writes one: its insurer named and its drug's name
+    # not in capitals, so the FHIR export gives it back the same (test_fhir_export's round trip)
+    data["events"].append({"id": i, "t": "2025-06-14T17:00:00", "k": "rx", "title": "Examplocin 10 mg tablet",
                            "sub": "Pharmacy fill · Corner Pharmacy · denied", "abn": 1})
-    data["details"][str(i)] = {"type": "claim", "kind": "Pharmacy", "provider": "Corner Pharmacy", "status": "Denied",
-                               "billed": 0.0, "paid": 0.0, "owe": 0.0, "daysSupply": "30"}   # (refill 1) denied: void
+    data["details"][str(i)] = {"type": "claim", "kind": "pharmacy", "insurer": "Example Health Plan", "provider": "Corner Pharmacy",
+                               "drug": "Examplocin 10 mg tablet", "status": "Denied", "billed": 0.0, "paid": 0.0, "owe": 0.0, "daysSupply": "30"}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f)
 
