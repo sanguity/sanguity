@@ -71,6 +71,9 @@ MB = 2**20
 # plain-HTTP issuers (only for a test server on this machine, like tests/fakefhir): never for a real vendor, so it is
 # the environment's alone, never a setting, and no compose file passes it
 CONNECT_ALLOW_HTTP = os.environ.get("CONNECT_ALLOW_HTTP", "") == "1"
+# public demo mode (#1176): the whole app read-only on fictional records (server/route_policy.py). Read once here and
+# only here: code reads config.DEMO at call time, and no page or setting can turn it on
+DEMO = os.environ.get("SANGUITY_DEMO", "") == "1"
 
 
 # ---------------------------------------------------------------- what only the container sets (#1158)
@@ -109,6 +112,8 @@ CONTAINER = {
     "SANGUITY_SAVED_SETTINGS": "the way back in: off leaves the values saved in the app out while it's set; read at "
                                "each use, never taken in, as it must work when the page can't be reached",
     "CONNECT_ALLOW_HTTP": "tests only: a plain-HTTP connected source on this machine, never a real vendor",
+    "SANGUITY_DEMO": ("public demo mode (#1176): the app read-only on fictional records only; a page or the "
+                      "settings file must never be able to turn it on"),
     "HOST": _BIND, "PORT": _BIND,
     "RECEIVER_PORT": "the receiver's published port (compose's ports:), which the app can't see, given in the phone's "
                      "upload address: the port mapping is the container's",

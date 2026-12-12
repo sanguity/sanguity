@@ -1,0 +1,365 @@
+"""What each API route and page does in a mode other than the normal app's (#1176, docs/superpowers/specs/2026-12-11-demo-mode-design.md §5.3).
+
+A mode is how this server is being run for the request: "demo" (SANGUITY_DEMO=1, the public demo: the app read-only on
+fictional records only), and later "sharing" (the sharing-only port) and "updating" (while the updater works). Each
+mode has a table giving every API route, as (method, path template), one verdict:
+
+- ALLOW: the request goes through as usual (a read a viewer can make);
+- PREVIEW: it goes through, as it renders without saving (a summary's or a card's preview, a PDF, a search);
+- READ_ONLY: refused with 403 {"detail": READ_ONLY_SAID, "code": READ_ONLY_CODE}, a write a viewer could make;
+- HIDDEN: answered 404 {"detail": NOT_FOUND_SAID}, as if there were no such route (admin, editor and owner routes,
+  sign-in and setup, outside contact).
+
+It fails closed: a route missing from a mode's table gets the mode's `absent` verdict (in demo mode HIDDEN for GET and
+HEAD, READ_ONLY otherwise), a request no API route matches is HIDDEN, and an unknown mode HIDDEN for everything.
+tests/test_demo_mode.py fails until every route has an entry, so `absent` is only the last line of defence.
+
+Extension rule: a later mode adds itself to MODES with its own Mode: "sharing" its own table, absent=lambda m: HIDDEN,
+its own answer and pages; "updating" an absent of ALLOW for GET/HEAD and READ_ONLY otherwise, and an answer giving
+503 with Retry-After: 60. For the updater, one check is appended to mode_of after the demo check. The listener mark
+(scope["sanguity.listener"], set by the port the request came in on) always wins.
+"""
+import dataclasses, enum
+from typing import Callable, Mapping, Optional
+
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from starlette.responses import Response
+from starlette.routing import Match
+
+from . import config
+
+
+class Verdict(enum.Enum):
+    ALLOW = "allow"
+    PREVIEW = "preview"
+    READ_ONLY = "read_only"
+    HIDDEN = "hidden"
+
+
+ALLOW, PREVIEW, READ_ONLY, HIDDEN = Verdict.ALLOW, Verdict.PREVIEW, Verdict.READ_ONLY, Verdict.HIDDEN
+
+Route = tuple[str, str]   # (method, path template), the keys of tests/test_security_refresh.py ROUTES
+
+READ_ONLY_SAID = "This is a read-only demo: nothing you change is saved."
+READ_ONLY_CODE = "demo_read_only"
+NOT_FOUND_SAID = "Not found."
+
+
+@dataclasses.dataclass(frozen=True)
+class Mode:
+    table: Mapping[Route, Verdict]
+    absent: Callable[[str], Verdict]                  # the verdict for a route not in table, by method
+    answer: Callable[[Verdict], Optional[Response]]  # None lets the request through; else the refusal to send
+    pages: frozenset[str] = frozenset()              # www-relative files served in this mode ("index.html")
+    dirs: tuple[str, ...] = ()                       # www-relative folders served whole ("css/")
+
+
+# ---------------------------------------------------------------- the demo's verdicts, route by route
+# Every route of tests/test_security_refresh.py ROUTES, in its order and grouping, written out, HIDDEN ones too: deny by
+# default is the test's job, this table is the review's. The visitor is a viewer of the fictional profiles: what a
+# viewer reads is ALLOW, a write a viewer could make READ_ONLY, and the rest HIDDEN.
+DEMO: dict[Route, Verdict] = {
+    # sign-in and setup: the demo signs its visitor in itself, so no page signs in, sets up or signs in again; signing
+    # out is allowed (the visitor's own session)
+    ("GET", "/api/setup"): HIDDEN, ("POST", "/api/setup"): HIDDEN,
+    ("POST", "/api/login"): HIDDEN, ("POST", "/api/login/code"): HIDDEN,
+    ("POST", "/api/login/passkey/options"): HIDDEN, ("POST", "/api/login/passkey"): HIDDEN,
+    ("POST", "/api/logout"): ALLOW, ("GET", "/api/healthz"): ALLOW,
+    # share link and feed: a token holder's, never a demo visitor's
+    ("POST", "/api/share/view"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/calendar.ics"): HIDDEN,
+    # the account: reading it is allowed; changing the password or proving it's you again is a write a viewer could
+    # make (READ_ONLY); sessions, second factors and passkeys are account security, HIDDEN
+    ("GET", "/api/me"): ALLOW, ("POST", "/api/me/password"): READ_ONLY,
+    ("GET", "/api/sessions"): HIDDEN, ("DELETE", "/api/sessions/{sid}"): HIDDEN,
+    ("POST", "/api/sessions/revoke-others"): HIDDEN,
+    ("GET", "/api/me/2fa"): HIDDEN, ("POST", "/api/me/2fa/start"): HIDDEN,
+    ("POST", "/api/me/2fa/confirm"): HIDDEN, ("POST", "/api/me/2fa/recovery-codes"): HIDDEN,
+    ("POST", "/api/me/2fa/off"): HIDDEN, ("GET", "/api/me/passkeys"): HIDDEN,
+    ("POST", "/api/me/passkeys/options"): HIDDEN, ("POST", "/api/me/passkeys"): HIDDEN,
+    ("PATCH", "/api/me/passkeys/{pk}"): HIDDEN, ("DELETE", "/api/me/passkeys/{pk}"): HIDDEN,
+    ("POST", "/api/me/reauth"): READ_ONLY, ("POST", "/api/me/reauth/passkey/options"): READ_ONLY,
+    ("POST", "/api/me/reauth/passkey"): READ_ONLY,
+    # sign in with OIDC (#1109): sign-in and account security, and the provider's settings an admin's: HIDDEN
+    ("GET", "/api/login/oidc"): HIDDEN, ("POST", "/api/login/oidc/start"): HIDDEN,
+    ("POST", "/api/login/oidc/return"): HIDDEN,
+    ("GET", "/api/me/oidc"): HIDDEN, ("POST", "/api/me/oidc/start"): HIDDEN,
+    ("DELETE", "/api/me/oidc/{iid}"): HIDDEN, ("POST", "/api/me/reauth/oidc/start"): HIDDEN,
+    ("GET", "/api/settings/install/oidc"): HIDDEN, ("PUT", "/api/settings/install/oidc"): HIDDEN,
+    ("POST", "/api/settings/install/oidc/test"): HIDDEN,
+    ("POST", "/api/users/{uid}/oidc"): HIDDEN, ("DELETE", "/api/users/{uid}/oidc/{iid}"): HIDDEN,
+    # notifications (#1130): they would contact an outside server, and the install's are an admin's: HIDDEN
+    ("GET", "/api/settings/install/notify"): HIDDEN, ("PUT", "/api/settings/install/notify/token"): HIDDEN,
+    ("POST", "/api/settings/install/notify/test"): HIDDEN,
+    ("GET", "/api/me/notify"): HIDDEN, ("PUT", "/api/me/notify"): HIDDEN,
+    ("POST", "/api/me/notify/topic"): HIDDEN, ("POST", "/api/me/notify/test"): HIDDEN,
+    ("DELETE", "/api/me/notify/renewed"): HIDDEN,
+    # anyone signed in: the app's own tables and one's own settings, read (ALLOW); a new profile or a settings change
+    # READ_ONLY; upload limits (no uploads here), outside contact and the directory, and a connected source's return
+    # (an editor's) HIDDEN
+    ("POST", "/api/profiles"): READ_ONLY, ("GET", "/api/uploads/limits"): HIDDEN, ("GET", "/api/lab-names"): ALLOW,
+    ("GET", "/api/lab-test-pages"): ALLOW,
+    ("GET", "/api/settings/user"): ALLOW, ("PUT", "/api/settings/user/{key}"): READ_ONLY,
+    ("GET", "/api/settings/user/sections"): ALLOW, ("POST", "/api/settings/user/reset"): READ_ONLY,
+    ("GET", "/api/directory"): HIDDEN, ("GET", "/api/directory/entry"): HIDDEN,
+    ("GET", "/api/outside"): HIDDEN,
+    ("POST", "/api/connect/return"): HIDDEN,
+    # a profile's, for its viewers: every read is ALLOW; a viewer's own settings, calendar feed, questions and leaving
+    # READ_ONLY; renders that save nothing PREVIEW; Start from a condition, connected sources, the emergency card's
+    # and key documents' changes (an editor's) HIDDEN
+    ("GET", "/api/profiles/{pid}/data"): ALLOW, ("GET", "/api/profiles/{pid}/watch"): ALLOW,
+    ("GET", "/api/profiles/{pid}/details"): ALLOW,
+    ("GET", "/api/profiles/{pid}/visit-workouts"): ALLOW,
+    ("GET", "/api/profiles/{pid}/watch/ecg/{name}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/documents/{doc}"): ALLOW,
+    ("HEAD", "/api/profiles/{pid}/documents/{doc}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/documents/{doc}/{part:path}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/members"): ALLOW, ("GET", "/api/profiles/{pid}/imports"): ALLOW,
+    ("GET", "/api/profiles/{pid}/settings"): ALLOW, ("GET", "/api/profiles/{pid}/settings/sections"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/settings/{key}"): READ_ONLY,
+    ("DELETE", "/api/profiles/{pid}/settings/{key}"): READ_ONLY,
+    ("POST", "/api/profiles/{pid}/settings/reset"): READ_ONLY,
+    ("PUT", "/api/profiles/{pid}/settings/{key}/name"): READ_ONLY,
+    ("GET", "/api/profiles/{pid}/condition-presets"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/connections"): HIDDEN, ("GET", "/api/profiles/{pid}/connections/warnings"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/calendar"): ALLOW, ("POST", "/api/profiles/{pid}/calendar"): READ_ONLY,
+    ("POST", "/api/profiles/{pid}/calendar/rotate"): READ_ONLY, ("PATCH", "/api/profiles/{pid}/calendar"): READ_ONLY,
+    ("DELETE", "/api/profiles/{pid}/calendar"): READ_ONLY,
+    ("DELETE", "/api/profiles/{pid}/calendar/{feed_id}"): READ_ONLY,
+    ("GET", "/api/profiles/{pid}/journal"): ALLOW,
+    ("GET", "/api/profiles/{pid}/journal/photos/{photo_id}"): ALLOW,
+
+    ("GET", "/api/profiles/{pid}/medications/reminders"): ALLOW,
+    ("GET", "/api/profiles/{pid}/medications/doses"): ALLOW,
+    ("GET", "/api/profiles/{pid}/insurance"): ALLOW, ("GET", "/api/profiles/{pid}/insurance/{iid}/{side}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/medications/entries"): ALLOW,
+    ("GET", "/api/profiles/{pid}/person"): ALLOW,
+    ("GET", "/api/profiles/{pid}/summary"): ALLOW, ("PUT", "/api/profiles/{pid}/summary/questions"): READ_ONLY,
+    ("POST", "/api/profiles/{pid}/summary/preview"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/pdf"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/lab-day"): PREVIEW,
+    ("GET", "/api/profiles/{pid}/emergency"): ALLOW, ("POST", "/api/profiles/{pid}/emergency/pdf"): PREVIEW,
+    ("POST", "/api/profiles/{pid}/emergency/image"): PREVIEW,
+    ("POST", "/api/profiles/{pid}/emergency/preview"): PREVIEW, ("PUT", "/api/profiles/{pid}/emergency"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/keydocs"): HIDDEN, ("DELETE", "/api/profiles/{pid}/keydocs/{event}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/members/{uid}"): READ_ONLY,
+    # editor and owner only: everything that changes the records, imports and exports; reading the lab name map is
+    # a viewer's (ALLOW). HIDDEN
+    ("GET", "/api/profiles/{pid}/export"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/uploads"): HIDDEN, ("PUT", "/api/profiles/{pid}/uploads/{upload_id}/files"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/uploads/{upload_id}/finish"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/uploads/{upload_id}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/uploads/{upload_id}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/uploads/{upload_id}/import"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/jobs"): HIDDEN, ("GET", "/api/profiles/{pid}/jobs/{jid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): HIDDEN, ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): HIDDEN, ("PUT", "/api/profiles/{pid}/imports/{iid}/name"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/edits"): HIDDEN, ("POST", "/api/profiles/{pid}/edits"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): HIDDEN, ("GET", "/api/profiles/{pid}/edits/similar"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/labmaps"): ALLOW, ("POST", "/api/profiles/{pid}/labmaps"): HIDDEN,
+    ("PATCH", "/api/profiles/{pid}/labmaps/{mid}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/labmaps/{mid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/labmaps/undo/{cid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/same"): HIDDEN, ("DELETE", "/api/profiles/{pid}/same/{rid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/manual"): HIDDEN, ("PUT", "/api/profiles/{pid}/costs/mark"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/costs/plans"): HIDDEN, ("PUT", "/api/profiles/{pid}/costs/plans/{eid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/costs/plans/{eid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/costs/bills"): HIDDEN, ("PUT", "/api/profiles/{pid}/costs/bills/{eid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/costs/bills/{eid}"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/costs/tax-report"): ALLOW,
+    ("POST", "/api/profiles/{pid}/journal"): HIDDEN, ("PUT", "/api/profiles/{pid}/journal/{jid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/journal/{jid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/journal/group"): HIDDEN, ("PUT", "/api/profiles/{pid}/journal/photos"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/journal/spots/{sid}"): HIDDEN, ("POST", "/api/profiles/{pid}/journal/spots/{sid}/merge"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/journal/spots/photos/{photo_id}"): HIDDEN,
+
+    ("POST", "/api/profiles/{pid}/medications/reminders"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/medications/reminders/{rid}"): HIDDEN,
+    ("PATCH", "/api/profiles/{pid}/medications/reminders/{rid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/medications/reminders/{rid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/medications/doses"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/insurance"): HIDDEN, ("PUT", "/api/profiles/{pid}/insurance/{iid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/insurance/{iid}"): HIDDEN, ("PUT", "/api/profiles/{pid}/insurance/{iid}/{side}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/insurance/{iid}/{side}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/insurance/read"): HIDDEN, ("GET", "/api/profiles/{pid}/insurance/suggestions"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/medications/doses/{did}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/medications/doses/{did}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/medications/own"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/followups"): HIDDEN, ("PUT", "/api/profiles/{pid}/followups/{fid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/followups/{fid}"): HIDDEN, ("PATCH", "/api/profiles/{pid}/followups/{fid}"): HIDDEN,
+    # what's new on Latest (#1259): each person's own marker, read ALLOW and set READ_ONLY; requests read ALLOW;
+    # the rest an editor's (HIDDEN): requests, medications, family, the person, the watch receiver, cycle tracking
+    ("GET", "/api/profiles/{pid}/latest/seen"): ALLOW, ("PUT", "/api/profiles/{pid}/latest/seen"): READ_ONLY,
+    ("GET", "/api/profiles/{pid}/requests"): ALLOW, ("POST", "/api/profiles/{pid}/requests"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/requests/{rid}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/requests/{rid}"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/requests/{rid}/import"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/medications/listed"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/hidden"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/medications/stopped"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/medications/again"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/taking"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/family/own"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/family/own/{eid}"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/family/own/{eid}"): HIDDEN, ("PUT", "/api/profiles/{pid}/family/hidden"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/person"): HIDDEN, ("POST", "/api/profiles/{pid}/person/heights"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/person/heights/{day}"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/watch/receiver"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/cycle"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/watch/receiver/rotate"): HIDDEN,
+    # connected sources and SMART Health Links: outside contact and an editor's: HIDDEN
+    ("POST", "/api/profiles/{pid}/shl/inspect"): HIDDEN, ("POST", "/api/profiles/{pid}/shl/import"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/connect/start"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/connections/{cid}/sync"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/connections/{cid}/reconnect"): HIDDEN,
+    ("PATCH", "/api/profiles/{pid}/connections/{cid}"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/connections/{cid}/remove"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/connections/{cid}/attachments/{sid}/fetch"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/connections/{cid}/disconnect"): HIDDEN,
+    # owners only: the profile, its members, activity, share links and cycle tracking: HIDDEN
+    ("DELETE", "/api/profiles/{pid}"): HIDDEN, ("PATCH", "/api/profiles/{pid}"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/members"): HIDDEN, ("GET", "/api/profiles/{pid}/activity"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/links"): HIDDEN, ("POST", "/api/profiles/{pid}/links"): HIDDEN,
+    ("DELETE", "/api/profiles/{pid}/links/{lid}"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/cycle"): HIDDEN, ("POST", "/api/profiles/{pid}/cycle/delete"): HIDDEN,
+    # admin: accounts and the install: HIDDEN (no demo visitor is an admin); outside contact's log and tests too
+    ("GET", "/api/users"): HIDDEN, ("POST", "/api/users"): HIDDEN, ("PATCH", "/api/users/{uid}"): HIDDEN,
+    ("DELETE", "/api/users/{uid}"): HIDDEN, ("GET", "/api/activity"): HIDDEN,
+    ("GET", "/api/ownerless"): HIDDEN, ("POST", "/api/ownerless/{pid}/owner"): HIDDEN,
+    ("GET", "/api/security/notice"): HIDDEN, ("POST", "/api/security/notice/dismiss"): HIDDEN,
+    ("GET", "/api/settings"): HIDDEN, ("PATCH", "/api/settings"): HIDDEN,
+    ("GET", "/api/settings/install"): HIDDEN, ("PUT", "/api/settings/install/{key}"): HIDDEN,
+    ("POST", "/api/settings/install/reset"): HIDDEN,
+    ("POST", "/api/settings/install/{key}/effects"): HIDDEN, ("GET", "/api/settings/host"): HIDDEN,
+    ("GET", "/api/settings/phone"): HIDDEN,
+    ("GET", "/api/settings/install/backups-logging"): HIDDEN,
+    ("GET", "/api/settings/install/about"): HIDDEN,
+    ("GET", "/api/settings/install/demo"): HIDDEN, ("POST", "/api/settings/install/demo"): HIDDEN,
+    ("DELETE", "/api/settings/install/demo"): HIDDEN,
+    ("GET", "/api/settings/install/restart"): HIDDEN, ("PUT", "/api/settings/install/restart/values"): HIDDEN,
+    ("POST", "/api/settings/install/restart"): HIDDEN,
+    ("PUT", "/api/outside/proxy-password"): HIDDEN,
+    ("POST", "/api/outside/test"): HIDDEN, ("POST", "/api/outside/clear"): HIDDEN,
+    ("GET", "/api/outside/log"): HIDDEN,
+    ("GET", "/api/settings/install/instance"): HIDDEN, ("PUT", "/api/settings/install/defaults/{key}"): HIDDEN,
+    ("POST", "/api/settings/install/updates/check"): HIDDEN,
+    ("POST", "/api/settings/install/updates/seen"): HIDDEN,
+    ("POST", "/api/settings/install/taken/seen"): HIDDEN,
+    # Text recognition (#1129) is an admin's: HIDDEN; a document's text is a viewer's read (ALLOW) and the search of
+    # documents' text saves nothing (PREVIEW); lab maps, connected sources and backups are an admin's: HIDDEN
+    ("GET", "/api/settings/install/ocr"): HIDDEN, ("PUT", "/api/settings/install/ocr/languages/{name}"): HIDDEN,
+    ("POST", "/api/settings/install/ocr/download"): HIDDEN, ("DELETE", "/api/settings/install/ocr/languages/{code}"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/document-text/{doc}"): ALLOW, ("POST", "/api/profiles/{pid}/documents/search"): PREVIEW,
+    ("GET", "/api/labmaps"): HIDDEN, ("PATCH", "/api/labmaps/{mid}"): HIDDEN, ("DELETE", "/api/labmaps/{mid}"): HIDDEN,
+    ("POST", "/api/labmaps/undo/{cid}"): HIDDEN,
+    ("GET", "/api/connect/sources"): HIDDEN, ("POST", "/api/connect/sources"): HIDDEN,
+    ("PATCH", "/api/connect/sources/{cid}"): HIDDEN, ("DELETE", "/api/connect/sources/{cid}"): HIDDEN,
+    ("POST", "/api/connect/sources/{cid}/test"): HIDDEN,
+    ("GET", "/api/backups"): HIDDEN, ("POST", "/api/backups"): HIDDEN, ("POST", "/api/backups/check"): HIDDEN,
+    ("PUT", "/api/backups/schedule"): HIDDEN, ("DELETE", "/api/backups/replaced/{name}"): HIDDEN,
+    # outside contact and the directory: the provider directory's lists, fetched when an admin asks (#992): HIDDEN
+    ("GET", "/api/provider-directory"): HIDDEN, ("POST", "/api/provider-directory/update"): HIDDEN,
+}
+
+# the pages a visitor sees: the app's own, read-only; never setup, admin, import, sources, connect or a share link's
+DEMO_PAGES = frozenset({"index.html", "account.html", "settings.html", "summary.html", "guide.html", "providers.html",
+                        "sharing.html", "login.html", "manifest.webmanifest", "sw.js"})
+DEMO_DIRS = ("css/", "js/", "fonts/", "icons/")
+
+
+def _gets_hidden(method: str) -> Verdict:
+    """A route the table doesn't list: a read is HIDDEN, anything else READ_ONLY."""
+    return HIDDEN if method in ("GET", "HEAD") else READ_ONLY
+
+
+def demo_answer(v: Verdict) -> Optional[JSONResponse]:
+    """None lets ALLOW and PREVIEW through; READ_ONLY is a 403 saying so, HIDDEN a plain 404."""
+    if v is ALLOW or v is PREVIEW:
+        return None
+    if v is READ_ONLY:
+        return JSONResponse({"detail": READ_ONLY_SAID, "code": READ_ONLY_CODE}, 403)
+    return JSONResponse({"detail": NOT_FOUND_SAID}, 404)
+
+
+MODES: dict[str, Mode] = {"demo": Mode(DEMO, _gets_hidden, demo_answer, DEMO_PAGES, DEMO_DIRS)}
+
+
+# ---------------------------------------------------------------- the app's routes
+_routes: dict[int, list[APIRoute]] = {}
+
+
+def forget_routes():
+    """Drop the cached routes (tests that change an app's routes)."""
+    _routes.clear()
+
+
+def api_routes(app) -> list[APIRoute]:
+    """The app's leaf API routes under /api/, included routers walked into, in routing order; cached per app."""
+    got = _routes.get(id(app))
+    if got is None:
+        def walk(rs):
+            for r in rs:
+                if hasattr(r, "original_router"):   # FastAPI keeps an included router as one entry
+                    yield from walk(r.original_router.routes)
+                else:
+                    yield r
+        got = _routes[id(app)] = [r for r in walk(app.routes) if isinstance(r, APIRoute) and r.path.startswith("/api/")]
+    return got
+
+
+def api_pairs(app) -> set[Route]:
+    """Every (method, template) the app answers, as tests/test_security_refresh.py counts them: HEAD only where a
+    route answers HEAD alone."""
+    return {(m, r.path) for r in api_routes(app) for m in (r.methods - {"HEAD"} or {"HEAD"})}
+
+
+def route_of(scope) -> Optional[Route]:
+    """(method, template) of the first API route that fully matches the request, or None (no such route, a method it
+    doesn't answer, or a path outside /api/)."""
+    if not scope.get("path", "").startswith("/api/"):
+        return None
+    for r in api_routes(scope["app"]):
+        if r.matches(scope)[0] is Match.FULL:
+            return (scope["method"], r.path)
+    return None
+
+
+def mode_of(scope) -> Optional[str]:
+    """The mode the request is served in: the listener's mark always wins, then demo mode; None for the normal app."""
+    return scope.get("sanguity.listener") or ("demo" if config.DEMO else None)
+
+
+def verdict(mode: str, method: str, template: Optional[str]) -> Verdict:
+    """The verdict for a request: HIDDEN for an unknown mode or when no route matched; the table's entry, else the
+    mode's verdict for a route it doesn't list."""
+    m = MODES.get(mode)
+    if m is None or template is None:
+        return HIDDEN
+    v = m.table.get((method, template))
+    return v if v is not None else m.absent(method)
+
+
+def pages(mode: str) -> frozenset[str]:
+    """The www-relative files the mode serves; none for an unknown mode."""
+    m = MODES.get(mode)
+    return m.pages if m else frozenset()
+
+
+def served(mode: str, path: str) -> bool:
+    """Whether the mode serves this non-API path (the URL base already taken off): one of its pages, or a file in one
+    of its folders; never a path with a ".." segment or a backslash."""
+    m = MODES.get(mode)
+    if m is None:
+        return False
+    if path in ("", "/"):
+        path = "/index.html"
+    if "\\" in path or ".." in path.split("/"):
+        return False
+    rel = path.lstrip("/")
+    return rel in m.pages or any(rel.startswith(d) for d in m.dirs)
+
+
+def unclassified(mode: str, app) -> tuple[set[Route], set[Route]]:
+    """(routes the mode's table has no entry for, entries for routes the app doesn't have)."""
+    m = MODES.get(mode)
+    table = set(m.table) if m else set()
+    have = api_pairs(app)
+    return have - table, table - have
