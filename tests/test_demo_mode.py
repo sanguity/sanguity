@@ -44,6 +44,7 @@ from fastapi import Depends, Request                                      # noqa
 from fastapi.testclient import TestClient                        # noqa: E402
 
 from server import accounts, alerts, config, db as dbm, demo, main, records, route_policy as rp, security as sec, server_settings  # noqa: E402
+import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
 PW = {"vera": "maple tunnel brisk saddle"}   # fictional
@@ -272,7 +273,7 @@ class Guard(unittest.TestCase):
     def test_allowed_routes_answer(self):
         with demo_on():
             self.assertEqual(VERA.get(f"/api/profiles/{PID}/members").status_code, 200)
-            self.assertEqual(NOBODY.get("/api/me").status_code, 401)   # no visitor yet: slice 2
+            self.assertEqual(NOBODY.get("/api/me").status_code, 200)   # the visitor (slice 2)
 
     def test_the_verdict_is_kept_for_later(self):
         seen = []
@@ -330,6 +331,67 @@ class Guard(unittest.TestCase):
             self.assertNotEqual((r.json() or {}).get("code"), "demo_read_only")
             r = VERA.put(f"/api/profiles/{PID}/latest/seen", json={})   # the cross-site check as before
             self.assertEqual(r.json(), {"detail": "Request refused (cross-site check)."})
+
+
+def fake_request(**scope):
+    return Request({"type": "http", "method": "POST", "path": "/api/login", "headers": [], "query_string": b"",
+                    "client": ("203.0.113.7", 50000), "scheme": "http", "server": ("testserver", 80), **scope})
+
+
+class Visitor(unittest.TestCase):
+    def test_every_request_is_the_visitor_in_demo(self):
+        with demo_on():
+            for c in (NOBODY, VERA):   # vera's cookie is never read in demo
+                me = c.get("/api/me").json()
+                self.assertEqual((me["user"]["username"], me["user"]["is_admin"], me["demo"]), ("demo", False, True))
+                self.assertIs(me["may_create_profiles"], False)
+                self.assertEqual([p["id"] for p in me["profiles"]], [PID])
+                self.assertTrue(7190 <= me["session_left"] <= 7200, me["session_left"])
+                self.assertIs(me["session_idle_end"], False)
+
+    def test_idle_sign_out_never_shortens_it(self):
+        with demo_on(), given.settings(SESSION_IDLE_MINUTES="1"):
+            me = NOBODY.get("/api/me").json()
+        self.assertTrue(7190 <= me["session_left"] <= 7200)
+        self.assertIs(me["session_idle_end"], False)
+
+    def test_no_demo_flag_outside_demo(self):
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            me = VERA.get("/api/me").json()
+        self.assertEqual(me["user"]["username"], "vera")
+        self.assertNotIn("demo", me)
+
+    def test_no_visitor_on_the_sharing_listener(self):
+        db = dbm.connect()
+        with demo_on():
+            self.assertIsNone(main._session(fake_request(**{rp.LISTENER: rp.SHARING_MODE}), db))
+
+    def test_visitor_session_only_in_demo(self):
+        with mock.patch.object(config, "DEMO", False), self.assertRaises(demo.DemoBroken):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            demo.visitor_session(dbm.connect())
+
+    def test_a_broken_demo_is_loud(self):   # 500 and an error line, never signed-out or someone else
+        db = dbm.connect()
+        other = db.execute("INSERT INTO profiles(name, created) VALUES('Olive', 0)").lastrowid
+        self.addCleanup(db.execute, "DELETE FROM profiles WHERE id=?", (other,))
+        breaks = [("UPDATE users SET is_admin=1 WHERE id=?", "UPDATE users SET is_admin=0 WHERE id=?", (VISITOR,)),
+                  ("UPDATE users SET disabled=1 WHERE id=?", "UPDATE users SET disabled=0 WHERE id=?", (VISITOR,)),
+                  ("UPDATE memberships SET role='editor' WHERE user_id=?", "UPDATE memberships SET role='viewer' WHERE user_id=?", (VISITOR,)),
+                  ("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
+                   "DELETE FROM memberships WHERE user_id=? AND profile_id=?", (VISITOR, other)),
+                  ("DELETE FROM meta WHERE k='demo_visitor'", "INSERT INTO meta(k, v) VALUES('demo_visitor', ?)", ()),
+                  ("DELETE FROM meta WHERE k='demo_profile'", "INSERT INTO meta(k, v) VALUES('demo_profile', ?)", ())]
+        for do, undo, args in breaks:
+            db.execute(do, args)
+            try:
+                with demo_on(), mock.patch.object(demo.log, "error") as said:
+                    r = NOBODY.get("/api/me")
+                self.assertEqual(r.status_code, 500, do)
+                said.assert_called_once()
+            finally:
+                db.execute(undo, args or ((str(VISITOR),) if "demo_visitor" in undo else (str(PID),)))
+        with demo_on():
+            self.assertEqual(NOBODY.get("/api/me").status_code, 200)   # each break undone
 
 
 def table_hashes(db):
