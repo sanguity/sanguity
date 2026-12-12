@@ -227,6 +227,7 @@ class Start(unittest.TestCase):
         self.assertEqual(str(stop.exception), demo.NOT_DEMO_ONLY_SAID)
 
     def test_a_demo_that_cant_be_made_stops_the_start(self):
+        # weakened: start is made to fail only to prove on_start stops the process; no real input makes it fail on demand
         with demo_on(), mock.patch.object(demo, "start", side_effect=demo.DemoError("The demo couldn't be made: boom")), \
                 self.assertRaises(SystemExit) as stop:
             demo.on_start(dbm.connect())
