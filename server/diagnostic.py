@@ -1,8 +1,10 @@
 """The diagnostic report (#1118): what a person can copy into a bug report so the maintainers can see how their install
 is set up and what it holds, without it saying anything about them. The rule: a report is built only from typed fields,
 and check() runs on every report before it leaves the server. A value is only a bool, a whole number (never a bool), a
-version, a day, a size (width x height), a quarter (a device pixel ratio, rounded to 0.25) or a word from the field's
-fixed list in this file. No name, id, username, address, path, host, time zone or IP, and no text anyone typed, has a
+version, a day, a size (width x height), a quarter (a device pixel ratio, rounded to 0.25), a word from the field's
+fixed list in this file, or (recent errors, an admin's report only when asked) an hour, a route's template, an
+exception's class or a list of frames, each of one fixed shape (server/<file>.py:<line> in <function>, or <library>).
+No name, id, username, address, path, host, time zone or IP, and no text anyone typed, has a
 type it could pass as. A count that points at a condition is never made.
 
 A new field, or a new install or restart setting, is added here in the slice that brings it; check() refuses a field
@@ -15,6 +17,7 @@ from . import (accounts, backup_jobs, config, connections, db as dbm, demo, gene
 log = logging.getLogger("sanguity")
 
 BOOL, INT, VERSION, DAY, SIZE, QUARTER = "bool", "int", "version", "day", "size", "quarter"   # an enum is a tuple of words
+HOUR, ROUTE, EXCEPTION, FRAMES = "hour", "route", "exception", "frames"   # recent errors' (slice 3)
 
 ARCHES = ("x86_64", "aarch64", "armv7l", "other")
 STAGES = ("beta", "none")
@@ -24,6 +27,9 @@ PROFILE_ROLES = ("owner", "editor", "viewer")
 EVENT_KINDS = ("lab", "labitem", "imaging", "study", "procedure", "immunization", "visit", "stay", "med", "document",
                "letter", "message", "appt_msg", "auto_msg", "claim", "rx")
 IMPORT_ORIGINS = ("build", "dataset", "upload", "manual", "sync")
+# where a recent error happened: a request, or the thread it ran on (THREAD_NAMES); any other thread is "other"
+THREADS = ("request", "main", "jobs", "sync", "backups", "notify", "ocr", "uploads", "updates", "settings", "other")
+MAX_FRAMES = 12
 # every importer's NAME, records.FORMAT and routes_manual.NAME (tests/test_diagnostic.py keeps it so)
 IMPORT_FORMATS = ("apple-health", "bcbs", "carespace", "ccda", "claims-csv", "csv", "epic-mychart", "fhir", "manual",
                   "payments-csv", "pdf-labs", "sanguity", "sanguity-data", "uhc")
@@ -53,7 +59,11 @@ FIELDS = {
                 "color_scheme": ("light", "dark", "no-preference"), "theme": ("system", "light", "dark"),
                 "reduced_motion": BOOL, "forced_colors": BOOL, "contrast": ("no-preference", "more", "less", "custom"),
                 "standalone": BOOL, "service_worker": BOOL, "cookies": BOOL, "offline_records": BOOL},
+    # one of report["errors"] (slice 3): never a message, a line of code or a path
+    "error": {"hour_utc": HOUR, "route": ROUTE, "thread": THREADS, "type": EXCEPTION, "frames": FRAMES},
 }
+# the sections that are a list of one field list's sections
+LISTS = {"profiles": "profile", "errors": "error"}
 
 
 # Every install setting (settings.SETTINGS, scope "install") and restart setting (server_settings.DEFS) is in exactly
@@ -128,6 +138,10 @@ class Invalid(ValueError):
 _VERSION = re.compile(r"[0-9]+\.[0-9]+(\.[0-9]+)?(-rc\.[0-9]+)?")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _SIZE = re.compile(r"[0-9]{2,5}x[0-9]{2,5}")
+_HOUR = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}")
+_ROUTE = re.compile(r"(GET|POST|PUT|PATCH|DELETE) /api/[A-Za-z0-9_{}/.:-]*")
+_EXCEPTION = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
+_FRAME = re.compile(r"server/[a-z0-9_]+(/[a-z0-9_]+)*\.py:[0-9]+ in ([A-Za-z_][A-Za-z0-9_]*|<[a-z]+>)")
 
 
 def _bool(v):
@@ -160,7 +174,28 @@ def _quarter(v):
     return type(v) in (int, float) and math.isfinite(v) and 0 < v <= 16 and (v * 4) == int(v * 4)
 
 
-_OK = {BOOL: _bool, INT: _int, VERSION: _version, DAY: _day, SIZE: _size, QUARTER: _quarter}
+def _hour(v):
+    return type(v) is str and _HOUR.fullmatch(v) is not None and _day(v[:10]) and int(v[11:]) < 24
+
+
+def _route(v):
+    return type(v) is str and len(v) <= 200 and _ROUTE.fullmatch(v) is not None
+
+
+def _exception(v):
+    return type(v) is str and len(v) <= 120 and (v == "other" or _EXCEPTION.fullmatch(v) is not None)
+
+
+def _frame(v):
+    return type(v) is str and (v == "<library>" or _FRAME.fullmatch(v) is not None)
+
+
+def _frames_ok(v):
+    return type(v) is list and 1 <= len(v) <= MAX_FRAMES and all(_frame(f) for f in v)
+
+
+_OK = {BOOL: _bool, INT: _int, VERSION: _version, DAY: _day, SIZE: _size, QUARTER: _quarter, HOUR: _hour, ROUTE: _route,
+       EXCEPTION: _exception, FRAMES: _frames_ok}
 
 
 def _ok(kind, value):
@@ -183,12 +218,12 @@ def check(report):
     if type(report) is not dict:
         raise Invalid("report")
     for name, values in report.items():
-        if name == "profiles":
+        if type(name) is str and name in LISTS:
             if type(values) is not list:
                 raise Invalid(name)
             for one in values:
-                _section("profiles", FIELDS["profile"], one)
-        elif type(name) is str and name != "profile" and name in FIELDS:
+                _section(name, FIELDS[LISTS[name]], one)
+        elif type(name) is str and name not in LISTS.values() and name in FIELDS:
             _section(name, FIELDS[name], values)
         else:
             raise Invalid("report")

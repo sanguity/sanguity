@@ -117,6 +117,30 @@ class Check(unittest.TestCase):
             self.assertIn(name, diagnostic.IMPORT_FORMATS)
         self.assertEqual(set(diagnostic.FIELDS["sanguity"]["deployment"]), set(general.KINDS))
 
+    GOOD_ERROR = {"hour_utc": "2026-12-12T14", "route": "PUT /api/profiles/{pid}/costs/mark", "thread": "request",
+                  "type": "server.crypto.KeyError_", "frames": ["server/main.py:390 in guard", "<library>", "server/records.py:84 in _dec"]}
+
+    def test_an_error_section_passes(self):
+        r = {"errors": [self.GOOD_ERROR, {**self.GOOD_ERROR, "route": "GET /api/profiles/{pid}/documents/{doc}/{part:path}", "type": "KeyError"}],
+             "server": {"role": "admin"}}
+        self.assertIs(diagnostic.check(r), r)
+        diagnostic.check({"errors": []})
+
+    def test_error_rejects(self):
+        bad = [{"hour_utc": "2026-12-12T24"}, {"hour_utc": "2026-02-30T01"}, {"hour_utc": "2026-12-12 14"},
+               {"route": "GET /api/x?name=Zq7Canary"}, {"route": "GET /records/1"}, {"route": "FETCH /api/x"},
+               {"type": "KeyError: 'Zq7Canary'"}, {"type": "a b"}, {"type": "x" * 121}, {"thread": "sanguity-jobs"},
+               {"frames": []}, {"frames": ["<library>"] * 13}, {"frames": "server/main.py:1 in f"},
+               {"frames": ["/home/zq7canary/server/main.py:1 in f"]}, {"frames": ["server/main.py:1 in f x"]},
+               {"frames": ["server/main.py:1"]}, {"frames": ["server/../x.py:1 in f"]}, {"message": "x"}]
+        for b in bad:
+            with self.subTest(b=b), self.assertRaises(diagnostic.Invalid):
+                diagnostic.check({"errors": [{**self.GOOD_ERROR, **b}]})
+        with self.assertRaises(diagnostic.Invalid):
+            diagnostic.check({"errors": self.GOOD_ERROR})        # a list, never one section
+        with self.assertRaises(diagnostic.Invalid):
+            diagnostic.check({"error": self.GOOD_ERROR})         # the field list's name, not a section
+
     def test_public_fields_is_json(self):
         json.dumps(diagnostic.public_fields())
         self.assertIsInstance(diagnostic.public_fields()["server"]["role"], list)
