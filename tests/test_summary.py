@@ -1100,6 +1100,20 @@ class Summary(unittest.TestCase):
         self.assertEqual(fit["left_out"]["medications"], 0)
         self.assertNotIn("allergies", fit["left_out"], "first, so never the one cut")
 
+    def test_leave_out_bounded_and_logged_as_a_count(self):   # #1373
+        pid = self.problems_profile("Logged (fictional)", PROBLEMS["problems"])
+        url = f"/api/profiles/{pid}/summary/pdf"
+        for bad in (["x"] * 201, ["x" * 301]):
+            self.assertEqual(self.c["robin"].post(url, json=self.opts(appointment=None, leave_out=bad), headers=H).status_code, 422)
+        self.assertEqual(self.c["robin"].post(url, json=self.opts(appointment=None, leave_out=["x" * 300] * 200), headers=H).status_code, 200)
+        self.assertEqual(self.c["kim"].post(url, json=self.opts(appointment=None, leave_out=["Psoriasis"]), headers=H).status_code, 404,
+                         "kim isn't on this profile")
+        self.c["robin"].post(url, json=self.opts(appointment=None, sections=["medications"], leave_out=["Psoriasis"]), headers=H)
+        self.c["robin"].post(url, json=self.opts(appointment=None, leave_out=["Psoriasis", "hypothyroidism", "Not here"]), headers=H)
+        log = self.c["robin"].get(f"/api/profiles/{pid}/activity?action=summary").json()
+        self.assertEqual([e["detail"]["left_out_conditions"] for e in log[:2]], [2, 0], "newest first; unticked Conditions counts none")
+        self.assertFalse(re.search(r"(?i)psoriasis|hypothyroid|not here", json.dumps(log)), "never a name")
+
 
 class PreviewHeadline(unittest.TestCase):
     """(#1567) The preview's headline (www/js/summary.js sumFind) with no results since the "since" day says so, as the
