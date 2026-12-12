@@ -17,18 +17,25 @@ Fictional data only.
 
   python3 tests/test_demo_mode.py
 """
-import contextlib, hashlib, os, re, sys, tempfile, unittest
+import contextlib, hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, unittest
 from datetime import date
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-demo-test-")
 os.environ["CONNECTED_SOURCES"] = "1"   # connected sources on, so their routes are here to classify
-os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
-                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
-                  SANGUITY_BACKUPS=os.path.join(TMP, "backups"), SANGUITY_WATCH_KEYS=os.path.join(TMP, "watch-keys", "keys.json"),
-                  PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
-                  SANGUITY_SERVE_STATIC="1")   # the app serves www/ itself, so the guard's page refusals are seen
+
+
+def data_env(tmp: str) -> dict[str, str]:
+    """The environment that points the app at data folder tmp."""
+    return dict(SANGUITY_DATA=tmp, SANGUITY_RECORDS=os.path.join(tmp, "records"), SANGUITY_BUILD=os.path.join(tmp, "no-build"),
+                SANGUITY_WATCH_FILE=os.path.join(tmp, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(tmp, "www"),
+                SANGUITY_BACKUPS=os.path.join(tmp, "backups"), SANGUITY_WATCH_KEYS=os.path.join(tmp, "watch-keys", "keys.json"),
+                PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(tmp, "keys", "data_key"),
+                SANGUITY_SERVE_STATIC="1")   # the app serves www/ itself, so the guard's page refusals are seen
+
+
+os.environ.update(data_env(TMP))
 for d in ("records", "keys", "backups", "watch-keys"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
@@ -36,11 +43,11 @@ sys.path.insert(0, ROOT)
 from fastapi import Depends, Request                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, config, db as dbm, demo, main, records, route_policy as rp, server_settings  # noqa: E402
+from server import accounts, alerts, config, db as dbm, demo, main, records, route_policy as rp, security as sec, server_settings  # noqa: E402
 
 H = {"X-Sanguity": "1"}
-PW = {"ada": "harbour lantern pebble crow", "vera": "maple tunnel brisk saddle"}   # fictional
-CTX = VERA = NOBODY = PID = None
+PW = {"vera": "maple tunnel brisk saddle"}   # fictional
+CTX = VERA = NOBODY = PID = VISITOR = None
 
 P = "/api/profiles/{pid}"
 EXPECTED_ALLOW = {("GET", p) for p in (
@@ -65,14 +72,17 @@ EXPECTED_READ_ONLY = {
     ("PUT", P + "/latest/seen"), ("PUT", P + "/summary/questions"), ("DELETE", P + "/members/{uid}")}
 
 
-def setUpModule():   # the app's start-up once; a viewer of the fictional demo profile, signed in
-    global CTX, VERA, NOBODY, PID
+def setUpModule():   # the app's start-up once; the demo made by the start path, and vera, a viewer for normal mode
+    global CTX, VERA, NOBODY, PID, VISITOR
     CTX = TestClient(main.app, raise_server_exceptions=False).__enter__()
+    db = dbm.connect()
+    with demo_on():
+        demo.check_install(db)   # the test's own data folder holds nothing yet
+        VISITOR = demo.start(db)
+    PID = demo.profile_id(db)
     with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
-        db = dbm.connect()
-        uid = {n: accounts.create(db, n, password=pw, is_admin=(n == "ada"))[0] for n, pw in PW.items()}
-        PID = demo.add(db, uid["ada"])
-        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uid["vera"], PID))
+        uid = accounts.create(db, "vera", password=PW["vera"])[0]
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uid, PID))
         db.close()
         VERA = TestClient(main.app, raise_server_exceptions=False)
         r = VERA.post("/api/login", json={"username": "vera", "password": PW["vera"]}, headers=H)
@@ -151,6 +161,86 @@ class Table(unittest.TestCase):
         self.assertFalse(rp.served("no-such-mode", "/"))
         self.assertEqual(rp.pages("no-such-mode"), frozenset())
 
+
+
+def copy_of_install():
+    """The test install's database in memory, without vera: only the demo, to change without touching the shared one."""
+    src, out = dbm.connect(), sqlite3.connect(":memory:", isolation_level=None)
+    src.backup(out)
+    src.close()
+    out.row_factory = sqlite3.Row
+    out.execute("DELETE FROM memberships WHERE user_id=(SELECT id FROM users WHERE username='vera')")
+    out.execute("DELETE FROM users WHERE username='vera'")
+    return out
+
+
+class Start(unittest.TestCase):
+    def test_a_demo_install_has_its_built_ins(self):
+        db = dbm.connect()
+        v = db.execute("SELECT * FROM users WHERE username='demo'").fetchone()
+        o = db.execute("SELECT * FROM users WHERE username='demo-owner'").fetchone()
+        self.assertEqual((v["id"], v["is_admin"], v["disabled"], v["must_change_pw"]), (VISITOR, 0, 0, 0))
+        self.assertEqual((o["is_admin"], o["disabled"]), (0, 1))
+        self.assertEqual((dbm.meta_get(db, "demo_visitor"), dbm.meta_get(db, "demo_owner")), (str(VISITOR), str(o["id"])))
+        role = lambda uid: [tuple(r) for r in db.execute("SELECT profile_id, role FROM memberships WHERE user_id=?", (uid,))]
+        self.assertEqual(role(VISITOR), [(PID, "viewer")])
+        self.assertEqual(role(o["id"]), [(PID, "owner")])
+
+    def test_start_again_adds_nothing(self):
+        db = dbm.connect()
+        count = lambda: [db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("users", "profiles", "memberships")]
+        before = count()
+        with demo_on():
+            self.assertEqual(demo.start(db), VISITOR)
+        self.assertEqual(count(), before)
+        self.assertEqual(demo.profile_id(db), PID)
+
+    def test_start_outside_demo_refuses(self):   # fail closed: start never makes the visitor on a normal install
+        with mock.patch.object(config, "DEMO", False), self.assertRaises(RuntimeError):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            demo.start(dbm.connect())
+
+    def test_only_the_demo_is_demo_only(self):
+        self.assertEqual(demo.found(copy_of_install()), [])   # its own built-ins and profile are the demo
+        for what, sql in (("an account", "INSERT INTO users(username, pw_hash, created) VALUES('olive', 'x', 0)"),
+                          ("a profile", "INSERT INTO profiles(name, created) VALUES('Olive', 0)"),
+                          ("a setup build", "UPDATE profiles SET linked_build=1"),
+                          ("an upload", f"INSERT INTO uploads(profile_id, created, state) VALUES({PID}, 0, 'ready')")):
+            db = copy_of_install()
+            db.execute(sql)
+            self.assertEqual(demo.found(db), [what], what)
+        db = copy_of_install()
+        up = db.execute(f"INSERT INTO uploads(profile_id, created, state) VALUES({PID}, 0, 'ready')").lastrowid
+        db.execute("INSERT INTO jobs(profile_id, upload_id, state, created) VALUES(?, ?, 'done', 0)", (PID, up))
+        self.assertEqual(demo.found(db), ["an upload", "a job"])
+        with mock.patch.object(demo.prof, "build_version", lambda: "1:1|-"):   # a build on disk: bootstrap would load it
+            self.assertEqual(demo.found(copy_of_install()), ["a setup build"])
+
+    def test_check_install_stops_with_the_message(self):
+        with demo_on(), self.assertRaises(SystemExit) as stop:
+            demo.check_install(dbm.connect())   # the shared install holds vera
+        self.assertEqual(str(stop.exception), demo.NOT_DEMO_ONLY_SAID)
+
+    def test_a_demo_that_cant_be_made_stops_the_start(self):
+        with demo_on(), mock.patch.object(demo, "start", side_effect=demo.DemoError("The demo couldn't be made: boom")), \
+                self.assertRaises(SystemExit) as stop:
+            demo.on_start(dbm.connect())
+        self.assertEqual(str(stop.exception), "The demo couldn't be made: boom")
+
+    def test_the_app_refuses_to_start_on_real_records(self):   # the lifespan's own call, exit code 1
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-start-")
+        for d in ("records", "keys", "backups", "watch-keys"):
+            os.makedirs(os.path.join(tmp, d))
+        script = (f"import asyncio, sys; sys.path.insert(0, {ROOT!r})\n"
+                  "from server import db as dbm, main\n"
+                  "dbm.init(); c = dbm.connect()\n"
+                  "c.execute(\"INSERT INTO users(username, pw_hash, created) VALUES('olive', 'x', 0)\"); c.close()\n"
+                  "async def go():\n    async with main.lifespan(main.app):\n        pass\n"
+                  "asyncio.run(go())\n")
+        r = subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp), "SANGUITY_DEMO": "1"},
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 1, r.stderr[-2000:])
+        self.assertIn(demo.NOT_DEMO_ONLY_SAID, r.stderr)
+        self.assertNotIn(demo.STARTED_SAID, r.stdout)
 
 
 class Guard(unittest.TestCase):

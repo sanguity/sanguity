@@ -19,10 +19,18 @@ start, and none of those settings.
 
 Before #1101 the Docker setup loaded the demo as the setup build when there was no sources.json, so the first
 account's profile was the demo; an install whose build is still the demo keeps it (docker/setup.py).
-"""
-import os, re, secrets, shutil, subprocess, sys, threading
 
-from . import crypto, db as dbm, export, profiles as prof, records, settings, watch_store
+Demo mode (#1176, SANGUITY_DEMO=1) is an install that holds nothing but the demo. It starts only on such an install
+(check_install, the lifespan's first step); on its first start it makes two built-in accounts, the visitor "demo" (a
+viewer of the demo profile) and the owner "demo-owner" (disabled, the demo profile's owner), named by the meta rows
+"demo_visitor" and "demo_owner" (their ids), so a person's own account named the same is never taken for one. They are
+made in idempotent steps, not one transaction, as add can't run inside one: the accounts and their meta, then the demo
+profile (add), then the visitor's membership; each start makes only what's missing, and a start cut short leaves only
+the fictional built-ins, which the check accepts.
+"""
+import logging, os, re, secrets, shutil, subprocess, sys, threading
+
+from . import accounts, config, crypto, db as dbm, export, profiles as prof, records, settings, watch_store
 
 NAME = "Demo (fictional)"
 META = "demo_profile"
@@ -31,6 +39,12 @@ DEMO_BY = "demo"   # who the demo's doses and schedule lines say logged them (de
 PROFILE_FILE = "demo-profile.json"   # the demo profile's own settings, beside data.json (settings.json is the setup build's)
 PHOTO_NAME = re.compile(r"(?:journal/photos/\d+|insurance/\d+-(?:front|back))\.png")   # the photos the generator writes
 _lock = threading.Lock()   # one Add at a time, so two clicks make one demo
+log = logging.getLogger("sanguity")
+
+VISITOR, OWNER = "demo", "demo-owner"   # the built-ins' usernames (#1176)
+VISITOR_META, OWNER_META = "demo_visitor", "demo_owner"   # the meta rows naming them, by account id
+NOT_DEMO_ONLY_SAID = "Demo mode runs only on an install with no records of its own. Start it on an empty data folder."
+STARTED_SAID = "Demo mode: read-only, fictional records only."
 
 
 class DemoError(Exception):
@@ -165,3 +179,72 @@ def remove(db, expected=None):
         gone = prof.delete_profile(db, pid)
         dbm.meta_set(db, META, None)
         return {**gone, "id": pid}
+
+
+# ---------------------------------------------------------------- demo mode's install (#1176)
+
+def _meta_id(db, key):
+    v = dbm.meta_get(db, key)
+    return int(v) if v and v.isdigit() else None
+
+
+def builtin_ids(db):
+    """The ids the meta rows demo_visitor and demo_owner name (empty if none)."""
+    return {i for i in (_meta_id(db, VISITOR_META), _meta_id(db, OWNER_META)) if i is not None}
+
+
+def found(db):
+    """What the install holds besides the demo, in words: "an account", "a profile", "a setup build", "an upload",
+    "a job", in that order. Empty: nothing but the demo (its built-ins and its profile)."""
+    ids, pid, out = builtin_ids(db), profile_id(db), []
+    if any(r[0] not in ids for r in db.execute("SELECT id FROM users")):
+        out.append("an account")
+    if any(r[0] != pid for r in db.execute("SELECT id FROM profiles")):
+        out.append("a profile")
+    if prof.build_version() is not None or db.execute("SELECT 1 FROM profiles WHERE linked_build=1 LIMIT 1").fetchone():
+        out.append("a setup build")   # a build on disk too: the first start's bootstrap would load it
+    if db.execute("SELECT 1 FROM uploads LIMIT 1").fetchone():
+        out.append("an upload")
+    if db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone():
+        out.append("a job")
+    return out
+
+
+def check_install(db):
+    """Stop the start (exit code 1) unless the install holds nothing but the demo."""
+    if found(db):
+        raise SystemExit(NOT_DEMO_ONLY_SAID)
+
+
+def start(db):
+    """In demo mode only: make what's missing of the built-ins, the demo profile and the visitor's membership; return
+    the visitor's id. Each step redoes only what isn't there. The built-ins' passwords are random, never kept or shown."""
+    if not config.DEMO:
+        raise RuntimeError("demo.start runs only in demo mode")
+    ids = {key: _meta_id(db, key) for key in (VISITOR_META, OWNER_META)}
+    exists = lambda uid: uid is not None and db.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone()
+    if not all(exists(i) for i in ids.values()):
+        with dbm.transaction(db):
+            for key, name in ((VISITOR_META, VISITOR), (OWNER_META, OWNER)):
+                if not exists(ids[key]):
+                    ids[key] = accounts.create(db, name, password=secrets.token_urlsafe(32))[0]
+                    dbm.meta_set(db, key, str(ids[key]))
+            db.execute("UPDATE users SET disabled=1 WHERE id=?", (ids[OWNER_META],))
+    pid = profile_id(db)
+    if pid is None:
+        pid = add(db, ids[OWNER_META])
+    with dbm.transaction(db):
+        db.execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
+                   (ids[VISITOR_META], pid))
+    return ids[VISITOR_META]
+
+
+def on_start(db):
+    """The lifespan's call: in demo mode, the demo made (start); one that can't be made stops the start."""
+    if not config.DEMO:
+        return
+    try:
+        start(db)
+    except DemoError as e:
+        raise SystemExit(str(e))
+    print(STARTED_SAID, flush=True)

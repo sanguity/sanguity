@@ -100,6 +100,8 @@ async def lifespan(app):
         dbm.init()
         db = dbm.connect()
         try:
+            if config.DEMO:
+                demo.check_install(db)   # (#1176) before anything else: demo mode only on an install that holds nothing but the demo
             prof.check_folders(db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
@@ -181,6 +183,7 @@ async def lifespan(app):
             ocr.recover(db)   # a document whose reading a stop interrupted twice: not read again (#1129)
             with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
                 accounts.end_lost_access(db)
+            demo.on_start(db)   # (#1176) in demo mode, the built-ins and the demo profile (no setup code is made: accounts exist)
             _setup_code(db)
             if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
                 from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
