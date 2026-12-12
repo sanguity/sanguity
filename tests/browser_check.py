@@ -2809,7 +2809,14 @@ def scan_labs_check(browser, base, cookies, check):
         back = pg.evaluate(f"document.activeElement === {btn}")
         pg.keyboard.press("Enter")
         pg.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
-        pg.evaluate("[...document.querySelectorAll('dialog.sg-ask[open] button')].find(b => b.textContent === 'Read the results').click()")
+        posts = []
+        pg.on("request", lambda r: posts.append(r.url) if r.method == "POST" and r.url.endswith("/read-results") else None)
+        twice = pg.evaluate(f"""(async () => {{
+            [...document.querySelectorAll('dialog.sg-ask[open] button')].find(b => b.textContent === 'Read the results').click();
+            await new Promise(r => setTimeout(r, 30));
+            {btn}.click();   // pressed again while the read starts: no second question, no second request
+            await new Promise(r => setTimeout(r, 400));
+            return document.querySelectorAll('dialog.sg-ask[open]').length; }})()""")
         pg.wait_for_function("!!document.querySelector('#dbody .scan-read .imp-actions')", timeout=60000)
         card = pg.evaluate("""[document.querySelector('#dbody .scan-read .imp-from')?.textContent,
             document.querySelector('#dbody .scan-read .howto')?.textContent,
@@ -2829,10 +2836,13 @@ def scan_labs_check(browser, base, cookies, check):
                 pg.set_viewport_size({"width": width, "height": 900})
                 pg.emulate_media(color_scheme=theme)
                 axe += axe_check(pg, f"Read lab results' card in the drawer, {width} px, {theme}")[0]
+        check("…pressed again while the read starts, no second question opens and one request is made (#1672)",
+              twice == 0 and len(posts) == 1, [twice, posts])
         check("…its card in the drawer passes axe at 1400 and 412 px, light and dark (#1672)", not axe, axe[:4])
         pg.emulate_media(color_scheme="light")
         pg.set_viewport_size({"width": 1400, "height": 900})
-        again = pg.evaluate(f"(async () => {{ {btn}.click(); await new Promise(r => setTimeout(r, 300)); "
+        # (the drawer opened again has a button of its own: the first one waits for its read's review)
+        again = pg.evaluate(f"(async () => {{ openEvent(EV.find(x => x.k === 'document')); await new Promise(r => setTimeout(r, 400)); {btn}.click(); await new Promise(r => setTimeout(r, 300)); "
                             "[...document.querySelectorAll('dialog.sg-ask[open] button')].find(b => b.textContent === 'Read the results').click(); "
                             "await new Promise(r => setTimeout(r, 1500)); return [...document.querySelectorAll('#dbody .edit-msg')].map(m => m.textContent).join(' '); })()")
         viewer = pg.evaluate("""(async () => { const e = EV.find(x => x.k === 'document'), role = PROFILE.role; PROFILE.role = 'viewer';
