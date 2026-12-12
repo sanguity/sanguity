@@ -14474,6 +14474,17 @@ def main():
                 page.keyboard.press("Escape")
                 settle(300)
                 sheet1399.append(js("[!!document.querySelector('dialog.sheet[open]'), document.activeElement.id]"))
+                # at 375 px the list itself: every row a whole 44 px target in the screen, "date · Kind" (its source left
+                # out), the page fitting
+                page.set_viewport_size({"width": 375, "height": 800})
+                settle(300)
+                list1399 = js("""() => { const rows = [...document.querySelectorAll('#docList .doc-row')];
+                    return {n: rows.length, small: rows.filter(b => { const r = b.getBoundingClientRect(); return r.height < 44 || r.left < 0 || r.right > innerWidth; }).length,
+                      src: rows.filter(b => b.querySelector('.doc-src')?.checkVisibility()).length, meta: rows.map(b => b.querySelector('.doc-m').innerText)}; }""")
+                fits375_1399 = phone_fits(page, "Documents' list at 375 px")
+                check("…at 375 px its list: every row a whole 44 px target, “date · Kind” without the source, the page fitting",
+                      list1399["n"] == len(first1399[1][:100]) and list1399["n"] > 0 and not list1399["small"] and not list1399["src"]
+                      and all(m.count(" · ") == 1 for m in list1399["meta"]) and not fits375_1399, [list1399, fits375_1399])
                 fits1399 = []
                 for w in (320, 412):
                     page.set_viewport_size({"width": w, "height": 800})
@@ -37337,7 +37348,7 @@ def main():
                 js(f"localStorage.setItem('ht-theme', '{theme}')")
                 page.goto(base + "/")
                 page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
-                for t in ("overview", "health", "medications", "timeline", "heatmap", "labs", "costs"):
+                for t in ("overview", "health", "medications", "timeline", "documents", "heatmap", "labs", "costs"):
                     open_tab(t)
                     settle(300)
                     axe_at(page, f"{theme} {t}", outline=True)
