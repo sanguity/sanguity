@@ -98,18 +98,40 @@ _OTHER_NUMBERS = re.compile(r"(?<![\w-])(?:" + "|".join(sorted(_ROMAN, key=len, 
 FLAG_WORDS = ("high", "low", "above", "below")
 
 
-# verbs matched with their endings too (shouldn't, asked, needs, goes, lowered), so a contraction or a tense can't
-# get a refused verb past the lint
+# verbs matched in their forms too (shouldn't, asked, needs, goes, lowered, reducing, getting, exceedingly), so a
+# contraction, a tense or an adverb can't get a refused verb past the lint
 _VERBS = {"should", "must", "ask", "consult", "need", "ought", "mean", "suggest", "point", "indicate", "increase",
           "decrease", "fall", "drop", "reduce", "exceed", "lower", "call", "get", "seek", "go"}
 _ENDINGS = r"(?:s|es|ed|d|ing|n['’]?t|['’](?:s|d|ll|ve|re))?"
+# one syllable, ending consonant, vowel, consonant (get, drop): its last letter doubles before an ending (getting)
+_CVC = re.compile(r"[^aeiou]*[aeiou][^aeiouwxy]")
+
+
+def _forms(verb):
+    """The regex alternatives for a refused verb: with _ENDINGS, and -ingly or -edly (exceedingly, pointedly); a verb
+    ending in e without its e (reducing, reducedly); a one-syllable consonant-vowel-consonant verb with its last letter
+    doubled (getting, dropped, dropper), -ly too (droppingly)."""
+    v = re.escape(verb)
+    forms = [v + _ENDINGS, v + r"(?:ing|ed)ly"]
+    if verb.lower().endswith("e"):
+        forms.append(re.escape(verb[:-1]) + r"(?:ing|ingly|ed|edly)")
+    if _CVC.fullmatch(verb.lower()):
+        forms.append(v + re.escape(verb[-1]) + r"(?:ing|ingly|ed|edly|er|ers)")
+    return forms
 
 
 def _words(phrase):
-    """A phrase as whole words in any case, spaces or hyphens between its words ("out-of-range"), a verb with its
-    endings."""
-    parts = [re.escape(w) + (_ENDINGS if w.lower() in _VERBS else "") for w in re.split(r"[\s-]+", phrase.strip())]
+    """A phrase as whole words in any case, spaces or hyphens between its words ("out-of-range"), a verb in its forms
+    (_forms)."""
+    parts = ["(?:" + "|".join(_forms(w)) + ")" if w.lower() in _VERBS else re.escape(w)
+             for w in re.split(r"[\s-]+", phrase.strip())]
     return re.compile(r"\b" + r"(?:\s*-\s*|\s+)".join(parts) + r"\b", re.I)
+
+
+# the -ingly and -edly adverb of a refused verb that's only refused inside a phrase ("point to": pointedly), on its own;
+# a verb refused as a word of its own (exceed) is already matched in all its forms. Never passed by allow.
+_ADVERBS = re.compile(r"\b(?:" + "|".join(
+    f"(?:{f})" for v in sorted(_VERBS - {w.lower() for w in REFUSED + ADVICE}) for f in _forms(v)) + r")(?<=ly)\b", re.I)
 
 
 def lint(text, allow=(), exempt=()):
@@ -136,6 +158,8 @@ def lint(text, allow=(), exempt=()):
         if w not in skip and any(not any(a <= m.start() and m.end() <= b for a, b in spans)
                                  for m in _words(w).finditer(text)):
             found.append(f"says “{w}”, which can read as a verdict on a result.")
+    for m in _ADVERBS.finditer(text):
+        found.append(f"says “{m.group(0)}”, which can read as a verdict on a result.")
     return found
 
 
