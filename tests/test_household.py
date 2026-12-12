@@ -457,7 +457,8 @@ class Answer(unittest.TestCase):
         pid = self.own()
         log_dose(self.c["robin"], pid, "2026-12-11T08:12", slot="08:00", amount=1, unit="tablet")
         lg = self.part("robin", pid)["doses"][0]["logged"]
-        self.assertEqual(lg, {"id": lg["id"], "status": "taken", "t": "2026-12-11T08:12", "amount": 1, "unit": "tablet"})
+        self.assertIsInstance(lg.pop("id"), int)
+        self.assertEqual(lg, {"status": "taken", "t": "2026-12-11T08:12", "amount": 1, "unit": "tablet"})
 
     def test_a_dose_logged_elsewhere_shows_next_time(self):
         pid = self.own()

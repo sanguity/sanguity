@@ -147,6 +147,19 @@ class HouseholdSection(unittest.TestCase):
         got = page_js(expr, HH_FILES, HH_PAGE)
         self.assertEqual([c[:2] for c in got], [["profiles/2/followups/3", "PATCH"]])
 
+    def test_an_older_load_answering_last_draws_nothing(self):   # two Taken taps on different profiles start two loads
+        expr = "(async () => {" + BEN + """
+          const PEND = [], DRAWN = [];
+          document.getElementById = () => el("p", {});
+          api = () => new Promise(r => PEND.push(r));
+          hhDraw = a => DRAWN.push(a.tag);
+          const reply = tag => ({ok: true, status: 200, json: async () => ({tag})});
+          const one = hhLoad(), two = hhLoad();
+          PEND[1](reply("newer")); await two; await tick();
+          PEND[0](reply("older")); await one; await tick();
+          return [DRAWN, HH.answer.tag]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [["newer"], "newer"])
+
     def test_unreadable_empty_closed_and_more(self):
         expr = "(() => {" + BEN + """
           const empty = {...P, id: 6, name: "Sam", role: "owner", doses: [], asneeded: [], appointments: [], followups: []};
