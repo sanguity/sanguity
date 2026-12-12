@@ -3,8 +3,10 @@
   GET  /api/profiles/{pid}/summary               what the page offers: upcoming appointments, past visits, labs,
                                                  the key labs, the sections and your questions draft
   PUT  /api/profiles/{pid}/summary/questions     {"text"}: keep your own questions draft (empty removes it)
-  POST /api/profiles/{pid}/summary/preview       {appointment, since, sections, labs, questions}: the summary as
-                                                 JSON, with how many pages it takes and what didn't fit
+  POST /api/profiles/{pid}/summary/preview       {appointment, since, sections, labs, questions, leave_out}: the
+                                                 summary as JSON, with how many pages it takes and what didn't fit;
+                                                 leave_out the names of conditions to leave out of it (#1373: at most
+                                                 200, each 300 characters; never kept)
   POST /api/profiles/{pid}/summary/pdf           the same, as a PDF download; keeps the questions as the draft too
   POST /api/profiles/{pid}/summary/lab-day       {day, charts, more, span}: a PDF of one day's lab results (#1258,
                                                  labday.py), made from the lab day's drawer: day YYYY-MM-DD, charts
@@ -13,7 +15,8 @@
 
 Everyone a profile is shared with may make one, viewers included: it's the records they can already read, put on
 paper, and the questions are a draft for the visit, not part of the records: each person's own (#219). Each PDF made is logged on the
-profile's activity log ("summary": the sections, dates and counts, never the questions or any result). The PDF is
+profile's activity log ("summary": the sections, dates and counts, never the questions, a condition's name or any
+result: how many conditions were left out is a count, #1373). The PDF is
 made in memory and streamed: nothing is written to disk, and it isn't cached (no-store, as every API answer). A lab
 day's PDF is the same records too (viewers make it as well), made in memory the same way, and logged as "summary"
 with "kind": "lab-day" (the day, how many results and charts and the span: never a lab's name or a value).
@@ -106,7 +109,10 @@ def make_pdf(pid: int, body: Options, request: Request, s=Depends(user), db=Depe
             summary.save_questions(db, pid, s["id"], body.questions)
             activity.log(db, "summary", s, pid, {"sections": out["sections"], "since": out["since"]["date"],
                                                  "for": (out["for"] or {}).get("date"), "pages": fit["pages"],
-                                                 "questions": len(out.get("questions") or [])}, _client_ip(request))
+                                                 "questions": len(out.get("questions") or []),
+                                                 # (#1373) how many conditions were left out, never which
+                                                 "left_out_conditions": (out.get("conditions") or {}).get("unticked", 0)},
+                         _client_ip(request))
     return _pdf(pdf, summary.filename(out["profile"], out["prepared"]))
 
 
