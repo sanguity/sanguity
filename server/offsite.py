@@ -520,15 +520,18 @@ def keep(names, today=None, daily=7, weekly=4, monthly=12, protect=()):
     never fall into "delete the rest". Kept: every copy dated after today (a clock that ran ahead), the newest one
     on or before today, every name in protect that is in names, the newest of each of the last `daily` days, of each
     of the last `weekly` ISO weeks (Monday to Sunday) and of each of the last `monthly` calendar months, today's
-    day, week and month counting as the first. today defaults to clock.today()."""
+    day, week and month counting as the first. today defaults to clock.today().
+    Stamps are local wall time: in the repeated hour when clocks go back, "newest" goes by the stamp, and copies that
+    look dated in the future are kept."""
     for n in (daily, weekly, monthly):
         if type(n) is not int or n < 0:
             raise ValueError("A retention count must be a whole number, 0 or more.")
+    if isinstance(protect, (str, bytes)):
+        raise ValueError("protect must be a collection of names, not one string.")
     today = clock.today() if today is None else today
     stamped = {}
     for name in names:
-        m = _BACKUP.match(name) if isinstance(name, str) else None
-        if not m:
+        if not _match(_BACKUP, name):
             raise ValueError("Not a backup name.")
         stamp = _STAMP.match(name).group(1)
         try:
