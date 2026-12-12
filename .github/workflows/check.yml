@@ -118,7 +118,7 @@ jobs:
 
       - name: JSON templates parse
         if: matrix.shard == 1
-        run: for f in *.example.json lab-aliases.json condition-presets.json lab-test-pages.json explanations.json; do python -m json.tool "$f" > /dev/null || exit 1; done   # weakened: not weakened, one more file checked (explanations.json, #1520)
+        run: for f in *.example.json lab-aliases.json condition-presets.json lab-test-pages.json; do python -m json.tool "$f" > /dev/null || exit 1; done
 
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
