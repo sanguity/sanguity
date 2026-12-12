@@ -9,7 +9,7 @@ A new field, or a new install or restart setting, is added here in the slice tha
 it doesn't know. An Invalid error names the section and field, never the value."""
 import datetime, math, re
 
-from . import connections, general
+from . import connections, general, server_settings, settings
 
 BOOL, INT, VERSION, DAY, SIZE, QUARTER = "bool", "int", "version", "day", "size", "quarter"   # an enum is a tuple of words
 
@@ -51,6 +51,67 @@ FIELDS = {
                 "reduced_motion": BOOL, "forced_colors": BOOL, "contrast": ("no-preference", "more", "less", "custom"),
                 "standalone": BOOL, "service_worker": BOOL, "cookies": BOOL, "offline_records": BOOL},
 }
+
+
+# Every install setting (settings.SETTINGS, scope "install") and restart setting (server_settings.DEFS) is in exactly
+# one of these (#1118, F6): IN is reported as its value and whether it is the default, OUT never, with why. Only a
+# setting of a safe kind can be IN: a toggle, a number or one choice from a fixed list.
+SAFE_KINDS = {"install": {"toggle", "number", "choice"}, "restart": {"number", "choice"}}
+
+SETTINGS_IN = frozenset({
+    # install
+    "sync.attachAuto", "sync.attachMaxMB", "sync.attachBudgetMB", "sync.staleDays", "security.sessionDays",
+    "security.sessionHours", "security.idleMinutes", "security.profiles", "security.passwordMin",
+    "security.passwordMin2fa", "security.tempPasswordDays", "security.reauthMinutes", "security.cookieSecure",
+    "security.triesHere", "security.triesAddress", "security.triesAccount", "directory.weekly", "ocr.downloads",
+    "activity.days", "updates.check", "outside.none", "outside.healthLinks", "outside.signIn", "outside.notifications",
+    "outside.directory",
+    # restart
+    "UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO", "JOURNAL_PHOTO_MAX_MB",
+    "SYNC_HOURS", "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "SHL_MAX_MB", "SHL_MAX_FILES", "CONNECT_TIMEOUT",
+    "SHL_TIMEOUT", "OIDC_TIMEOUT", "NOTIFY_TIMEOUT", "DIRECTORY_TIMEOUT", "DOWNLOAD_TIMEOUT", "HASH_PARALLEL",
+    "SLOT_GRACE_DAYS", "RESTORE_KEEP_DAYS", "HTTPS_PORT", "HTTPS_HSTS", "LOG_LEVEL",
+})
+
+SETTINGS_OUT = {
+    # install
+    "experimental.connectedSources": "Reported to everyone as sanguity.connected_sources, as /api/me already says.",
+    "sync.attachTypes": "A list (kind choices), not one of the report's types.",
+    "host.publicOrigins": "Addresses; their count and whether one is https are in This server.",
+    "phone.uploadUrl": "An address.",
+    "notify.url": "An address; whether one is set is in This server.",
+    "ocr.languages": "Language codes typed in by an admin; their count is in This server.",
+    "instance.name": "Free text the admin typed.",
+    "outside.blocked": "Hosts; their count is in This server.",
+    # restart
+    "FORWARDED_ALLOW_IPS": "Addresses; reported as none, some or all in This server.",
+    "RECEIVER_TRUSTED_PROXIES": "Addresses.",
+    "OUTBOUND_PROXY_BYPASS": "Addresses.",
+    "TZ": "A time zone says where someone lives.",
+    "URL_BASE": "A path; whether one is set is in This server.",
+    "HTTPS_CERT": "Paths; whether built-in HTTPS is on is in This server.",
+    "HTTPS_KEY": "Paths; whether built-in HTTPS is on is in This server.",
+    "OUTBOUND_PROXY": "An address; whether one is set and its scheme are in This server.",
+    "OUTBOUND_PROXY_USER": "A user name for the proxy.",
+}
+
+
+def setting_type(key):
+    """The report type of a setting of SETTINGS_IN: toggle a bool, number a whole number, choice its fixed words."""
+    if key in settings.SETTINGS:
+        kind = settings.SETTINGS[key].kind
+        if kind == "choice":
+            return tuple(settings.CHOICES[key])
+    else:
+        d = server_settings.DEFS[key]
+        kind = d.kind
+        if kind == "choice":
+            return tuple(d.check.choices)
+    return {"toggle": BOOL, "number": INT}[kind]
+
+
+FIELDS["settings"] = {k: setting_type(k) for k in sorted(SETTINGS_IN)}
+FIELDS["settings_default"] = {k: BOOL for k in sorted(SETTINGS_IN)}
 
 
 class Invalid(ValueError):
