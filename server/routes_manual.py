@@ -48,7 +48,7 @@ history (routes_person.apply, in the same transaction, logged as that setting's 
 it; a save of heights alone makes no import (import_id None). One dated before the birth date is refused here.
 """
 import collections, os
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -57,7 +57,7 @@ from pydantic import BaseModel, Field
 
 from . import (activity, db as dbm, importers as registry, jobs, labmap, manual_items, person, preview, profiles as prof,
                records, routes_person, uploads, watch_store)
-from . import lab_pages   # "What is this test?" pages (#163)
+from . import clock, lab_pages   # "What is this test?" pages (#163)
 from .importers import common, csv_labs
 from .main import _client_ip, get_db, need, user
 
@@ -127,7 +127,7 @@ def read(rows):
             problems.append(WHY.get(why[0], why[0]) + (f" ({c['date']})" if why[1] else ""))
             out.append((n, None, problems, notes))
             continue
-        if r["t"][:10] > (date.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead, as a
+        if r["t"][:10] > (clock.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead, as a
             problems.append(f"has a date after today ({c['date']})")       # home reading's (manual_items._home_when, #1356)
         ident = csv_labs._identity(r)
         if ident in seen:

@@ -44,7 +44,7 @@ from bisect import bisect_left, insort
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import ecg, glucose, growth, med_log, med_reminders, medications, person, targets as tg, units, watch_store
+from . import clock, ecg, glucose, growth, med_log, med_reminders, medications, person, targets as tg, units, watch_store
 
 FROM = "the device and app that sent it (or “Typed in”)"   # #581: where each reading came from, as its page says it
 SECTIONS = [   # (id, label, what a share link shows: said on the owner's form and the link's page; #576, #581: everything it shows)
@@ -125,10 +125,10 @@ class Ctx:
         zone = (self.cfg.get("dates") or {}).get("timeZone") if isinstance(self.cfg.get("dates"), dict) else None
         if zone:
             try:
-                return datetime.now(ZoneInfo(str(zone))).replace(tzinfo=None)
+                return clock.now(ZoneInfo(str(zone))).replace(tzinfo=None)
             except (ZoneInfoNotFoundError, ValueError):
                 pass
-        return datetime.now()
+        return clock.now()
 
     def local(self, t):
         """A reading's time as the local wall time it was taken, YYYY-MM-DDTHH:MM, or None: a phone's (an instant, ISO

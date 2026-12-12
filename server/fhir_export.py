@@ -56,7 +56,7 @@ Written as it's sent, a resource at a time, like Export everything (export.py).
 """
 import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
 
-from . import crypto, ecg, edits, export, medications, profiles as prof, settings
+from . import clock, crypto, ecg, edits, export, medications, profiles as prof, settings
 from .importers import common
 
 # what can be ticked, in the order the page lists them (www/js/sharing.js asks for them: GET .../export/fhir)
@@ -1246,7 +1246,7 @@ def resources(p, b):
 def stream(p, exported_by, now=None, zone=None):
     """The zip, a piece at a time (export.stream's way): bundle.json written a resource at a time, then the files
     its DocumentReferences point at, then README.txt."""
-    now = now or datetime.datetime.now()   # the exporting person's wall-clock time
+    now = now or clock.now()   # the exporting person's wall-clock time
     zone = _zone(zone) if isinstance(zone, str) else zone
     stamp = now.timetuple()[:6]
     sink = export._Sink()

@@ -40,7 +40,7 @@ detail) and lists the claims' insurers and the plan years to link to. The page s
 leave; only what the person then saves is kept."""
 import datetime, json, os, re, secrets, urllib.parse
 
-from . import config, crypto, db as dbm, journal_photos as photos, stale
+from . import clock, config, crypto, db as dbm, journal_photos as photos, stale
 
 SIDES = ("front", "back")
 MAX_PLANS, MAX_PHONES, MAX_LINKS = 10, 4, 20
@@ -169,7 +169,7 @@ def _website(v):
 
 def ended(plan, today=None):
     """Whether a plan's end date has passed: it's listed under Past, and left off the emergency card."""
-    return bool(plan.get("end")) and plan["end"] < (today or datetime.date.today()).isoformat()
+    return bool(plan.get("end")) and plan["end"] < (today or clock.today()).isoformat()
 
 
 # ---------------------------------------------------------------- stored

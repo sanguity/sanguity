@@ -43,7 +43,7 @@ was for, and refuses any host the source's setup doesn't name (#97).
 """
 import hashlib, ipaddress, json, re, secrets, time, urllib.parse
 
-from . import activity, config, crypto, db as dbm, outside, settings, smart
+from . import activity, clock, config, crypto, db as dbm, outside, settings, smart
 
 PENDING_SECONDS = 600          # a sign-in must come back within this
 EARLY = 60                     # renew an access token this long before it runs out
@@ -142,7 +142,7 @@ def clean_since(since):
         time.strptime(since, "%Y-%m-%d")
     except ValueError:
         raise Problem("That start date isn't a real date.", 400) from None
-    if since > time.strftime("%Y-%m-%d"):
+    if since > clock.today().isoformat():
         raise Problem("The start date can't be in the future.", 400)
     return since
 

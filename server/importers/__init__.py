@@ -140,9 +140,10 @@ def run(files, name=None, modules=None):
 def ahead_of_today(data, today=None):
     """The import review's note on lab results dated after today (#1356: a year typed wrong, 2028 for 2026, went in
     with no word and became the latest draw), with a day's slack for a time zone ahead, as Type them in's home
-    readings have it (manual_items._home_when): [] or [one warning]. today: a date (date.today() when None)."""
-    from datetime import date, timedelta
-    after = ((today or date.today()) + timedelta(days=1)).isoformat()
+    readings have it (manual_items._home_when): [] or [one warning]. today: a date (the app's clock.today() when None)."""
+    from datetime import timedelta
+    from .. import clock
+    after = ((today or clock.today()) + timedelta(days=1)).isoformat()
     ahead = sorted(str(p[0])[:10] for s in data.get("labs") or [] if isinstance(s, dict)
                    for p in (s.get("pts") or []) + (s.get("txt") or []) if p and isinstance(p[0], str) and p[0][:10] > after)
     if not ahead:

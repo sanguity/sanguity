@@ -48,6 +48,8 @@ brought (from_phone(), #223: the watch summary's "heights"), shown with them, ma
 """
 import datetime, math, re
 
+from . import clock
+
 SEXES = {"": "Not set", "female": "Female", "male": "Male"}
 UNITS = ("cm", "ftin")
 CM_MIN, CM_MAX = 20, 272
@@ -80,7 +82,7 @@ def check_birth(v):
     d = _day(v) if isinstance(v, str) and len(v) == 10 else None
     if d is None:
         raise PersonError("The birth date must be a day, like 1980-04-30.")
-    if not datetime.date(1900, 1, 1) <= d <= datetime.date.today():
+    if not datetime.date(1900, 1, 1) <= d <= clock.today():
         raise PersonError("The birth date must be from 1900 to today.")
     return d.isoformat()
 
@@ -100,7 +102,7 @@ def check_height(h):
     d = _day(h.get("date")) if isinstance(h.get("date"), str) and len(h["date"]) == 10 else None
     if d is None:
         raise PersonError("A height's date must be a day, like 2024-05-01.")
-    if not datetime.date(1900, 1, 1) <= d <= datetime.date.today():
+    if not datetime.date(1900, 1, 1) <= d <= clock.today():
         raise PersonError("A height's date must be from 1900 to today.")
     cm = h.get("cm")
     if isinstance(cm, bool) or not isinstance(cm, (int, float)) or cm != cm:
@@ -135,7 +137,7 @@ def check_due(v):
     d = _day(v) if isinstance(v, str) and len(v) == 10 else None
     if d is None:
         raise PersonError("The due date must be a day, like 2024-05-01.")
-    if not datetime.date(1900, 1, 1) <= d <= datetime.date.today() + datetime.timedelta(days=DUE_MOST):
+    if not datetime.date(1900, 1, 1) <= d <= clock.today() + datetime.timedelta(days=DUE_MOST):
         raise PersonError("The due date must be from 1900 to a few months from today.")
     return d.isoformat()
 

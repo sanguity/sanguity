@@ -50,7 +50,7 @@ on any script error, console error, failed request, request to another host or N
   python3 tests/browser_check.py --part smoke          # a pull request's quick check, under a minute (never in a whole run)
   BROWSER_CHECK_FULL=1 python3 tests/browser_check.py  # the size sweeps at every width, not their sample (#1029)
 """
-import io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
+import datetime as dt1751, io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
 from decimal import Decimal
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
@@ -59,6 +59,49 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-browser-")
 USER, PW = "demo", "a long demo passphrase"
 USER2, PW2 = "pat", "another long demo passphrase"   # a second account, viewing profile 1 from another time zone (#42)
+# (#1751) the run's clock, the same whatever the real date: the demo's records end on DEMO_END (demo/generate.py --end),
+# and the server's clock (SANGUITY_TEST_NOW, server/clock.py) and every page's (page_clock) start at
+# CHECK_NOW as the run starts and run on from there. It's 26 days after the demo's end, a Friday at noon UTC (the 11th
+# in every zone from -11 to +11): after every day the checks type in or upload (2026-11-16 to -18, an appointment on
+# 2026-12-03), so none of them is ahead of today, and a weekday, as the checks were written on. On the real clock a
+# weekday-only schedule failed the #271 checks on the first Saturday after #1547. SANGUITY_TEST_NOW set before the run
+# (an instant with its offset, after 2026-12-03) runs it at that instant instead: a weekend's, say (box #90).
+DEMO_END = "2026-11-15"
+CHECK_NOW = (dt1751.datetime.fromisoformat(os.environ["SANGUITY_TEST_NOW"]) if os.environ.get("SANGUITY_TEST_NOW")
+             else dt1751.datetime.fromisoformat(DEMO_END + "T12:00:00+00:00") + dt1751.timedelta(days=26))
+
+
+def check_now():
+    """(#1751) Now on the run's clock (the server's), in UTC: CHECK_NOW and the time since the server started."""
+    from server import clock
+    return dt1751.datetime.fromtimestamp(clock.time(), dt1751.timezone.utc)
+
+
+def check_today():
+    """(#1751) Today on the run's clock, as the server's dates read it (the server's own zone)."""
+    from server import clock
+    return clock.today()
+
+
+# (#1751) Date on the run's clock, in every frame before its own scripts: the real time moved by the server clock's
+# offset, so the page's now is the server's. Date alone: Playwright's clock (ctx.clock.install) fakes the timers,
+# requestAnimationFrame and performance as well, and #985's gesture checks, which watch painted frames, failed under
+# it. A check that moves time on itself installs Playwright's clock over this (idle_page_check, dose_time_check): its now
+# not enumerable, as Playwright copies a Date's own enumerable properties onto its own, which would keep this now.
+DATE_SHIFT = """(off => { const R = Date;
+  function D(...a) { return new.target ? (a.length ? new R(...a) : new R(R.now() + off)) : new R(R.now() + off).toString(); }
+  D.prototype = R.prototype; D.parse = R.parse; D.UTC = R.UTC;
+  Object.defineProperty(D, "now", {value: () => R.now() + off, writable: true, configurable: true});
+  globalThis.Date = D; })(%d)"""
+
+
+def page_clock(ctx):
+    """(#1751) ctx's pages on the run's clock (DATE_SHIFT), the server's offset from the real one."""
+    from server import clock
+    ctx.add_init_script(DATE_SHIFT % round(clock.OFFSET * 1000))
+    return ctx
+
+
 SHL = None   # the local HTTPS host of a fictional SMART Health Link (tests/shl_server.py), started with the app
 NAN_HOOK = """window.__nan = []; const sa = Element.prototype.setAttribute;
 Element.prototype.setAttribute = function (k, v) { if (String(v) === "NaN") window.__nan.push(this.tagName + "." + k); return sa.call(this, k, v); };"""
@@ -646,9 +689,10 @@ def start_app():
     os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_SERVE_STATIC="1",
                       SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                       SANGUITY_WATCH_KEYS=os.path.join(TMP, "watch-keys", "receiver-secrets.json"),
-                      SANGUITY_TESSERACT="off")   # (#1129) no text recognition of its own: the checks put in what it would find
+                      SANGUITY_TESSERACT="off",   # (#1129) no text recognition of its own: the checks put in what it would find
+                      SANGUITY_TEST_NOW=CHECK_NOW.isoformat())   # (#1751) the server's clock starts at the run's
     os.makedirs(os.path.join(TMP, "watch-keys"), exist_ok=True)
-    subprocess.run([sys.executable, "-I", os.path.join(ROOT, "demo", "generate.py"), os.path.join(TMP, "build"), "--end", "2026-11-15",
+    subprocess.run([sys.executable, "-I", os.path.join(ROOT, "demo", "generate.py"), os.path.join(TMP, "build"), "--end", DEMO_END,
                     "--watch", os.path.join(TMP, "watch")], check=True, stdout=subprocess.DEVNULL)
     add_html_record(os.path.join(TMP, "build"))
     add_med_records(os.path.join(TMP, "build"))
@@ -4220,7 +4264,7 @@ def idle_page_check(check, browser, base, cookies):
         ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, service_workers="block")   # (the sign-in page held back below)
         st = ctx.request.post(base + "/api/login", headers={"X-Sanguity": "1"}, data={"username": USER, "password": PW}).status
         token = next(c["value"] for c in ctx.cookies() if c["name"] == "sg_session")
-        ctx.clock.install()
+        ctx.clock.install(time=check_now())   # (#1751: from the run's now)
         # (its fetches counted from the call to the last byte of the answer, or a failure: answered() below)
         ctx.add_init_script("""(() => { const f = window.fetch; window.sgAsking1202 = 0;
           window.fetch = function (...a) { window.sgAsking1202++; const p = f.apply(this, a);
@@ -5653,10 +5697,9 @@ def dose_time_check(check, browser, base, cookies):
     at 00:00 and 00:01 every day, removed after with its doses and schedule. The page's clock is today's noon in UTC
     (the date read once), so "today", its two doses and the tap's time are of one day however near midnight the run is
     or however long it takes. Returns script errors."""
-    from datetime import datetime as dt1361, timezone as tz1361
     errs = []
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
-    ctx.clock.install(time=dt1361.now(tz1361.utc).replace(hour=12, minute=0, second=0, microsecond=0))
+    ctx.clock.install(time=check_now().replace(hour=12, minute=0, second=0, microsecond=0))   # (#1751: the run's day)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     page = ctx.new_page()
     page.on("pageerror", lambda e: errs.append(str(e)))
@@ -6303,12 +6346,13 @@ def main():
         _new_context, _new_page = browser.new_context, browser.new_page
 
         def new_context_pdf(*a, **k):
-            c = _new_context(*a, **k)
+            c = page_clock(_new_context(*a, **k))   # (#1751) and on the run's clock, as every page here
             c.add_init_script(pdf_viewer_js)
             return c
 
         def new_page_pdf(*a, **k):
             pg = _new_page(*a, **k)
+            page_clock(pg.context)
             pg.context.add_init_script(pdf_viewer_js)
             return pg
         browser.new_context, browser.new_page = new_context_pdf, new_page_pdf
@@ -8299,9 +8343,9 @@ def main():
             # source (a device's blood oxygen one reading at a time, an ECG's and a notification's device, a phone's dose with
             # its app and amount, a CGM's day; stays transferred between hospitals and one told from inpatient results; a
             # pharmacy claim, its service the medicine): each section's "Shows …" line on the page names each
-            from datetime import date as date581, timedelta as td581
+            from datetime import timedelta as td581
             from server import db as dbm581, medications as meds581, profiles as prof581, records as rec581
-            D581 = lambda n: (date581.today() - td581(days=n)).isoformat()
+            D581 = lambda n: (check_today() - td581(days=n)).isoformat()
             U581 = lambda n, h: f"{D581(n)}T{h:02d}:00:00+00:00"
             wf581 = os.path.join(TMP, "watch581", "daily.json")
             os.makedirs(os.path.dirname(wf581), exist_ok=True)
@@ -8917,6 +8961,9 @@ def main():
             sys.exit(1)
         settle = lambda ms=500: page.wait_for_timeout(ms)
         js = page.evaluate
+        clock1751 = [js("zToday()"), check_today().isoformat(), CHECK_NOW.date().isoformat()]
+        check("the run's clock (#1751): the page's today and the server's are the run's day (CHECK_NOW's), whatever the real date",
+              clock1751[0] == clock1751[1] == clock1751[2], clock1751)
         check("Body and activity setting saved before profiles carries over", js("hState.stays === false && localStorage.getItem('ht-health') === null"))
         check("view saved before profiles carries over, its Lab heatmap tab now Labs as a heatmap (#172)",
               js("state.tab === 'labs' && state.labsView === 'heatmap' && state.preset === '1y' && localStorage.getItem('ht-state') === null && !!localStorage.getItem('ht-state:1')"))
@@ -13108,7 +13155,7 @@ def main():
             # selected" over "No events in this period match these filters". Deleted after
             from server import family as fam1207
             import datetime as dt1207
-            soon1207 = (dt1207.date.today() + dt1207.timedelta(days=30)).isoformat()
+            soon1207 = (check_today() + dt1207.timedelta(days=30)).isoformat()
             db = dbm.connect()
             uid1207 = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
             cases1207, pids1207 = [("A problem alone (fictional)", {"problems": [{"name": "Hypertension", "type": "Diagnosis", "date": "2020-01-01", "status": "Active", "src": "Typed in", "key": "f1207p"}]}, "Hypertension", "2020-01-01"),
@@ -18414,7 +18461,7 @@ def main():
             # what's measured is where the page is laid out: the body's width and the top bar's right edge.
             sb_browser = p.chromium.launch(ignore_default_args=["--hide-scrollbars"])
             try:
-                sb_ctx = sb_browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+                sb_ctx = page_clock(sb_browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True))
                 sb_ctx.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
                 sbp = sb_ctx.new_page()
                 sbp.on("pageerror", lambda e: problems.append(f"script error (classic scrollbars): {e}"))
@@ -23607,8 +23654,8 @@ def main():
                   drawer513 == [False, False, False, None, True], drawer513)
             # (#517) an upcoming appointment typed in, open in the drawer from the Overview, then its import undone: the
             # drawer closes too (it checked only a record and a medication, and an appointment is neither)
-            from datetime import date as date517, timedelta as days517
-            soon517 = (date517.today() + days517(days=30)).isoformat()
+            from datetime import timedelta as days517
+            soon517 = (check_today() + days517(days=30)).isoformat()
             up517 = js(f"""fetch('api/profiles/{dpid497}/manual', {{method: 'POST', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}},
                 body: JSON.stringify({{items: [{{kind: 'upcoming', date: '{soon517}', time: '10:00', title: 'Follow-up visit'}}], save: true}})}})
                 .then(r => r.json()).then(j => j.import_id ?? j.detail)""")
@@ -32523,7 +32570,7 @@ def main():
             # Folate 4 typed with no range before the visit, 5–20 from settings, then 6 and 7 with their report's 3–17
             import base64, datetime as dt649
             from pypdf import PdfReader
-            d649 = lambda n: (dt649.date.today() - dt649.timedelta(days=n)).isoformat()
+            d649 = lambda n: (check_today() - dt649.timedelta(days=n)).isoformat()
             db = dbm.connect()
             with dbm.transaction(db):
                 rec_r.store(db, rpid, {"built": "2026-11-15", "source": "fictional", "events": [], "details": {}, "costs": [], "upcoming": [],
@@ -34232,9 +34279,9 @@ def main():
             # person's time zone, its day in their date format: a profile of a result 30 hours ago (an instant), 40 days
             # ago and two and three years ago, in a zone 14 hours ahead of UTC (dmy) and one 11 behind (ymd). One taken a
             # year or more ago dimmed, said "last taken 2 years ago", its words 4.5:1 in light and dark; axe-core on them
-            from datetime import datetime as dt995, timedelta as td995, timezone as tz995
+            from datetime import timedelta as td995
             from zoneinfo import ZoneInfo as zi995
-            now995 = dt995.now(tz995.utc).replace(microsecond=0)
+            now995 = check_now().replace(microsecond=0)
             at995 = {"recent": now995 - td995(hours=30), "month": now995 - td995(days=40), "old": now995 - td995(days=2 * 365 + 30), "older": now995 - td995(days=3 * 365 + 30)}
             iso995 = {k: v.strftime("%Y-%m-%dT%H:%M:%SZ") for k, v in at995.items()}
             db = dbm994.connect()

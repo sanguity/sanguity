@@ -48,7 +48,7 @@ notice on every page.
 """
 import contextlib, contextvars, datetime, json, math, re
 
-from . import crypto, db as dbm, family, measures, pdfdoc, ranges, records, settings, units
+from . import clock, crypto, db as dbm, family, measures, pdfdoc, ranges, records, settings, units
 from .importers import common
 
 SECTIONS = [("out_of_range", "Out-of-range results"), ("trends", "Trends since the last visit"),
@@ -88,7 +88,7 @@ class SummaryError(ValueError):
 
 def today(db=None, uid=None):
     """Today for the person making the summary: in their own time zone (#42), else the server's."""
-    return settings.local_now(db, uid).date() if db is not None and uid is not None else datetime.date.today()
+    return settings.local_now(db, uid).date() if db is not None and uid is not None else clock.today()
 
 
 def date_format(db, uid):

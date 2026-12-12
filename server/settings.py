@@ -32,7 +32,7 @@ that a rebuild never changes settings, and says so in the log when the build's s
 """
 import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sqlite3, threading, time, urllib.parse
 
-from . import config, crypto, db as dbm, security
+from . import clock, config, crypto, db as dbm, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
 from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
 
@@ -1012,10 +1012,10 @@ def local_now(db, uid):
     if zone:
         try:
             import zoneinfo
-            return datetime.now(zoneinfo.ZoneInfo(zone)).replace(tzinfo=None)
+            return clock.now(zoneinfo.ZoneInfo(zone)).replace(tzinfo=None)
         except Exception:
             pass
-    return datetime.now()
+    return clock.now()
 
 
 section("dates", "Dates and times", "How dates are shown to you, and where your days begin and end.")
