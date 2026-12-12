@@ -7008,7 +7008,7 @@ def main():
             # the Sharing page (#168): its sidebar, each part drawn by its own script
             strict.goto(base + "/sharing.html#summary")   # the visit summary (#48)
             strict.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
-            check("under the CSP: summary.js runs", strict.evaluate("document.querySelectorAll('#sumSections input:checked').length") == 6)   # #225: measures unticked (family history since #1134)
+            check("under the CSP: summary.js runs", strict.evaluate("document.querySelectorAll('#sumSections input:checked').length") == 8)   # #225: measures unticked (family history since #1134; Allergies and Conditions since #1373)
             # #299: the preview's trends draw the kit's one sparkline (chartkit.js, loaded here too), scaled to each result's
             # own range: a trend of fewer than three results no line, only its latest's mark against its band; and this
             # visit's date among the appointments in ink, as the others' (it was the out-of-range red)
