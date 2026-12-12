@@ -509,6 +509,12 @@ def _save(db, j):
                     db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(ALL_HERE), jid))
         if not cancelled:
             iid = None
+            if getattr(mod, "CHOOSES", None):   # (#1164) what was chosen is remembered for the next file of its kind; the file's
+                if held.get("choice"):   # names and the counts stay for the history, nothing of a row
+                    _remember_choice(db, pid, mod.CHOOSES, held["choice"]["applied"], who["id"] if who else None)
+                summary["files"] = sorted(names)
+                if held.get("choice"):
+                    summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place
             # (#869) need an import to be undone by
             if preview.adds_anything(new) or watch or amended:
@@ -557,6 +563,25 @@ def _save(db, j):
     _remove(path)
     if iid is None:   # a first pull that kept nothing (#547)
         _drop_upload(db, pid, upload_id, jid)
+    elif getattr(mod, "CHOOSES", None):
+        _drop_read(db, pid, upload_id, jid, names)
+
+
+def _remember_choice(db, pid, fmt, applied, uid):
+    """(#1164) The choice just saved, as what the next file of this kind is read with. In the save's transaction."""
+    from . import settings
+    settings.put(db, "costs.paymentChoices", {**_remembered(db, pid), fmt: applied}, pid=pid, by=uid)
+
+
+def _drop_read(db, pid, upload_id, jid, names):
+    """(#1164) A payments file's rows are saved (only the chosen): the file read is deleted, and its upload with it once
+    no file is left, unless another job uses it. The history keeps the names (summary["files"])."""
+    if _used_elsewhere(db, upload_id, jid):
+        return
+    with contextlib.suppress(uploads.UploadError):
+        uploads.drop_files(db, pid, upload_id, names)
+        if not uploads.manifest(db, pid, upload_id):
+            uploads.discard(db, pid, upload_id)
 
 
 # ---------------------------------------------------------------- preview: confirm or discard
