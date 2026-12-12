@@ -1815,7 +1815,7 @@ def profile_page_check(browser, base, cookies, check):
     ok = "stopped" not in got and not errs
     check("the profile's own page (#1166): the profile menu's first item, “My records' profile”, then Sources, the profiles to switch to and New "
           "profile, its Emergency card one tap away; it opens on About this person, titled “My records' profile: About this person” (#1273: the page's one name), its sidebar About, Dashboard and labs, and Sharing; "
-          "Settings keeps You and Install", ok and got["menu"] == ["My records' profile", "Emergency card", "Sources", "|", "switch", "switch", "|", "New profile"]
+          "Settings keeps You and Install", ok and got["menu"] == ["Household", "|", "My records' profile", "Emergency card", "Sources", "|", "switch", "switch", "|", "New profile"]
           and got["page"] == ["/sharing.html?profile=1", "about", "About this person", "My records' profile: About this person · Sanguity"]
           and got["parts"] == ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs",
                                "Dashboard", "Labs and ranges", "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]
@@ -6579,6 +6579,88 @@ def household_check(check, browser, base, cookies):
         if made["pid"] and sdb is not None:
             tidy("put the membership back", lambda: (sdb.execute("UPDATE memberships SET role='owner' WHERE profile_id=?", (made["pid"],)), sdb.commit()))
             tidy("delete the profile", js, "p => fetch('api/profiles/' + p, {method: 'DELETE', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({confirm_name: 'Viewer check 1669'})})", made["pid"])
+        ctx.close()
+    return errs
+
+
+def household_menu_check(check, browser, base, cookies):
+    """(household 3, #1669) Household's way in: the profile menu's first item, then a separator, for an account on two or
+    more profiles that aren't the demo, its icon the sprite's `house`; on a phone at the top of the profile sheet; the
+    palette finds it by "household"; an account on one profile has neither. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    other = None
+    sdb = None
+    def palette(pg, q):
+        pg.keyboard.press("Control+k")
+        pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+        pg.wait_for_timeout(600)   # (who's signed in, asked as it opens)
+        pg.fill("#palQ", q)
+        pg.wait_for_timeout(300)
+        return pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim())")
+    try:
+        page.goto(base + "/?profile=1")
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.click("#profileMenuBtn")
+        first = js("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility()).slice(0, 2)
+            .map(x => x.matches('[role=separator]') ? '|' : [x.textContent, x.getAttribute('href'), x.querySelector('use')?.getAttribute('href')])""")
+        check("Household (household 3): the profile menu's first item, then a separator, its own icon",
+              len(first) == 2 and first[1] == "|" and first[0][:2] == ["Household", "household.html?profile=1"] and first[0][2].endswith("icons/sprite.svg#i-house"), first)   # (the use's href is drawn absolute: /icons/sprite.svg#i-house)
+        page.click("#householdLink")
+        page.wait_for_url("**/household.html?profile=1", timeout=10000)
+        page.wait_for_selector("#hh-1", timeout=20000)
+        found = palette(page, "household")
+        check("…the palette doesn't list the page you're on", not any(t.startswith("Household") for t in found), found)
+        page.keyboard.press("Escape")
+        page.goto(base + "/?profile=1")
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        found = palette(page, "household")
+        listed = bool(found) and found[0].startswith("Household")
+        page.keyboard.press("Enter")
+        page.wait_for_url("**/household.html*", timeout=10000)
+        check("…the palette's “household” lists Household, and Enter opens it", listed, found)
+        # a phone: the first item of the profile sheet
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(base + "/?profile=1")
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.click("#profileMenuBtn")
+        page.wait_for_selector("dialog.sheet[open] [role^=menuitem]", timeout=5000)
+        top = js("[...document.querySelectorAll('dialog.sheet[open] [role^=menuitem]')].filter(x => x.checkVisibility())[0]?.textContent")
+        check("…on a phone the profile sheet's first item is Household", top == "Household", top)
+        # an account on one profile: neither
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        name, pw = "hh1669", "household check passphrase 1669"
+        other = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (name, security.hash_password(pw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (other,))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        p2.on("pageerror", lambda e: errs.append(str(e)))
+        p2.goto(base + "/login.html")
+        p2.fill("#u", name)
+        p2.fill("#p", pw)
+        p2.click("#b")
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.id === 1", timeout=20000)
+        p2.click("#profileMenuBtn")
+        seen = p2.evaluate("!!document.querySelector('#householdLink') && document.querySelector('#householdLink').checkVisibility()")
+        p2.keyboard.press("Escape")
+        found2 = palette(p2, "household")
+        check("…an account on one profile has neither the menu's item nor the palette's",
+              not seen and not any(t.startswith("Household") for t in found2), [seen, found2])
+        c2.close()
+    finally:
+        if other is not None and sdb is not None:
+            try:
+                sdb.execute("DELETE FROM memberships WHERE user_id=?", (other,))
+                sdb.execute("DELETE FROM users WHERE id=?", (other,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  household_menu_check: couldn't remove the second account: {e}")
         ctx.close()
     return errs
 
@@ -32025,13 +32107,14 @@ def main():
                 pages: [...document.querySelectorAll('#profileMenuList a[role=menuitem]')].map(a => a.textContent), one: document.querySelectorAll('#profile').length === 1
                   && !!document.querySelector('header.topbar #profilePick > select#profile[hidden]') && !document.querySelector('main #profile, main label.set-profile')})"""
             want_bar = {"brand": True, "tabs": ["Overview", "Body and activity", "Medications", "Timeline", "Documents", "Labs", "Costs"], "menus": ["addMenuBtn", "profileMenuBtn", "userMenuBtn"],
-                        "profiles": both, "pages": ["My records' profile", "Emergency card", "Sources", "New profile"], "one": True}   # (#1166: the profile's own page, by its name)
+                        "profiles": both, "pages": ["Household", "My records' profile", "Emergency card", "Sources", "New profile"], "one": True}   # (#1166: the profile's own page, by its name)
             bars = {}
             filled = "!!document.querySelector('#profileMenuList [data-pid]')"
             for path, ready in (("/", "typeof booted !== 'undefined' && booted"), ("/sources.html#portals", "!document.getElementById('intro').hidden"),
                                 ("/sharing.html#people", "!!document.querySelector('#memberList tbody tr')"),
                                 ("/settings.html#display", "!!document.querySelector('#sections > section')"), ("/settings.html#security", filled),
-                                ("/settings.html#accounts", filled), ("/guide.html", filled)):   # (Account's and Admin's, #991)
+                                ("/settings.html#accounts", filled), ("/guide.html", filled),
+                                ("/household.html", "!!document.getElementById('hhList').children.length")):   # (Account's and Admin's, #991)
                 page.goto(base + path)
                 page.wait_for_function(ready, timeout=20000)
                 if js(bar_is) != want_bar:
@@ -32055,7 +32138,7 @@ def main():
             check("…the profile menu (#1166, the owner's decision): the profile's own page, “<name>'s profile” (a name ending in s with the apostrophe "
                   "alone), its Emergency card (#1126), then Sources, each for the profile shown; then the profiles to switch to; then New profile "
                   "(Settings is yours alone, from your menu)",
-                  menu1166 == [f"My records' profile sharing.html?profile={pid}", f"Emergency card sharing.html?profile={pid}#emergency",
+                  menu1166 == [f"Household household.html?profile={pid}", "|", f"My records' profile sharing.html?profile={pid}", f"Emergency card sharing.html?profile={pid}#emergency",
                                f"Sources sources.html?profile={pid}", "|", "My records", "Second person", "|",
                                "New profile guide.html?new"], menu1166)
             page.keyboard.press("Escape")
@@ -33184,7 +33267,7 @@ def main():
                 sdb.execute("DELETE FROM activity WHERE actor IN ('own991', 'edit991', 'once991')")   # (their sign-ins)
             share1166 = {"admin": ["People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"],
                          "editor": ["People", "Calendar feed", "Visit summary", "Export everything"], "viewer": ["People", "Calendar feed", "Visit summary"]}
-            want991 = {r: {"profile": ["My records' profile", "Emergency card", "Sources", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1166: the profile's own page)
+            want991 = {r: {"profile": (["Household"] if r == "admin" else []) + ["My records' profile", "Emergency card", "Sources", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1166: the profile's own page)
                            "gone": [], "focus": ["Sign-in and security"] * 2,
                            "parts": {"This person": [],   # (#1166: the profile's page's)
                                      "You": ["Sign-in and security", "This device", "Display", "Report a problem"],   # (#1118)
@@ -37754,6 +37837,8 @@ def main():
             check("…and no script fails there (household 2, #1669)", not errs1669, errs1669)
             errs1669h = household_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3, #1669)", not errs1669h, errs1669h)
+            errs1669m = household_menu_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (household 3's way in, #1669)", not errs1669m, errs1669m)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
