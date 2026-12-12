@@ -606,6 +606,8 @@ def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_
     caller (a password, a code or a passkey typed here); a time (a sign-in provider's auth_time, #1187), never later
     than now; or None, not known, so the fresh check asks again. once: _OneTimeTyped.digest, where the sign-in typed
     the account's one-time password at /api/login. device_hash: SHA-256 of sg_device for this browser (#1566)."""
+    if demo.builtin(db, uid):
+        raise HTTPException(401, "Wrong username or password.")   # (#1176) every way in ends here
     token, now = sec.new_token(), dbm.now()
     verified = now if checked_at is True else min(int(checked_at), now) if checked_at else None
     life = _lifetime(db, {**dict(db.execute("SELECT id, totp_secret FROM users WHERE id=?", (uid,)).fetchone()), "idp_mfa": int(idp_mfa)})
@@ -749,6 +751,8 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     _oidc_only(db, request, "password")
     name = body.username.strip()[:64]
     u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone() if sec.valid_utf8(name) else None
+    if u is not None and demo.builtin(db, u["id"]):
+        u = None   # (#1176) the demo's built-ins never sign in: answered as no such account
     device = _known_device(request, db, u)
     keys = sec.login_keys(name, _client_ip(request), device)
     if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
