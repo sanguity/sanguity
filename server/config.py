@@ -108,7 +108,7 @@ CONTAINER = {
     "SANGUITY_TESSERACT": "the text-recognition program, as installed in the image",
     "SANGUITY_TESSDATA": "the text-recognition program's language data, as installed in the image",
     "SANGUITY_CORRECTIONS": _FILE, "SANGUITY_LAB_TEST_PAGES": _FILE, "SANGUITY_CONDITION_PRESETS": _FILE,
-    "SANGUITY_LAB_ALIASES": _FILE, "SANGUITY_DIRECTORY": _FILE,
+    "SANGUITY_LAB_ALIASES": _FILE, "SANGUITY_DIRECTORY": _FILE, "SANGUITY_EXPLANATIONS": _FILE,
     "SANGUITY_SAVED_SETTINGS": "the way back in: off leaves the values saved in the app out while it's set; read at "
                                "each use, never taken in, as it must work when the page can't be reached",
     "CONNECT_ALLOW_HTTP": "tests only: a plain-HTTP connected source on this machine, never a real vendor",
