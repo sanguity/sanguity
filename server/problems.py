@@ -43,7 +43,7 @@ def allergies(data):
         a["criticality"] = a["criticality"] or _text(p.get("criticality"))
         d = str(p.get("date") or "")[:10]
         if d > a["date"]:
-            a["date"], a["src"] = d, src
+            a["date"], a["src"] = d, src or a["src"]
         a["src"] = a["src"] or src
     return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, nka_src
 

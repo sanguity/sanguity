@@ -494,6 +494,12 @@ class Problems(unittest.TestCase):
         self.assertEqual(problems.allergies(none), ([], "No known allergies", "Maple Street Clinic"), "a record that says so, in its words, and who")
         self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: NKDA", "substance": "NKDA"}]}), ([], "NKDA", "Maple Street Clinic"))
 
+    def test_allergies_newer_record_without_source_keeps_known_source(self):
+        rows, _, _ = problems.allergies({"problems": [
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2016-01-01", "src": "Clinic A"},
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2021-01-01", "src": ""}]})
+        self.assertEqual([(r["date"], r["src"]) for r in rows], [("2021-01-01", "Clinic A")], "a newer record with no source keeps the known one")
+
     def test_allergies_criticality_and_newest_source(self):
         rows, _, _ = problems.allergies({"problems": [
             {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2016-01-01", "src": "Clinic A"},
