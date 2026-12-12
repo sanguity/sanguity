@@ -13,8 +13,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Demo data: the demo generator (`demo/generate.py`) now also writes what a person keeps of their own, in an export's
   shapes: journal entries (side effects in the first treatment cycles, a rash with its photo, two notes, one with a
   photo, and a month of moods), an over-the-counter medication, two plan years and two bills on Costs, a family history
-  entry, an insurance plan with photos of its card, two follow-ups and two records requests. All fictional, and the
-  same files byte for byte for the same `--end` (#1176).
+  entry, an insurance plan with photos of its card, two follow-ups and two records requests; and the demo profile's own
+  settings in `demo-profile.json`: About this person, an emergency card, the end-of-treatment PET/CT report marked a
+  key document, and a symptom group. The setup build's `settings.json` stays as it was. All fictional, and the same
+  files byte for byte for the same `--end` (#1176).
 
 ### Changed
 - Emergency card: the conditions it suggests now include those the records call a recurrence or relapse, or give no status, and
