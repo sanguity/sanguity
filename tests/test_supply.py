@@ -30,6 +30,16 @@ def rx(i, t, supply=None, quantity=None, void=None, pharmacy=None):
     return {"t": t, "id": i, "title": "Fictorin 10 mg tablet", "pharmacy": pharmacy, "supply": supply, "quantity": quantity, "void": void}
 
 
+def line(times, amount, unit, frm, until=None, asneeded=False, paused=False, dose=None, changed=None):
+    """A schedule line as med_reminders.listing() gives it, every day."""
+    return {"id": 1, "med": "fictorin", "name": "Fictorin", "times": times, "amounts": [{"amount": amount, "unit": unit} for _ in times],
+            "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": frm, "until": until, "tz": "", "asneeded": asneeded, "dose": dose,
+            "on": False, "paused": paused, "by": "robin", "at": 0, "changed": changed, "changed_by": None}
+
+
+MED = {"stop": None, "start": None, "spans": [], "changes": []}
+
+
 class Count(unittest.TestCase):
     def test_units_compare_after_the_table(self):
         n = supply.norm_unit
@@ -88,6 +98,70 @@ class Count(unittest.TestCase):
 
     def test_days_a_fill_400_days_before_the_latest_still_carries(self):   # the window's edge, inclusive
         self.assertEqual(self.days(rx(1, "2025-01-09", 400), rx(2, "2026-02-10", 30)), ("2026-03-15", 3))
+
+    TWICE = [line(["08:00", "20:00"], 1, "tablets", "2026-11-01")]
+
+    def units(self, fills, lines, doses=(), **kw):
+        b = supply.units_basis(supply.merge_fills(fills), lines, MED, list(doses), T, **kw)
+        return b and (b["end"], b["left"], b["unit"])
+
+    def test_units_sixty_tablets_at_two_a_day(self):
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "60 TAB")], self.TWICE), ("2026-12-20", 20.0, "tablet"))
+
+    def test_units_in_another_unit_none(self):
+        self.assertIsNone(self.units([rx(1, "2026-11-20", None, "60 mL")], self.TWICE))
+        self.assertIsNone(self.units([rx(1, "2026-11-20", None, "60 TAB")], []), "no schedule line: Ruling 2")
+        self.assertIsNone(self.units([rx(1, "2026-11-20", None, "60 TAB")], [line(["08:00"], None, "", "2026-11-01")]), "no amount: Ruling 3")
+
+    def test_units_an_extra_dose_logged_shortens_a_skipped_one_doesnt_lengthen(self):
+        extra = {"t": "2026-12-01T12:00", "status": "taken", "amount": 3, "unit": "tablets"}
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "60 TAB")], self.TWICE, [extra]), ("2026-12-19", 19.0, "tablet"))
+        skip = {"t": "2026-12-01T08:00", "status": "skipped", "amount": 1, "unit": "tablets"}
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "60 TAB")], self.TWICE, [skip]), ("2026-12-20", 20.0, "tablet"))
+
+    def test_units_a_dose_change_by_the_schedule(self):
+        lines = [line(["08:00"], 1, "tablets", "2026-11-01", until="2026-11-30"), line(["08:00", "20:00"], 1, "tablets", "2026-12-01")]
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "60 TAB")], lines), ("2026-12-25", 31.0, "tablet"))
+
+    def test_units_a_paused_line_counts_nothing(self):
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "60 TAB")], [line(["08:00"], 1, "tablets", "2026-11-01", paused=True)]),
+                         (None, 60.0, "tablet"))
+
+    def test_units_a_count_resets_the_balance_at_its_days_start(self):
+        c = [{"day": "2026-12-05", "amount": 12, "unit": "tablets"}, {"day": "2026-12-11", "amount": 500, "unit": "tablets"}]
+        b = supply.units_basis(supply.merge_fills([rx(1, "2026-11-20", None, "60 TAB")]), self.TWICE, MED, [], T, counts=c)
+        self.assertEqual((b["end"], b["left"], b["from"]), ("2026-12-11", 2.0, {"t": "2026-12-05", "kind": "count"}))
+
+    def test_units_as_needed_says_whats_left_and_no_end(self):
+        lines = [line([], None, "", "2026-11-01", asneeded=True, dose={"amount": 1, "unit": "puffs"})]
+        doses = [{"t": f"2026-11-0{d}T09:00", "status": "taken", "amount": None, "unit": ""} for d in (2, 3, 4)]
+        self.assertEqual(self.units([rx(1, "2026-11-01", None, "200 {actuat}")], lines, doses), (None, 197.0, "puff"))
+
+    def test_units_a_line_from_the_year_one_walks_from_the_fill(self):   # bounded: from the chain's start
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "60 TAB")], [line(["08:00", "20:00"], 1, "tablets", "0001-01-01")]),
+                         ("2026-12-20", 20.0, "tablet"))
+
+    def test_units_the_phones_count_unit_is_said_not_counted(self):
+        phone = {"t": "2026-12-01T12:00", "status": "taken", "amount": 1, "unit": "count"}
+        b = supply.units_basis(supply.merge_fills([rx(1, "2026-11-20", None, "60 TAB")]), self.TWICE, MED, [phone], T)
+        self.assertEqual((b["left"], b["other_unit"]), (20.0, True))
+
+    def test_units_an_early_refill_carries_at_most_its_own_quantity(self):   # Ruling 5
+        self.assertEqual(self.units([rx(1, "2026-11-01", None, "120 TAB"), rx(2, "2026-11-20", None, "30 TAB")], self.TWICE),
+                         ("2026-12-20", 20.0, "tablet"), "82 left on Nov 20, 30 of them carried")
+
+    def test_units_a_later_fill_without_a_quantity_leaves_no_units_basis(self):
+        self.assertIsNone(self.units([rx(1, "2026-11-01", None, "60 TAB"), rx(2, "2026-11-20", 30)], self.TWICE))
+        self.assertEqual(self.units([rx(1, "2026-11-20", 30)], self.TWICE, usual_qty={"amount": 60, "unit": "tablets"}),
+                         ("2026-12-20", 20.0, "tablet"), "the person's usual quantity stands in")
+
+    def test_units_ran_out_before_today(self):
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "10 TAB")], self.TWICE), ("2026-11-25", 0, "tablet"))
+
+    def test_units_counted_from_over_800_days_ago_none(self):   # the walk stays bounded
+        self.assertIsNone(self.units([rx(1, "2024-08-01", None, "60 TAB")], [line(["08:00"], 1, "tablets", "2024-08-01", paused=True)]))
+        self.assertEqual(self.units([rx(1, "2024-10-01", None, "60 TAB")], [line(["08:00"], 1, "tablets", "2024-08-01", paused=True)]),
+                         (None, 60.0, "tablet"))
 
     def test_no_words_of_advice(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)

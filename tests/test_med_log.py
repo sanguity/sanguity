@@ -606,8 +606,8 @@ class Log(unittest.TestCase):
                                ["not a time", "x", "taken"]]}
         from zoneinfo import ZoneInfo
         got = med_log.phone_doses(watch, ZoneInfo("America/Chicago"))
-        self.assertEqual([(d["t"], d["status"], d["dose"], d["app"]) for d in got],
-                         [("2026-11-16T08:05", "taken", "1 count", "Apple Health"), ("2026-11-16T20:00", "skipped", "", "Apple Health")])
+        self.assertEqual([(d["t"], d["status"], d["dose"], d["app"], d["amount"], d["unit"]) for d in got],
+                         [("2026-11-16T08:05", "taken", "1 count", "Apple Health", 1, "count"), ("2026-11-16T20:00", "skipped", "", "Apple Health", None, "")])
 
     def test_summary_and_share_links_only_when_ticked(self):
         self.log(t=D(-1) + "T08:05", note=NOTE)

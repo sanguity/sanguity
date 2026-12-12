@@ -149,3 +149,130 @@ def days_basis(fills, usual_days=None):
         end = day + timedelta(days=carried + days)
         got = {"end": end.isoformat(), "fill": f, "days": days, "carried": carried}
     return got
+
+
+# ---------------------------------------------------------------- the units basis
+
+def use_on(lines, day, m, unit, gaps=None):
+    """The amount a medication's schedule lines give on a day (med_log.scheduled, with its stop, start and gaps), in
+    unit (norm_unit's); None when any of that day's doses has no amount or another unit (Ruling 3). gaps:
+    medications.gaps(m), when the caller has it already."""
+    total = 0.0
+    for _, a in med_log.scheduled(lines, day, m.get("stop"), medications.gaps(m) if gaps is None else gaps, m.get("start")):
+        n = (a or {}).get("amount")
+        if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf or norm_unit((a or {}).get("unit")) != unit:
+            return None
+        total += n
+    return total
+
+
+def _amount(n, zero=False):
+    """A number as an amount: above 0 (0 too when zero), at most AMOUNT_MAX; else None."""
+    if isinstance(n, bool) or not isinstance(n, (int, float)) or n != n:
+        return None
+    return float(n) if (0 <= n if zero else 0 < n) and n <= AMOUNT_MAX else None
+
+
+def logged_by_day(doses, unit, usual=None):
+    """({YYYY-MM-DD: the amount logged taken that day, in unit}, whether any dose taken was logged in another unit).
+    A dose taken (late too) with no amount counts usual (an As needed line's usual amount, {amount, unit}) when that is
+    in unit; a skipped one counts nothing (Ruling 10: one in another unit, the phone's "count", isn't counted)."""
+    u = usual if isinstance(usual, dict) else {}
+    ua = _amount(u.get("amount")) if norm_unit(u.get("unit")) == unit else None
+    out, other = {}, False
+    for d in doses:
+        if not isinstance(d, dict) or d.get("status") not in ("taken", "late") or _date(str(d.get("t") or "")[:10]) is None:
+            continue
+        n = _amount(d.get("amount"))
+        if n is None:
+            n = ua
+        elif norm_unit(d.get("unit")) != unit:
+            other, n = True, None
+        if n is not None:
+            out[d["t"][:10]] = out.get(d["t"][:10], 0) + n
+    return out, other
+
+
+def _usual_qty(v):
+    v = v if isinstance(v, dict) else {}
+    a, u = _amount(v.get("amount")), norm_unit(v.get("unit"))
+    return (a, u) if a is not None and u else None
+
+
+def units_basis(fills, lines, m, doses, today, usual_qty=None, counts=()):
+    """The units basis: {end: the first day the balance doesn't cover that day's use ("YYYY-MM-DD"), or None when no
+    line gives a dose in the next WINDOW days (As needed, paused); left: the balance at today's start (none below 0);
+    unit; from: {t, kind: "fill" | "count"}, what the balance is counted from; other_unit: a dose taken was logged in
+    another unit}, or None.
+
+    None with no schedule line at all (Ruling 2), with no fill or count to count from (the latest fill without a
+    quantity, nor usual_qty, and no count after it; one in another unit than the latest's breaks the chain too), or
+    when a day of the walk has a scheduled dose without an amount or in another unit (Ruling 3). The walk runs from
+    the chain's start (its latest count, else its first fill) to today: a fill adds its quantity to what was left, at
+    most its own quantity carried (Ruling 5); a count (the person's, refill 3: {day, amount, unit}) is the balance at
+    the start of its day (Ruling 1); each day takes the larger of what the schedule gives and what was logged taken.
+    A chain that starts more than 2 * WINDOW days before today gives none: the walk stays bounded."""
+    if not lines:
+        return None
+    usual = _usual_qty(usual_qty)
+    items = []   # (day, order, kind, (amount, unit) or None)
+    if fills:
+        first = _date(fills[-1]["t"]) - timedelta(days=WINDOW)
+        items += [(_date(f["t"]), 0, "fill", f.get("qty") or usual) for f in fills if _date(f["t"]) >= first]
+    for c in counts or ():
+        day, n = _date((c or {}).get("day")), _amount((c or {}).get("amount"), zero=True)
+        if day is not None and day <= today and n is not None and norm_unit(c.get("unit")):
+            items.append((day, 1, "count", (n, norm_unit(c.get("unit")))))
+    items.sort(key=lambda x: (x[0], x[1]))
+    chain = []
+    for x in reversed(items):
+        if x[3] is None or (chain and x[3][1] != chain[0][3][1]):
+            break
+        chain.insert(0, x)
+    if not chain:
+        return None
+    for i in range(len(chain) - 1, -1, -1):   # a count sets the balance: what came before it is counted in it
+        if chain[i][2] == "count":
+            chain = chain[i:]
+            break
+    if (today - chain[0][0]).days > 2 * WINDOW:
+        return None   # counted from more than 800 days ago: the walk stays bounded, and the days basis has long ended
+    unit = chain[-1][3][1]
+    gaps = medications.gaps(m)
+    logged, other = logged_by_day([d for d in doses if isinstance(d, dict) and str(d.get("t") or "")[:10] >= chain[0][0].isoformat()],
+                                  unit, next((r.get("dose") for r in lines if r.get("asneeded") and r.get("dose")), None))
+    at, balance, end, source, k = chain[0][0], 0.0, None, None, 0
+    while at < today:
+        while k < len(chain) and chain[k][0] <= at:
+            day, _, kind, (n, _) = chain[k]
+            balance = n if kind == "count" or source is None else min(max(balance, 0), n) + n
+            source, end, k = {"t": day.isoformat(), "kind": kind}, None, k + 1
+        if end is not None and k == len(chain):
+            break   # ran out, and nothing after: what's left stays 0
+        use = use_on(lines, at, m, unit, gaps)
+        if use is None:
+            return None
+        use = max(use, logged.get(at.isoformat(), 0))
+        if end is None and use > balance:
+            end = at
+        balance -= use
+        at += timedelta(days=1)
+    while k < len(chain):   # today's own fill or count
+        day, _, kind, (n, _) = chain[k]
+        balance = n if kind == "count" or source is None else min(max(balance, 0), n) + n
+        source, end, k = {"t": day.isoformat(), "kind": kind}, None, k + 1
+    left = max(balance, 0)
+    if end is None:
+        b, at = balance, today
+        for _ in range(WINDOW):
+            use = use_on(lines, at, m, unit, gaps)
+            if use is None:
+                return None
+            if at == today:
+                use = max(use, logged.get(at.isoformat(), 0))
+            if use > b:
+                end = at
+                break
+            b -= use
+            at += timedelta(days=1)
+    return {"end": end.isoformat() if end else None, "left": left, "unit": unit, "from": source, "other_unit": other}
