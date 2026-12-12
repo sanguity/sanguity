@@ -1,10 +1,11 @@
 /* Household (#1669, household 3): today for every profile the account is on, from GET api/household (server/household.py),
    its rows Today's own (doserow.js); logs what the person says happened through each profile's own routes, never says a
    dose should be taken; reads no profile's records; plain script, one global scope. This part: a profile's part of the
-   answer made into the inputs doseList draws. */
+   answer made into the inputs doseList draws. Household 4: the Choose profiles dialog (which profiles it lists, written
+   to the person's own household.left) and the line saying which are left off. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
-const HH = {answer: null, seen: null, closed: new Set(), seeded: false, marking: new Set(), seq: 0};
+const HH = {answer: null, seen: null, closed: new Set(), seeded: false, me: null, marking: new Set(), seq: 0};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 
 const hhRole = role => role === "owner" ? "you're an owner" : role === "editor" ? "you're an editor" : role === "viewer" ? "you can view" : role;
@@ -129,6 +130,84 @@ function hhSheet(p, med, preset) {
   sheet.first?.focus();
 }
 
+/* ---------------------------------------------------------------- Choose profiles (household 4) */
+// each of the account's profiles, in /api/me's order, ticked when Household lists it (not in left)
+const hhChoices = (profiles, left) => profiles.map(p => ({id: p.id, label: p.name, on: !left.includes(p.id)}));
+
+// the ids to store: the profiles not ticked, in their order, so an id of a profile no longer listed is never written
+const hhChooseValue = (profiles, ticked) => profiles.filter(p => !ticked.has(p.id)).map(p => p.id);
+
+/* the dialog's send: PUTs household.left (value, was: what it read); while one is on its way a second call sends nothing.
+   done(value) after a saved one; again() after a 409 (changed in another tab), once the server's words are said */
+function hhLeftSender({done, again}) {
+  let busy = false;
+  return async (value, was, msg) => {
+    if (busy) return;
+    busy = true;
+    try {
+      sayIn(msg, "Saving…");
+      let r, j;
+      try { r = await saveWhole("settings/user/household.left", value, was); j = await r.json().catch(() => ({})); }
+      catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+      if (r.status === 401) { location.replace("login.html"); return; }
+      if (!r.ok) {
+        sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save your choice (${r.status}).`, true);
+        if (r.status === 409) await again();
+        return;
+      }
+      done(value);
+    } finally { busy = false; }
+  };
+}
+
+// the raw household.left of the person's own settings (null when never chosen), or throws what to say
+async function hhReadLeft() {
+  let r, j;
+  try { r = await api("settings/user"); j = await r.json().catch(() => ({})); }
+  catch (err) { throw new Error("Couldn't reach the server: " + err.message); }
+  if (r.status === 401) { location.replace("login.html"); throw new Error("Signed out."); }
+  if (!r.ok) throw new Error(`the server said ${r.status}.`);
+  const v = j["household.left"];
+  return v === undefined ? null : v;
+}
+
+async function hhChoose() {
+  const page = document.getElementById("hhMsg");
+  let raw;
+  try { raw = await hhReadLeft(); }
+  catch (err) { sayIn(page, "Couldn't open Choose profiles: " + err.message, true); return; }
+  const profiles = HH.me.profiles;
+  const d = el("dialog", {class: "sheet hh-dlg hh-choose", "aria-labelledby": "hhChooseT"});
+  const close = () => d.close();
+  const msg = el("p", {class: "msg", role: "status"});
+  const fieldset = el("fieldset");
+  const draw = () => {
+    fieldset.replaceChildren(el("legend", {text: "Profiles on Household"}),
+      ...hhChoices(profiles, sgHouseholdLeft(raw, HH.me)).map(c => el("label", {class: "check"},
+        el("input", {type: "checkbox", value: c.id, checked: c.on ? "" : null}), c.label)));
+  };
+  draw();
+  const send = hhLeftSender({
+    done: v => { close(); const n = profiles.length - v.length; announce(`Saved: Household lists ${n === 1 ? "1 profile" : n + " profiles"}.`); hhLoad(); },
+    again: async () => { try { raw = await hhReadLeft(); draw(); } catch (err) { /* the server's words stay */ } }});
+  const form = el("form", {class: "jform", onsubmit: ev => {
+    ev.preventDefault();
+    const ticked = new Set([...fieldset.querySelectorAll("input[type=checkbox]")].filter(i => i.checked).map(i => +i.value));
+    send(hhChooseValue(profiles, ticked), raw, msg);
+  }}, fieldset,
+    el("p", {class: "hint"}, "Start on Household is under ", el("a", {href: "settings.html#sec-household", text: "Settings → You → Display"}), "."),
+    msg,
+    el("div", {class: "row"}, el("button", {class: "btn primary", type: "submit", text: "Save"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: close})));
+  d.append(el("div", {class: "sheet-hd"}, el("h2", {id: "hhChooseT", text: "Choose profiles"}),
+      el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: close})),
+    el("p", {class: "hint", text: "Ticked profiles are listed on Household."}), form);
+  d.addEventListener("close", () => { d.remove(); document.getElementById("hhChoose")?.focus(); });
+  document.body.append(d);
+  openDialog(d, {as: PHONE.matches ? "sheet" : "center"});
+  fieldset.querySelector("input[type=checkbox]")?.focus();
+}
+
 /* ---------------------------------------------------------------- the page */
 const HH_OFF_DAY = "This device's day isn't the one Household is drawn for, so doses are logged on each profile's own page for now. Your time zone is under Settings → You → Display.";
 const HH_MOST = 30;
@@ -150,11 +229,14 @@ function hhDraw(answer) {
   const same = answer.day === zToday(), profiles = answer.profiles || [];
   const kids = [];
   if (!same) kids.push(el("p", {class: "hint hh-offday", role: "status", text: HH_OFF_DAY}));
-  if (!profiles.length) kids.push(el("p", {class: "hint", text: "Household lists every profile you look after; there are none to show."}));
+  const left = answer.left || [];
+  if (!profiles.length) kids.push(el("p", {class: "hint", text: left.length ? "Every profile you look after is left off Household: choose profiles to add one back."
+    : "Household lists every profile you look after; there are none to show."}));
   if (profiles.length === 1) kids.push(el("p", {class: "hint", text: "Household lists every profile you look after; you have one."}));
   hhSeed(profiles);
   profiles.forEach(p => kids.push(hhSection(p, {day: answer.day, away: OFFLINE.on, write: same, open: !HH.closed.has(p.id)})));
-  if (answer.more > 0) kids.push(el("p", {class: "hint", text: `${answer.more} more profiles aren't shown: Household lists ${HH_MOST} at most.`}));
+  if (answer.more > 0) kids.push(el("p", {class: "hint", text: `${answer.more} more profiles aren't shown: Household lists ${HH_MOST} at most. Choose profiles to pick which.`}));
+  if (profiles.length && left.length) kids.push(el("p", {class: "hint", id: "hhLeft", text: `Left off Household: ${new Intl.ListFormat("en").format(left.map(x => x.name))}.`}));
   list.replaceChildren(...kids);
   if (!keep) return;
   const s = document.getElementById(keep.sec);
@@ -195,6 +277,10 @@ async function hhStart() {
   document.getElementById("who").textContent = me.user.username;
   { const w = plainHttpWarning(); if (w) { const b = document.getElementById("insecure"); b.textContent = w; b.hidden = false; } }
   SgNav.profiles(me.profiles);
+  HH.me = me;
+  const choose = document.getElementById("hhChoose");
+  choose.hidden = me.profiles.length < 2;
+  choose.onclick = hhChoose;
   const pick = document.getElementById("profile");
   if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + encodeURIComponent(pick.value); });
   await hhLoad();

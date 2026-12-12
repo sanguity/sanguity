@@ -3877,3 +3877,6 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 /* said, not shown: the text is there for screen readers */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 }
+.hh-choose-row{margin:var(--sp-2) 0}
+.hh-choose fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-2)}
+.hh-choose legend{padding:0;margin-bottom:var(--sp-1);font-weight:var(--fw-semibold)}
