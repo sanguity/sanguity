@@ -317,6 +317,15 @@ def sharing_answer(v: Verdict) -> Optional[Response]:
     return _bare()
 
 
+def not_found(mode: str) -> Response:
+    """The mode's answer for a path it doesn't serve: for "sharing" the share route's bare 404, so nothing there tells
+    a refused route from a wrong token; demo's JSON 404 otherwise (demo, and a mark no Mode has: refused all the same)."""
+    if mode == SHARING_MODE:
+        from .routes_share_links import _bare   # here, not at the top: the routes import the app's modules
+        return _bare()
+    return demo_answer(HIDDEN)
+
+
 MODES: dict[str, Mode] = {
     "demo": Mode(DEMO, _gets_hidden, demo_answer, DEMO_PAGES, DEMO_DIRS),
     SHARING_MODE: Mode(SHARING, lambda m: HIDDEN, sharing_answer, SHARING_PAGES, ()),
@@ -367,7 +376,8 @@ def mode_of(scope) -> Optional[str]:
     """The mode the request is served in: the listener's mark always wins, then demo mode; None for the normal app.
     Only the mark the listener sets in the scope counts, never a header. A mark with no table (a mistyped listener) is
     returned as it is, an unknown mode, so verdict refuses everything: fail closed."""
-    return scope.get(LISTENER) or ("demo" if config.DEMO else None)
+    mark = scope.get(LISTENER)
+    return mark if mark is not None else ("demo" if config.DEMO else None)
 
 
 def verdict(mode: str, method: str, template: Optional[str]) -> Verdict:

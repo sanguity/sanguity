@@ -16,7 +16,8 @@ Fictional data only.
 
   python3 tests/test_sharing_port.py
 """
-import html.parser, os, re, sys, tempfile, unittest
+import html.parser, logging, os, re, sys, tempfile, unittest
+from datetime import date, timedelta
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,11 +31,34 @@ for d in ("records", "keys", "backups", "watch-keys"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 
+import starlette.requests   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import config, main, route_policy, routes_share_links   # noqa: E402
+from server import accounts, config, db as dbm, main, profiles as prof, records, route_policy, routes_share_links   # noqa: E402
 
 CLIENT = None
+H = {"X-Sanguity": "1"}
+BARE = (404, b"Not found.\n")
+PW = "harbour lantern pebble crow"
+D = lambda n: (date.today() + timedelta(days=n)).isoformat()
+DATA = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional",
+        "events": [{"id": 1, "t": D(-30) + "T09:00:00", "k": "visit", "title": "Annual physical", "sub": "Dr. Fictional Example"}],
+        "labs": [{"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "n": 1, "txt": [], "pts": [[D(-30) + "T08:00:00", 13.1, 12, 16, ""]]}],
+        "upcoming": [{"t": D(12) + "T10:30:00", "title": "Follow-up visit", "who": "Dr. Fictional Example", "where": "Riverside Clinic"}]}
+
+
+def marking(mark):
+    """main.app behind a listener that marks each http request with mark, as slice 3's sharing listener will."""
+    async def app(scope, receive, send):
+        if scope["type"] == "http":
+            scope = {**scope, route_policy.LISTENER: mark}
+        await main.app(scope, receive, send)
+    return app
+
+
+marked = marking("sharing")
+sharing = TestClient(marked)
+plain = TestClient(main.app)
 
 
 def setUpModule():
@@ -104,6 +128,9 @@ class Table(unittest.TestCase):
             self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "other"}), "other")
             self.assertIs(route_policy.verdict("other", "GET", "/api/me"), route_policy.Verdict.HIDDEN)
             self.assertIsNone(route_policy.mode_of({"type": "http"}))
+            # an empty mark is a mark too: its own unknown mode, refused, never the normal app
+            self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": ""}), "")
+            self.assertIs(route_policy.verdict("", "GET", "/api/me"), route_policy.Verdict.HIDDEN)
         with mock.patch.object(config, "DEMO", True):   # the mark first (demo §5.3)
             self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "sharing"}), "sharing")
             self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "other"}), "other")
@@ -133,6 +160,110 @@ class Table(unittest.TestCase):
             self.assertEqual(got.headers.get("content-type"), "text/plain; charset=utf-8", v)
             self.assertEqual(got.headers.get("cache-control"), "no-store", v)
             self.assertEqual(sorted(got.headers.items()), sorted(bare.headers.items()), v)
+
+
+
+class Marked(unittest.TestCase):
+    """main.app with the sharing listener's mark: only the SHARING routes answer, everything else is the bare 404."""
+    @classmethod
+    def setUpClass(cls):
+        db = dbm.connect()
+        uid = accounts.create(db, "olive", password=PW)[0]
+        cls.pid = prof.create_profile(db, "Olive Example (fictional)", owner_id=uid)
+        with dbm.transaction(db):
+            records.store(db, cls.pid, DATA, "dataset")
+        db.close()
+        cls.owner = TestClient(main.app)
+        r = cls.owner.post("/api/login", json={"username": "olive", "password": PW}, headers=H)
+        assert r.status_code == 200, r.text
+        r = cls.owner.post(f"/api/profiles/{cls.pid}/links", json={"sections": ["visits"]}, headers=H)
+        assert r.status_code == 200, r.text
+        cls.link = r.json()["path"].split("#", 1)[1]
+        r = cls.owner.post(f"/api/profiles/{cls.pid}/calendar", json={}, headers=H)
+        assert r.status_code == 200, r.text
+        cls.feed = r.json()["path"].split("token=", 1)[1]
+        # the reference: a wrong token's answer (asked once: wrong tokens are rate-limited)
+        cls.wrong = sharing.post("/api/share/view", json={"token": "x" * 43}, headers=H)
+
+    def same(self, r):
+        """r is a wrong token's answer: status, body (none for a HEAD, as HTTP says) and every header but date."""
+        w = self.wrong
+        self.assertEqual((w.status_code, w.content), BARE)
+        self.assertEqual(r.status_code, w.status_code)
+        self.assertEqual(r.content, b"" if r.request.method == "HEAD" else w.content)
+        self.assertEqual({k: v for k, v in r.headers.items() if k != "date"},
+                         {k: v for k, v in w.headers.items() if k != "date"})
+
+    def test_only_the_listed_routes(self):
+        for r in route_policy.api_routes(main.app):
+            path = re.sub(r"\{[^}]+\}", "1", r.path)
+            for m in r.methods:
+                if (m, r.path) in route_policy.SHARING:
+                    continue
+                with self.subTest(m=m, path=r.path), self.assertNoLogs("sanguity.security", logging.WARNING):
+                    self.same(sharing.request(m, path, headers=H))
+        for page in ("/", "/share.html", "/login.html", "/setup.html", "/sw.js", "/js/share.js", "/robots.txt"):
+            r = sharing.get(page)
+            self.assertEqual((r.status_code, r.content), BARE, page)   # the app serves no page there; slice 3's Only does
+
+    def test_the_share_view_answers(self):
+        r = sharing.post("/api/share/view", json={"token": self.link}, headers=H)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("visits", r.json())
+        self.assertNotIn("set-cookie", r.headers)
+
+    def test_the_feed_answers_get_and_head(self):
+        for m in ("GET", "HEAD"):
+            r = sharing.request(m, f"/api/profiles/{self.pid}/calendar.ics", params={"token": self.feed})
+            self.assertEqual(r.status_code, 200, m)
+            self.assertTrue(r.headers["cache-control"].startswith("private"), m)
+
+    def test_refused_before_the_cross_site_check(self):
+        for m, path in (("POST", "/api/login"), ("POST", f"/api/profiles/{self.pid}/links"), ("DELETE", "/api/sessions/1")):
+            with self.subTest(m=m, path=path), self.assertNoLogs("sanguity.security", logging.WARNING):
+                self.same(sharing.request(m, path))                                     # no X-Sanguity
+                self.same(sharing.request(m, path, headers={**H, "Origin": "https://elsewhere.example"}))
+
+    def test_unknown_paths_and_methods(self):
+        for m, path in (("GET", "/api/nope"), ("POST", "/api/share/view/x"), ("GET", "/api//me"),
+                        ("OPTIONS", "/api/share/view"), ("GET", "/api/share/view"), ("PUT", "/api/share/view"),
+                        ("POST", f"/api/profiles/{self.pid}/calendar.ics")):
+            with self.subTest(m=m, path=path):
+                self.same(sharing.request(m, path, headers=H))
+
+    def test_a_session_cookie_is_ignored(self):
+        cookie = dict(self.owner.cookies)                       # the signed-in owner's
+        self.assertTrue(cookie)
+        r = sharing.get("/api/me", cookies=cookie)
+        self.same(r)
+        req = starlette.requests.Request({"type": "http", "method": "GET", "path": "/api/me", "headers":
+            [(b"cookie", "; ".join(f"{k}={v}" for k, v in cookie.items()).encode())], "sanguity.listener": "sharing"})
+        db = dbm.connect()
+        try:
+            self.assertIsNone(main._session(req, db))
+            unmarked = starlette.requests.Request({k: v for k, v in req.scope.items() if k != "sanguity.listener"})
+            self.assertIsNotNone(main._session(unmarked, db))   # the same cookie, unmarked: the owner's session
+        finally:
+            db.close()
+        with mock.patch.object(main.once, "handle", wraps=main.once.handle) as h:
+            r = sharing.post("/api/share/view", json={"token": self.link}, headers={**H, main.once.HEADER: "k1"}, cookies=cookie)
+            self.assertEqual(r.status_code, 200)
+            self.assertIsNone(h.call_args.args[2])
+
+    def test_an_unknown_mark_is_refused(self):
+        for mark in ("", "other"):
+            c = TestClient(marking(mark))
+            for m, path in (("GET", "/api/healthz"), ("POST", "/api/share/view"), ("GET", "/"), ("GET", "/share.html")):
+                with self.subTest(mark=mark, m=m, path=path):
+                    r = c.request(m, path, headers=H, json={"token": self.link} if m == "POST" else None)
+                    self.assertEqual(r.status_code, 404)   # refused (demo's JSON 404, tests/test_demo_mode.py)
+                    self.assertNotIn(b"Olive", r.content)
+
+    def test_unmarked_requests_unchanged(self):
+        self.assertEqual(plain.get("/api/healthz").status_code, 204)
+        self.assertEqual(plain.get("/api/me").status_code, 401)
+        self.assertEqual(plain.post("/api/share/view", json={"token": self.link}, headers=H).status_code, 200)
+        self.assertEqual(plain.get("/api/nope").json(), {"detail": "Not Found"})   # FastAPI's own, as before
 
 
 if __name__ == "__main__":
