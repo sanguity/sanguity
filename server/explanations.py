@@ -17,7 +17,8 @@ check() on the file; python3 -m server.explanations [FILE] runs it on a draft. S
 """
 import json, os, re, sys, urllib.parse
 
-from . import lab_keys, lab_pages
+from . import lab_keys, lab_pages, presets
+from .importers import common
 
 EXPLANATIONS_FILE = os.environ.get("SANGUITY_EXPLANATIONS") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), os.pardir, "explanations.json")
@@ -29,9 +30,16 @@ SOURCES = ("medlineplus", "nci", "cdc", "sanguity")
 # third party can hold one)
 CHECK_HOSTS = ("medlineplus.gov", "cancer.gov", "cdc.gov", "nih.gov", "healthcare.gov", "cms.gov")
 MAX_BYTES = 250_000
+GROUPS = ("results", "costs", "records")
+# the places on the page a term is explained (design #1520 section 5.3)
+PLACES = ("lab-results", "labs-legend", "latest", "overview-keylabs", "claim", "costs-claims", "costs-plan",
+          "timeline-kinds")
 
 _TOP = {"_about", "_review", "_style", "sources", "labs", "panels", "units", "terms"}
 _LAB = {"labs", "aka", "measures", "why", "source", "checked", "reviewed", "allow"}
+_PANEL = {"id", "names", "aka", "text", "source", "checked", "page", "reviewed", "allow"}
+_UNIT = {"units", "says", "text", "source", "checked", "allow"}
+_TERM = {"id", "group", "term", "where", "text", "source", "checked", "allow"}
 _PLAIN = re.compile(r"[A-Za-z0-9 .,;:'()/%-]+")
 _MARKUP = re.compile(r"[<>&\"]|http|www\.", re.I)
 
@@ -103,6 +111,11 @@ def checked_ok(url):
     h = u.hostname or ""
     return (u.scheme == "https" and any(h == x or h.endswith("." + x) for x in CHECK_HOSTS) and u.netloc == h
             and u.path.startswith("/") and not u.query and not u.fragment and "?" not in url and "#" not in url)
+
+
+def unit_key(u):
+    """The key a unit is compared by: units.py's spelling of it, for no lab in particular (mEq/L stays its own)."""
+    return common.unit_for("", u)
 
 
 def sentences(text):
@@ -204,27 +217,103 @@ def check(doc, size=None):
         bad += _checked(e, where, need=True)
         if not isinstance(e.get("reviewed"), bool):
             bad.append(f"{where}: reviewed must be true or false.")
-    for i, e in enumerate(doc.get("panels") if isinstance(doc.get("panels"), list) else []):
-        if isinstance(e, dict):
-            where = f"panel {e.get('id')}"
-            text(e, where, "text", 3, 350)
-            allowed(e, where, ("text",))
-    for i, e in enumerate(doc.get("units") if isinstance(doc.get("units"), list) else []):
-        if isinstance(e, dict):
-            us = e.get("units")
-            where = f"unit {us[0] if isinstance(us, list) and us else '?'}"
-            text(e, where, "text", 1, 160)
-            v = e.get("says")
-            if isinstance(v, str):
-                bad.extend(f"{where}: says {x}" for x in lint(v, [p for p in e.get("allow", []) if isinstance(p, str)]))
-            allowed(e, where, ("text", "says"))
-    for i, e in enumerate(doc.get("terms") if isinstance(doc.get("terms"), list) else []):
-        if isinstance(e, dict):
-            where = f"term {e.get('id')}"
-            own = [w for w in REFUSED if isinstance(e.get("term"), str) and _words(w).search(e["term"])] \
-                if e.get("group") == "results" else []
-            text(e, where, "text", 3, 350, exempt=own)
-            allowed(e, where, ("text",))
+    def entries(kind):
+        for i, e in enumerate(doc.get(kind) if isinstance(doc.get(kind), list) else []):
+            if not isinstance(e, dict):
+                bad.append(f"{kind[:-1]} {i + 1} isn't an object.")
+                continue
+            yield e
+
+    def ident(e, where, seen):
+        v = e.get("id")
+        if not isinstance(v, str) or not presets._ID.match(v):
+            bad.append(f"{where}: id must be lower-case words joined by hyphens.")
+        elif v in seen:
+            bad.append(f"{where}: id {v} is listed twice.")
+        seen.add(v if isinstance(v, str) else None)
+
+    def unknown(e, where, known):
+        if set(e) - known:
+            bad.append(f"{where}: unknown keys {sorted(set(e) - known)}.")
+
+    panels = list(common._aliases_file()["panels"])
+    seen, spelt = set(), {}
+    for e in entries("panels"):
+        where = f"panel {e.get('id')}"
+        unknown(e, where, _PANEL)
+        ident(e, where, seen)
+        names, aka = e.get("names"), e.get("aka", [])
+        if not isinstance(names, list) or not names or not all(isinstance(x, str) and x in panels for x in names):
+            bad.append(f"{where}: names must be lab-aliases.json panels ({', '.join(panels)}).")
+            names = [x for x in names if isinstance(x, str)] if isinstance(names, list) else []
+        if not isinstance(aka, list) or not all(lab_pages._text(a) for a in aka):
+            bad.append(f"{where}: aka must be a list of the panel's spellings on reports.")
+            aka = []
+        for x in {common.panel_name(x).lower() for x in names + aka}:
+            if spelt.setdefault(x, where) != where:
+                bad.append(f"{where}: “{x}” is also on {spelt[x]}.")
+        text(e, where, "text", 3, 350)
+        allowed(e, where, ("text",))
+        source(e, where)
+        bad += _checked(e, where, need=True)
+        if "page" in e and not lab_pages.url_ok(e["page"]):
+            bad.append(f"{where}: page must be https on {' or '.join(lab_pages.HOSTS)}, with no query, fragment or port.")
+        if not isinstance(e.get("reviewed"), bool):
+            bad.append(f"{where}: reviewed must be true or false.")
+
+    keyed = {}
+    for e in entries("units"):
+        us = e.get("units")
+        where = f"unit {us[0] if isinstance(us, list) and us and isinstance(us[0], str) else '?'}"
+        unknown(e, where, _UNIT)
+        if not isinstance(us, list) or not us or not all(isinstance(u, str) for u in us):
+            bad.append(f"{where}: units must be a list of the unit's spellings.")
+            us = []
+        for u in us:
+            k = unit_key(u)
+            if not k:
+                bad.append(f"{where}: “{u}” isn't a unit Sanguity reads.")
+            elif keyed.setdefault(k, where) != where:
+                bad.append(f"{where}: “{u}” is the same unit as on {keyed[k]}.")
+        says = e.get("says")
+        if not isinstance(says, str) or not lab_pages._text(says) or _MARKUP.search(says) or not _PLAIN.fullmatch(says) \
+                or not says[0].islower() or says.endswith(".") or len(says) > 60:
+            bad.append(f"{where}: says is how the unit is read aloud: plain lower-case words, no full stop, at most 60 "
+                       f"characters.")
+        if isinstance(says, str):
+            allow = [p for p in e.get("allow", []) if isinstance(p, str)] if isinstance(e.get("allow"), list) else []
+            bad.extend(f"{where}: says {x}" for x in lint(says, allow))
+        text(e, where, "text", 1, 160)
+        allowed(e, where, ("text", "says"))
+        source(e, where)
+        bad += _checked(e, where, need=False)
+
+    seen = set()
+    for e in entries("terms"):
+        where = f"term {e.get('id')}"
+        unknown(e, where, _TERM)
+        ident(e, where, seen)
+        if e.get("group") not in GROUPS:
+            bad.append(f"{where}: group must be one of {', '.join(GROUPS)}.")
+        term = e.get("term")
+        if not isinstance(term, str) or not lab_pages._text(term) or re.search(r"[<>&]", term) or len(term) > 60:
+            bad.append(f"{where}: term must be the words the page shows: no <, > or &, no doubled or outer spaces, at "
+                       f"most 60 characters.")
+            term = ""
+        places = e.get("where")
+        if not isinstance(places, list) or not places or not all(isinstance(p, str) and p in PLACES for p in places) \
+                or len(set(places)) != len(places):
+            bad.append(f"{where}: where must name places from {', '.join(PLACES)}, each once.")
+        own = [w for w in REFUSED if _words(w).search(term)] if e.get("group") == "results" else []
+        text(e, where, "text", 3, 350, exempt=own)
+        allowed(e, where, ("text",))
+        source(e, where)
+        bad += _checked(e, where, need=False)
+
+    if size is None:
+        size = len(json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8"))
+    if size >= MAX_BYTES:
+        bad.append(f"The file is {size} bytes: it must stay under {MAX_BYTES} bytes.")
     return bad
 
 
