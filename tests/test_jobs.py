@@ -791,10 +791,16 @@ class Jobs(unittest.TestCase):
         self.assertEqual((j["state"], j["counts"]["payments"], j["choice"]["read"], j["choice"]["kept"], j["choice"]["applied"]),
                          ("preview", 4, 9, 4, self.MINE))
         self.discard(j["id"])
-        self.remember({"actual": {"categories": ["Renamed since"]}})
+        self.remember({"actual": {"categories": ["Renamed since"], "words": ["gone-since"]}})
         j = self.wait(self.start(self.chooser()), confirm=False)
         self.assertEqual((j["state"], j["choice"]["kept"], (j["counts"] or {}).get("payments")), ("preview", 0, None),
                          "it waits with its form, never cancelled as holding nothing")
+        self.assertEqual([x["key"] for x in j["choices"]["lists"]], ["categories", "accounts"])
+        db = dbm.connect()
+        try:
+            self.assertIn(j["id"], [x["id"] for x in look.imports(db, self.pid)], "and Waiting for you still lists it")
+        finally:
+            db.close()
         self.discard(j["id"])
         self.remember(None)
 
@@ -817,6 +823,21 @@ class Jobs(unittest.TestCase):
                 self.assertEqual(jobs._payee_words(db, self.pid), [])
         finally:
             db.close()
+
+    def test_1164_the_claims_are_read_only_for_a_file_that_may_be_chosen_from(self):
+        db = dbm.connect()
+        try:
+            with mock.patch.object(jobs, "_payee_words", return_value=[]) as words:
+                jobs._read(db, 0, "sanguity", self.fixture_files(), self.pid)
+                self.assertEqual(words.call_count, 0, "an importer that doesn't choose isn't given the claims' words")
+                jobs._read(db, 0, "choosing-test", {"a.csv": self.CHOOSING}, self.pid)
+                self.assertEqual(words.call_count, 1)
+        finally:
+            db.close()
+
+    def fixture_files(self):
+        return {os.path.relpath(os.path.join(d, n), FIXTURE).replace(os.sep, "/"): os.path.join(d, n)
+                for d, _, names in os.walk(FIXTURE) for n in names}
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
