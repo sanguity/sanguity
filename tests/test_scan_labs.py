@@ -173,8 +173,9 @@ class Words(unittest.TestCase):
         self.assertIsNone(ocr_lines.words("\n".join([HEAD] + [row(i) for i in range(20_001)])))
 
 
-def unpng(data):
-    """(width, height, bit depth, colour type, rows) of a PNG written with filter 0 on every row; every chunk's CRC checked."""
+def unpng(data, any_filter=False):
+    """(width, height, bit depth, colour type, rows) of a PNG written with filter 0 on every row; every chunk's CRC checked.
+    any_filter: an 8-bit PNG whose rows use any of the five filters (ImageMagick's, for the scanned fixture)."""
     assert data[:8] == b"\x89PNG\r\n\x1a\n"
     i, chunks = 8, {}
     while i < len(data):
@@ -187,8 +188,31 @@ def unpng(data):
     stride = (w * depth * (3 if ctype == 2 else 1) + 7) // 8
     raw = zlib.decompress(chunks[b"IDAT"])
     rows = [raw[r * (stride + 1):(r + 1) * (stride + 1)] for r in range(h)]
-    assert b"IEND" in chunks and len(raw) == h * (stride + 1) and all(r[0] == 0 for r in rows)
-    return w, h, depth, ctype, [r[1:] for r in rows]
+    assert b"IEND" in chunks and len(raw) == h * (stride + 1)
+    if not any_filter:
+        assert all(r[0] == 0 for r in rows)
+        return w, h, depth, ctype, [r[1:] for r in rows]
+    assert depth == 8
+    bpp, out, prev = (3 if ctype == 2 else 1), [], bytes(stride)
+    for row in rows:   # undoes each row's filter (PNG spec, Filtering)
+        f, line = row[0], bytearray(row[1:])
+        assert f <= 4, f
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            b, c = prev[x], (prev[x - bpp] if x >= bpp else 0)
+            if f == 1:
+                line[x] = (line[x] + a) & 255
+            elif f == 2:
+                line[x] = (line[x] + b) & 255
+            elif f == 3:
+                line[x] = (line[x] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        prev = bytes(line)
+        out.append(prev)
+    return w, h, depth, ctype, out
 
 
 class Pictures(unittest.TestCase):
@@ -448,7 +472,7 @@ class RealTesseract(unittest.TestCase):
         want = [r for r in TRUTH[0] if r["name"] in PAGE1]
         png_path = os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png")
         with open(png_path, "rb") as f:
-            w, h, depth, ctype, rows = unpng(f.read())   # filter 0 throughout (make_quest_scan.py), so this reader decodes it
+            w, h, depth, ctype, rows = unpng(f.read(), any_filter=True)   # ImageMagick filters rows as it likes, png:compression-filter=0 or not
         self.assertEqual((depth, ctype), (8, 0))
         pdf = os.path.join(TMP, "quest-scan.pdf")
         generate.write(pdf, [], image=(w, h, b"".join(rows)))   # the same page as a scanner's PDF keeps it

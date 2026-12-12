@@ -6,8 +6,8 @@ once by hand, the PNG committed:
     python3 -I tests/fixtures/ocr/make_quest_scan.py
 
 Needs ImageMagick and FreeSans on the developer's machine only; nothing in the tests or the image runs it. Fonts differ
-between machines, so the committed PNG is the truth, not a rebuild's bytes. Filter 0 on every row, so the tests'
-`unpng` reads it.
+between machines, so the committed PNG is the truth, not a rebuild's bytes. ImageMagick may filter rows despite
+png:compression-filter=0; the tests' `unpng(..., any_filter=True)` undoes every filter.
 """
 import os, subprocess, sys
 
