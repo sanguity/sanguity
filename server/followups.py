@@ -19,7 +19,7 @@ puts them back (export.restore).
 import json, re
 from datetime import date
 
-from . import calendar, crypto, db as dbm, stale
+from . import calendar, clock, crypto, db as dbm, stale
 
 TEXT_MAX, TITLE_MAX, N_MAX = 300, 200, 600
 GENERIC = "Sanguity follow-up"
@@ -104,7 +104,7 @@ def from_export(x):
         raise ValueError("it isn't an object")
     about = x.get("about") if isinstance(x.get("about"), dict) else None
     body = check({**{k: x.get(k) for k in ("text", "due", "said", "from", "show", "done")},
-                  "about": about and {k: about.get(k) for k in ("title", "t")}}, date.today())
+                  "about": about and {k: about.get(k) for k in ("title", "t")}}, clock.today())
     if body["done"] and isinstance(x.get("done_at"), int) and not isinstance(x.get("done_at"), bool):
         body["done_at"] = x["done_at"]
     return body

@@ -36,7 +36,7 @@ in another tab or by someone else. A change from a page read before never delete
 """
 import hashlib, json, re
 
-from . import crypto, journal_photos as photos_store
+from . import clock, crypto, journal_photos as photos_store
 
 KINDS = ("note", "symptom", "side_effect", "mood")
 LABEL = {"note": "Note", "symptom": "Symptom", "side_effect": "Side effect", "mood": "Mood"}
@@ -103,8 +103,8 @@ def _when(t, day_only=False):
         datetime.strptime(t, "%Y-%m-%dT%H:%M" if "T" in t else "%Y-%m-%d")
     except ValueError:
         raise JournalError("That date doesn't exist.") from None
-    from datetime import date, timedelta
-    if t[:10] > (date.today() + timedelta(days=366)).isoformat():   # a year typed wrong (2207): it'd be listed under no period (#479)
+    from datetime import timedelta
+    if t[:10] > (clock.today() + timedelta(days=366)).isoformat():   # a year typed wrong (2207): it'd be listed under no period (#479)
         raise JournalError("That date is more than a year ahead: check the year.")
     if day_only and "T" in t:
         raise JournalError("A mood entry is for a whole day: give the date without a time.")

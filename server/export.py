@@ -35,7 +35,7 @@ visit summary drafts, and which import each record came from (they load as one i
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (calendar, costplan, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, family, followups, insurance, journal, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
+from . import (calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, family, followups, insurance, journal, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
                profiles as prof, records, settings, uploads, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -139,7 +139,7 @@ def corrections(db, pid, events):
 
 def filename(name, now=None):
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "profile"
-    return f"sanguity-{slug}-{(now or datetime.datetime.now()):%Y%m%d}.zip"
+    return f"sanguity-{slug}-{(now or clock.now()):%Y%m%d}.zip"
 
 
 class _Sink:
@@ -207,7 +207,7 @@ def _uploads_cycle_json(stored):
 def stream(p, exported_by, now=None, uid=None):
     """uid: the account exporting, whose uploaded Apple Health exports are read one at a time (cycle_tracking.handed_out), on a
     lock of their own (uploads.account_handouts): a slow download never holds up the account's upload finishes."""
-    now = now or datetime.datetime.now()   # the exporting person's wall-clock time (settings.local_now)
+    now = now or clock.now()   # the exporting person's wall-clock time (settings.local_now)
     stamp = now.timetuple()[:6]
     sink = _Sink()
     zf = zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, compresslevel=6)

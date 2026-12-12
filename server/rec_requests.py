@@ -26,7 +26,7 @@ back.
 import json, re
 from datetime import date, timedelta
 
-from . import calendar, crypto, db as dbm, stale
+from . import calendar, clock, crypto, db as dbm, stale
 
 RULES = {"hipaa": ("US HIPAA", 30, 30), "gdpr": ("UK/EU GDPR", 1, 2), "other": ("Your own rule", None, None)}
 HOW = ("portal", "email", "fax", "post", "in person")
@@ -249,7 +249,7 @@ def from_export(x):
         raise ValueError("it isn't an object")
     if not x.get("sent"):
         raise ValueError("it doesn't say when it was sent")
-    return check(x, date.today())
+    return check(x, clock.today())
 
 
 def _theirs(b, uid):

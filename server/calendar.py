@@ -44,7 +44,7 @@ person's own time zone setting's, as the pages' Up next has it, else the feed's 
 import contextlib, contextvars, hashlib, hmac, re
 from datetime import date, datetime, timedelta, timezone
 
-from . import db as dbm, security as sec
+from . import clock, db as dbm, security as sec
 
 DETAILS = ("minimal", "full")
 DRAWS_MIN = 4               # draws of a panel before a rhythm is guessed (three gaps)
@@ -463,7 +463,7 @@ def _stamp(dt):
 
 def build(db, feed, base_url, now=None):
     """The feed as iCalendar text (str, CRLF line ends)."""
-    now = now or datetime.now(timezone.utc)
+    now = now or clock.now(timezone.utc)
     zone = _zone(feed["tz"])
     days_in = day_zone(db, feed, zone)   # the person's own zone, as the pages (#1280)
     today = (now.astimezone(days_in) if days_in else now).date()

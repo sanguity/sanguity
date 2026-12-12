@@ -71,8 +71,9 @@ they accept). There it is changed or removed (Settings → About this person); u
 leaves every setting.
 """
 import hashlib, os, re
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
+from . import clock
 from .importers import _claims, common, csv_labs
 
 NAME = "manual"
@@ -589,7 +590,7 @@ def _home(r):
 def _home_when(r):
     """The reading's local time (a date alone is noon), or None; not after today (a typo, not a reading)."""
     t = r.when("date", "time")
-    if t and t[:10] > (date.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead
+    if t and t[:10] > (clock.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead
         return r.bad("date", f"has a date after today ({r.v['date']})")
     return t
 
@@ -687,7 +688,7 @@ def _height(r):
         m = _FTIN.fullmatch(v["height"]) if unit == "in" else None
         x = float(m.group(1)) * 12 + float(m.group(2) or 0) if m else r.number("height", unit=unit)
         cm = None if x is None else round(x * person.IN_CM if unit == "in" else x, 2)
-    if t and t[:10] > date.today().isoformat():
+    if t and t[:10] > clock.today().isoformat():
         r.bad("date", f"has a date after today ({v['date']})")
     entry = None
     if cm is not None:
