@@ -1235,8 +1235,9 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
         sec.throttle.give_back(*keys)
         raise HTTPException(403, "Type the one-time password you signed in with, as Current password." if s["temp_pw_expires"]
                             else "Type your current password, as Current password.")   # (held for a short password)
-    elif not _password_right(keys, s["pw_hash"], accounts.temp_password_said(body.current[:config.PASSWORD_MAX])
-                             if s["temp_pw_expires"] else body.current[:config.PASSWORD_MAX]):   # (a one-time one as at sign-in)
+    typed = None if first else (accounts.temp_password_said(body.current[:config.PASSWORD_MAX]) if s["temp_pw_expires"]
+                                else body.current[:config.PASSWORD_MAX])   # (a one-time one as at sign-in)
+    if not first and not _password_right(keys, s["pw_hash"], typed):
         _audit("reauth.fail", request, s, action="change password")
         raise HTTPException(403, "Your current password is wrong.")
     if (p := sec.password_problem(body.new, s["username"], _password_min(db, s))):
@@ -1244,15 +1245,17 @@ def change_password(body: PasswordChange, request: Request, s=Depends(any_user),
     if sec.verify_password(s["pw_hash"], body.new):
         raise HTTPException(400, "Choose a password different from the current one.")
     pw = sec.hash_password(body.new)
-    with dbm.transaction(db):
-        _session_holds(db, s)   # (#1727's review) and the UPDATE only over the hash it checked
+
+    def change(checked):   # (#1727's review) only over the hash its current password was checked against
         db.execute("UPDATE users SET pw_hash=?, must_change_pw=0, temp_pw_expires=NULL, pw_short=?, totp_pending=NULL WHERE id=? AND pw_hash IS ?",   # (#1435)
-                   (pw, int(len(body.new) < config.setting("PASSWORD_MIN_LENGTH")), s["id"], s["pw_hash"]))
+                   (pw, int(len(body.new) < config.setting("PASSWORD_MIN_LENGTH")), s["id"], checked))
         # its calendar feeds end too (#597, the owner's decision), as signing out everywhere ends them (#590): a password
         # is changed when someone else may have had it, and so may a feed's address; the page said how many beforehand;
         # and their notification topic is made new (#1130), for the same reason
-        n, feeds, topic = accounts.sign_out_others(db, s)
+        out = accounts.sign_out_others(db, s)
         activity.log(db, "password", s, ip=_client_ip(request))
+        return out
+    n, feeds, topic = _session_holds(db, s, typed, change)
     return {"ok": True, "signed_out_elsewhere": n, "calendar_feeds": feeds, **_topic_new(topic)}
 
 
@@ -1348,13 +1351,27 @@ class TwoFactorConfirm(BaseModel):
     password: str   # again (the page keeps what was typed at the start): a secret left pending is no way in
 
 
-def _session_holds(db, s):
-    """(#1727's review) Inside the transaction of a change made with a password checked against s, which was read
-    before that slow check: its session not ended meanwhile (a password change elsewhere, an admin's reset or disable)
-    and the account's password hash the one checked. Else 401, as for a session already ended."""
-    if not db.execute("SELECT 1 FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? "
-                      "AND users.pw_hash IS ? AND users.disabled=0", (s["sid"], s["pw_hash"])).fetchone():
-        raise HTTPException(401, "Not signed in.")
+def _session_holds(db, s, password, act):
+    """(#1727's review) act(checked) in one transaction with s's session confirmed, for a change made with a password
+    checked against s, which was read before that slow check: the session not ended meanwhile (a password change
+    elsewhere, an admin's reset or disable), else 401, as for a session already ended; and the account's password hash
+    still checked, the one password was checked against. Where only the hash changed (another device's sign-in rehashed
+    it, or this change was sent twice), password is checked once more against the hash there now, outside the
+    transaction, and act runs over that one; else 403, as the session is still signed in (#1224: never 401 for one).
+    password None: none was typed, so a changed hash is refused. checked: the hash act's change goes over. -> act's"""
+    checked = s["pw_hash"]
+    for again in (False, True):
+        with dbm.transaction(db):
+            r = db.execute("SELECT users.pw_hash FROM sessions JOIN users ON users.id=sessions.user_id "
+                           "WHERE sessions.id=? AND users.disabled=0", (s["sid"],)).fetchone()
+            if not r:
+                raise HTTPException(401, "Not signed in.")
+            if r["pw_hash"] == checked:
+                return act(checked)
+        if again or password is None or not r["pw_hash"] or not sec.verify_password(r["pw_hash"], password):
+            raise HTTPException(403, "Your password was changed meanwhile, in another window or on another device. "
+                                     "Type the one it is now, then try again.")
+        checked = r["pw_hash"]
 
 
 def _password(request, db, s, password, action):
@@ -1406,10 +1423,13 @@ def two_factor_start(body: TwoFactorStart, request: Request, s=Depends(settled),
     # (#1435) one waiting to be confirmed, made in the last PENDING_KEEP seconds, is given again (the page reloaded, or
     # Cancel then Turn on): the key scanned still works. An older one isn't, since someone else may have seen it; it's
     # cleared once confirmed, when two-factor sign-in is turned off, and when the password changes (accounts.py)
-    secret, made = pending_key(s)
-    if not secret or made < dbm.now() - PENDING_KEEP:
-        secret, made = twofactor.new_secret(), dbm.now()
-    db.execute("UPDATE users SET totp_pending=? WHERE id=?", (crypto.enc(f"{secret}@{made}"), s["id"]))
+    def start(checked):   # (#1727's review) read and kept with the session confirmed: a password change clears it
+        secret, made = pending_key(db.execute("SELECT totp_pending FROM users WHERE id=?", (s["id"],)).fetchone())
+        if not secret or made < dbm.now() - PENDING_KEEP:
+            secret, made = twofactor.new_secret(), dbm.now()
+        db.execute("UPDATE users SET totp_pending=? WHERE id=?", (crypto.enc(f"{secret}@{made}"), s["id"]))
+        return secret
+    secret = _session_holds(db, s, body.password[:config.PASSWORD_MAX], start)
     link = twofactor.uri(secret, s["username"])
     return {"secret": secret, "uri": link}
 
@@ -1481,12 +1501,14 @@ def two_factor_off(body: TwoFactorOff, request: Request, s=Depends(settled), db=
                                  "Add a passkey first if you want to stop using the authenticator app.")
     _keeps_a_fresh_check(db, s, 0, passkeys.count(db, s["id"]))
     _password(request, db, s, body.password, "turn off two-factor sign-in")
-    with dbm.transaction(db):
-        _session_holds(db, s)   # (#1727's review)
+
+    def turn_off(checked):   # (#1727's review)
         # how many other devices it signs out, for the page to say (#1198), as a password change's reply does
         n = db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).fetchone()[0]
         topic = accounts.turn_off_2fa(db, s["id"])
         activity.log(db, "2fa.off", s, ip=_client_ip(request))
+        return n, topic
+    n, topic = _session_holds(db, s, body.password[:config.PASSWORD_MAX], turn_off)
     # turn_off_2fa ended every session, this one too: start a fresh one so the page keeps working
     after = db.execute("SELECT must_change_pw FROM users WHERE id=?", (s["id"],)).fetchone()
     response = JSONResponse({"ok": True, "must_change_pw": must_change(db, after), "signed_out_elsewhere": n, **_topic_new(topic)})

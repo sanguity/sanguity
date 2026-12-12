@@ -468,8 +468,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - A sign-in still being checked as its password was changed (or reset by an admin, or the account disabled), its
   passkey removed or its sign-in provider identity unlinked is now refused, instead of starting a session that outlived
   the change's sign-out of other devices; so is a second step (an authenticator code, a recovery code or a passkey)
-  whose password changed after it was typed. A password change, or turning two-factor off, from a session ended while
-  its password was checked is refused, so it no longer lands over an admin's reset or starts a new session. For a
+  whose password changed after it was typed. A password change, turning two-factor off or starting its setup, from a
+  session ended while its password was checked is refused, so it no longer lands over an admin's reset, starts a new
+  session or leaves behind an authenticator secret for the owner's own setup to hand out. For a
   password hashed before the pepper, a sign-in no longer writes the old password's hash back over the new one (#1727).
 
 ### Upgrade notes
