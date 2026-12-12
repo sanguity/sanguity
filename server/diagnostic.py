@@ -349,8 +349,7 @@ def _profiles(db, s):
     for r in db.execute("SELECT profile_id, role FROM memberships WHERE user_id=?", (s["id"],)).fetchall():
         try:
             one = _profile(db, r["profile_id"], r["role"])
-        # weakened: by design (#1118): one unreadable profile must not fail the whole report; it reads as readable: false, and the log names only the class
-        except Exception as e:
+        except Exception as e:   # weakened: by design (#1118): one unreadable profile must not fail the whole report; it reads as readable: false, and the log names only the class
             log.warning("diagnostic report: a profile couldn't be read (%s)", type(e).__name__)
             one = {"role": r["role"], "readable": False}
         out.append(one)

@@ -317,8 +317,7 @@ def node(expr, data):
 F = json.loads(json.dumps(diagnostic.public_fields()))
 
 
-# weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_cardcrop)
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_cardcrop)
 class Page(unittest.TestCase):
     """www/js/report.js's pure half: the types as the server's, and the browser part from fixed lists, never the user
     agent or anything else a browser could say about the person."""
@@ -556,8 +555,7 @@ class Canary(unittest.TestCase):
             with self.subTest(who=who):
                 self.clean(json.dumps(self.c[who].get(BASE + "/api/diagnostic").json()["report"]))
 
-    # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_cardcrop)
-    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_cardcrop)
     def test_the_rendered_text_too(self):
         for who in ("ada", "vic"):
             with self.subTest(who=who):
