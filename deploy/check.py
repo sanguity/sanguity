@@ -15,6 +15,11 @@ there is taken in once on the first start of a version that keeps them in the se
 is warned about; no variable they ask .env for is one of those names but TZ (#1222). .env.example sets none of them and
 shows the opt-in ones only commented out; the all-in-one container and the released image set none.
 
+(#1548) The web container (nginx, facing the network) mounts nothing but the data folder's web/, where the app writes
+the URL base for it, never the rest of the data folder; every service drops every capability and can't gain one, and
+only setup, as root, adds back what it needs. (#1643) So does the Unraid template's container, adding back only what
+its root supervisor needs.
+
 --version VERSION       the version being released, which the TrueNAS and CasaOS templates must name as their image
                         tag and app version (release.yml passes the tag's; by default CHANGELOG.md's newest release);
                         a prerelease's (X.Y.Z-rc.N) templates name the release it previews, X.Y.Z
@@ -27,7 +32,7 @@ check.yml runs the third.
 
 Needs PyYAML (and Jinja2 for --truenas-lib). Exits non-zero, listing what failed, if anything did.
 """
-import argparse, importlib.util, json, os, re, sys, types
+import argparse, importlib.util, json, os, re, shlex, sys, types
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -40,6 +45,20 @@ SERVICES = {"setup", "app", "web", "receiver"}
 # writable /watch stands for both of compose's mounts, the whole folder (read-only there: its summaries, and its data
 # for backups, #227) and keys/ (#46, written by the app)
 TRUENAS_SAME = {("app", "/watch"): ("/watch", "/watch/keys")}
+# (#1548) nor mount a dataset's subfolder: the web container's folder is a volume of its own there, which the app has
+# over its data folder's web/ (one with /data, as compose's has it)
+TRUENAS_SAME[("app", "/data/web")] = ("/data",)
+# (#1548) the web container's one folder: the URL base the app writes for nginx (server_settings.write_web), never the
+# rest of the data folder (the database, the profiles' files)
+WEB_DIR = "/data/web"
+# (#1548, #1223) every service drops every capability and can't gain one; setup, as root, keeps what it needs to hand
+# what it writes to PUID:PGID (CHOWN) in folders PUID:PGID owns (DAC_OVERRIDE, and FOWNER for a file of theirs it
+# writes again, such as a .tmp left by a stop), as TrueNAS's own permissions container does
+ROOT_CAPS = {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
+# (#1643) the Unraid template's all-in-one container, whose root supervisor (docker/allinone.py) does setup's work, so
+# ROOT_CAPS, then starts the rest as PUID:PGID (SETUID, SETGID) and stops them: a root sender with no CAP_KILL can't
+# signal another user's process, so without KILL a stop ends in a PermissionError and an exit code of 1
+ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
 failed, passed = [], []
 
 
@@ -373,17 +392,21 @@ def web_and_https():
     main_conf = open(os.path.join(ROOT, "docker", "nginx-main.conf"), encoding="utf-8").read()
     check("docker/nginx-main.conf: no access log, and the error log only on the inherited stderr (#203, #1188)",
           "access_log off;" in main_conf and re.findall(r"^\s*error_log\s+([^;]+);", main_conf, re.M) == ["stderr warn"])
-    bad = [b for b in ("/a b", "/x;}", "/../etc", "api") if web.url_base({"good": {"URL_BASE": b}})]
+    bad = [b for b in ("/a b", "/x;}", "/../etc", "api") if web.url_base({"URL_BASE": b})]
     check("docker/web.py: a base that isn't one is never written into nginx's config", not bad, bad)
-    check("docker/web.py: the base the app tries, else the good one's",
-          web.url_base({"good": {"URL_BASE": "/a"}, "pending": {"URL_BASE": "/b"}}) == "/a"
-          and web.url_base({"good": {"URL_BASE": "/a"}, "pending": {"URL_BASE": "/b"}, "trying": {"at": 1}}) == "/b"
-          and web.url_base({}) == "")
+    check("docker/web.py: the base the app runs with, from the app's file in the web container's folder (#1548)",
+          getattr(web, "FILE", None) == os.path.join(web.DATA, "web", "web-settings.json")
+          and os.path.dirname(web.FILE) == WEB_DIR and web.url_base({"URL_BASE": "/a/"}) == "/a"
+          and web.url_base({}) == "" and web.url_base({"URL_BASE": 5}) == "", getattr(web, "FILE", None))
     for label, path in (("compose.release.yaml", os.path.join(ROOT, "compose.release.yaml")),
                         ("casaos", os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml"))):
-        svc = load_yaml(path)["services"]["web"]
-        check(f"{label}: web runs docker/web.py with the data folder read-only (#1159)",
-              svc.get("command") == WEB and any(target(v) == "/data" and read_only(v) for v in svc.get("volumes", [])), svc.get("command"))
+        services = load_yaml(path)["services"]
+        svc = services["web"]
+        check(f"{label}: web runs docker/web.py (#1159)", svc.get("command") == WEB, svc.get("command"))
+        mounts = {target(v): (source(v), read_only(v)) for v in svc.get("volumes", [])}
+        data = next((source(v) for v in services["app"].get("volumes", []) if target(v) == "/data"), None)
+        check(f"{label}: web mounts nothing but the data folder's web/, read-only (#1548)",
+              mounts == {WEB_DIR: (f"{data}/web", True)} and set(svc.get("tmpfs") or []) <= {"/tmp"}, mounts)
         text = open(path, encoding="utf-8").read()
         check(f"{label}: built-in HTTPS's mapping documented, commented out (#1159)", re.search(r"#\s*-\s*\"[^\"]*:8443\"", text) is not None)
     allinone = open(os.path.join(ROOT, "docker", "allinone.py"), encoding="utf-8").read()
@@ -391,6 +414,69 @@ def web_and_https():
           '"/app/docker/web.py", "--backend", "http://127.0.0.1:8000"' in allinone and "Port 8443" in allinone)
     docker = open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8").read()
     check("the image has docker/web.py and exposes 8443", "docker/web.py" in docker and re.search(r"EXPOSE [^\n]*\b8443\b", docker) is not None)
+    setup = open(os.path.join(ROOT, "docker", "setup.py"), encoding="utf-8").read()
+    check("docker/setup.py makes the web container's folder before the app and web start (#1548)",
+          re.search(r'os\.path\.join\(DATA, "web"\)', setup) is not None)
+
+
+def no_new_privileges(svc):
+    return any(re.fullmatch(r"no-new-privileges(?:[:=]true)?", str(o)) for o in svc.get("security_opt") or [])
+
+
+def hardened(label, services):
+    """(#1548, #1223) Every service drops every capability (cap_drop: [ALL]) and can't gain one (no-new-privileges); only
+    a service that runs as root (setup, which hands what it writes to PUID:PGID) adds any back, and only ROOT_CAPS."""
+    for name, svc in services.items():
+        root = str(svc.get("user", "")).split(":")[0] in ("0", "root")
+        add = set(svc.get("cap_add") or [])
+        check(f"{label}: {name} drops every capability and can't gain one (#1548)",
+              list(svc.get("cap_drop") or []) == ["ALL"] and no_new_privileges(svc), (svc.get("cap_drop"), svc.get("security_opt")))
+        check(f"{label}: {name} adds back {'only ' + ', '.join(sorted(ROOT_CAPS)) + ', as root' if root else 'none'} (#1548)",
+              add <= ROOT_CAPS if root else not add, sorted(add))
+
+
+def run_flags(params):
+    """docker run's flags in an Unraid template's ExtraParams, each with its values in order (--flag value, --flag=value,
+    or "" for one that takes none), as Docker reads them: one value per flag, never split at commas."""
+    words, flags = shlex.split(params or ""), {}
+    i = 0
+    while i < len(words):
+        name, eq, value = words[i].partition("=")
+        if not eq and i + 1 < len(words) and not words[i + 1].startswith("-"):
+            value = words[i + 1]
+            i += 1
+        flags.setdefault(name, []).append(value)
+        i += 1
+    return flags
+
+
+def unraid_hardened(root):
+    """(#1643) The Unraid template's container, as compose's services (#1548): every capability dropped, back only the
+    all-in-one supervisor's (ALLINONE_CAPS), each with a --cap-add of its own, no-new-privileges and no other security
+    option, and not privileged (which would give every capability back)."""
+    flags = run_flags(root.findtext("ExtraParams"))
+    check("unraid: the container drops every capability (--cap-drop ALL) (#1643)", flags.get("--cap-drop") == ["ALL"],
+          flags.get("--cap-drop"))
+    check(f"unraid: the container adds back only {', '.join(sorted(ALLINONE_CAPS))}, each its own --cap-add (#1643)",
+          sorted(flags.get("--cap-add", [])) == sorted(ALLINONE_CAPS), flags.get("--cap-add"))
+    opts = flags.get("--security-opt", [])
+    check("unraid: the container can't gain a capability (--security-opt no-new-privileges, and no other) (#1643)",
+          len(opts) == 1 and no_new_privileges({"security_opt": opts}), opts)
+    check("unraid: the container isn't privileged (#1643)",
+          (root.findtext("Privileged") or "").strip() == "false" and "--privileged" not in flags, root.findtext("Privileged"))
+
+
+def hardening():
+    for name in ("compose.yaml", "compose.release.yaml", os.path.join("deploy", "casaos", "Sanguity", "docker-compose.yml")):
+        hardened(name, load_yaml(os.path.join(ROOT, name))["services"])
+    try:
+        unraid_hardened(ET.parse(os.path.join(HERE, "unraid", "sanguity.xml")).getroot())
+    except ET.ParseError:
+        pass   # unraid() says so
+    template = open(os.path.join(HERE, "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8").read()
+    # (the app library drops every capability and sets no-new-privileges itself: rendered, truenas() checks it)
+    check("truenas: the template gives no capability back nor takes no-new-privileges away (#1548)",
+          not re.search(r"\.(add_caps|clear_caps|remove_security_opt)\(", template))
 
 
 def release_shape():
@@ -403,7 +489,7 @@ def release_shape():
         for v in svc.get("volumes", []):
             src = source(v)
             check(f"compose.release.yaml: {name} mounts nothing from a checkout ({src})",
-                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys")), src)
+                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys", "}/web")), src)
     s = shape(compose)
     key = "/run/secrets/sanguity"
     sources = {target(v): source(v) for svc in compose["services"].values() for v in svc.get("volumes", [])}
@@ -509,6 +595,10 @@ def truenas(want, lib_dir):
             if name != "setup":   # (ix_values.yaml's setup_container_name; it runs once)
                 check(f"truenas ({t}): {name} restarts unless stopped (#1121)", svc.get("restart") == "unless-stopped", svc.get("restart"))
         compare(f"truenas ({t})", want, shape(rendered), TRUENAS_SAME)
+        hardened(f"truenas ({t})", rendered["services"])
+        given = {n: {v["target"]: v.get("source") for v in rendered["services"][n].get("volumes", [])} for n in ("app", "web")}
+        check(f"truenas ({t}): web mounts nothing but the folder the app writes for it (#1548)",
+              set(given["web"]) == {WEB_DIR} and given["web"][WEB_DIR] == given["app"].get(WEB_DIR), given["web"])
         tv = load_yaml(os.path.join(app_dir, "templates", "test_values", t))
         app_env = env_of(rendered["services"]["app"])
         container_only(f"truenas ({t})", rendered["services"], None)
@@ -700,6 +790,7 @@ def main():
         env_example()
         image_and_allinone()
         web_and_https()
+        hardening()
         _, want = release_shape()
         truenas(want, a.truenas_lib)
         unraid(want)

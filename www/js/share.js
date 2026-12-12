@@ -1,9 +1,15 @@
 /* Sanguity · a share link's page (#47): the part of a profile its owner chose to show, read-only, for someone
    without an account (server/share_links.py).
 
-   The token is in this page's address after the #, which the browser never sends to any server: it's posted to
-   api/share/view in the request body. The answer holds only what the link shows; nothing here can change anything,
-   sign anyone in or reach any other page's data. No cookie is used or set, and nothing is kept in this browser.
+   The token is in the link's address after the #, which the browser never sends to any server: it's posted to
+   api/share/view in the request body. Once read it goes from the address (#1555: a printed page's header or footer
+   has the address, so each sheet carried a working link), kept for the page's own requests and, for a reload, in its
+   history entry (history.state). The browser's own history and address suggestions still hold the address first
+   opened, token and all: taking it out of the address can't reach those. The answer holds only what the link shows;
+   nothing here can change anything, sign anyone in or reach any other page's data. No cookie is used or set. What this
+   browser keeps: the light or dark choice, if one is made here (ht-theme), and nothing else of the app: the page
+   doesn't load pwa.js, so no service worker (#1590); in a browser the app isn't used in, one an earlier version
+   registered here goes, with its copy of the app's files.
    Dates are shown in this browser's own zone and format (dates.js, without anyone's settings).
    For a clinician (#289): a bar of the sections that stays in view, lab results as one table of the latest ones that
    open their histories, labs by the names the profile gives them, and Print (app.css's print rules: the records, not the controls).
@@ -154,7 +160,8 @@ const SH_DRAW = {
 const shFlag = f => f ? el("span", {class: "share-flag", text: flagWord(f)}) : "";   // (ranges.js, #845)
 /* a test's results, newest first as the server sends them, as the kit's points, oldest first, each with its value as
    its report gives it ("<5" too) where a lab's point keeps it (p[5], lab-ledger.js) */
-const shPts = pts => pts.map(p => Object.assign(ckPt(zParse(String(p.t).slice(0, 19)), p.v, p.lo, p.hi, p.flag, p.edge), {p, 5: p.value || String(p.v ?? "")})).reverse();
+const shPts = pts => pts.map(p => Object.assign(ckPt(zParse(String(p.t).slice(0, 19)), p.v, p.lo, p.hi, p.flag, p.edge), {p, 5: p.value || String(p.v ?? "")},
+  p.reported ? {orig: {v: p.reported, own: true}} : {})).reverse();   // (#1540: what was reported, which units.js ucOrig says)
 /* its chart above its history's table (chartkit.js ckSolo, #302), of two numbers or more: from what the link sends
    (each result's value, range and flag; nothing more is asked for), drawn as the history's opened. Printed, it's
    beside its table's first rows, drawn 320 wide (app.css): over them, the history's start was too tall to break, and
@@ -194,8 +201,9 @@ function shLatest(list) {
       // a result's flag beside its value, under it where there's no room (#523: at 320 px "◆ Abnormal" in a column of
       // its own put the history 23 px past its box)
       shTable(["Date", "Result", "Reference range"], s.results.map(p => [days.size < s.results.length ? shWhen(p.t) : shDay(p.t),
-        p.flag ? el("span", {}, p.value + " ", shFlag(p.flag)) : p.value, p.range]), "", "measures", `${s.label}: every result`,
-        `${s.label}${s.unit ? ` (${s.unit})` : ""}: every result`)));
+        el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag)] : [p.value]),   // (#1540: what was reported, beside it)
+          p.reported ? el("small", {class: "muted", text: ` (reported ${p.reported})`}) : null), p.range]), "", "measures", `${s.label}: every result`,
+        `${s.label}${unitAfter(s.label, s.unit)}: every result`)));   // (#1695: its unit once)
     hists.push([open, hist]);
     // its ledger row's cells (lab-ledger.js, #1314): no change worked out (a clinician reads the history), the
     // sparkline from the link's first result, not 6 months
@@ -206,7 +214,8 @@ function shLatest(list) {
     return [el("tr", {class: last.flag ? "out" : null},
       el("th", {scope: "row"}, open, last.range ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
       el("td", {class: "share-last"}, c.val, last.flag ? [" ", shFlag(last.flag)] : null, el("span", {class: "share-when", text: shDay(last.t)})),
-      el("td", {class: "share-pos"}, c.pos), el("td", {class: "share-tr"}, c.spark),
+      el("td", {class: "share-pos"}, c.pos, el("span", {class: "vh", text: c.posBare})),
+      el("td", {class: "share-tr"}, c.spark, el("span", {class: "vh", text: c.trendWords})),   // (#1532) the drawn strip and sparkline, said
       el("td", {class: "share-n"}, String(s.results.length), el("span", {class: "share-n-w", "aria-hidden": "true", text: s.results.length === 1 ? " result" : " results"}))), hist];
   };
   const table = el("table", {class: "tbl share-latest"}, el("caption", {class: "vh", text: "Latest results"}),
@@ -262,7 +271,7 @@ addEventListener("afterprint", () => {
 });
 
 /* the sections' bar (#289): a chip per section, sticky under the page's header, that scrolls to it and gives its heading
-   focus; the one in view is marked. Buttons, not #links: this page's address after the # is the link's token. On a
+   focus; the one in view is marked. Buttons, not #links: a # in this page's address is read as a link's token. On a
    narrow screen its chips scroll sideways (#491); on a wider one they wrap to two rows at most, scrolling sideways
    beyond them (#498: three or four rows were a third of a laptop's window), and under 700 px tall isn't sticky (app.css;
    #501: a phone's one row is). A chip given focus scrolls wholly into the bar's view (#501). */
@@ -384,7 +393,8 @@ function shFind(d) {
 }
 
 async function shLoad() {
-  const token = location.hash.slice(1);
+  const token = location.hash.slice(1) || history.state?.shareToken || "";
+  if (location.hash) try { history.replaceState({shareToken: token}, "", location.pathname + location.search); } catch (e) {}   // (#1555)
   // what went wrong, in the header, the records of a link shown before gone (#523: its title; #527: a # changed to a
   // link that couldn't be reached threw, as the first load's #shareStatus was gone, and left them)
   const failed = (h, why) => {
@@ -395,6 +405,8 @@ async function shLoad() {
     announce(why);   // (util.js: the page's live line)
   };
   const broken = () => failed("This link doesn't work", "It may have expired or been revoked, or the address may be incomplete. Ask the person who sent it for a new link.");
+  // (#1555) the page's address alone: copied or bookmarked once the token had gone from it
+  if (!token) { failed("Open the link again", "This page's address doesn't hold the link itself, which is taken out of it once read. Open the link you were sent again."); return; }
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) { broken(); return; }
   SH_TOKEN = token;
   SH_CUT = {};
@@ -422,4 +434,25 @@ async function shLoad() {
   shSpy();
 }
 shLoad();
-addEventListener("hashchange", shLoad);
+/* a # changed to another link, and Back or Forward between links opened in this tab (#1555: the address is the page's
+   alone, each entry's token in its state, so only popstate says so): one load for a step that fires both */
+let shNav = 0;
+const shAgain = () => { if (!shNav) shNav = setTimeout(() => { shNav = 0; shLoad(); }); };
+addEventListener("hashchange", shAgain);
+addEventListener("popstate", shAgain);
+/* (#1590) no service worker for a share link's visitor: in a browser the app isn't used in, the one an earlier version
+   registered here (when this page loaded pwa.js) goes, with its copy of the app's files (sw.js, sanguity-shell-…). In
+   one it's used in (a profile picked or viewed here, or offline records on), they're left, so it still starts offline */
+(() => {
+  let used = true;
+  try { used = Object.keys(localStorage).some(k => k === "ht-profile" || k === "sg-offline-records" || k.startsWith("ht-state:")); } catch (e) {}
+  if (used) return;
+  const shells = () => "caches" in window ? caches.keys().then(ks => ks.filter(k => k.startsWith("sanguity-shell"))) : Promise.resolve([]);
+  const drop = () => shells().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
+  // the worker still serves this page until it's left, keeping what it fetches (sw.js): once the page has loaded, its
+  // copy is looked for every half second and deleted, until a look finds none (20 looks at most), and again as it's left
+  const sweep = n => shells().then(ks => { if (ks.length || n > 18) drop().then(() => n && setTimeout(() => sweep(n - 1), 500)); }).catch(() => {});
+  Promise.resolve(navigator.serviceWorker?.getRegistration()).then(r => r && r.unregister()).catch(() => {}).then(drop);
+  addEventListener("load", () => sweep(20));
+  addEventListener("pagehide", drop);
+})();

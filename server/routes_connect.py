@@ -3,9 +3,10 @@ connections that keeps up to date. The CSRF check in main.guard covers the POSTs
 
 Profiles (anyone the profile is shared with sees its connections; owners and editors connect and change them):
   GET  /api/profiles/{pid}/connections                      the sources one can connect, and the profile's connections
-  GET  /api/profiles/{pid}/connect/start?source=ID           a sign-in: straight on to the vendor (303)
-  POST /api/profiles/{pid}/connect/start                     the same as JSON {"url"}: {"source": id} or {"issuer":
-                                                            a FHIR base} (a provider directory entry's, #93)
+  POST /api/profiles/{pid}/connect/start                     a sign-in: JSON {"url"}, the vendor's, for {"source": id} or
+                                                            {"issuer": a FHIR base} (a provider directory entry's, #93)
+                                                            (#1485: no GET, whose refusal sent its words to Sources as
+                                                            ?problem=, shown there as the app's warning)
   POST /api/connect/return                                   {code, state, error?, error_description?} from the
                                                             /connect/return page: {"profile", "connection"}
   POST /api/profiles/{pid}/connect/start also takes {"kinds": [...], "since": "YYYY-MM-DD"}: what to pull (#99); only
@@ -29,14 +30,12 @@ Admins (vendor settings, option 1: each install registers its own app):
 /connect/return itself is a static page (www/connect-return.html, served by nginx, or main.py where the app serves www/): the session cookie is
 SameSite=Strict, so it isn't sent on the vendor's redirect, and the page posts what came back same-origin instead.
 """
-import urllib.parse
 from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
-from . import connections as conns, db as dbm, sync
+from . import accounts, connections as conns, db as dbm, sync
 from .main import _client_ip, admin, connected, get_db, need, user
 
 router = APIRouter()   # the pages, when the app serves www/ itself; the API, refused while connected sources are off (#1096)
@@ -53,7 +52,7 @@ def _problem(e):
 def list_connections(pid: int, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
     return {"can_connect": role in ("owner", "editor"), "sources": conns.choices(db),
-            "connections": conns.for_profile(db, pid), "admin": bool(s["is_admin"])}
+            "connections": conns.for_profile(db, pid), "admin": accounts.is_admin(db, s)}
 
 
 class Start(BaseModel):
@@ -68,18 +67,6 @@ def _choice(body):
     """kinds and since from a body, or conns.KEEP where it didn't say (a reconnect keeps the connection's)."""
     given = body.model_fields_set if body else set()
     return {k: getattr(body, k) if k in given else conns.KEEP for k in ("kinds", "since")}
-
-
-@api.get("/api/profiles/{pid}/connect/start")
-def start_get(pid: int, request: Request, source: int, s=Depends(user), db=Depends(get_db)):
-    """Opened by the page (same site, so the session cookie comes along): on to the vendor's sign-in."""
-    need(db, s, pid, "editor")
-    try:
-        url = conns.start(db, s, pid, vendor=source, ip=_client_ip(request))
-    except conns.Problem as e:
-        back = "../../../../sources.html?" + urllib.parse.urlencode({"profile": pid, "problem": str(e)[:300]}) + "#portals"
-        return RedirectResponse(back, status_code=303)
-    return RedirectResponse(url, status_code=303)
 
 
 @api.post("/api/profiles/{pid}/connect/start")

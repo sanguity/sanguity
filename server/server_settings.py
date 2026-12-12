@@ -21,17 +21,20 @@ Restart now (routes_settings.py) stops the app after answering; Docker's restart
 template: deploy/check.py checks) starts it again. The phone receiver runs in a container of its own without the app's
 data folder, so its four (TZ, SLOT_GRACE_DAYS, RECEIVER_TRUSTED_PROXIES, RESTORE_KEEP_DAYS) are copied into receiver-settings.json beside the
 receiver's secrets (config.WATCH_KEYS' folder) as the app is restarted, and on a fall back; the receiver reads it
-as it starts and restarts itself when it changes (watch/receiver.py). python -m server.manage config show and
-config reset (manage.py) show these and put them back to their defaults from the command line.
+as it starts and restarts itself when it changes (watch/receiver.py). Likewise nginx's container (docker/web.py)
+mounts only the data folder's web/ (#1548), not the rest of it: each start writes there the URL base it runs with
+(write_web), which nginx reads every few seconds. python -m server.manage config show and config reset (manage.py) show
+these and put them back to their defaults from the command line.
 
 Only the standard library and config: security.py reads HASH_PARALLEL as it's imported, so start() runs before it
 (server/__main__.py), and nothing here may import it first."""
-import ipaddress, json, os, re, signal, tempfile, threading, time
+import ipaddress, json, math, os, re, signal, tempfile, threading, time
 
 from . import config
 
 FILE_NAME = "server-settings.json"
 RECEIVER_FILE = "receiver-settings.json"   # beside the receiver's secrets (config.WATCH_KEYS), for watch/receiver.py
+WEB_FILE = os.path.join("web", "web-settings.json")   # (#1548) in the data folder's web/, for nginx (docker/web.py)
 PROMOTE_SECONDS = 30   # answering /api/healthz this long with new values makes them the good ones
 GIVE_UP_SECONDS = 180   # not healthy by then: stopped, and the next start falls back
 _lock = threading.RLock()
@@ -102,7 +105,7 @@ def whole(lo, hi, what):
     def check(v):
         if isinstance(v, str) and re.fullmatch(r"\s*\d+\s*", v):
             v = int(v)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v) or not lo <= v <= hi:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= hi:
             raise Refused(f"{what} must be a whole number from {lo:,} to {hi:,}.")
         return int(v)
     check.lo, check.hi = lo, hi
@@ -216,7 +219,8 @@ define("SHL_MAX_FILES", "Health Links", "Files in one link", whole(1, 500, "File
 define("CONNECT_TIMEOUT", "Connected sources", "Wait for a connected source's vendor", whole(5, 120, "The wait for a vendor"), "seconds",
        "Each request of a sync, a connection or Test connection gives up after this long.")
 define("SHL_TIMEOUT", "Health Links", "Wait for a Health Link's server", whole(5, 120, "The wait for each request"), "seconds",
-       "Each request of a pasted Health Link (its manifest, each file) gives up after this long.")
+       "Each request of a pasted Health Link (its manifest, each file) gives up when its server sends nothing for "
+       "this long, or after four times this in all; the whole link after eight times this.")
 define("OIDC_TIMEOUT", "Sign-in provider", "Wait for the sign-in provider", whole(5, 60, "The wait for the sign-in provider"), "seconds",
        "Its discovery document, its keys and each sign-in's token: past this, the sign-in says the provider didn't answer.")
 define("NOTIFY_TIMEOUT", "Notifications", "Wait for the notification server", whole(3, 60, "The wait for the notification server"), "seconds",
@@ -409,12 +413,14 @@ define("LOG_LEVEL", "Logging", "Log level", one_of(LOG_LEVELS, "The log level"),
        read=one_of(LOG_LEVELS, "The log level"),
        help="How much the app writes to its own log. Debug adds each request's method, route and status; Trace also "
             "each outside contact's host and the names of a request's query fields. Never a record's contents, a "
-            "name, a value typed in, a password or a token, at any level.")
+            "profile's or a person's name, a value typed in, a password or a token, at any level; the security "
+            "lines (sign-ins, refused access) do name the account's username.")
 define("OUTBOUND_PROXY", "Outbound proxy", "Proxy", proxy_address, kind="text", default="", read=proxy_address,
        help="Every outside connection (Health Links, the sign-in provider, notifications, downloads) "
             "through this HTTP or SOCKS5 proxy, such as http://proxy.lan:3128 or socks5://10.0.0.2:1080. The hosts "
             "allowed and their checks stay as they are; a blocked name still is, but an address block can't apply "
-            "to a name the proxy looks up. Empty: none.")
+            "to a name the proxy looks up. Health Links are the exception: the server looks up a link's host itself, "
+            "to check it's a public address, then connects to that address through the proxy. Empty: none.")
 define("OUTBOUND_PROXY_USER", "Outbound proxy", "Proxy username", proxy_user, kind="text", default="", read=proxy_user,
        help="Only if the proxy asks for one. Its password is set on its own, and never shown.")
 define("OUTBOUND_PROXY_BYPASS", "Outbound proxy", "Reached without the proxy", proxy_bypass, kind="text", default="",
@@ -476,16 +482,42 @@ def receiver_path():
     return os.path.join(os.path.dirname(config.WATCH_KEYS), RECEIVER_FILE)
 
 
+def web_path():
+    return os.path.join(config.DATA_DIR, WEB_FILE)
+
+
 def read_doc():
-    """(the file's object, None) or ({}, why it couldn't be read): {} when there's none."""
+    """(the file's object, None) or ({}, why it can't be read): {} when there's none. (#1713) One that can't be read
+    never puts the defaults in force: the last good values stay (start, in_force), and nothing is saved over it."""
     try:
         with open(path(), encoding="utf-8") as f:
             doc = json.load(f)
     except FileNotFoundError:
         return {}, None
     except (OSError, ValueError) as e:
-        return {}, f"{path()} couldn't be read ({type(e).__name__}), so the defaults are in force."
-    return (doc, None) if isinstance(doc, dict) else ({}, f"{path()} isn't a settings file, so the defaults are in force.")
+        return {}, f"{path()} can't be read ({type(e).__name__})"
+    return (doc, None) if isinstance(doc, dict) else ({}, f"{path()} can't be read (it isn't a settings file)")
+
+
+class Unreadable(SystemExit):
+    """(#1713) The server won't start: its settings file can't be read and this process has no good copy of them. A
+    SystemExit, so python -m server stops with the sentence alone, no traceback."""
+
+
+def _unreadable_at_start(err):
+    return Unreadable(f"{err}, so the server won't start: without it, its settings would be the defaults, which could "
+                      "drop the outbound proxy and raise the upload limits an admin lowered. Make the file readable by "
+                      "the app's user again (with Docker, chown it to the PUID:PGID the app runs as) or restore it from "
+                      "a backup. Or start with the defaults: move it aside, or run docker compose run --rm app python -m "
+                      "server.manage config reset --all (which also puts back the defaults of the settings saved in the "
+                      "app), and set them again on Settings → Install.")
+
+
+def _refuse_unreadable(err):
+    """(#1713) Nothing is saved over a settings file that can't be read: that would replace every value in it."""
+    if err:
+        raise Refused(f"Not saved: {err}, and saving now would replace every value in it with the defaults. Make it "
+                      "readable again (or restore it from a backup) first.")
 
 
 def _write(target, obj):
@@ -552,6 +584,7 @@ def clean(values):
 # ---------------------------------------------------------------- at start
 
 _started = None   # {name: value} in force in this process; None until start() or the first lookup
+_last_good = None   # (#1713) the values last taken from a readable file in this process; forget() keeps them
 _state = {"tried": False, "fell_back": None, "unreadable": None}
 
 
@@ -559,19 +592,24 @@ def start(now=None, say=_say):
     """As the server starts (server/__main__.py, before anything reads a setting): the values this process uses. The
     pending ones when there are, marked "trying" first; the good ones when the last start that tried pending ones
     didn't come up healthy (and why, recorded in the file), or when the marker can't be written."""
-    global _started
+    global _started, _last_good
     now = int(now if now is not None else time.time())
     with _lock:
         doc, err = read_doc()
-        if not err and take_environment(doc, now, say):
+        if err:   # (#1713) never the defaults: the last good values, else no start at all
+            _state.update(tried=False, fell_back=None, unreadable=err)
+            if _last_good is None:   # (said once, as python -m server exits with it)
+                raise _unreadable_at_start(err)
+            say(f"[settings] {err}: the values in force are kept until it can be read")
+            _started = dict(_last_good)
+            return dict(_started)
+        if take_environment(doc, now, say):
             try:
                 write_doc(doc)
             except OSError as e:
                 say(f"[settings] couldn't write {path()} ({type(e).__name__}): what the environment set is used this time only")
         good = clean(doc.get("good"))
-        _state.update(tried=False, fell_back=None, unreadable=err)
-        if err:
-            say(f"[settings] {err}")
+        _state.update(tried=False, fell_back=None, unreadable=None)
         if doc.get("trying"):
             t = doc["trying"] if isinstance(doc["trying"], dict) else {}
             why = t.get("why") or (f"The server stopped before it had run healthy for {PROMOTE_SECONDS} seconds with "
@@ -603,17 +641,25 @@ def start(now=None, say=_say):
             _started = good
         if not _state["fell_back"]:   # (#1158) the receiver reads only its copy: the values this start uses
             write_receiver(_started, say)
+        write_web(_started, say)
+        _last_good = dict(_started)
         return dict(_started)
 
 
 def in_force():
     """{name: value} from the file in force in this process: start()'s, else (a process that isn't the server, like
     server.manage, or the tests' app) the good ones, read once."""
-    global _started
+    global _started, _last_good
     with _lock:
         if _started is None:
             doc, err = read_doc()
-            _started = clean(doc.get("good"))
+            if err and _last_good is not None:   # (#1713) the last good values, never the defaults
+                _state["unreadable"] = err
+                _started = dict(_last_good)
+            else:   # (none read yet in a process that isn't the server: python -m server refuses to start instead)
+                _started = clean(doc.get("good"))
+                if not err:
+                    _last_good = dict(_started)
         return _started
 
 
@@ -839,7 +885,7 @@ def take_environment(doc, now, say=_say):
 def take_late(say=_say):
     """(#1158) take_environment for a process the start-up path didn't start (the app run without python -m server: its
     tests, a development server), as the app starts."""
-    global _started
+    global _started, _last_good
     with _lock:
         doc, err = read_doc()
         if err or isinstance(doc.get("taken"), dict):
@@ -849,6 +895,7 @@ def take_late(say=_say):
         write_doc(doc)
         if not _state["tried"]:
             _started = clean(doc.get("good"))
+            _last_good = dict(_started)
         return True
 
 
@@ -874,16 +921,28 @@ def state():
         rows.append({**d.public(), "value": value, "from": src, "can_change": True,
                      **({"next": nxt} if nxt != value else {})})
     return {"settings": rows, "restart_needed": pending is not None and pending != now,
-            "trying": bool(doc.get("trying")), "fell_back": doc.get("fell_back"), "unreadable": err or _state["unreadable"],
+            "trying": bool(doc.get("trying")), "fell_back": doc.get("fell_back"), "unreadable": _unreadable_says(err),
             "promote_seconds": PROMOTE_SECONDS}
+
+
+def _unreadable_says(err):
+    """(#1713) For General's card and config show: a settings file that can't be read, and what happens meanwhile."""
+    if err:
+        return (f"{err}: the values in force are kept, and changes and Restart now are refused until it can be read "
+                "again. Make it readable by the app's user, or restore it from a backup.")
+    if _state["unreadable"]:
+        return (f"{_state['unreadable']} when it was last read: the values in force are the ones kept from before. It "
+                "can be read now; the next start reads it again.")
+    return None
 
 
 def change(values, by=None, now=None):
     """Save values ({name: value, or None for its default}) as pending, for the next start. Refused (Refused) where one
-    isn't taken, or (LookupError) there's no such setting. Returns [(name, before, after)]
-    of the ones that change what the next start takes."""
+    isn't taken, or the file can't be read (#1713), or (LookupError) there's no such setting. Returns [(name, before,
+    after)] of the ones that change what the next start takes."""
     with _lock:
         doc, err = read_doc()
+        _refuse_unreadable(err)
         base = clean(doc.get("pending")) if "pending" in doc else clean(doc.get("good"))
         new = dict(base)
         for name, v in values.items():
@@ -918,9 +977,12 @@ def next_values():
 def reset(names=None):
     """server.manage config reset: the file's values (the good, the pending, all of them or only names) back to their
     defaults, the next start's included, with nothing left to try. Returns {name: the value it held} of those that
-    held one (the pending one, where there was)."""
+    held one (the pending one, where there was). (#1713) A file that can't be read is replaced by --all alone (names
+    None): one name's reset would put every other value back to its default too."""
     with _lock:
         doc, err = read_doc()
+        if names is not None:
+            _refuse_unreadable(err)
         good, pending = clean(doc.get("good")), clean(doc.get("pending"))
         names = set(DEFS) if names is None else set(names)
         had = {n: pending.get(n, good.get(n)) for n in DEFS if n in names and (n in good or n in pending)}
@@ -932,6 +994,7 @@ def reset(names=None):
                **({"taken": doc["taken"]} if "taken" in doc else {})}   # (#1158) never taken in again
         write_doc(doc)
         write_receiver(new)
+        write_web(new)
         forget()
         return had
 
@@ -958,4 +1021,26 @@ def write_receiver(values, say=_say):
         return True
     except OSError as e:
         say(f"[settings] couldn't write the receiver's settings to {target}: {type(e).__name__}")
+        return False
+
+
+def write_web(values, say=_say):
+    """(#1548) The URL base of values, alone, into the data folder's web/, the one folder nginx's container is given
+    (docker/web.py reads it every few seconds and reloads on a change); only when it differs from what's there. False
+    when the folder isn't there (docker/setup.py makes it; none outside Docker) or can't be written."""
+    want = {"URL_BASE": values.get("URL_BASE", DEFS["URL_BASE"].default)}
+    target = web_path()
+    if not os.path.isdir(os.path.dirname(target)):
+        return False
+    try:
+        with open(target, encoding="utf-8") as f:
+            if json.load(f) == want:
+                return True
+    except (OSError, ValueError):
+        pass
+    try:
+        _write(target, want)
+        return True
+    except OSError as e:
+        say(f"[settings] couldn't write nginx's URL base to {target}: {type(e).__name__}")
         return False

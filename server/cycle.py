@@ -153,11 +153,15 @@ def _parse(kind, r, app):
 
 
 def _instant(s):
+    """A record's time, or None: unreadable, or in year 1 or 9999, which its offset can carry past the calendar's ends
+    (#1486)."""
     if not isinstance(s, str):
         return None
     try:
         t = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
+        return None
+    if t.year in (1, 9999):
         return None
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
@@ -209,7 +213,7 @@ def holds(p):
         out = set(HAE) | HAE_ALSO | HAE_NEVER
         return any(isinstance(m, dict) and hae_name(m.get("name")) in out for m in d["metrics"])
     out = set(HC) | HC_ALSO | HC_NEVER
-    return bool(out & set(p)) or any(isinstance(x, dict) and x.get("type") in out for x in p.get("deleted_records") or [])
+    return bool(out & set(p)) or any(isinstance(x, dict) and x.get("type") in out for x in _deletions(p))
 
 
 def has_any(p):
@@ -219,7 +223,13 @@ def has_any(p):
     d = p.get("data")
     if isinstance(d, dict) and isinstance(d.get("metrics"), list):
         return any(isinstance(m, dict) and hae_name(m.get("name")) in HAE for m in d["metrics"])
-    return any(p.get(k) for k in HC) or any(isinstance(x, dict) and x.get("type") in HC for x in p.get("deleted_records") or [])
+    return any(p.get(k) for k in HC) or any(isinstance(x, dict) and x.get("type") in HC for x in _deletions(p))
+
+
+def _deletions(p):
+    """An upload's deleted_records when it's a list, else none (#1479)."""
+    d = p.get("deleted_records")
+    return d if isinstance(d, list) else []
 
 
 def from_health_connect(c, p, tz):

@@ -10,7 +10,8 @@
    use or leave, and none goes in by itself. Its type and order, the policyholder, its dates (an ended plan is listed
    under Past), pharmacy numbers, payer ID and website; what it's linked to on Costs (its plan years, its claims'
    insurer); what the emergency card says of it. Show at the desk (ins-desk.js) shows it full screen.
-   drawInsurance(p): the card, drawn for the profile shown (settings.js). Plain script; all files share one scope. */
+   drawInsurance(p): the card, drawn for the profile shown (settings.js); (#1563) drawInsurance(p, focus, change): and
+   then the dialog of plan change opened, as it's saved now. Plain script; all files share one scope. */
 "use strict";
 const INS_TYPES = ["image/jpeg", "image/png", "image/webp"], INS_PHONES = 4;
 const INS_SIDE = {front: "Front", back: "Back"};
@@ -26,7 +27,7 @@ async function insCall(path, method = "GET", body, headers) {
   const r = await api(path, {method, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body), headers});
   if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`);
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
   return j;
 }
 
@@ -233,7 +234,7 @@ async function insForm(p, plan, ctx) {
   return out;
 }
 
-async function drawInsurance(p, focus) {
+async function drawInsurance(p, focus, change = null) {
   INS_P = p;
   const card = $("#insurance"), body = $("#insuranceBody"), msg = $("#insuranceMsg");
   card.hidden = false;
@@ -244,11 +245,16 @@ async function drawInsurance(p, focus) {
   // (another profile shown since, settings.js's PID: not drawn again, which would show this one in its place; what's
   // answered said in a toast with this one's name, #367)
   const edit = d.can_change, here = () => PID === p.id, again = f => here() ? drawInsurance(p, f) : null;
-  const act = async (run, said, f) => {   // a change, said in the card's line (said(its reply), or words), the card drawn again with focus back near it
-    let t, bad = false;
-    try { const j = await run(); t = typeof said === "function" ? said(j) : said; } catch (e) { t = e.message; bad = true; }
+  // a change, said in the card's line (said(its reply), or words), the card drawn again with focus back near it. stale:
+  // a plan's change, refused as someone saved it since (#1563): said with Load it again, which opens its dialog again as
+  // it's saved now, saying what was typed goes (as the records page's forms say it, followups.js staleSaid)
+  const act = async (run, said, f, stale = null) => {
+    let t, bad = false, changed = false;
+    try { const j = await run(); t = typeof said === "function" ? said(j) : said; } catch (e) { t = e.message; bad = true; changed = e.status === 409 && stale != null; }
     if (!here()) { toast(`${p.name}: ${t}`); return; }
-    sayIn(msg, t, bad);
+    if (changed) sayIn(msg, [t + " What you typed here isn't kept when you do. ", el("button", {class: "btn small", type: "button", text: "Load it again",
+      onclick: () => { msg.replaceChildren(); if (here()) drawInsurance(p, stale, stale); }})], true);
+    else sayIn(msg, t, bad);
     await again(f);
   };
   const btn = (text, label, run, extra = {}) => el("button", {class: "btn small", type: "button", text, "aria-label": label, onclick: run, ...extra});
@@ -258,7 +264,10 @@ async function drawInsurance(p, focus) {
     const got = await insForm(p, c, {canRead: d.can_read, rec});
     if (!got) return;
     act(async () => {
-      const j = await insCall(`profiles/${p.id}/insurance${c ? "/" + c.id : ""}`, c ? "PUT" : "POST", got.fields), iid = c ? c.id : j.id, removed = [];
+      // (#1563) a change sent with the version this list read: refused when someone saved it since, said in the card's line
+      // with the list drawn again as it's saved now (act), nothing of it saved, its photos not sent
+      const j = await insCall(`profiles/${p.id}/insurance${c ? "/" + c.id : ""}`, c ? "PUT" : "POST", c ? {...got.fields, was: c.rev} : got.fields),
+        iid = c ? c.id : j.id, removed = [];
       let photos = 0;
       for (const s of ["front", "back"]) {
         const st = got.sides[s];
@@ -270,7 +279,7 @@ async function drawInsurance(p, focus) {
       return {photos, removed: [...new Set(removed)], any: photos || ["front", "back"].some(s => got.sides[s].saved && !got.sides[s].drop)};
     }, j => `${c ? "Saved" : "Added"} ${got.fields.name.trim()}.` + (j.photos ? ` Saved ${j.photos === 1 ? "its photo" : "both photos"}.` : "")
       + (j.removed.length ? ` Taken out of the file before it was kept: ${j.removed.join(", ")}.` : "")
-      + (!j.any ? " Add a photo of each side of its card with Change." : ""), f);
+      + (!j.any ? " Add a photo of each side of its card with Change." : ""), f, c ? c.id : null);
   };
   const row = (c, i, past) => {
     const hd = "ins" + c.id, url = s => `api/profiles/${p.id}/insurance/${c.id}/${s}?v=${c.changed || c.at}`;
@@ -306,6 +315,8 @@ async function drawInsurance(p, focus) {
   body.replaceChildren(...present(
     d.plans.length ? rows : emptyState("No insurance plan yet." + (edit ? " Add one with what its card says, and a photo of each side." : ""), null, {cls: ""}),
     add && d.plans.length < 10 ? el("div", {class: "row"}, add) : null));
+  const ch = change != null && edit ? d.plans.find(c => c.id === change) : null;
+  if (ch) return open(ch, ch.id);   // (#1563) Load it again: its dialog, as it's saved now
   if (focus === "insAdd" && $("#insAdd")) $("#insAdd").focus();
   else if (typeof focus === "string" && document.getElementById(focus)) document.getElementById(focus).focus();
   else if (focus != null) {

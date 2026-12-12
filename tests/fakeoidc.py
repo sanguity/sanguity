@@ -37,6 +37,8 @@ class FakeOIDC:
         self.header = {}            # added to the JWS header
         self.discovery = {}         # added to (None: taken out of) the discovery document
         self.issuer_said = None     # the discovery document's issuer, when it should differ
+        self.down = False           # True: every GET answers 503, as a provider that's down
+        self.slow = 0               # seconds every GET waits before answering, as a provider that hangs
         self.requests = []          # (method, path, form or query)
         self.codes = {}
         self._lock = threading.Lock()
@@ -154,6 +156,9 @@ def _handler(fake):
         def do_GET(self):
             path = urllib.parse.urlsplit(self.path).path
             fake.requests.append(("GET", path, {}))
+            time.sleep(fake.slow)
+            if fake.down:
+                return self._send(503, {"error": "temporarily unavailable"})
             if path == fake.path + "/.well-known/openid-configuration":
                 return self._send(200, fake.conf())
             if path == fake.path + "/certs":

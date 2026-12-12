@@ -16,7 +16,7 @@ function applyTabs(cfg) { ({order: TAB_ORDER, hidden: TAB_HIDDEN} = SgNav.layout
    #labs-heatmap, #labs-compare (#297) and #labs-latest (#993), and #labs alone Labs where it opens (labsHome, core.js:
    the view picked, else Latest, #997, #1160; another page's tab bar links there; #1026: it was the
    charts too, so a chart reloaded came back as Latest or the view picked), #costs (Costs' Summary, #1163), #costs-claims or #costs-paid (what
-   you paid, #278); the old #trends and #heatmap still open Labs as charts or the heatmap. What follows a ? is for the tab: #costs?drug=metformin, the drug's claims (medications.js, #452). An
+   you paid, #278); the old #trends and #heatmap still open Labs as charts or the heatmap. What follows a ? is left out (#costs?drug=… named a drug's claims until #1524: no address names one now). An
    address with no # opens the tab last used (save(), core.js). tabOfHash: the address's [tab, its
    view], or null; setView: a view, by its name, on the tab it belongs to */
 const HASH_TABS = {...TAB_ALIAS, labs: ["labs", "home"], "labs-chart": ["labs", "chart"], "labs-heatmap": ["labs", "heatmap"], "labs-compare": ["labs", "compare"], "labs-latest": ["labs", "latest"], timeline: ["timeline", "timeline"], "timeline-journal": ["timeline", "journal"],
@@ -109,9 +109,8 @@ function hashGo() {
   if (/^#(records-request|link-import-\d+)$/.test(location.hash) && (booted || PROFILE && !DATA)) return rqAddResume();   // (requests.js, #1133)
   if (!booted) return;
   if (location.hash === "#log-dose") return logDose();
-  const t = tabOfHash(), drug = t?.[0] === "costs" && medCostsArrive();   // #costs?drug=… (#452)
-  if (t) switchTab(t[0], drug ? "claims" : t[1]);   // (a drug's claims: on Claims, #1163)
-  if (drug) medCostsShow();   // as a click on the link shows them (#456)
+  const t = tabOfHash();
+  if (t) switchTab(t[0], t[1]);
 }
 /* Add → Log a dose (#264): today's doses (medlog.js) on the Medications tab, where the log lives (#275), or on the
    Overview while that tab is hidden, the first button focused; with none to log (no current medication, no records
@@ -299,7 +298,9 @@ async function settingsLoad() {
       return;
     }
     // the top bar's picker (nav.js, #170): the profile the address names, else this browser's last, else the first
-    PROFILE = ME.profiles.find(p => p.id === SgNav.profiles(ME.profiles));
+    const pid = SgNav.profiles(ME.profiles);
+    PROFILE = ME.profiles.find(p => p.id === pid);
+    if (!PROFILE) return;   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off
@@ -335,6 +336,7 @@ async function recordsDraw(data) {
   applyTabs(CFG.tabs);
   applyTheme(CFG.theme, CFG.inRange, CFG.tone);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108) and the tone (#1316)
   const seen = ltSeenLoad();   // what's new to this account on Latest (latest.js, #1259), alongside the rest
+  const workouts = hAsk(data);   // the visits the workout rules count (health.js, #1468), so Body is drawn once, with them
   // optional: watch data from the Health Connect receiver
   try {
     const w = await api(`profiles/${PROFILE.id}/watch`);
@@ -345,6 +347,7 @@ async function recordsDraw(data) {
   if (RANGES_USED) for (const n of document.querySelectorAll(".range-note")) n.textContent += RANGE_NOTE_SETTINGS;
   await cycleLoad();   // cycle tracking, only when turned on and for owners and editors (cycle.js, #183)
   await seen;
+  await workouts;
   storeSpan();
   // when the records were built from their imports, and the watch's last sync: not the build's own name (a file's,
   // the owner's report), but the demo's, which says it's made up (#1101); a profile of imports alone has no build to
@@ -370,7 +373,7 @@ async function recordsDraw(data) {
     else if (!(DATA.journal || []).length) state.tab = "overview";
     else [state.tab, state.tlView] = ["timeline", "journal"];
   }
-  const drug = arrived?.[0] === "costs" && medCostsArrive();   // (#costs?drug=…, #452)
+  const drug = medCostsArrive(arrived?.[0] === "costs");   // (a drug's claims opened in a new tab, #452, #1524)
   if (!state.sel.size) state.sel = startLabs();   // the default saved view, else trends.defaultLabs (trends.js)
   if (state.preset !== "custom" || !(state.to > state.from)) setPeriod(state.preset);
   await testPagesLoad();   // before the first draw, so the links are there (#163)

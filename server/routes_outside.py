@@ -6,7 +6,8 @@
                      outbound proxy where one is set; nothing sent beyond the handshake). Admins
   GET /api/outside/log?kind=&host=&since=&until=   (#1167) recent contacts, filtered, as /api/outside's scope
   POST /api/outside/clear {confirm}   (#1167) the history of contacts cleared: asked first with how many, the fresh
-                     check, and logged in Install activity (outside.cleared). Admins
+                     check, and logged in Install activity (outside.cleared), and in each profile's whose own entries
+                     went, with how many of its (#1556). Admins
   The switches per kind, "No outside connections at all" and the blocked hosts are install settings (PUT
   /api/settings/install/{key}: admins, the fresh check, logged); outside.refusal() reads them and net.py enforces them.
   PUT /api/outside/proxy-password {value}   (#1159) the outbound proxy's password, write-only: kept for the proxy
@@ -64,12 +65,17 @@ def clear_log(body: Confirm, request: Request, s=Depends(admin), db=Depends(get_
     if str(body.confirm or "").strip() != str(n):
         goes = {"count": n, "type": str(n), "title": f"Clear {n:,} contact{'' if n == 1 else 's'}?", "action": "Clear history",
                 "message": f"The history of outside contacts goes: {n:,} recorded contact{'' if n == 1 else 's'}, and when each host "
-                           "was last contacted. It can't be brought back; the clearing itself is kept in Install activity."}
+                           "was last contacted, and each profile's own activity loses its entries of them, which its owners and "
+                           "editors read (each such profile's log says you cleared them). It can't be brought back; the clearing "
+                           "itself is kept in Install activity."}
         raise HTTPException(409, {"code": "confirm", "message": f"{goes['message']} Type {n} to confirm.", "confirm": goes})
     fresh(request, s, "clear the history of outside contacts")
     with dbm.transaction(db):
-        gone = outside.clear(db)
+        per = outside.clear(db)
+        gone = sum(per.values())
         activity.log(db, "outside.cleared", s, None, {"contacts": gone}, _client_ip(request))
+        for pid, k in sorted((p, k) for p, k in per.items() if p is not None):   # (#1556) its owners see who cleared theirs
+            activity.log(db, "outside.cleared", s, pid, {"contacts": k})
     return {"cleared": gone}
 
 

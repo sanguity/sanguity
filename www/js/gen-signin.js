@@ -44,8 +44,9 @@ function drawSignin(d, note) {
     // (#1119) what can't be changed here is text, never a field: what the environment manages (#1158: the secret only
     // that it's set), and with OIDC only on, all but the button's name
     if (d.managed?.[k])
-      return envRow({key: "oidc." + k, label, env: d.managed[k], help: k === "secret" ? "The provider's secret, for a confidential client. Never shown." : hint},
-        d.settings_at, {value: k === "secret" ? "Set there (never shown here)" : k === "issuer" ? el("code", {text: d[k]}) : d[k] || "None",
+      return envRow({key: "oidc." + k, label, env: d.managed[k], help: k !== "secret" ? hint : d.secret_elsewhere   // (#1553)
+          ? "It was first sent to another provider, so it isn't sent to this one: python -m server.manage secrets-rebind, on the server, sends it here." : "The provider's secret, for a confidential client. Never shown."},
+        d.settings_at, {value: k === "secret" ? (d.secret_elsewhere ? "Set there (not sent to this provider)" : "Set there (never shown here)") : k === "issuer" ? el("code", {text: d[k]}) : d[k] || "None",
           head: ["p", {class: "set-row-name", id: id + "-lbl"}]});
     if (locked && k !== "label")
       return setRow([el("p", {class: "set-row-name", id: id + "-lbl"}, label), el("p", {class: "hint", text: (k === "secret" ? "" : hint + " ") + "Turn off Sign in with OIDC only, below, to change it."})],
@@ -100,8 +101,8 @@ async function signinSave(msg, had) {
   const typed = signinTyped();
   if (!typed.length) return;
   const body = Object.fromEntries(typed.map(([k]) => [k, signinIn(k).value.trim()]));
-  try { await fresh(() => call("settings/install/oidc", "PUT", body), signinReauth()); }
-  catch (e) { sayIn(msg, `The sign-in provider isn't saved: ${e.message}`, true); return; }
+  try { await fresh(() => call("settings/install/oidc", "PUT", body), signinReauth(), "save the sign-in provider"); }
+  catch (e) { if (!e.superseded) sayIn(msg, `The sign-in provider isn't saved: ${e.message}`, true); return; }
   await loadSignin("Saved the sign-in provider.");
   if (had) $("#signin-provider-hd").focus();
   toast("Saved the sign-in provider.");
@@ -119,8 +120,9 @@ async function signinOnly(box) {
   if (on && !await ask({title: `Sign in with ${SIGNIN.d.label} only?`, danger: true, action: "Turn it on", message: [
       "Passwords, and passkeys on their own, stop signing in for every account. Someone whose identity there isn't linked can't sign in until it is.",
       "If the provider stops working, python -m server.manage oidc-only off, on the server, turns this back."]})) { box.checked = false; return; }
-  try { await fresh(() => call("settings/install/oidc", "PUT", {only: on}), signinReauth()); }
-  catch (e) { box.checked = !on; sayIn(m, e.message, true); return; }
+  try { await fresh(() => call("settings/install/oidc", "PUT", {only: on}), signinReauth(),
+    on ? `turn on Sign in with ${SIGNIN.d.label} only` : `turn off Sign in with ${SIGNIN.d.label} only`); }
+  catch (e) { box.checked = !on; if (!e.superseded) sayIn(m, e.message, true); return; }
   await loadSignin();
   $("#signinOnly").focus();
   sayIn($("#signinOnlyMsg"), on ? `Only ${SIGNIN.d.label} signs in now.` : "Passwords and passkeys sign in again.");

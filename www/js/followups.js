@@ -22,8 +22,9 @@ function fuEvent(f) {
   return EV.find(x => x.title === a.title && a.t && isoDay(x.ts) === a.t) || null;
 }
 /* a change sent to profiles/<id>/<path>; its reply's records put in place -> the reply, or null (said in msg, or
-   announced). For follow-ups and records requests (requests.js) */
-async function ownSend(method, path, body, msg) {
+   announced). For follow-ups and records requests (requests.js). again: a form's, to draw it again once refused as
+   changed since (staleSaid, #1563) */
+async function ownSend(method, path, body, msg, again = null) {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
@@ -31,12 +32,30 @@ async function ownSend(method, path, body, msg) {
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${path}`, {method, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); }
   catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
-  if (!r.ok) { free(); say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
+  if (!r.ok) {
+    free();
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
+    if (r.status === 409 && msg && again) staleSaid(msg, said, again); else say(said, true);
+    return null;
+  }
   if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
-  free();
-  if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records
-  else storeRecords(j.records);
+  try {
+    if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records
+    else storeRecords(j.records);
+  } finally { free(); }   // (#1584) its form busy till they're drawn: a second press while they were saved a second
   return j;
+}
+/* (#1563) a form's save refused because someone saved the item since this page read it (409, said in msg): Load it
+   again reads the records again and draws the form again from them (again()), what was typed given up, as it says */
+function staleSaid(msg, said, again) {
+  sayIn(msg, [said + " What you typed here isn't kept when you do. ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
+    let r;
+    try { r = await api(`profiles/${PROFILE.id}/data`); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    if (!r.ok) { sayIn(msg, `Couldn't load it again (${r.status}).`, true); return; }
+    await recordsAgain(r.status === 204 ? noRecords() : await r.json());
+    drawerForget(msg);   // (drawn over by its own button: not asked)
+    again();
+  }})], true);
 }
 const fuById = id => fuAll().find(f => f.id === id);
 const fuOrder = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || a.id - b.id;
@@ -89,7 +108,7 @@ const wordsOthers = x => (x?.show_for || []).filter(p => p.id !== ME?.user?.id).
 const wordsNames = ns => ns.length < 2 ? ns.join("") : `${ns.slice(0, -1).join(", ")} and ${ns.at(-1)}`;
 const wordsFeed = (x, words, generic) => {
   const mine = wordsMine(x), others = wordsOthers(x);
-  return (mine ? `As “${words}” in your feed` : `As “${generic}”${others.length ? " in yours" : ""}`) +
+  return (mine ? `As “${words}” in your feed if it's set to Full` : `As “${generic}”${others.length ? " in yours" : ""}`) +
     (others.length ? `; its words in ${wordsNames(others)}'s, who chose them` : mine ? `; “${generic}” in other people's` : "");
 };
 function wordsBox(x, id, label, generic) {   // -> [what a save sends of it, its row, its hint, the owner's box for the others'?]
@@ -98,7 +117,7 @@ function wordsBox(x, id, label, generic) {   // -> [what a save sends of it, its
   const keep = others.length && PROFILE?.role === "owner" ? el("input", {type: "checkbox", id: id + "-others", checked: true}) : null;
   return [() => ({show: box.checked, ...(keep ? {show_others: keep.checked} : {})}),
     el("div", {class: "btns"}, el("label", {class: "toggle"}, box, label)),
-    el("p", {class: "hint", text: `Calendar apps keep the feed on their servers, so unless you tick this, it says only “${generic}” there. Ticked, it shows in your own feed alone, never in other people's.` +
+    el("p", {class: "hint", text: `Calendar apps keep the feed on their servers, so unless you tick this, it says only “${generic}” there. Ticked, it shows in your own feed alone, and only while that's set to Full; never in other people's.` +
       (others.length ? ` ${wordsNames(others)} chose to show it in their own feed${keep ? "" : "; only they or an owner can change that"}.` : "")}),
     keep && el("div", {class: "btns"}, el("label", {class: "toggle"}, keep, `Keep showing it in ${wordsNames(others)}'s feed, as they chose`))];
 }
@@ -121,7 +140,7 @@ function openFollowup(id) {
     el("div", {class: "btns"}, e ? goBtn("Open the record", () => openEvent(e)) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: f.done ? "Mark not done" : "Mark done", onclick: async () => {
         const at = drawerNow();
-        const j = await ownSend("PUT", `followups/${f.id}`, {...f, done: !f.done});   // (#1194) no show: everyone's choice kept
+        const j = await ownSend("PATCH", `followups/${f.id}`, {done: !f.done});   // (#1563) done alone: no one's words put back; (#1194) no show
         if (j) { if (drawerSaved(null, at)) openFollowup(f.id); announce(f.done ? "Marked not done." : "Marked done."); }   // (drawn again only if the drawer still shows it: drawer.js drawerSaved)
       }}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Edit", onclick: () => fuForm(f)}) : null,
@@ -160,7 +179,7 @@ function fuForm(f, e = null) {
   const onBox = row("Date", due), inBox = el("div", {class: "jwhen"}, row("How many", n), row("Of", unit));
   const shown = () => { onBox.hidden = when.value !== "on"; inBox.hidden = when.value !== "in"; };
   when.onchange = shown; shown();
-  const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my calendar", "Sanguity follow-up");
+  const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my own calendar feed, if set to Full", "Sanguity follow-up");
   const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), row("When", when), onBox, inBox, ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: f ? "Save" : "Add follow-up"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
@@ -176,7 +195,9 @@ function fuForm(f, e = null) {
       if (m && k === +m[1] && unit.value === m[2] + "s") Object.assign(out, {due: f.due, said: f.said, from: f.from});   // as it was
       else Object.assign(out, {in_n: k, in_unit: unit.value, from});
     }
-    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg);
+    if (f) out.was = f.rev;   // (#1563) refused when someone saved it since
+    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg,
+      f && (() => fuById(f.id) ? fuForm(fuById(f.id)) : closeDrawer()));
     if (!j) return;
     if (drawerSaved(form, at)) openFollowup(j.id);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(f ? "Saved." : "Follow-up added.");

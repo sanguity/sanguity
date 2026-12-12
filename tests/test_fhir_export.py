@@ -530,7 +530,7 @@ class FhirExport(unittest.TestCase):
                 records.store(self.db, pid, {"events": [{"id": "a", "t": "2026-03-01T08:00:00", "k": "med", "title": "Fictorin 5 mg tablet", "key": "f:m1"}],
                                              "details": {"a": {"type": "med", "instructions": "Once daily", "status": "Active"}}}, "upload")
             key = next(m["key"] for m in robin.get(p + "/data").json()["medications"] if not m.get("own"))
-            r = robin.put(p + "/medications/listed", headers=H, json={"key": key, "dose": "Twice daily (fictional)", "stop": "2026-11-01"})
+            r = robin.put(p + "/medications/listed", headers=H, json={"key": key, "dose": "Twice daily (fictional)", "stop": "2026-11-01", "was": ""})
             self.assertEqual(r.status_code, 200, r.text)
             bundle = self.bundle(self.export(pid))[0]
             self.assertEqual(fhir_schema_check.errors(bundle), [])

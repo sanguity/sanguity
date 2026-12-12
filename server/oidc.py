@@ -31,23 +31,29 @@ not the server, visits the authorization endpoint.
 
 The provider's settings are the install's (meta OIDC_META, plain: none is a secret), its client secret apart
 (SECRET_META, encrypted with the data key, never given to a page), or the server's environment's OIDC_CLIENT_SECRET,
-which wins (#999's rule). Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's
-sub), the account, when linked and last used, and the name the provider gave for it (encrypted), to show.
+which wins (#999's rule). Each follows its issuer's scheme and host (#1553): a saved one is removed when the issuer moves
+to another; the environment's goes only to the issuer it was first sent to (SECRET_ENV_META), whatever its value, until
+python -m server.manage secrets-rebind clears that.
+Linked identities: the oidc_identities table (schema 49): issuer, subject (the ID token's sub), the account, when linked
+and last used, and the name the provider gave for it (encrypted), to show.
 """
-import base64, hashlib, hmac, ipaddress, json, re, secrets, threading, time, urllib.parse
+import base64, hashlib, hmac, json, logging, re, secrets, threading, time, urllib.parse
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
-from . import config, crypto, db as dbm, net, outside, smart
+from . import config, crypto, db as dbm, net, outside, security as sec, settings, smart
 
 OIDC_META, SECRET_META = "oidc", "oidc.secret"
+SECRET_ENV_META = "oidc.secret_env"   # (#1553) the issuer the environment's client secret is bound to (first sent to)
 AUTH_TIME_META = "oidc.auth_time"   # (#1187's review) the provider as set up when its last ID token said when (says_when)
 SECRET_ENV = "OIDC_CLIENT_SECRET"
 PURPOSE = "Sign-in provider"
 BROWSER_COOKIE = "sanguity_oidc"
+SIGNED_OUT_COOKIE = "sanguity_oidc_out"   # (#1526, #1641) set by Log out and at a session's start: this browser's
+SIGNED_OUT_DAYS = 30                       # sign-ins here send prompt=login, this long after (the session's end)
 COOKIE_PATH = "/api/login/oidc"
 RETURN_PATH = "/login.html"
 SCOPES = "openid email profile"
@@ -57,6 +63,7 @@ SKEW = 120             # seconds of clock difference allowed for exp, iat and nb
 IAT_MOST = 600         # an ID token issued longer ago than this (beyond SKEW) is refused: it was just asked for
 CACHE_SECONDS = 600    # the discovery document and JWKS are read again after this
 REFETCH_SECONDS = 30   # an unknown key id reads the JWKS again, at most this often
+FAILED_SECONDS = 30    # (#1551) a failed discovery is answered from memory this long: no contact, no activity row
 MAX_BODY = 2**20
 # RFC 8176's authentication methods by the factor each is: an amr naming methods of two factors (or "mfa") says more
 # than one factor was used; methods of one factor (pwd and pin; or an emailed code's otp alone) are one. The rest (user,
@@ -68,6 +75,8 @@ ALGS = {"RS256": "RSA", "ES256": "EC"}
 PURPOSES = ("login", "link", "reauth")   # reauth: the fresh check at the provider (prompt=login, max_age=0), #1109's review
 STARTS_MOST = 30   # links and fresh checks at the provider started by one account in STATE_TTL seconds, at most
 FIELDS = ("issuer", "client_id", "label", "scopes", "acr")
+
+log = logging.getLogger("sanguity.oidc")
 
 
 class OidcError(Exception):
@@ -88,9 +97,13 @@ def _check_issuer(v):
         raise OidcError("The issuer must be an address.")
     if not v:
         return ""
-    u = urllib.parse.urlsplit(v)
-    if (len(v) > 300 or u.scheme not in ("https", "http") or not u.hostname or u.username or u.password or u.query
-            or u.fragment or " " in v):
+    try:   # (#1529) an unclosed or bad [IPv6] bracket: urlsplit's ValueError, the field's message
+        u = urllib.parse.urlsplit(v)
+        bad = (len(v) > 300 or u.scheme not in ("https", "http") or not u.hostname or u.username or u.password
+               or u.query or u.fragment or " " in v)
+    except ValueError:
+        bad = True
+    if bad:
         raise OidcError("The issuer must be a full https:// address with no ?… or #…, like https://auth.example.com/realms/home.")
     if u.scheme == "http" and not config.CONNECT_ALLOW_HTTP:
         raise OidcError("The issuer must use https://.")
@@ -140,20 +153,48 @@ _said = set()
 
 def managed():
     """{field: value} of the fields the environment manages now, each checked as the page checks it: one that doesn't
-    pass is left out (the page's, as if unset), said once without its value."""
+    pass is left out (the page's, as if unset), said once without its value; but (#1714) OIDC_ONLY is on then (never a
+    typo that lets passwords sign in again), and an issuer or client ID is none, never the page's, as is one whose file
+    can't be read or is empty with nothing read from it before: signing in with the provider is off meanwhile, and
+    only() still on (unusable())."""
     out = {}
     for k, name in ENV.items():
-        text = config.managed(name)
-        if text is None:
-            continue
-        try:
-            out[k] = config._yes(text) if k == "only" else CHECKS[k](text)
-        except (OidcError, ValueError) as e:
-            if (name, text) not in _said:
-                _said.add((name, text))
-                print(f"{name} in the environment isn't one Sanguity takes ({type(e).__name__}): it's left out, and "
-                      "the page's is used.", flush=True)
+        value, _ = _env_field(k, name)
+        if value is not None:
+            out[k] = value
     return out
+
+
+NEEDED = ("issuer", "client_id")   # (#1714) without which there's no provider to sign in with
+
+
+def _env_field(k, name):
+    """(value, why it can't be used) of field k as the environment manages it: value None where it doesn't; why, for an
+    issuer or client ID it names that can't be used, by the variable's name alone (never its path or value)."""
+    text, problem = config.managed_state(name)
+    src = config.managed_from(name)
+    if text is None:
+        return ("", f"{src} {problem}") if problem and k in NEEDED else (None, None)
+    try:
+        return (config._yes(text) if k == "only" else CHECKS[k](text)), None
+    except (OidcError, ValueError) as e:
+        if (name, text) not in _said:
+            _said.add((name, text))
+            print(f"{name} in {'the environment' if src == name else src} isn't one Sanguity takes ({type(e).__name__}): "
+                  + ("Sign in with OIDC only stays on until it's one it takes (on or off)." if k == "only"
+                     else "signing in with the provider is off until it's put right, and with Sign in with OIDC only "
+                          "on, passwords and passkeys on their own still don't sign in." if k in NEEDED
+                     else "it's left out, and the page's is used."), flush=True)
+        if k == "only":
+            return True, None
+        return ("", f"{src} isn't one Sanguity takes") if k in NEEDED else (None, None)
+
+
+def unusable():
+    """(#1714) Why the provider the environment names can't be used now (its issuer's or client ID's variable can't
+    be read, is empty with nothing read before, or isn't one Sanguity takes), by the variable's name: signing in with
+    the provider is off meanwhile, while Sign in with OIDC only stays on."""
+    return [why for k in NEEDED if (why := _env_field(k, ENV[k])[1])]
 
 
 def managed_vars():
@@ -184,24 +225,87 @@ def configured(cfg):
 
 
 def only(db):
-    """Sign in with OIDC only: on, and a provider set up."""
+    """Sign in with OIDC only: on, and a provider set up, or (#1714) one the environment names that can't be used
+    (unusable(): signing in with it is off meanwhile, but passwords aren't let back in)."""
     cfg = load(db)
-    return configured(cfg) and bool(cfg["only"])
+    return bool(cfg["only"]) and (configured(cfg) or bool(unusable()))
 
 
 def secret_source(db):
     """Where the client secret comes from: "environment" (OIDC_CLIENT_SECRET or OIDC_CLIENT_SECRET_FILE, which wins:
-    #1158's opt-in), "install" or None (a public client: PKCE alone)."""
+    #1158's opt-in), "install" or None (a public client: PKCE alone; or one saved that can't be read, #1529)."""
     if config.managed(SECRET_ENV) is not None:
         return "environment"
-    return "install" if dbm.meta_get(db, SECRET_META) else None
+    return "install" if _saved_secret(db) else None
+
+
+def _saved_secret(db):
+    stored = dbm.meta_get(db, SECRET_META)
+    try:
+        return crypto.dec(stored) if stored else ""
+    except (ValueError, crypto.KeyError_):   # (#1529) sealed with a key since removed: as none saved, set again
+        if SECRET_META not in _said:
+            _said.add(SECRET_META)
+            log.warning("The sign-in provider's saved client secret can't be read with this install's keys; set it again.")
+        return ""
+
+
+def _origin(issuer):
+    """An issuer's scheme and host (with its port): what its client secret is kept for (#1553)."""
+    u = urllib.parse.urlsplit(issuer or "")
+    return f"{u.scheme}://{u.netloc}".lower() if u.netloc else ""
+
+
+UNREADABLE = outside.UNREADABLE
+
+
+def _env_origin(db, claim=False):
+    """(#1553) The issuer (origin) the environment's client secret is bound to: None while it's bound to none, or
+    UNREADABLE. With claim, unbound, it's bound to the one set up now. The binding follows the issuer, not the value:
+    a changed secret stays bound where the first went, until `python -m server.manage secrets-rebind` clears it."""
+    stored = dbm.meta_get(db, SECRET_ENV_META)
+    if stored:
+        try:
+            return json.loads(crypto.dec(stored))["origin"]
+        except (ValueError, KeyError, TypeError, crypto.KeyError_):   # sent nowhere, never taken for unbound
+            if SECRET_ENV_META not in _said:
+                _said.add(SECRET_ENV_META)
+                log.warning("Where %s was first sent can't be read with this install's keys, so it isn't sent: "
+                            "python -m server.manage secrets-rebind binds it to the provider set up now.", SECRET_ENV)
+            return UNREADABLE
+    if claim and (now := _origin(load(db)["issuer"])):
+        dbm.meta_set(db, SECRET_ENV_META, crypto.enc(json.dumps({"origin": now})))
+        return now
+    return None
+
+
+def rebind(db):
+    """(#1553) Clear where the environment's client secret is bound (secrets-rebind): it's bound to the provider set up
+    at its next use. The origin it was bound to, UNREADABLE, or None when it was bound to none."""
+    was = _env_origin(db) if dbm.meta_get(db, SECRET_ENV_META) else None
+    dbm.meta_set(db, SECRET_ENV_META, None)
+    _said.discard(SECRET_ENV_META)   # (this process's: the running app's own says it once more only after a restart)
+    return was
+
+
+def secret_elsewhere(db):
+    """Whether the environment's client secret is bound to another issuer, so isn't sent to this one (the page says
+    so)."""
+    return config.managed(SECRET_ENV) is not None and _env_origin(db) not in (None, _origin(load(db)["issuer"]))
 
 
 def client_secret(db):
+    """The client secret to send to the provider set up now, or "". The environment's goes only to the issuer (scheme,
+    host and port) it was first sent to (#1553)."""
     if (v := config.managed(SECRET_ENV)) is not None:   # (read at each use: a rotated secret applies)
-        return v
-    stored = dbm.meta_get(db, SECRET_META)
-    return crypto.dec(stored) if stored else ""
+        return v if _env_origin(db, claim=True) == _origin(load(db)["issuer"]) else ""
+    return _saved_secret(db)
+
+
+def moved(before, after):
+    """(#1553) The issuer moved to another scheme and host (or was taken away): a client secret saved for it isn't
+    sent there, but typed again."""
+    return bool(before["issuer"]) and _origin(after["issuer"]) != _origin(before["issuer"])
 
 
 def clean(cfg, changes):
@@ -214,8 +318,13 @@ def clean(cfg, changes):
 
 
 def save(db, cfg, secret=None):
-    """Store the provider (cfg as clean made it); secret: a new client secret, "" to remove it, None to keep it."""
+    """Store the provider (cfg as clean made it); secret: a new client secret, "" to remove it, None to keep it (but
+    removed when the issuer moves to another scheme and host: moved, #1553)."""
     before = load(db)
+    if secret is None and moved(before, cfg):
+        secret = ""
+    if config.managed(SECRET_ENV) is not None and moved(before, cfg):
+        _env_origin(db, claim=True)   # the environment's: bound to the issuer until now, if it was sent to none yet
     if any(cfg[k] != before[k] for k in ("issuer", "client_id")) or secret is not None:
         cfg = {**cfg, "changed": dbm.now()}   # its identities' sign-ins before this don't show it works (may_go_only)
     if not configured(cfg):
@@ -225,6 +334,7 @@ def save(db, cfg, secret=None):
     dbm.meta_set(db, OIDC_META, json.dumps({k: cfg[k] for k in DEFAULTS}, separators=(",", ":")))
     if secret is not None:
         dbm.meta_set(db, SECRET_META, crypto.enc(secret) if secret else None)
+        _said.discard(SECRET_META)
     _cache.clear()
 
 
@@ -243,11 +353,12 @@ def redirect_uri(page_origin=None):
 
 class _Cache:
     def __init__(self):
-        self.lock, self.disc, self.jwks, self.fetched = threading.Lock(), {}, {}, {}
+        self.lock, self.disc, self.jwks, self.fetched, self.failed = threading.Lock(), {}, {}, {}, {}
+        self.asking = threading.Lock()   # (#1551's review) held while a discovery is asked: one at a time
 
     def clear(self):
         with self.lock:
-            self.disc.clear(); self.jwks.clear(); self.fetched.clear()
+            self.disc.clear(); self.jwks.clear(); self.fetched.clear(); self.failed.clear()
 
 
 _cache = _Cache()
@@ -291,12 +402,43 @@ def _get_json(c, url, what):
 def discover(db, c, force=False):
     """The provider's .well-known/openid-configuration, checked: its issuer is the one set up (a trailing slash aside),
     an authorization endpoint, a token endpoint and a JWKS, each https; the code flow; PKCE with S256 where it lists
-    its methods; RS256 or ES256 among its ID token algorithms where it lists them."""
+    its methods; RS256 or ES256 among its ID token algorithms where it lists them. A failure is said again for
+    FAILED_SECONDS without asking (#1551: anyone may start a sign-in, and each ask holds a worker and adds an activity
+    row), and one asked already is waited for (up to OIDC_TIMEOUT), not asked again; force (Test connection) asks."""
     issuer = load(db)["issuer"]
+    if not force and (said := _known(issuer)):
+        return said[0]
+    if not _cache.asking.acquire(timeout=config.setting("OIDC_TIMEOUT")):
+        raise OidcError("The sign-in provider couldn't be reached for its discovery document: it didn't answer in time.", 502)
+    try:
+        if not force and (said := _known(issuer)):   # what the ask waited for said
+            return said[0]
+        try:
+            conf = _checked(c, issuer)
+        except OidcError as e:
+            with _cache.lock:
+                _cache.failed[issuer] = (time.monotonic(), (str(e), e.status, e.counted))
+            raise
+        with _cache.lock:
+            _cache.disc[issuer] = (time.monotonic(), conf)
+            _cache.failed.pop(issuer, None)
+        return conf
+    finally:
+        _cache.asking.release()
+
+
+def _known(issuer):
+    """(the discovery document,) read within CACHE_SECONDS; raises its failure within FAILED_SECONDS; else None."""
     with _cache.lock:
-        got = _cache.disc.get(issuer)
-    if got and not force and time.monotonic() - got[0] < CACHE_SECONDS:
-        return got[1]
+        got, failed = _cache.disc.get(issuer), _cache.failed.get(issuer)
+    if got and time.monotonic() - got[0] < CACHE_SECONDS:
+        return (got[1],)
+    if failed and time.monotonic() - failed[0] < FAILED_SECONDS:
+        raise OidcError(*failed[1])
+    return None
+
+
+def _checked(c, issuer):
     conf = _get_json(c, issuer.rstrip("/") + "/.well-known/openid-configuration", "discovery document")
     said = conf.get("issuer")
     if not isinstance(said, str) or issuer_key(said) != issuer_key(issuer):
@@ -314,8 +456,6 @@ def discover(db, c, force=False):
     algs = conf.get("id_token_signing_alg_values_supported")
     if isinstance(algs, list) and not set(algs) & set(ALGS):
         raise OidcError("The provider doesn't sign ID tokens with RS256 or ES256, the ones Sanguity accepts.", 502)
-    with _cache.lock:
-        _cache.disc[issuer] = (time.monotonic(), conf)
     return conf
 
 
@@ -464,21 +604,10 @@ def multi_factor(claims, acr):
 # ---------------------------------------------------------------- the flow
 
 def _hash(v):
-    return hashlib.sha256(v.encode()).hexdigest()
+    return hashlib.sha256(v.encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def address_group(ip):
-    """Where sign-ins are counted from: an IPv4 address, or an IPv6 address's /64 (one household's, or one attacker's);
-    one that carries an IPv4 address (mapped, 6to4's 2002::/16, Teredo's 2001::/32: #1111) by that address, as every
-    /64 of it is the same host's."""
-    try:
-        a = ipaddress.ip_address(str(ip or "").split("%")[0])
-    except ValueError:
-        return str(ip or "?")[:64]
-    if a.version == 6:
-        v4 = a.ipv4_mapped or a.sixtofour or (a.teredo[1] if a.teredo else None)
-        return str(v4) if v4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
-    return str(a)
+address_group = sec.address_group
 
 
 class _Pending:
@@ -540,8 +669,10 @@ class _Pending:
 pending = _Pending()
 
 
-def start(db, purpose, page_origin, uid=None, sid=None, who=None, ip=None):
-    """(the provider's authorization address, the browser token to set as BROWSER_COOKIE)."""
+def start(db, purpose, page_origin, uid=None, sid=None, who=None, ip=None, signed_out=False):
+    """(the provider's authorization address, the browser token to set as BROWSER_COOKIE). signed_out: this browser
+    had a session here or logged out here (SIGNED_OUT_COOKIE, #1641), so the provider is asked to sign its person in
+    rather than send back whoever it remembers (#1526: logging out here doesn't log out there)."""
     cfg = load(db)
     if not configured(cfg):
         raise OidcError("No sign-in provider is set up on this server.", 404)
@@ -556,7 +687,7 @@ def start(db, purpose, page_origin, uid=None, sid=None, who=None, ip=None):
                         "expires": time.time() + STATE_TTL, "ip": ip, "started": time.time()})
     q = {"response_type": "code", "client_id": cfg["client_id"], "redirect_uri": redirect, "scope": cfg["scopes"],
          "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256"}
-    if purpose in ("link", "reauth"):
+    if purpose in ("link", "reauth") or signed_out:
         q["prompt"] = "login"   # the identity linked is the one signed in now, not one a shared browser remembered
     if purpose == "reauth":
         q["max_age"] = "0"   # signed in again now: its ID token's auth_time says when (finish)
@@ -584,6 +715,8 @@ def _exchange(db, c, conf, cfg, code, entry):
     data = data if isinstance(data, dict) else {}
     if r.status != 200 or not isinstance(data.get("id_token"), str):
         err = str(data.get("error") or "")[:60]
+        if not sec.valid_utf8(err):
+            err = ""
         if err == "invalid_client" or r.status == 401:
             raise OidcError("The sign-in provider refused Sanguity's client ID or secret. Check Settings → Install → "
                             "Accounts and sign-in → Sign-in provider.", 502)
@@ -604,12 +737,13 @@ def finish(db, state, code, browser, error=None, who=None, ip=None):
         raise OidcError("That sign-in was started in another browser, or this one's cookies were cleared. Start it again here.", 401,
                         counted=False)
     if error:
-        raise OidcError("The sign-in provider didn't sign you in" + (f" ({str(error)[:60]})" if error != "access_denied" else "")
+        shown = str(error)[:60] if isinstance(error, str) and sec.valid_utf8(error) and error != "access_denied" else ""
+        raise OidcError("The sign-in provider didn't sign you in" + (f" ({shown})" if shown else "")
                         + ". Nothing changed here.", 401, counted=False)
     cfg = load(db)
     if not configured(cfg) or (cfg["issuer"], cfg["client_id"]) != (entry["issuer"], entry["client_id"]):
         raise OidcError("The sign-in provider was changed meanwhile. Start again.", 409, counted=False)
-    if not isinstance(code, str) or not 0 < len(code) <= 2000:
+    if not isinstance(code, str) or not 0 < len(code) <= 2000 or not sec.valid_utf8(code):
         raise OidcError("The sign-in provider sent no code back. Start again.", 401, counted=False)
     c = client(db, who, ip)
     conf = discover(db, c)
@@ -641,6 +775,13 @@ def shown_name(claims):
 def account_for(db, issuer, sub):
     r = db.execute("SELECT user_id FROM oidc_identities WHERE issuer=? AND subject=?", (issuer_key(issuer), sub)).fetchone()
     return r["user_id"] if r else None
+
+
+def still_linked(db, issuer, sub, uid):
+    """(#1727's review) Whether identity (issuer, sub) is linked to account uid, and that account isn't disabled: read
+    again in the transaction that starts a session it signed in."""
+    return db.execute("SELECT 1 FROM oidc_identities i JOIN users u ON u.id=i.user_id WHERE i.issuer=? AND i.subject=? "
+                      "AND i.user_id=? AND u.disabled=0", (issuer_key(issuer), sub, uid)).fetchone() is not None
 
 
 def used(db, issuer, sub, name=None):
@@ -697,14 +838,26 @@ def brief(db):
     while no provider is set up."""
     cfg = load(db)
     if not configured(cfg):
+        if cfg["only"] and (gone := unusable()):   # (#1714) said, by the variable's name alone (never its path or value)
+            return {"label": cfg["label"], "only": True,
+                    "off": f"The sign-in provider can't be used: on the server, {' and '.join(gone)}. An admin puts it "
+                           "right, or turns Sign in with OIDC only off from the server's command line: python -m "
+                           "server.manage oidc-only off (with Docker: docker compose run --rm app python -m "
+                           "server.manage oidc-only off), or takes OIDC_ONLY out of the environment, where it's set."}
         return None
     # (#1167) switched off under Outside connections (or every outside connection, or its issuer blocked): no button,
-    # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in
-    why = outside.refusal(PURPOSE, net.host_of(cfg["issuer"]))
-    return {"label": cfg["label"], "only": bool(cfg["only"]),
-            **({"off": why + " An admin turns it back on from the server's command line: python -m server.manage config "
-                "set outside.signIn true (and outside.none false, or unblocks its host), or python -m server.manage "
-                "oidc-only off lets passwords and passkeys sign in again."} if why else {})}
+    # and with Sign in with OIDC only on, the sign-in page says so and how an admin gets back in, never naming its host
+    # (#1592: the sign-in page's is anyone's)
+    why = outside.refusal(PURPOSE, net.host_of(cfg["issuer"]), said="the sign-in provider")
+    if why and settings.saved_unreadable():   # (#1718's review) saving switches now would overwrite the admin's
+        back = (" An admin makes the server's database readable again (its log says why it isn't), and it's back by "
+                "itself; or, from the server's command line, python -m server.manage oidc-only off (with Docker: docker "
+                "compose run --rm app python -m server.manage oidc-only off) lets passwords and passkeys sign in again.")
+    else:
+        back = (" An admin turns it back on from the server's command line: python -m server.manage config set "
+                "outside.signIn true (and outside.none false, or unblocks its host), or python -m server.manage "
+                "oidc-only off lets passwords and passkeys sign in again.")
+    return {"label": cfg["label"], "only": bool(cfg["only"]), **({"off": why + back} if why else {})}
 
 
 def current_count(db, uid):

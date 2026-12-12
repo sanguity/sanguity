@@ -131,6 +131,18 @@ class BloodPressure(Base):
             {"date": f"2024-03-09 07:07:00 {OFF}", "systolic": 120, "diastolic": 80, "pulse": {"qty": 64, "units": "bpm"}}]}]}})
         self.assertEqual(readings(self.store.summary()), [["2024-03-09T13:07:00+00:00", 120, 80, 64, None]])
 
+    def test_a_days_average_past_the_largest_number_is_left_out(self):   # #1479
+        """Two readings each the largest a float holds average to Infinity: the day's average is left out, so
+        daily.json is still JSON the app's page can read."""
+        self.ingest(ldc([("2024-03-09 07:05:00", 1e308, 82, None), ("2024-03-09 08:05:00", 1e308, 80, None)]))
+        self.assertNotIn("2024-03-09", pts(self.store.summary(), "bp_sys"))
+        self.store.write_summary()
+
+        def refuse(word):
+            raise ValueError(f"not JSON: {word}")
+        doc = json.loads(crypto.read_file(rx.summary_file("")), parse_constant=refuse)
+        self.assertEqual(pts(doc, "bp_dia"), {"2024-03-09": 81})
+
     def test_no_readings_no_summary(self):
         self.ingest({"source": "health_connect", "timezone": TZ, "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
         s = self.store.summary()

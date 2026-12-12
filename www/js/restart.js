@@ -131,8 +131,9 @@ async function rsSave(secs, msg, {ask: asking = true} = {}) {
     return [st.name, raw === "" ? null : st.kind === "number" ? +raw : raw]; }));
   const reauth = RS_BOX[todo[0].section].firstChild;
   let d;   // (trusting every address is typed to confirm first: admin.js confirmed)
-  try { d = await confirmed(typed => fresh(() => call("settings/install/restart/values", "PUT", {values, confirm: typed}), reauth)); }
-  catch (e) { sayIn(msg, `Not saved: ${e.why || e.message}`, true); return; }
+  const what = todo.length === 1 ? `save “${todo[0].label}”` : "save the restart settings";
+  try { d = await confirmed(typed => fresh(() => call("settings/install/restart/values", "PUT", {values, confirm: typed}), reauth, what)); }
+  catch (e) { if (!e.superseded) sayIn(msg, `Not saved: ${e.why || e.message}`, true); return; }
   if (!d) { sayIn(msg, "Not saved: it wasn't confirmed.", true); return; }
   sayIn(msg, `Saved ${rsList(todo.map(st => `“${st.label}”`))}.`);
   const first = rsId(todo[0].name);
@@ -168,8 +169,8 @@ async function rsRestart(asked = false) {
   if (!asked && !await ask({title: "Restart the server now?", action: "Restart now",
     message: [RS.restart_says, "Starting again takes a few seconds; anyone using it meanwhile waits. If the saved settings don't come up healthy, it goes back to the ones before and says so here."]})) return;
   const msg = () => $("#rsMsg") || el("span");
-  try { await fresh(() => call("settings/install/restart", "POST"), RS_REAUTH || el("div")); }
-  catch (e) { sayIn(msg(), e.message, true); return; }
+  try { await fresh(() => call("settings/install/restart", "POST"), RS_REAUTH || el("div"), "restart the server"); }
+  catch (e) { if (!e.superseded) sayIn(msg(), e.message, true); return; }
   if ($("#rsRestart")) $("#rsRestart").disabled = true;
   sayIn(msg(), "Restarting…");
   await new Promise(r => setTimeout(r, 3000));

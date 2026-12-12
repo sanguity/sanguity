@@ -308,6 +308,64 @@ class WorkoutHeartRate(Base):
         self.assertEqual(workouts(again.summary())[0]["hr"]["hist"], [[130, 1800]])
 
 
+class WorkoutsSentByBoth(Base):   # #1480
+    """A workout Life Dashboard and Health Auto Export both sent is listed once (Life Dashboard's), found without
+    comparing every pair: thousands of each stay quick, and the same ones are left out as by comparing every pair."""
+    def add(self, ld, hae):
+        q = self.store.db.execute
+        for i, (s, e) in enumerate(ld):
+            q(rx.EXERCISE_INSERT, (f"ld-{i}", s, e, "2024-03-09", None, "walking", "Walking", max(0, e - s), "health_connect", None))
+        for i, (s, e) in enumerate(hae):
+            q(rx.EXERCISE_INSERT, (f"hae-{i}", s, e, "2024-03-09", None, "running", "Running", max(0, e - s), "health_auto_export", None))
+        self.store.db.commit()
+
+    @staticmethod
+    def listed(summary):
+        return sorted((x["start"], x["end"], x["name"]) for x in summary["exercise"])
+
+    def test_thousands_of_each(self):
+        t0, n = 1700000000, 8000
+        ld = [(t0 + i * 3600, t0 + i * 3600 + 1800) for i in range(n)]
+        hae = [(s + 600, e + 600) if i % 2 else (s + 1200, e + 1200) for i, (s, e) in enumerate(ld)]   # half the same
+        self.add(ld, hae)
+        import time
+        start = time.monotonic()
+        got = self.store.summary()
+        took = time.monotonic() - start
+        self.assertLess(took, 1, f"{n} workouts from each app took {took:.1f} s")
+        self.assertEqual(sum(x["name"] == "Running" for x in got["exercise"]), n // 2)
+
+    def test_thousands_of_each_and_one_workout_of_fifty_years(self):
+        """One workout far longer than any other (a phone's clock gone wrong, or sent on purpose) doesn't make every
+        workout's check look at all the others again."""
+        t0, n = 1700000000, 4000
+        ld = [(t0 + i * 3600, t0 + i * 3600 + 1800) for i in range(n)] + [(t0 - 50 * 365 * 86400, t0 - 86400)]
+        hae = [(s + 1200, e + 1200) for s, e in ld[:n]]   # none the same
+        self.add(ld, hae)
+        import time
+        start = time.monotonic()
+        got = self.store.summary()
+        took = time.monotonic() - start
+        self.assertLess(took, 1, f"{n} workouts from each app and one of fifty years took {took:.1f} s")
+        self.assertEqual(sum(x["name"] == "Running" for x in got["exercise"]), n)
+
+    def test_the_same_as_comparing_every_pair(self):
+        import random
+        r = random.Random(1480)
+        t0 = 1700000000
+        span = lambda: (lambda s: (s, s + r.choice((r.randint(-600, 0), r.randint(0, 600), r.randint(600, 7200),
+                                                     r.randint(7200, 3 * 86400)))))(t0 + r.randint(0, 5 * 86400))
+        for _ in range(3):
+            ld, hae = [span() for _ in range(300)], [span() for _ in range(300)]
+            self.store.db.execute("DELETE FROM exercise")
+            self.add(ld, hae)
+            fmt = lambda t: __import__("datetime").datetime.fromtimestamp(t, __import__("datetime").timezone.utc).isoformat()
+            want = sorted([(fmt(s), fmt(e), "Walking") for s, e in ld] +
+                          [(fmt(s), fmt(e), "Running") for s, e in hae if not any(rx.same_workout(s, e, a, b) for a, b in ld)])
+            self.assertEqual(self.listed(self.store.summary()), want)
+            self.assertLess(sum(x[2] == "Running" for x in want), 300, "some were sent by both")
+
+
 class Api(unittest.TestCase):
     """The measured maximum in About this person, and the zones the Health tab gets (GET .../watch)."""
 

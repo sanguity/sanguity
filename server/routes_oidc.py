@@ -47,20 +47,34 @@ def _page_origin(request):
     return f"{request.url.scheme}://{_request_host(request)}" + config.url_base()
 
 
-def _cookie(request):
+def _cookie(request, base=oidc.BROWSER_COOKIE):
     """(name, path) of the browser cookie: over HTTPS __Host-sanguity_oidc at /, which no other name or plain-HTTP
     page can set (#1109's review: one planted for /api/login/oidc would bind a sign-in to someone else's), as the
-    session cookie's (config.session_cookie); over plain HTTP, sanguity_oidc for /api/login/oidc only."""
+    session cookie's (config.session_cookie); over plain HTTP, sanguity_oidc for /api/login/oidc only. base
+    oidc.SIGNED_OUT_COOKIE: the mark Log out and a session's start set (#1526, #1641), named and placed the same way."""
     s = config.cookie_suffix()   # (#1159's re-review) named for the URL base, as the session's
     if _secure(request):   # (#1159's review) __Host- at /, under a URL base too, as the session's
-        return "__Host-" + oidc.BROWSER_COOKIE + s, "/"
-    return oidc.BROWSER_COOKIE + s, config.url_base() + oidc.COOKIE_PATH
+        return "__Host-" + base + s, "/"
+    return base + s, config.url_base() + oidc.COOKIE_PATH
+
+
+def signed_out(request, response, db, life=0):
+    """Where a provider is set up, mark this browser so its sign-ins there send prompt=login for life seconds and
+    SIGNED_OUT_DAYS more: at Log out (#1526), and (#1641) whenever a session starts (main._start_session, life its
+    length), so a sign-in after it ended any way (expired, idle, revoked, Log out) asks too. Logging out or being
+    signed out here doesn't log out at the provider, which on a shared browser would otherwise send the next person
+    straight back as the last one. Only the browser holds the mark."""
+    if oidc.configured(oidc.load(db)):
+        name, path = _cookie(request, oidc.SIGNED_OUT_COOKIE)
+        response.set_cookie(name, "1", max_age=life + oidc.SIGNED_OUT_DAYS * 86400, path=path, httponly=True,
+                            samesite="strict", secure=_secure(request))
 
 
 def _begin(db, request, response, purpose, s=None):
+    out = purpose == "login" and bool(request.cookies.get(_cookie(request, oidc.SIGNED_OUT_COOKIE)[0]))
     try:
         url, browser = oidc.start(db, purpose, _page_origin(request), uid=s and s["id"], sid=s and s["sid"],
-                                  who=s, ip=_client_ip(request))
+                                  who=s, ip=_client_ip(request), signed_out=out)
     except oidc.OidcError as e:
         raise _refused(e) from None
     name, path = _cookie(request)
@@ -106,41 +120,53 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
         _audit("login.fail", request, step="oidc", reason=str(e)[:200])
         raise _refused(e) from None
     issuer, sub, label = entry["issuer"], claims["sub"], oidc.load(db)["label"]
+    # (#1641) the mark stays: the session this starts sets it again (_start_session), and one not started leaves it
     if entry["purpose"] == "link":
-        return _linked(db, request, entry, issuer, sub, claims)
+        return _linked(db, request, response, entry, issuer, sub, claims)
     if entry["purpose"] == "reauth":
-        return _reauthed(db, request, entry, issuer, sub, claims)
+        return _reauthed(db, request, response, entry, issuer, sub, claims)
     uid = oidc.account_for(db, issuer, sub)
     u = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid else None
+    unlinked = (f"Your {label} identity isn't linked to an account here. Sign in another way and link it under "
+                "Settings, Sign-in and security, or ask an admin to link it to your account.")
     if not u or u["disabled"]:
         sec.throttle.fail(*keys)
         _audit("login.fail", request, u, step="oidc", reason="disabled" if u else "identity not linked")
-        raise HTTPException(401, "That account can't sign in." if u else
-                            f"Your {label} identity isn't linked to an account here. Sign in another way and link it under "
-                            "Settings, Sign-in and security, or ask an admin to link it to your account.")
+        raise HTTPException(401, "That account can't sign in." if u else unlinked)
     oidc.used(db, issuer, sub, oidc.shown_name(claims))
-    if not mfa and (step := second_step(db, u, "oidc", oidc.signed_in_at(claims))):   # the provider didn't say two factors: the account's own, now
-        return {**step, "username": u["username"]}
-    _remember_device(request, response, db, u["id"])
-    # (#1187) fresh only as long as the provider says it signed its person in: a browser it sent straight back on an
-    # old session there (Log out, then Sign in with…) passes no fresh check with nothing typed
-    _start_session(request, response, db, u["id"], "oidc" + (" (the provider's two factors)" if mfa else ""), idp_mfa=mfa,
-                   checked_at=oidc.signed_in_at(claims))
+    with dbm.transaction(db):   # (#1568's review) asked and started at once, as a password sign-in (main.login)
+        # (#1727's review) with the identity still linked and the account enabled: unlinked meanwhile, refused as an
+        # identity not linked is, as it would be after; else the unlink's sign-out ends this session
+        if (linked := oidc.still_linked(db, issuer, sub, u["id"])):
+            if not mfa and (step := second_step(db, u, "oidc", oidc.signed_in_at(claims), identity=(issuer, sub))):   # the provider didn't say two factors: the account's own, now
+                return {**step, "username": u["username"]}
+            device = _remember_device(request, response, db, u["id"])
+            # (#1187) fresh only as long as the provider says it signed its person in: a browser it sent straight back on an
+            # old session there (Log out, then Sign in with…) passes no fresh check with nothing typed
+            _start_session(request, response, db, u["id"], "oidc" + (" (the provider's two factors)" if mfa else ""), idp_mfa=mfa,
+                           checked_at=oidc.signed_in_at(claims), device_hash=device)
+    if not linked:   # (outside the transaction: a failed sign-in is kept on a connection of its own, alerts.record)
+        sec.throttle.fail(*keys)
+        _audit("login.fail", request, u, step="oidc", reason="identity unlinked or account disabled while checked")
+        raise HTTPException(401, unlinked)
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
-def _here(db, request, entry, what):
-    """The session that started a link or a fresh check, still signed in here."""
+def _here(db, request, response, entry, what):
+    """The session that started a link or a fresh check, still signed in here. Its person just signed in at the
+    provider in this browser, so (#1641's review) the browser is marked as at a session's start, for what's left of
+    it: one from before the provider was set up had no mark."""
     s = _session(request, db)
     if not s or s["sid"] != entry["sid"] or s["id"] != entry["uid"]:
         raise HTTPException(401, f"You're signed out of Sanguity here, so {what}. Sign in, then try again.")
+    signed_out(request, response, db, max(0, s["expires"] - dbm.now()))
     return s
 
 
-def _reauthed(db, request, entry, issuer, sub, claims):
+def _reauthed(db, request, response, entry, issuer, sub, claims):
     """The fresh check at the provider: signed in again there just now (oidc.finish checked auth_time), as an identity
     linked to this session's account. It stands in for the password while OIDC only is on (main._password)."""
-    s = _here(db, request, entry, "it couldn't confirm it's you")
+    s = _here(db, request, response, entry, "it couldn't confirm it's you")
     if oidc.account_for(db, issuer, sub) != s["id"]:
         _audit("reauth.fail", request, s, action="fresh check", step="oidc", reason="another identity")
         raise HTTPException(403, "That identity at the provider isn't the one linked to your account here.")
@@ -148,9 +174,9 @@ def _reauthed(db, request, entry, issuer, sub, claims):
     return {"reauth": True, **_verified(db, s, stepped=True)}
 
 
-def _linked(db, request, entry, issuer, sub, claims):
+def _linked(db, request, response, entry, issuer, sub, claims):
     """The link started under Sign-in and security: for the session that started it, still signed in."""
-    s = _here(db, request, entry, "the identity wasn't linked")
+    s = _here(db, request, response, entry, "the identity wasn't linked")
     name = oidc.shown_name(claims)
     try:
         with dbm.transaction(db):
@@ -225,6 +251,8 @@ def unlink(iid: int, request: Request, s=Depends(settled), db=Depends(get_db)):
     with dbm.transaction(db):
         name = _unlink(db, s["id"], iid)
         n = db.execute("DELETE FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).rowcount
+        accounts.forget_other_devices(db, s)
+        accounts.drop_tickets(db, s["id"])
         activity.log(db, "oidc.unlink", s, detail={"name": name}, ip=_client_ip(request))
     return {"ok": True, "signed_out_elsewhere": n}
 
@@ -234,8 +262,9 @@ def unlink(iid: int, request: Request, s=Depends(settled), db=Depends(get_db)):
 def _install(db, request):
     cfg = oidc.load(db)
     origin = _page_origin(request)
-    return {**{k: cfg[k] for k in oidc.FIELDS}, "only": bool(cfg["only"]) and oidc.configured(cfg),
+    return {**{k: cfg[k] for k in oidc.FIELDS}, "only": oidc.only(db),   # (#1714: on, too, with the provider's file unreadable)
             "configured": oidc.configured(cfg), "secret": oidc.secret_source(db), "secret_env": config.managed_by(oidc.SECRET_ENV) or oidc.SECRET_ENV,
+            "secret_elsewhere": oidc.secret_elsewhere(db),   # (#1553) the environment's, first sent to another issuer
             "managed": oidc.managed_vars(),
             "redirect_uri": oidc.redirect_uri(origin), "from_public_address": bool(config.public_address()),
             "hosts": oidc.hosts(db), "linked": db.execute("SELECT COUNT(*) FROM oidc_identities WHERE issuer=?",
@@ -282,8 +311,11 @@ def install_put(body: Provider, request: Request, s=Depends(admin), db=Depends(g
         if k in oidc.FIELDS and getattr(body, k) is not None and after[k] != before[k] or k == "only" and body.only is not None and body.only != bool(before["only"]):
             raise HTTPException(409, f"The {NAMES.get(k, 'sign in with OIDC only')} is managed by the server's environment ({name}), so "
                                      f"it can't be changed here. Change it there, or take {name} out to change it here.")
+    # (#1553) one saved for the issuer's old origin isn't sent to its new one: oidc.save removes it, even under the
+    # environment's, and it's logged as removed
+    dropped = secret is None and oidc.moved(before, after) and bool(dbm.meta_get(db, oidc.SECRET_META))
     changed = [k for k in oidc.FIELDS if after[k] != before[k]]
-    if secret is not None and (secret or oidc.secret_source(db)):
+    if dropped or secret is not None and (secret or oidc.secret_source(db)):
         changed.append("secret")
     if body.only is not None and body.only != bool(before["only"]):
         changed.append("only")

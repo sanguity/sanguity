@@ -104,7 +104,7 @@ class HostCheck(unittest.TestCase):
         for host in UNLISTED:
             self.assertEqual((host, self.login(host), self.me(host)), (host, 400, 400))
         r = self.c.get("/api/me", headers={"Host": "rebind.example.net", "Cookie": "x=a-secret-of-theirs"})
-        self.assertEqual(r.json()["detail"], f"This address isn't one of this server's. Use {PUBLIC}.")
+        self.assertEqual(r.json()["detail"], "This address isn't one of this server's.", "(#1592) its public address not named")
         line = json.loads(self.log.lines[-1].split(" ", 1)[1])
         self.assertEqual({k: line[k] for k in ("event", "host", "path")},
                          {"event": "host.refused", "host": "rebind.example.net", "path": "/api/me"})

@@ -16,9 +16,12 @@ keeps the one they were made for; the change is confirmed first, saying so: conf
 a host of their own learns no topic that's used afterwards; and a person's is made new when their account's password
 or second factors are reset, by an admin or themself, or they're signed out everywhere or out of every other device
 (renew, from accounts.sign_out_everywhere and accounts.sign_out_others: a password change, a passkey removed, Sign out
-all other devices, #1194), as their calendar feeds end then; the reply says so, and the page asks them to subscribe
-again. A profile's notification goes to the topic of each person who turned that kind on for it and can
-still see it (a membership, the account not disabled), once each: never to a topic someone without access reads.
+all other devices, #1194), as their calendar feeds end then; the reply says so where its person is there to read it,
+and the page asks them to subscribe again. Every topic made new so, not by its person's own Make a new topic, is
+marked (notify_topics.renewed, #1558) for their Notifications card to say "subscribe to it again" (their ntfy app is
+still subscribed to the old one) until its address is copied (seen) or a test reaches it. A profile's notification
+goes to the topic of each person who turned that kind on for it and can still see it (a membership, the account not
+disabled), once each: never to a topic someone without access reads.
 
 What is sent carries no health details, said in one place: message() makes the only words a notification may have,
 from its kind and the profile's name ("Sanguity: new results for Ben", "Sanguity: a dose is due for Ben"), and
@@ -27,8 +30,10 @@ public address (tapping opens Sanguity, where its person signs in to see what it
 goes to this server, as Authorization: Bearer. Nothing else: no result, no medication, no amount, no time.
 
 Each notification is made once per person, a row of notify_sent keyed by what it's for and whose
-("results:<import id>:<user>", "doses:<profile id>:<day>:<HH:MM>:<user>"), so a restart never makes it again; a dose
-whose time had passed WINDOW before it was noticed (the server was stopped) isn't made at all. One thread
+("results:<import id>:<user>", "doses:<profile id>:<the dose's moment, Unix seconds>:<user>": #1572, two lines at
+08:00 in two time zones are two doses; on the day the clocks go forward, a 02:30 that doesn't exist is the moment of
+03:30, so lines at 02:30 and 03:30 then share one notification), so a restart never makes it again; a dose whose
+time had passed WINDOW before it was noticed (the server was stopped) isn't made at all. One thread
 ("sanguity-notify", beside backup_jobs.py's and sync.py's) looks every TICK seconds for doses due, then sends what's
 queued, each tried TRIES times in all, BACKOFF apart; one that never goes through is logged in Install activity
 (notify.fail: its kind, the tries and why, never its words or its topic). One no longer wanted (the opt-in withdrawn,
@@ -187,13 +192,23 @@ def _follow(db):
     """Every topic made new (dropped, to be made again as each is next wanted) when the server's origin isn't the one
     they were made for."""
     now = origin()
-    if not now:
+    if not now or dbm.meta_get(db, TOPICS_META) == now:
         return
-    was = dbm.meta_get(db, TOPICS_META)
-    if was != now:
-        if was is not None:
-            db.execute("DELETE FROM notify_topics")
-        dbm.meta_set(db, TOPICS_META, now)
+    if db.in_transaction:   # (a caller's, already holding the write lock)
+        _follow_now(db, now)
+    else:
+        with dbm.transaction(db):   # one caller re-makes them: the next finds the origin saved
+            _follow_now(db, now)
+
+
+def _follow_now(db, now):
+    was = dbm.meta_get(db, TOPICS_META)   # (again, under the write lock)
+    if was == now:
+        return
+    if was is not None:   # each made again now, marked (#1558): it was dropped, unsaid, to be made as next wanted
+        for (uid,) in db.execute("SELECT user_id FROM notify_topics").fetchall():
+            _put(db, uid, dbm.now())
+    dbm.meta_set(db, TOPICS_META, now)
 
 
 def topics_made_new(db, value):
@@ -221,12 +236,24 @@ settings.get_def("notify.url").confirm = confirm_url
 
 def renew(db, uid):
     """This person's topic made new, if they have one (their password or second factors reset, signed out
-    everywhere, or out of every other device): whoever had the old address learns nothing more from it. -> whether
-    there was one (now new)"""
+    everywhere, or out of every other device): whoever had the old address learns nothing more from it; marked for
+    their Notifications card (#1558). -> whether there was one (now new)"""
     if db.execute("SELECT 1 FROM notify_topics WHERE user_id=?", (uid,)).fetchone():
-        new_topic(db, uid)
+        _follow(db)
+        _put(db, uid, dbm.now())
         return True
     return False
+
+
+def renewed(db, uid):
+    """Whether this person's topic was made new along with another change (not by Make a new topic), and not copied or tested since (#1558)."""
+    r = db.execute("SELECT renewed FROM notify_topics WHERE user_id=?", (uid,)).fetchone()
+    return bool(r and r[0] is not None)
+
+
+def seen(db, uid):
+    """This person's topic's mark taken off (#1558): its address copied, or a test sent to it."""
+    db.execute("UPDATE notify_topics SET renewed=NULL WHERE user_id=? AND renewed IS NOT NULL", (uid,))
 
 
 def topic(db, uid, make=True):
@@ -241,10 +268,15 @@ def topic(db, uid, make=True):
 def new_topic(db, uid):
     """A new topic for this person, in place of the one they had: notifications stop reaching the old one."""
     _follow(db)
+    return _put(db, uid)
+
+
+def _put(db, uid, renewed=None):
+    """A new topic saved for this person (renewed: when, if made new along with another change, #1558) -> the topic"""
     t = TOPIC_PREFIX + secrets.token_urlsafe(18)
-    db.execute("""INSERT INTO notify_topics(user_id, topic, created) VALUES(?, ?, ?)
-                  ON CONFLICT(user_id) DO UPDATE SET topic=excluded.topic, created=excluded.created""",
-               (uid, crypto.enc(t), dbm.now()))
+    db.execute("""INSERT INTO notify_topics(user_id, topic, created, renewed) VALUES(?, ?, ?, ?)
+                  ON CONFLICT(user_id) DO UPDATE SET topic=excluded.topic, created=excluded.created, renewed=excluded.renewed""",
+               (uid, crypto.enc(t), dbm.now(), renewed))
     return t
 
 
@@ -337,6 +369,7 @@ def test(db, who, ip=None):
     except SendError as e:
         activity.log(db, "notify.test", who, None, {"ok": False, "why": str(e)}, ip)
         raise
+    seen(db, who["id"])   # it reached the topic: subscribed to, or about to be (#1558)
     activity.log(db, "notify.test", who, None, {"ok": True}, ip)
     return {"ok": True, "host": next(iter(hosts()), None)}
 
@@ -354,6 +387,16 @@ def wanting(db, pid, kind):
 
 def wants(db, uid, pid, kind):
     return db.execute(_WANTED.format(what="1") + " AND o.user_id=?", (pid, kind, uid)).fetchone() is not None
+
+
+def drop_without_access(db):
+    """(#1571) The opt-ins of people no longer members of their profile, or whose account is disabled, end for good, as
+    their calendar feeds do: they can't see or turn them off, and the profile shared with them again (or the account
+    enabled) mustn't send to their topic before they choose it again. Called with the other things lost access ends
+    (accounts.end_lost_access). Returns how many."""
+    return db.execute("""DELETE FROM notify_optins WHERE NOT EXISTS (SELECT 1 FROM memberships m
+                         WHERE m.user_id = notify_optins.user_id AND m.profile_id = notify_optins.profile_id)
+                         OR EXISTS (SELECT 1 FROM users u WHERE u.id = notify_optins.user_id AND u.disabled = 1)""").rowcount
 
 
 def choices(db, uid):
@@ -439,13 +482,22 @@ def due_doses(db, now=None):
             continue
         meds = med_reminders.current(db, pid)
         for r, day, hm, at in due:   # of a medication still in the records, and not ended by the day they say it stopped
-            m = meds.get(r["med"])   # (#1161: nor on a day between the times it was taken)
-            if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m))}:
+            m = meds.get(r["med"])   # (#1161: nor on a day between the times it was taken; #1412: nor before it starts)
+            if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"))}:
                 continue
             for uid, created in people.items():
-                if at >= created and _make(db, f"doses:{pid}:{day.isoformat()}:{hm}:{uid}", uid, pid, "doses"):
+                if at >= created and not _made_before(db, pid, day, hm, uid, at) \
+                        and _make(db, f"doses:{pid}:{int(at)}:{uid}", uid, pid, "doses"):
                     made += 1
     return made
+
+
+def _made_before(db, pid, day, hm, uid, at):
+    """(#1572) Whether this dose was made before 0.3.4, under its key of then (its day and clock time), after its
+    moment: within WINDOW of an upgrade, so not made again under the new key. One made for another zone's line at the
+    same clock time was made before this one's moment."""
+    old = f"doses:{pid}:{day.isoformat()}:{hm}:{uid}"
+    return db.execute("SELECT 1 FROM notify_sent WHERE key=? AND created>=?", (old, int(at))).fetchone() is not None
 
 
 # ---------------------------------------------------------------- sending them

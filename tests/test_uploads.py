@@ -6,7 +6,7 @@ backups, deleting the profile and start-up tidying. Fictional data only, in a te
   pip install -r requirements-dev.txt
   python3 tests/test_uploads.py
 """
-import atexit, io, json, os, shutil, stat, sys, tempfile, time, unittest, zipfile
+import atexit, fcntl, io, json, os, shutil, stat, sys, tempfile, time, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, export, main, profiles as prof, uploads   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, export, jobs, main, profiles as prof, sync, uploads   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -41,10 +41,55 @@ def zip_bytes(entries, method=zipfile.ZIP_DEFLATED):
     return buf.getvalue()
 
 
+PLAIN = ("sanguity-upload-", "sanguity-unzip-", "sanguity-sync-")
+
+
+def in_use(folder):
+    """Whether a process holds folder as in use (#1537): start-up's tidying can't take it to remove it."""
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(fd)   # closing lets it go
+    return False
+
+
 class Uploads(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ctx = TestClient(main.app).__enter__()   # start-up: database, key, pepper
+        # (#1537) the decrypted copies a hard stop (out of memory, a power cut) left in the temporary folder, one of
+        # each kind; one another process of the app's user still reads (held as in use); and a symbolic link named
+        # like one, to a folder that isn't the app's to remove. Start-up removes the first before jobs and syncs start.
+        cls.tmpdir = os.path.join(TMP, "tmp")
+        cls.outside = os.path.join(TMP, "outside")
+        os.makedirs(os.path.join(cls.outside, "kept"))
+        open(os.path.join(cls.outside, "kept", "labs.csv"), "wb").write(LAB_CSV)
+        os.makedirs(cls.tmpdir)
+        cls.left = []
+        for prefix in PLAIN:
+            d = tempfile.mkdtemp(prefix=prefix, dir=cls.tmpdir)
+            os.makedirs(os.path.join(d, "a"))
+            open(os.path.join(d, "a", "labs.csv"), "wb").write(LAB_CSV)
+            cls.left.append(d)
+        cls.live = tempfile.mkdtemp(prefix="sanguity-upload-", dir=cls.tmpdir)
+        open(os.path.join(cls.live, "labs.csv"), "wb").write(LAB_CSV)
+        cls.live_fd = os.open(cls.live, os.O_RDONLY)
+        fcntl.flock(cls.live_fd, fcntl.LOCK_SH)
+        cls.link = os.path.join(cls.tmpdir, "sanguity-sync-link")
+        os.symlink(cls.outside, cls.link)
+        cls.at_start = {}
+
+        def noting(name, real):
+            def start():
+                cls.at_start[name] = [d for d in cls.left if os.path.lexists(d)]
+                return real()
+            return start
+        with mock.patch.object(tempfile, "tempdir", cls.tmpdir), \
+                mock.patch.object(jobs, "start", noting("jobs", jobs.start)), \
+                mock.patch.object(sync, "start", noting("sync", sync.start)):   # weakened: records when sync starts, to check the sweep runs before it; sync itself still runs
+            cls.ctx = TestClient(main.app).__enter__()   # start-up: database, key, pepper
         db = dbm.connect()
         cls.uid = {}
         for name in PW:
@@ -59,6 +104,7 @@ class Uploads(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.ctx.__exit__(None, None, None)
+        os.close(cls.live_fd)
 
     @classmethod
     def login(cls, name):
@@ -225,6 +271,68 @@ class Uploads(unittest.TestCase):
         u, r = self.upload({"summary.xml": CCDA, "attachments.zip": zip_bytes({})})
         self.assertEqual((r.status_code, sorted(uploads.manifest(self.db, self.pid, u))), (200, ["summary.xml"]), r.text)
 
+    def test_a_file_named_zip_that_isnt_one_is_refused(self):   # #1503
+        """A text file named not-a-zip.zip is refused as a damaged or non-zip file before anything is read, with nothing
+        kept, not met by \"didn't recognise these files\"; a real zip and a .txt named so go through."""
+        said = ("not-a-zip.zip isn't a zip file, or it's damaged: it can't be unpacked. Download it again, or upload "
+                "the files that were in it.")
+        u, r = self.upload({"not-a-zip.zip": b"just some words, not a zip\n"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, said))
+        self.assertEqual(len(self.folder_files(u)), 1)   # (only the file sent, still pending)
+        u, r = self.upload({"summary.xml": CCDA, "not-a-zip.zip": b"words"})   # beside others it's refused too
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, said))
+        u, r = self.upload({"real.zip": zip_bytes({"summary.xml": CCDA})})
+        self.assertEqual(r.status_code, 200, r.text)
+        u, r = self.upload({"not-a-zip.txt": b"just some words"})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_a_zip_that_doesnt_fit_the_temporary_folder(self):   # #1536
+        """Finishing a zip with no room in the temporary folder for its decrypted copy (the TrueNAS app's tmpfs) is
+        refused saying how much room it needs, not a bare 500; so is one that fills it as it's decrypted, or a data
+        folder that fills as it's unpacked. The upload stays receiving, with nothing unpacked kept."""
+        z = zip_bytes({"export/summary.xml": CCDA, "export/labs.csv": LAB_CSV})
+        u = self.new()
+        self.assertEqual(self.put(u, "portal-export.zip", z).status_code, 200)
+        with mock.patch.object(uploads.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(10**9, 10**9 - 100, 100)):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertIn(f"it needs about {uploads._size(len(z))} of temporary space", r.json()["detail"])
+        self.assertIn("has 100 bytes free", r.json()["detail"])
+        self.assertIn("Nothing was saved", r.json()["detail"])
+        full, filled = OSError(28, "No space left on device"), []   # (ENOSPC)
+
+        def decrypt_to(*a):   # something else fills the temporary folder once the room was checked
+            filled.append(True)
+            raise full
+        room = lambda p: shutil._ntuple_diskusage(10**9, 10**9 - (100 if filled else 10**8), 100 if filled else 10**8)
+        with mock.patch.object(uploads.crypto, "decrypt_to", decrypt_to), mock.patch.object(uploads.shutil, "disk_usage", room):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertIn(f"it needs about {uploads._size(len(z))} of temporary space", r.json()["detail"])
+        self.assertIn("has 100 bytes free", r.json()["detail"], "the room as it is once full, not as it was checked")
+        with mock.patch.object(uploads.crypto.StreamWriter, "write", side_effect=full):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertEqual(r.json()["detail"], "There isn't room in the data folder to unpack this upload. Nothing was "
+                                             "saved: free some space there, then finish the upload again.")
+        info = self.c["edna"].get(f"/api/profiles/{self.pid}/uploads/{u}").json()
+        self.assertEqual((info["state"], info["files"]), ("receiving", 1))
+        self.assertEqual(len(self.folder_files(u)), 1, "only the zip itself: nothing unpacked was kept")
+        self.assertEqual(self.finish(u).status_code, 200)   # with room, it finishes
+
+    def test_a_file_that_cant_reach_the_disk_leaves_nothing(self):   # #1523, its review
+        """An unpacked file whose flush to disk fails (a full or failing disk) leaves no half-written .tmp behind in the
+        upload's folder: refused 507, the upload still receiving with only the zip in it."""
+        u = self.new()
+        self.assertEqual(self.put(u, "portal-export.zip", zip_bytes({"export/labs.csv": LAB_CSV})).status_code, 200)
+        with mock.patch.object(crypto.os, "fsync", side_effect=OSError(28, "No space left on device")):
+            r = self.finish(u)
+        self.assertEqual(r.status_code, 507, r.text)
+        self.assertEqual([n for n in os.listdir(uploads.folder(self.pid, u)) if n.endswith(".tmp")], [])
+        info = self.c["edna"].get(f"/api/profiles/{self.pid}/uploads/{u}").json()
+        self.assertEqual((info["state"], info["files"]), ("receiving", 1))
+        self.assertEqual(len(self.folder_files(u)), 1)
+
     def test_hostile_zips_are_refused(self):
         link = zipfile.ZipInfo("export/link")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
@@ -250,9 +358,9 @@ class Uploads(unittest.TestCase):
         self.assertEqual(self.upload({"export.zip": zip_bytes({"zeros.bin": b"\0" * (8 << 20)})})[1].status_code, 200)
         self.unlimit("UPLOAD_MAX_ZIP_RATIO")
         self.assertEqual(self.upload({"small.zip": zip_bytes({"zeros.bin": b"\0" * (512 << 10)})})[1].status_code, 200)
-        # not a zip after all: kept as a file
+        # not a zip after all: refused (#1503)
         u, r = self.upload({"not-really.zip": b"just text"})
-        self.assertEqual((r.status_code, uploads.manifest(self.db, self.pid, u)), (200, ["not-really.zip"]))
+        self.assertEqual(r.status_code, 400, r.text)
         # a damaged zip is refused with a reason
         u, r = self.upload({"broken.zip": zip_bytes({"a.csv": LAB_CSV})[:-30]})
         self.assertEqual(r.status_code, 400, r.text)
@@ -355,6 +463,64 @@ class Uploads(unittest.TestCase):
                     pass
         self.assertEqual(e.exception.status, 507)
         self.assertFalse({n for n in set(os.listdir(tempfile.gettempdir())) - before if n.startswith("sanguity-upload-")})
+
+    def test_plain_copies_a_stop_left_go_at_start(self):   # #1537
+        for d in self.left:
+            self.assertFalse(os.path.lexists(d), os.path.basename(d))
+        self.assertEqual(self.at_start, {"jobs": [], "sync": []}, "gone before jobs and syncs start")
+        self.assertTrue(os.path.isfile(os.path.join(self.live, "labs.csv")), "one another process still reads stays")
+        self.assertTrue(os.path.islink(self.link), "a symbolic link is never followed")
+        self.assertTrue(os.path.isfile(os.path.join(self.outside, "kept", "labs.csv")))
+
+    def test_plain_copies_are_held_while_read(self):   # #1537: so another process's start-up leaves them alone
+        def held(path):   # whether the decrypted copy's own temporary folder, path's or above it, is held as in use
+            while not os.path.basename(path).startswith(PLAIN):
+                path = os.path.dirname(path)
+            return next(p for p in PLAIN if os.path.basename(path).startswith(p)), in_use(path)
+        seen, real = [], crypto.decrypt_to
+        with mock.patch.object(crypto, "decrypt_to", lambda src, dst: (real(src, dst), seen.append(held(dst)))):   # weakened: wraps the real decrypt_to to note the folder; decrypting still runs
+            u, r = self.upload({"records.zip": zip_bytes({"labs.csv": LAB_CSV})})   # unpacked in a sanguity-unzip-
+            self.assertEqual(r.status_code, 200, r.text)
+            with uploads.open_plain(self.db, self.pid, u):
+                pass
+        self.assertEqual(seen, [("sanguity-unzip-", True), ("sanguity-upload-", True)])
+        with mock.patch.object(sync, "_parse", lambda files, reported: seen.append(held(files["connection.json"]))):   # weakened: notes whether the folder is held while read; what is parsed is not under test here
+            sync._whole({"fhir_base": "https://fhir.example.test/r4"}, {"resources": {}})
+        self.assertEqual(seen[-1], ("sanguity-sync-", True), "a connection's records as the importer reads them")
+
+    def test_apple_health_copies_go_too_and_none_is_found_unheld(self):   # #1537
+        """server.manage import-apple-health's export.xml, unpacked in plain text, goes at the next start too, and its
+        folder is held while it's read. And a plain folder takes a name start-up's tidying looks for only once it's
+        held: never one another process's start finds between being made and being held."""
+        from server import manage
+        from server.importers import apple_health
+        tmpdir = os.path.join(TMP, "tmp-apple-health")
+        os.makedirs(tmpdir)
+        left = tempfile.mkdtemp(prefix="sanguity-apple-health-", dir=tmpdir)
+        open(os.path.join(left, "export.xml"), "wb").write(b"<HealthData/>")
+        with mock.patch.object(tempfile, "tempdir", tmpdir):
+            self.assertEqual(uploads.sweep_plain(), 1)
+        self.assertFalse(os.path.lexists(left))
+        src = os.path.join(TMP, "apple-health-1537.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("apple_health_export/export.xml", b"<HealthData/>")
+        seen = []
+
+        def parse(files):
+            folder = os.path.dirname(files["apple_health_export/export.xml"])
+            seen.append((os.path.basename(folder).startswith("sanguity-apple-health-"), in_use(folder)))
+            return {"data": {"watch": {}}, "warnings": []}
+        with mock.patch.object(apple_health, "parse", parse), mock.patch.object(manage.watch_store, "save_import", lambda *a: 0):   # weakened: a stand-in parse notes the folder; parsing isn't under test
+            manage.import_apple_health(self.db, self.pid, src)
+        self.assertEqual(seen, [(True, True)])
+        named, real = [], os.rename
+
+        def rename(a, b, *args, **kw):
+            named.append((os.path.basename(a).startswith(uploads.PLAIN), in_use(a), os.path.basename(b).startswith(uploads.PLAIN)))
+            return real(a, b, *args, **kw)
+        with mock.patch.object(os, "rename", rename), uploads.plain_folder("sanguity-upload-") as tmp:
+            self.assertTrue(os.path.basename(tmp).startswith("sanguity-upload-") and in_use(tmp))
+        self.assertEqual(named, [(False, True, True)], "made under another name, held, then named")
 
     def test_interface_for_imports(self):   # what #20 calls, without the API
         u = uploads.create(self.db, self.pid, self.uid["edna"])
@@ -576,6 +742,116 @@ class Uploads(unittest.TestCase):
         self.assertEqual(state, {left: "discarded", put_back: "ready"})
         self.assertFalse(os.path.exists(uploads.folder(self.pid, left)))
         self.assertTrue(os.path.isdir(uploads.folder(moved, put_back)))
+
+    def test_undoing_a_command_line_import_discards_its_put_back_uploads(self):   # #1533
+        """Undoing an export loaded with server.manage import removed its records, but the uploads it put back, the
+        original portal files holding them, stayed on disk and in every later export. Now they go with it, but one
+        holding a document saved since (a letter typed in with its file there), which stays with that record."""
+        pdf = b"%PDF-1.4\n% a fictional letter\n%%EOF\n"
+        db = self.db
+        pid = prof.create_profile(db, "Undone (fictional)", owner_id=self.uid["edna"])
+        src = os.path.join(TMP, "export-1533.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("data.json", json.dumps({"events": [{"id": 1, "t": "2026-01-05T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                                "details": {}, "labs": [], "costs": []}))
+            z.writestr("uploads/4/portal/labs.csv", LAB_CSV)
+            z.writestr("uploads/5/portal/letter.pdf", pdf)
+        export.import_archive(db, pid, src)
+        free, held = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back != 0 ORDER BY id", (pid,))]
+        (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
+        r = self.c["edna"].post(f"/api/profiles/{pid}/manual", headers=H, json={"save": True, "items": [
+            {"kind": "document", "date": "2026-07-02", "title": "Letter (fictional)", "doctype": "letter",
+             "upload": str(held), "file": "portal/letter.pdf"}]})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.c["edna"].post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE id IN (?, ?)", (free, held)).fetchall())
+        self.assertEqual(state, {free: "discarded", held: "ready"})
+        self.assertFalse(os.path.exists(uploads.folder(pid, free)), "gone from disk")
+        self.assertTrue(os.path.isdir(uploads.folder(pid, held)), "the letter's file stays with it")
+        names = zipfile.ZipFile(io.BytesIO(self.c["edna"].get(f"/api/profiles/{pid}/export").content)).namelist()
+        self.assertEqual(sorted(n for n in names if n.startswith("uploads/")), [f"uploads/{held}/portal/letter.pdf"])
+
+    def test_undoing_a_command_line_import_keeps_a_put_back_upload_in_use(self):   # #1533
+        """Undoing the export's import takes its put-back uploads with it, through the undo's own discard (its activity
+        entry lists them), but one an import job still reads (queued, or waiting in review) or another import was
+        saved from: that import's raw files stay with it."""
+        from server import records
+        db = self.db
+        pid = prof.create_profile(db, "Undone in use (fictional)", owner_id=self.uid["edna"])
+        src = os.path.join(TMP, "export-1533-in-use.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr("data.json", json.dumps({"events": [{"id": 1, "t": "2026-01-05T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                                "details": {}, "labs": [], "costs": []}))
+            for n in (4, 5, 6, 7):
+                z.writestr(f"uploads/{n}/portal/labs.csv", LAB_CSV)
+        export.import_archive(db, pid, src)
+        queued, review, saved, free = [r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back != 0 ORDER BY id", (pid,))]
+        (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
+        with dbm.transaction(db):
+            other = records.store(db, pid, {"events": [{"id": 1, "t": "2026-01-06T09:00:00", "k": "lab", "title": "Lab (fictional)"}],
+                                            "details": {}}, "upload")
+        for u, state, imp in ((queued, "queued", None), (review, "preview", None), (saved, "done", other)):
+            db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, importer, import_id, created) "
+                       "VALUES(?, ?, ?, ?, 'csv', ?, 0)", (pid, u, self.uid["edna"], state, imp))
+        r = self.c["edna"].post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE profile_id=?", (pid,)).fetchall())
+        self.assertEqual(state, {queued: "ready", review: "ready", saved: "ready", free: "discarded"})
+        for u in (queued, review, saved):
+            self.assertEqual(uploads.manifest(db, pid, u), ["portal/labs.csv"], "its files kept")
+        self.assertFalse(os.path.exists(uploads.folder(pid, free)))
+        (detail,) = [json.loads(crypto.dec(r_[0])) for r_ in db.execute("SELECT detail FROM activity WHERE action='undo' AND profile_id=?", (pid,))]
+        self.assertEqual(detail["uploads"], [free])
+
+    def test_undoing_a_command_line_import_keeps_an_earlier_loads_put_back_uploads(self):   # #1729
+        """Undoing an export loaded with server.manage import discarded every upload any export had put back in the
+        profile: an earlier export's, whose records it had replaced, and one an install from before kept (#944), too.
+        Now it discards only the uploads its own load put back. A data.json folder loaded after an export replaces
+        its records too, so undoing that one keeps the export's uploads."""
+        db = self.db
+        pid = prof.create_profile(db, "Two loads (fictional)", owner_id=self.uid["edna"])
+
+        def export_zip(name, n):
+            src = os.path.join(TMP, name)
+            with zipfile.ZipFile(src, "w") as z:
+                z.writestr("data.json", json.dumps({"events": [{"id": 1, "t": "2026-01-05T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                                    "details": {}, "labs": [], "costs": []}))
+                z.writestr(f"uploads/{n}/portal/labs.csv", LAB_CSV)
+            return src
+
+        def undo_latest():
+            (iid,) = [r_[0] for r_ in db.execute("SELECT id FROM imports WHERE profile_id=? AND origin='dataset'", (pid,))]
+            r = self.c["edna"].post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+
+        def put_back():
+            return {r_[0] for r_ in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back != 0", (pid,))}
+
+        older = uploads.create(db, pid, None, put_back=True)   # as an install from before kept one (#944: put_back 1)
+        uploads.add_file(db, pid, older, "portal/older.csv", io.BytesIO(LAB_CSV))
+        uploads.finish(db, pid, older, unzip=False)
+        export.import_archive(db, pid, export_zip("export-1729-a.zip", 4))
+        (a,) = put_back() - {older}
+        export.import_archive(db, pid, export_zip("export-1729-b.zip", 5))   # replaces the first load's records
+        (b,) = put_back() - {older, a}
+        undo_latest()
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE profile_id=?", (pid,)).fetchall())
+        self.assertEqual(state, {older: "ready", a: "ready", b: "discarded"})
+        self.assertEqual(uploads.manifest(db, pid, a), ["portal/labs.csv"], "the first load's files kept")
+        self.assertTrue(os.path.isdir(uploads.folder(pid, a)))
+        self.assertFalse(os.path.exists(uploads.folder(pid, b)))
+        export.import_archive(db, pid, export_zip("export-1729-c.zip", 6))
+        (c,) = put_back() - {older, a, b}
+        folder = os.path.join(TMP, "dataset-1729")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "data.json"), "w") as f:
+            json.dump({"events": [{"id": 1, "t": "2026-02-05T09:00:00", "k": "visit", "title": "Later visit (fictional)"}],
+                       "details": {}, "labs": [], "costs": []}, f)
+        prof.import_dataset(db, pid, folder)   # a data.json folder loaded after it: it put back no upload
+        undo_latest()
+        state = dict(db.execute("SELECT id, state FROM uploads WHERE profile_id=?", (pid,)).fetchall())
+        self.assertEqual(state, {older: "ready", a: "ready", b: "discarded", c: "ready"})
 
     def test_an_import_whose_upload_cant_be_kept(self):   # #1056
         """server.manage import with an upload this server can't keep: the records were replaced first, the error read

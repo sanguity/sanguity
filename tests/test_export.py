@@ -136,7 +136,7 @@ class Export(unittest.TestCase):
         assert r.status_code == 201, r.text
         r = cls.lee.post(p + "/medications/own", json={"name": "Calmora (fictional)", "dose": "1 tablet", "start": D(-20)}, headers=H)
         assert r.status_code == 201, r.text
-        r = cls.lee.put(p + "/medications/listed", json={"key": med, "dose": "Fictional new dose"}, headers=H)
+        r = cls.lee.put(p + "/medications/listed", json={"key": med, "dose": "Fictional new dose", "was": ""}, headers=H)   # (#1563) none changed yet
         assert r.status_code == 200, r.text
 
     def export(self, who="robin"):
@@ -392,6 +392,110 @@ class Export(unittest.TestCase):
             finally:
                 db.close()
 
+    def test_a_loaded_exports_match_covers_its_results(self):   # #1549
+        """After an Export everything load, a lab name match covers the loaded results it filed: the load is one import
+        of the data file's format, so a match (keyed on its importer, "csv") covered none of them: it counted 0 results,
+        and Change or Keep as its own test moved nothing, the lab staying charted under the other test. Each loaded
+        series keeps the importer it came from (its "src_fmt", which the page isn't sent), and an export of the loaded
+        profile keeps it again."""
+        src = self.new_profile("Matched 1549 (fictional)")
+        labs = {"events": [], "details": {}, "costs": [], "labs": [
+            {"name": "Hemoglobin", "unit": "g/dL", "key": "x:hgb", "panel": "CBC", "pts": [[D(-30) + "T09:00:00", 13.1, 12, 16, "", "13.1"]]},
+            {"name": "Hematocrit", "unit": "%", "key": "x:hct", "panel": "CBC", "pts": [[D(-30) + "T09:00:00", 40.0, 36, 46, "", "40.0"]]},
+            {"name": "HGB-X 1549", "unit": "g/dL", "key": "x:hgbx", "panel": "CBC", "pts": [[D(-20) + "T09:00:00", 12.0, 12, 16, "L", "12.0"]]}]}
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, src, labs, "upload", fmt="csv")
+        finally:
+            db.close()
+        r = self.robin.post(f"/api/profiles/{src}/labmaps", json={"name": "HGB-X 1549", "target": "Hemoglobin", "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        charted = lambda pid: sorted(s["name"] for s in self.data(pid)["labs"] for _ in s["pts"])  # noqa: E731
+        matches = lambda pid: [(m["name"], m["target"], m["results"]) for m in self.robin.get(f"/api/profiles/{pid}/labmaps").json()["matches"]]  # noqa: E731
+
+        def load(archive):   # an Export everything zip loaded into a profile of its own: (that profile, its match's id)
+            pid = self.new_profile("Matched copy 1549 (fictional)")
+            db = dbm.connect()
+            try:
+                export.import_archive(db, pid, archive)
+            finally:
+                db.close()
+            return pid, self.robin.get(f"/api/profiles/{pid}/labmaps").json()["matches"][0]["id"]
+
+        def exported(pid, name):
+            path = os.path.join(TMP, name)
+            with open(path, "wb") as f:
+                f.write(self.robin.get(f"/api/profiles/{pid}/export").content)
+            return path
+        pid, mid = load(exported(src, "matched-1549.zip"))
+        self.assertEqual(charted(pid), ["Hematocrit", "Hemoglobin", "Hemoglobin"])
+        self.assertEqual(matches(pid), [("HGB-X 1549", "Hemoglobin", 1)], "the loaded result counted")
+        self.assertFalse(any("src_fmt" in s for s in self.data(pid)["labs"]), "not sent to the page")
+        r = self.robin.patch(f"/api/profiles/{pid}/labmaps/{mid}", json={"target": "Hematocrit", "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        self.assertEqual(charted(pid), ["Hematocrit", "Hematocrit", "Hemoglobin"], "Change moves the loaded result")
+        r = self.robin.patch(f"/api/profiles/{pid}/labmaps/{mid}", json={"target": None, "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        self.assertEqual(charted(pid), ["HGB-X 1549", "Hematocrit", "Hemoglobin"], "Keep as its own test moves it")
+        again, _ = load(exported(pid, "matched-1549-again.zip"))   # the loaded profile's export: its importer kept again
+        self.assertEqual(matches(again), [("HGB-X 1549", None, 1)])
+
+    def test_an_uploaded_exports_match_covers_its_results(self):   # #1549
+        """The same for an Export everything zip uploaded on the import page (the "sanguity" importer, which leaves out
+        each record's import of the exporting install): the match counts the loaded result and Change and Keep as its
+        own test move it; and the uploaded profile's export, uploaded again, keeps the importer the lab first came from
+        (not the upload's)."""
+        src = self.new_profile("Matched upload 1549 (fictional)")
+        labs = {"events": [], "details": {}, "costs": [], "labs": [
+            {"name": "Hemoglobin", "unit": "g/dL", "key": "x:hgb", "panel": "CBC", "pts": [[D(-30) + "T09:00:00", 13.1, 12, 16, "", "13.1"]]},
+            {"name": "Hematocrit", "unit": "%", "key": "x:hct", "panel": "CBC", "pts": [[D(-30) + "T09:00:00", 40.0, 36, 46, "", "40.0"]]},
+            {"name": "HGB-Y 1549", "unit": "g/dL", "key": "x:hgby", "panel": "CBC", "pts": [[D(-20) + "T09:00:00", 12.0, 12, 16, "L", "12.0"]]}]}
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, src, labs, "upload", fmt="csv")
+        finally:
+            db.close()
+        r = self.robin.post(f"/api/profiles/{src}/labmaps", json={"name": "HGB-Y 1549", "target": "Hemoglobin", "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        charted = lambda pid: sorted(s["name"] for s in self.data(pid)["labs"] for _ in s["pts"])  # noqa: E731
+        listed = lambda pid: self.robin.get(f"/api/profiles/{pid}/labmaps").json()["matches"]  # noqa: E731
+
+        def uploaded(of):   # of's Export everything zip uploaded on the import page of a profile of its own, and saved
+            pid, zipped = self.new_profile("Uploaded copy 1549 (fictional)"), self.robin.get(f"/api/profiles/{of}/export").content
+            db = dbm.connect()
+            try:
+                up = uploads.create(db, pid, None)
+                uploads.add_file(db, pid, up, "sanguity-export.zip", io.BytesIO(zipped))
+                uploads.finish(db, pid, up)
+            finally:
+                db.close()
+            r = self.robin.post(f"/api/profiles/{pid}/uploads/{up}/import", headers=H)
+            jid, end = r.json()["id"], time.time() + 30
+            while time.time() < end:
+                j = self.robin.get(f"/api/profiles/{pid}/jobs/{jid}").json()
+                if j["state"] == "preview":
+                    self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", headers=H)
+                elif j["state"] in ("done", "failed", "discarded"):
+                    break
+                time.sleep(0.05)
+            self.assertEqual(j["state"], "done", j)
+            return pid
+        pid = uploaded(src)
+        self.assertEqual(charted(pid), ["Hematocrit", "Hemoglobin", "Hemoglobin"])
+        self.assertEqual([(m["name"], m["target"], m["results"]) for m in listed(pid)], [("HGB-Y 1549", "Hemoglobin", 1)], "the uploaded result counted")
+        self.assertFalse(any("src_fmt" in s for s in self.data(pid)["labs"]), "not sent to the page")
+        mid = listed(pid)[0]["id"]
+        r = self.robin.patch(f"/api/profiles/{pid}/labmaps/{mid}", json={"target": "Hematocrit", "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        self.assertEqual(charted(pid), ["Hematocrit", "Hematocrit", "Hemoglobin"], "Change moves the uploaded result")
+        r = self.robin.patch(f"/api/profiles/{pid}/labmaps/{mid}", json={"target": None, "move": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
+        self.assertEqual(charted(pid), ["HGB-Y 1549", "Hematocrit", "Hemoglobin"], "Keep as its own test moves it")
+        again = uploaded(pid)   # the uploaded profile's export, uploaded: the lab's first importer, "csv", kept
+        self.assertEqual([(m["name"], m["target"], m["results"], m["importer"]) for m in listed(again)], [("HGB-Y 1549", None, 1, "csv")])
+
     def test_a_damaged_export_is_refused_whole(self):
         z = zipfile.ZipFile(io.BytesIO(self.export()))
         data = json.loads(z.read("data.json"))
@@ -409,6 +513,28 @@ class Export(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM journal WHERE profile_id=?", (pid,)).fetchone()[0], 0)
         finally:
             db.close()
+
+    def test_an_export_loaded_as_a_picture_is_refused(self):   # #1484
+        """An imported HTML record's <img src="…/export"> loaded the export as a picture, and so logged an export in
+        the activity of whoever opened it: a request the browser says is for anything but a page or a fetch
+        (Sec-Fetch-Dest) is refused, and nothing is logged; a page's, a fetch's and one that doesn't say are as before."""
+        def exports():
+            db = dbm.connect()
+            try:
+                return db.execute("SELECT COUNT(*) FROM activity WHERE action='export' AND profile_id=?", (self.pid,)).fetchone()[0]
+            finally:
+                db.close()
+        before = exports()
+        for dest in ("image", "iframe", "style", "script", "font", "video", "object", "embed"):
+            for q in ("", "?cycle=1", "?format=fhir"):
+                r = self.robin.get(f"/api/profiles/{self.pid}/export{q}", headers={"Sec-Fetch-Dest": dest})
+                self.assertEqual(r.status_code, 403, (dest, q))
+                self.assertNotIn(b"PK", r.content[:2])
+        self.assertEqual(exports(), before, "a refused export logs nothing")
+        for dest in ("document", "empty", None):
+            r = self.robin.get(f"/api/profiles/{self.pid}/export", headers={"Sec-Fetch-Dest": dest} if dest else {})
+            self.assertEqual((r.status_code, r.content[:2]), (200, b"PK"), dest)
+        self.assertEqual(exports(), before + 3)
 
     def test_activity_log_only_in_an_owners_export(self):
         self.assertEqual(self.lee.get(f"/api/profiles/{self.pid}/activity").status_code, 403)

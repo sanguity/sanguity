@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 60**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 63**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -76,6 +76,7 @@ erDiagram
         int verified_at "last proof it was them"
         text ip
         text agent
+        text device_hash "SHA-256 of sg_device"
     }
     devices {
         text token_hash PK "browsers that signed in before"
@@ -153,9 +154,11 @@ Records come in as **imports**: the setup build, an export loaded with `server.m
 browser, or results typed in. A browser upload is stored as raw files (**uploads**, **upload_files**), read by a
 background **job** that stops at a preview, and saved as one import once confirmed; one no job reads (a file sent for a
 record typed in that was never saved) goes a day on, unless it's an export's put back by `server.manage import`
-(`put_back`, schema version 43, #944). An import's **events** (visits,
-stays, lab draws, documents, claims…), lab **series** and their **results**, and its **documents** all point back to
-it. **Edits** (corrections) belong to the profile instead, keyed by a hash of each event's source key, so they
+(`put_back`, schema version 43, #944), kept until that import is undone (#1533: then those nothing else uses go). Only
+its own go (#1729): `put_back` is 2 while the export that put it back is the profile's loaded one, and 1 once another
+dataset is loaded (which replaced its records) or for one put back before, whose load can't be told.
+An import's **events** (visits, stays, lab draws, documents, claims…), lab **series** and their **results**, and its
+**documents** all point back to it. **Edits** (corrections) belong to the profile instead, keyed by a hash of each event's source key, so they
 survive re-imports and undo. So do **same_results**: the person's decision that a lab result from one source is the
 same as one from another (shown once, with both sources) or not (no longer flagged), found by both results' point
 keys (`server/crossmatch.py`, #96). Records typed in have no job, so the import itself names the account that typed
@@ -227,9 +230,13 @@ landing alongside.) **cost_plans** (schema version 51, #1127) and **cost_bills**
 `server/costplan.py`) are a profile's plan years and a provider's bills typed in on Costs: the body (a plan year's
 dates and amounts; a bill's date of service, provider, amount, due date and the claim and file it's lined up with) is
 encrypted, who typed or changed it and when plain, as `med_entries`'. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
-install's notification server (random, encrypted); **notify_optins** are each person's notifications turned on, per
-profile they can see and per kind (`results`, `doses`); **notify_sent** is each notification made, once per person,
-keyed by what it's for (an import, or a profile's dose time on a day) and whose, with its state, tries and next try.
+install's notification server (random, encrypted), with `renewed` (schema version 63, #1558): when it was made new
+along with another change rather than by Make a new topic (a password change or reset, a recovery code's sign-in,
+signing out other devices, another server), for their Notifications card to say
+so until its address is copied or a test reaches it; **notify_optins** are each person's notifications turned on, per
+profile they can see and per kind (`results`, `doses`), deleted when they're no longer a member of the profile or their account is
+disabled, so sharing it again or enabling the account doesn't bring them back (#1571); **notify_sent** is each notification made, once per person,
+keyed by what it's for (an import, or the moment of a profile's dose: two lines at 08:00 in two time zones are two) and whose, with its state, tries and next try.
 None holds a message: what's sent is made as it's sent, from the kind and the profile's name alone. **latest_seen** (schema version 60, #1259, `server/latest_seen.py`) is each person's marker on each profile they can see: the newest
 import they'd been shown when they last left Labs → Latest, and when. A lab result is new to them when its import is newer
 and they didn't type it in (`imports.created_by`). A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends.
@@ -315,7 +322,7 @@ erDiagram
         int created_by FK
         int created
         text state "receiving | ready | discarded"
-        int put_back "an export's, put back: kept though no job reads it (#944)"
+        int put_back "an export's, put back: kept though no job reads it (#944); 2 while its export is the loaded one (#1729)"
         int files
         int bytes
         text manifest "🔒 JSON: stored name, path, size"
@@ -953,6 +960,15 @@ after uploads; `raw/` beside it keeps every upload, sealed too, and `--reprocess
 It has no numbered steps: each table is made if missing (`CREATE TABLE IF NOT EXISTS`) when the receiver starts, and
 what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table). The app reads the
 daily summary it writes (`daily.json`), and, for backups (#227), the receiver's folder read-only (`config.WATCH_STORE`).
+An upload is folded in whole or not at all (#1577). A `watch.db` that can't be read (SQLite can't open it, or its seal
+fails its check with a key the key file has, an older one included) is moved aside in its folder as
+`watch.db.unreadable-<time>` (sealed as it is, when it wasn't), logged, and the slot starts empty, folding in all of its
+`raw/` again; the other slots start as they are (#596). The file set aside
+isn't backed up, goes with the slot when its profile is deleted, or when a deletion of its cycle records is asked for
+(#1728: they can't be taken out of a file that can't be opened; what else it held was folded in again from `raw/`
+where `raw/` could be read, so a reading only in an archived upload that can't be read goes with it, and while one
+can't be removed the deletion isn't said done and is tried again at each sweep), and keeps no older key from being
+removed. A key the key file lacks still stops the receiver: every slot would fail the same way.
 
 **In backups (#227).** Each `watch.db` is copied byte for byte, still sealed: the receiver replaces the file whole
 (`os.replace`) when it saves, so the file is always one consistent snapshot and there's nothing to lock. Then every
@@ -1001,7 +1017,10 @@ records go to the app in `cycle.json` beside `daily.json` (sealed, never in `dai
 only the setting (a sealed `settings` row, `_cycle`). Turning tracking off, or "Delete all cycle data", asks the
 receiver (a new `"cycle_purge"` token) to empty the table, vacuum the database and rewrite every upload in `raw/`
 without them; `cycle.json` says which deletion was done. Turned off, the `_cycle` row goes once the receiver has
-done that deletion (#935), so nothing in `sanguity.db` says tracking was ever on; the receiver then removes
+done that deletion (#935), so nothing in `sanguity.db` outside sealed fields says tracking was ever on: turning it on
+or off and deleting are logged in the profile's activity as a setting changed (`settings`), the kind sealed in the
+detail (#1546; schema version 62 re-labelled the `cycle` entries an older version logged), and the app's connections
+zero the space a deleted or changed row frees (`PRAGMA secure_delete`); the receiver then removes
 `cycle.json` and its own note of the deletion, as the app no longer asks for it (#946). [`server/cycle.py`](../server/cycle.py) has the record types
 and the rules.
 **ECGs and irregular rhythm notifications (#182)** are `ecg(key, start, meta, wave)`: one row each, from Health Auto
@@ -1086,5 +1105,5 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 | An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, and cost marks (they belong to the profile) |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
 | A connection (disconnect) | its tokens, key, patient id and stored resources; its imports too, if chosen; its hosts from "may contact" | the row, as disconnected; its outside contacts, listed as earlier ones |
-| A profile's cycle records (#183: Delete all cycle data, or turning cycle tracking off) | the watch receiver's rows, and the records in every upload it archived (rewritten without them); `cycle.json` keeps only which deletion was done, until the app has seen it (then it goes, tracking off, #946); what imported Apple Health exports brought (`watch/cycle/`, #223), a waiting preview's, and the uploaded exports themselves, each `export.xml` written again without them (#555; one uploaded while tracking is off is kept without them, and never with sexual activity) | backups made before, exports and visit summaries already downloaded, the phone's own |
+| A profile's cycle records (#183: Delete all cycle data, or turning cycle tracking off) | the watch receiver's rows, and the records in every upload it archived (rewritten without them), with any database it set aside as unreadable (#1728); `cycle.json` keeps only which deletion was done, until the app has seen it (then it goes, tracking off, #946); what imported Apple Health exports brought (`watch/cycle/`, #223), a waiting preview's, and the uploaded exports themselves, each `export.xml` written again without them (#555; one uploaded while tracking is off is kept without them, and never with sexual activity); the count of them in its import jobs' rows; and the same in the profile's data a restore set aside in `DATA_DIR/before-restore-<time>/` (#1591) | backups made before, exports and visit summaries already downloaded, the phone's own; the phone and watch data a restore set aside (the receiver's `before-restore-<time>/`, `DATA_DIR/watch-restored-<time>/` until it's moved in), for 30 days |
 | An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its visit summary drafts, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |

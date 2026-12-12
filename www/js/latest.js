@@ -92,7 +92,8 @@ $("#ltShow").onchange = ev => {
    months up to it and the change, the cells drawn by the shared lab pieces (lab-ledger.js labLedgerCells, #1268) as
    Key labs' tiles are (overview.js labTile). Two results at one time each have their value, flag, strip and change, in
    the order they're said, the sparkline the latest's. The change is since the result before (ltChange), its second
-   line the day it was taken and how long ago (ltAge): a year or more ago dimmed (.old, its words ink that keeps 4.5:1)
+   line "since" that result's day. The day it was taken and how long ago (ltAge) go under the value (#1694): a year or
+   more ago dimmed (.old, its words ink that keeps 4.5:1)
    and said "last taken 2 years ago". Marked New where a result of newIn is (ltNew, #1259: its results in the period in
    Everything, so the tags agree with New alone; the day's in the latest draw day), newIn null in New alone. Its ranges
    said once where two at one time have one (#1027); "ref" said, not shown, as Key labs show a range */
@@ -114,12 +115,15 @@ function ltRow({s, pts, last}, id, newIn) {
       ev.preventDefault(); ltOpen(s, id); }, onauxclick: ev => { if (ev.button === 1) elsewhere(); }},
     el("span", {class: "lbl"}, el("span", {class: "n"}, nice(s.name), ...(newIn?.some(ltIsNew) ? [" ", ltNew(!last.some(ltIsNew))] : [])), sep(),
       el("span", {class: "r"}, ...ranges.flatMap((r, i) => [i ? "; " : "", r].flat()))), sep(),
-    el("span", {class: "v"}, ...vals),
+    el("span", {class: "v"}, ...vals,
+      // the day it was taken and how long ago (#1694), with its result: each part kept whole, so a narrow column breaks the line between them
+      el("span", {class: "vh", text: ", "}), el("span", {class: "lt-day"}, el("span", {class: "nw", text: fmtD(last[0].ts)}), " · ", el("span", {class: "nw", text: (age.old ? "last taken " : "") + age.words}))),
     origs.length ? el("span", {class: "lt-orig"}, el("span", {class: "vh", text: ", "}), ...origs.flatMap((o, i) => [i ? "; " : "", o])) : null,
-    el("span", {class: "lt-pos"}, ...cells.map(c => c.pos)), cells[0].spark, sep(),
-    el("span", {class: "c", "data-tip": chg.prev ? `Since ${fmtD(chg.prev.ts)}: ${readText(s, chg.prev)[0]}` : null}, chg.words, el("span", {class: "vh", text: " " + chg.said + ", "}),
-      // its day and age each kept whole, so a narrow column breaks the line between them
-      el("span", {class: "s"}, el("span", {class: "nw", text: fmtD(last[0].ts)}), " · ", el("span", {class: "nw", text: (age.old ? "last taken " : "") + age.words}))));
+    el("span", {class: "lt-pos"}, ...cells.map(c => c.pos)), el("span", {class: "vh", text: ", " + cells.map(c => c.posBare).join("; ")}), cells[0].spark,
+    el("span", {class: "vh", text: ", " + cells[0].trendWords}), sep(),   // (#1532) said, as the strip and sparkline are aria-hidden
+    el("span", {class: "c", "data-tip": chg.prev ? `Since ${fmtD(chg.prev.ts)}: ${readText(s, chg.prev)[0]}` : null}, chg.words,
+      // what it's measured from (#1694): the day of the result before
+      chg.prev ? [el("span", {class: "vh", text: " "}), el("span", {class: "s"}, "since ", el("span", {class: "nw", text: fmtD(chg.prev.ts)}))] : el("span", {class: "vh", text: " " + chg.said + ", "})));
 }
 /* ---- its filters (#994): a name and Flagged only, kept per profile in this browser (ht-latest:<profile>, every read
    and write guarded: with storage blocked they're kept for the page). ltKept(): what's kept, {} for nothing;

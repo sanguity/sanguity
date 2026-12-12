@@ -57,6 +57,11 @@ function pointSources(s, p) {
 }
 const sameValue = x => `${x.value} ${x.unit || ""}`.trim();
 const sameWhen = t => /^\d{4}-\d{2}-\d{2}$/.test(t) || /T(00:00|12:00):00$/.test(t) ? fmtD(t) : fmtDT(t);
+// after Not the same: the drawer's "From more than one source" heading if it's still there (another pair left), else its title
+const apartFocus = old => () => {
+  const now = document.getElementById("dbody").firstElementChild;
+  return !now || now === old ? null : document.querySelector("#dbody .same .sect") || document.getElementById("dtitle");   // (not before it's drawn again)
+};
 async function sendSame(path, opts, msg, reopen) {
   const at = drawerNow();
   sayIn(msg, "Saving…");
@@ -64,7 +69,7 @@ async function sendSame(path, opts, msg, reopen) {
     const r = await api(`profiles/${PROFILE.id}/same${path}`, opts);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
-    afterEdit(reopen, j, msg, at);
+    afterEdit({...reopen, focus: reopen.focus === "link" ? () => document.querySelector(`#dbody [data-link="${j.id}"] button[aria-label^="Undo link"]`) : reopen.focus === "apart" ? apartFocus(document.getElementById("dbody").firstElementChild) : null}, j, msg, at);
   } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
 }
 /* the lab day an event's result is listed in, to reopen once the records are back (the result itself may be gone by then) */
@@ -81,19 +86,19 @@ function sameNotes(eid, d) {
     const row = rows[x.row];
     lines.push(el("div", {class: "edit-line same-line", "data-link": x.link},
       el("span", {}, el("b", {text: (row ? row[0] : x.name) || "Result"}), " · the same result also came from ", ...sourceNodes(x.imp)),
-      canEdit() ? el("button", {class: "btn small", type: "button", text: "Undo link", "data-tip": "Show the two results apart again",
+      canEdit() ? el("button", {class: "btn small", type: "button", text: "Undo link", "aria-label": `Undo link: ${(row ? row[0] : x.name) || "Result"}`, "data-tip": "Show the two results apart again",
         onclick: () => sendSame("/" + x.link, {method: "DELETE"}, msg, reopen)}) : null));
   }
   for (const x of DATA.possible || []) for (const [me, other] of [[x.a, x.b], [x.b, x.a]]) {
     if (!me.row || me.row[0] !== eid) continue;
-    const alt = {...reopen, alt: other.row ? dayOf(other.row[0]) : null};
+    const alt = {...reopen, alt: other.row ? dayOf(other.row[0]) : null}, who = `${me.name} ${sameValue(me)}`;
     lines.push(el("div", {class: "edit-line same-line possible", "data-ref": x.ref},
       el("span", {}, el("b", {text: me.name}), ` ${sameValue(me)} · possibly the same result as ${other.name} ${sameValue(other)}, ${sameWhen(other.t)}, from `,
         ...sourceNodes(other.imp)),
-      canEdit() ? el("button", {class: "btn small primary", type: "button", text: "Same result", "data-tip": "Show it once, with both sources",
-        onclick: () => sendSame("", {method: "POST", body: JSON.stringify({ref: x.ref, same: true})}, msg, alt)}) : null,
-      canEdit() ? el("button", {class: "btn small", type: "button", text: "Not the same", "data-tip": "Keep both, and stop flagging them",
-        onclick: () => sendSame("", {method: "POST", body: JSON.stringify({ref: x.ref, same: false})}, msg, alt)}) : null));
+      canEdit() ? el("button", {class: "btn small primary", type: "button", text: "Same result", "aria-label": `Same result: ${who}`, "data-tip": "Show it once, with both sources",
+        onclick: () => sendSame("", {method: "POST", body: JSON.stringify({ref: x.ref, same: true})}, msg, {...alt, focus: "link", said: "Linked: shown once, with both sources."})}) : null,
+      canEdit() ? el("button", {class: "btn small", type: "button", text: "Not the same", "aria-label": `Not the same: ${who}`, "data-tip": "Keep both, and stop flagging them",
+        onclick: () => sendSame("", {method: "POST", body: JSON.stringify({ref: x.ref, same: false})}, msg, {...alt, focus: "apart", said: "Kept apart."})}) : null));
   }
   if (!lines.length) return null;
   return el("div", {class: "edits same"}, el("div", {class: "sect", text: "From more than one source"}), ...lines, msg);

@@ -169,10 +169,13 @@ const ckFoot = (g, L, R, B, line = "var(--axis)") => g.push(el("svg:line", {x1: 
 function ckAxis(g, tk, L, R, B, y1, line) {
   const ck = ckK(); y1 = B + (y1 - B) * ck;
   ckFoot(g, L, R, B, line);
-  for (const k of tk.ticks) {
-    g.push(el("svg:text", {class: k.yr ? "ck-yr yr" : null, x: k.x, y: y1, "text-anchor": "middle", text: k.label}));
+  tk.ticks.forEach((k, i) => {
+    // with larger text a first label hanging left of the plot sits over the value axis's lowest number ("0h" over "2025", #804): in line with the plot's start, where the next label leaves it room
+    const nx = tk.ticks[i + 1], hang = ck > 1 ? labelW(k.label, k.yr ? "ck-yr yr" : "") / 2 : 0;
+    const x = k.x - hang < L && (!nx || L + 2 * hang + 6 <= nx.x - labelW(nx.label, nx.yr ? "ck-yr yr" : "") / 2) ? L + hang : k.x;
+    g.push(el("svg:text", {class: k.yr ? "ck-yr yr" : null, x, y: y1, "text-anchor": "middle", text: k.label}));
     if (k.major) g.push(el("svg:text", {class: "ck-yr", x: k.mx, y: y1 + 14 * ck, text: k.major}));
-  }
+  });
 }
 /* the value axis: a hairline across the plot at each of vals, labelled left of it with fmt(v), the number as it is
    (ckNum) in whatever words fmt puts round it */
@@ -514,10 +517,10 @@ function ckDecimate(items, px, w, {lo = p => p[1], hi = lo || (p => p[1]), ends 
 
 /* ---- the legend: items [colour, words, how it's drawn]: "line" a short stroke, 1 or "dot" a point, "ring" a hollow
    one (a visit's reading), "band" a wash, else a swatch (a bar, an area): the key mirrors the mark (app.css .legend i).
-   The words in ink, the colour only on the key. tag: "span" for one in a chart's header line. (Its one style, a key's
+   The words in ink, the colour only on the key. tag: "span" for one in a chart's header line, "ul" for a list of its keys (each an li). (Its one style, a key's
    colour, is every chart's legend's: the kit's took the place of three) */
 function ckLegend(items, tag = "div") {
-  return el(tag, {class: "legend"}, ...items.map(([c, t, k]) => el("span", {},
+  return el(tag, {class: "legend"}, ...items.map(([c, t, k]) => el(tag === "ul" ? "li" : "span", {},
     el("i", {class: k === 1 ? "dot" : k || null, style: {[k === "ring" ? "borderColor" : "background"]: c}}), t)));
 }
 
@@ -539,7 +542,7 @@ function ckStack(parts, {cls = ""} = {}) {
     x += raw[i] * k;
   });
   const bar = el("svg:svg", {class: "ck-stack-bar", viewBox: `0 0 ${W} 1`, preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false"}, ...marks, ...gaps);
-  return el("div", {class: ("ck-stack " + cls).trim()}, bar, ckLegend(parts.map(([n, c, words]) => [c, `${n.toLocaleString("en-US")} ${words}`])));
+  return el("div", {class: ("ck-stack " + cls).trim()}, bar, ckLegend(parts.map(([n, c, words]) => [c, `${n.toLocaleString("en-US")} ${words}`]), "ul"));
 }
 
 /* ---- the crosshair, synced: a chart sets svg._hover(t), which puts its crosshair (and whatever else it marks) at its
@@ -565,7 +568,9 @@ function ckSync(svg, t) {
 function ckTip(svg, px, nodes) {
   if (!nodes.some(Boolean)) return hideTip();
   const p = svgPoint(svg, px, svg._geom.T);
-  showTip(nodes, {clientX: p.clientX, clientY: p.clientY - 14});   // showTip sets it 14 px below the point it's given
+  // showTip sets it 14 px below the point it's given; too wide to sit beside the crosshair (a phone: it was the plot's width
+  // and most of its height, over the point it reads, #740), it goes under the chart, else over it
+  showTip(nodes, {clientX: p.clientX, clientY: p.clientY - 14}, svg.getBoundingClientRect());
 }
 /* ---- every result at one time (#848): two results at one time (two imports' draws, a pair marked "Not the same",
    #833) are one place on a chart, one stop of its keyboard (charts.js chartKeys) and of its hover, and each is said in

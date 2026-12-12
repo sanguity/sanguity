@@ -66,12 +66,14 @@
       results(q.trim() ? j.results : [], q.trim());
     } catch (e) { if (mine === seq) say(e.message, true); }
   }
+  /* (#1524) what's typed, and the entry opened, are kept in the page's own history entry (history.state, which a reload
+     and Back keep), never in its address: the browser keeps addresses after Log out, in its history and suggestions */
+  const keep = (k, v) => { try { history.replaceState({...history.state, [k]: v || undefined}, "", location.href); } catch (e) {} };
   $("#q").addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const q = $("#q").value;
-      const u = new URL(location.href); q.trim() ? u.searchParams.set("q", q) : u.searchParams.delete("q");
-      history.replaceState(null, "", u);
+      keep("dirQ", q);
       search(q);
     }, 200);
   });
@@ -94,7 +96,7 @@
     catch (e) { say(e.message, true); return; }
     current = id;
     for (const b of document.querySelectorAll(".dir-hit")) b.classList.toggle("sel", b.dataset.id === id);
-    const u = new URL(location.href); u.searchParams.set("id", id); history.replaceState(null, "", u);
+    keep("dirId", id);
     show(j);
     if (!scroll) return;
     const box = $("#detail"), h = box.querySelector("h3");
@@ -109,6 +111,17 @@
   const setUp = e => (window.SgConnect ? SgConnect.sources : []).filter(s => base(s.issuer) === base(e.fhir_base));
   /* Settings → Connected sources' (Set up a source) vendor for a directory vendor, to open its setup with this entry filled in */
   const ADMIN_VENDOR = {epic: "epic", oracle: "oracle", "cms-bluebutton": "insurer"};
+  /* (#1644) the entry Set up opens Settings with, handed over in this browser's storage under a random name, never in
+     the address, which the browser keeps after Log out (its history, its suggestions): the provider's name, and its
+     FHIR base, which names the provider too. The name is in the link's address for this click alone (put back after
+     it), so a tab opened with it takes its own; Settings (admin-sources.js prefill) reads it once and removes it, and
+     sign-out removes any left (pwa.js forgetWaiting) */
+  function setupHandOver(set, a) {
+    const h = [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("sg-setup-source:" + h, JSON.stringify({...set, at: Date.now()})); } catch (e) { return; }
+    a.setAttribute("href", `settings.html?h=${h}#admin`);
+    setTimeout(() => a.setAttribute("href", "settings.html#admin"));
+  }
   function connecting(e, v) {
     const all = setUp(e), here = all.filter(s => !s.waiting);
     if (all.length && !here.length) return [   // waiting for the vendor's review (#165): upload the portal's export meanwhile
@@ -120,9 +133,11 @@
         onclick: () => SgConnect.connect(s.id)})))];
     if (here.length) return [el("p", {}, el("b", {text: "Set up on this server. "}), "This profile's owners and editors can connect it.")];
     if (ADMIN) {
-      const q = new URLSearchParams({vendor: ADMIN_VENDOR[e.vendor] || "other", issuer: e.fhir_base, name: e.name});
+      const set = {vendor: ADMIN_VENDOR[e.vendor] || "other", issuer: e.fhir_base, name: e.name};
       return [el("p", {}, el("b", {text: "Not set up on this server yet. "}), "As an admin, you set it up under ",
-        el("a", {href: `settings.html?${q}#admin`, text: "Settings → Connected sources"}),
+        el("a", {href: "settings.html#admin", text: "Settings → Connected sources",
+          onclick: ev => { if (!ev.altKey) setupHandOver(set, ev.currentTarget); },   // (Alt: a download)
+          onauxclick: ev => { if (ev.button === 1) setupHandOver(set, ev.currentTarget); }}),
         `, which has ${v.name}'s steps, with this FHIR base filled in. Then each profile connects it by signing in.`),
         copyBox(e.fhir_base, "FHIR base URL")];
     }
@@ -169,9 +184,16 @@
     if (!sgConnected(me)) return;   // (#1096) off, with connected sources
     ADMIN = me.user.is_admin;
     $("#finder").hidden = false;
-    const p = new URLSearchParams(location.search);   // providers.html?q=…&id=… (moved.js keeps them)
-    $("#q").value = p.get("q") || "";
-    await search($("#q").value);
-    if (p.get("id")) open(p.get("id"), false);
+    // the page's history entry's (a reload, Back), else an old address's (providers.html?q=…&id=…, which moved.js
+    // keeps), taken out of the address into the entry once read (#1524)
+    const p = new URLSearchParams(location.search), st = history.state || {};
+    const q = st.dirQ ?? p.get("q") ?? "", id = st.dirId ?? p.get("id");
+    if (p.has("q") || p.has("id")) {
+      const u = new URL(location.href); u.searchParams.delete("q"); u.searchParams.delete("id");
+      try { history.replaceState({...history.state, dirQ: q || undefined, dirId: id || undefined}, "", u.pathname + u.search + u.hash); } catch (e) {}
+    }
+    $("#q").value = q;
+    await search(q);
+    if (id) open(id, false);
   })();
 })();

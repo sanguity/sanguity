@@ -353,16 +353,17 @@ function mrState(r, m) {
 /* (#1161) whether a day ("YYYY-MM-DD") falls between the times it was taken (after a span that stopped, before the
    next starts: Started again), when its schedule gives nothing (server/medications.gaps) */
 const mrOff = (m, day) => m.spans.some((s, i) => i > 0 && s.from > day && (p => p.stopped && p.to && p.to < day)(m.spans[i - 1]));
-/* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit}], two at one time two (medlog.js) */
+/* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit}], two at one time two (medlog.js);
+   none before the medication starts (#1412: a line set ahead of it, server/med_reminders.begins) */
 function mrDoses(m, day) {
   const k = MR_DAYS[(new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7][0];
-  if (mrOff(m, day)) return [];
+  if (mrOff(m, day) || m.start > day) return [];
   return mrOf(m).filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day))
     .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i]})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
 }
 /* its As needed line that day, or null */
-const mrAsNeeded = (m, day) => mrOff(m, day) ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
+const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
 function medReminderSection(m) {
   const rs = mrAll(m), write = canEdit(), cur = mrCurrent(m);
   if (!rs.length && !(write && cur)) return [];
@@ -445,7 +446,9 @@ function medReminderForm(m, r) {
       days.has(k) ? days.delete(k) : days.add(k); b.setAttribute("aria-pressed", days.has(k)); }});
     return b;
   }), MR_DAYS.map(([k, , long]) => el("span", {id: id("day-" + k), hidden: "", text: long})));
-  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : zToday();
+  // (#1412) a new line from today, or from the medication's start when that's later: one not started yet may be
+  // scheduled ahead, from its start
+  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : m.start > zToday() ? m.start : zToday();
   const until = el("input", {type: "date", id: id("until")}); until.value = r && r.until ? r.until : "";
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();
   const row = (lbl, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: lbl}), input);
@@ -486,13 +489,19 @@ function medReminderForm(m, r) {
     const out = {med: m.key, times: rows.map(t => t[0].value.slice(0, 5)), amounts: rows.map(t => ({amount: mrNum(t[1].value), unit: t[2].value.trim()})),
       days: MR_DAYS.map(d => d[0]).filter(d => days.has(d)), start: from.value, until: until.value || null, tz: zone, asneeded: need.checked,
       dose: need.checked ? {amount: mrNum(usual.value), unit: usualUnit.value.trim()} : null, on: !need.checked && remind.checked};
-    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify(out)}, msg, m);
+    if (r) out.was = r.rev;   // (#1563) refused when someone saved it since
+    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify(out)}, msg, m, r && (() => {
+      const now = MEDS.find(x => x.key === m.key), line = (DATA.reminders || []).find(x => x.id === r.id);
+      if (now && line) medReminderForm(now, line); else if (now) openMedication(now); else closeDrawer();
+    }));
   };
   body.append(form);
   showDrawer();
   (need.checked ? need : times.querySelector("input")).focus({preventScroll: true});
 }
-async function mrSend(path, opts, msg, m) {
+/* a schedule line's change sent, its reply put in place. again: its form's, to draw it again once refused as changed
+   since (followups.js staleSaid, #1563) */
+async function mrSend(path, opts, msg, m, again = null) {
   const free = drawerBusy(msg), at = drawerNow();
   if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
@@ -500,7 +509,11 @@ async function mrSend(path, opts, msg, m) {
   try { r = await api(`profiles/${PROFILE.id}/medications/reminders${path}`, opts); j = await r.json().catch(() => ({})); }
   catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
   free();
-  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`, true); return; }
+  if (!r.ok) {
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`;
+    if (r.status === 409 && again) staleSaid(msg, said, again); else sayIn(msg, said, true);
+    return;
+  }
   const same = drawerSaved(msg, at);   // saved (drawer.js): drawn again if the drawer still shows it
   storePut("reminders", j);
   if (same) medAgain(MEDS.find(x => x.key === m.key));

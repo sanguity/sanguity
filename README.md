@@ -197,7 +197,7 @@ it brings them in (an upload, or typed in) and, if you like, connects a phone; e
 one can be skipped, and the guide stays in your menu. To look around first, tick **Also add a demo profile** as you
 create the account (or, any time, **Settings → Install → General → Demo profile**): a separate profile, **Demo
 (fictional)**, with two years of made-up records, beside yours and never in it, named so in the profile menu and
-under its records; **Remove demo** there deletes it and everything in it, and no other profile. Add accounts for
+under its records; **Remove demo** there (for its owner) deletes it and everything in it, and no other profile. Add accounts for
 other people under **Settings → Install → Accounts and sign-in** (for admins), then share profiles with them under **Profile → Sharing → People**.
 
 **Your records:** put each export in its own folder under `RECORDS_DIR` (default `./records`), copy
@@ -218,6 +218,7 @@ and aren't read from the file after that (see `corrections.example.json`).
 | `docker compose exec app python -m server.manage list` | Accounts, profiles and who has which role |
 | `docker compose exec app python -m server.manage remove-user NAME --hand-to OTHER` | Delete an account for good (also under **Settings → Install → Accounts and sign-in**); profiles only it owned go to OTHER |
 | `docker compose exec app python -m server.manage disable-2fa NAME` | Turn off two-factor sign-in for someone who lost their phone and recovery codes |
+| `docker compose exec app python -m server.manage version` | The version this server runs, as your menu says it (a checkout: its last release, `-dev` and the commit where the server can read the checkout's CHANGELOG.md and `.git`, else "a checkout"; a compose checkout install's app container can't); read-only |
 | `docker compose exec app python -m server.manage lab-names [--profile ID] [--names] [--json]` | Each lab name in the records with its units, LOINC codes, result count and the test Labs charts it as, then names that are likely one test, then the names not in Sanguity's list with the name Labs shows each by; names only (no values, dates or sources), read-only, safe while the app runs |
 | `git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d` | Update a checkout install, and the images it runs on |
 
@@ -251,7 +252,14 @@ with a warning in the app's log naming it; take those lines out at your leisure.
 (`NOTIFY_TOKEN`) and the outbound proxy's password (`OUTBOUND_PROXY_PASSWORD`) may be kept in the environment on purpose, as an install that manages its identity provider as code
 or rotates secrets in a secret manager would. While one is set it wins and the app shows its row locked, **Managed by
 the environment**; each may instead be `NAME_FILE`, the path of a file holding it (a Docker secret), read at each use.
-Take it out and the app's own value is used again. See `.env.example`.
+A sign-in file that can't be read never lets passwords back in: `OIDC_ONLY_FILE` (or an `OIDC_ONLY` value it doesn't
+take, like a typo) keeps Sign in with OIDC only on, and `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` keeps the value last
+read from it (none read yet, signing in with the provider is off); an empty file is one that can't be read, and an
+issuer or client ID it doesn't take is none, never the page's; the app's log says which variable.
+Take it out and the app's own value is used again. See `.env.example`. The environment's client secret and proxy
+password go only to the issuer or proxy (its scheme, host and port) they were first sent to, whatever their value later,
+so an admin who points the app elsewhere doesn't receive them: after moving the provider or the proxy on purpose, run
+`python -m server.manage secrets-rebind`, which clears both, and each goes to the one in force at its next use.
 
 **A URL base, built-in HTTPS and an outbound proxy** (#1159; Settings → Install → General → Host, and Outside
 connections for the proxy) are tried at the next start and kept once the server runs healthy with them. With a URL base (Sanguity at
@@ -262,13 +270,18 @@ checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it i
 is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
 of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. Its
+and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
+keeps nginx's limits (#1519, #1640): a connection's TLS handshake must finish within 60 seconds (Python's own limit),
+a request's head must all arrive within 60 seconds, and its body may not stop arriving for 60 seconds, or the
+connection is closed; and it holds at most 1,024 connections at once, closing any more without an answer as soon as
+its handshake is done (until then it holds a file descriptor, for those 60 seconds at most). Its
 **HSTS** setting (off by default, #1177) makes that port send `Strict-Transport-Security: max-age=31536000`: a browser
 that has seen it then uses only HTTPS for the whole host name for a year, whatever the port, so the plain-http
 `WEB_PORT` on that name (and anything else served over plain http on it) stops working there, and turning it off
 doesn't undo that. Only the built-in HTTPS port sends it, never the plain-http one. With an
 outbound proxy, Outside connections' host blocks still apply to names, but a block of an address can't apply to a
-name the proxy looks up for itself.
+name the proxy looks up for itself. Health Links are the exception: the server looks up a link's host itself, to check
+it's a public address, then connects to that address through the proxy, so that name reaches the server's own DNS.
 
 Every change to one in the app asks the admin to confirm it's them (the password, a code or a passkey, unless they did
 within the last few minutes), and goes in the install's activity log with who made it and its old and new value.
@@ -312,6 +325,13 @@ says why.
 `docker compose exec app python -m server.manage config show` lists them too (with the value after a restart), and
 `config reset NAME` (or `--all`) puts the default back for the next start: then `docker compose restart app`.
 
+If `server-settings.json` can't be read (damaged, or not readable by the app's user), a running server keeps the values
+it has and refuses changes and **Restart now** until it can; a server starting without a good copy refuses to start and
+says so in its log, rather than drop the outbound proxy or raise the upload limits. Give the file back to the app's
+user (`chown` it to `PUID:PGID`) or restore it from a backup; or start with the defaults by moving it aside, or with
+`docker compose run --rm app python -m server.manage config reset --all` (which also resets the settings saved in the
+app).
+
 ### Updating
 
 **Database migrations run at start-up.** Each time the app starts, it upgrades its database to the version it
@@ -321,7 +341,8 @@ separate migrate command. Going back to an older version isn't supported, and on
 upgrading instead. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changes and anything to do when
 upgrading to it. CI checks every change by upgrading the previous release's data with it.
 
-**A release install:** back up, then pick the new version and start it:
+**A release install:** back up, then pick the new version and start it (if `.env` sets `SANGUITY_VERSION`, change it
+to the new version, or the old one is pulled again):
 
 ```sh
 docker compose exec app python -m server.manage backup
@@ -332,13 +353,40 @@ docker compose pull && docker compose up -d
 Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Each release image is built on
 the Python and Alpine images of its day, so upgrading also brings their security patches.
 
-**A checkout install:** run the update command in the table above at least once a month, and soon after a
+**A checkout install:** back up, then run the update command in the checkout's folder:
+
+```sh
+git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d
+```
+
+Run it at least once a month, and soon after a
 security fix is announced (watch the repository's releases). Besides the code, it pulls the newest nginx image and
 rebuilds the app on the newest Python base image, so the operating system and Python get their security patches;
 `docker compose up -d --build` alone keeps the images of the day you installed. It needs Docker Compose 2.15 or
 later (`docker compose version`). Dependency updates are proposed weekly in this repository by Dependabot
 (`.github/dependabot.yml`) and reach `main` with each release. `main` is the latest release; to follow the next one
 as it's built, `git checkout dev`; to pin a release, check out its tag: `git fetch --tags && git checkout v1.2.0`.
+
+**The TrueNAS app:** back up, then in TrueNAS: Apps, Sanguity, then Update.
+
+**Unraid:** back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.
+
+**CasaOS:** back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update.
+
+**The all-in-one container, run by itself:** back up, then pull the new image, and remove the container and run it
+again with the same docker run options:
+
+```sh
+docker pull ghcr.io/sanguity/sanguity:latest
+```
+
+**In the app** (#1597): with **Check for new versions** on (Settings → Install → General → This server), an admin
+sees there when a newer release is out, and what to do: its **Upgrade notes**, read from the same answer as the
+check (shown as plain text; the notes of any release between yours and it are on the releases page), **Back up now**
+(the same backup as Settings → Install → Backups) with when the last one was taken, and the steps above for the way
+this server runs, or all of them where it can't tell. After an update, an admin's next page says **Updated to**
+the new version once, with a link to its notes, until an admin dismisses it; this asks nobody, so it's there with
+the check off too. A fresh install says nothing.
 
 ### Upgrading to a release
 
@@ -409,7 +457,17 @@ counts bad uploads by the address the proxy names and a stranger's hold up only 
 stops working). A secret goes when the person who made it can no longer change the profile (removed, made a viewer, or
 their account disabled), so their phone stops uploading; Sharing's Remove says so first, and someone who can change the
 profile makes a new one. An install from before kept working: `auth/watch_secret` stays the first profile's secret until that
-profile makes one here. The app hands the secrets to the receiver, encrypted, in `WATCH_DIR/keys/`.
+profile makes one here. The app hands the secrets to the receiver, encrypted, in `WATCH_DIR/keys/`. If the receiver
+can't read that file (damaged, or sealed with a key it doesn't have), it keeps the secrets it read last, or with none
+read yet refuses every upload, `auth/watch_secret`'s too, and says so in its log until it can.
+
+**"The receiver got an upload, but this app can't see it."** The receiver notes in `WATCH_DIR/keys/` when it last
+wrote each profile's summary (`receiver-status.json`: only the profile's number and a time). When it wrote one more
+recently than the summary the app reads, or the app has none, **Phone and watch** says so, with when, in place of
+*Waiting for the first upload* or an old time: the app and the receiver use different watch folders, so the phone's
+uploads are taken but never shown. Give both the same `WATCH_DIR`: with compose, the app's watch volumes
+(`WATCH_DIR/public`, `WATCH_DIR/keys`, and `WATCH_DIR` itself) and the receiver's (`WATCH_DIR`) must come from the one
+folder; on TrueNAS, Unraid or CasaOS, the same Watch Data folder. Then restart them.
 
 **What the receiver keeps, and how long.** A profile's phone data (its database, every upload, its summary and ECG
 samples) stays in `WATCH_DIR` while the profile is there, and goes when the profile is deleted. Phone data no profile
@@ -418,9 +476,15 @@ receiver first finds it so (`SLOT_GRACE_DAYS` on the receiver, 7); what a restor
 (`RESTORE_KEEP_DAYS`, on the receiver and on the app for its own, see [Backup and restore](#backup-and-restore)). Backups keep what they hold until they're deleted.
 
 One phone app, Life Dashboard, uploads to that address from either phone; give it the upload address and the secret,
-and it signs each upload with the secret:
+and it signs each upload with the secret. Right after a secret is made, the **Phone and watch** section also shows a
+pairing code to scan with Life Dashboard's own QR scanner, which takes both.
+The section's live check asks the server for a new upload every 5 seconds while its setup steps are open (and while it
+waits for the first upload with a secret), every 30 seconds with them closed, and only while the section is in view
+and the tab is visible.
 
-- **Android:** Life Dashboard, [from F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/), reads
+- **Android:** Life Dashboard, on [Google Play](https://play.google.com/store/apps/details?id=com.owen282000.lifedashboard)
+  as **Health Data for Home Assistant** (a one-time fee) or free from
+  [F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/) (Home Assistant isn't needed), reads
   Health Connect.
 - **iPhone:** Life Dashboard for iPhone, listed on the [App Store](https://apps.apple.com/app/id6824075761) as
   **Health Data for Home Assistant** (US$5.99 once; Home Assistant isn't needed: add a webhook destination), reads
@@ -506,11 +570,11 @@ mounts its own copy over the image's, see [Changing nginx's settings on a releas
 than `UPLOAD_MAX_ZIP_RATIO` (200) times its compressed size (a zip bomb). A photo attached to a journal entry
 may be at most `JOURNAL_PHOTO_MAX_MB` (20; nginx lets one through up to 25 MB). An upload left unfinished for a day is
 removed when the app next starts. While an import reads an upload, a decrypted copy sits in the app container's
-`/tmp`, which is in memory, and is removed straight after. So `/tmp` needs room for the largest upload you import
-(an Apple Health export unpacks to several times its zip): with compose it's Docker's default, up to half the
-machine's memory; in the TrueNAS app it's half the app's memory limit (1 GiB of the 2 GiB default), so raise
-**Memory** under Resources for a larger one. An upload that won't fit is refused, saying how much it needs, before
-anything is decrypted.
+`/tmp`, which is in memory, and is removed straight after (or at the next start, if the app was stopped hard). So
+`/tmp` needs room for the largest upload you import (an Apple Health export unpacks to several times its zip): with
+compose it's Docker's default, up to half the machine's memory; in the TrueNAS app it's half the app's memory limit
+(1 GiB of the 2 GiB default), so raise **Memory** under Resources for a larger one. An upload that won't fit is
+refused, saying how much it needs, before anything is decrypted.
 
 ### Typing records in
 
@@ -576,7 +640,8 @@ a lab panel has been drawn at a steady rhythm, the next expected draw as a tenta
 Events say only "Appointment" or "Labs expected" unless you choose full details (title, place, panels, source),
 since calendars often sync to a phone maker's or email provider's cloud; results and diagnoses are never included.
 A follow-up says only "Sanguity follow-up" and a records request "Sanguity records request" unless you tick Show its
-words (or who it went to) on it: then your own feed alone shows them, never another member's.
+words (or who it went to) on it: then your own feed alone shows them, and only while it has full details, never another
+member's.
 **Medication reminders** (#162) are set on a current medication's details on the Timeline (owners and editors): times
 of day, which days, from and until. The feed lists them as repeating events in the time zone they were set in, saying
 only "Medication" unless you choose full details; they end on their until day, or on the day the records say the
@@ -655,7 +720,8 @@ too. With none set, every name works, as before.
   a host; checks one with **Test** (it looks up the name, connects and checks the HTTPS certificate, sending nothing
   more); sets an outbound proxy; and reads and clears the history of contacts (#1167). Every outbound request goes through one gateway
   (`server/net.py`) that refuses any host not listed there, and disconnecting a source stops all contact with it.
-  Each host contacted is also in the profile's activity log.
+  Each host contacted is also in the profile's activity log; clearing the history takes those entries too, and leaves
+  each such profile an entry saying who cleared how many of its (#1556).
 - **Accounts with Argon2id-hashed passwords** (at least 12 characters, or 8 with two-factor sign-in on; passwords found in
   public breaches are refused, checked against a bundled list on your server, see `server/passwords/`). Password and
   recovery-code hashes are peppered with a server secret that only the encryption key unlocks, so a copied database
@@ -703,7 +769,8 @@ too. With none set, every name works, as before.
   form, the drawer (each result named by its chart, the report's own name beside it), the command palette when a
   search matched it, and the lab suggestions of Settings' "Find or add a lab" and of the visit summary (#1335). A workout rule says "visits titled X count as workouts of N
   minutes": X is plain text found anywhere in the title, or, as an advanced option, a regular expression, which is
-  checked before it's saved and refused if it could make matching slow. Milestones are named dates, one of them
+  checked before it's saved and refused if it could make matching slow. The server matches the rules, within a time
+  limit: a rule that still takes too long is left out, and Body and activity says so (#1468). Milestones are named dates, one of them
   primary (the one the Overview counts from); they are encrypted like the records. They live in the database (backed up and exported with the profile); a
   `settings.json` from before is moved in once at the upgrade, then deleted (a `settings-before-v18.json` an earlier
   version kept is deleted too).
@@ -860,6 +927,14 @@ having just confirmed it's you (for changes that ask again) only while its ID to
 signed you in within the last few minutes; a provider that sends no `auth_time` never counts, so there a code or a
 passkey confirms it's you.
 
+Logging out of Sanguity doesn't log you out of the provider: its own sign-in stays until you log out there. So that
+the next person on a shared browser isn't sent straight back as you, once a browser has signed in to Sanguity (any
+way, with a provider set up), every **Sign in with** in it asks the provider to sign its person in again
+(`prompt=login`), however the last sign-in ended: **Log out**, expired, signed out for being idle, or signed out by a
+change elsewhere. The browser keeps that mark (a cookie, nothing on the server) for the sign-in's length and 30 days
+more; a browser's first sign-in here uses the provider's own sign-in as it is. The sign-in page says logging out
+doesn't log out of the provider. On a shared device, log out at the provider as well.
+
 **Sign in with OIDC only** turns off passwords and passkeys on their own for every account: everyone signs in with the
 provider. It's offered only once your own identity there has signed in, and, unless you have a code or a passkey,
 once its ID tokens carry `auth_time` (until they do, your last code or passkey can't be removed while it's on); while it's on the provider's settings can't be changed. Where Sanguity would ask for the password (to confirm it's you, to turn on two-factor sign-in, to
@@ -1013,7 +1088,22 @@ The phone and watch data goes to `WATCH_DIR/keys/restore/` (the one folder of th
 the receiver puts it back when it starts, moving what it had to `WATCH_DIR/before-restore-<time>/`, which it deletes
 30 days later (`RESTORE_KEEP_DAYS` on the receiver; it may hold a profile deleted since); if the receiver
 was left running, `docker compose restart receiver`. On the all-in-one container (Unraid), stop it, run the restore
-with the same folders, and start it again. A backup from before #227 has no phone and watch data, and the receiver's
+in a container of its own with the same folders, and start it again (Unraid's default folders here; the backup must be
+readable by the app's user, as its own backups are):
+
+```sh
+docker stop Sanguity
+docker run --rm -it -v /mnt/user/appdata/sanguity/data:/data -v /mnt/user/appdata/sanguity-key:/run/secrets/sanguity \
+  -v /mnt/user/appdata/sanguity/backups:/backups -v /mnt/user/appdata/sanguity/watch:/watch ghcr.io/sanguity/sanguity \
+  python3 -m server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz
+docker start Sanguity
+```
+
+The image starts as root; a `server.manage` command run as root becomes the data folder's owner (`PUID:PGID`) first,
+and says so, so what it writes is the app's to open (#1538). On a new machine, start the container once before the
+restore (its setup makes the folders and hands them to `PUID:PGID`), then stop it: with a data folder that's root's or
+not there yet, the restore runs as root, says so, and leaves files the app can't open.
+A backup from before #227 has no phone and watch data, and the receiver's
 is left as it is, but for a profile today's data and the backup give the same number to while they are two people: the
 receiver moves today's one's phone and watch data to `before-restore-<time>/` as it starts (a second restore before
 then still asks it to). Where the app can't write `WATCH_DIR/keys/`, the restore leaves the phone and watch data in
@@ -1044,7 +1134,7 @@ backup.
   `SANGUITY_KEY_FILE` at it for both services in a `compose.override.yaml`. The key is still read into the app's
   memory while it runs; Sanguity doesn't use a hardware security module.
 - **Not covered:** account and profile names; your original exports in `RECORDS_DIR` (only read, never copied in
-  plaintext); downloads from **Export everything** (portable on purpose); the clock time a dose reminder is due, kept for a week to send each reminder once (`notify_sent`), and who asked for reminders, kept until they turn them off (`notify_optins`). A backup's `manifest.json` lists its files
+  plaintext); downloads from **Export everything** (portable on purpose); the clock time a dose reminder is due, kept for a week to send each reminder once (`notify_sent`), and who asked for reminders, kept until they turn them off or lose access to the profile (taken off it, or their account disabled) (`notify_optins`). A backup's `manifest.json` lists its files
   and their checksums in plain text, and keeps how many rows each table holds sealed.
 - **On the host,** what the app keeps in `DATA_DIR` is readable only by the user it runs as (`PUID`): the database
   0600, the folders 0700, an older install's made so at its first start.
@@ -1060,6 +1150,9 @@ backup.
 
   When `docker compose logs app receiver` shows both have started, delete the old key (the second key line, after the two comment lines at the top) from `auth/data_key`. Backups made before then still need the old key.
   Passwords and recovery codes keep working: the pepper is re-encrypted with the new key, never changed.
+  A backup mirror of the data folder (rsync, rclone, TrueNAS Cloud Sync) should compare files by content for its next
+  run (for example `rsync --checksum`): the setup build's files are re-encrypted with their times kept, so their size
+  and time don't change.
 
 ## Testing a branch beside your real install
 
@@ -1076,7 +1169,9 @@ sudo bash dev-stack.sh --dir /mnt/POOL/apps/sanguity-dev --records /path/to/expo
 ```
 
 `--watch-key` is the real install's key file: the watch summary is encrypted with it, so the test copy adds it to
-its own key file, after its own key, only to read the summary. With `--records`, put your `sources.json` (and `corrections.json` / `settings.json` if you use them) in the
+its own key file, after its own key, only to read the summary. With `--watch-public`, the test copy's own receiver
+writes where its app doesn't read, so a phone set up with the copy's own secret isn't shown: Phone and watch says the
+receiver got an upload this app can't see. With `--records`, put your `sources.json` (and `corrections.json` / `settings.json` if you use them) in the
 test copy's `config/` folder. `--down` stops it, `--logs` follows its logs, `--reset` starts it over; `--help`
 lists everything.
 
@@ -1090,6 +1185,9 @@ to start when a link in the code points outside `src/` (Docker follows links whe
 
 On TrueNAS the script works without sudo: when Docker isn't reachable it deploys the test copy as a custom app
 (it appears on the Apps page and starts with the server), and the setup code is in its `data/setup-code.txt`.
+Each run writes the app's definition again, from `--compose`'s file (or the branch's `compose.yaml`) and the
+script's options, so a change made in the TrueNAS app editor (such as a different watch folder for one service) is
+replaced at the next run: make it in that file instead.
 Keep `--dir` private (for example mode 750) when it holds a copy of your records.
 
 ## Development

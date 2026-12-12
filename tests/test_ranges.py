@@ -308,6 +308,7 @@ class Rules(unittest.TestCase):
                               r"|\[<>|≤\|≥|<=\||=<\||(?:\\\.|\[[^\]]*[.,][^\]]*\])\(?(?:\?:)?\\d")
     PAGE_NUMBERS = {
         ("drawer.js", r"\d+(?:[.,]"): (1, "factSays: a fact's one number as written, matched to a key fact's value as written"),
+        ("nav.js", r"[\d."): (5, "Copy details: the browser's name and version from its user agent, for a bug report (#1405)"),
         ("trends.js", "[<>"): (1, "rangeNote: a range as rangeWords writes it, kept on one line"),
         ("trends.js", r"[\d."): (2, "rangeNote: a range as rangeWords writes it, kept on one line"),
         ("util.js", r"[\d."): (3, "keepDates: a date kept on one line; ipHost: an address"),
@@ -454,12 +455,14 @@ class Api(unittest.TestCase):
         self.assertEqual((fe["value"], fe["flag"], fe["range"], fe["out"], fe["of"]), ("15", "Low", "20–200 (settings)", 2, 4))
         vd = oor["Vitamin D, 25-OH"]   # 12 low by the range from settings; 18 flagged L by its own lab, with no range
         self.assertEqual((vd["value"], vd["flag"], vd["range"], vd["out"]), ("18", "Low", "", 2))
-        # the ferritin in ug/L a row of its own after the one in ng/mL (the latest result's), not left out (#781)
-        self.assertEqual([(t["name"], t["unit"]) for t in s["trends"]][:2], [("Ferritin", "ng/mL"), ("Ferritin", "ug/L")])
-        self.assertEqual((s["trends"][1]["then"]["value"], s["trends"][1]["now"]), ("900", None))
+        # the ferritin in ug/L, the same unit as ng/mL (#1540: in the first series' unit), in its row, not left out
+        # (#781): its Then, before the visit, with no range (the one set is for ng/mL, as on the page: below)
+        self.assertEqual([(t["name"], t["unit"]) for t in s["trends"]][:2], [("Ferritin", "ng/mL"), ("Vitamin D, 25-OH", "ng/mL")])
+        self.assertEqual((s["trends"][0]["then"]["value"], s["trends"][0]["then"]["flag"]), ("900", None))
         tr = {t["name"]: t for t in s["trends"][::-1]}   # (a name's first row: Ferritin's in ng/mL)
-        self.assertEqual([x[2:6] for x in tr["Ferritin"]["spark"]], [["High", 20, 200, "settings"], [None, 20, 200, "settings"],
-                                                                    [None, 30, 400, None], ["Low", 20, 200, "settings"]],
+        self.assertEqual([x[2:6] for x in tr["Ferritin"]["spark"]], [[None, None, None, None], ["High", 20, 200, "settings"],
+                                                                    [None, 20, 200, "settings"], [None, 30, 400, None],
+                                                                    ["Low", 20, 200, "settings"]],
                          "each with its flag and its own range, from settings where its report gives none, and said so (#299, #649)")
         self.assertEqual(tr["Ferritin"]["now"]["range"], "20–200 (settings)")
         self.assertIn("range from settings", s["settings_note"])
@@ -558,9 +561,12 @@ class Api(unittest.TestCase):
             data = records.assemble(db, pid)
         finally:
             db.close()
-        page = {}   # the records page's series (same.js joinSeries: by name and unit), each result by the one rule
+        page = {}   # the records page's series (same.js joinSeries: by name and unit), each result by the one rule; one
+        # that joins its test's first series (#1540, units.js applyUnits) in that one's unit, its value and range converted
+        conv = lambda x, a: x if x is None else float(units.fmt(x * a, units.sig(repr(x))))
         for s in data["labs"]:
-            page.setdefault((s["name"], s["unit"]), []).extend(s["pts"])
+            to, a = s["join"] if s.get("join") else (s["unit"], None)
+            page.setdefault((s["name"], to), []).extend([p[0], p[1] * a, conv(p[2], a), conv(p[3], a), *p[4:]] if a else p for p in s["pts"])
         edge = lambda p: p[7] if len(p) > 7 and p[7] else ""   # (#780: a one-sided range's edge, pts[7])
         page = {k: [[ranges.judge(p[1], p[2], p[3], p[4], p[5], None, edge(p))[2], p[2], p[3], *filter(None, [edge(p)])]
                     for p in page_once(pts)] for k, pts in page.items()}
@@ -587,8 +593,10 @@ class Api(unittest.TestCase):
         r = c.post(f"/api/profiles/{pid}/summary/pdf", headers=H, json=body)
         self.assertEqual(r.status_code, 200, r.text[:200])
         text = " ".join("\n".join(p.extract_text() for p in PdfReader(io.BytesIO(r.content)).pages).split())
+        said = M.reported(when == "before")   # (#1540: a result shown in its series' unit, what was reported beside it)
         for (n, u), (v, f, rg, *_) in out.items():
-            self.assertIn(f"{v} {units.said(u)} {f} {rg}", text, f"{when}: the PDF's out-of-range {n}")   # its unit as people write it (#1103)
+            told = f" (reported {said[(n, u, v)]})" if (n, u, v) in said else ""
+            self.assertIn(f"{v} {units.said(u)}{told} {f} {rg}", text, f"{when}: the PDF's out-of-range {n}")   # its unit as people write it (#1103)
         for n, u in trends:
             self.assertIn(f"{M.SHOWN.get(n, n)} ({units.said(u)})", text, f"{when}: the PDF's trend of {n} in {u}")
         view = TestClient(main.app, base_url="http://testserver").post("/api/share/view", json={"token": token}, headers=H).json()
@@ -1016,6 +1024,54 @@ class Api(unittest.TestCase):
         # #839: flags stored as printed ("N", ">", "HH", "Normal") go out as printed and come back as every view reads them
         # (a range from Settings stays out of the export, as out of a share link)
         self.assertEqual(flags.get("Calcium"), [f for f, *_ in M.share_judged("Calcium")], "the FHIR export's Calcium, read back")
+
+    def test_2_one_sided_ranges_imported_before_780(self):   # #812
+        """A result imported before #780 keeps its one-sided range's edge once upgraded: its point carries no edge (an
+        importer since keeps it, pts[7]), so 5 against "<5" read in range. Start-up, once, gives each such point the edge
+        its lab event's row printed (common.range_edge, as the importers read it now), so 5 is High, and 60 against
+        ">60" Low; "<=5" keeps its edge, and a point with an edge already, or whose row prints no range, is left as it
+        is. It says how many in one line."""
+        from contextlib import redirect_stdout
+        t, db = day(-3), dbm.connect()
+        rows = [["Serum Amyloid A", "5", "mg/L", "<5", ""], ["C-Reactive Protein", "5", "mg/L", "<=5", ""],
+                ["Ferritin", "4", "ng/mL", "", ""], ["Lipase", "60", "U/L", ">60", ""], ["Amylase", "110", "U/L", "<=110", ""],
+                ["Platelet Count", "1250", "10*3/uL", "<1,250", ""], ["Glucose", "1,5", "mmol/L", ">1,5", ""]]
+        data = {"events": [{"id": 1, "t": t, "k": "lab", "title": "7 lab results", "key": "x:labday:812"},
+                           {"id": 2, "t": t, "k": "labitem", "title": "Lab results", "hidden": True, "key": "x:report:812"}],
+                "details": {"1": {"type": "labday", "ids": [2]}, "2": {"type": "result", "order": "Lab results", "rows": rows}},
+                "labs": [{"name": "Serum Amyloid A", "unit": "mg/L", "pts": [[t, 5, None, 5, "", "5"]]},
+                         {"name": "C-Reactive Protein", "unit": "mg/L", "pts": [[t, 5, None, 5, "", "5"]]},
+                         {"name": "Ferritin", "unit": "ng/mL", "pts": [[t, 4, None, 5, "", "4"]]},
+                         {"name": "Lipase", "unit": "U/L", "pts": [[t, 60, 60, None, "", "60", None, ""]]},
+                         {"name": "Amylase", "unit": "U/L", "pts": [[t, 110, None, 110, "", "110", None, "<"]]},
+                         # read by its file's decimal commas, not kept (a comma-delimited spreadsheet's "1,250" is 1250, a
+                         # semicolon-delimited one's "1,5" 1.5): as the point's own limit says it
+                         {"name": "Platelet Count", "unit": "10*3/uL", "pts": [[t, 1250, None, 1250, "", "1250"]]},
+                         {"name": "Glucose", "unit": "mmol/L", "pts": [[t, 1.5, 1.5, None, "", "1,5"]]}], "costs": []}
+        try:
+            pid = prof.create_profile(db, "Imported before 780 (fictional)")
+            dbm.meta_set(db, records.EDGES, None)
+            with redirect_stdout(io.StringIO()):
+                records.backfill_edges(db)   # (every other profile's here first: this one's counted alone below)
+            with dbm.transaction(db):
+                records.store(db, pid, data, "upload", fmt="csv")
+            said = lambda: {n: [summary.out_of_range(p) for p in s["pts"]] for n, s in summary._series(records.assemble(db, pid)).items()}   # noqa: E731
+            edges = lambda: {s["name"]: [p[7] if len(p) > 7 else None for p in s["pts"]] for s in records.assemble(db, pid)["labs"]}   # noqa: E731
+            self.assertEqual(said()["Serum Amyloid A"], [None], "as it read before")
+            dbm.meta_set(db, records.EDGES, None)   # (an install upgraded to this version: not run yet)
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(records.backfill_edges(db), 4)
+            self.assertEqual(edges(), {"Serum Amyloid A": ["<"], "C-Reactive Protein": [None], "Ferritin": [None], "Lipase": [">"], "Amylase": ["<"],
+                                       "Platelet Count": ["<"], "Glucose": [">"]})
+            self.assertEqual(said(), {"Serum Amyloid A": ["High"], "C-Reactive Protein": [None], "Ferritin": [None], "Lipase": ["Low"], "Amylase": ["High"],
+                                      "Platelet Count": ["High"], "Glucose": ["Low"]})
+            self.assertRegex(out.getvalue(), r"^Kept the edge of 4 lab result\(s\)")
+            self.assertEqual(len(out.getvalue().splitlines()), 1, "one line")
+            self.assertIsNone(records.backfill_edges(db), "once")
+        finally:
+            db.close()
+        with open(main.__file__, encoding="utf-8") as f:
+            self.assertIn("records.backfill_edges(db)", f.read(), "at start-up")
 
     def test_2_text_ranges(self):
         """#827, #836: a range given as text alone, no low and high of a source's own (ranges_matrix RANGE_TEXT: AST's

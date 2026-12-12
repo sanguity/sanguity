@@ -153,9 +153,9 @@ def pieces(db, pid, peppered=True, nick=None):
     labNames have it), sources masked as in charted, or None (as charted once masked, a name of the user's that reads
     as the name as charted: never printed, or a source's name in it the mask no longer finds)."""
     sources = _source_names(db, pid)
-    shown = labmap.charted(db, pid)
     counts = {r[0]: r[1] for r in db.execute("SELECT series_id, COUNT(*) FROM results WHERE profile_id=? GROUP BY series_id", (pid,))}
     series = labmap._series(db, pid)
+    shown, refiled = labmap.charted(db, pid, series), labmap.refiled_as(db, pid)   # (#1695: as charted; refiled, a match's)
     # (#1336) the names Labs shows, worked out as records._lab_names does: from the series' names as charted (as the
     # records have them, before any spacing is evened out here), a watch's and a visit's Vitals left out
     as_charted = {sid: str(shown.get(sid, b["name"])) for sid, _, _, b in series}
@@ -176,7 +176,7 @@ def pieces(db, pid, peppered=True, nick=None):
         charted = " ".join(str(shown.get(sid, b["name"])).split())
         code = labmap.series_loinc(b).split("|")[0]   # a key "loinc:2345-7|mmol/L": one code in several units (ccda)
         m = found.get(sid)
-        if sid in shown or (m and m["target"] and " ".join(m["target"].split()) == charted != reported):
+        if sid in refiled or (m and m["target"] and " ".join(m["target"].split()) == charted != reported):
             origin = "match"
         elif charted != reported or charted in common.lab_defs() or common.canonical_lab(reported, code) == charted:
             origin = "list"

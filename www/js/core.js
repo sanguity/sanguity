@@ -27,7 +27,7 @@ const srcName = tag => CFG.sources[tag] || tag;
 const DAY = 864e5;
 
 // fmtD, fmtDT, fmtMonth, isoDay, dayTs, zParse, zdate: dates.js, in this person's own time zone and date format (#42)
-const fmtNum = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? (+v.toFixed(1)).toString() : (+v.toFixed(2)).toString();
+// fmtNum: util.js (#1540: units.js uses it on Settings and Sharing too, which don't load this file)
 
 /* ---------------------------------------------------------------- the account and profile being viewed (api() is in util.js) */
 let ME = null, PROFILE = null;   // the signed-in account and the profile being viewed
@@ -174,9 +174,7 @@ function renderPeriod(fit = true) {
   moreBtn.classList.toggle("on", !!picked);
   moreBtn.setAttribute("aria-label", picked ? `Period: ${picked}. More periods` : "More periods");
   $("#periodWords").textContent = periodWords();
-  $("#periodWords").hidden = p === "custom";   // the date boxes say it
-  $("#dates").hidden = p !== "custom" && !PHONE.matches;   // in the phone's sheet they're always there
-  $("#periodReset").hidden = p !== "custom";
+  periodShows(p === "custom");
   // on a phone (#269): the pill names the period, and its sheet lists every one
   pill.replaceChildren(el("span", {class: "vh", text: "Period: "}), el("span", {class: "pill-l", text: pm ? "Since " + lcLabel(pm.label) : periodWords()}),   // (its name, whole however it's cut, #658)
     el("span", {class: "menu-caret", "aria-hidden": "true"}, icon("chevron-down")));
@@ -188,17 +186,32 @@ function renderPeriod(fit = true) {
   $("#periodReset").dataset.tip = backWords();
   if (fit) presetsFit();
 }
+/* the period in words, or for custom dates the date boxes and Reset after More… */
+function periodShows(custom) {
+  $("#periodWords").hidden = custom;   // the date boxes say it
+  $("#dates").hidden = !custom && !PHONE.matches;   // in the phone's sheet they're always there
+  $("#periodReset").hidden = !custom;
+}
 /* the Since buttons that don't fit the row with More… beside them, from the last, go in More… instead (#656: the row
-   cut them off, Tab reaching one hidden). Measured as drawn, again when the row, its text or the period changes; not on
-   a phone, whose pill's sheet lists every milestone */
+   cut them off, Tab reaching one hidden). Measured with the date boxes and Reset after More…, whatever the period, so
+   custom dates (a strip's edge dragged) find their room on the row: on a row of their own they moved the strip 40 px
+   under the pointer (#1323); the words of any other period are narrower. Where even with every Since button in More…
+   they don't fit (beside the rail), More… alone on the row, as before. Measured as drawn, again when the row, its text
+   or the period changes (More… names what it picked); not on a phone, whose pill's sheet lists every milestone */
 function presetsFit() {
   const ps = $("#presets");
   if (PHONE.matches || !ps.checkVisibility()) return;
   const key = [$(".filters").clientWidth, getComputedStyle(ps).fontSize, state.preset, MILESTONES.map(m => m.label)].join();
   if (key === presetsFor) return;
-  const over = () => ps.scrollWidth > ps.clientWidth + 1 || moreBtn.getBoundingClientRect().top >= ps.getBoundingClientRect().bottom - 1;
-  presetsCut = 0; renderPeriod(false);
-  while (presetsCut < MILESTONES.length && over()) { presetsCut++; renderPeriod(false); }
+  const over = row => ps.scrollWidth > ps.clientWidth + 1 || row.some(e => e.getBoundingClientRect().top >= ps.getBoundingClientRect().bottom - 1);
+  const fits = (row, custom) => {
+    const draw = () => { renderPeriod(false); periodShows(custom); };
+    presetsCut = 0; draw();
+    while (presetsCut < MILESTONES.length && over(row)) { presetsCut++; draw(); }
+    return !over(row);
+  };
+  if (!fits([moreBtn, $("#dates"), $("#periodReset")], true)) fits([moreBtn], state.preset === "custom");
+  periodShows(state.preset === "custom");
   presetsFor = key;
 }
 document.fonts.addEventListener("loadingdone", () => { presetsFor = ""; if (typeof booted !== "undefined" && booted && !document.querySelector(".dragging")) presetsKeep(presetsFit); });   // (Inter's widths, once it's in, through keepFocus, #747; not in a drag, whose end draws the bar for its dates, #895: mid-drag it grew a line over the charts)
@@ -347,11 +360,11 @@ const visible = e => !e.hidden && state.cats.has(CAT_OF[e.k]?.k) && inRange(e) &
 const tip = $("#tip");
 /* beside the pointer, right and below, else left or above; kept 8 px inside the screen (#476: a phone's 270 px tip ran
    off its left), and where it fits on neither side, over the pointer's column, above or below it */
-function showTip(nodes, ev) {
+function showTip(nodes, ev, keep = null) {   // keep: a chart's box, to go under (else over) where the tip is too wide for either side of the point (chartkit.js ckTip, #740)
   tip.replaceChildren(...nodes.filter(Boolean)); tip.style.display = "block";
   const pad = 14, m = 8, r = tip.getBoundingClientRect(), W = document.documentElement.clientWidth, H = innerHeight, {clientX: cx, clientY: cy} = ev;
   const side = cx + pad + r.width <= W - m ? cx + pad : cx - pad - r.width >= m ? cx - pad - r.width : null;
-  const y = cy + pad + r.height <= H - m ? cy + pad : cy - pad - r.height;
+  const y = keep && side == null ? (keep.bottom + m + r.height <= H - m ? keep.bottom + m : keep.top - m - r.height) : cy + pad + r.height <= H - m ? cy + pad : cy - pad - r.height;
   const clamp = (v, size, max) => Math.max(m, Math.min(v, max - m - size));
   tip.style.left = clamp(side ?? cx - r.width / 2, r.width, W) + "px"; tip.style.top = clamp(y, r.height, H) + "px";
 }

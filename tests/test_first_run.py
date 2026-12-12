@@ -7,7 +7,8 @@ General adds one and Remove demo deletes it whole, and nothing of any other prof
   pip install -r requirements-dev.txt
   python3 tests/test_first_run.py
 """
-import atexit, json, os, shutil, subprocess, sys, tempfile, unittest
+import atexit, contextlib, importlib.util, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-first-run-")
@@ -34,7 +35,7 @@ SETUP_SAID = setup_py()   # before the app starts: a fresh install's folders, ke
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, demo, main, profiles as prof, records, security as sec   # noqa: E402
+from server import accounts, activity, config, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 CODE, PW = "ABCD-EFGH-JKLM", "a long first run passphrase"
@@ -44,10 +45,43 @@ def client():
     return TestClient(main.app, base_url="http://testserver")
 
 
+AIO_IMAGE = {"SANGUITY_DATA": "/data", "SANGUITY_AUTH": "/run/secrets/sanguity", "SANGUITY_BACKUPS": "/backups",
+             "SANGUITY_WATCH": "/watch", "PUID": "99", "PGID": "100"}
+
+
+def allinone(env=None):
+    """docker/allinone.py loaded as the image starts it: its paths the image's, PUID:PGID 99:100 or env's."""
+    with mock.patch.dict(os.environ, {**AIO_IMAGE, **(env or {})}):
+        spec = importlib.util.spec_from_file_location("allinone_1539", os.path.join(ROOT, "docker", "allinone.py"))
+        aio = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(aio)
+    return aio
+
+
+def start_allinone(aio, mounted=(), mountinfo=None):
+    """Its main() as root, with the folders in mounted mounts to os.path.ismount and mountinfo as its mount table
+    (/proc/self/mountinfo; None: none to read). Returns (its exit, what it said, whether setup ran); setup "fails"."""
+    ran, out = [], io.StringIO()
+    table = os.path.join(TMP, "mountinfo-1539")
+    if mountinfo is None:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(table)
+    else:
+        with open(table, "w", encoding="utf-8") as f:
+            f.write(mountinfo)
+    with mock.patch("os.getuid", return_value=0), mock.patch("os.path.ismount", lambda p: p in mounted), \
+            mock.patch.object(aio, "MOUNTINFO", table, create=True), \
+            mock.patch.object(aio.subprocess, "run", lambda cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 3)), \
+            contextlib.redirect_stdout(out), unittest.TestCase().assertRaises(SystemExit) as stop:
+        aio.main()
+    return stop.exception.code, out.getvalue(), bool(ran)
+
+
 class FirstRun(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ctx = client().__enter__()   # start-up: the database; no build, so no profile
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.1"}):   # (#1597) as a released image runs
+            cls.ctx = client().__enter__()   # start-up: the database; no build, so no profile
         db = dbm.connect()
         dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
         db.close()
@@ -60,6 +94,7 @@ class FirstRun(unittest.TestCase):
         build = os.path.join(DATA, "build")
         self.assertFalse(os.path.exists(os.path.join(build, "data.json")), "setup built the demo on a fresh install")
         self.assertFalse(os.path.exists(os.path.join(WATCH, "public", "daily.json")), "setup wrote the demo's watch data")
+        self.assertTrue(os.path.isdir(os.path.join(DATA, "web")), "(#1548) the web container's folder, for the app to write the URL base in")
         self.assertIn("starting empty", SETUP_SAID)
         self.assertIn("add a demo profile", SETUP_SAID)
         self.assertNotIn("showing the fictional demo", SETUP_SAID)
@@ -67,6 +102,15 @@ class FirstRun(unittest.TestCase):
         st = client().get("/api/setup").json()
         self.assertTrue(st["needed"])
         self.assertFalse(st["records"])   # nothing here for the first account to own
+        # (#1597) a start with no account yet marks the version it starts on, so an admin made on the command line
+        # (server.manage create-user --admin) isn't told it was updated to it
+        from server import updates
+        db = dbm.connect()
+        try:
+            self.assertEqual(dbm.meta_get(db, updates.SEEN), "9.9.1")
+            db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,))   # (test_2: first-run setup marks it too)
+        finally:
+            db.close()
 
     def test_2_setup_with_the_demo(self):
         # the receiver writes an empty summary for its own slot as it starts (watch/receiver.py): it isn't the first
@@ -75,9 +119,12 @@ class FirstRun(unittest.TestCase):
         with open(os.path.join(WATCH, "public", "daily.json"), "w") as f:
             json.dump({"metrics": [], "exercise": []}, f)
         c = client()
-        r = c.post("/api/setup", json={"code": CODE, "username": "ada", "password": PW, "profile_name": "Ada", "demo": True}, headers=H)
-        self.assertEqual(r.status_code, 200, r.text)
-        profiles = c.get("/api/me").json()["profiles"]
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.1"}):
+            r = c.post("/api/setup", json={"code": CODE, "username": "ada", "password": PW, "profile_name": "Ada", "demo": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            me = c.get("/api/me").json()
+        self.assertIsNone(me["updated"], "(#1597) a fresh install has nothing to say it was updated to")
+        profiles = me["profiles"]
         # the person's own first (shown first, so the guide opens there), then the demo, labelled
         self.assertEqual([(p["name"], p["role"], p["demo"]) for p in profiles],
                          [("Ada", "owner", False), ("Demo (fictional)", "owner", True)])
@@ -117,7 +164,8 @@ class FirstRun(unittest.TestCase):
         for p in kept:
             with open(p, "rb") as f:
                 self.assertEqual(f.read(4), b"SGE1", p)
-        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], {"id": shown, "name": "Demo (fictional)"})
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": shown, "name": "Demo (fictional)", "role": "owner"})
         # asked again, the one there is
         r = c.post("/api/settings/install/demo", headers=H)
         self.assertEqual(r.json()["id"], shown)
@@ -184,7 +232,8 @@ class FirstRun(unittest.TestCase):
             db.close()
         r = c.delete("/api/settings/install/demo", headers=H)
         self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"), r.text)
-        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], {"id": shown, "name": "Demo (fictional)"})
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": shown, "name": "Demo (fictional)", "role": "owner"})
         self.assertEqual(c.post("/api/me/reauth", json={"secret": PW}, headers=H).status_code, 200)
         r = c.delete("/api/settings/install/demo", headers=H)
         self.assertEqual(r.status_code, 200, r.text)
@@ -228,6 +277,108 @@ class FirstRun(unittest.TestCase):
         self.assertEqual(bo.post("/api/settings/install/demo", headers=H).status_code, 403)
         self.assertEqual(bo.get("/api/settings/install/demo").status_code, 403)
 
+    def test_3b_only_its_members_see_the_demo_and_only_its_owner_removes_it(self):   # #1474
+        """The demo profile is a profile like any other: an admin it isn't shared with is told there is one, never its
+        id or name, can't add another nor remove it (404, as any profile not shared with them reads); a member who isn't
+        its owner sees it and can't remove it; its owner removes it."""
+        c = client()
+        self.assertEqual(c.post("/api/login", json={"username": "ada", "password": PW}, headers=H).status_code, 200)
+        db = dbm.connect()
+        try:
+            cy = accounts.create(db, "cy", password=PW, is_admin=True)[0]
+        finally:
+            db.close()
+        other = client()
+        self.assertEqual(other.post("/api/login", json={"username": "cy", "password": PW}, headers=H).status_code, 200)
+        db = dbm.connect()
+        try:   # admins with a second factor of their own, as an install with more than one account needs (main.admin)
+            from server import crypto, twofactor
+            db.execute("UPDATE users SET totp_secret=? WHERE username IN ('ada', 'cy')", (crypto.enc(twofactor.new_secret()),))
+        finally:
+            db.close()
+        if c.get("/api/settings/install/demo").json()["profile"] is None:
+            self.assertEqual(c.post("/api/settings/install/demo", headers=H).status_code, 200)
+        pid = c.get("/api/settings/install/demo").json()["profile"]["id"]
+        self.assertEqual(c.patch(f"/api/profiles/{pid}", json={"name": "Ada's try-out (fictional)"}, headers=H).status_code, 200)
+        r = other.get("/api/settings/install/demo")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"available": True, "name": demo.NAME, "profile": {"shared": False}})
+        self.assertNotIn("try-out", r.text)
+        r = other.post("/api/settings/install/demo", headers=H)   # nor its id or name by asking for one
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertNotIn(str(pid), r.text)
+        self.assertNotIn("try-out", r.text)
+        r = other.delete("/api/settings/install/demo", headers=H)
+        self.assertEqual(r.status_code, 404, r.text)
+        self.assertNotIn("try-out", r.text)
+        db = dbm.connect()
+        try:
+            self.assertEqual(demo.profile_id(db), pid, "kept")
+            self.assertEqual(db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0], "Ada's try-out (fictional)")
+            self.assertFalse(db.execute("SELECT 1 FROM activity WHERE action='profile.delete' AND actor='cy'").fetchone())
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (cy, pid))
+        finally:
+            db.close()
+        # shared with them as an editor: they see it, and still can't remove it
+        self.assertEqual(other.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": pid, "name": "Ada's try-out (fictional)", "role": "editor"})
+        self.assertEqual(other.delete("/api/settings/install/demo", headers=H).status_code, 403)
+        db = dbm.connect()
+        try:
+            self.assertEqual(demo.profile_id(db), pid, "kept")
+        finally:
+            db.close()
+        # its owner removes it
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"],
+                         {"shared": True, "id": pid, "name": "Ada's try-out (fictional)", "role": "owner"})
+        r = c.delete("/api/settings/install/demo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(c.get("/api/settings/install/demo").json()["profile"], None)
+        self.assertEqual(other.get("/api/settings/install/demo").json()["profile"], None)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+    def test_3c_the_demo_card_says_what_it_may(self):   # #1474
+        """Settings → Install → General's Demo profile card (www/js/gen-demo.js), drawn from each answer: not shared
+        with you, a line saying there's one and nothing of it, no Open or Remove; a member's, its name and Open, and
+        Remove demo for its owner alone."""
+        js = r"""
+const vm = require('vm'), fs = require('fs');
+const node = (tag, attrs, kids) => ({tag, attrs: attrs || {}, kids: kids.flat().filter(k => k != null)});
+const text = n => n == null ? "" : typeof n === "string" ? n : (n.attrs && n.attrs.text || "") + (n.kids || []).map(text).join("");
+const ids = n => n && typeof n === "object" ? [n.attrs && n.attrs.id, ...(n.kids || []).flatMap(ids)].filter(Boolean) : [];
+const out = {};
+(async () => {
+  for (const [k, profile] of Object.entries(JSON.parse(process.argv[2]))) {
+    const box = {replaceChildren(...k) { this.kids = k; }, kids: []}, msg = {kids: []};
+    const ctx = vm.createContext({
+      $: s => s === "#genDemo" ? box : s === "#genDemoMsg" ? msg : {},
+      el: (tag, attrs, ...kids) => node(tag, attrs, kids),
+      setRow: (...kids) => node("row", {}, kids),
+      call: async () => ({available: true, name: "Demo (fictional)", profile}),
+      sayIn: () => {}, ask: async () => false, fresh: async () => {}, forgetProfiles: () => {},
+    });
+    vm.runInContext(fs.readFileSync(process.argv[1], "utf8") + ";globalThis.loadGenDemo = loadGenDemo;", ctx);
+    await ctx.loadGenDemo();
+    out[k] = {text: box.kids.map(text).join(" "), ids: box.kids.flatMap(ids)};
+  }
+  console.log(JSON.stringify(out));
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+        cases = {"none": {"shared": False},
+                 "editor": {"shared": True, "id": 7, "name": "Ada's try-out (fictional)", "role": "editor"},
+                 "owner": {"shared": True, "id": 7, "name": "Ada's try-out (fictional)", "role": "owner"}}
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "gen-demo.js"), json.dumps(cases)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertIn("There's a demo profile, not shared with you", got["none"]["text"])
+        self.assertNotIn("undefined", got["none"]["text"])
+        self.assertEqual(got["none"]["ids"], [])
+        self.assertIn("Ada's try-out (fictional)", got["editor"]["text"])
+        self.assertEqual(got["editor"]["ids"], ["demoOpen"])
+        self.assertIn("Ada's try-out (fictional)", got["owner"]["text"])
+        self.assertEqual(got["owner"]["ids"], ["demoOpen", "demoRemove"])
+
     def test_5_every_install_has_the_generator(self):
         """A checkout's compose.yaml runs the app on the image's Python with only some of the checkout mounted: the demo
         generator is one of them, or Add a demo profile has nothing to run (the released image copies it in)."""
@@ -247,6 +398,207 @@ class FirstRun(unittest.TestCase):
         self.assertIn("showing the fictional demo data this install started with", said)
         from server import crypto
         self.assertNotEqual(json.loads(crypto.read_file(os.path.join(build, "data.json")))["built"][:10], "2026-01-15")
+
+    def test_4_a_start_with_the_same_sources_keeps_the_build(self):
+        """(#1544) With a sources.json, setup builds data.json again at every start: when its records are the same (only
+        its "built" time differs) the file it had stays, as do settings.json and corrections.json when theirs are, so
+        the build's times, and with them the app's build_version, don't change and the app doesn't load it again."""
+        top = os.path.join(TMP, "kept")
+        conf, build = os.path.join(top, "config"), os.path.join(top, "data", "build")
+        os.makedirs(conf)
+        shutil.copy(os.path.join(ROOT, "tests", "fixtures", "build", "sources.json"), conf)
+        for n, text in (("settings.json", '{"sync": {"staleDays": 5}}'), ("corrections.json", '{"events": {}}')):
+            with open(os.path.join(conf, n), "w", encoding="utf-8") as f:
+                f.write(text)
+        env = {"SANGUITY_DATA": os.path.join(top, "data"), "SANGUITY_WATCH": os.path.join(top, "watch"), "SANGUITY_CONFIG": conf,
+               "SANGUITY_RECORDS": os.path.join(ROOT, "tests", "fixtures", "build")}
+        times = lambda: {n: os.stat(os.path.join(build, n)).st_mtime_ns for n in ("data.json", "settings.json", "corrections.json")}
+        setup_py(env)
+        first = times()
+        setup_py(env)
+        self.assertEqual(times(), first)
+        self.assertEqual([n for n in os.listdir(build) if n.endswith(".tmp")], [])
+        # a changed settings.json is written again, the records kept; changed records are written again
+        with open(os.path.join(conf, "settings.json"), "w", encoding="utf-8") as f:
+            f.write('{"sync": {"staleDays": 6}}')
+        setup_py(env)
+        self.assertEqual(times()["data.json"], first["data.json"])
+        self.assertNotEqual(times()["settings.json"], first["settings.json"])
+        from server import crypto
+        self.assertEqual(json.loads(crypto.read_file(os.path.join(build, "settings.json"))), {"sync": {"staleDays": 6}})
+        with open(os.path.join(conf, "sources.json"), encoding="utf-8") as f:
+            sources = f.read()
+        with open(os.path.join(conf, "sources.json"), "w", encoding="utf-8") as f:
+            f.write(sources.replace("Example Health System", "Another Health System"))
+        setup_py(env)
+        self.assertNotEqual(times()["data.json"], first["data.json"])
+        self.assertIn("Another Health System", crypto.read_file(os.path.join(build, "data.json")).decode())
+        # a value whose JSON type differs (1 and 1.0, or 1 and true, are equal in Python) is a change too
+        kept = json.loads(crypto.read_file(os.path.join(build, "data.json")))
+        kept["events"][0]["id"] = float(kept["events"][0]["id"])
+        crypto.write_file(os.path.join(build, "data.json"), json.dumps(kept).encode())
+        os.utime(os.path.join(build, "data.json"), ns=(10**18, 10**18))
+        setup_py(env)
+        self.assertNotEqual(times()["data.json"], 10**18)
+        self.assertIsInstance(json.loads(crypto.read_file(os.path.join(build, "data.json")))["events"][0]["id"], int)
+        self.assertEqual([n for n in os.listdir(build) if n.endswith(".tmp")], [])
+
+    def test_5_setup_refuses_root_for_puid_but_allows_group_0(self):
+        """(#1548) Every service runs without capabilities, so one run as root couldn't hand its work to another user
+        (nginx's workers among them): setup refuses PUID 0 in plain words before it makes or writes anything. PGID 0
+        with another user is fine (an install whose records are readable only through group root)."""
+        data = os.path.join(TMP, "as-root-PUID", "data")
+        r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")],
+                           env={**SETUP_ENV, "SANGUITY_DATA": data, "PUID": "0"}, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Set PUID to a user other than root", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertFalse(os.path.exists(data))
+        data = os.path.join(TMP, "group-0", "data")
+        r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")],
+                           env={**SETUP_ENV, "SANGUITY_DATA": data, "PUID": str(os.getuid() or 950), "PGID": "0"},
+                           capture_output=True, text=True)
+        self.assertNotIn("other than root", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertTrue(os.path.isdir(data), r.stderr)
+    def test_6_only_the_first_account_made_on_the_command_line_takes_the_profiles_nobody_has(self):   # #1575
+        """manage create-user --admin finishes first-time setup: the install's first account owns the profiles nobody has
+        access to (the records already here), said as it's made and in each one's activity. A later admin made there
+        owns none: admin gives no access to records, so a profile kept with no members is left to Profiles without an
+        owner or `share`."""
+        db = dbm.connect()
+        try:
+            kept = prof.create_profile(db, "Kept (fictional)")   # a relative's, kept with nobody on it
+        finally:
+            db.close()
+
+        def create(name):
+            out = io.StringIO()
+            locked = []
+
+            def hashing(pw, real=sec.hash_password):   # the slow hash, with the write lock free for the app's writers
+                con = sqlite3.connect(config.DB_PATH, timeout=0, isolation_level=None)
+                try:
+                    con.execute("BEGIN IMMEDIATE")
+                    con.execute("ROLLBACK")
+                except sqlite3.OperationalError as e:
+                    locked.append(str(e))
+                finally:
+                    con.close()
+                return real(pw)
+            with contextlib.redirect_stdout(out), mock.patch.object(sec, "hash_password", hashing):
+                manage.run(["create-user", name, "--admin"])
+            self.assertEqual(locked, [], "the password hashed outside the transaction (#1575)")
+            db = dbm.connect()
+            try:
+                uid = db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+                owns = [r[0] for r in db.execute("SELECT profile_id FROM memberships WHERE user_id=? ORDER BY profile_id", (uid,))]
+                log = [(e["actor"], e["detail"]) for e in activity.for_profile(db, kept, action="share")]
+            finally:
+                db.close()
+            return out.getvalue(), owns, log
+
+        said, owns, log = create("eve")
+        self.assertEqual((owns, log), ([], []), "a second admin owns nothing it wasn't given")
+        self.assertNotIn("Kept (fictional)", said)
+        self.assertIn("Profiles without an owner", said, "where an admin gives such a profile an owner")
+        # an install whose accounts are all gone (as one a restore brought back with nobody on its profiles): the first
+        # account made here takes them, and says so
+        db = dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            unowned = [r[0] for r in db.execute("SELECT id FROM profiles ORDER BY id")]
+        finally:
+            db.close()
+        said, owns, log = create("first")
+        self.assertEqual(owns, unowned)
+        self.assertIn(kept, owns)
+        self.assertIn(f"profile {kept} (Kept (fictional))", said)
+        self.assertEqual(log, [(activity.COMMAND_LINE, {"username": "first", "role": "owner", "claimed": True})])
+
+
+    def test_7_the_all_in_one_container_stops_without_its_data_or_key_mounted(self):   # #1539
+        """docker/allinone.py, as the image starts it: before setup writes anything, it stops with a sentence naming
+        what to mount when /data or the key's folder isn't a mount (a host folder or a named volume), since what it
+        would keep there goes with the container at the next update; /backups and /watch not mounted is only warned
+        about (backups and phone data, not the records). The image says when it's healthy (the app, nginx and the
+        receiver), and the compose files' one-shot setup services, from the same image, turn that check off."""
+        aio = allinone()
+
+        def start(mounted):   # (with no mount table to read: os.path.ismount decides)
+            return start_allinone(aio, mounted)
+
+        code, said, setup = start(set())
+        self.assertFalse(setup, "nothing written")
+        self.assertIsInstance(code, str)
+        self.assertIn("-v <folder>:/data", code)
+        self.assertIn("-v <folder>:/run/secrets/sanguity", code)
+        code, said, setup = start({"/data", "/backups", "/watch"})
+        self.assertFalse(setup)
+        self.assertIn("-v <folder>:/run/secrets/sanguity", code)
+        self.assertNotIn("-v <folder>:/data", code)
+        code, said, setup = start({"/run/secrets/sanguity"})
+        self.assertFalse(setup)
+        self.assertIn("-v <folder>:/data", code)
+        self.assertNotIn("-v <folder>:/run/secrets/sanguity", code)
+        # the records and the key mounted: it goes on, with a warning for each of the others
+        code, said, setup = start({"/data", "/run/secrets/sanguity"})
+        self.assertTrue(setup)
+        self.assertEqual(code, 3, "setup's own exit")
+        self.assertIn("-v <folder>:/backups", said)
+        self.assertIn("-v <folder>:/watch", said)
+        code, said, setup = start({"/data", "/run/secrets/sanguity", "/backups", "/watch"})
+        self.assertTrue(setup)
+        self.assertNotIn("<folder>", said)
+
+        with open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8") as f:
+            release = f.read().split(" AS release\n", 1)[1].split("\nFROM ", 1)[0]
+        check = release.split("\nHEALTHCHECK ", 1)[1].split("\n\n", 1)[0] if "\nHEALTHCHECK " in release else ""
+        for url in ("http://127.0.0.1:8000/api/healthz", "8080/healthz", "8081/healthz"):
+            self.assertIn(url, check)
+        for path in ("compose.release.yaml", os.path.join("deploy", "casaos", "Sanguity", "docker-compose.yml")):
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                setup = f.read().split("\n  setup:\n", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("    healthcheck:\n      disable: true\n", setup + "\n", path)
+        with open(os.path.join(ROOT, "deploy", "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8") as f:
+            self.assertIn("{% do setup.healthcheck.disable() %}", f.read())
+
+    def test_7b_a_folder_is_mounted_when_the_mount_table_lists_it(self):   # #1539
+        """A bind mount on the same device as its parent (the host folder of /run/secrets mounted too, or Docker's vfs
+        driver) looks like no mount to os.path.ismount: the container's mount table, /proc/self/mountinfo, lists it,
+        and that decides (its octal escapes read as the characters they stand for)."""
+        aio = allinone({"SANGUITY_BACKUPS": "/my backups"})
+        table = ("1 0 0:50 / / rw,relatime - overlay overlay rw\n"
+                 "2 1 8:1 /srv/secrets /run/secrets rw - ext4 /dev/sda1 rw\n"
+                 "3 1 8:1 /srv/secrets/sanguity /run/secrets/sanguity rw - ext4 /dev/sda1 rw\n"
+                 "4 1 8:1 /srv/data /data rw - ext4 /dev/sda1 rw\n"
+                 "5 1 8:1 /srv/backups /my\\040backups rw - ext4 /dev/sda1 rw\n")
+        code, said, setup = start_allinone(aio, mounted=(), mountinfo=table)
+        self.assertTrue(setup, code)
+        self.assertNotIn("/my backups", said)
+        self.assertIn("-v <folder>:/watch", said)
+        # one that lists neither: stopped, whatever os.path.ismount says
+        code, said, setup = start_allinone(aio, mounted={"/data", "/run/secrets/sanguity"},
+                                           mountinfo="1 0 0:50 / / rw - overlay overlay rw\n4 1 8:1 /srv/data /data/sub rw - ext4 /dev/sda1 rw\n")
+        self.assertFalse(setup)
+        self.assertIn("-v <folder>:/data -v <folder>:/run/secrets/sanguity", code)
+
+    def test_7c_the_all_in_one_container_allows_group_0_but_not_user_0(self):   # #1539, as setup does since #1548
+        mounted = {"/data", "/run/secrets/sanguity", "/backups", "/watch"}
+        code, said, setup = start_allinone(allinone({"PGID": "0"}), mounted)
+        self.assertTrue(setup, code)
+        code, said, setup = start_allinone(allinone({"PUID": "0"}), mounted)
+        self.assertFalse(setup)
+        self.assertIn("Set PUID to a user other than root", code)
+
+    def test_7d_the_images_health_check_goes_to_its_own_services_never_through_a_proxy(self):   # #1539
+        """The health check opens 127.0.0.1 directly: an HTTP_PROXY in the container's environment (the outbound
+        proxy) would otherwise take the check's requests."""
+        with open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8") as f:
+            release = f.read().split(" AS release\n", 1)[1].split("\nFROM ", 1)[0]
+        check = release.split("\nHEALTHCHECK ", 1)[1].split("\n#", 1)[0]
+        self.assertIn("build_opener(u.ProxyHandler({}))", check)
+        self.assertNotIn("u.urlopen(", check)
 
 
 if __name__ == "__main__":

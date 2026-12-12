@@ -53,25 +53,21 @@ function hData() {
   const hr = ser("hr_avg").map(([t, v]) => [t, v, lo[isoDay(t)], hi[isoDay(t)]]);
   const ex = ((WATCH || {}).exercise || []).map(x => ({t: zParse(x.start), name: (x.name || "").replace(/_/g, " "), kind: x.kind, min: x.minutes || 0, hr: x.hr}));   // hr: its heart rate and zones (#197)
   // visits matching a settings rule (e.g. physical therapy) count as workouts: one per rule per day, past visits only.
-  // A rule's text is found anywhere in the title, ignoring case; with "regex" it is a regular expression the server
-  // checked is safe to run (server/settings.py, whose rule_matches does the same)
-  const head = t => (t || "").replace(/\s+/g, " ").trim().slice(0, 200);   // a title's first 200 characters (TITLE_MAX)
-  for (const rule of CFG.visitWorkouts) {
-    let test;
-    if (rule.regex) { try { const re = new RegExp(rule.match, "i"); test = t => re.test(head(t)); } catch (e) { continue; } }
-    else { const want = String(rule.match || "").toLowerCase(); if (!want) continue; test = t => head(t).toLowerCase().includes(want); }
-    const name = rule.name || rule.match, days = new Set();
-    for (const e of DATA.events) {
-      if (e.k !== "visit" || !test(e.title) || e.ts > Date.now()) continue;
-      const d = isoDay(e.ts); if (days.has(d)) continue; days.add(d);
-      ex.push({t: e.ts, name, kind: "visit_workout", min: +rule.minutes || 30, pt: true, rule: name, who: (e.sub || "").split(" · ")[0]});
-    }
+  // The server matches the rules (hMatched, #1468); those it left out as too slow are named on the card (slow), as is
+  // an answer that couldn't be used (note)
+  const {matches, slow, note} = hMatched(), rules = CFG.visitWorkouts, days = new Map();
+  const got = matches.map(([id, i]) => [byId.get(id), i]).filter(([e, i]) => e && e.k === "visit" && rules[i] && e.ts <= Date.now())
+    .sort((p, q) => p[1] - q[1] || p[0].ts - q[0].ts);
+  for (const [e, i] of got) {
+    const rule = rules[i], name = rule.name || rule.match, d = isoDay(e.ts), seen = days.get(i) || days.set(i, new Set()).get(i);
+    if (seen.has(d)) continue; seen.add(d);
+    ex.push({t: e.ts, name, kind: "visit_workout", min: +rule.minutes || 30, pt: true, rule: name, who: (e.sub || "").split(" · ")[0]});
   }
   ex.sort((p, q) => p.t - q.t);
   scale = kg(scale); clinic = kg(clinic);
   const bmi = bmiSeries([...scale, ...clinic].sort((p, q) => p[0] - q[0]), wu);   // #195: each weight with the height of its day
   const out = {scale, clinic, bmi, sleep, hr, ex, wOut: kg(ser("weight").filter(p => gone.has(isoDay(p[0])))), rest: ser("hr_rest"), steps: ser("steps"), fat: ser("body_fat"), lean: kg(ser("lean_mass")), bmr: ser("bmr"),
-    hrv: ser("hrv"), vit: hVitals(), fit: hFitness(), wu, wf};
+    hrv: ser("hrv"), vit: hVitals(), fit: hFitness(), wu, wf, slow: [...new Set(slow.map(i => rules[i]).filter(Boolean).map(r => r.name || r.match))], vwNote: note};
   // All's span (hSpan): from the first reading a card draws to the last, the visits' among them (#721: a weight or the
   // vitals taken at a visit before the phone's first day were on 2 years and not on All), the CGM's and meter's, and
   // the scale's left out, which the weight card names (#783: those after the last kept were on no period)
@@ -86,6 +82,91 @@ function hData() {
   return Object.assign(out, first <= last ? {first, last} : {first: Date.now(), last: Date.now()});
 }
 let H = null;
+/* the visits Settings' workout rules count (#1468): matched by the server (GET .../visit-workouts), so the page never
+   runs a rule's pattern. Asked (hAsk) with the records, before they're first drawn (app.js recordsDraw), and again once
+   the rules or the visits (their ids and titles: an edit, an import) have changed, not when the same records are
+   loaded again; Body and activity is drawn again with an answer that came after it was drawn without one (hAgain). An
+   answer for other rules than the page's (its fingerprint, rulesPrint: changed by someone else since the page read
+   them) isn't used: the rules are read again, and asked for again if they've changed. hMatched -> {matches: [[event
+   id, index in CFG.visitWorkouts]], slow: [the index of each rule left out as too slow], note: what to say on the card
+   when there's no answer to use} */
+let HV = null;   // the answer, or the question on its way (no matches yet): {rules, visits, print, got, drawn, matches, slow, note}
+const H_NONE = {matches: [], slow: [], note: ""};
+const hVisitsOf = data => (data?.events || []).filter(e => e.k === "visit").map(e => e.id + "\t" + e.title).join("\n");
+/* data: the records (DATA, or the ones about to be) -> a promise of the answer, asked unless it's asked already */
+function hAsk(data = DATA) {
+  if (!CFG.visitWorkouts.length || !PROFILE) return Promise.resolve();
+  const rules = JSON.stringify(CFG.visitWorkouts), visits = hVisitsOf(data);
+  if (HV && HV.rules === rules && HV.visits === visits) return HV.got;
+  const asked = HV = {rules, visits, print: rulesPrint(CFG.visitWorkouts), drawn: false};
+  const done = (j, note = "") => {
+    if (HV !== asked) return;   // the records or the rules changed meanwhile: asked again for those
+    const list = v => Array.isArray(v) ? v.filter(Array.isArray) : [];
+    if (j) Object.assign(asked, {matches: list(j.matches), slow: Array.isArray(j.slow) ? j.slow : []});
+    asked.note = note;
+    if (asked.drawn && (note || asked.matches?.length || asked.slow?.length)) hAgain();
+  };
+  return asked.got = api(`profiles/${PROFILE.id}/visit-workouts`).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+    if (!j) return done(null, "Visits counted as workouts couldn't be loaded, so none are shown here.");
+    if (j.rules === asked.print) return done(j);
+    // other rules than these: read again (settingsLoad, app.js); changed, they're asked for as the tab is drawn again
+    return settingsLoad().then(() => HV !== asked ? null : JSON.stringify(CFG.visitWorkouts) !== rules ? asked.drawn && hAgain()
+      : done(null, "The workout rules were changed since this page read them: reload the page to count visits as workouts."));
+  });
+}
+function hMatched() {
+  hAsk();
+  if (!CFG.visitWorkouts.length || !HV) return H_NONE;
+  if (HV.matches) return HV;
+  HV.drawn = true;   // drawn without it: drawn again once it's here
+  return {...H_NONE, note: HV.note || ""};
+}
+/* Body and activity drawn again with the answer, if it's shown, focus kept (keepFocus); a chart with focus keeps it too,
+   though its name changes with what it now counts (the steps' finding counts the visits as workouts) */
+function hAgain() {
+  H = null;
+  if (state.tab !== "health") return;
+  const a = document.activeElement, card = a instanceof SVGElement && a.getAttribute("role") === "application" ? a.closest(".card[id]") : null;
+  const at = card ? [...card.querySelectorAll("svg[role=application]")].indexOf(a) : -1, top = card ? a.getBoundingClientRect().top : 0;
+  keepFocus(renderHealth);
+  const s = card && document.activeElement === document.body ? document.getElementById(card.id)?.querySelectorAll("svg[role=application]")[at] : null;
+  if (s) { s.focus({preventScroll: true}); keepAt(s, top); keepSight(s, top); }
+}
+/* (#1468) a list of workout rules' fingerprint, as the server makes it (settings.rules_print): the SHA-256 of
+   [[match, regex, name, minutes], ...] as JSON, in hex. A browser's crypto.subtle is only there over HTTPS, and
+   Sanguity is often reached over plain HTTP at home, so SHA-256 is worked out here (sha256Hex) */
+function sha256Hex(text) {
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1,
+    0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d,
+    0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+    0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3,
+    0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3,
+    0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb,
+    0xbef9a3f7, 0xc67178f2];
+  const b = new TextEncoder().encode(text), n = (b.length + 72) >> 6 << 6, m = new Uint8Array(n), v = new DataView(m.buffer);
+  m.set(b); m[b.length] = 0x80;
+  v.setUint32(n - 8, Math.floor(b.length / 2 ** 29)); v.setUint32(n - 4, b.length * 8 >>> 0);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Int32Array(64), rot = (x, k) => x >>> k | x << 32 - k;
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = v.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const x = w[i - 15], y = w[i - 2];
+      w[i] = (rot(x, 7) ^ rot(x, 18) ^ x >>> 3) + w[i - 16] + (rot(y, 17) ^ rot(y, 19) ^ y >>> 10) + w[i - 7] | 0;
+    }
+    let [a, c, d, e, f, g, k, l] = h;   // (a, b, c, d, e, f, g, h as the standard names them)
+    for (let i = 0; i < 64; i++) {
+      const t1 = l + (rot(f, 6) ^ rot(f, 11) ^ rot(f, 25)) + (f & g ^ ~f & k) + K[i] + w[i] | 0;
+      const t2 = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + (a & c ^ a & d ^ c & d) | 0;
+      l = k; k = g; g = f; f = e + t1 | 0; e = d; d = c; c = a; a = t1 + t2 | 0;
+    }
+    [a, c, d, e, f, g, k, l].forEach((x, i) => { h[i] = h[i] + x | 0; });
+  }
+  return h.map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+function rulesPrint(rules) {
+  return sha256Hex(JSON.stringify(rules.map(r => [r.match, r.regex, r.name, r.minutes])));
+}
 /* H, made again when Units' weight has changed since it was made */
 function hCurrent() { if (H && H.wu !== hWeightUnit()[0]) H = null; return H = H || hData(); }
 /* the charts' window: the records bar's period; with "All", everything Body draws (hData), the lab glucose results
@@ -583,7 +664,10 @@ function renderHealth() {
   // Activity and fitness: steps and workouts, then heart rate zones on workouts (#197) and VO2 max (#226), below
   if (H.steps.length || H.ex.length) {
     const act = el("div", {class: "card", id: "h-activity"}, head("Steps and workouts", "#h-activity"), hFind(F.activity),
-      el("p", {class: "hint", text: long ? "Average steps per day, by week, with a 30-day average line." : "Steps per day, with a 7-day average line."}));
+      el("p", {class: "hint", text: long ? "Average steps per day, by week, with a 30-day average line." : "Steps per day, with a 7-day average line."}),
+      H.slow.length ? el("p", {class: "hint", text: (H.slow.length > 3 ? `${H.slow.length} workout rules` : listOf(H.slow.map(n => `“${n}”`)))
+        + ` took too long to match the visit titles, so ${H.slow.length === 1 ? "its visits aren't" : "their visits aren't"} counted here. A simpler rule is matched in time.`}) : null,
+      H.vwNote ? el("p", {class: "hint", text: H.vwNote}) : null);
     S.activity.append(act);
     const stBars = long ? weekly(H.steps) : H.steps;
     const sT = tgtIn("steps", "steps"), sSide = p => sT && !long ? tgtSide(p[1], ...sT, 0) : "";   // a target of the person's own (#234, #298): each day's steps
@@ -1394,10 +1478,13 @@ const gUnit = key => { const u = CFG.units || {};
   return key === "bmi" ? ["kg/m²", 1] : key === "weight" ? (u.weight === "lb" ? ["lb", 1 / LB_KG] : ["kg", 1]) : u.height === "ftin" ? ["in", 1 / 2.54] : ["cm", 1]; };
 const gVal = m => { const [u, f] = gUnit(m.key); return `${(m.x * f).toFixed(1)} ${u}`; };
 const G_SET = {who: ["Birth to 2 years (WHO)", "the WHO Child Growth Standards"], cdc: ["2 to 20 years (CDC)", "the CDC growth charts"]};
-function gAgeText(age) {
-  const t = d => { const m = Math.floor(d / MONTH_DAYS + 1e-9);
+/* a measurement's age (growthAge's) on its day: days to 30, then completed calendar months from the birth date (#1525:
+   ageMonthsOn, 12 months on the first birthday), from the due date when corrected */
+function gAgeText(age, day) {
+  const P = personOf();
+  const t = (d, from) => { const m = ageMonthsOn(from, day);
     return d < 31 ? `${d} day${d === 1 ? "" : "s"}` : m < 24 ? `${m} month${m === 1 ? "" : "s"}` : `${Math.floor(m / 12)} years${m % 12 ? ` ${m % 12} month${m % 12 === 1 ? "" : "s"}` : ""}`; };
-  return age.corrected ? `${t(age.chrono)} (corrected: ${t(age.days)})` : t(age.chrono);
+  return age.corrected ? `${t(age.chrono, P.birthDate)} (corrected: ${t(age.days, P.dueDate)})` : t(age.chrono, P.birthDate);
 }
 /* the measurements taken before 20, each {t, day, key, x (kg, cm or kg/m²), src, age, set, p}; null without a birth
    date and sex, or with none */
@@ -1441,7 +1528,7 @@ function growthCard(box, head) {
   if (!D) return;
   const last = D.meas.at(-1);   // the finding (#1281): how many measurements, the latest's date and age (every one is drawn, not the period's)
   const card = el("div", {class: "card", id: "h-growth", tabindex: -1}, head("Growth charts", "#h-growth"),
-    hFind(`${D.meas.length} measurement${D.meas.length === 1 ? "" : "s"} on file, the latest on ${fmtD(last.t)}, aged ${gAgeText(last.age)}`),
+    hFind(`${D.meas.length} measurement${D.meas.length === 1 ? "" : "s"} on file, the latest on ${fmtD(last.t)}, aged ${gAgeText(last.age, last.day)}`),
     el("p", {class: "hint", text: "Where each measurement falls on the published growth charts for age and sex: the WHO's from birth to 2 years, the CDC's from 2 to 20, as the CDC recommends. "
       + "They show where measurements fall, not what that means."}));
   box.append(card);
@@ -1452,7 +1539,7 @@ function growthCard(box, head) {
     + (corrected ? " Before 2 years, ages are corrected for being born early (the due date in About this person)." : "")});
   if (state.tables.has("#h-growth")) {   // every measurement, newest first, with both charts' sets
     card.append(...hTable("#h-growth", ["Date", "Age", "Measurement", "Value", "Percentile", "Chart", "From"],
-      [...D.meas].reverse().map(m => [fmtD(m.t), gAgeText(m.age), gName(m.key, m.set), gVal(m), m.p == null ? "" : pctText(m.p), m.set.toUpperCase(), m.src])), note);
+      [...D.meas].reverse().map(m => [fmtD(m.t), gAgeText(m.age, m.day), gName(m.key, m.set), gVal(m), m.p == null ? "" : pctText(m.p), m.set.toUpperCase(), m.src])), note);
     return;
   }
   const sets = ["who", "cdc"].filter(s => D.meas.some(m => m.set === s));
@@ -1476,7 +1563,7 @@ function growthCard(box, head) {
   const latest = keys.map(k => D.meas.filter(m => m.set === set && m.key === k).at(-1)).filter(Boolean);
   card.append(el("h4", {class: "sub", text: "Latest on these charts"}), el("ul", {class: "vital-list"}, ...latest.map(m => el("li", {},
     el("b", {text: `${gName(m.key, m.set)} ${gVal(m)}`}), m.p == null ? "" : ` · ${pctText(m.p)} percentile`,
-    el("span", {class: "muted", text: ` · ${fmtD(m.t)} · aged ${gAgeText(m.age)} · ${m.src === "typed in" ? m.src : "from " + m.src}`})))), note);
+    el("span", {class: "muted", text: ` · ${fmtD(m.t)} · aged ${gAgeText(m.age, m.day)} · ${m.src === "typed in" ? m.src : "from " + m.src}`})))), note);
 }
 /* one chart: x the age in days, the publisher's percentile curves, and the measurements */
 function growthChart(host, sex, set, key, pts) {
@@ -1491,7 +1578,7 @@ function growthChart(host, sex, set, key, pts) {
   host.append(svg);
   const at = d => pts.find(m => m.age.days === d);
   const rows = m => [el("div", {class: "v", text: `${gVal(m)} · ${m.p == null ? "no percentile" : pctText(m.p) + " percentile"}`}),
-    el("div", {class: "s", text: `${fmtD(m.t)} · aged ${gAgeText(m.age)}`}), el("div", {class: "s", text: `From ${m.src} · ${set === "who" ? "WHO" : "CDC"} chart`})];
+    el("div", {class: "s", text: `${fmtD(m.t)} · aged ${gAgeText(m.age, m.day)}`}), el("div", {class: "s", text: `From ${m.src} · ${set === "who" ? "WHO" : "CDC"} chart`})];
   const draw = () => {
     if (!svg.isConnected) return;
     // its fixed sizes grow with the labels (chartkit.js ckK, #709: at 200% text its names fell outside it and over each

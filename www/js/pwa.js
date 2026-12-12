@@ -112,7 +112,9 @@ function forgetProfiles(gone) {
 /* (#429) what the sign-in left waiting on the device, for the account or for the next page, goes too, so the next
    person to sign in here doesn't get it: a theme picked offline, to be saved for the account once online (nav.js,
    sg-theme-later), with this browser's stand-in for it meanwhile (ht-theme, while it's the same), and what the
-   command palette left the records page to do (palette.js, sg-palette in this tab); and the account's theme as this
+   command palette left the records page to do (palette.js, sg-palette in this tab), the drug whose claims a new tab
+   was to open (medications.js, sg-med-claims:<its name>, #1524) and the provider Settings was to open set up
+   (providers.js, sg-setup-source:<its name>, #1644); and the account's theme as this
    browser keeps it for the first frame (ht-theme-default, util.js applyTheme), as the next account's isn't it (#433),
    with the account's In-range results (ht-inrange, #1108) and tone (ht-tone, #1316) */
 function forgetWaiting() {
@@ -120,6 +122,7 @@ function forgetWaiting() {
     const t = localStorage.getItem("sg-theme-later");
     if (t) { localStorage.removeItem("sg-theme-later"); if (localStorage.getItem("ht-theme") === t) localStorage.removeItem("ht-theme"); }
     localStorage.removeItem("ht-theme-default"); localStorage.removeItem("ht-inrange"); localStorage.removeItem("ht-tone");
+    for (const k of Object.keys(localStorage)) if (k.startsWith("sg-med-claims") || k.startsWith("sg-setup-source")) localStorage.removeItem(k);
   } catch (e) {}
   try { sessionStorage.removeItem("sg-palette"); } catch (e) {}
 }
@@ -160,9 +163,17 @@ const SgLogout = (() => {
    said), goes there at once, so no tab keeps the sign-in alive or shows what it had loaded. What it had typed goes,
    as the sign-out was asked for, after this tab was asked about it */
 const SG_SIGNED_IN = !/\/(login|setup|share)\.html$/.test(location.pathname);   // a page of a sign-in (not a share link's)
+/* (#1501) a page of a sign-in keeps its own address in this tab (sessionStorage), from the app's folder on, for the
+   sign-in page to come back to once signed in (login.js askedPage), when this page finds itself signed out. A sign-in
+   that ended or was ended (sgSignedOut below, util.js logOut) takes it away, so the next person to sign in here
+   starts on the records page, not on the last one's page. With it, the account this tab's pages last heard of
+   (sg-asked-who, SgIdle heard): one the server ended, found by a page's own request, goes back there only for the
+   same account */
+if (SG_SIGNED_IN && location.href.startsWith(SgOffline.base.href)) try { sessionStorage.setItem("sg-asked", location.href.slice(SgOffline.base.href.length)); } catch (e) {}
 /* a page whose sign-in has ended (Log out elsewhere, idle sign-out): what it shows goes at once, then the sign-in page */
 function sgSignedOut() {
   try { sgLeaving = true; } catch (e) {}   // (util.js's: the page's "Leave site?" guards stand aside)
+  try { sessionStorage.removeItem("sg-asked"); sessionStorage.removeItem("sg-asked-who"); } catch (e) {}
   try { document.body.replaceChildren(); } catch (e) {}
   location.replace(new URL("login.html", SgOffline.base));
 }
@@ -198,24 +209,73 @@ function sgSignedOut() {
    they happen (one /api/me, which is use), at most once in near() and at once near the end, one not answered told
    again. These asks go past
    offline.js and offline-page.js (the fetch from before they wrap it), as one that fails mid-session says nothing of
-   the page's load. Reading inside a document's frame isn't seen (its events stay in it): Sign-in rules' help says so. */
+   the page's load. Reading inside a document's frame isn't seen (its events stay in it): Sign-in rules' help says so.
+   (#1593, WCAG 2.2.1) Two minutes before the end, a dialog says so (warn() below): idle sign-out's end (the server's
+   session_idle_end) with Stay signed in, which is use; the sign-in's own end (12 hours, 30 days), which use doesn't
+   move, with the time and the way to keep what's written, and OK. Put away, focus is back where it was. */
 const SgIdle = (() => {
   if (!SG_SIGNED_IN) return null;
   const quiet = window.fetch.bind(window);
   let end = 0, idle = 0, timer = 0, later = 0, told = 0, owed = false, asking = false, place = null, kept = null, who = 0;
+  let fixed = true, warnT = 0, warned = null, warnedFor = 0;   // (#1593: whether use moves the end; the warning, and the end it was for)
+  const WARN = 120000;
   const near = () => idle ? Math.min(60000, idle / 4) : 60000;   // (as often as main.py _session notes use, at most)
   function heard(j) {
     if (!j || j.offline) return;   // (offline.js answering from the copy: nothing heard from the server)
     if (other(j)) return ended(true);
     who ||= j.user && j.user.id;   // (the account the page was loaded for)
+    if (who) try { sessionStorage.setItem("sg-asked-who", String(who)); } catch (e) {}   // (#1501, above)
     idle = ((j.session && j.session.idle_minutes) || 0) * 60000;
     end = typeof j.session_left === "number" ? Date.now() + j.session_left * 1000 : 0;
+    fixed = !(idle && j.session_idle_end);
     plan();
   }
   function plan() {
-    clearTimeout(timer);
+    clearTimeout(timer); clearTimeout(warnT);
+    if (!end) return unwarn();
     // (an hour at most: setTimeout's own limit is under a sign-in's longest)
-    if (end) timer = setTimeout(check, Math.min(3600000, Math.max(0, end - Date.now() + 1000)));
+    timer = setTimeout(check, Math.min(3600000, Math.max(0, end - Date.now() + 1000)));
+    const w = end - WARN - Date.now();
+    if (w <= 0) return warn();
+    unwarn();   // (the end moved on: used)
+    if (w < 3600000) warnT = setTimeout(warn, w);   // (further off: check's plan() again within the hour)
+  }
+  /* (#1593) the warning, once for each end (put away, it isn't put up again unless the end moves): a dialog as
+     ended()'s, the records still shown behind it, focus on its button */
+  function warn() {
+    if (kept || document.documentElement.hidden || !end || Date.now() >= end) return;
+    if (warned ? warned.fixed === fixed : Math.abs(end - warnedFor) < 10000) return;
+    unwarn();
+    warnedFor = end;
+    const left = Math.max(1, Math.round((end - Date.now()) / 60000));
+    const at = typeof fmtTime === "function" ? fmtTime(end) : new Date(end).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+    const go = el("button", {class: "btn primary", type: "button", text: fixed ? "OK" : "Stay signed in", onclick: () => {
+      unwarn();
+      // (a press is use already, told as its pointer or key went down: one /api/me, not two)
+      if (!fixed && !asking && Date.now() - told > 5000) tell();
+    }});
+    const box = el("dialog", {class: "sg-ask", role: "alertdialog", "aria-labelledby": "sgWarnT", "aria-describedby": "sgWarnM"},
+      el("form", {method: "dialog"},
+        el("h2", {id: "sgWarnT", text: "Your sign-in is about to end"}),
+        el("div", {class: "sg-ask-msg", id: "sgWarnM"}, fixed
+          ? el("p", {}, `Your sign-in ends at ${at}. What you've written and not saved is kept: `,
+            el("a", {href: "login.html", target: "_blank", rel: "noopener", text: "sign in again in a new tab"}), " to save it.")
+          : el("p", {text: `Your sign-in ends in ${left} minute${left === 1 ? "" : "s"} if this page isn't used.`})),
+        el("div", {class: "sg-ask-acts"}, go)));
+    box.addEventListener("close", () => { if (warned && warned.box === box) unwarn(); });   // (Escape)
+    warned = {box, fixed, was: document.activeElement};
+    document.body.append(box);
+    openDialog(box);
+    go.focus();
+  }
+  function unwarn() {
+    if (!warned) return;
+    const {box, was} = warned;
+    warned = null;
+    const had = box.contains(document.activeElement);
+    if (box.open) box.close();
+    box.remove();
+    if ((had || document.activeElement === document.body) && was && was.isConnected && was !== document.body) was.focus({preventScroll: true});
   }
   // someone else's sign-in in this browser now (the cookie theirs): this page's isn't good again, whatever it says
   const other = j => !!(who && j && j.user && j.user.id !== who);
@@ -229,6 +289,7 @@ const SgIdle = (() => {
   }
   // hiding the page tears its layout down: where it was scrolled to and what had focus are kept, and put back with it
   function cover() {
+    unwarn();   // (focus back where it was first: kept below)
     if (kept) return;   // (out of sight already, ended() below: only its question shown)
     const root = document.documentElement;
     if (!root.hidden) place = {at: document.activeElement, x: scrollX, y: scrollY};
@@ -276,6 +337,7 @@ const SgIdle = (() => {
     return e.defaultPrevented || [...document.querySelectorAll("dialog[open] :is(input, textarea)")].some(f => typed.has(f) && f.value.trim());
   }
   function ended(elsewhere) {
+    unwarn();
     if (!kept && !unsaved()) return sgSignedOut();
     if (!document.documentElement.hidden) place ||= {at: document.activeElement, x: scrollX, y: scrollY};   // (a tell's 401)
     document.documentElement.hidden = false;   // (its parts hidden instead, the question beside them)

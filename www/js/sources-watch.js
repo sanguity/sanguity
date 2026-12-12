@@ -1,10 +1,11 @@
 /* Sanguity · Sources → Phone and watch (#46, #166, #284; until #166 Settings → Watch and scale): setting up the phone
    app that uploads to the watch receiver, for the profile's owners and editors: Life Dashboard on both phones, and on
    an iPhone, folded under its steps, Health Auto Export for ECG recordings and medication doses. An iPhone | Android switch, then one
-   card per step, each value (the upload address, the secret, the header) with Copy and its QR code (qr.js: scanned
-   with the phone's camera, the text reaches the phone the app is on). The secret is shown once, when it's made; after
+   card per step, each value (the upload address, the secret, the header) with Copy, and with a new secret the address
+   and it as one QR code (qr.js) for Life Dashboard's own scanner. The secret is shown once, when it's made; after
    that only its last characters. Above the steps, a live check: "Waiting for the first upload…", asking the server
-   every few seconds while this section is in sight, turns to "Received just now" when the phone's upload arrives.
+   every 5 seconds while this section is in sight and its setup steps are open (or while waiting for an upload), every
+   30 seconds with them closed, turns to "Received just now" when the phone's upload arrives.
    The Sources page signs in and chooses the profile (sources-page.js).
    Once the phone has sent something (#1309), the card is its status: the live check, then the days with data in the
    last 30 as a calendar (chartkit.js ckCalendar, from the profile's watch summary), and the steps behind "Set up
@@ -72,6 +73,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   /* the group's state, under its title (sidebar.js o.found): only what the receiver and the summary said; null till then */
   window.watchFound = () => {
     if (!ST) return null;
+    if (lost()) return [`The receiver got an upload ${ago(ST.receiver_wrote)}, but this app can't see it: check the watch folders.`];
     if (!(ST.has_secret || ST.legacy)) return ["The phone isn't set up yet: make a secret, then set up the phone app with it."];
     if (waiting()) return [ST.last ? "Waiting for the phone's first upload with the new secret." : "Set up: waiting for the phone's first upload."];
     return [`The phone sent readings ${ago(ST.last)}` + (DAYS ? `; ${nDays(DAYS.size)} with data in the last ${SPAN}.` : ".")];
@@ -83,15 +85,29 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
       : d < 7 * 86400 ? `${Math.floor(d / 86400)} day${d < 2 * 86400 ? "" : "s"} ago` : "on " + fmtD(s * 1000); };
   // waiting: a secret and nothing received with it yet (the receiver takes nothing signed with an old one)
   const waiting = () => (ST.has_secret || ST.legacy) && (!ST.last || (ST.created && ST.last < ST.created));
+  /* (#1619) the receiver wrote an upload (receiver_wrote, by its own word, beside the secrets) that the summary this
+     app reads doesn't have, or there's none: the two read and write different watch folders */
+  const lost = () => !!(ST.mismatch && ST.receiver_wrote);
   function liveLine() {
     const line = $("#watchLive");
     if (!line) return;
-    const wait = waiting(), got = !wait && ST.last;
-    line.className = "w-live" + (wait ? " wait" : got ? " got" : "");
-    line.replaceChildren(...present(got ? icon("check") : null, el("span", {id: "watchLast", title: got ? fmtWhen(ST.last) : null,
-      text: wait ? (ST.last ? "Waiting for the first upload with the new secret…" : "Waiting for the first upload…")
-        : got ? `Received ${ago(ST.last)}` : "Nothing received yet: make a secret below, then set up the phone app."})));
+    const bad = lost(), wait = !bad && waiting(), got = !bad && !wait && ST.last;
+    line.className = "w-live" + (bad ? " bad" : wait ? " wait" : got ? " got" : "");
+    line.replaceChildren(...present(bad ? icon("triangle-alert", {label: "Warning:"}) : got ? icon("check") : null,
+      el("span", {id: "watchLast", title: bad ? fmtWhen(ST.receiver_wrote) : got ? fmtWhen(ST.last) : null,
+        text: bad ? `The receiver got an upload ${ago(ST.receiver_wrote)}, but this app can't see it.`
+          : wait ? (ST.last ? "Waiting for the first upload with the new secret…" : "Waiting for the first upload…")
+          : got ? `Received ${ago(ST.last)}` : "Nothing received yet: make a secret below, then set up the phone app."})));
+    const was = $("#watchMismatch"), now = bad ? mismatch() : null;
+    if (was && now) was.replaceWith(now); else if (was) was.remove(); else if (now) line.after(now);
   }
+  /* what's likely wrong and what to check: the app's watch folder (compose: WATCH_DIR/public, read-only) and the
+     receiver's (WATCH_DIR) come from different folders on the server */
+  const mismatch = () => el("p", {class: "msg bad", id: "watchMismatch"},
+    "The app reads uploads from its watch folder and the receiver writes them to its own; here they aren't the same folder, so what the phone sends doesn't show. ",
+    ...(ME.user.is_admin ? ["Check that the app and the receiver are given the same watch folder (", el("code", {text: "WATCH_DIR"}),
+      " in compose's .env, or the same Watch Data storage in the TrueNAS, Unraid or CasaOS app), then restart them; ", ...guide(".")]
+      : ["Ask your admin to check that the app and the receiver use the same watch folder (", el("code", {text: "WATCH_DIR"}), ")."]));
   const inSight = () => document.visibilityState === "visible" && ($("#watch").checkVisibility?.() ?? !!$("#watch").offsetParent);
   function poll(now = false) {
     clearTimeout(timer);
@@ -103,8 +119,9 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         try {
           const st = await call(`profiles/${PID}/watch/receiver`, "GET", undefined, background());   // (#1063: not use)
           if (mine !== gen) return;
-          const before = ST.last;
-          ST = {...ST, last: st.last, ready: st.ready};
+          const before = ST.last, wasLost = lost();
+          ST = {...ST, last: st.last, ready: st.ready, receiver_wrote: st.receiver_wrote, mismatch: st.mismatch};
+          if (lost() && !wasLost) announce(`The receiver got an upload ${ago(ST.receiver_wrote)}, but this app can't see it: check the watch folders.`);   // (#1619)
           if (st.last && st.last !== before) {
             announce("The phone's upload arrived: received just now.");
             const d = await days(background());   // its days again, and the picture with them (#1309)
@@ -116,19 +133,30 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         sideFound();
       }
       poll();
-    }, now ? 0 : waiting() ? 5000 : 30000);
+    }, now ? 0 : waiting() || $("#watchSetup")?.open ? 5000 : 30000);
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(true); });
   document.addEventListener("sources:group", e => { if (e.detail === "phone") poll(true); });
 
-  /* ---- a value to give the phone app: its name, the value, and for what (the upload address...) Copy and its QR code
-     behind a button, each named for it: the app's one Copy (util.js copyBtn) and one QR code (qr.js qrShow, #495) */
-  function value(name, text, {what, copy = !!what, qr = false, cls = "w-addr", id} = {}) {
+  /* ---- a value to give the phone app: its name, the value, and for what (the upload address...) the app's one Copy
+     (util.js copyBtn, #495), named for it */
+  function value(name, text, {what, copy = !!what, cls = "w-addr", id} = {}) {
     const code = el("code", {class: cls, id, text});
-    const q = qr ? qrShow(text, {what, caption: "Scan it with the phone's camera to copy it there."}) : null;
     return el("div", {class: "copy-val"}, el("span", {class: "copy-val-name", text: name}),
-      el("div", {class: "copy-val-row"}, code, copy ? copyBtn(text, {what, sel: code}) : null, q?.btn), q?.fig);
+      el("div", {class: "copy-val-row"}, code, copy ? copyBtn(text, {what, sel: code}) : null));
   }
+  /* Life Dashboard's pairing link (its docs/pairing.md), read by its own scanner: the address and the new secret in one
+     code, health data only. Its lifedashboard: form, so a phone's camera has no web page to take the secret to. A code
+     for the address or the secret alone did nothing there, and a camera took it to the browser */
+  const pairLink = a => "lifedashboard://pair#" + Object.entries({v: "1", url: a, secret: SECRET, name: "Sanguity", sources: "health_connect"})
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  const pairing = () => !SECRET ? [] : ST.addresses.map(a => {
+    const q = qrShow(pairLink(a), {what: "the pairing link", caption: "Scan it with the QR scanner in Life Dashboard: it takes the upload address and the secret."});
+    return q && el("div", {class: "copy-val"}, el("span", {class: "copy-val-name", text: ST.addresses.length > 1 ? `Pairing code for ${a}` : "Pairing code"}),
+      el("div", {class: "copy-val-row"}, q.btn), q.fig);
+  });
+  const pairWords = () => SECRET ? "Scan the pairing code with Life Dashboard's own QR scanner, not the phone's camera. Or enter the two by hand."
+    : "To pair by scanning a code instead, make a new secret: the code is shown with it.";
   const b = t => el("b", {text: t});
   const para = (...c) => el("p", {}, ...c);
 
@@ -136,7 +164,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   /* (#1429) the place that says how: the README's section, linked (no guide in the app has it) */
   const GUIDE_URL = "https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data";
   const guide = (...after) => ["the ", el("a", {href: GUIDE_URL, target: "_blank", rel: "noopener"}, "“Connecting a phone” section of Sanguity's README"), " says how", ...after];
-  const address = (warn = true) => ST.addresses.length ? [...ST.addresses.map(a => value("Upload address", a, {what: "the upload address", qr: true})), warn ? local() : null]
+  const address = (warn = true) => ST.addresses.length ? [...ST.addresses.map(a => value("Upload address", a, {what: "the upload address"})), warn ? local() : null]
     : el("p", {class: "msg bad"}, ...(ME.user.is_admin ? ["The upload address isn't known yet: ", ...guide(" to set this server's address.")] : ["The upload address isn't known yet: ask your admin."]));
   /* (#1103) an address naming this computer itself (localhost, 127.0.0.1, ::1): a phone that's given it reaches only
      itself, so it's said, with where the server's own address is set */
@@ -156,11 +184,12 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         if (has && !await ask({title: "Make a new secret?", message: "The phone using the current one stops uploading until you give it the new one.",
                                action: "Make new secret", danger: true})) return;
         go.disabled = true;
-        try { const r = await call(`profiles/${PID}/watch/receiver/rotate`, "POST", {}); SECRET = r.secret; drawWatch(r); $("#watch button[aria-label=\"Copy the secret\"]")?.focus(); }
+        try { const r = await call(`profiles/${PID}/watch/receiver/rotate`, "POST", {}); SECRET = r.secret; drawWatch(r); $("#watch button[aria-label=\"Copy the secret\"]")?.focus();
+          announce("New secret made. It's shown only now: copy it into the phone app."); }   // (#1593)
         catch (e) { sayIn(msg, e.message, true); go.disabled = false; }
       }});
     return present(
-      SECRET ? value("Secret", SECRET, {what: "the secret", qr: true, cls: "w-secret", id: "watchSecret"})
+      SECRET ? value("Secret", SECRET, {what: "the secret", cls: "w-secret", id: "watchSecret"})
         : ST.has_secret ? value("Secret", ST.masked, {cls: "w-secret"})
         : ST.legacy ? para("This profile uses the server's original receiver secret, from before each profile had its own. Make one for this profile to replace it.")
         : para("Each profile has its own, so each person's phone uploads to their own profile."),
@@ -179,7 +208,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
     step("Add a REST API automation", para("In Health Auto Export, open ", b("Automations"), ", add one and choose ", b("REST API"), ". Its ", b("URL"), " is this upload address:"), address(false)),   // (Life Dashboard's step above says if it's unreachable)
     step("Put the secret in a header", para("Under ", b("Headers"), ", add one with this key and value: ", b("Bearer"), ", a space, then the secret."),
       value("Key", "Authorization", {what: "the header key"}),
-      SECRET ? value("Value", "Bearer " + SECRET, {what: "the header value", qr: true, cls: "w-secret"}) : value("Value", "Bearer <the secret>", {cls: "w-secret"})),
+      SECRET ? value("Value", "Bearer " + SECRET, {what: "the header value", cls: "w-secret"}) : value("Value", "Bearer <the secret>", {cls: "w-secret"})),
     step("Choose what it sends", para("One automation for each, synced daily with the date range ", b("Since last sync"), ", each with the same address and header:"),
       el("ul", {class: "w-more"},
         el("li", {}, "A watch's ECG recordings: the data type ", b("ECG"), " (a recording is about 1 MB as the app sends it)."),   // #182
@@ -194,25 +223,27 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         " as ", b("Health Data for Home Assistant"), " (US$5.99 once). It reads Apple Health: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose. It's named for Home Assistant, but you don't need that: where the app asks where your data should go, add a webhook.")),
       secretStep(),
       step("Give it the address and the secret", para("In the app, add a webhook destination with the upload address below and the secret from step 2 as its signing secret. It signs each upload with the secret, so only this profile takes it."),
-        address(),
+        para(pairWords()), ...pairing(), address(),
         para("An iPhone sends to a plain http:// address only on your home network (an IP address, or a name ending in .local); anywhere else the address needs https://.")),
       testStep("Tap Send test in the app, then Sync Now."),
     ],
     // Life Dashboard: Health Connect's data, each upload signed with the secret
     android: () => [
-      step("Get Life Dashboard", para("Life Dashboard (formerly Life Dashboard Companion), on the Android phone, from ",   // (#1103) where it's found: F-Droid, not Google Play
-        el("a", {href: "https://f-droid.org/packages/com.owen282000.lifedashboard/", target: "_blank", rel: "noopener", id: "watchStore"}, "F-Droid"),
-        ", a free app store for Android (install F-Droid first, from f-droid.org, then find Life Dashboard in it). It reads Health Connect: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose.")),
+      step("Get Life Dashboard", para("Life Dashboard (formerly Life Dashboard Companion), on the Android phone, from ",
+        el("a", {href: "https://play.google.com/store/apps/details?id=com.owen282000.lifedashboard", target: "_blank", rel: "noopener", id: "watchStore"}, "Google Play"),
+        ", listed as ", b("Health Data for Home Assistant"), ", for a one-time fee, or free from ",
+        el("a", {href: "https://f-droid.org/packages/com.owen282000.lifedashboard/", target: "_blank", rel: "noopener", id: "watchStoreFdroid"}, "F-Droid"),
+        ", an app store for Android (install F-Droid first, from f-droid.org, then find Life Dashboard in it). It reads Health Connect: let it read what you'd like sent, such as steps, heart rate, sleep, weight, blood pressure and glucose. It's named for Home Assistant, but you don't need that: where the app asks where your data should go, set the upload address.")),
       secretStep(),
       step("Give it the address and the secret", para("In the app, set the upload address below and the secret from step 2. It signs each upload with the secret, so only this profile takes it."),
-        address()),
+        para(pairWords()), ...pairing(), address()),
       testStep("Start a sync in the app, or wait for its next one."),
     ],
   };
   /* the chosen phone's steps; on an iPhone, Health Auto Export after them, folded, for ECG recordings and doses */
   function steps() {
     return el("div", {id: "watchHow"},
-      el("p", {class: "hint", id: "watchNeeds", text: `You'll need the Life Dashboard app (${os === "iphone" ? "US$5.99 once from the App Store" : "free from F-Droid"}), `
+      el("p", {class: "hint", id: "watchNeeds", text: `You'll need the Life Dashboard app (${os === "iphone" ? "US$5.99 once from the App Store" : "from Google Play for a one-time fee, or free from F-Droid"}), `
         + "this server's upload address and a secret, both below, and about 10 minutes. Each step says where to tap."}),   // (#1429) before starting
       el("ol", {class: "steps", id: "watchSteps", role: "list", "aria-label": `Setting up an ${OS[os]}`}, ...STEPS[os]()),
       os === "iphone" ? el("details", {class: "more", id: "watchHae"},

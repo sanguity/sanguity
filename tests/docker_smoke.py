@@ -9,7 +9,7 @@ Options: --base URL (default http://127.0.0.1:8730), --receiver URL (also check 
 an install whose .env sets none of the server's settings (.env.example's commented-out ones), as CI's.
 Exits non-zero, listing what failed, if anything did.
 """
-import argparse, datetime, http.cookiejar, json, sys, urllib.error, urllib.request
+import argparse, datetime, http.cookiejar, json, sys, time, urllib.error, urllib.request
 
 USER, PW = "smoke", "a long smoke test passphrase"
 
@@ -31,17 +31,17 @@ def main():
         (passed if ok else failed).append(f"{name}{': ' + str(detail) if detail != '' else ''}")
         return ok
 
-    def req(path, body=None, method=None, signed_in=True):
+    def req(path, body=None, method=None, signed_in=True, root=None):
         """(status, headers, bytes). Changes carry the X-Sanguity header and this site's Origin, as the pages do."""
         h = {}
         if body is not None or method not in (None, "GET"):
             h = {"X-Sanguity": "1", "Origin": base, "Content-Type": "application/json"}
-        r = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), headers=h, method=method)
-        try:
-            with (opener if signed_in else urllib.request.build_opener()).open(r, timeout=30) as resp:
-                return resp.status, resp.headers, resp.read()
-        except urllib.error.HTTPError as e:
-            return e.code, e.headers, e.read()
+        root = root or base
+        r = urllib.request.Request(root + path, data=None if body is None else json.dumps(body).encode(), headers=h, method=method)
+        # A restarting app (or the proxy in front of it) refuses or resets one connection: wait for the app to answer
+        # again and send the call once more (#1645). See fetch().
+        return fetch((opener if signed_in else urllib.request.build_opener()).open, r,
+                     body is None and method in (None, "GET", "HEAD"), root)
 
     try:
         # ---- pages and headers (nginx)
@@ -179,11 +179,8 @@ def main():
         check("a wrong password is refused", req("/api/login", {"username": USER, "password": "not the password at all"})[0] == 401)
 
         if a.receiver:
-            try:
-                with urllib.request.urlopen(a.receiver.rstrip("/") + "/healthz", timeout=10) as r:
-                    check("watch receiver answers", r.status in (200, 204), r.status)
-            except urllib.error.HTTPError as e:
-                check("watch receiver answers", e.code in (200, 204), e.code)
+            st = req("/healthz", signed_in=False, root=a.receiver.rstrip("/"))[0]   # (the same retry after a restart)
+            check("watch receiver answers", st in (200, 204), st)
     except Exception as e:   # report what was caught so far instead of a bare traceback
         failed.append(f"stopped: {type(e).__name__}: {e}")
 
@@ -193,6 +190,43 @@ def main():
         print("FAIL  ", x)
     print(f"\n{len(passed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)
+
+
+def fetch(open_fn, request, safe, root, wait=None):
+    """(status, headers, bytes) of one call, sent once more after the app at root answers again if a restart refused or
+    reset it (a reset only for a read, may_retry). Any other failure, and any status, is returned as before."""
+    for attempt in (1, 2):
+        try:
+            with open_fn(request, timeout=30) as resp:
+                return resp.status, resp.headers, resp.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read()
+        except (ConnectionError, urllib.error.URLError) as e:
+            if attempt == 2 or not may_retry(e, safe):
+                raise
+            (wait or _wait_for)(root)
+
+
+def may_retry(err, safe):
+    """Whether a call that failed with err is sent once more: a refused connection always, a reset only for a read."""
+    reason = err.reason if isinstance(err, urllib.error.URLError) else err
+    return isinstance(reason, ConnectionRefusedError) or (safe and isinstance(reason, ConnectionResetError))
+
+
+def _wait_for(base, seconds=60):
+    """Wait until the app at base answers /api/healthz with a status below 500 (nginx answers 502 while the app is down,
+    so a 5xx isn't an answer; a 404 is, as the receiver has no such path), or the time is up."""
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(base + "/api/healthz", timeout=5).close()
+            return
+        except urllib.error.HTTPError as e:
+            if e.code < 500:
+                return
+            time.sleep(1)
+        except OSError:
+            time.sleep(1)
 
 
 def _cross_site(base):

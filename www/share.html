@@ -25,7 +25,8 @@
 </header>
 <main class="acct share">
   <!-- a share link (#47): what an owner chose to show, read-only, for someone without an account. js/share.js reads
-       the token from this address's fragment (never sent to the server) and posts it to the API. -->
+       the token from this address's fragment (never sent to the server), takes it out of the address and posts it to the
+       API. No pwa.js: no service worker for a visitor (#1590). -->
   <section class="card" id="shareHead"><div class="share-hd"><h1>Shared records</h1></div><p class="hint" id="shareStatus" role="status">Loading…</p></section>
   <!-- the sections, a chip each, sticky under the header (#289; share.js shBar) -->
   <nav class="share-bar" id="shareBar" aria-label="Sections" hidden></nav>
@@ -35,7 +36,6 @@
     recommend treatment.</p>
 </main>
 <script src="js/util.js"></script>
-<script src="js/pwa.js"></script>
 <script src="js/dates.js"></script>
 <script src="js/ranges.js"></script>
 <script src="js/chartkit.js"></script>

@@ -129,16 +129,22 @@ def load_pepper(db):
 def seal_everything(db):
     """Encrypt whatever is still plaintext, or encrypted with an older key, with the current key. Safe to repeat.
     Returns {"files": n, "fields": n} changed."""
-    files = 0
+    files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
         with open(path, "rb") as f:
             head = f.read(8)
+            st = os.fstat(f.fileno())
         if crypto.file_is_current(head):
             continue
         if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
             crypto.reseal_stream(path)
         else:
             crypto.write_file(path, crypto.read_file(path))
+        if path.startswith(build):
+            # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's
+            # version (profiles.build_version), which a key rotation doesn't change. Every other file gets a new time,
+            # so a backup mirror that skips files by size and time copies it again
+            os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
         files += 1
     fields = 0
     for table, key, col in FIELDS:
@@ -152,8 +158,9 @@ def seal_everything(db):
         fields += 1
     # the sign-in provider's client secret (#1109, oidc.SECRET_META); the notification server's access token, and where
     # the environment's was first sent (#1130, notify.TOKEN_META, notify.ENV_META); the outbound proxy's password (#1177,
-    # outside.PROXY_PASSWORD_META)
-    for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password"):
+    # outside.PROXY_PASSWORD_META); where the environment's client secret and proxy password were first sent (#1553)
+    for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
+              "outside.proxy_password_env"):
         v = dbm.meta_get(db, k)
         if v is not None and crypto.field_needs_resealing(v):
             dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))
@@ -166,7 +173,8 @@ def receiver_on_older_keys():
     and the rest, seen read-only by the app) are sealed with a key that isn't the current one: those only the receiver
     re-encrypts, as it starts (watch/receiver.py migrate), so an older key can't go until it has. None when the app
     can't see the receiver's folder (no SANGUITY_WATCH_STORE): it can't tell. What a restore set aside there is left
-    out: like a backup, it stays as it was (reencrypt says those need the older keys)."""
+    out: like a backup, it stays as it was (reencrypt says those need the older keys); so is a database the receiver
+    set aside as unreadable (#596)."""
     top = config.WATCH_STORE
     if not top or not os.path.isdir(top):
         return None
@@ -175,6 +183,8 @@ def receiver_on_older_keys():
         if root == top:   # what a restore set aside there (before-restore-<time>/, kept 30 days): as old as a backup
             dirs[:] = [d for d in dirs if not d.startswith("before-restore-")]
         for name in files:
+            if name.startswith("watch.db.unreadable-"):   # (#596) a database the receiver set aside as unreadable:
+                continue   # never read again, so it keeps no key from going
             try:
                 with open(os.path.join(root, name), "rb") as f:
                     head = f.read(8)

@@ -85,6 +85,17 @@ class Static(unittest.TestCase):
                         found.append(f"{rel} imports {m.group(1)} by name")
         self.assertEqual(found, [], "Outbound requests go through server/net.py only")
 
+    def test_the_proxys_help_and_the_readme_say_a_health_links_host_is_looked_up_here(self):   # #1552
+        """With a proxy, a Health Link's host is still looked up by the server (shl._addresses), so a private or local
+        address is refused before anything is fetched: the proxy's help and the README say so."""
+        from server import server_settings
+        said = ("Health Links are the exception: the server looks up a link's host itself, to check it's a public "
+                "address, then connects to that address through the proxy")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        for where, text in (("OUTBOUND_PROXY's help", server_settings.DEFS["OUTBOUND_PROXY"].help), ("README.md", readme)):
+            self.assertIn(said, " ".join(text.split()), where)
+
     def test_the_gateway_is_where_the_network_is(self):
         with open(os.path.join(ROOT, GATEWAY), encoding="utf-8") as fh:
             src = fh.read()
@@ -139,6 +150,31 @@ class Gateway(unittest.TestCase):
             conn.connect()
         conn.close()
         self.assertEqual(netguard.take(), ["203.0.113.9:80"])
+
+    def test_the_guard_catches_the_app_going_around_the_gateway_even_to_a_test_server(self):   # #1341
+        """At run time too, where Static's test of the imports can be got past (an import alias, getattr): a function
+        of the app's (server/ or watch/) that connects with no server/net.py frame on the stack is refused, even to a
+        server this test started; the same function through net.py, and the test's own connection, are not."""
+        import socket
+        srv = _echo_host()
+        port = srv.server_address[1]
+        try:
+            for folder in ("server", "watch"):
+                planted = {}
+                exec(compile("import socket as s\n"
+                             "def reach(port):\n    getattr(s, 'create_connection')(('127.0.0.1', port), 2).close()\n"
+                             "def through(net, port):\n    net.open_socket('127.0.0.1', port, timeout=2).close()\n",
+                             os.path.join(ROOT, folder, "planted.py"), "exec"), planted)
+                with self.assertRaises(ConnectionRefusedError, msg=folder):
+                    planted["reach"](port)
+                self.assertEqual(netguard.take(), [f"127.0.0.1:{port} from {folder}/planted.py:reach, around server/net.py"])
+                planted["through"](net, port)
+                self.assertEqual(netguard.take(), [], folder)
+            socket.create_connection(("127.0.0.1", port), 2).close()
+            self.assertEqual(netguard.take(), [])
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_through_the_outbound_proxy(self):   # #1159
         """An HTTP (CONNECT) or SOCKS5 proxy with a username and password: the permit still decides, the name goes to
@@ -662,6 +698,83 @@ class View(unittest.TestCase):
         self.assertEqual(sent, [("GET", "/repos/sanguity/sanguity/releases/latest", ["Accept", "User-Agent"])], "nothing about the server")
         self.assertEqual([c["host"] for c in self.view(self.robin)["updates"]["contacts"]], ["api.github.com"])
 
+    def test_update_notice_has_the_releases_upgrade_notes_and_how_to_update(self):   # #1597
+        """The same one request brings the new release's Upgrade notes, kept with what it found; the notice has them, the
+        releases page for those in between, and the steps for the way this server runs (all of them where it can't tell);
+        a check that fails keeps the last notes."""
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.setting("updates.check", True)
+        self.addCleanup(lambda: self.setting("updates.check", False))
+        body = ("## What's new\n\nMore.\n\n### Upgrade notes\n- **Take a backup first.** It can't go back.\n  Restore it instead.\n"
+                "- <img src=x onerror=alert(1)> stays words\n\n### Fixed\n- Not this.\n")
+        answers = [json.dumps({"tag_name": "v9.9.0", "html_url": updates.RELEASES_PAGE + "tag/v9.9.0", "body": body}).encode()]
+
+        class Answer:
+            status = 200
+
+            def read(self, n):
+                return answers[0]
+
+        class Conn:
+            def request(self, method, path, headers):
+                pass
+
+            def getresponse(self):
+                return Answer()
+
+            def close(self):
+                pass
+
+        def fake(permit, url, **kw):
+            permit.contact(net.host_of(url))
+            return Conn()
+        with mock.patch.object(updates.net, "connection", fake), mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "0.3.0", "SANGUITY_DEPLOYMENT": "truenas"}):
+            st = self.robin.post("/api/settings/install/updates/check", headers=H).json()["updates"]
+            self.assertEqual(st["notes"], "- **Take a backup first.** It can't go back.\n  Restore it instead.\n- <img src=x onerror=alert(1)> stays words")
+            self.assertEqual(st["releases"], updates.RELEASES_PAGE)
+            self.assertEqual([w["kind"] for w in st["how"]], ["truenas"], "the way it runs, alone")
+            self.assertEqual(st["how"][0]["title"], "The TrueNAS app")
+            answers[0] = b"not json"
+            st = self.robin.post("/api/settings/install/updates/check", headers=H).json()["updates"]
+            self.assertTrue(st["problem"])
+            self.assertTrue(st["notes"].startswith("- **Take a backup first.**"), "a failed check keeps the last notes")
+        with mock.patch.dict(os.environ, {"SANGUITY_DEPLOYMENT": ""}):
+            self.assertEqual([w["kind"] for w in updates.state(db)["how"]],
+                             ["release", "compose", "truenas", "unraid", "casaos", "allinone"], "it can't tell: every way")
+
+    def test_updated_to_once_after_an_update(self):   # #1597
+        """After an update an admin's next page says "Updated to X.Y.Z" with its release page, until an admin dismisses
+        it (a POST, an admin's alone), then not again until the next version; with the check off too, contacting nobody.
+        A checkout (no version) says nothing."""
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(lambda: db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,)))
+        db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,))   # an install from before it: told once
+        nobody = mock.patch.object(updates.net, "connection", side_effect=AssertionError("contacted"))
+        nobody.start()
+        self.addCleanup(nobody.stop)
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.1"}):
+            self.assertEqual(self.robin.get("/api/me").json()["updated"],
+                             {"version": "9.9.1", "url": "https://github.com/sanguity/sanguity/releases/tag/v9.9.1"})
+            self.assertIsNone(self.kim.get("/api/me").json()["updated"], "admins only")
+            self.assertEqual(self.kim.post("/api/settings/install/updates/seen", headers=H).status_code, 403)
+            self.assertEqual(self.robin.get("/api/me").json()["updated"]["version"], "9.9.1", "shown until it's dismissed")
+            r = self.robin.post("/api/settings/install/updates/seen", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertIsNone(self.robin.get("/api/me").json()["updated"], "once")
+            self.assertEqual(dbm.meta_get(db, updates.SEEN), "9.9.1")
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.9.0"}):
+            self.assertIsNone(self.robin.get("/api/me").json()["updated"], "an older version: nothing")
+            self.robin.post("/api/settings/install/updates/seen", headers=H)
+            self.assertEqual(dbm.meta_get(db, updates.SEEN), "9.9.1", "going back doesn't lower it")
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.10.0"}):
+            self.assertEqual(self.robin.get("/api/me").json()["updated"]["version"], "9.10.0", "the next version: told again")
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": ""}):
+            self.assertIsNone(self.robin.get("/api/me").json()["updated"], "a checkout: no version to tell")
+
     def test_instance_name_and_defaults_for_new_people(self):   # #1159
         r = self.robin.put("/api/settings/install/instance.name", json={"value": "  Home   lab "}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
@@ -770,6 +883,53 @@ class View(unittest.TestCase):
         self.assertIsNone(outside.address_refusal("10.0.0.6"))
         self.assertIn("it's blocked", outside.refusal("A test's own purpose", "[2001:db8:0::1]") or "")
 
+    def test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch(self):   # #1718
+        """While the saved settings can't be read (the database busy past its timeout), "No outside connections at all"
+        and Blocked hosts never fall back to their defaults (off, none blocked): the values last read stay; with none
+        read yet, no outside connection is made at all, and the refusal, the log (once) and Outside connections say
+        why. Once they can be read again, the values saved apply again."""
+        import io
+        import sqlite3
+        from contextlib import redirect_stdout
+        settings = outside.settings
+        host, other = "records.example.org", "clinic.example.org"
+        p = net.Permit("A test's own purpose", {host, other})
+        self.setting("outside.blocked", [host])
+        self.addCleanup(self.setting, "outside.blocked", [])
+        real = sqlite3.connect
+
+        def busy(target, *a, **kw):   # the saved settings' own read-only read alone fails: the app's requests still work
+            if "mode=ro" in str(target):
+                raise sqlite3.OperationalError("database is locked")
+            return real(target, *a, **kw)
+        settings.forget_saved()
+        self.addCleanup(settings.forget_saved)
+        netguard.take()
+        with mock.patch.object(settings, "SAVED_SECONDS", 0):  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "")
+            with mock.patch.object(sqlite3, "connect", busy):
+                self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "", "the values last read")
+                self.assertIsNone(outside.refusal(p.purpose, other))
+                with mock.patch.dict(settings._saved, good=None), redirect_stdout(io.StringIO()) as out:   # none read yet
+                    for h in (host, other):
+                        with self.assertRaisesRegex(net.Refused, "the saved settings can't be read"):
+                            net.connection(p, f"https://{h}/x")
+                    self.assertIn("the saved settings can't be read", outside.address_refusal("10.0.0.6") or "")
+                    sw = self.view(self.robin)["switches"]
+                    self.assertTrue(sw["none"])
+                    self.assertIn("can't be read", sw.get("unreadable") or "")
+                    self.assertIn("no outside connections are made", sw["unreadable"])
+                said = out.getvalue()
+                self.assertEqual(said.count("saved settings can't be read"), 1, f"said once in the log: {said!r}")
+                self.assertIn("OperationalError", said)
+                self.assertNotIn(host, said)
+            self.assertIsNone(outside.refusal(p.purpose, other), "readable again: as saved")
+            self.assertIn("it's blocked", outside.refusal(p.purpose, host) or "")
+            self.assertIsNone(self.view(self.robin)["switches"].get("unreadable"))
+        self.assertEqual(netguard.take(), [], "nothing looked up or sent")
+        with open(os.path.join(ROOT, "www", "js", "outside.js"), encoding="utf-8") as f:
+            self.assertIn("sw.unreadable", f.read(), "Outside connections shows it")
+
     def test_a_host_written_another_way_is_the_same_host_or_refused(self):   # #1188
         """Python looks up, connects to and sends a name's IDNA form: a fullwidth letter or dot, a soft hyphen or a
         trailing dot is another spelling of a blocked (or proxied) host. Refused before any lookup or socket; the
@@ -850,6 +1010,8 @@ class View(unittest.TestCase):
                     self.setting(key, before)
                     self.assertIn("under Outside connections", p.get("off", ""), key)
                     self.assertIn("python -m server.manage config set outside.signIn true", p["off"])
+                    self.assertIn("won't contact the sign-in provider:", p["off"])
+                    self.assertNotIn(net.host_of(idp.issuer), json.dumps(p), (key, "(#1592) signed out: its host not named"))
                 self.assertNotIn("off", client().get("/api/login/oidc").json(), "back on")
             finally:
                 db = dbm.connect()
@@ -902,8 +1064,143 @@ class View(unittest.TestCase):
         db.close()
         self.assertEqual((entry["action"], entry["detail"]), ("outside.cleared", {"contacts": n}))
 
+    def test_a_notification_server_on_the_carrier_grade_range_goes_around_the_proxy(self):   # #1554
+        """100.64.0.0/10 (Tailscale, carrier-grade NAT) is the local network to the outbound proxy as to http:// for
+        the notification server: with a proxy set, a server there, written as an address or as a name that resolves
+        there, is reached directly, never through the proxy (its token sent in the clear); a public one still goes
+        through it."""
+        import socket
+        from server import notify
+        fp = FakeProxy("http", self.srv.port).start()
+        self.addCleanup(fp.stop)
+
+        def server(url):   # each person's topic is made new for another server: confirmed as the page would
+            r = self.robin.put("/api/settings/install/notify.url", json={"value": url}, headers=H)
+            if r.status_code == 409:
+                r = self.robin.put("/api/settings/install/notify.url", headers=H,
+                                   json={"value": url, "confirm": r.json()["detail"]["confirm"]["type"]})
+            self.assertEqual(r.status_code, 200, r.text)
+        self.addCleanup(server, "")
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM notify_topics")   # robin's, made by the sends: no later change asks
+        look = socket.getaddrinfo
+
+        def there(name, port, *a, **k):   # ntfy resolves to 100.64.1.2
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("100.64.1.2", port))] if name == "ntfy" else look(name, port, *a, **k)
+        netguard.take()
+        with mock.patch.object(net, "PROXY", lambda: net.Proxy("http", "127.0.0.1", fp.port)):   # weakened: points the proxy at the test's fake proxy (tests/fakeproxy.py); net.Proxy.bypasses itself runs unmocked
+            for url in ("http://100.64.1.2:8090", "http://ntfy:8090"):
+                server(url)
+                with mock.patch.object(net.socket, "getaddrinfo", there), self.assertRaises(notify.SendError, msg=url):
+                    notify.send(db, "test", self.uids["robin"])
+                self.assertEqual(netguard.take(), ["100.64.1.2:8090"], f"{url}: straight to the address")
+            p = net.Permit("A test's own purpose", {"ntfy.example.org:8090"})
+            for ip in ("100.64.1.2", "::ffff:100.64.1.2", "100.127.255.254"):
+                with self.assertRaises(ConnectionRefusedError, msg=ip):
+                    net.connection(p, "http://ntfy.example.org:8090/x", ip=ip, timeout=2).connect()
+                self.assertEqual(netguard.take(), [f"{ip}:8090"], ip)
+            self.assertEqual(fp.asked, [], "nothing went through the proxy")
+            server("https://ntfy.example.org")
+            with self.assertRaises(notify.SendError):
+                notify.send(db, "test", self.uids["robin"])
+            c = net.connection(p, "http://ntfy.example.org:8090/x", ip="100.128.0.1", timeout=2)
+            with self.assertRaises(OSError):
+                c.request("GET", "/x")
+                c.getresponse()
+            c.close()
+        self.assertEqual(fp.asked, ["ntfy.example.org:443", "100.128.0.1:8090"], "a public one through the proxy")
+        self.assertEqual(netguard.take(), [], "never looked up or connected to here")
+        self.assertTrue(all(net.Proxy("http", "127.0.0.1", 9).bypasses(h) for h in ("100.64.1.2", "[::ffff:100.64.1.2]")))
+
+    def test_clearing_the_history_leaves_each_profile_a_trace(self):   # #1556
+        """An admin's clear takes each profile's own "outside" entries, which its owners read: the prompt says so, and
+        each profile that had some keeps one entry saying its outside contacts were cleared, how many and by whom,
+        even a profile the admin isn't a member of. One with none gets nothing."""
+        from server import activity
+        db = dbm.connect()
+        try:
+            kims = prof.create_profile(db, "Kim's (fictional)", owner_id=self.uids["kim"])   # robin isn't a member
+            db.execute("DELETE FROM activity WHERE action IN ('outside', 'outside.cleared')")
+            db.execute("DELETE FROM outside_contacts")
+            for pid, n in ((self.pid, 2), (kims, 1), (None, 1)):
+                for _ in range(n):
+                    activity.log(db, "outside", None, pid, {"host": "fhir.example.org", "purpose": "a connected source"},
+                                 actor=activity.SCHEDULED_SYNC)
+        finally:
+            db.close()
+        r = self.robin.post("/api/outside/clear", json={}, headers=H)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("each profile's own activity loses its entries of them, which its owners and editors read",
+                      r.json()["detail"]["confirm"]["message"])
+        r = self.robin.post("/api/outside/clear", json={"confirm": 4}, headers=H)
+        self.assertEqual(r.json(), {"cleared": 4})
+        db = dbm.connect()
+        try:
+            got = {pid: [(e["actor"], e["action"], e["detail"]) for e in activity.for_profile(db, pid)]
+                   for pid in (self.pid, kims, self.other)}
+            install = activity.for_accounts(db, limit=1)[0]
+            self.assertEqual(outside.recent(db, kims), [], "the trace isn't a contact")
+        finally:
+            db.close()
+        self.assertEqual(got[self.pid], [("robin", "outside.cleared", {"contacts": 2})])
+        self.assertEqual(got[kims], [("robin", "outside.cleared", {"contacts": 1})])
+        self.assertNotIn("outside.cleared", [a for _, a, _ in got[self.other]], "a profile with none: nothing to say")
+        self.assertEqual((install["action"], install["detail"]), ("outside.cleared", {"contacts": 4}))
+        # what kim, its owner, reads in its log: under Everything, and under Outside connections with the contacts it
+        # stands for
+        for params in ({}, {"action": "outside"}):
+            r = self.kim.get(f"/api/profiles/{kims}/activity", params=params)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertIn(("robin", "outside.cleared"), [(e["actor"], e["action"]) for e in r.json()], params)
+
     def test_signed_out_gets_nothing(self):
         self.assertEqual(client().get("/api/outside").status_code, 401)
+
+
+class UpgradeNotes(unittest.TestCase):
+    """(#1597) A release's Upgrade notes, from its body (untrusted text from GitHub): CHANGELOG.md's section as the
+    release workflow writes it (### in a section as it is, ## under an overview, then a rule), as text."""
+
+    def test_present(self):
+        from server import updates
+        self.assertEqual(updates.upgrade_notes("## [1.2.0]\n### Added\n- a\n\n### Upgrade notes\n- Back up.\n  Wrapped.\n\nFrom before:\n- x\n\n### Fixed\n- b\n"),
+                         "- Back up.\n  Wrapped.\n\nFrom before:\n- x")
+        self.assertEqual(updates.upgrade_notes("Overview.\r\n\r\n## Upgrade notes\r\n\r\nNothing to do.\r\n\r\n---\r\nEvery change: [CHANGELOG.md](x).\r\n"),
+                         "Nothing to do.")
+
+    def test_missing(self):
+        from server import updates
+        for body in ("## [1.2.0]\n### Added\n- a\n", "", None, 7, ["### Upgrade notes"], "### Upgrade notes\n\n### Fixed\n- a"):
+            self.assertIsNone(updates.upgrade_notes(body), body)
+
+    def test_oversized(self):
+        from server import updates
+        notes = updates.upgrade_notes("### Upgrade notes\n" + "- é a long line of notes\n" * 2000)
+        self.assertLessEqual(len(notes.encode()), updates.NOTES_MOST)
+        self.assertTrue(notes.endswith("\n…"), notes[-40:])
+        self.assertEqual(notes.splitlines()[-2], "- é a long line of notes", "cut at a line")
+
+    def test_hostile_text(self):
+        from server import updates
+        notes = updates.upgrade_notes("### Upgrade notes\n- <script>alert(1)</script> [x](javascript:alert(1))\x1b[31m\x00‮gnp.exe⁦\n")
+        self.assertEqual(notes, "- <script>alert(1)</script> [x](javascript:alert(1))[31mgnp.exe", "words, without control or direction characters")
+
+
+class HowToUpdate(unittest.TestCase):
+    def test_every_ways_steps_are_the_readmes(self):   # #1597
+        """The steps the update notice gives, for each way the server runs, are README.md#updating's words and commands."""
+        from server import general
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            part = re.search(r"^### Updating\n(.*?)^### ", f.read(), re.M | re.S).group(1)
+        flat = " ".join(part.replace("`", "").split())   # (the app's words are plain: README's code marks aside)
+        self.assertEqual(list(general.UPDATE), ["release", "compose", "truenas", "unraid", "casaos", "allinone"])
+        self.assertTrue(set(general.UPDATE) <= set(general.KINDS))
+        self.assertIn("SANGUITY_VERSION", general.UPDATE["release"][1], "README's note: a version .env picks is changed too")
+        for kind, (title, say, commands) in general.UPDATE.items():
+            self.assertIn(f"**{title}:** {say}", flat, kind)
+            for c in commands:
+                self.assertIn(c, part, kind)
 
 
 if __name__ == "__main__":

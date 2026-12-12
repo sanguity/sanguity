@@ -20,7 +20,7 @@ units, values and reference ranges, so it still imports, and changes:
   - notes and messages (free text written about the person) replaced with "Text removed." (unless --keep-notes,
     which keeps them with the names, numbers and dates above cleaned out of them);
   - documents (PDFs, pictures, scans) replaced with placeholders; location tracks (workout routes) left out;
-  - with --jitter, lab and vital-sign values moved by up to that many percent.
+  - with --jitter, lab and vital-sign values (and a C-CDA narrative table's measurements) moved by up to that many percent.
 
 It reports what it changed and what it couldn't be sure of. Automated cleaning misses things, free text above all:
 open the copy and look it over before sharing it (docs/anonymising-exports.md says what to check).
@@ -396,7 +396,7 @@ def media_kind(content_type):
     """"pdf", "png", "jpeg", "gif", "xml", "text" or None for a MIME type. An XML document (a C-CDA, a FHIR resource
     as XML) is replaced as a document: the rules for notes would keep its elements and attributes, and the records in
     them, as they were."""
-    ct = (content_type or "").split(";")[0].strip().lower()
+    ct = content_type.split(";")[0].strip().lower() if isinstance(content_type, str) else ""   # (#1530) only a string
     if ct == "application/pdf":
         return "pdf"
     if ct in ("image/png", "image/jpeg", "image/jpg", "image/gif"):
@@ -1702,8 +1702,7 @@ class Anonymiser:
 
     def _attachment(self, d, path, rt):
         out = {}
-        ct = d.get("contentType")
-        kind = media_kind(ct if isinstance(ct, str) else None)
+        kind = media_kind(d.get("contentType"))
         for k, v in d.items():
             if k == "data" and isinstance(v, str) and v:
                 out[k] = self._data(v, kind, path + (k,))
@@ -1713,6 +1712,8 @@ class Anonymiser:
                 continue   # the content changed
             elif k == "size":
                 out[k] = v   # set below when the data changed
+            elif k in ("title", "data", "url") and not isinstance(v, str):
+                continue   # (#1530) not text: dropped, not written as it was
             elif k == "title":
                 out[k] = self.text(v, flag=False)
             elif k == "creation":
@@ -2212,6 +2213,7 @@ class XmlFile:
             heads = table.setdefault("heads", {})
             heads[cell["col"]] = heads.get(cell["col"], "") + " " + core
         head = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None and cell["l"] == "td" else None
+        head_all = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None else None
         if l in ("given", "family", "prefix", "suffix") and self._parent(1) == "name":
             new = core if l in ("prefix", "suffix") else an.person(core, role=l)
         elif l == "name":
@@ -2223,6 +2225,10 @@ class XmlFile:
                    "houseNumber": an.ident}.get(l, an.street)(core)
         elif head and CSV_ID.search(head) and not re.search(r"(?i)code|phone|type|status", head) and re.search(r"\d", core):
             new = an.ident(core)   # (#1240.2) a cell under "Member ID", "Policy number": an identifier, however short
+        elif self.an.jitter and cell is not None and not NOT_VALUE_CTX.search(
+                (head_all or "") + " " + str(cell["a"].get("ID", "")).replace("rng", "range")) \
+                and (nv := self._cell_values(core)) is not None:
+            new = nv   # (#1594) a narrative table's measurements move as the entries' coded values do
         elif l == "text" and e["a"].get("representation") == "B64":
             new = an._data(core, media_kind(e["a"].get("mediaType")), (self.where(),))
         elif self._has("text") and self._has("section", "nonXMLBody", "act", "observation", "substanceAdministration",
@@ -2239,6 +2245,21 @@ class XmlFile:
         else:
             new = an.date_value(core) or an.text(core, self.where())
         return lead + new + trail
+
+    _MON = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+    NARRATIVE_TOKEN = re.compile(
+        r"(?i)(?P<date>\d{1,4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,4}"
+        r"|\d{1,2}(?:st|nd|rd|th)?\s+" + _MON + r"(?:,?\s+\d{4})?"
+        r"|\b" + _MON + r"\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\b" + _MON + r"\s+\d{4})"
+        r"|(?P<num>(?<![\w.,-])[<>]?=?\d+(?:[.,]\d+)?(?![\w-]|[.,]\d))")
+
+    def _cell_values(self, core):
+        """A narrative cell's text with its dates moved, every other number jittered and the rest cleaned as text, or
+        None when it has no number outside a date. (#1594)"""
+        if not any(m.group("num") for m in self.NARRATIVE_TOKEN.finditer(core)):
+            return None   # no number outside a date
+        cleaned = self.an.text(core, flag=False)   # the dates move first; their text is then left alone
+        return self.NARRATIVE_TOKEN.sub(lambda m: m.group() if m.group("date") else self.an.jitter_value(m.group()), cleaned)
 
     def where(self):
         return "/".join(e["l"] for e in self.stack[-4:])
@@ -2295,6 +2316,24 @@ def sniff_delimiter(text):
         if n >= 1 and hits >= max(2, len(lines) * 0.6) and hits * n > best_score:
             best, best_score = d, hits * n
     return best
+
+
+def text_is_table(text, delim):
+    """Whether a .txt that sniff_delimiter read as a table is one (#1528): its lines have a consistent column count
+    (most within one of the first line's) and short cells (none over six words or ending in a full stop), and, with
+    a comma, its first line is a header of three or more columns. Anything else, a letter, is removed."""
+    if not delim:
+        return False
+    lines = [ln for ln in text.splitlines()[:40] if ln.strip()]
+    rows = [[c.strip().strip('"') for c in ln.split(delim)] for ln in lines]
+    if not rows or any(len(c.split()) > 6 or c.endswith(".") for r in rows for c in r):
+        return False
+    if sum(abs(len(r) - len(rows[0])) <= 1 for r in rows) * 2 <= len(rows):
+        return False
+    if delim == ",":
+        return len(rows[0]) >= 3 and all(c and len(c) <= 40 and len(c.split()) <= 4 and not re.search(r"[!?:]$", c)
+                                         for c in rows[0])
+    return True
 
 
 def csv_columns(header):
@@ -2615,7 +2654,8 @@ class Run:
         elif kind in ("csv", "text"):
             text, enc, bom, newline = read_text(path)
             delim = "\t" if rel.lower().endswith((".tsv", ".tab")) else sniff_delimiter(text)
-            if kind == "csv" or (delim and not rel.lower().endswith((".html", ".htm", ".xhtml", ".md"))):
+            if kind == "csv" or (delim and not rel.lower().endswith((".html", ".htm", ".xhtml", ".md"))
+                                 and text_is_table(text, delim)):
                 csv_file(an, dst, text, enc, bom, newline, delim or ",")
             else:
                 text_file(an, dst, text, enc, bom)

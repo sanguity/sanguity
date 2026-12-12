@@ -1319,9 +1319,10 @@ SCHEMA = [
     # notify_optins: a person's opt-in, per profile they can see and per kind ("results": a connected source's pull
     # brought new records; "doses": a dose of a schedule line with Remind me on is due). notify_sent: each
     # notification, made once for each person who wants it (key: what it's for and whose, "results:<import id>:<user>"
-    # or "doses:<profile id>:<day>:<HH:MM>:<user>", so a restart never makes it again), then sent in the background to
-    # that person's topic and retried: its state, tries and next try. It holds no message: the words are made as it's
-    # sent (notify.message), from its kind and the profile's name alone.
+    # or "doses:<profile id>:<the dose's moment, Unix seconds>:<user>", #1572; before it "doses:<profile id>:<day>:
+    # <HH:MM>:<user>", so a restart never makes it again), then sent in the background to that person's topic and
+    # retried: its state, tries and next try. It holds no message: the words are made as it's sent (notify.message),
+    # from its kind and the profile's name alone.
     """
     CREATE TABLE notify_topics(
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -1450,6 +1451,29 @@ SCHEMA = [
         PRIMARY KEY(user_id, profile_id));
     CREATE INDEX latest_seen_profile ON latest_seen(profile_id);
     """,
+    # version 61: the known-browser token hash of the browser a session signed in from (#1566), so signing out
+    # other devices (change_password, revoke_others, passkey_remove) can forget every other known browser of the
+    # account while keeping the one in hand, without widening sg_device beyond /api/login. NULL for sessions made
+    # before this version or without a device cookie (setup, turn_off_2fa): then all known browsers of the account
+    # are forgotten.
+    """
+    ALTER TABLE sessions ADD COLUMN device_hash TEXT;
+    """,
+    # version 62: menstrual cycle tracking's activity entries are a setting changed (#1546; routes_cycle.py). The plain
+    # action "cycle" said, in the database and every backup, that the profile tracked its cycle, after its deletion was
+    # done. Those an older version logged are re-labelled "settings", their sealed detail ({"change"}) as it was; new
+    # ones also hold "kind": "cycle", sealed.
+    """
+    UPDATE activity SET action = 'settings' WHERE action = 'cycle';
+    """,
+    # version 63: a notification topic made new along with another change, not by its person's Make a new topic (#1558;
+    # notify.renew: a password change or reset, a second factor reset or turned off, a recovery code's sign-in, signing
+    # out other devices, a passkey removed; or another notification server) is marked, when, in renewed, for their
+    # Notifications card to say so (their ntfy app is still subscribed to the old one) until its address is copied or a
+    # test reaches it. NULL: not made new so, or since copied or tested.
+    """
+    ALTER TABLE notify_topics ADD COLUMN renewed INTEGER;
+    """,
 ]
 
 
@@ -1460,6 +1484,7 @@ def connect():
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
+    db.execute("PRAGMA secure_delete=ON")   # (#1546) what's freed is zeroed: a deleted or re-labelled row leaves no plain bytes
     return db
 
 

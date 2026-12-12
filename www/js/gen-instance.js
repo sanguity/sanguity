@@ -2,11 +2,14 @@
    bar, to tell installs apart), checking for new versions (off by default; GitHub's releases only, listed under
    Outside connections; "A new version is available" here, for admins), and the defaults new people start with (their
    time zone, date format and units, which each can still change). Each saved as it's changed, after the fresh check
-   (admin.js fresh, in the card). call(), sayIn() and toast() are the page's. */
+   (admin.js fresh, in the card). call(), sayIn() and toast() are the page's.
+   (#1597) A newer release is something to act on (giUpdate): its Upgrade notes, as words (untrusted text from GitHub:
+   textContent only, never a link; "- " lines a list), the releases page for any between, Back up now (Backups' own,
+   admin-backups.js bkBackUpNow) with when the last was taken, and how to update for the way this server runs. */
 "use strict";
 let GI = null;   // GET settings/install/instance: {name, updates, defaults, set, date_formats, units}
 const giMsg = (text, bad) => sayIn($("#genInstMsg"), text, bad);
-const giPut = (path, value) => fresh(() => call(path, "PUT", {value}), $("#genInstReauth"));
+const giPut = (path, value, what) => fresh(() => call(path, "PUT", {value}), $("#genInstReauth"), what);
 
 async function loadGenInstance(note) {
   try { GI = await call("settings/install/instance"); }
@@ -31,9 +34,10 @@ function giDraw(note) {
     setRow([el("p", {class: "set-row-name", id: "giUpdLbl", text: "Check for new versions"}),
       el("p", {class: "hint", id: "giUpdH", text: `Off: nobody is asked. On: once a day this server asks GitHub's releases (${u.host}, listed under Outside connections) for Sanguity's latest release; nothing about this server or anyone is sent.`}),
       u.newer ? el("p", {class: "warn", id: "giUpdSaid"}, el("b", {text: "A new version is available: "}), `Sanguity ${u.latest}. `,
-        el("a", {href: u.url, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
+        el("a", {href: u.url || u.releases, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
         : el("p", {class: "hint", id: "giUpdSaid", text: said})],
       [el("label", {class: "check switch"}, upd), u.on ? el("button", {type: "button", class: "btn", id: "giUpdNow", text: "Check now", onclick: giCheck}) : null]),
+    ...present(u.newer ? giUpdate(u) : null),   // (#1732: a null itself is written as the text "null")
     el("h3", {class: "sub", text: "Defaults for new people"}),
     el("p", {class: "hint", text: "What someone starts with when they first sign in."}),   // (#494: one line; the rest behind its ⓘ)
     aboutWords("Each person can still change their own, under Settings → Display → Dates and times and Units; nobody who has chosen already is changed."),
@@ -46,24 +50,74 @@ function giDraw(note) {
         el("label", {}, ({lab: "Lab tests", weight: "Weights", temperature: "Temperatures", height: "Heights"}[part] || part) + " ",
           sel("giUnit-" + part, Object.entries(choices), unit[part] || "reported", null,
             ev => giDefault("units", {...unit, [part]: ev.target.value}, ev.target)))))));
+  bkLastSay();   // (#1597) the last backup, once Backups' state is in (admin-backups.js)
   if (note) giMsg(note);
   if (back) document.getElementById(back)?.focus({preventScroll: true});
 }
+/* (#1597) before updating to u.latest: its Upgrade notes, a backup, then this install's steps */
+function giUpdate(u) {
+  const ways = u.how || [];
+  return el("div", {class: "upd", id: "giUpdate"},
+    el("h3", {class: "sub", text: `Updating to Sanguity ${u.latest}`}),
+    el("h4", {text: "Upgrade notes"}),
+    el("div", {id: "giUpdNotes", class: "upd-notes"}, ...(u.notes ? giNotes(u.notes)   // (none: a check from before #1597, or a release without them)
+      : [el("p", {class: "hint"}, "Not shown here: see ", el("a", {href: u.url || u.releases, rel: "noopener", target: "_blank", text: "its release notes"}), ".")])),
+    el("p", {class: "hint", id: "giUpdBetween"}, `If releases came out between ${u.current || "this server's version"} and ${u.latest}, read their upgrade notes too, on `,
+      el("a", {href: u.releases, rel: "noopener", target: "_blank", text: "the releases page"}), "."),
+    el("h4", {text: "1. Back up"}),
+    el("div", {class: "form inline"}, el("button", {type: "button", class: "btn", id: "giUpdBk", text: "Back up now", onclick: () => bkBackUpNow("#giUpdBkMsg")}),
+      el("span", {class: "hint", id: "giUpdBkLast"})),
+    el("span", {class: "msg", id: "giUpdBkMsg", role: "status"}),
+    el("h4", {text: "2. Update"}),
+    ways.length > 1 ? el("p", {class: "hint", text: "This server doesn't say how it was installed, so here is each way."}) : null,
+    el("div", {id: "giUpdHow"}, ...ways.map(w => el("div", {class: "upd-way"},
+      el("p", {}, el("b", {class: "upd-way-name", text: w.title}), `: ${w.say}`),
+      ...w.commands.map(c => el("div", {class: "copy-val-row"}, el("code", {text: c}), copyBtn(c, {what: "the command"})))))));
+}
+/* the notes as words: a "- " line an item of a list (a line under it, indented, more of it), any other line as it is;
+   in each, **bold** and `code` as such and a link's words alone (giMarks) */
+function giNotes(text) {
+  const out = [];
+  let list = null, item = null;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) { list = item = null; continue; }
+    if (line.startsWith("- ")) {
+      if (!list) out.push(list = el("ul"));
+      list.append(item = el("li", {}, ...giMarks(line.slice(2).trim())));
+    } else if (item && /^\s/.test(line)) item.append(" ", ...giMarks(line.trim()));
+    else { list = item = null; out.push(el("p", {}, ...giMarks(line))); }
+  }
+  return out;
+}
+/* (#1597) a line of the notes: **x** in bold, `x` as code, [words](address) as its words alone (no link: the address is
+   GitHub's text); text nodes only, a mark inside another, or one not closed, left as it's written */
+const GI_MARKS = /\*\*([^*\n]+?)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\([^)\s]*\)/g;
+function giMarks(line) {
+  const out = [];
+  let at = 0;
+  for (const m of line.matchAll(GI_MARKS)) {
+    if (m.index > at) out.push(line.slice(at, m.index));
+    out.push(m[1] != null ? el("b", {text: m[1]}) : m[2] != null ? el("code", {text: m[2]}) : m[3]);
+    at = m.index + m[0].length;
+  }
+  if (at < line.length) out.push(line.slice(at));
+  return out;
+}
 async function giName(value) {
   try {
-    await giPut("settings/install/instance.name", value);
+    await giPut("settings/install/instance.name", value, "save the server's name");
     await loadGenInstance(value.trim() ? `This server is called “${value.trim()}”.` : "This server has no name now.");
     sgInstance(GI.name);   // the title and the top bar (util.js)
     toast($("#genInstMsg").textContent);
-  } catch (e) { giMsg(`Not saved: ${e.message}`, true); }
+  } catch (e) { if (!e.superseded) giMsg(`Not saved: ${e.message}`, true); }
 }
 async function giSwitch(sw) {
   const on = sw.checked;
   try {
-    await giPut("settings/install/updates.check", on);
+    await giPut("settings/install/updates.check", on, on ? "turn on version checks" : "turn off version checks");
     await loadGenInstance(on ? "Checking for new versions is on: once a day." : "Checking for new versions is off: nobody is asked.");
     SgOutside.load();   // its host listed, or not
-  } catch (e) { sw.checked = !on; giMsg(`Not changed: ${e.message}`, true); }
+  } catch (e) { sw.checked = !on; if (!e.superseded) giMsg(`Not changed: ${e.message}`, true); }
 }
 async function giCheck() {
   try { GI = await call("settings/install/updates/check", "POST"); giDraw(GI.updates.problem ? "" : "Checked."); }
@@ -71,8 +125,8 @@ async function giCheck() {
 }
 async function giDefault(key, value, ctl) {
   try {
-    GI = await giPut(`settings/install/defaults/${encodeURIComponent(key)}`, value);
+    GI = await giPut(`settings/install/defaults/${encodeURIComponent(key)}`, value, "save the defaults for new people");
     giDraw("Saved: new people start with it.");
-  } catch (e) { giDraw(); giMsg(`Not saved: ${e.message}`, true); }
+  } catch (e) { giDraw(); if (e.superseded) return; giMsg(`Not saved: ${e.message}`, true); }
   document.getElementById(ctl.id)?.focus({preventScroll: true});
 }

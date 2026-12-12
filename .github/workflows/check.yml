@@ -76,17 +76,17 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Python files compile
         if: matrix.shard == 1
-        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py
+        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py tests/test_firm_rules.py tests/test_costplan.py tests/test_taxreport.py tests/test_notify.py tests/test_oidc.py tests/test_receiver_hae.py tests/test_sources.py
 
       - name: Shell scripts parse
         if: matrix.shard == 1
@@ -99,6 +99,10 @@ jobs:
       - name: "The drawer's one way out (#771, #1354): it closes, or draws anew, only through its guard, asked first with words typed"
         if: matrix.shard == 1
         run: python tests/test_drawer_guard.py
+
+      - name: "The firm rules (#1341): no markup from strings in www/js, XML only through the importers' hardened readers, pickles only through the sandbox's unpickler, no shell, eval, exec or yaml"
+        if: matrix.shard == 1
+        run: python tests/test_firm_rules.py
 
       - name: "The kinds of record's colours (#301): eight at most, through the palette checks in light and dark"
         if: matrix.shard == 1
@@ -117,7 +121,7 @@ jobs:
         run: for f in *.example.json lab-aliases.json condition-presets.json lab-test-pages.json; do python -m json.tool "$f" > /dev/null || exit 1; done
 
 
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: matrix.shard == 1
         with:
           version: "0.13.8"
@@ -159,7 +163,12 @@ jobs:
       - name: Install dependencies, Playwright and Chromium
         run: |
           python -m pip install --require-hashes -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
+          # A mirror that fails or hangs is tried again (3 tries, each cut off after 2 minutes), not a failed run (#1645).
+          # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
+          retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }   # weakened: only dpkg's between-try repair may fail; the retried command's own result decides the step
+          printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium   # weakened: replaces the one-step install with deps (install-deps then install: the same packages), retried
+          retry timeout -k 10 120 python -m playwright install chromium
 
       # after the install: it reads this file with PyYAML (requirements-dev.in)
       - name: Which jobs a pull request runs (docs only, templates only, tests only, CI itself)
@@ -173,6 +182,14 @@ jobs:
       - name: API tests (sign-in, sessions, roles, sharing, documents)
         if: matrix.shard == 3
         run: python tests/test_api.py
+
+      - name: "Sign in with OIDC (#1109; against the fake provider: bad tokens, states and nonces refused, MFA, OIDC only, the secret never on a page, nothing contacted before set up)"
+        if: matrix.shard == 1
+        run: python tests/test_oidc.py
+
+      - name: "Notifications (#1130; against a fake ntfy server: off until set up, https or the local network, the token write-only, each person's topic, each sent once)"
+        if: matrix.shard == 1
+        run: python tests/test_notify.py
 
       - name: "A fresh install starts empty; the demo is a profile of its own, added on request and removed whole (#1101)"
         if: matrix.shard == 3
@@ -283,6 +300,14 @@ jobs:
       - name: Out-of-pocket costs (sources, receipts, HSA/FSA, matched to claims, counted once; marks, roles, encrypted)
         if: matrix.shard == 3
         run: python tests/test_costs.py
+
+      - name: "Plan years and bills on Costs (#1127, #1128; deductible and out-of-pocket sums per plan year, overlaps refused, a bill lined up against its claim; roles, encrypted, export)"
+        if: matrix.shard == 1
+        run: python tests/test_costplan.py
+
+      - name: "Costs' tax-year report (#1136; a tax year's payments counted once, the zip's summary, CSV and receipts, a formula kept as text; roles, logged)"
+        if: matrix.shard == 1
+        run: python tests/test_taxreport.py
 
       - name: Where every record came from (each record names its import, matches the history, gone on undo, merges, payload size)
         if: matrix.shard == 3
@@ -447,18 +472,23 @@ jobs:
     env:
       BROWSER_CHECK_FULL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '1' || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Install dependencies, Playwright and Chromium
         run: |
           python -m pip install --require-hashes -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
+          # A mirror that fails or hangs is tried again (3 tries, each cut off after 2 minutes), not a failed run (#1645).
+          # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
+          retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }   # weakened: only dpkg's between-try repair may fail; the retried command's own result decides the step
+          printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium   # weakened: replaces the one-step install with deps (install-deps then install: the same packages), retried
+          retry timeout -k 10 120 python -m playwright install chromium
 
       - name: Browser check, part ${{ matrix.part }}
         run: python tests/browser_check.py --part ${{ matrix.part }}
@@ -494,7 +524,7 @@ jobs:
     env:
       COMPOSE_PROJECT_NAME: sanguity-ci
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
@@ -575,7 +605,7 @@ jobs:
       - name: After a restart (the database and records carry over)
         run: |
           docker compose up -d --force-recreate
-          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && break; sleep 2; done
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
           python3 tests/docker_smoke.py --receiver http://127.0.0.1:8731
 
       - name: Backup while running, lose the data, restore it
@@ -587,7 +617,7 @@ jobs:
           rm -rf data/sanguity.db data/sanguity.db-* data/profiles
           docker compose run -T --rm --no-deps app python -m server.manage restore "/backups/$f" --yes
           docker compose up -d
-          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && break; sleep 2; done
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
           python3 tests/docker_smoke.py --receiver http://127.0.0.1:8731
 
       - name: Show the containers and their logs
@@ -675,6 +705,14 @@ jobs:
           docker run --rm sanguity-release:ci python3 -m server.ocr check   # (#1129) its Tesseract and English
           docker run --rm --user 1000:1000 --read-only --tmpfs /tmp --add-host app:127.0.0.1 sanguity-release:ci nginx -t -e stderr
 
+      - name: "The all-in-one container without its folders stops, naming what to mount (#1539)"
+        run: |
+          if said=$(timeout 60 docker run --rm -e PUID="$PUID" -e PGID="$PGID" sanguity-release:ci 2>&1); then
+            echo "it started without /data and /run/secrets/sanguity mounted"; exit 1
+          fi
+          echo "$said"
+          echo "$said" | grep -qF -- '-v <folder>:/data -v <folder>:/run/secrets/sanguity'
+
       - name: Start compose.release.yaml
         run: docker compose -f compose.release.yaml up -d
 
@@ -702,14 +740,19 @@ jobs:
       - name: After a restart (the database and records carry over)
         run: |
           docker compose -f compose.release.yaml up -d --force-recreate
-          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && break; sleep 2; done
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
           python3 tests/docker_smoke.py --receiver http://127.0.0.1:8731
           docker compose -f compose.release.yaml down
 
-      - name: All in one container (read-only, as the Unraid template runs it), on fresh folders
+      - name: All in one container (read-only, with only its capabilities, as the Unraid template runs it), on fresh folders
         run: |
           d="$RUNNER_TEMP/aio"
-          docker run -d --name sanguity-aio --read-only --tmpfs /tmp -p 8740:8080 -p 8741:8081 \
+          # (#1643) the template's own flags (--read-only, --cap-drop ALL, the --cap-add the supervisor needs,
+          # no-new-privileges): its start, server.manage run as root and docker stop's exit code 0 prove them enough
+          extra=$(/usr/bin/python3 -I -c "import xml.etree.ElementTree as E; print(E.parse('deploy/unraid/sanguity.xml').getroot().findtext('ExtraParams'))")
+          echo "$extra" | grep -qF -- '--cap-drop ALL' || { echo "the template's flags weren't read: $extra"; exit 1; }
+          # $extra unquoted: each flag a word of its own, as Unraid passes them
+          docker run -d --name sanguity-aio $extra -p 8740:8080 -p 8741:8081 \
             -e PUID="$PUID" -e PGID="$PGID" -e TZ=Europe/London \
             -v "$d/data:/data" -v "$d/key:/run/secrets/sanguity" -v "$d/backups:/backups" -v "$d/watch:/watch" \
             -v "$d/records:/srv/records:ro" -v "$d/config:/config:ro" sanguity-release:ci
@@ -722,11 +765,23 @@ jobs:
           docker exec -u "$PUID:$PGID" sanguity-aio python3 -m server.manage list
           test -s "$d/key/data_key"
           [ "$(stat -c %u "$d/data/sanguity.db")" = "$PUID" ] || { echo "the database isn't owned by PUID"; exit 1; }
+          # (#1539) the image's health check: the app, nginx and the receiver all answer
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' sanguity-aio)" = healthy ] && break
+            sleep 3
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' sanguity-aio)" = healthy ] || { echo "it isn't healthy"; exit 1; }
+          # (#1538) a manage command run as root writes as the data folder's owner, so the app can open it
+          docker exec sanguity-aio python3 -m server.manage backup
+          b=$(ls -t "$d/backups"/sanguity-backup-*.tar.gz | head -n 1)
+          [ "$(stat -c %u:%g "$b")" = "$PUID:$PGID" ] || { echo "the backup run as root isn't owned by PUID:PGID"; exit 1; }
 
       - name: The all-in-one container stops cleanly
         run: |
           docker stop -t 30 sanguity-aio
           [ "$(docker inspect -f '{{.State.ExitCode}}' sanguity-aio)" = 0 ] || { echo "it exited with an error"; exit 1; }
+          # (#1643) the template's --restart unless-stopped would hide a crash on the way: it never restarted
+          [ "$(docker inspect -f '{{.RestartCount}}' sanguity-aio)" = 0 ] || { echo "it crashed and was restarted"; exit 1; }
 
       - name: "Under a URL base, on built-in HTTPS (#1178): compose.release.yaml with URL_BASE=/sanguity and a self-signed certificate on port 8443"
         run: |
@@ -844,7 +899,7 @@ jobs:
           # that keeps its settings in the app already (0.2.0-rc.1 on), the same lines are a change: ignored, and said
           printf 'SESSION_DAYS=20\nSHL_TIMEOUT=30\n' > .env
           docker compose up -d --build
-          for i in $(seq 1 90); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && break; sleep 2; done
+          for i in $(seq 1 90); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
 
       - name: Upgraded (schema version, records moved into the database, records served, the old account signs in)
         run: |
@@ -885,7 +940,7 @@ jobs:
           docker compose logs app | grep -q 'Took these settings from the environment' || { echo "the copy wasn't said"; exit 1; }
           printf 'SESSION_DAYS=25\nSHL_TIMEOUT=30\n' > .env
           docker compose up -d
-          for i in $(seq 1 90); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && break; sleep 2; done
+          for i in $(seq 1 90); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
           shown | grep -E '^SESSION_DAYS .* 20 +saved in the app$' || { echo ".env overwrote the settings"; shown; exit 1; }
           docker compose logs app | grep -q 'SESSION_DAYS is set in the environment, but the settings file is where it' \
             || { echo "no warning for the changed .env line"; exit 1; }

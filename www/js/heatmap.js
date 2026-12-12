@@ -42,8 +42,10 @@ const hmDraw = (p, k) => EV.filter(e => e.k === "lab" && isoDay(e.ts) === k && e
   .sort((a, b) => Math.abs(a.ts - p.ts) - Math.abs(b.ts - p.ts))[0] || null;
 /* another of a day's results, in the tip of one (#471): "Also at 8:31 AM: 0.89 mg/dL · In range" */
 const hmAlso = (s, p) => `Also at ${fmtTime(p.ts)}: ${p[5] || fmtNum(p[1])} ${s.unit}${statusOf(p) ? " · " + statusOf(p).text : ""}`;
-/* the labs the heatmap has a row for: twenty results or more, with ranges */
-const hmLabs = () => SERIES.filter(s => !s.watch && s.n >= 20 && s.pts.some(p => p[2] != null || p[3] != null));
+/* the labs the heatmap has a row for: every lab with ranges, whatever its panel and however few its results (#1731: a
+   floor of twenty results left out the demo's Magnesium, and every lab of a profile from a FHIR export); a visit's
+   Vitals aside, as they're no draw's (store.js, timeline.js): their days were empty columns, their cells opened nothing */
+const hmLabs = () => SERIES.filter(s => !s.watch && s.panel !== "Vitals" && s.pts.some(p => p[2] != null || p[3] != null));
 /* the grid's name (#712): one picture, its cells hovered or pressed but no tab stop (#202); by keyboard and to a screen
    reader its table is how it's read, every result in it (Grid | Table, renderHeatmap), and its name says so */
 const hmSays = (n, m) => `Heatmap of lab values against reference ranges: ${n && m ? `${n} lab${n === 1 ? "" : "s"} on ${m} draw day${m === 1 ? "" : "s"}` : "none in these dates"}. `
@@ -151,8 +153,8 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const pix = [];   // each row's cells by pixel, where columns are under one (below)
   rows.forEach((s, i) => {
     // a lab kept in two units says which row is which, its unit kept whole (#438)
-    const ry = yOf.get(s), unit = s.unit && rows.some(o => o !== s && o.name === s.name) ? ` (${s.unit})` : "";
-    const nm = nice(s.name), edit = canRename();   // an editor renames a row by its name (#38, rename.js)
+    const nm = nice(s.name), ry = yOf.get(s), unit = rows.some(o => o !== s && o.name === s.name) ? unitAfter(nm, s.unit) : "";   // (#1695: once)
+    const edit = canRename();   // an editor renames a row by its name (#38, rename.js)
     // "What is this test?" (#163, test-pages.js): a ? in a circle beside the name, clicked (on the circle under the icon,
     // which takes no clicks itself, #257); by keyboard, the link in the table or a chart
     const tp = testPage(s.name), nx = LW - (tp ? 24 * k : 8);
@@ -257,7 +259,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
    a note in brackets cut inside them first (#1300: "Neutrophils (abs…)", not "Neutrophils (…"), then left off; kept by
    its room, for a drag's frames */
 function hmFit(nm, unit, w, cls = "") {
-  const key = nm + unit + "\n" + w + "\n" + cls;
+  const key = nm + unit + "\n" + w + "\n" + cls + "\n" + ckK();   // (and the text's size: a row with no ? has the same room at 200%, #1731)
   if (!hmCut.has(key)) {
     let t = nm + unit;
     const br = nm.match(/^(.+?) \((.+)\)$/);
@@ -273,7 +275,7 @@ function hmFit(nm, unit, w, cls = "") {
 }
 /* the room the names' column takes for its longest name, its ? and the gaps (#1300), in px: at every width, as
    heatmap() caps it */
-const hmNameW = (rows, cls, k) => Math.max(0, ...rows.map(s => labelW(nice(s.name) + (rows.some(o => o !== s && o.name === s.name) ? ` (${s.unit})` : ""), cls)
+const hmNameW = (rows, cls, k) => Math.max(0, ...rows.map(s => labelW(nice(s.name) + (rows.some(o => o !== s && o.name === s.name) ? unitAfter(nice(s.name), s.unit) : ""), cls)
   + (testPage(s.name) ? 24 * k : 8) + 4));
 /* a label in the names' column, ending 8 px from the grid, or where that's too narrow (#1071: 200% text on a phone)
    from the chart's left edge, cut to fit */
@@ -347,7 +349,7 @@ function hmTable(rows, cols, grp) {
     const about = [renamedOf("lab", s.name) ? renamedTitle("lab", s.name) : null,   // (the user's rename, not Sanguity's name: #1335)
       differ ? differ.trim() : ranged ? `ref ${rangeWords(ranged)}${s.unit ? " " + s.unit : ""}${ranged.rs === "settings" ? ` (${RANGE_FROM_SETTINGS})` : ""}` : null].filter(Boolean).join("; ");
     const aboutId = about ? "hmAbout" + (++hmAbout) : null, edit = renameButton("lab", s.name), tq = testLink(s.name, true);   // #163
-    const name = labOpener(s, "", `${nice(s.name)}${s.unit ? ` (${s.unit})` : ""}`);   // its name opens its panel (lab-panel.js, #296)
+    const name = labOpener(s, "", nice(s.name) + unitAfter(nice(s.name), s.unit));   // its name opens its panel (lab-panel.js, #296)
     for (const b of [name, edit, tq]) if (b && aboutId) b.setAttribute("aria-describedby", aboutId);
     tb.append(el("tr", {}, el("th", {scope: "row", "data-tip": renamedTitle("lab", s.name) + differ}, name,
       about ? el("span", {class: "vh"}, ", ", el("span", {id: aboutId, text: about})) : null,

@@ -557,6 +557,7 @@ class Common(unittest.TestCase):
         ("crossmatch.py", "_value", "Decimal(str(x))"): "a value value_number read (or its number as imported), as a decimal",
         ("crossmatch.py", "_carry", "Decimal(str(x))"): "a range's limit as stored, a number, changed by an exact factor",
         ("crossmatch.py", "_carry", "float(Decimal(str(x)) * f)"): "a range's limit as stored, a number, changed by an exact factor",
+        ("summary.py", "convert", "float(units.fmt(y, units.sig(repr(p[k]))))"): "a converted number rounded to the figures it was reported with (units.fmt), back to a float: no text read (#1540)",
     }
     # a pattern of a number's digits with a decimal mark: \d+(?:\.\d+)?, \d+\.\d+, \d*[.,]\d+, \d+(?:[.,]\d+)*; \d+,\d{2};
     # [\d.]+, [\d.,]*, [0-9.]+; \d{1,3}(?:,\d{3})+ (not a time's fraction of a second, "\d{2}(?:\.\d+)?")

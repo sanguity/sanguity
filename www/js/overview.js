@@ -179,7 +179,12 @@ function labTile(s, since, lastDraw) {
     // labChgWords); a date of its own ("since Sep 10": not the header's) on the next line
     el("span", {class: "delta"}, ...(!prev ? [] : !c.sure ? [c.chg] : [el("span", {class: "sgn", "aria-hidden": "true", text: c.signed}),
       el("span", {class: "vh", text: c.chg}), ...(own ? ["\u00a0since", " ", el("br"), ...keepDates(day(prev.ts))] : [])])),
-    c.spark);
+    c.spark,
+    // (#1532) the strip and the sparkline are drawn, not read: their words end the button's name, after the value and the
+    // change, "Platelets 263 K/µL ↓ 15 within its range, 150 to 400, trend in the period: …" (an aria-label on the button
+    // would have to hold its visible text too, label-in-name, and lose the change's words; on a span it isn't allowed);
+    // where the status says above or below, the range's figures only
+    el("span", {class: "vh", text: [st ? c.posFigures : c.posWords, c.trendWords].filter(Boolean).join(", ")}));
   // "What is this test?" (#163, test-pages.js): a link can't be inside the tile's button, so beside it in one card
   const tq = testLink(n, true);
   return tq ? el("div", {class: "tile-tq"}, tile, tq) : tile;

@@ -18,10 +18,18 @@ Profile events (profile_id set), readable by the profile's owners:
                 "same" / "not_same": two lab results from different sources linked as one, or marked apart
                 (crossmatch.py, title: the test)
   settings      {"setting", "label"} a profile setting changed, {"setting", "label", "reset": true} put back to its
-                default, or {"section", "label", "settings", "reset": true} a section reset (settings.py; never values)
+                default, or {"section", "label", "settings", "reset": true} a section reset (settings.py; never values);
+                {"kind": "cycle", "change": "on" | "off" | "delete"}: an owner turned menstrual cycle tracking on or
+                off (off deletes what was kept), or deleted what was kept (routes_cycle.py, #183; never a record).
+                Logged as a setting, the kind sealed, so nothing plain says the profile tracked its cycle once its
+                deletion is done (#1546); an older version's "cycle" entries are re-labelled so ({"change"} alone,
+                schema version 62)
   outside       {"host", "purpose"}: Sanguity contacted another server for this profile (outside.py, through net.py):
                 a SMART Health Link and a Health Card issuer's keys after the person confirmed (shl.py), or a
                 connected source's hosts ("Connected source: sign-in", "sync", "disconnect"; connections.py, sync.py)
+  outside.cleared {"contacts": n}: an admin cleared the install's history of outside contacts, which took this
+                profile's n outside entries (routes_outside.py, #1556; logged without the admin's address; listed
+                under the Outside connections filter too, FILTER_ALSO)
   connect       {"source", "host", "reconnect"?}: connected a source by signing in to it (connections.py, #32)
   disconnect    {"source", "revoked", "removed"}: disconnected one, keeping or removing the records it brought;
                 {"source", "ended": true}: the vendor ended access, so it needs a reconnect
@@ -40,8 +48,6 @@ Profile events (profile_id set), readable by the profile's owners:
   watch.secret  {"ended", "maker"} (actor ACCESS_ENDED): the secret its maker made went with their access (#929)
   watch.secret  {"rotated"}: made the profile's watch receiver secret, or a new one in place of the old (#46; never
                 the secret)
-  cycle         {"change": "on" | "off" | "delete"}: an owner turned menstrual cycle tracking on or off (off deletes
-                what was kept), or deleted what was kept (cycle_tracking.py, #183; never a record)
   source       {"import", "label", "named"}: an import given its own name, or its name taken away (named false;
                 records.rename_import, #38; never the name)
   medication    {"change": "reminder.add" | "reminder.change" | "reminder.on" | "reminder.off" | "reminder.pause" |
@@ -97,6 +103,9 @@ Account events (no profile), readable by admins:
   backup.create {"name", "size", "removed"} / backup.check {"name", "ok"} / backup.fail {"error"} / backup.schedule
                 {"schedule", "keep", "from"}: a backup made (Back up now, or actor SCHEDULED_BACKUP), checked by
                 restoring a copy, failing, or the schedule changed (backup_jobs.py, #200)
+  backup.restore {"name", "kept"}: a backup restored by actor COMMAND_LINE (server.manage restore; backup.restore,
+                #1522): the archive's name, and whether today's access was kept (not in a disaster recovery). Today's
+                entries made since the backup are kept with that access.
   backup.replaced {"name", ("days")}: what a restore replaced (DATA_DIR/before-restore-<time>/) deleted, by an admin's
                 Delete now, or by actor TIME_LIMIT days after the restore (backup_jobs.sweep_replaced, #595)
   directory.update {"origin", "read": {list: entries}, "failed": {list: why}}: the provider directory's lists read
@@ -120,13 +129,13 @@ import json
 from . import config, crypto, db as dbm
 
 PROFILE_ACTIONS = ("view", "document", "create", "rename", "share", "unshare", "import", "reload", "export", "upload", "discard", "undo", "edit", "outside",
-                   "settings", "connect", "disconnect", "calendar", "journal", "summary", "emergency", "watch.secret", "source", "link", "cycle",
-                   "medication", "labmap", "family", "notify", "insurance", "followup", "request")
+                   "settings", "connect", "disconnect", "calendar", "journal", "summary", "emergency", "watch.secret", "source", "link",
+                   "medication", "labmap", "family", "notify", "insurance", "followup", "request", "outside.cleared")
 ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "account.enable", "account.admin",
                    "account.unadmin", "account.reset", "2fa.on", "2fa.off", "2fa.codes", "2fa.recovery", "2fa.reset", "2fa.stopped",
                    "settings.require_2fa", "profile.delete", "account.remove", "profile.repair", "labmap.change",
                    "labmap.remove", "labmap.undo", "settings.user", "settings.install", "connect.source", "outside",
-                   "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.replaced", "directory.update",
+                   "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.restore", "backup.replaced", "directory.update",
                    "records.rekey", "records.copies", "server.restart", "notify.test", "notify.fail", "notify.token", "notify.topic",
                    "ocr.language", "outside.cleared")
 COMMAND_LINE, SETUP_BUILD = "command line", "setup build"
@@ -162,12 +171,28 @@ def once(db, s, profile_id, action, ip, detail=None, key=None):
     log(db, action, s, profile_id, detail() if callable(detail) else detail, ip, s["sid"], item=key)
 
 
+_prune_said = []   # (#1735) a clean-up skipped was said, once until one runs
+
+
 def _prune_now_and_then(db):
     now = dbm.now()
     last = int(dbm.meta_get(db, "activity_pruned") or 0)
     if now - last < 86400:
         return
-    db.execute("DELETE FROM activity WHERE at < ?", (now - config.setting("ACTIVITY_DAYS") * 86400,))
+    from . import settings
+    if config.saved_ignored():
+        days = config.setting("ACTIVITY_DAYS")
+    else:   # (#1735) as saved now, read here: never a value held from before another process put it right
+        have, unread = settings.read_install(db)
+        days = None if "activity.days" in unread else have.get("activity.days", settings.SETTINGS["activity.days"].default)
+    if days is None:   # (#1735) the days an admin saved aren't known: the default's (365) would delete for good what they kept
+        if not _prune_said:
+            _prune_said.append(True)
+            print("[activity] The daily clean-up of old activity is skipped while the saved activity.days (Activity kept "
+                  "for) can't be read back: nothing is deleted until it's saved again.", flush=True)
+    else:
+        _prune_said.clear()
+        db.execute("DELETE FROM activity WHERE at < ?", (now - days * 86400,))
     dbm.meta_set(db, "activity_pruned", str(now))
 
 
@@ -185,12 +210,19 @@ def _rows(db, where, args, before, limit):
     return out
 
 
-def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100):
+# (#1556) a filter's own action, and those shown with it: the clearing of a profile's outside entries with them
+FILTER_ALSO = {"outside": ("outside.cleared",)}
+
+
+def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100, also=True):
+    """The profile's entries, newest first; action: that action's (as the log's filter, with FILTER_ALSO's unless
+    also is False)."""
     where, args = "profile_id=?", (pid,)
     if actor_id is not None:
         where, args = where + " AND actor_id=?", (*args, actor_id)
     if action:
-        where, args = where + " AND action=?", (*args, action)
+        actions = (action, *(FILTER_ALSO.get(action, ()) if also else ()))
+        where, args = where + f" AND action IN ({', '.join('?' * len(actions))})", (*args, *actions)
     return _rows(db, where, args, before, limit)
 
 

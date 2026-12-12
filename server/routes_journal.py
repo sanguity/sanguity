@@ -28,7 +28,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, StrictInt
 
-from . import activity, db as dbm, journal, journal_photos as photos, records
+from . import activity, db as dbm, journal, journal_photos as photos, records, stale
 from .main import DOC_CSP, _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -184,8 +184,7 @@ def change_entry(pid: int, jid: int, body: Entry, request: Request, response: Re
         was = journal.get(db, pid, jid)
         if was is None:
             raise HTTPException(404, "No such journal entry.")
-        if body.was is not None and body.was != journal.current(db, pid, jid):   # (#1206) a page read before
-            raise HTTPException(409, CHANGED)
+        stale.same(body.was, journal.current(db, pid, jid), CHANGED)   # (#1206) a page read before
         entry = _checked(db, pid, body, was.get("med"), jid)
         if journal.change(db, pid, jid, s, entry) is None:
             raise HTTPException(404, "No such journal entry.")

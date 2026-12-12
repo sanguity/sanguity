@@ -667,6 +667,121 @@ class DateShift(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             f.write(text)
 
+    def test_a_short_letter_with_commas_in_a_txt_is_removed_not_read_as_a_table(self):   # #1528
+        letter = ("Dear Mr Pomfrey,\nYour glucose was low, so please call Dr. Wolstenholme\n"
+                  "and bring your medicines, as we said,\nOn Thursday, Nurse Rowan Ellis will ring,\n"
+                  "Kind regards, Ellis Rowan\n")
+        self.write("letter.txt", letter)
+        self.write("table.txt", "Date;Test;Result\n2026-09-14;Glucose;5.4\n2026-09-15;Glucose;5.6\n")
+        self.write("commas.txt", "Date,Test,Result\n2026-09-14,Glucose,5.4\n2026-09-15,Glucose,5.6\n")
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "letter.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read().strip(), "Text removed.")
+        with open(os.path.join(self.work, "out", "table.txt"), encoding="utf-8") as f:
+            self.assertIn("Glucose", f.read(), "a semicolon table is still read as one")
+        with open(os.path.join(self.work, "out", "commas.txt"), encoding="utf-8") as f:
+            self.assertIn("Glucose", f.read(), "so is a comma table with a header of three columns")
+
+    def test_a_content_type_that_is_not_a_string_finishes_and_writes_a_copy(self):   # #1530
+        for ct in ({"coding": "pdf"}, ["text/plain"], 5, None):
+            self.assertIsNone(A.media_kind(ct), ct)
+        self.write("doc.json", json.dumps({"resourceType": "DocumentReference", "date": "2026-11-28", "content": [
+            {"attachment": {"contentType": {"coding": "pdf"}, "data": b64("Seen by Dr Wolstenholme"),
+                            "url": "Binary/abc123"}}]}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "doc.json")) as f:
+            self.assertNotIn(b64("Seen by Dr Wolstenholme"), f.read(), "the document's data isn't kept")
+
+    CCD_TABLE = ('<?xml version="1.0"?><ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                 '<component><structuredBody><component><section><templateId root="2.16.840.1.113883.10.20.22.2.3.1"/>'
+                 '<title>Results</title><text><table><thead><tr><th>Test</th><th>Value</th><th>Range</th></tr></thead><tbody>'
+                 '<tr><td ID="res-ldl">LDL cholesterol</td><td>131.5 mg/dL</td><td ID="rng-ldl">&lt; 100 mg/dL</td></tr>'
+                 '<tr><td ID="res-bp">Blood pressure</td><td>148/92 mmHg</td><td ID="rng-bp">90/60 - 120/80</td></tr>'
+                 '<tr><td>Troponin</td><td>0.8 ng/mL</td><td ID="rng-t">&lt;0.4 ng/mL</td></tr>'
+                 '</tbody></table></text><entry><observation classCode="OBS" moodCode="EVN">'
+                 '<code code="2089-1"/><value xsi:type="PQ" value="131.5" unit="mg/dL"/></observation></entry>'
+                 '</section></component></structuredBody></component></ClinicalDocument>')
+
+    def test_jitter_also_moves_the_values_in_a_ccda_narrative_table(self):   # #1594
+        self.write("ccd.xml", self.CCD_TABLE)
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "ccd.xml"), encoding="utf-8") as f:
+            plain = f.read()
+        self.assertIn("131.5 mg/dL", plain, "without --jitter the narrative is as it was")
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out2"), jitter=20)
+        with open(os.path.join(self.work, "out2", "ccd.xml"), encoding="utf-8") as f:
+            out = f.read()
+        self.assertNotIn("131.5", out, "neither the narrative value nor the coded one stays")
+        self.assertNotIn("148/92", out)
+        coded = re.search(r'<value xsi:type="PQ" value="([\d.]+)" unit="mg/dL"', out).group(1)
+        self.assertIn(f"<td>{coded} mg/dL</td>", out, "the narrative shows the value the entry holds")
+        self.assertIn("&lt; 100 mg/dL", out, "a reference range is kept")
+        self.assertIn("&lt;0.4 ng/mL", out, "a one-sided range under an id of its own is kept")
+        self.assertIn("90/60 - 120/80", out)
+        bp = re.search(r"<td>(\d+)/(\d+) mmHg</td>", out)
+        self.assertTrue(bp and 148 * 0.8 <= int(bp.group(1)) <= 148 * 1.2 and 92 * 0.8 <= int(bp.group(2)) <= 92 * 1.2, out)
+
+    def test_a_letter_with_a_tab_semicolons_or_an_address_line_is_removed_whatever_its_delimiter(self):   # #1528
+        letters = {
+            "addr.txt": "Re: John Smith, 12 High St, Leeds\nDear John,\nYour glucose was low, please call us.\nRegards, Ellis\n",
+            "tab.txt": "Dear Mr Pomfrey,\nYour glucose was low, please call us on Thursday morning.\nRegards\tEllis Rowan\n",
+            "semi.txt": ("Dear Mr Pomfrey; thank you for coming in.\nYour glucose was low; please call us on Thursday.\n"
+                         "We will ring you; bring your medicines.\nRegards; Ellis Rowan\n"),
+        }
+        for name, t in letters.items():
+            self.write(name, t)
+        self.write("table.txt", "Date\tTest\tResult\n2026-09-14\tGlucose\t5.4\n2026-09-15\tGlucose\t5.6\n")
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        for name in letters:
+            with open(os.path.join(self.work, "out", name), encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "Text removed.", name)
+        with open(os.path.join(self.work, "out", "table.txt"), encoding="utf-8") as f:
+            self.assertIn("Glucose", f.read())
+
+    def test_jitter_moves_every_number_in_a_narrative_cell_and_keeps_a_range_whole(self):   # #1594
+        ccd = self.CCD_TABLE.replace("</tbody>", (
+            '<tr><td>Hemoglobin</td><td>13.2 g/dL (previously 12.9)</td><td ID="rng-hgb">4.9 - 5.1</td></tr>'
+            '<tr><td>Troponin</td><td>H 14.1</td><td>5.2 - 5.8</td></tr>'
+            '<tr><th>K 4.7 mmol/L</th><td>x</td><td>y</td></tr></tbody>')).replace(
+            "<th>Range</th>", "<th>Ref range</th>")
+        self.write("ccd.xml", ccd)
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"), jitter=20)
+        with open(os.path.join(self.work, "out", "ccd.xml"), encoding="utf-8") as f:
+            out = f.read()
+        for real in ("13.2", "12.9", "14.1", "4.7 mmol"):
+            self.assertNotIn(real, out)
+        self.assertIn("4.9 - 5.1", out, "a range is kept whole")
+        self.assertIn("5.2 - 5.8", out, "under a range heading, both ends are kept")
+
+    def test_an_attachment_title_data_or_url_that_is_not_a_string_is_dropped(self):   # #1530
+        self.write("doc.json", json.dumps({"resourceType": "DocumentReference", "date": "2026-11-28", "content": [
+            {"attachment": {"contentType": "text/plain", "title": {"x": "Pomfrey letter"}, "data": ["UG9tZnJleQ=="],
+                            "url": {"v": "Binary/Pomfrey"}}}]}))
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"))
+        with open(os.path.join(self.work, "out", "doc.json")) as f:
+            att = json.load(f)["content"][0]["attachment"]
+        for k in ("title", "data", "url"):
+            self.assertNotIn(k, att)
+
+    def test_jitter_moves_the_number_beside_a_date_in_a_narrative_cell_and_the_date_too(self):   # #1594
+        cells = ["7.7 mmol/L on 2026-09-14", "141 mmol/L, 3 Oct", "13.2 g/dL (2026-09-14)", "Sep 14 2026: 5.4"]
+        rows = "".join(f"<tr><td>Test</td><td>{c}</td></tr>" for c in cells)
+        self.write("ccd.xml", self.CCD_TABLE.replace("</tbody>", rows + "</tbody>"))
+        self.write("b.json", json.dumps({"seen": "2026-11-29"}))
+        run(os.path.join(self.work, "in"), os.path.join(self.work, "out"), jitter=20)
+        with open(os.path.join(self.work, "out", "ccd.xml"), encoding="utf-8") as f:
+            out = f.read()
+        for real in ("7.7 mmol", "141 mmol", "13.2 g/dL", "2026-09-14", "3 Oct", "5.4", "Sep 14"):
+            self.assertNotIn(real, out)
+        self.assertRegex(out, r"<td>[\d.]+ mmol/L on \d{4}-\d\d-\d\d</td>")
+        self.assertRegex(out, r"<td>\d+ mmol/L, \d{1,2} [A-Z][a-z]{2}</td>")
+        self.assertRegex(out, r"<td>[\d.]+ g/dL \(\d{4}-\d\d-\d\d\)</td>")
+
     def test_file_names_and_times_move_with_the_records(self):
         self.write("Bank4471_Activity_20261128.CSV", "Posting Date,Description,Amount\n11/03/2026,PHARMACY,-12.50\n")
         self.write("CCD_20261128.xml", '<?xml version="1.0"?><?generator made="2026-11-28T09:30:12"?>'

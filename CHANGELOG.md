@@ -9,6 +9,533 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-12
+
+### Added
+- Settings → Install → General → This server: with checking for new versions on, a newer release now comes with its
+  Upgrade notes (read from the same check, shown as plain text), **Back up now** with when the last backup was taken,
+  and how to update the way this server runs (all the ways where it can't tell); after an update, an admin's next
+  page says **Updated to** the new version once, with a link to its notes (#1597).
+- Charts: each section of the lab list (Comprehensive metabolic panel, CBC with differential, Vitals, …) has a checkbox of
+  its own, "<section>, all", that charts every lab it shows and clears them again; it reads mixed when only some are
+  charted, and the charts are drawn once (#1696).
+
+### Fixed
+- Sources → Phone and watch: the QR codes of the upload address and the secret, which Life Dashboard's scanner didn't
+  take and a phone's camera opened in the browser, are replaced by one pairing code, shown with a new secret, that
+  Life Dashboard's own scanner reads for both.
+- Sources → Phone and watch: the live check for an upload now runs every 5 seconds whenever the setup steps are open,
+  even for a secret that has already sent something, and every 30 seconds with them closed (#1620).
+- Sources → Phone and watch: when the app's watch folder isn't the one the receiver writes to, so uploads were taken
+  but the card stayed on "Waiting for the first upload" or an old time, it now says the receiver got an upload the
+  app can't see, when, and to check that the app and the receiver use the same `WATCH_DIR`. The receiver's status file
+  that says so (`receiver-status.json`, beside its keys) is sealed with the app's key like every other file it writes
+  (#1619).
+- Two-factor sign-in: an authenticator code typed in full-width or Arabic-Indic digits (such as `１２３４５６` or
+  `١٢٣٤٥٦`) is read as its ASCII digits at sign-in, the fresh check, turning two-factor on and replacing recovery codes
+  instead of answering 500 and counting as a wrong code; non-ASCII non-digits are refused cleanly (#1562).
+- Requests now read only the session cookie for how they arrived (`__Host-sg_session` over HTTPS, `sg_session` over
+  plain HTTP), so an HTTPS request rejects a plain `sg_session` cookie and an ended `__Host-` cookie no longer hides a
+  live `sg_session` over plain HTTP; signing in over HTTPS also ends any replaced plain-HTTP session row (switching
+  between HTTP and HTTPS or changing `COOKIE_SECURE` requires signing in again) (#1560).
+- Built-in HTTPS: an `X-Forwarded-Host`, `-Proto` or `-For` a client sends straight to the HTTPS port is dropped
+  before the app sees it, so it no longer passes the cross-site check for another site's page or changes the addresses
+  the app gives out (#1518).
+- Built-in HTTPS: every answer, the host check's and cross-site check's refusals and addresses with nothing there
+  included, now carries nginx's security headers (`no-store`, `nosniff`, `X-Frame-Options`, the content security
+  policy, referrer and robots rules), keeping any an answer sets itself (#1587).
+- A request sent to a name that isn't one of this server's is refused without naming its public address, and the
+  sign-in page says the sign-in provider is off without naming the provider's host (#1592).
+- Built-in HTTPS now starts listening only once the app's start-up (database upgrade, keys, re-encryption after a key
+  rotation) is done, as nothing reaches the app behind nginx before then; it used to answer during it, signed-in
+  requests reaching a database mid-upgrade and sign-ins answering 500 (#1576).
+- Built-in HTTPS now closes a connection whose request headers haven't all arrived within 60 seconds and caps its
+  connections at 1024 (one past that is closed at once, without an answer), as nginx does; a client could hold connections open with unfinished
+  headers until the server ran out of file descriptors and nobody could sign in (#1519).
+- An admin without a second factor on a multi-account server now gets a member's view of Outside connections, profile
+  settings, lab name matches, update checks, connected sources' admin flag, and profile creation until they set up a
+  second factor (#1542).
+- Accounts: removing any account for good (not only when handing profiles over), taking an admin's role away, and
+  enabling a disabled account now require a fresh identity check (#1564).
+- Accounts: two admins demoting, disabling or removing each other at the same moment can no longer both succeed and
+  leave the install without an active admin; account edits now run atomically in one transaction (#1565).
+- Open sign-in routes, first-run setup (`profile_name`) and passkey rename no longer answer 500 on lone UTF-16
+  surrogates (such as `\ud800`, now refused with 4xx and still counted by the sign-in throttle) or on malformed passkey
+  answers whose `response` isn't an object (now refused as a stale passkey); `POST /api/login/passkey/options` is now
+  throttled per account (with a ticket), known browser, or address group (an IPv6 `/64`), and pending passkey
+  challenges are capped per account or address group so a flood from one address group can't evict other people's
+  prompts (#1569).
+- At the Trace log level, query field names are written escaped, so a field name holding a line break can no longer
+  add a line of its own to the log (#1578).
+- Sign in with OIDC: after **Log out** in a browser, its next **Sign in with** the provider asks the provider to sign
+  its person in again (`prompt=login`), so on a shared browser the next person no longer lands
+  in the last person's account; the sign-in page and README say that logging out of Sanguity doesn't log out of the
+  provider (#1526).
+- Sign in with OIDC: while the provider is down or its discovery document is wrong, a failed discovery is remembered
+  for 30 seconds and sign-in starts answer 502 from it, without contacting the provider or adding an Outside connections
+  row each time, and starts arriving while it's being asked wait for that answer; **Test connection** still asks
+  (#1551).
+- Changing your password, using **Sign out all other devices**, or removing a passkey now also forgets every other
+  known browser for your account (while keeping this browser and leaving other accounts on a shared browser untouched)
+  and cancels any in-flight two-factor sign-in tickets, as do admin resets, disables, and recovery-code sign-ins (#1566).
+- Turning on your first second factor (the authenticator app with no passkey, or a first passkey with the app off) now
+  signs out your other devices, forgets their known browsers and cancels in-flight sign-in tickets (keeping calendar
+  feeds and the notification topic), so a session someone opened with your password alone doesn't outlast it, and a
+  sign-in whose password was being checked at that moment asks for the second step; the page says how many devices
+  were signed out (#1568).
+- Settings → Install → Accounts and sign-in: the "Confirm it's you" fresh check now names the pending action (such as
+  resetting an account's password) across Settings, and starting another action or switching Settings groups cancels
+  and closes any pending check so confirming later can never carry out an earlier action (#1583).
+- CI: every action in the workflows is now pinned by its full commit SHA with the version in a comment, as the release
+  workflow already was, so a moved tag cannot change what CI runs (#1589).
+- The web (nginx) container in `compose.release.yaml` and the CasaOS and TrueNAS templates no longer mounts the whole
+  data folder: the app writes the URL base to the data folder's `web/` as it starts, and nginx is given only that
+  folder, read-only, so it can no longer read the database, the profiles' files or anything else kept there. Every
+  service in the compose files and templates now also drops all Linux capabilities and can't gain new ones
+  (`no-new-privileges`); only setup, which runs as root, keeps `CHOWN`, `DAC_OVERRIDE` and `FOWNER` (#1548).
+- The anonymiser (`tools/anonymise.py`) reads a `.txt` as a table only when its lines have a consistent column count and
+  short cells (and, with commas, a header of three or more columns), so a short letter whose lines have commas becomes "Text removed."
+  instead of being kept, signature and all (#1528).
+- The anonymiser (`tools/anonymise.py`) uses a FHIR attachment's `contentType` only when it is a string, so an object
+  there no longer ends the run in a traceback with no copy (#1530).
+- The anonymiser's `--jitter` now also moves the measurements in a C-CDA's narrative table ("11.2 g/dL", "148/92 mmHg"),
+  to the same value as the entry's, instead of leaving the real ones; and Settings → Install → Logging's Log level
+  help no longer says no name is ever logged, as the security lines name the account's username (#1594).
+- Cycle tracking: an uploaded Apple Health export whose rewrite without its cycle records needed more time or memory
+  than the server allows (or whose reader the system stopped) is no longer kept with them unsaid: an upload's finish
+  refuses it and doesn't keep the upload, turning tracking off or deleting its data says the deletion isn't done yet,
+  and the next three starts try it again without holding up the uploads after it, then say so once and leave it
+  (#1545).
+- Cycle tracking: turning it off or deleting its data now also takes the cycle records out of the profile's data a
+  restore set aside (`before-restore-<time>/`, kept 30 days; only where it's the same profile, and a deletion whose
+  set-aside database can't be read stays not done), and its import jobs no longer count them; Sources → What
+  deleting reaches names the phone and watch data a restore set aside as not reached (#1591).
+- Sign in with OIDC: a saved client secret this install's keys can't open (after a key was removed) is treated as none
+  saved, said once in the log, so a provider sign-in ends in the provider's plain refusal instead of a 500, and an
+  issuer with an unclosed `[` bracket gets the field's own message instead of a 500 (#1529).
+- The outbound proxy's password from the environment (`OUTBOUND_PROXY_PASSWORD`) now goes only to the proxy it was
+  first sent to, and the sign-in provider's client secret follows its issuer's origin (scheme, host and port): a saved
+  one is removed when the issuer moves to another origin, and the environment's `OIDC_CLIENT_SECRET` goes only to the
+  issuer it was first sent to, so an admin who points either elsewhere no longer receives the secret, even after the
+  environment's value changes; the page says when it isn't sent, and `python -m server.manage secrets-rebind` binds
+  both again to the ones in force (#1553).
+- Settings → Install → Accounts: an account's menu now lists every linked sign-in, including one linked at an earlier
+  sign-in provider (marked "earlier provider"), each with Unlink, so an identity that would sign in again if that
+  provider were set back can be seen and removed (#1588).
+- Cycle tracking: turning it on or off and deleting its records are logged in the profile's activity as a setting
+  changed, with the kind sealed in the detail; entries an older version logged as "cycle" are re-labelled, so nothing in
+  the database or its backups says a profile tracked its cycle once its deletion is done, and the database zeroes the
+  space it frees (#1546).
+- Watch receiver: its log lines for a cycle records' deletion, and for an upload it skipped or a failure there, no
+  longer name the profile or how many archived uploads were rewritten; it says nothing when nothing was, and words the
+  first check of a profile's archive as a check (#1543).
+- Journal and insurance photos: a JPEG's JFIF thumbnail and any JFXX block, which can hold the picture as it was
+  before a crop, are now taken out (the JFIF header kept with a 0 x 0 thumbnail), and the reply says other details
+  were removed (#1559).
+- Imports and connected sources: the decrypted copy of an upload, an unpacked zip, a source's records or a command-line
+  Apple Health export that a hard stop (out of memory, a power cut) left in the temporary folder is now removed at the
+  next start, before jobs and syncs start; only the app's own user's folders, never through a symbolic link, and never
+  one another process is still reading (#1537).
+- Import history: undoing an export loaded with `server.manage import` now also removes the uploads that export put
+  back (the original portal files holding its records), from disk and from later exports, except one an import job is
+  reading, another import was saved from, or a saved record's document is stored in (#1533).
+- Find your provider and Medications: a provider search and the directory entry opened are kept in the page's own
+  history entry, and Its claims on Costs links to Costs' claims without the drug's name (a new tab opened from it is
+  handed the drug once, in this browser, and that's cleared at sign-out), so neither stays in the browser's history or
+  address suggestions after Log out (#1524).
+- Share links: a shared page takes the link's token out of its address once read, so a printed page's header or footer
+  no longer carries a working link; a reload still shows the records, and the page's address alone says to open the
+  link again (#1555).
+- Share links: the shared page no longer registers the app's service worker in a visitor's browser; in a browser
+  Sanguity isn't otherwise used in, it removes one an earlier version registered there, with its copy of the app
+  (#1590).
+- Outside connections: clearing the history of outside contacts now says beforehand that each profile's own activity
+  loses its entries of them, which its owners and editors read, and leaves each such profile one entry saying who
+  cleared how many of its (listed under its log's Outside connections filter too), so its owners can still see it
+  happened (#1556).
+- Sharing: removing someone from a profile, or disabling their account, now also ends their notifications for it, so
+  sharing it with them again or enabling the account doesn't send to their topic before they turn them back on (#1571).
+- `manage create-user --admin` now makes the new admin owner of the profiles nobody has access to only when it's the
+  install's first account, and then says which in its output and in each profile's activity; a later admin made there
+  owns none (#1575).
+- Calendar feed: a follow-up's words and who a records request went to now show only in a feed set to full details;
+  a minimal feed says "Sanguity follow-up" or "Sanguity records request" even when its person ticked the box, whose
+  label now says so (#1570).
+- Importing payments: a payee or memo with the word premium alone ("Premium Eyewear Outlet", "premium lens fitting") is
+  no longer filed as a health insurance premium and left out of out of pocket; only the category column or "insurance
+  premium" does that (#1573).
+- Emergency card: the lock-screen image never cuts a section below its first line, so a person's only allergy and
+  blood type stay on it; when the sections still don't fit, the image leaves its QR code off first (the page says
+  so), then uses smaller type. A blood type cut short says "and N more blood types", not "more lines" (#1580).
+- Growth charts: a child's age beside each measurement now counts completed calendar months from the birth date (and,
+  corrected, from the due date), so a measurement on the first birthday reads "12 months" and on the second "2 years",
+  not a month short (#1525).
+- Visit summary: with no lab results since the chosen day, the preview and the PDF now say "No results since <date>."
+  (or "No results in the records yet.") first and leave out the empty out-of-range and trends sections, instead of
+  saying nothing is outside its reference range, which read like a clean result (#1567).
+- Medications: **Put back as listed** on a medication of the records that was stopped, started again and stopped again
+  now also takes away the times it was started again, so it is current as the records list it, on the Medications tab
+  and the visit summary, and its Undo brings both back; a stop changed to a day after the medication was first started
+  again, or to none, is refused with the day to give instead, as are times started again sent back by an Undo that
+  begin before the stop or on a medication not stopped (#1531).
+- Medications → Today and the Overview: once a dose is logged on an "Any time" row (a medication with no schedule), the
+  row offers **Log another dose** alone (**Log a dose** when the only one logged was Skipped), with focus on it, instead
+  of Taken, Taken late and Skipped again, which read as if the tap hadn't registered, so a second tap logged a second
+  dose (#1547).
+- A follow-up or medication saved on a profile whose records weren't shown yet now keeps its form busy until they are
+  drawn, so a second press of Save while they were no longer saves it twice (#1584).
+- Import: a lab draw already here ticked to add anyway under **Already here** is now saved with its text results
+  (such as a urine colour) and those its source changed since, each with its row; only its unchanged numbers were
+  added, leaving the other rows with no result of their own. A result its source changed is then added as a second
+  copy rather than updating the one here, so both are kept and charted, as with any draw added anyway (#1534).
+- Start-up merging of a connected source's doubled lab results (#1082) no longer removes the row of the result it keeps
+  when two copies of it sit in that row, which left that result with no row and its lab event gone (#1516).
+- Lab name matches: after loading an Export everything file (from the command line or uploaded on the import page), a
+  match covers the loaded results it filed, so its count is right and **Change** and **Keep as its own test** move
+  them; each loaded lab keeps the importer it first came from, and an export of that profile keeps it again (#1549).
+- Lab results imported before 0.2.0 now keep whether their one-sided range leaves its limit out, as imports have since
+  then (#780): at the first start of this version, each such result whose lab event printed the range ("<5", ">60")
+  gets it from there, so a value exactly at the limit (5 against "<5") is flagged High; the app's log says how many
+  (#812).
+- A medication's schedule now runs from the medication's start: one added with a start after today no longer gives
+  dose notifications, calendar feed events or missed doses in the counts before it starts, and Add a
+  schedule's From starts at its start instead of today (#1412).
+- Dose notifications: two schedule lines at the same clock time in two time zones (08:00 New York and 08:00 Los
+  Angeles) now each get their dose notified; only the first was. A dose notified in the minutes before upgrading isn't
+  notified again after it (#1572).
+- A dose logged without its scheduled time (from the phone, or typed in the medication's drawer) now goes to a
+  scheduled dose within two hours on either side of midnight: the nearest whose time had come, unless one still to
+  come is within 30 minutes and nearer, or none has come. A 23:30 dose taken at 00:10, or a 00:30 dose taken at 23:50
+  the evening before, counts as taken in the week's counts, the visit summary and Today's doses instead of as missed
+  and as another dose; with doses at 22:30 and 00:30 one taken at 23:50 is the 22:30's, and with 09:00 and 11:00 one
+  taken at 10:50 is the 11:00's. Today says a dose from the evening before was yesterday's ("Taken · yesterday 11:50
+  PM"), and lists a dose logged today for yesterday's or tomorrow's time under Also, saying which; a viewer's Today now
+  shows a row filled by last evening's dose instead of "Nothing logged today." (#1581).
+- Notifications: a recovery-code sign-in and turning off your own two-factor sign-in now say that your notification
+  topic is new, as a password change already did, and every topic made new along with another change (a password
+  change or an admin's password or two-factor reset, a recovery-code sign-in, signing out other devices, a passkey
+  removed, another notification server), rather than by **Make a new topic**, marks Settings → Notifications with "Your notification topic is new: subscribe to it again" until its address is copied
+  or a test reaches it, so dose reminders no longer stop silently while the ntfy app stays on the old topic (#1558).
+- Labs: a result in another unit than its test's first series (the first with results), where the app knows the exact
+  conversion (such as 131 g/L of hemoglobin typed in beside results in g/dL, or glucose in mmol/L beside mg/dL), now
+  joins that series instead of starting a second trend of the same test: on Labs, Trends, the Overview and Settings'
+  preview of its tiles, in the visit summary, share links and the lab-day PDF, shown in that series' unit (or the units
+  you chose), with the value as reported beside it. It is stored as reported. A unit with no known exact conversion, a
+  result with another LOINC code than that series' (a urine creatinine beside a serum one), and a second unit within
+  one upload or one save still start their own series (#1540).
+- C-CDA and FHIR imports: a result with no value of its own whose interpretation is HL7's POS (positive) or DET
+  (detected) now keeps it as the result's text, "Positive" or "Detected", instead of dropping it; it sets no abnormal
+  flag, which only the report's own H, L or A flag does (#842). An older C-CDA uploaded again whose panel had such a
+  result with no value may show that panel a second time, as the result's text is part of how the panel is recognised.
+- Sources → Phone and watch: Android's Life Dashboard step now links Google Play (listed as Health Data for Home Assistant,
+  a one-time fee) as well as F-Droid, Play first (#1654).
+- Settings: a number that isn't a finite number (NaN or Infinity) sent to a whole-number setting, a profile's or the
+  install's, is refused with the usual sentence instead of failing with a server error (#1579).
+- An id too large for the database (a path, query or body id of 30 digits) now answers Not found instead of a server
+  error (#1478).
+- Emergency card: control characters, lone surrogates and bidirectional controls are dropped from its text, which a
+  lone surrogate made fail with a server error; any other text saved with a lone surrogate (a journal entry) is
+  refused with "The text has a character that can't be saved." instead of a server error (#1561).
+- Outbound proxy: a notification server on 100.64.0.0/10 (Tailscale, carrier-grade NAT), which may use http:// as a
+  local one, is now reached directly like the other local addresses, instead of through the proxy with its token
+  unencrypted (#1554).
+- Outbound proxy: its help and the README now say that Health Links are the exception to the proxy looking up names:
+  the server looks up a link's host itself, to check it's a public address, then connects to that address through the
+  proxy (#1552).
+- Health Links: a link's server that sends its answer a byte at a time is now cut off after four times the wait for
+  a Health Link's server (`SHL_TIMEOUT`) for one request, redirects included, and eight times it for the whole link
+  (its manifest and every file), with "took too long to send it", instead of holding one of the server's workers for
+  as long as it keeps sending (#1550).
+- Restore: a restore that keeps today's access now also keeps the activity log's entries made since the backup (an
+  account's, and those of the profiles the backup has), each with who did it, so a viewer removed or a link revoked
+  since keeps its record; and every restore, disaster recovery included, now logs itself in Install activity as
+  "restored the backup <name>" by the command line (#1522).
+- Restore: a stop (Ctrl-C) just before today's files are moved aside no longer leaves a `before-restore-<time>/`
+  folder holding the backup's database, nor the receiver's data staged; the restore is stopped and nothing is left
+  (#1089).
+- Uploads: finishing a zip with too little room in the app's temporary folder for its decrypted copy (in the TrueNAS
+  app, a big Apple Health export) now answers 507 saying how much room it needs and how to give it more, as reading an
+  upload does, instead of a bare 500; a temporary or data folder that fills up while it unpacks answers 507 too, saying
+  which. The upload stays as it was, to finish again or discard (#1536).
+- The key file's new key, uploaded and other encrypted files, backups and the Docker setup's secrets are now flushed to
+  disk before they're renamed into place, so a power cut seconds after one is written no longer leaves an empty upload,
+  photo, key file or newest backup behind (#1523).
+- Rotating the key, and starting with a `sources.json` whose records haven't changed, no longer makes the app load
+  the setup build again: re-encrypting a build file keeps its times, and setup keeps its built `data.json`,
+  `settings.json` and `corrections.json` when what they hold is the same, so the build's records keep their ids.
+  A real rebuild now keeps the name given to the build's import and a records request's link to it (#1544).
+- The all-in-one container (`docker run`, the Unraid template) now stops before writing anything when `/data` or
+  `/run/secrets/sanguity` isn't mounted, saying what to mount (`-v <folder>:/data`), since the records or the key would
+  otherwise stay in the container and go with it at the next update; an unmounted `/backups` or `/watch` is warned about
+  in its log. The image also has a health check of the app, nginx and the watch receiver, and the all-in-one container
+  allows PGID 0 with another user, as setup does (#1539).
+- `server.manage` run as root (as `docker exec` and `docker run` run it on the all-in-one container, which starts as
+  root) now runs as the data folder's owner, saying so, so a restore, backup or import no longer leaves files only
+  root can open, which the app couldn't read (with the folder root's own or not there yet it stays root and says so);
+  the README and the Unraid notes give the all-in-one's whole restore command, after a first start on a new machine
+  (#1538).
+- Phone receiver: an upload that fails part-way (such as a sleep record without its end time) now leaves nothing
+  behind, so the readings before the bad record aren't kept, and reading it again at each restart no longer shifts
+  that hour's heart rate average further each time (#1577).
+- Phone receiver: a profile whose phone and watch database can't be read no longer stops the receiver for every
+  profile: it is set aside beside it as `watch.db.unreadable-<time>`, logged, and built again from that profile's
+  archived uploads, and the other profiles start as they were. A first start with the demo data no longer writes an
+  empty summary over the demo's phone and watch readings (#596).
+- A save from a page opened before someone else changed the same item no longer puts back what that page showed:
+  changing a follow-up, a records request, a family history entry of your own, a medication's schedule line, a
+  medication of your own or your change to one from the records, an insurance plan or a bill is refused with "Someone
+  changed this since you opened it", and **Load it again** opens it as it's saved now to make the change on; a
+  medication's **Put back as listed** and its **Undo** are refused the same way, said in a notification; a follow-up's
+  **Mark done** changes only whether it's done; and Settings saved as they're picked (Home readings, Measures ticked,
+  Units) are refused when changed elsewhere since, and shown as they are now (#1563).
+- C-CDA and CareSpace: a health summary declaring a DOCTYPE or entities is now refused by the XML parser itself, in the
+  encoding it reads the file in, where a search of the file's bytes missed one in UTF-16 without a byte-order mark and
+  its entities were expanded; "<!DOCTYPE" inside a comment no longer refuses a file (#1535).
+- Text recognition: a TIFF's size is now read as Tesseract's libraries read it (the first of a repeated width or
+  height, SHORT or LONG values only) and a GIF's from every frame, all of them together (each the larger of its screen
+  and its image, a GIF whose frames can't all be walked not read), so a picture can no longer pass the size check with
+  one size and be decoded at another; a TIFF directory of more than 1,000 entries is refused, and a TIFF of more than 20 pages says
+  "more than 20" instead of counting them all (#1477).
+- Lab names: the trailing ":" or " -" a lab name the list doesn't know loses is now cut without a regular expression,
+  and a name over 200 characters is shown with its spacing tidied only, so a long imported name can't make tidying
+  slow (code scanning #57) (#1622).
+- Importing: a time in year 1 or 9999 (which, with a time zone, can fall past the calendar's edge) now reads as no
+  time, so a FHIR ECG or an Apple Health record dated so is left out (Apple Health counts it among the dates it
+  couldn't read) instead of the whole import failing, and a lab result dated so is never matched as the same time as
+  another source's (#1486).
+- Emergency card: a card at the editor's limits (40 lines of 300 characters in every section, long words with no space) now makes its
+  wallet and page PDFs in a second or two, not minutes; the PDFs are the same as before (#1557).
+- The browser install step in CI tries its package and browser downloads up to three times, and the upgrade and smoke checks wait for the app and the watch receiver to answer after a restart and send a read again, so one dropped connection no longer fails a run (#1645).
+- Sign in with OIDC: a browser's sign-ins with the provider now ask the provider to sign its person in again
+  (`prompt=login`) after a session that expired, was signed out for being idle or was ended elsewhere, not only after
+  **Log out**: every session started while a provider is set up marks its browser, so on a shared browser the next
+  person no longer lands in the last person's account (#1641).
+- Settings → You → Sign-in provider now lists every sign-in linked to one's account, one linked at an earlier provider
+  marked as such (it would sign in again were that provider set back), each with Unlink; with no provider set up, the
+  card still shows those left, to unlink (#1642).
+- On Costs, Summary, a large amount (six figures) no longer runs out of its tile and the card when the four tiles sit a row: where a figure is wider than its quarter the tiles go two a row, and one a row where two don't fit (#1692).
+- **Labs**: "ALT (SGPT)" and "AST (SGOT)" from a metabolic panel are no longer listed apart from the ALT and AST another
+  source gave: SGPT, SGOT and the tests' full names are ALT's and AST's in Sanguity's list of tests, so they're one ALT
+  and one AST, results saved before included (unless you kept one as its own test), with no new upload; a test is listed
+  under the panel most of its results came in rather than Other, a panel spelled two ways is listed once, and a name
+  that ends with its unit ("Band neutrophils (%)") no longer has it added again (#1695).
+- Key labs, Labs' Latest and a share link's table now tell a screen reader whether each result is within, above or
+  below its range (or flagged on its report, or has no range) and its trend in the period; the strip and the sparkline
+  were drawn only (#1532).
+- Labs' Latest results now show the date a result was taken under its value, not under the change, where it read as the
+  change's date; the Change column says what it is measured from ("since Aug 12, 2026"), and a screen reader reads each
+  row's value, unit and date together (#1694).
+- Find your provider: Set up (for an admin) opens Settings → Connected sources with the provider handed over in this
+  browser once, not in the page's address, so neither the provider's name nor its FHIR base stays in the browser's
+  history or address suggestions after Log out (#1644).
+- Sources: a link's `?problem=` no longer shows its words in a warning card as if the app said them, and the
+  unused `GET` way of starting a connected source's sign-in that sent it there is gone (#1485).
+- Export everything and the tax-year report: on an HTTPS install, a request the browser makes for a picture, a frame
+  or a style, as an imported HTML record could, is refused and no longer logs an export in the activity of whoever
+  opened the record (#1484).
+- Demo profile: only the people it's shared with see its name on Settings → Install → General, and only its owner
+  can remove it, as for any profile; an admin it isn't shared with is told there's one, and nothing of it (#1474).
+- Phone receiver: two blood pressure or temperature readings on one day so large that their average is past the
+  largest number no longer put Infinity in the profile's phone and watch summary, which the page couldn't read, so it
+  showed none of that profile's phone and watch data; that day's average is left out (#1479).
+- Phone receiver: a workout sent by both Life Dashboard and Health Auto Export is now found by its time among the
+  few that could overlap it, instead of by comparing every pair, so thousands of workouts no longer hold up every
+  profile's uploads for seconds to hours after each upload (#1480).
+- Phone receiver: an upload it already has (sent again by the phone, or replayed by someone who captured it) is
+  answered as taken without being archived or queued again, and while uploads keep coming the profiles' summaries,
+  cycle record deletions and deleted profiles' data are seen to at least once a minute, not only after 5 quiet
+  seconds (#1481).
+- Phone receiver: at most four uploads whose secret is right are read and parsed at once, two of them one
+  profile's (more are answered 503, saying so), one with a bearer secret is cut off when it comes in too slowly as an unchecked one is, uploads waiting
+  to be folded in are read back from their archived copy instead of held in memory, and Health Auto Export's time
+  offsets are remembered only in ASCII digits, so a profile's phone, or someone with its secret, can no longer make
+  the receiver run out of memory (#1482).
+- Phone receiver: a deleted reading's id is matched as it is, so a deletion whose id is `%` or `_` no longer deletes
+  every heart rate reading of the profile, and one in other capitals no longer deletes another reading's series (#1483).
+- Phone receiver: a reading, sleep, workout, glucose or cycle record whose time is in year 1 or 9999 (which its time
+  zone can carry past the calendar's end) is left out, counted in one log line, instead of failing the whole upload
+  (#1486).
+- Visits counted as workouts: the server now matches the workout rules and the page only asks it which visits count,
+  so the same engine that checks a regular expression runs it and a rule can no longer freeze Body and activity. The
+  matching has a time limit: a rule that takes too long is left out, and the Steps and workouts card names it (#1468).
+- Built-in HTTPS now closes a connection whose request body stops arriving for 60 seconds, as nginx does, and closes
+  a connection past its 1024 at once, without an answer, instead of holding it for a 503 without the app's headers; a
+  client could hold connections open by sending headers and then never finishing the body (#1640).
+- The Unraid template's container now drops every capability and can't gain one (`--cap-drop ALL`,
+  `--security-opt no-new-privileges`), adding back only what its root start-up needs to hand setup's files to
+  `PUID:PGID`, run the rest as that user and stop them, as the compose and CasaOS services do (#1643).
+- A restore stopped during its key check no longer leaves a copy of the backup's database in the data folder: the app
+  removes it when it next starts (#1473).
+- CI: the project's firm rules are now tests (`tests/test_firm_rules.py`): no markup built from a string in the pages'
+  scripts, XML parsed only by the importers' hardened readers, pickles read only by the sandbox's restricted
+  unpickler, and no shell, `eval`, `exec` or YAML in the server; in the tests, a connection the server's code makes
+  around `server/net.py` is refused even to a test server; and the tests of Costs' plan years and tax-year report,
+  notifications and Sign in with OIDC, which CI never ran, now run there (#1341).
+- Labs: a press and drag on the charts' time axis pinned at the foot of the window pans the charts as a drag on a chart
+  does, without selecting the axis's dates, which scrolled the page away under the pointer (#1324).
+- The records bar beside the sidebar keeps room for the date boxes on the presets' row, folding as many **Since** buttons
+  into **More…** as that takes, so dragging an edge of the overview strip to custom dates no longer moves the strip
+  40 px down under the pointer, from about 1100 px wide up at the usual text size; in narrower windows and with larger
+  text the date boxes still take a row of their own and can move it (#1323).
+- The command palette opened on a page other than the records before that page had loaded who's signed in now
+  searches the records once it has: a lab typed there waited on "Looking through the records…" for good, and
+  Enter opened nothing (#1723).
+- Uploading a file named .zip that isn't a zip (or is damaged) now says so: "isn't a zip file, or it's damaged: it can't be unpacked", instead of "didn't recognise these files" (#1503).
+- Your menu now shows the version this server runs to everyone signed in, not only an admin, with **Copy details for a bug report** (the version, browser, system, screen, light or dark and text size, copied and sent nowhere); a checkout names its last release with `-dev` and the commit where the server can read the checkout's CHANGELOG.md and `.git` (a compose checkout install's app container can't, and says "a checkout"; outside Docker, in a git worktree, the commit is left out), and `python -m server.manage version` prints the same. The menu button's name no longer reads "alex , your menu" (#1405).
+- Settings → You → Password: Change password with a field empty (or the new passwords unlike) now says which, on that
+  field, marked invalid and given focus (#1510).
+- Settings → You's password boxes, and the share-link form's name box, From and To, each have one accessible name that
+  starts with what is seen (each password box says what it is for); a section's checkbox is named by its title and
+  described by what it shows (#1500).
+- Settings → You → Two-factor sign-in: step 2 is announced and the code field described by the steps, the recovery codes
+  are a list named Recovery codes, and turning it on is announced once done (#1593, #1424).
+- Settings → Install → Backups: **Back up now** (and Check, and the update notice's **Back up now**) stays focused while a backup runs,
+  and pressing it again then starts nothing; the result line says how it went as before (#1582).
+- Labs: **Same result**, **Not the same** and **Undo link** say which result they are about; after deciding, focus goes to the
+  new link's line (or the drawer's heading after Not the same), and "Linked: shown once, with both sources." or "Kept apart." is said (#1541).
+- Screen readers: Find in Settings says how many parts match once the typing settles, a new receiver secret is announced, and Costs'
+  plan year and bill forms mark the field a refusal is about (the date of service, the plan year's start) and say to choose the date (#1593).
+- Signing in now goes back to the page that was asked for (such as a profile's Sharing page opened while signed out)
+  instead of the records page; only a page of the app, in the same tab, for the same account, and never after Log out
+  or a sign-in that ended (#1501).
+- Two minutes before a sign-in ends, the page now says so: with idle sign-out on, **Stay signed in** keeps it going;
+  at the sign-in's own end (12 hours, or 30 days with a second factor) it says the time it ends and that what's written
+  and not saved is kept, to save after signing in again in a new tab (#1593).
+- A records page whose sign-in ends with something written and not saved in the drawer (a journal entry being typed)
+  now puts the drawer out of sight at once as it asks to sign in again; the drawer, its text readable, stayed in sight
+  for the 200 ms of its slide out (#1202).
+- Offline records: a records page closed or put away just after it loaded, while its copy was still being kept (the
+  insurance cards' photos being fetched), no longer leaves the copy without the profile's settings and watch data, so
+  the page opened offline after it keeps your theme, lab names and saved Trends views; until the new answers arrive the
+  copy keeps those it had, only for the same account, and none once the server doesn't answer with them (#416, #424).
+- With text at 200% on a phone 188 px wide, the sign-in page, setup and an upload's review no longer scroll sideways (a long
+  word or date breaks where it has to), and the review's counts of new, already here and possibly the same records, and the
+  few records each kind lists, are lists for a screen reader (#1424).
+- Layouts that switch where a box is too narrow for its words now switch at a width in rem, so with larger text they switch
+  sooner instead of at the same width: the setting rows' and ranges' columns, the lab and medication rows, the claims and
+  share tables, the summary's panes and its trends and cards, the import review's tiles, the drawer's title row, the
+  emergency card's and the share form's two columns (#1462).
+- With text at 200% on a phone the Overview's key labs put each lab's value under its name instead of beside it, so
+  names such as Hemoglobin and Potassium are no longer broken in the middle (#732).
+- With text at 200%, Labs → Latest keeps a lab's name whole in its column from 900 to 1400 px, stacking its rows a
+  little sooner instead of breaking a name such as Lymphocytes in the middle; at the usual size nothing moves (#681).
+- With text at 200% on a phone, the step cards of Admin → Connected-source apps and Sources → Phone and watch break
+  between words, and in the middle of a word only where it is wider than the card (#807).
+- With text at 200% on a phone the Timeline puts each day's date above its rows, and Labs → Latest and Sharing →
+  Activity (from 900 px down) stack their rows in one column, and the Overview's Recent activity puts a row's time under its
+  title when the card is narrow, so titles and names such as “Inconclusive” and “workouts” are no longer broken in the
+  middle of a word (#1458).
+- With text at 200%, the sidebar of Settings and the account pages is wide enough for its longest link, so “Connected sources
+  (experimental)” is no longer cut off at the edge (#1459).
+- A chart's readout that is too wide to sit beside the crosshair (a phone, more so with larger text) now goes under the
+  chart, or over it, where it would cover the point it reads (#740).
+- With text at 200% on a phone, a time axis's first label no longer sits over the value axis's lowest number (“0h”
+  over “2025”) on Body's sleep and activity charts (#804).
+- With text at 200% on a phone, Compare's dumbbell rows wrap their words onto more lines instead of cutting them with “…”
+  (“↓ 49 poi…”), and its lab and milestone selects take the whole row (#667, #808).
+- The printout of a share link with the browser's text at 200% fits the page: tables that ran past a Letter page's edge
+  (up to 1470 px wide) wrap their cells instead (#1461).
+- Cycle tracking: turning it off or deleting its data now also deletes a phone receiver database that was set aside
+  as unreadable, which kept the cycle records until the profile was deleted (#1728).
+- Import history: undoing an export loaded with `server.manage import` discards only the uploads that load put back,
+  never those an earlier load put back, whose records it had replaced, nor one an install from before kept (#1729).
+- Settings → Display → Units: two units picked in a row (weight, then height) and the page left at once no longer lose
+  the second on a slow network, where the one sent as the page is left could reach the server before the first and be
+  refused as changed since; now whichever arrives first, both are saved (#1730).
+- Labs → Heatmap has a row for every lab with a range, however few its results: a lab with under 20 results was left
+  out, such as the demo's Magnesium, and a profile with few draws, one from a FHIR export, said “No lab draws in this
+  date range” (#1731).
+- Settings → Install → General no longer shows a stray “null” under Check for new versions when no newer release is
+  known, which a screen reader read out too (#1732).
+- Your menu's Copy details for a bug report works over plain HTTP, where the browser keeps the clipboard from the page:
+  the details show selected in a field to copy with Ctrl+C or ⌘C. It did nothing there, and said it had selected them
+  (#1733).
+- Labs' Legend has its gap between each shape and its word again in the Journal and Cycle tracking keys, which read
+  “▬note ★symptom” since 0.3.0 (#1734).
+
+### Security
+
+- Turning off the sign-in provider, or every outside connection, while Sign in with OIDC only is on now warns that
+  nobody can sign in at all, admins included, passkeys too, and names the commands that put it back; it used to say a
+  passkey would still sign in (#1711).
+- The phone receiver now refuses every upload while it can't read its secrets file and has none from before, and says
+  so in its log, instead of taking the old shared secret from before per-profile secrets (#1712).
+- If `server-settings.json` can't be read, the server now keeps the settings it has, refuses changes and Restart now
+  until the file can be read, and won't start without a good copy, saying why, instead of dropping the outbound proxy
+  and resetting lowered upload limits to the defaults (#1713).
+- An `OIDC_ONLY_FILE` that's empty or can't be read, or an `OIDC_ONLY` value Sanguity doesn't take, now keeps Sign in
+  with OIDC only on, and an `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that's empty or can't be read keeps the value
+  last read, or, like an issuer or client ID that fails its check, turns the provider off for signing in, saying so;
+  before, each counted as unset and let passwords sign in again (#1714).
+- Security review: what can be reached without an account (Health Links' servers, the phone receiver, the sign-in
+  provider's return, passkeys, passwords and codes, first-run setup, share links, calendar feeds, static files) is now
+  ranked by what each parses, with what it can write, its limits and its test; and the settings whose checks read one
+  another (Sign in with OIDC only, built-in HTTPS, the URL base, the outbound proxy, trusted proxies, connected
+  sources, sign-in lengths, the demo profile) are paired with what happens and the test that holds it, with which
+  wins over a default and what a setting that can't be read does (#1343).
+- Security review: the features added since 0.2.0 (follow-ups, records requests, family history, key documents,
+  Costs' plan years and bills, insurance cards, notifications, text recognition, the emergency card, the journal's
+  spots and photos) each have a section of their own saying what input it takes, who can reach it, its limits, what's
+  encrypted and the tests that hold it; the sections on uploads, outside connections, Health Links, share links, the
+  phone receiver, restores, sign in with OIDC and the containers now cover what changed since 0.3.0, and the review no
+  longer says the app runs no commands (it runs Tesseract and its own readers, never a shell) (#1471).
+- If the saved settings can't be read and none were read before, the server now makes no outside connections at all
+  until they can be, saying so in its log and on Outside connections, instead of letting through hosts an admin
+  blocked or connections they turned off with "No outside connections at all" (#1718).
+- Blocking the sign-in provider's host under Sign in with OIDC only now asks first, as turning the provider off does,
+  warning that nobody can sign in and naming the command that puts the blocked hosts back (#1719).
+- A sign-in still being checked as its password was changed (or reset by an admin, or the account disabled), its
+  passkey removed or its sign-in provider identity unlinked is now refused, instead of starting a session that outlived
+  the change's sign-out of other devices; so is a second step (an authenticator code, a recovery code or a passkey)
+  whose password changed after it was typed. A password change, turning two-factor off or starting its setup, from a
+  session ended while its password was checked is refused, so it no longer lands over an admin's reset, starts a new
+  session or leaves behind an authenticator secret for the owner's own setup to hand out. For a
+  password hashed before the pepper, a sign-in no longer writes the old password's hash back over the new one (#1727).
+- An Outside connections switch (Health Link fetching, the sign-in provider, notifications, provider directory
+  updates) whose saved value can't be read back, saved on or off, is off until it's saved again, instead of falling
+  back to on; config show and the page say so, and saving it there works. Any saved server setting that can't be read back is
+  named once in the log; a sign-in length that can't be read ends no sign-in, the daily activity clean-up deletes
+  nothing while how many days to keep can't be read, and config reset and resetting a section take one away (#1735).
+
+### Upgrade notes
+- **With a compose file from 0.3.0 or earlier, or one you keep by hand**: it keeps working as it is, as nginx finds
+  the URL base at the same place inside the whole data folder. To give the web container only what it needs, change
+  its data mount from `- ${DATA_DIR:-./data}:/data:ro` to `- ${DATA_DIR:-./data}/web:/data/web:ro`, and add
+  `cap_drop: [ALL]` and `security_opt: ["no-new-privileges:true"]` to each service, with
+  `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]` on setup (see `compose.release.yaml`) (#1548).
+- **PUID 0 (root)** is refused by setup, which says so in its log; PGID 0 still works. Pick a user, set `PUID` and
+  `PGID` to it, and `chown -R` the data, backups, watch and auth folders to that user (#1548).
+- **The all-in-one container** (`docker run`, Unraid) now stops before writing anything when `/data` or
+  `/run/secrets/sanguity` isn't a folder mounted from the machine, saying what to mount (`-v <folder>:/data`) (#1539).
+- **Unraid keeps your container's ExtraParams.** Its update doesn't rewrite them, so the template's new
+  `--cap-drop ALL`, `--cap-add` and `--security-opt no-new-privileges` flags (`deploy/unraid/sanguity.xml`) reach only
+  new installs. To have them on an existing one, copy the template's ExtraParams into the container's settings (#1643).
+- **The sign-in provider or the outbound proxy moved to another origin**: the environment's `OIDC_CLIENT_SECRET` or
+  `OUTBOUND_PROXY_PASSWORD` isn't sent to the new one, and a client secret saved in the app is removed, until you run
+  `python -m server.manage secrets-rebind` (#1553).
+- **Older C-CDA files uploaded again**: a panel with a result that has no value of its own and is "Positive" or
+  "Detected" may show that panel a second time (#842).
+- **Payments files**: a payee or memo that says only "premium" is now filed as medical spending, not a health insurance
+  premium. Use a category such as "Health insurance premiums" (or "insurance premium" in the memo), and import the file
+  again to re-file earlier rows (#1573).
+- **Lab names Sanguity learned**: results saved under "ALT (SGPT)", "AST (SGOT)" or another spelling Sanguity's list of
+  tests now knows are shown under their test's name (ALT, AST) where the profile has that test from another source too.
+  A name, a range or a key-lab or Labs choice saved under the old spelling is used for the test, unless the test has
+  its own; nothing saved is changed. A share link made before this version keeps showing only the results it showed
+  (those under the spelling it picked), now by the test's name; a link made since that picks the test shows all of
+  it (#1695).
+- **A `server-settings.json` the app can't read** (damaged, or owned by another user after a PUID change) now stops
+  the server at start-up, with a sentence in its log saying why, instead of it running on the defaults (#1713). Give
+  the file back to the app's user (`chown PUID:PGID` on `DATA_DIR/server-settings.json`) or restore it from a backup;
+  or start over with the defaults, with `docker compose run --rm app python -m server.manage config reset --all`
+  (which also resets the settings saved in the app) or by moving the file aside. Where there's no `docker compose`
+  (TrueNAS, Unraid, CasaOS), move the file aside, or on Unraid run `docker exec -u 99:100 Sanguity python3 -m
+  server.manage config reset --all` with the container started.
+- **`OIDC_ONLY`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` in the environment**: a value Sanguity doesn't take, or a `_FILE`
+  that's empty or can't be read, no longer counts as unset: where Sign in with OIDC only was on, it stays on (and an
+  unusable `OIDC_ONLY` turns it on), the provider is off for signing in until it's put right, and the log says which
+  variable (#1714).
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
@@ -187,6 +714,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   so stores no rating. Log a symptom group does the same for each symptom ticked.
 - On Sources, and the other pages with a sidebar, Back to the page's address with no section shows the first section
   (All sources), not the section you came back from (#1384).
+- A link naming a profile that doesn't exist or isn't shared with you now says so on the page and offers your profiles
+  to pick, instead of quietly opening another profile's records.
 - Buttons whose spoken name didn't hold the words they show now start with them, so a person using voice control can
   say what they see (WCAG 2.5.3, Label in Name): a schedule's weekdays are named Mon to Sun, as shown, the whole day
   said after; and a spot's Take off this spot, an insurance plan's Show at the desk, Add a plan…, Not this and Adjust
@@ -4860,5 +5389,6 @@ From an install whose `.env` sets the server's settings (copied from `.env.examp
 
 Moving an install from a git checkout to the published image: see [Upgrading to a release](README.md#upgrading-to-a-release).
 
-[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.3.0...main
+[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.3.7...dev
+[0.3.7]: https://github.com/sanguity/sanguity/compare/v0.3.0...v0.3.7
 [0.3.0]: https://github.com/sanguity/sanguity/compare/v0.2.1...v0.3.0

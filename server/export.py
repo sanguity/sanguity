@@ -923,7 +923,7 @@ def _import_archive(db, pid, archive, new):
             n = prof.import_dataset(db, pid, new, then=then, unpacked=True)
         kept = 0
         for sid, entries in sorted(sent.items()):
-            upload_id = uploads.create(db, pid, None, put_back=True)   # kept though no job reads it (#944)
+            upload_id = uploads.create(db, pid, None, put_back=uploads.LOADED)   # kept though no job reads it (#944)
             try:
                 for rel, i in entries:
                     with zf.open(i) as src:

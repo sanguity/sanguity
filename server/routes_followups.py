@@ -4,7 +4,8 @@ carries the records whole (records.page_reply), as an own medication's does, and
 as "followup" (what was done, never what it says).
 
   POST   /api/profiles/{pid}/followups          {text, due | in_n + in_unit (+ from), about, show, done} -> {"id"}
-  PUT    /api/profiles/{pid}/followups/{fid}    the same, all of it
+  PUT    /api/profiles/{pid}/followups/{fid}    the same, all of it, with "was": its rev as the page read it (#1563; none: refused)
+  PATCH  /api/profiles/{pid}/followups/{fid}    {done}: marked done or not, nothing else sent (#1563)
   DELETE /api/profiles/{pid}/followups/{fid}    -> {"removed": what it was, for an Undo to add again}
 """
 from typing import Literal, Optional
@@ -12,7 +13,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, followups, records, settings
+from . import activity, db as dbm, followups, records, settings, stale
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -29,6 +30,11 @@ class FollowUp(BaseModel):
     show: Optional[bool] = None                # its words in the saver's own calendar feed; absent: as it was (#1194)
     show_others: Optional[bool] = None         # an owner's False: no longer in anyone else's feed either
     done: bool = False
+    was: Optional[str] = None                  # a change: its version as the page read it (rev, stale.py, #1563)
+
+
+class Done(BaseModel):
+    done: bool
 
 
 def _reply(db, pid, reply, status=200):
@@ -36,17 +42,30 @@ def _reply(db, pid, reply, status=200):
     return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
 
 
-def _checked(db, s, body, was=None):
+def _checked(db, s, fields, was=None):
     try:
-        return followups.check(body.model_dump(by_alias=True), settings.local_now(db, s["id"]).date(), was)
+        return followups.check(fields, settings.local_now(db, s["id"]).date(), was)
     except followups.FollowUpError as x:
         raise HTTPException(400, str(x))
+
+
+def _was(db, pid, fid):
+    was = followups.get(db, pid, fid)
+    if was is None:
+        raise HTTPException(404, "No such follow-up.")
+    return was
+
+
+def _change(db, s, pid, fid, f, was, request):
+    followups.change(db, pid, s, fid, f)
+    what = "done" if f["done"] and not was.get("done") else "undone" if was.get("done") and not f["done"] else "change"
+    activity.log(db, "followup", s, pid, followups.log_detail(what), _client_ip(request))
 
 
 @router.post("/api/profiles/{pid}/followups", status_code=201)
 def add(pid: int, body: FollowUp, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    f = _checked(db, s, body)
+    f = _checked(db, s, body.model_dump(by_alias=True))
     with dbm.transaction(db):
         fid = followups.add(db, pid, s, f)
         activity.log(db, "followup", s, pid, followups.log_detail("add"), _client_ip(request))
@@ -57,13 +76,20 @@ def add(pid: int, body: FollowUp, request: Request, s=Depends(user), db=Depends(
 def change(pid: int, fid: int, body: FollowUp, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     with dbm.transaction(db):
-        was = followups.get(db, pid, fid)
-        if was is None:
-            raise HTTPException(404, "No such follow-up.")
-        f = _checked(db, s, body, was)
-        followups.change(db, pid, s, fid, f)
-        what = "done" if f["done"] and not was.get("done") else "undone" if was.get("done") and not f["done"] else "change"
-        activity.log(db, "followup", s, pid, followups.log_detail(what), _client_ip(request))
+        was = _was(db, pid, fid)
+        stale.check(db, "followups", pid, fid, body.was)   # (#1563) a page read before someone's save: refused
+        _change(db, s, pid, fid, _checked(db, s, body.model_dump(by_alias=True), was), was, request)
+    return _reply(db, pid, {"id": fid})
+
+
+@router.patch("/api/profiles/{pid}/followups/{fid}")
+def mark(pid: int, fid: int, body: Done, request: Request, s=Depends(user), db=Depends(get_db)):
+    """Mark done or not: done alone, so a page read before someone's change ticks it without putting back its words
+    and date as that page had them (#1563)"""
+    need(db, s, pid, "editor")
+    with dbm.transaction(db):
+        was = _was(db, pid, fid)
+        _change(db, s, pid, fid, _checked(db, s, {**was, "done": body.done}, was), was, request)
     return _reply(db, pid, {"id": fid})
 
 

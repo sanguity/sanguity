@@ -322,9 +322,9 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.post(b, Authorization="bearer  fictional-first-profile-secret"), 200)
         q = self.queued()
         self.assertEqual([slot for slot, _, _ in q], ["7", ""])
-        self.assertEqual(q[0][1], b)
+        self.assertEqual(rx.read_raw(q[0][1]), b, "queued as archived")
         store = rx.Store("7")
-        self.assertTrue(store.ingest(json.loads(q[0][1]), q[0][2]).endswith("records"))
+        self.assertTrue(store.ingest(json.loads(rx.read_raw(q[0][1])), q[0][2]).endswith("records"))
         self.assertEqual(pts(store.summary(), "steps"), {"2024-03-09": 1000, "2024-03-10": 300})
 
     def test_wrong_or_missing_secret_refused(self):
@@ -338,6 +338,75 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.queued(), [])
         self.assertEqual([len(rx.raw_files(s)) for s in ("", "7")], before)   # nothing archived either
 
+    def test_an_unreadable_secrets_file_refuses_the_retired_shared_secret(self):   # #1712
+        """A secrets file the receiver can't read (damaged, not the app's, or not a file) fails closed: no upload is
+        taken, the retired shared secret's (slot "") least of all, and the log says why, never a secret. One read
+        well before stays in force; with no secrets file at all (an install from before #46), the shared secret
+        still works."""
+        import contextlib, io
+        retired = "fictional-retired-shared-secret"
+        saved = rx.KEYS_FILE, rx.SECRET_FILE, dict(rx._keys), rx.throttle
+
+        def put_back():
+            rx.KEYS_FILE, rx.SECRET_FILE = saved[0], saved[1]
+            rx._keys.clear()
+            rx._keys.update(saved[2])
+            rx.throttle = saved[3]
+        self.addCleanup(put_back)
+        where = tempfile.mkdtemp(prefix="rx-1712-", dir=TMP)
+        rx.SECRET_FILE = os.path.join(where, "watch_secret")
+        with open(rx.SECRET_FILE, "w") as f:
+            f.write(retired + "\n")
+        b = body(hae_payload())
+        signed = "sha256=" + hmac.new(retired.encode(), b, hashlib.sha256).hexdigest()
+
+        def tries(keys_file):
+            rx.KEYS_FILE = keys_file
+            rx._keys.update(sig=False, doc=None)   # (the receiver's first read, as it starts)
+            rx.throttle = rx.BadSignatures()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                got = (self.post(b, Authorization="Bearer " + retired), self.post(b, **{"X-Signature": signed}))
+            self.queued()
+            return got, out.getvalue()
+
+        def damaged(name, content):
+            p = os.path.join(where, name)
+            with open(p, "wb") as f:
+                f.write(content)
+            return p
+        broken = os.path.join(where, "a-folder")
+        os.makedirs(broken)
+        sealed = crypto.seal(json.dumps({"legacy": True, "profiles": []}).encode())
+        for what, keys_file in (("not sealed with a key it has, nor JSON", damaged("garbage", b"\x00\x01not the app's")),
+                                ("sealed, then damaged", damaged("cut", sealed[:-5])),
+                                ("JSON, but not an object", damaged("null", b"null")),
+                                ("a list", damaged("list", b"[]")),
+                                ("a folder, not a file", broken)):
+            with self.subTest(what):
+                got, said = tries(keys_file)
+                self.assertEqual(got, (401, 401), "refused, bearer and signed alike")
+                self.assertIn("can't read the secrets file", said)
+                self.assertIn("refusing every upload until it can be read", said)
+                self.assertNotIn(retired, said)
+        # no secrets file at all: an install from before #46, whose shared secret still works
+        got, _ = tries(os.path.join(where, "none-yet.json"))
+        self.assertEqual(got, (200, 200))
+        # read well once, then damaged: what was read stays in force, and the retired secret stays out
+        good = os.path.join(where, "good.json")
+        crypto.write_file(good, json.dumps({"legacy": False, "profiles": [
+            {"profile": 1, "slot": "", "secret": "fictional-first-profile-secret"}]}).encode())
+        rx.KEYS_FILE = good
+        rx._keys.update(sig=False, doc=None)
+        self.assertEqual([s for s, _ in rx.keys()], [""])
+        with open(good, "wb") as f:
+            f.write(b"\x00damaged")
+        rx.throttle = rx.BadSignatures()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-first-profile-secret"), 200)
+            self.assertEqual(self.post(b, Authorization="Bearer " + retired), 401)
+        self.queued()
+
     def test_life_dashboard_signature_still_works(self):
         b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
         sig = "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()
@@ -345,9 +414,139 @@ class Upload(unittest.TestCase):
         self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
         self.assertEqual(self.post(b, **{"X-Signature": "sha256=" + "0" * 64}), 401)
 
+    def test_the_same_upload_sent_again_is_archived_once(self):   # #1481
+        """A replayed upload (the phone's own retry, or a copy someone captured) is answered "ok", as it's kept already,
+        and isn't archived or queued again; nor is one the profile's database has from before the receiver started."""
+        self.queued()
+        b = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-12 08:00:00", 1481))]}})
+        sig = {"X-Signature": "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()}
+        before = len(rx.raw_files("7"))
+        self.assertEqual([self.post(b, **sig) for _ in range(3)], [200, 200, 200])
+        self.assertEqual(len(rx.raw_files("7")), before + 1, "archived once")
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"], "queued once")
+        old = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-12 09:00:00", 1482))]}})
+        store = rx.Store("7")
+        store.ingest(json.loads(old), hashlib.sha256(old).hexdigest())
+        rx.seen_load({"7": store})   # as the receiver starts
+        self.assertEqual(self.post(old, Authorization="Bearer fictional-second-profile-secret"), 200)
+        self.assertEqual(len(rx.raw_files("7")), before + 1, "one it had at start isn't archived again")
+        self.assertEqual(self.queued(), [])
+
+    def test_uploads_past_the_reads_at_once_are_answered_503(self):   # #1482
+        """At most AUTH_READS (4) uploads with a right secret are read and parsed at once: another is answered 503,
+        saying why, and isn't archived, so their memory is bounded as the unchecked ones' is."""
+        self.queued()
+        authed, most = getattr(rx, "authed", threading.BoundedSemaphore(4)), getattr(rx, "AUTH_READS", 4)
+        b = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-13 08:00:00", 1482))]}})
+        sig = {"X-Signature": "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()}
+        before = len(rx.raw_files("7"))
+        for _ in range(most):
+            self.assertTrue(authed.acquire(blocking=False))
+        try:
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 503)
+            self.assertEqual(self.post(b, **sig), 503)
+            self.assertEqual(len(rx.raw_files("7")), before, "not archived")
+            self.assertEqual(self.queued(), [])
+        finally:
+            for _ in range(most):
+                authed.release()
+        self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 200, "taken once one is free")
+        self.assertEqual(len(rx.raw_files("7")), before + 1)
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
+
+    def test_a_trickling_upload_with_a_right_secret_is_cut_off_too(self):   # #1482
+        """Its read holds one of the AUTH_READS: a body sent a byte at a time is cut off as an unchecked one is,
+        answered 408, and its read let go."""
+        from unittest import mock
+        got = "still reading"
+        with mock.patch.object(rx, "IDLE", 1), mock.patch.object(rx.H, "timeout", 1):   # (1 second here, for the test's sake)
+            with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10) as c:
+                c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Length: 1000000\r\n"
+                           "Authorization: Bearer fictional-second-profile-secret\r\n\r\n").encode())
+                c.settimeout(0.3)
+                for _ in range(30):   # a byte every 0.3 s for up to 9 s: never silent for the 1-second timeout
+                    try:
+                        c.sendall(b"{")
+                    except OSError:
+                        got = "closed"
+                        break
+                    try:
+                        head = c.recv(64)
+                    except (socket.timeout, TimeoutError):
+                        continue
+                    except OSError:
+                        head = b""
+                    got = int(head.split()[1]) if head else "closed"
+                    break
+        self.assertEqual(got, 408)
+        most = getattr(rx, "AUTH_READS", 4)
+        for _ in range(20):
+            if self.free_reads() == most:
+                break
+            threading.Event().wait(0.1)
+        self.assertEqual(self.free_reads(), most, "its read let go")
+        self.assertEqual(self.queued(), [])
+
+    @staticmethod
+    def free_reads():
+        """How many of the AUTH_READS are free: each that can be taken, taken and given back at once (#1482)."""
+        authed, n = getattr(rx, "authed", None), 0
+        if authed is None:
+            return getattr(rx, "AUTH_READS", 4)
+        while n < getattr(rx, "AUTH_READS", 4) and authed.acquire(blocking=False):
+            n += 1
+        for _ in range(n):
+            authed.release()
+        return n
+
+    def test_the_queue_holds_where_an_upload_is_archived_not_its_body(self):   # #1482
+        """However many uploads are waiting to be folded in, none of their bodies is held in memory: the worker reads
+        each from raw/."""
+        self.queued()
+        sent = [body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-14 08:00:00", 1000 + i))]}}) for i in range(3)]
+        for b in sent:
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 200)
+        q = self.queued()
+        self.assertEqual(len(q), 3)
+        self.assertFalse([x for item in q for x in item if isinstance(x, (bytes, bytearray, memoryview))], "no body queued")
+        archived = {p for _, p in rx.raw_files("7")}
+        self.assertEqual([rx.read_raw(path) for slot, path, _ in q if slot == "7" and path in archived], sent)
+        store = rx.Store("7")
+        self.assertTrue(rx.fold({"7": store}, q[0]), "folded in from raw/")
+
+    def test_one_profiles_slow_uploads_dont_refuse_another_profiles(self):   # #1482
+        """Of the AUTH_READS, one profile holds at most two at once: while two of its uploads are still coming in, a
+        third of its own is answered 503 and another profile's is taken."""
+        self.queued()
+        socks = []
+        try:
+            for _ in range(2):   # two uploads of profile 7, each with only the start of its body sent
+                c = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=10)
+                socks.append(c)
+                c.sendall(("POST /ingest HTTP/1.1\r\nHost: receiver\r\nContent-Length: 100000\r\n"
+                           "Authorization: Bearer fictional-second-profile-secret\r\n\r\n{").encode())
+            held = getattr(rx, "reads_held", lambda: 2)
+            for _ in range(50):
+                if held() >= 2:
+                    break
+                threading.Event().wait(0.1)
+            b = body({"data": {"metrics": [metric("step_count", "count", pt("2024-03-15 08:00:00", 1482))]}})
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 503, "a third of its own")
+            self.assertEqual(self.post(b, Authorization="Bearer fictional-first-profile-secret"), 200, "another profile's")
+        finally:
+            for c in socks:
+                c.close()
+        self.assertEqual([slot for slot, _, _ in self.queued()], [""])
+        for _ in range(50):
+            if self.free_reads() == getattr(rx, "AUTH_READS", 4):
+                break
+            threading.Event().wait(0.1)
+        self.assertEqual(self.free_reads(), getattr(rx, "AUTH_READS", 4), "their reads let go once they're gone")
+
     # ---- refused before the body is read, and bad signatures slowed (#222)
     def setUp(self):
         rx.throttle = rx.BadSignatures()   # each test from a clean slate
+        getattr(rx, "seen", {}).clear()   # (#1481) as a receiver just started: no upload taken yet
 
     def head_only(self, **headers):
         """Send only a request's head, its Content-Length saying 32 MB follow, and read the answer's head: a receiver
@@ -425,7 +624,7 @@ class Upload(unittest.TestCase):
             self.assertEqual(self.post(b, **good, **{"X-Forwarded-For": "198.51.100.7, 127.0.0.1"}), 200,
                              "a proxy named in front of another is passed over to the caller")
             self.assertEqual(self.post(b, **good), 200, "no forwarded address: the proxy's own, not waiting")
-        self.assertEqual([slot for slot, _, _ in self.queued()], ["7", "7", "7"])
+        self.assertEqual([slot for slot, _, _ in self.queued()], ["7"], "the same upload each time: kept once (#1481)")
 
     def test_the_trusted_proxies_as_the_settings_give_them(self):
         nets = rx.trusted_proxies("10.0.0.5, 172.16.0.0/12, fd00::/8, not-an-address, *, 0.0.0.0/0, 10.0.0.5/8")
@@ -633,6 +832,154 @@ class Upload(unittest.TestCase):
         self.assertEqual([g and g[0] for g in got], ["closed"] * len(got), "each stalled body cut off by the receiver")
 
 
+class Offsets(unittest.TestCase):   # #1482
+    def test_only_ascii_offsets_are_remembered(self):
+        """Health Auto Export's dates end in an offset, "-0500": only those of four ASCII digits are remembered, so
+        offsets in other digits (which int() reads too) can't fill the memory, one by one."""
+        self.assertEqual(ah._when("2024-03-09 08:00:00 -0500").utcoffset().total_seconds(), -5 * 3600)
+        n = len(ah._ZONES)
+        for i in range(10000):
+            ah._when("2024-03-09 08:00:00 +" + "".join(chr(0x660 + int(d)) for d in f"{i:04d}"))   # Arabic-Indic digits
+        self.assertLessEqual(len(ah._ZONES), n)
+
+
+class SaysWhenItWrote(Base):
+    """(#1619) Once it writes a slot's summary, the receiver says when, in receiver-status.json beside the secrets (the
+    folder the app and it necessarily share), so the app can tell when it reads another watch folder than the one
+    written. Only slots and times; merged with what's there; a folder it can't write doesn't fail the upload."""
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        keys = os.path.join(self.dir, "keys", "receiver-secrets.json")
+        os.makedirs(os.path.dirname(keys))
+        p = mock.patch.object(rx, "KEYS_FILE", keys)
+        p.start()
+        self.addCleanup(p.stop)
+        self.status = os.path.join(self.dir, "keys", "receiver-status.json")
+
+    def said(self):
+        with open(self.status, "rb") as f:
+            raw = f.read()
+        self.assertEqual(raw[:4], b"SGE1", "the status file is sealed like everything the receiver writes")
+        return json.loads(rx.crypto.unseal(raw))
+
+    def test_sealed_and_an_old_plain_one_is_read_then_replaced_sealed(self):
+        with open(self.status, "w") as f:
+            json.dump({"version": 1, "slots": {"": 1700000000, "9": 1700000001}}, f)   # as the version before wrote it
+        self.assertEqual(rx._said_slots(), {"": 1700000000, "9": 1700000001})
+        rx.said_written({"7": 1700000002})
+        self.assertEqual(self.said()["slots"], {"": 1700000000, "9": 1700000001, "7": 1700000002})
+        self.assertEqual(rx._said_slots()["7"], 1700000002)
+        # sealed but damaged: nothing is read from it
+        with open(self.status, "r+b") as f:
+            f.seek(-3, 2)
+            f.write(b"xyz")
+        self.assertEqual(rx._said_slots(), {})
+
+    def test_written_after_the_summary(self):
+        import time
+        self.ingest(hae_payload())
+        before = time.time()
+        rx.settle({"": self.store}, {""})
+        self.assertTrue(os.path.isfile(rx.summary_file("")))
+        said = self.said()
+        self.assertEqual(set(said), {"version", "slots"})
+        self.assertEqual((said["version"], list(said["slots"])), (1, [""]))
+        self.assertIsInstance(said["slots"][""], int)
+        self.assertGreaterEqual(said["slots"][""], int(before))
+        self.assertGreaterEqual(said["slots"][""], int(os.path.getmtime(rx.summary_file(""))))
+        # another slot: merged with what's there, the first slot's time kept
+        other = rx.Store("7")
+        b = body(hae_payload())
+        other.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        rx.settle({"": self.store, "7": other}, {"7"})
+        self.assertEqual(sorted(self.said()["slots"]), ["", "7"])
+        self.assertEqual(self.said()["slots"][""], said["slots"][""])
+        self.assertEqual([n for n in os.listdir(os.path.dirname(self.status)) if n.endswith(".tmp")], [])   # renamed into place
+        # a file that isn't the receiver's shape: written again with what it knows
+        with open(self.status, "w") as f:
+            f.write("not json")
+        rx.settle({"7": other}, {"7"})
+        self.assertEqual(list(self.said()["slots"]), ["7"])
+        # its slot deleted (the profile deleted in the app, #588): its time goes too
+        rx._delete_slot({"7": other}, "7")
+        self.assertEqual(self.said()["slots"], {})
+
+    def test_each_slot_its_own_time(self):
+        """(review) Each slot's time is taken when its own summary is written, not once after all of them: a slow
+        settle with many slots would otherwise date the first ones later than their summaries."""
+        from unittest import mock
+        other = rx.Store("7")
+        b = body(hae_payload())
+        other.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        self.ingest(hae_payload())
+        clock = iter(range(1800000000, 1900000000, 1000))
+        with mock.patch.object(rx.time, "time", lambda: next(clock)):
+            rx.settle({"": self.store, "7": other}, {"", "7"})
+        said = self.said()["slots"]
+        self.assertLess(said[""], said["7"], said)
+
+    def test_a_status_file_it_cant_read_doesnt_stop_uploads(self):
+        """(review) A status file nested past the parser's depth (or too big to read) is logged, quietly, and never
+        escapes: not from settle (it would end the worker thread, and no upload after it would be folded in), not
+        from a deleted slot's sweep, and not as the receiver starts (said_prune: a restart loop)."""
+        import contextlib, io
+        with open(self.status, "w") as f:
+            f.write("[" * 200000)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.ingest(hae_payload())
+            rx.settle({"": self.store}, {""})
+            rx.said_prune()
+            other = rx.Store("7")
+            b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+            other.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+            rx.settle({"": self.store, "7": other}, {"7"})   # the next upload is still folded in and written
+            rx._delete_slot({"7": other}, "7")
+        self.assertTrue(os.path.isfile(rx.summary_file("")))
+        self.assertNotIn("Traceback", out.getvalue())
+        self.assertIn("summary written: 7", out.getvalue())
+
+    def test_at_start_only_slots_with_a_summary_here(self):
+        """A slot whose summary isn't here any more (a restore without it, #227) leaves the file as the receiver
+        starts, so the app doesn't take it for one written elsewhere; one with its summary stays."""
+        self.ingest(hae_payload())
+        rx.settle({"": self.store}, {""})
+        rx.crypto.write_file(self.status, json.dumps({"version": 1, "slots": {"": 1700000000, "9": 1700000000}}).encode())
+        rx.said_prune()
+        self.assertEqual(self.said()["slots"], {"": 1700000000})
+        before = os.path.getmtime(self.status)
+        rx.said_prune()   # nothing to drop: not written again
+        self.assertEqual(os.path.getmtime(self.status), before)
+
+    def test_a_folder_it_cant_write_doesnt_fail_the_upload(self):
+        import contextlib, io
+        from unittest import mock
+        os.makedirs(self.status)   # where the file goes, a folder: it can't be written there
+        self.ingest(hae_payload())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            rx.settle({"": self.store}, {""})
+        self.assertTrue(os.path.isfile(rx.summary_file("")), "the summary is written all the same")
+        self.assertIn("summary written: first profile", out.getvalue())
+        self.assertIn("couldn't say when it wrote", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.status))), ["receiver-status.json"])   # no temporary file left
+        # and a write that fails part way (a full disk) leaves none behind either
+        os.rmdir(self.status)
+        real = os.replace
+
+        def full(src, dst):
+            if dst == self.status:
+                raise OSError(28, "No space left on device")
+            return real(src, dst)
+        with mock.patch.object(rx.os, "replace", full), contextlib.redirect_stdout(io.StringIO()) as out:
+            rx.settle({"": self.store}, {""})
+        self.assertIn("couldn't say when it wrote", out.getvalue())
+        self.assertEqual(os.listdir(os.path.dirname(self.status)), [])
+
+
 class QuietLog(Base):
     """An upload that doesn't fold in, a snapshot that can't be saved and an earlier upload that can't be read are
     logged without a traceback or the exception's message, which can quote what the upload held (#592)."""
@@ -658,7 +1005,7 @@ class QuietLog(Base):
         from unittest import mock
         b = body(hae_payload())
         with mock.patch.object(rx.Store, "ingest", self.failing), mock.patch.object(rx, "live_slots", lambda: {""}):
-            text = self.logged(lambda: rx.fold({"": self.store}, ("", b, hashlib.sha256(b).hexdigest())))
+            text = self.logged(lambda: rx.fold({"": self.store}, ("", rx._archive(b, "")[1], hashlib.sha256(b).hexdigest())))
         self.check(text, "FAILED to process payload")
         with mock.patch.object(rx.Store, "save", self.failing), mock.patch.object(rx, "cycle_sweep", self.failing):
             text = self.logged(lambda: rx.settle({"": self.store}, {""}))

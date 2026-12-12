@@ -1,4 +1,5 @@
 """Creating accounts, shared by the API (setup wizard, admin page) and the command line (server.manage)."""
+from contextlib import nullcontext
 import os, secrets, sqlite3
 
 from . import calendar, config, db as dbm, security as sec, twofactor
@@ -25,9 +26,10 @@ def temp_password():
     return "-".join("".join(secrets.choice(TEMP_ALPHABET) for _ in range(4)) for _ in range(4))
 
 
-def create(db, username, is_admin=False, password=None):
-    """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in.
-    Returns (user id, one-time password or None)."""
+def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None):
+    """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in: temp,
+    when the caller made it, with pw_hash its hash made before the caller's transaction (the slow hash outside the
+    write lock, as set_temp_password's). Returns (user id, one-time password or None)."""
     name = username.strip()
     if (p := sec.username_problem(name)):
         raise AccountError(p, field="username")
@@ -35,11 +37,11 @@ def create(db, username, is_admin=False, password=None):
         raise AccountError(p, field="password")
     if db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
         raise AccountError("That username is taken.", 409, "username")
-    temp = None if password is not None else temp_password()
+    temp = None if password is not None else temp if temp is not None else temp_password()
     try:
         uid = db.execute("""INSERT INTO users(username, pw_hash, is_admin, must_change_pw, temp_pw_expires, created)
                             VALUES(?, ?, ?, ?, ?, ?)""",
-                         (name, sec.hash_password(password if password is not None else temp), int(is_admin),
+                         (name, pw_hash or sec.hash_password(password if password is not None else temp), int(is_admin),
                           int(temp is not None), temp_expiry() if temp is not None else None, dbm.now())).lastrowid
     except sqlite3.IntegrityError:   # created by someone else since the check above (the UNIQUE index decides)
         raise AccountError("That username is taken.", 409, "username")
@@ -50,11 +52,12 @@ def temp_expiry():
     return dbm.now() + config.setting("TEMP_PASSWORD_DAYS") * 86400
 
 
-def set_temp_password(db, uid):
+def set_temp_password(db, uid, pw=None, pw_hash=None):
     """Give an account a new one-time password (an admin's reset): it must be replaced at the next sign-in, stops
     working after TEMP_PASSWORD_DAYS, and every session and known browser of the account ends. Returns it."""
-    pw = temp_password()
-    db.execute("UPDATE users SET pw_hash=?, must_change_pw=1, temp_pw_expires=?, totp_pending=NULL WHERE id=?", (sec.hash_password(pw), temp_expiry(), uid))   # (#1435)
+    pw = temp_password() if pw is None else pw
+    db.execute("UPDATE users SET pw_hash=?, must_change_pw=1, temp_pw_expires=?, totp_pending=NULL WHERE id=?",
+               (sec.hash_password(pw) if pw_hash is None else pw_hash, temp_expiry(), uid))   # (#1435)
     sign_out_everywhere(db, uid)
     return pw
 
@@ -63,25 +66,60 @@ def temp_password_expired(u):
     return bool(u["temp_pw_expires"]) and u["temp_pw_expires"] <= dbm.now()
 
 
+_on_sign_out = None   # main.py sets it: uid -> drop in-flight sign-in tickets for uid (#1566)
+
+
+def drop_tickets(db, uid):
+    """Drop in-flight second-step sign-in tickets for uid once db commits (#1566)."""
+    if _on_sign_out:
+        dbm.after_commit(db, lambda uid=uid: _on_sign_out(uid))
+
+
+def forget_other_devices(db, s, keep_device=None):
+    """Forget every known browser of s's account except this browser's (keep_device, or s's device_hash), keeping
+    other accounts' rows on a shared browser untouched (#1566). Without a known device for this session, forget all
+    known browsers of s's account."""
+    keep = keep_device if keep_device is not None else (s["device_hash"] if "device_hash" in s.keys() else None)
+    if keep:
+        db.execute("DELETE FROM devices WHERE user_id=? AND token_hash<>?", (s["id"], keep))
+    else:
+        db.execute("DELETE FROM devices WHERE user_id=?", (s["id"],))
+
+
 def sign_out_everywhere(db, uid, feeds=True):
-    """End every session and forget every known browser of an account (disabled, given a new password, signed in with
-    a recovery code, or its second factors reset). feeds: its calendar feeds go too (#590), whose addresses a lost
-    phone's calendar app holds; not when the person turns off their own authenticator app."""
+    """End every session, forget every known browser and drop in-flight sign-in tickets of an account (disabled,
+    given a new password, signed in with a recovery code, or its second factors reset). feeds: its calendar feeds
+    go too (#590), whose addresses a lost phone's calendar app holds; not when the person turns off their own
+    authenticator app. -> whether their notification topic is new (#1558: said where they're there to read it)"""
     from . import notify
     db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
     db.execute("DELETE FROM devices WHERE user_id=?", (uid,))
-    notify.renew(db, uid)   # (#1130) their notification topic too, whose address a lost phone's ntfy app holds
+    renewed = notify.renew(db, uid)   # (#1130) their notification topic too, whose address a lost phone's ntfy app holds
+    drop_tickets(db, uid)
     if feeds:
         calendar.drop_for(db, uid)
+    return renewed
 
 
-def sign_out_others(db, s):
-    """What a lost device leaves (#590, #597, #1194), ended from the device in hand (s, its session): every other
-    sign-in, the account's calendar feeds, whose addresses that device's calendar app holds, and its notification
-    topic, whose address its ntfy app holds. Used by a password change, a passkey's removal and Sign out all other
-    devices. -> (sessions ended, feeds ended, whether the topic is new: the person subscribes to it again)"""
-    from . import notify
+def end_other_sign_ins(db, s, keep_device=None):
+    """Every other sign-in of s's account (s, the session in hand): its other sessions, its other known browsers
+    (forget_other_devices) and its in-flight sign-in tickets. Alone when a first second factor is turned on (#1568):
+    a session made with the password alone doesn't outlast it; nothing was lost, so feeds and topic stay. -> sessions
+    ended"""
     n = db.execute("DELETE FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).rowcount
+    forget_other_devices(db, s, keep_device)
+    drop_tickets(db, s["id"])
+    return n
+
+
+def sign_out_others(db, s, keep_device=None):
+    """What a lost device leaves (#590, #597, #1194, #1566), ended from the device in hand (s, its session): every
+    other sign-in (end_other_sign_ins), the account's calendar feeds, whose addresses that device's calendar app holds,
+    and its notification topic, whose address its ntfy app holds. Used by a password change, a passkey's removal and
+    Sign out all other devices. -> (sessions ended, feeds ended, whether the topic is new: the person subscribes to it
+    again)"""
+    from . import notify
+    n = end_other_sign_ins(db, s, keep_device)
     return n, calendar.drop_for(db, s["id"]), notify.renew(db, s["id"])
 
 
@@ -90,14 +128,16 @@ def end_lost_access(db):
     share links whose maker is no longer an active owner are revoked (share_links.stop_unowned), calendar feeds whose
     person can no longer view the profile are deleted (calendar.drop_without_access), so are their markers of what
     they've seen on Labs -> Latest (latest_seen.drop_without_access, #1259), and a phone upload secret whose
-    maker can no longer change the profile is taken away (watch_keys.end_lost, #929). Call it, inside the same
-    transaction, after a change that can take access away and before one that gives it (which also catches what an
-    older version left behind)."""
-    from . import latest_seen, share_links, watch_keys   # (they import much of the app)
+    maker can no longer change the profile is taken away (watch_keys.end_lost, #929), and notification opt-ins of
+    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571). Call it,
+    inside the same transaction, after a change that can take access away and before one that gives it (which also
+    catches what an older version left behind)."""
+    from . import latest_seen, notify, share_links, watch_keys   # (they import much of the app)
     share_links.stop_unowned(db)
     calendar.drop_without_access(db)
     latest_seen.drop_without_access(db)
     watch_keys.end_lost(db)
+    notify.drop_without_access(db)
 
 
 def forget_setup_code(db):
@@ -145,6 +185,12 @@ def admin_needs_second_factor(db, u):
     return bool(u["is_admin"]) and not signed_in_with_two(db, u) and not solo_install(db)
 
 
+def is_admin(db, s):
+    """(#1542) Whether session s has admin access right now: an admin account with a second factor once the server
+    has more than one account (matching main.admin)."""
+    return s is not None and "is_admin" in s.keys() and bool(s["is_admin"]) and not admin_needs_second_factor(db, s)
+
+
 def short_password_check(db, uid):
     """After a second factor went: a password only allowed because of it has to be replaced at the next sign-in."""
     u = db.execute("SELECT id, totp_secret FROM users WHERE id=?", (uid,)).fetchone()
@@ -155,13 +201,14 @@ def short_password_check(db, uid):
 def turn_off_2fa(db, uid, passkeys_too=False):
     """The authenticator app off (and with passkeys_too, every passkey: an admin's reset for a lost phone): secret
     and recovery codes gone, its count of wrong codes too (#928), signed out everywhere, and a password that was only
-    allowed because of a second factor has to be replaced at the next sign-in."""
+    allowed because of a second factor has to be replaced at the next sign-in. -> whether their notification topic is
+    new (sign_out_everywhere)"""
     db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
     db.execute("DELETE FROM recovery_codes WHERE user_id=?", (uid,))
     if passkeys_too:
         db.execute("DELETE FROM passkeys WHERE user_id=?", (uid,))
     short_password_check(db, uid)
-    sign_out_everywhere(db, uid, feeds=passkeys_too)   # an admin's reset may follow a lost phone; turning one's own off doesn't
+    return sign_out_everywhere(db, uid, feeds=passkeys_too)   # an admin's reset may follow a lost phone; turning one's own off doesn't
 
 
 # ---------------------------------------------------------------- wrong authenticator codes (#928)
@@ -212,9 +259,9 @@ def remove(db, uid, hand_to=None):
     """Delete an account for good: its sessions, known browsers, recovery codes, passkeys and memberships go with it (the
     schema cascades); its activity entries stay, under its old name. hand_to (another account's id) first becomes
     owner of the profiles this one was the only active owner of. Returns {"username", "handed_over": [names]}."""
-    u = db.execute("SELECT username FROM users WHERE id=?", (uid,)).fetchone()
     handed = []
-    with dbm.transaction(db):
+    with (nullcontext() if db.in_transaction else dbm.transaction(db)):
+        u = db.execute("SELECT username FROM users WHERE id=?", (uid,)).fetchone()
         end_lost_access(db)   # before hand_to is given profiles: their links and feeds left from an earlier loss stay ended
         if hand_to is not None:
             for pid, name in sole_owned(db, uid):
@@ -222,6 +269,7 @@ def remove(db, uid, hand_to=None):
                               ON CONFLICT(user_id, profile_id) DO UPDATE SET role='owner'""", (hand_to, pid))
                 handed.append(name)
         db.execute("DELETE FROM users WHERE id=?", (uid,))
+        drop_tickets(db, uid)
         end_lost_access(db)   # its links, now made by no one (the schema cascades its feeds)
     return {"username": u["username"], "handed_over": handed}
 

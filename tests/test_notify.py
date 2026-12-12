@@ -291,6 +291,45 @@ class Notify(unittest.TestCase):
         finally:
             db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["lee"], self.pid))
 
+    def test_an_opt_in_ends_with_the_access_it_was_made_with(self):   # #1571
+        """kim removes lee from Ben: lee's opt-ins for Ben end for good (lee could no longer see or turn them off), so
+        sharing Ben with lee again doesn't send Ben's notifications to lee's topic before lee chooses them again. Lee's
+        opt-ins for another profile, and kim's for Ben, stay."""
+        self.set_server()
+        kim, lee = self.signed_in("kim"), self.signed_in("lee")
+        for c, pid, kind in ((lee, self.pid, "results"), (lee, self.pid, "doses"), (lee, self.other, "results"), (kim, self.pid, "results")):
+            self.assertEqual(c.put("/api/me/notify", json={"profile": pid, "kind": kind, "on": True}, headers=H).status_code, 200)
+        self.addCleanup(lambda: dbm.connect().execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
+                                                       (self.uid["lee"], self.pid)))
+        r = kim.delete(f"/api/profiles/{self.pid}/members/{self.uid['lee']}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = kim.put(f"/api/profiles/{self.pid}/members", json={"username": "lee", "role": "viewer"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db = self.db()
+        self.assertEqual(notify.wanting(db, self.pid, "results"), [self.uid["kim"]])
+        self.assertEqual(notify.wanting(db, self.pid, "doses"), [])
+        self.assertEqual(notify.wanting(db, self.other, "results"), [self.uid["lee"]])
+        self.assertEqual({p["id"]: (p["results"], p["doses"]) for p in lee.get("/api/me/notify").json()["profiles"]}[self.pid],
+                         (False, False), "back on Ben, lee chooses again")
+        # an admin disables lee's account, then enables it: lee's opt-ins ended with the access, as the calendar feeds do
+        for c, pid in ((lee, self.pid), (kim, self.pid)):
+            self.assertEqual(c.put("/api/me/notify", json={"profile": pid, "kind": "results", "on": True}, headers=H).status_code, 200)
+        ada = self.signed_in("ada")
+        self.addCleanup(self._run, "UPDATE users SET disabled=0 WHERE id=?", self.uid["lee"])
+        for off in (True, False):
+            r = ada.patch(f"/api/users/{self.uid['lee']}", json={"disabled": off, "force": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(notify.wanting(db, self.pid, "results"), [self.uid["kim"]])
+        self.assertEqual(notify.wanting(db, self.other, "results"), [], "every profile's: the account was disabled")
+        self.assertFalse(db.execute("SELECT 1 FROM notify_optins WHERE user_id=?", (self.uid["lee"],)).fetchone())
+
+    def _run(self, q, *args):
+        db = dbm.connect()
+        try:
+            db.execute(q, args)
+        finally:
+            db.close()
+
     # ------------------------------------------------------------ each person's own topic (#1130's review)
     def test_each_person_has_their_own_topic_and_gets_one_each(self):
         self.set_server()
@@ -434,9 +473,10 @@ class Notify(unittest.TestCase):
         self.assertTrue(renewed(lambda: kim.post("/api/me/password", json={"current": PW["kim"], "new": "another fictional long passphrase"},
                                                  headers=H)), "a password changed")
         db.execute("UPDATE users SET pw_hash=? WHERE id=?", (main.sec.hash_password(PW["kim"]), self.uid["kim"]))
-        # the page says it, for each of the three: subscribe again
-        page = open(os.path.join(ROOT, "www", "js", "account.js"), encoding="utf-8").read()
-        self.assertEqual(page.count("topicGone(r.notify_topic)"), 3)
+        # the page says it, for each of the three (and two-factor sign-in turned off, #1558): subscribe again
+        with open(os.path.join(ROOT, "www", "js", "account.js"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertEqual(page.count("topicGone(r.notify_topic)"), 4)
         # with the server since unset, the topic is still made new, but the reply doesn't say so: the page's
         # Notifications section isn't shown, so it couldn't be subscribed to there
         settings.clear(db, ["notify.url"], "install")
@@ -449,6 +489,105 @@ class Notify(unittest.TestCase):
         r = kim.post("/api/sessions/revoke-others", headers=H)
         self.assertNotIn("notify_topic", r.json())
         self.assertIsNone(notify.topic(db, self.uid["kim"], make=False))
+
+    def test_every_renewal_is_said_or_marked_until_copied_or_tested(self):
+        """(#1558) Each way the topic is made new along with another change (not Make a new topic) marks their
+        Notifications card (GET /api/me/notify's renewed: "Your notification topic is new: subscribe to it again"): an
+        admin's password or two-factor reset (whose reply says nothing of it: it isn't the admin's topic), their own two-factor sign-in
+        turned off and a recovery code's sign-in (whose replies say it too, for the page to), a password change, Sign
+        out all other devices, and another notification server. The mark is the person's alone, and goes once the
+        address is copied (DELETE /api/me/notify/renewed), a test is sent to it, or they make a new topic themselves."""
+        self.set_server()
+        db = self.db()
+        for n in ("kim", "lee"):
+            notify.topic(db, self.uid[n])
+        marked = lambda n: db.execute("SELECT renewed FROM notify_topics WHERE user_id=?", (self.uid[n],)).fetchone()[0] is not None
+        unmark = lambda: db.execute("UPDATE notify_topics SET renewed=NULL")
+        kim_back = lambda: db.execute("UPDATE users SET pw_hash=?, must_change_pw=0, temp_pw_expires=NULL, totp_secret=NULL WHERE id=?",
+                                      (main.sec.hash_password(PW["kim"]), self.uid["kim"]))
+        self.addCleanup(kim_back)
+        kim = self.signed_in("kim")
+        self.assertIs(kim.get("/api/me/notify").json()["renewed"], False, "none before")
+        # an admin's resets: marked, and the admin's reply says nothing of a topic
+        ada = self.signed_in("ada")
+        for change in ({"reset_password": True}, {"disable_2fa": True}):
+            r = ada.patch(f"/api/users/{self.uid['kim']}", json=change, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("notify_topic", r.json())
+            self.assertEqual((marked("kim"), marked("lee")), (True, False), change)
+            unmark(); kim_back()
+        # one's own two-factor sign-in turned off: said and marked
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), self.uid["kim"]))
+        kim = self.signed_in("kim")
+        r = kim.post("/api/me/2fa/off", json={"password": PW["kim"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(r.json().get("notify_topic"), True)
+        self.assertTrue(marked("kim"))
+        unmark()
+        # a recovery code's sign-in: said and marked, and the page that signs in says it
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), self.uid["kim"]))
+        code = accounts.new_recovery_codes(db, self.uid["kim"])[0]
+        kim = client()
+        r = kim.post("/api/login", json={"username": "kim", "password": PW["kim"]}, headers=H)
+        r = kim.post("/api/login/code", json={"ticket": r.json()["ticket"], "code": code}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(r.json().get("notify_topic"), True)
+        self.assertTrue(marked("kim"))
+        self.assertIs(kim.get("/api/me/notify").json()["renewed"], True, "the card's mark")
+        with open(os.path.join(ROOT, "www", "js", "login.js"), encoding="utf-8") as f:
+            login = f.read()
+        self.assertIn("j.notify_topic", login)
+        self.assertIn("subscribe to it again", login)
+        # copied: the mark goes, and only the person's own
+        notify.renew(db, self.uid["lee"])
+        r = kim.delete("/api/me/notify/renewed", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(r.json()["renewed"], False)
+        self.assertEqual((marked("kim"), marked("lee")), (False, True))
+        self.assertEqual(client().delete("/api/me/notify/renewed", headers=H).status_code, 401)
+        kim_back(); unmark()
+        # a password change and Sign out all other devices: said (test_signing_out_other_devices_…) and marked
+        kim = self.signed_in("kim")
+        self.assertEqual(kim.post("/api/me/password", json={"current": PW["kim"], "new": "another fictional long passphrase"},
+                                  headers=H).status_code, 200)
+        self.assertTrue(marked("kim"))
+        kim_back()
+        # a test sent to it: the mark goes; not when the test doesn't go through
+        kim = self.signed_in("kim")
+        self.ntfy.status = 500
+        self.assertEqual(kim.post("/api/me/notify/test", headers=H).status_code, 502)
+        self.assertTrue(marked("kim"), "a test that didn't arrive")
+        notify._tested.clear()
+        self.ntfy.status = 200
+        self.assertEqual(kim.post("/api/me/notify/test", headers=H).status_code, 200)
+        self.assertFalse(marked("kim"))
+        self.assertEqual(kim.post("/api/sessions/revoke-others", headers=H).status_code, 200)
+        self.assertTrue(marked("kim"))
+        # making a new topic oneself: nothing to mark, as the card says it there and then
+        self.assertIs(kim.post("/api/me/notify/topic", headers=H).json()["renewed"], False)
+        self.assertFalse(marked("kim"))
+        # another notification server makes every topic new: each marked
+        unmark()
+        self.set_server("https://ntfy.elsewhere.example.test")
+        self.assertIs(kim.get("/api/me/notify").json()["renewed"], True)
+        self.assertEqual((marked("kim"), marked("lee")), (True, True))
+
+    def test_the_renewed_mark_comes_with_an_upgrade(self):
+        """(#1558) The schema step that adds notify_topics.renewed: a topic made before it is unmarked."""
+        import shutil, sqlite3
+        step = next(i for i, sql in enumerate(dbm.SCHEMA) if "notify_topics ADD COLUMN renewed" in sql)
+        path = os.path.join(tempfile.mkdtemp(prefix="sanguity-notify-upgrade-"), "upgrade.db")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
+        con = sqlite3.connect(path, isolation_level=None)
+        self.addCleanup(con.close)
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:step]):   # weakened: builds a database from before this step to test its upgrade; SCHEMA itself is not under test
+            dbm.upgrade(con)
+        con.execute("INSERT INTO users(username, pw_hash, created) VALUES('fictional', 'x', 0)")
+        con.execute("INSERT INTO notify_topics(user_id, topic, created) VALUES(1, 'sealed', 0)")
+        dbm.upgrade(con)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertIn("renewed", [r[1] for r in con.execute("PRAGMA table_info(notify_topics)")])
+        self.assertEqual(con.execute("SELECT renewed FROM notify_topics").fetchall(), [(None,)])
 
     def test_a_restore_keeps_todays_topics_choices_and_token(self):
         from server import backup
@@ -607,6 +746,17 @@ class Notify(unittest.TestCase):
         with mock.patch.object(med_reminders, "current", return_value=taken(0)):
             self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1, "started again today: due")
 
+    def test_no_dose_is_due_before_its_medication_starts(self):   # #1412
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("08:00",))   # from 30 days ago
+        m = med_reminders.current(db, self.pid)[self.med]
+        with mock.patch.object(med_reminders, "current", return_value={self.med: {**m, "start": "2031-01-01"}}):   # weakened: stands in for a medication with a given start; the schedule logic is what's tested
+            self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 0, "it starts in 2031: none due before")
+        with mock.patch.object(med_reminders, "current", return_value={self.med: {**m, "start": D(0)}}):   # weakened: stands in for a medication with a given start; the schedule logic is what's tested
+            self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1, "started today: due")
+
     def test_times_before_the_opt_in_and_in_the_lines_zone(self):
         self.set_server()
         db = self.db()
@@ -626,6 +776,25 @@ class Notify(unittest.TestCase):
         self.line(times=("08:00",), tz="")
         self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="UTC")), 0)
         self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="Asia/Tokyo")), 1)
+
+    def test_the_same_clock_time_in_two_zones_is_two_doses(self):   # #1572
+        """A line at 08:00 New York and one at 08:00 Los Angeles: each dose notified, at its own moment. A dose
+        notified just before an upgrade, under the key of before (its day and clock time), isn't notified again after
+        it; the other zone's 08:00, three hours on, still is."""
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("08:00",), tz="America/New_York")
+        db.execute("INSERT INTO notify_sent(key, user_id, profile_id, kind, next_at, created, state) VALUES(?, ?, ?, 'doses', ?, ?, 'sent')",
+                   (f"doses:{self.pid}:{TODAY.isoformat()}:08:00:{self.uid['kim']}", self.uid["kim"], self.pid,
+                    int(self.at("08:00", tz="America/New_York")) + 20, int(self.at("08:00", tz="America/New_York")) + 20))
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/New_York")), 0, "notified before the upgrade: not again")
+        self.line(times=("08:00",), tz="America/Los_Angeles")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/Los_Angeles")), 1, "Los Angeles' 08:00: its own")
+        db.execute("DELETE FROM notify_sent")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/New_York")), 1, "New York's 08:00")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", tz="America/Los_Angeles")), 1, "and Los Angeles', three hours on")
+        self.assertEqual(notify.due_doses(db, now=self.at("08:02", tz="America/Los_Angeles")), 0, "each made once")
 
     # ------------------------------------------------------------ retries
     def test_retried_then_logged_in_install_activity_without_its_words(self):

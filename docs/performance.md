@@ -45,9 +45,9 @@ They are in one place, `BUDGETS` at the top of `tests/test_performance.py`; this
 changes changes in both.
 
 Sizes and element counts are exact, so their budgets are close to what was measured: they catch the records page
-sending something twice, or a list that stops being cut short. Times are the median of three runs and their
-budgets are about ten times what a developer's machine measures, so CI's slower, shared machines pass while a
-regression like the one fixed below (seconds instead of a tenth of one) still fails.
+sending something twice, or a list that stops being cut short. Times are the median of three runs (a drag's, the best
+of five, below) and their budgets are about ten times what a developer's machine measures, so CI's slower, shared
+machines pass while a regression like the one fixed below (seconds instead of a tenth of one) still fails.
 
 | Budget | What is measured | Measured | Budget |
 |---|---|---:|---:|
@@ -289,8 +289,10 @@ details instead would put back the 1.4 MB for each copy, and more than the perso
 Dragging a chart draws every chart of the tab again in each frame, for the moved window. On ten years Body and
 activity drew a mark for each day or reading, 16,408 elements: a frame took 75 ms on the desktop (about 13 frames a
 second) and a third of a second on a phone. The test drags each tab's charts with the period **All** as a mouse would,
-8 px a frame (`PAN_JS` in the test, in a page of its own), and times each frame to the one after it; `pan_frame_ms`
-and `phone_pan_frame_ms` are the median frame of the slowest tab.
+8 px a frame (`PAN_JS` in the test, in a page of its own), and times each frame to the one after it. Each tab is
+dragged once first, not counted (that drag pays for compiling and layout caches), then five times; a tab's time is
+the best of those five drags' median frames, so a slow moment on a shared runner raises one drag while a slower page
+raises them all (#1601). `pan_frame_ms` and `phone_pan_frame_ms` are that time on the slowest tab.
 
 - **Decimation** (`ckDecimate` in `www/js/chartkit.js`): a series with more points than its marks have room for is
   drawn with fewer. Its points are put in columns along the time axis and each column keeps what shows at that size:

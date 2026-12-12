@@ -53,7 +53,7 @@ def cookie_suffix(base=None):
 
 
 def session_cookies():
-    """The session cookie's names, read in this order: over HTTPS, then plain HTTP's."""
+    """Both session cookie names (over HTTPS and plain HTTP), for clearing both on sign-out."""
     s = cookie_suffix()
     return COOKIE_HOST + s, COOKIE + s
 
@@ -137,33 +137,74 @@ MANAGED = {
                                "OUTBOUND_PROXY_PASSWORD_FILE, a Docker secret)",
 }
 _managed_warned = set()
+# (#1714) the ones that fail closed when the file NAME_FILE names can't be read, never as if unset (which would let
+# passwords sign in again): OIDC_ONLY stays on; the provider's issuer and client ID keep the value last read from the
+# file in this process, else have none, so signing in with the provider is off while Sign in with OIDC only, if on,
+# still refuses passwords (oidc.only)
+FAIL_CLOSED = {"OIDC_ONLY", "OIDC_ISSUER", "OIDC_CLIENT_ID"}
+_managed_last = {}   # (name, path) -> the text last read from it, for FAIL_CLOSED
 
 
 def managed(name):
     """(#1158) The value the environment manages for name (one of MANAGED), or None: NAME's text, else the contents of
     the file NAME_FILE names (a Docker secret), read at each use; stripped. A file that can't be read is None, said once
-    (its path, never its contents)."""
+    (its path, never its contents), except for FAIL_CLOSED's (#1714): see managed_state."""
+    return managed_state(name)[0]
+
+
+def managed_state(name):
+    """(value, problem) of managed(name): problem is None, or, where name is one of FAIL_CLOSED and NAME_FILE names a
+    file that can't be read now or is empty (#1714's review: one being written again), "can't be read" or "is empty";
+    then OIDC_ONLY's value is "1" (on), the others' the text last read from the file in this process, or None."""
     text = os.environ.get(name, "").strip()
     if text:
-        return text
+        return text, None
     path = os.environ.get(name + "_FILE", "").strip()
     if not path:
-        return None
+        return None, None
     try:
         with open(path, encoding="utf-8") as f:
-            return f.read().strip() or None
+            text = f.read().strip() or None
+        why = None if text is not None or name not in FAIL_CLOSED else "is empty"
     except (OSError, ValueError) as e:
-        if (name, path) not in _managed_warned:
-            _managed_warned.add((name, path))
-            print(f"{name}_FILE names {path}, which can't be read ({type(e).__name__}): it's as if unset.", flush=True)
-        return None
+        why = f"can't be read ({type(e).__name__})"
+    if why is None:
+        _managed_warned.discard((name, path))   # (said again should it fail again)
+        if name in FAIL_CLOSED:
+            _managed_last[(name, path)] = text
+        return text, None
+    closed = name in FAIL_CLOSED
+    kept = ("1" if name == "OIDC_ONLY" else _managed_last.get((name, path))) if closed else None
+    if (name, path) not in _managed_warned:
+        _managed_warned.add((name, path))
+        print(f"{name}_FILE names {path}, which {why}: {_unreadable_says(name, kept, why)}.", flush=True)
+    return kept, (why.split(" (")[0] if closed else None)
+
+
+def _unreadable_says(name, kept, why):
+    if name not in FAIL_CLOSED:
+        return "it's as if unset"
+    if name == "OIDC_ONLY":
+        return ("Sign in with OIDC only stays on (passwords and passkeys on their own don't sign in) until "
+                + ("it holds on or off" if why == "is empty" else "it can be read"))
+    until = "it holds a value" if why == "is empty" else "it can be read"
+    if kept is not None:
+        return f"the value last read from it is kept until {until}"
+    return (f"signing in with the provider is off until {until}, and with Sign in with OIDC only on, passwords and "
+            "passkeys on their own still don't sign in")
+
+
+def managed_from(name):
+    """(#1714) The variable a managed value of name would come from: NAME where it's set, else NAME_FILE."""
+    return name if os.environ.get(name, "").strip() else name + "_FILE"
 
 
 def managed_by(name):
     """The variable that manages name now (NAME or NAME_FILE), or None."""
     if os.environ.get(name, "").strip():
         return name
-    return name + "_FILE" if managed(name) is not None else None
+    value, problem = managed_state(name)
+    return name + "_FILE" if value is not None or problem else None
 
 
 # ---------------------------------------------------------------- the settings that tune the server (#999, #1158)
@@ -267,7 +308,9 @@ var("SYNC_MAX_RESOURCES", 20000, about="the most one pull fetches; the rest come
 var("SYNC_MAX_ATTACHMENT_MB", 50, about="a bigger attachment is left out, with a warning; the Sync defaults' ceiling")
 var("CONNECT_TIMEOUT", 30, about="seconds to wait for a vendor's answer")
 # SMART Health Links (shl.py): the one fetch a pasted link makes, after the person confirms. Everything it brings
-# (the manifest and every file in it) counts toward SHL_MAX_MB; each request gives up after SHL_TIMEOUT seconds.
+# (the manifest and every file in it) counts toward SHL_MAX_MB; each request gives up when its server sends nothing
+# for SHL_TIMEOUT seconds, or after four times that in all, redirects included; the whole link after eight times
+# that (shl.LINK_WAITS, #1550).
 var("SHL_MAX_MB", 64)
 var("SHL_MAX_FILES", 50)
 var("SHL_TIMEOUT", 20)

@@ -244,6 +244,34 @@ def _pt(p):
             "text": text, "rs": "report", "edge": edge}
 
 
+def convert(p, unit, to, a, b):
+    """A result of _series (_pt's dict) from unit into to, the value in that unit being value x a + b (units.py: exact
+    conversions only): its value, its text (its bound as printed), its range; what was reported kept as its "reported"
+    text (www/js/units.js applyUnits), the first conversion's where it's converted again (#1540: joined to its test's
+    first series, then put in this person's units), none where it says what's shown now. None where a number would
+    pass the largest float (said in no unit)."""
+    q = dict(p)
+    if p["v"] is not None:
+        x = p["v"] * a + b
+        if not common.finite(x):
+            return None
+        shown = p["text"] or fmt_num(p["v"])
+        q["reported"] = p.get("reported") or f"{shown} {units.said(unit)}".strip()
+        q["v"] = x
+        if p["text"] and ranges.common.value_number(p["text"]) is not None:   # its bound as printed ("<", "=<")
+            bound = ranges.common._BOUND.match(p["text"])
+            q["text"] = (bound.group(0).strip() if bound else "") + units.fmt(x, units.sig(shown))
+        if q["reported"] == f"{value_text(q)} {units.said(to)}".strip():
+            del q["reported"]
+    for k in ("lo", "hi"):
+        if p[k] is not None:
+            y = p[k] * a + b
+            if not common.finite(y):
+                return None
+            q[k] = float(units.fmt(y, units.sig(repr(p[k]))))
+    return q
+
+
 def _judged(p, name, unit, rcfg):
     """A result's range, flag and its range's source by the one rule (#752, server/ranges.py judge): its report's range and
     flag; where it gives a range and no flag, the flag worked out against it; where it gives neither, the range set in
@@ -307,7 +335,8 @@ def at_cell(p, row=False):
     the row's only range, the report's 3–17; a Then of 1.6 Low against its report's 1.7–2.4 beside 1.5–2.5 from settings)."""
     mine = own_range(p)
     other = row is not False and mine != (own_range(row) if row else ["no range given", ""])
-    return {"value": value_text(p), "date": p["d"], "flag": out_of_range(p), **({"own": mine} if other else {})}
+    return {"value": value_text(p), "date": p["d"], "flag": out_of_range(p), **({"own": mine} if other else {}),
+            **({"reported": p["reported"]} if p.get("reported") else {})}   # (#1540: shown in another unit, what was reported)
 
 
 def _series(data, rcfg=None):
@@ -317,8 +346,10 @@ def _series(data, rcfg=None):
     one), which the records' crossmatch.copies gave the one result's range (its edge with it, #780) and flag (#781: a
     copy with no range beside one with its report's range and Low kept the first, and the summary and a share link
     said 3.2 with neither), are one, with the sources of both (a "Same result" link's too: crossmatch.apply). Then each
-    result is judged by the one rule (#752). A lab in two units is a series in each, as the records page keeps it
-    (#438), none left out (#781: only the latest result's unit was kept, and a Low in the other went unsaid): the one
+    result is judged by the one rule (#752). A series in a unit that converts exactly to its test's first series' (its
+    "join", units.annotate: 131 g/L of hemoglobin beside g/dL) is put in that one's unit first, each result by convert,
+    what was reported kept beside it, so it's that trend as on the page (#1540). Otherwise a lab in two units is a
+    series in each, as the records page keeps it (#438), none left out (#781: only the latest result's unit was kept, and a Low in the other went unsaid): the one
     with the latest result under its name, the others in its "also", newest first (each() gives every one). rcfg:
     ranges.config(), for results whose report gives no range (#44). Copies crossmatch.copies keeps apart stay two, each
     with its own range and flag (the series' "apart": two the person said aren't the same, #833; two whose reports print
@@ -335,12 +366,20 @@ def _series(data, rcfg=None):
         unit, same = s.get("unit") or "", s.get("same") if isinstance(s.get("same"), dict) else {}
         apart = s.get("apart") if isinstance(s.get("apart"), dict) else {}
         unlisted = s.get("unlisted") if isinstance(s.get("unlisted"), dict) else {}
-        for n, raw in enumerate(s.get("pts") or []):
-            p = _pt(raw)
+        pts, judged = [_pt(raw) for raw in s.get("pts") or []], False
+        join = s.get("join")   # (#1540) in its test's first series' unit, as the page charts it (units.annotate)
+        if isinstance(join, list) and len(join) == 2 and isinstance(join[0], str) and join[0] and _num(join[1]) \
+                and common.finite(join[1]) and join[1] > 0:
+            # each judged in the unit it came in first, a range from Settings by that unit's (as the page applies
+            # them, before it converts: www/js/store.js), then converted with it
+            moved = [convert(_judged(p, s["name"], unit, rcfg), unit, join[0], join[1], 0.0) for p in pts]
+            if all(q is not None for q in moved):
+                pts, unit, judged = moved, join[0], True
+        for n, p in enumerate(pts):
             if p["d"]:
                 srcs = [label(s.get("imp")), *(label(x.get("imp")) for x in same.get(str(n)) or () if isinstance(x, dict))]
                 by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n)),
-                                                             "unlisted": bool(unlisted.get(str(n)))})
+                                                             "unlisted": bool(unlisted.get(str(n))), "judged": judged})
     out = {}
     for (name, unit), pts in by.items():
         pts.sort(key=lambda p: str(p["t"]))
@@ -354,7 +393,8 @@ def _series(data, rcfg=None):
             else:   # the same result again (crossmatch.copies made its copies one): once, from both sources
                 k["src"] += p["src"]
                 k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util.js labDraws)
-        pts = [{**_judged(p, name, unit, rcfg), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))} for p in kept]
+        pts = [{**(p if p.pop("judged") else _judged(p, name, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
+               for p in kept]
         pts.sort(key=lambda p: (str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
         out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts})
     for name, ss in out.items():
@@ -461,7 +501,9 @@ def build(db, pid, uid, profile_name, opts):
     trend_names = key_labs + [n for n in picked if isinstance(n, str) and n in series and n not in key_labs]
 
     out = {"profile": profile_name, "prepared": now, "date_format": date_format(db, uid), "for": upcoming[appt] if appt is not None else None,
-           "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE}
+           "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE,
+           # (#1567) how many lab results since then, and in all: with none since, both files say so first
+           "results": {"since": sum(p["d"] > since for s in each(series) for p in s["pts"]), "all": sum(len(s["pts"]) for s in each(series))}}
     if "out_of_range" in wanted:
         rows = []
         for s in each(series):   # a lab in two units: each its own row (#781)
@@ -473,7 +515,8 @@ def build(db, pid, uid, profile_name, opts):
             p = flagged[-1]
             rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": value_text(p), "unit": s["unit"],
                          "flag": out_of_range(p), "range": range_text(p), "date": p["d"], "source": p["src"],
-                         "out": len(flagged), "of": len(recent), "key": name in key_labs})
+                         "out": len(flagged), "of": len(recent), "key": name in key_labs,
+                         **({"reported": p["reported"]} if p.get("reported") else {})})   # (#1540, as at_cell)
         rows.sort(key=lambda r: r["label"].lower())
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
@@ -525,6 +568,16 @@ def build(db, pid, uid, profile_name, opts):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does
     out["notes"] = notes(out)
     return out
+
+
+def no_results(s):
+    """(#1567) What a summary with no lab results since its "since" day says first, the preview's (summary.js sumFind)
+    words too: "No results in the records yet." or "No results since <date>."; "" with results since then, or with
+    neither results section ticked."""
+    n = s.get("results") or {}
+    if n.get("since", 1) or not {"out_of_range", "trends"} & set(s["sections"]):
+        return ""
+    return f"No results since {fmt_date(s['since']['date'])}." if n.get("all") else "No results in the records yet."
 
 
 def uses_settings(r):
@@ -853,7 +906,7 @@ def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num
     cw = (pdfdoc.WIDTH - 2 * MARGIN - gap * (cols - 1)) / cols
     for i in range(0, len(rows), cols):
         part = rows[i:i + cols]
-        names = [pdfdoc.wrap(r["label"] + (f" ({units.said(r['unit'])})" if r["unit"] else ""), 8, cw, True)[:2] for r in part]
+        names = [pdfdoc.wrap(r["label"] + units.unit_after(r["label"], units.said(r["unit"])), 8, cw, True)[:2] for r in part]   # (#1695: once)
         tall = max(_chart_h(n, h) for n in names)
         lay.need(tall)
         for j, (r, n) in enumerate(zip(part, names)):
@@ -876,9 +929,16 @@ def now_cell(now, none="no new result"):
     if not now:
         return none
     own = f"\n({' '.join(w for w in now['own'] if w)})" if now.get("own") else ""
+    own += reported_line(now)
     if now.get("flag"):
         return (f"{now['value']} {now['flag']}  {_short(now['date'])}{own}",)
     return f"{now['value']}  {_short(now['date'])}{own}"
+
+
+def reported_line(x):
+    """(#1540) A cell's line saying what was reported where a result is shown in another unit ("(reported 131 g/L)"), as
+    the lab-day PDF says it; "" otherwise."""
+    return f"\n(reported {x['reported']})" if x.get("reported") else ""
 
 
 def _when(d):
@@ -916,9 +976,16 @@ def _render(s, charts):
         p.text(MARGIN, lay.y, line, 10, False, INK)
         lay.y -= 13
     lay.y += 5
+    lead = no_results(s)
+    if lead:   # (#1567) said first; the results sections with nothing in them are left out
+        lay.y -= 10
+        p.text(MARGIN, lay.y, lead, 11, True, INK)
+        lay.y -= 4
 
     labels, said = dict(sections()), s.get("notes") or notes(s)
     for sid in s["sections"]:
+        if lead and sid in ("out_of_range", "trends") and not s[sid]:
+            continue
         try:
             if sid == "out_of_range":
                 rows = s["out_of_range"]
@@ -929,7 +996,7 @@ def _render(s, charts):
                     continue
                 lay.table(sid, [("TEST", 140), ("RESULT", 72), ("FLAG", 42), ("RANGE", 96), ("DATE", 66), ("SOURCE", None)],
                           rows, lambda r: [r["label"] + (f"  ({r['out']} of {r['of']})" if r["of"] > 1 else ""),
-                                           f"{r['value']} {units.said(r['unit'])}".strip(), (r["flag"],), r["range"] or "not given",
+                                           f"{r['value']} {units.said(r['unit'])}".strip() + reported_line(r), (r["flag"],), r["range"] or "not given",
                                            _when(r["date"]), r["source"]])
                 lay.note(said["out_of_range"], 7.5)   # what each is judged against (#717, #752), as the preview says it
                 if any(r["range"].endswith("(settings)") for r in rows):
@@ -941,7 +1008,7 @@ def _render(s, charts):
                     lay.note("None of the key labs has results. Pick labs on the summary page, or set the key labs in Settings.")
                     continue
                 lay.table(sid, TREND_COLS,
-                          rows, lambda r: [f"{r['label']}" + (f" ({units.said(r['unit'])})" if r["unit"] else ""),
+                          rows, lambda r: [r["label"] + units.unit_after(r["label"], units.said(r["unit"])),   # (#1695: once)
                                            now_cell(r["then"], "none before"),
                                            now_cell(r["now"]), r["change"] or "", str(r["since"]), None,
                                            (r["now"] or {}).get("range") or ""],

@@ -5,7 +5,7 @@ keys it holds, never a key), nothing holds health data, and nothing is contacted
 The way it's deployed: SANGUITY_DEPLOYMENT, which each of deploy/'s templates and both compose files set
 (deploy/check.py checks), and the all-in-one container sets for itself (docker/allinone.py). Unset (the server started
 some other way, or from an install from before #1004): "other", which names each place."""
-import os
+import functools, os, re
 
 from . import config, crypto, server_settings, settings
 
@@ -69,6 +69,31 @@ KINDS = {
               "logs": (None, "the server's own output (with Docker: docker compose logs app, or docker logs)"),
               "mounts": {}},
 }
+
+
+# (#1597) how to update, for each way it's deployed but "other": (README.md#updating's name for it, what to do, the
+# commands), README's words and commands as they are there (tests/test_outside.py compares them), shown by the
+# update notice (Install → General → This server); an install that isn't named gets every one
+UPDATE = {
+    "release": ("A release install", "back up, then pick the new version and start it (if .env sets SANGUITY_VERSION, "
+                "change it to the new version, or the old one is pulled again):",
+                ["curl -fsSL -o compose.yaml https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml",
+                 "docker compose pull && docker compose up -d"]),
+    "compose": ("A checkout install", "back up, then run the update command in the checkout's folder:",
+                ["git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d"]),
+    "truenas": ("The TrueNAS app", "back up, then in TrueNAS: Apps, Sanguity, then Update.", []),
+    "unraid": ("Unraid", "back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.", []),
+    "casaos": ("CasaOS", "back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update.", []),
+    "allinone": ("The all-in-one container, run by itself", "back up, then pull the new image, and remove the container "
+                 "and run it again with the same docker run options:", ["docker pull ghcr.io/sanguity/sanguity:latest"]),
+}
+
+
+def update_ways():
+    """(#1597) [{"kind", "title", "say", "commands"}]: how to update this server, for the way it's deployed; every
+    way where it isn't named."""
+    kind = deployment()
+    return [{"kind": k, "title": t, "say": say, "commands": c} for k, (t, say, c) in UPDATE.items() if kind in (k, "other")]
 
 
 # (#1367) About's "Settings" row: where the install settings are changed; the container's own are KINDS' "settings"
@@ -135,13 +160,61 @@ CONFIG_FILES = ("sources.json", "settings.json", "corrections.json")   # read by
 STAGE = "beta"   # (#1196) the release's stage, in words beside the version (footer, About, release title, notes, README); "" for none
 
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # a checkout's top: its CHANGELOG.md and .git
+
+
+def _release(root):
+    """(#1405) The last released version a checkout's CHANGELOG.md names (its last `## [X.Y.Z]` heading), or None."""
+    try:
+        with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
+            found = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", f.read(), re.M)
+    except OSError:
+        return None
+    return found[0] if found else None   # (the newest is first)
+
+
+def _commit(root):
+    """(#1405) The checked-out commit's first 7 characters, read from .git/HEAD (and its ref, or packed-refs) without
+    running git; None where it can't be read."""
+    git = os.path.join(root, ".git")
+    try:
+        with open(os.path.join(git, "HEAD"), encoding="utf-8") as f:
+            head = f.read().strip()
+        if head.startswith("ref:"):
+            ref = head[4:].strip()
+            try:
+                with open(os.path.join(git, *ref.split("/")), encoding="utf-8") as f:
+                    head = f.read().strip()
+            except OSError:
+                with open(os.path.join(git, "packed-refs"), encoding="utf-8") as f:
+                    head = next((ln.split()[0] for ln in f if ln.strip().endswith(" " + ref)), "")
+    except OSError:
+        return None
+    return head[:7] if re.fullmatch(r"[0-9a-f]{40,64}", head) else None
+
+
+@functools.lru_cache(maxsize=8)
+def _checkout_label(root):
+    """(#1405) "<last release>-dev (<commit>)" for the checkout at root, read once: every /api/me says it, and a
+    checkout's CHANGELOG.md is half a megabyte (a pull takes a restart to run anyway)."""
+    rel, commit = _release(root), _commit(root)
+    return (f"{rel}-dev" if rel else "a checkout") + (f" ({commit})" if commit else "")
+
+
 def version():
     """{"version": SANGUITY_IMAGE_VERSION or None, "checkout": True for a checkout of the source (no release number),
-    "stage": STAGE or None}:
-    the released image sets it as it's built (docker/app.Dockerfile); "dev" is an image built without one. (#1158) Never
-    SANGUITY_VERSION: a release's .env sets that to pick the image's tag, and the compose files hand .env to the app."""
+    "stage": STAGE or None, "label": how it's named to a person}: the released image sets the version as it's built
+    (docker/app.Dockerfile); "dev" is an image built without one. (#1158) Never SANGUITY_VERSION: a release's .env sets
+    that to pick the image's tag, and the compose files hand .env to the app. The label is the version, or for a
+    checkout "<last release>-dev (<commit>)", what can't be read left out ("0.3.0-dev", "a checkout") (#1405)."""
     v = os.environ.get("SANGUITY_IMAGE_VERSION", "").strip()
-    return {"version": v if v and v != "dev" else None, "checkout": deployment() == "compose" or not v or v == "dev", "stage": STAGE or None}
+    v = v if v and v != "dev" else None
+    checkout = deployment() == "compose" or not v
+    if v and not checkout:
+        label = v
+    else:
+        label = _checkout_label(ROOT)
+    return {"version": v, "checkout": checkout, "stage": STAGE or None, "label": label}
 
 
 def about():

@@ -65,20 +65,24 @@ def file_name(k):
 
 
 def when(s):
-    """"2026-10-03 08:15:00 -0400" (or ISO 8601 with an offset) -> an aware datetime, or None."""
+    """"2026-10-03 08:15:00 -0400" (or ISO 8601 with an offset) -> an aware datetime, or None. None in year 1 or 9999
+    too (#1486): with an offset, it can be past the calendar's edge in UTC."""
     if not isinstance(s, str):
         return None
     s = " ".join(s.replace(" ", " ").split())
+    t = None
     for fmt in ("%Y-%m-%d %H:%M:%S %z", "%Y-%m-%d %I:%M:%S %p %z"):
         try:
-            return datetime.strptime(s, fmt)
+            t = datetime.strptime(s, fmt)
+            break
         except ValueError:
             pass
-    try:
-        t = datetime.fromisoformat(s.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else None
+    if t is None:
+        try:
+            t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return t if t.tzinfo and 1 < t.year < 9999 else None
 
 
 def _num(v):
@@ -298,11 +302,8 @@ def shared_rows(summary, start=None, end=None):
     except (ZoneInfoNotFoundError, ValueError):
         tz = timezone.utc
     for e in (summary or {}).get("ecg") or []:
-        t = when(e.get("start")) if isinstance(e, dict) else None
-        try:
-            day = t.astimezone(tz).date().isoformat() if t else ""
-        except OverflowError:   # (9999-12-31 or year 1 in a zone: the day it is written)
-            day = t.date().isoformat()
+        t = when(e.get("start")) if isinstance(e, dict) else None   # (never in year 1 or 9999, #1486: no overflow)
+        day = t.astimezone(tz).date().isoformat() if t else ""
         if not day or (start and day < start) or (end and day > end):
             continue
         rec = e.get("type") == "ecg"

@@ -83,6 +83,18 @@ def sealed_keys(doc):
     rx._keys.update(sig=False, doc=None)
 
 
+def plain_cycle(con):
+    """(#1546) Every plain value in a sanguity.db that says cycle: [(table, column, value)]. Sealed fields aside."""
+    out = []
+    for (t,) in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall():
+        cur = con.execute(f'SELECT * FROM "{t}"')
+        cols = [d[0] for d in cur.description]
+        for row in cur:
+            out += [(t, c, v) for c, v in zip(cols, row)
+                    if isinstance(v, str) and not v.startswith(crypto.FIELD) and "cycle" in v.replace(TMP, "").lower()]   # (TMP: this test's own)
+    return out
+
+
 def archived(slot):
     """Every archived upload of a slot, as text."""
     return [rx.read_raw(p).decode() for _, p in rx.raw_files(slot)]
@@ -204,6 +216,11 @@ class Records(unittest.TestCase):
         self.assertIs(cycle.keep(body, False), body, "nothing to take out: the upload as it came, byte for byte")
 
 
+    def test_deletions_that_arent_a_list(self):   # #1479
+        for p in ({"source": "health_connect", "deleted_records": 5}, {"deleted_records": "menstruation_flow"}):
+            self.assertFalse(cycle.holds(p), p)
+            self.assertFalse(cycle.has_any(p), p)
+
     def test_other_reproductive_records_go_with_the_cycle_records(self):   # #1239.5
         """Pregnancy and its tests, contraceptive, progesterone tests, lactation, the cycle-deviation notices: off,
         taken out of a phone's upload and an uploaded export.xml as the cycle records are; on, kept as they are."""
@@ -269,9 +286,9 @@ class App(unittest.TestCase):
         hdr = {"Authorization": f"Bearer {self.secret}"} if hae_app else {"X-Signature": signed(body, self.secret)}
         req = urllib.request.Request(f"http://127.0.0.1:{self.http.server_address[1]}/ingest", data=body, headers=hdr, method="POST")
         self.assertEqual(urllib.request.urlopen(req).status, 200)
-        slot, kept, digest = rx.work.get(timeout=5)
+        slot, path, digest = rx.work.get(timeout=5)   # where it's archived (#1482)
         store = self.stores.setdefault(slot, rx.Store(slot))
-        store.ingest(json.loads(kept), digest)
+        store.ingest(json.loads(rx.read_raw(path)), digest)
         store.save()
         store.write_summary()
         return store
@@ -421,7 +438,9 @@ class App(unittest.TestCase):
         try:
             self.assertIsNone(db.execute("SELECT 1 FROM settings WHERE key=? AND profile_id=?", (cycle_tracking.KEY, self.pid)).fetchone())
             log = [json.loads(crypto.dec(r["detail"])) for r in db.execute(
-                "SELECT detail FROM activity WHERE profile_id=? AND action='cycle' ORDER BY id", (self.pid,))]
+                "SELECT detail FROM activity WHERE profile_id=? AND action='settings' ORDER BY id", (self.pid,))]
+            # (#1546) nor anything else plain in sanguity.db: each change is logged as a setting, its kind sealed
+            self.assertEqual(plain_cycle(db), [], "nothing outside sealed fields says it was ever on")
         finally:
             db.close()
         doc = json.loads(crypto.read_file(rx.KEYS_FILE))
@@ -435,6 +454,7 @@ class App(unittest.TestCase):
                     f.write(tar.extractfile("sanguity.db").read())
             con = sqlite3.connect(os.path.join(t, "db"))
             self.assertEqual(con.execute("SELECT COUNT(*) FROM settings WHERE key=?", (cycle_tracking.KEY,)).fetchone()[0], 0)
+            self.assertEqual(plain_cycle(con), [], "nor in a backup made then (#1546)")
             con.close()
         rx.cycle_sweep(self.stores)
         # (#946) and the receiver's cycle.json and its own note of the deletion go, as the app has seen it done
@@ -443,7 +463,7 @@ class App(unittest.TestCase):
         self.post(ldc(seq=4))
         self.assertFalse(any("menstru" in t for t in archived(self.slot)), "off again: left out again")
         self.assertEqual(self.stores[self.slot].db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0)
-        self.assertEqual(log, [{"change": "on"}, {"change": "delete"}, {"change": "off"}], "logged, never a record")
+        self.assertEqual(log, [{"kind": "cycle", "change": c} for c in ("on", "delete", "off")], "logged, never a record")
         self.assertNotIn("_cycle", json.dumps(self.c["robin"].get(f"/api/profiles/{self.pid}/settings").json()))
 
     # ---- uploaded Apple Health exports (#223): read only while tracking is on, kept apart, deleted with the rest
@@ -897,7 +917,10 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         """An upload's export.xml is written again (strip_uploads) in a child process (server.sandbox), with its
         memory and time limit, not in the server's: an 88 KB zip of '<a>' opened and never closed took the server up
         by 810 MB (expat keeps each open element), and a DOCTYPE giving <Record> 400,000 default attributes held an
-        upload's finish, and every other upload's behind it, for 33 s per 500 records. Each is left as it came."""
+        upload's finish, and every other upload's behind it, for 33 s per 500 records. The first is refused at its time
+        limit and not kept (#1545: it would keep what it mustn't), and the finish says so; the second, not well-formed,
+        is either refused so (the child out of its memory) or left as it came (expat out of its memory: not
+        well-formed, which its import refuses, #547), as the child's memory runs out in one or the other."""
         import time
         from unittest import mock
         from server import sandbox
@@ -909,19 +932,27 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         c = self.c["robin"]
         self.addCleanup(self._drop_uploads, pid)
 
-        def finish(body):
+        def finish(body, refused):
             up = c.post(f"/api/profiles/{pid}/uploads", headers=H).json()["id"]
             self.assertEqual(c.put(f"/api/profiles/{pid}/uploads/{up}/files", params={"path": "apple_health_export/export.xml"},
                                    content=body, headers={**H, "Content-Type": "application/octet-stream"}).status_code, 200)
             t = time.monotonic()
-            self.assertEqual(c.post(f"/api/profiles/{pid}/uploads/{up}/finish", headers=H).status_code, 200)
+            r = c.post(f"/api/profiles/{pid}/uploads/{up}/finish", headers=H)
             took = time.monotonic() - t
+            if refused is None:   # (either)
+                refused = r.status_code == 422
+            self.assertEqual(r.status_code, 422 if refused else 200, r.text)
             d = dbm.connect()
             try:
-                (got,) = [crypto.read_file(p) for u, rel, p in uploads.stored_files(d, pid) if u == up]
+                got = [crypto.read_file(p) for u, rel, p in uploads.stored_files(d, pid) if u == up]
             finally:
                 d.close()
-            self.assertEqual(got, body, "left as it came")
+            if refused:
+                self.assertIn("more time or memory", r.json()["detail"])
+                self.assertIn("wasn't kept", r.json()["detail"])
+                self.assertEqual(got, [], "not kept")
+            else:
+                self.assertEqual(got, [body], "left as it came")
             return took
 
         def rss():
@@ -930,11 +961,11 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         rec = b'<Record type="HKCategoryTypeIdentifierSexualActivity"/>\n'
         dtd = b"<!DOCTYPE HealthData [\n<!ATTLIST Record\n" + b"".join(b' a%d CDATA "x"\n' % i for i in range(100_000)) + b">\n]>\n"
         with mock.patch.object(sandbox, "SECONDS", 2):
-            took = finish(b'<?xml version="1.0"?>\n<!-- <HealthData -->\n' + dtd + b"<HealthData>\n" + rec * 1000 + b"</HealthData>\n")
+            took = finish(b'<?xml version="1.0"?>\n<!-- <HealthData -->\n' + dtd + b"<HealthData>\n" + rec * 1000 + b"</HealthData>\n", True)
         self.assertLess(took, 8, "s: the rewrite stopped at its time limit")
         before = rss()
         with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2):
-            finish(b'<?xml version="1.0"?>\n<HealthData>' + b"<a>" * (16 * 1024 ** 2 // 3))
+            finish(b'<?xml version="1.0"?>\n<HealthData>' + b"<a>" * (16 * 1024 ** 2 // 3), None)
         self.assertLess(rss() - before, 300, "MB the server grew by")
 
     def test_9d4_a_rewrite_holds_only_its_own_profiles_uploads(self):   # #1186
@@ -968,7 +999,7 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
             time.sleep(3)   # (its child started)
             finish(self.c["kim"], theirs, b'<?xml version="1.0"?>\n<HealthData>\n' + rec * 50 + b"</HealthData>\n", plain)
             t.join()
-        self.assertEqual((crafted[0], plain[0]), (200, 200))
+        self.assertEqual((crafted[0], plain[0]), (422, 200), "the crafted one refused at its limit, not kept (#1545)")
         self.assertGreaterEqual(crafted[1], 11, "s: the crafted one ran to its time limit")
         self.assertLess(plain[1], 4, "s: the other profile's didn't wait for it")
 
@@ -1006,7 +1037,7 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
             finish(self.c["kim"], theirs, b'<?xml version="1.0"?>\n<HealthData>\n' + rec * 50 + b"</HealthData>\n", plain)
             for t in ts:
                 t.join()
-        self.assertEqual([c[0] for c in crafted] + plain[:1], [200] * 4)
+        self.assertEqual([c[0] for c in crafted] + plain[:1], [422] * 3 + [200], "the crafted ones refused, not kept (#1545)")
         self.assertGreaterEqual(max(c[1] for c in crafted), 11, "s: the third waited for the other two, at 4 s each")
         self.assertLess(plain[1], 4, "s: another account's didn't wait for them")
 
@@ -1036,6 +1067,165 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
             (got,) = [crypto.read_file(p) for u, rel, p in uploads.stored_files(db, pid) if u == up]
             self.assertEqual(got, body, "as it came")
             self.assertEqual(cycle_tracking.strip_uploads(db, pid, up), 1, "written again once it can be")
+        finally:
+            db.close()
+
+    def test_9d7_a_rewrite_the_child_was_refused_is_said_and_tried_again(self):   # #1545
+        """A rewrite the child was refused (past its time or memory, or killed by the system under memory pressure) was
+        passed over as a file that can't be read (sandbox.Refused is a ValueError): the export kept its cycle records,
+        unsaid, and strip_old marked it done for good. NotRewritten names it now, in words, the file is as it came, and
+        the next start tries it again."""
+        from unittest import mock
+        from server import sandbox, uploads
+        body = (b'<?xml version="1.0"?>\n<HealthData>\n <Record type="HKCategoryTypeIdentifierSexualActivity"/>\n'
+                b' <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowLight"/>\n</HealthData>\n')
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Ola (fictional)", owner_id=self.uid["robin"])
+            up = uploads.create(db, pid, self.uid["robin"])
+            uploads.add_file(db, pid, up, "apple_health_export/export.xml", io.BytesIO(body))
+            uploads.finish(db, pid, up, unzip=False)
+
+            def kept():
+                (got,) = [crypto.read_file(p) for u, rel, p in uploads.stored_files(db, pid) if u == up]
+                return got
+            with mock.patch.object(sandbox, "run", side_effect=sandbox.Refused()):
+                with self.assertRaises(cycle_tracking.NotRewritten) as caught:
+                    cycle_tracking.strip_uploads(db, pid, up)
+                self.assertEqual(caught.exception.failed, ["Refused"])
+                self.assertIn("more time or memory than this server allows", caught.exception.said)
+                self.assertNotIn("room", caught.exception.said, "not a disk that's full")
+                self.assertEqual(kept(), body, "as it came")
+                # at a start: said, and noted to be tried again (9d8: the uploads after it go on meanwhile)
+                dbm.meta_set(db, cycle_tracking.STRIPPED, f"{up}:{up - 1}")
+                self.assertEqual(cycle_tracking.strip_old(db), 0)
+                self.assertEqual(cycle_tracking._refusals(db), {f"s{up}": 1}, "tried again at the next start")
+            self.assertEqual(cycle_tracking.strip_old(db), 2, "the next start: both left out")
+            self.assertEqual(dbm.meta_get(db, cycle_tracking.STRIPPED), f"{up}:{up}")
+            self.assertEqual(cycle_tracking._refusals(db), {}, "done: not tried again")
+            self.assertFalse([w for w in HK_CYCLE + HK_NEVER if w in kept().lower()])
+        finally:
+            db.close()
+
+    def test_9d8_an_export_always_refused_holds_up_no_other_and_is_given_up_after_three_starts(self):   # #1545
+        """A rewrite refused at every start (a file past the child's limits) stopped strip_old there, so every upload
+        after it waited, and each start spent up to the child's whole time on it again, start-up holding the app lock;
+        a deletion's retry at start (restored) the same. Now a refusal alone carries on to the next upload, and after
+        three starts that one is said once (no profile, no upload named) and not tried at start again: the deletion it
+        holds up is still not done on the page."""
+        import contextlib
+        from unittest import mock
+        from server import sandbox, uploads
+        body = (b'<?xml version="1.0"?>\n<HealthData>\n <Record type="HKCategoryTypeIdentifierSexualActivity"/>\n'
+                b' <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowLight"/>\n</HealthData>\n')
+        db = dbm.connect()
+        try:
+            old, deleting = (prof.create_profile(db, f"{n} (fictional)", owner_id=self.uid["robin"]) for n in ("Pia", "Rae"))
+        finally:
+            db.close()
+        self.addCleanup(self._drop_uploads, old, deleting)
+        real, ran, refuse = sandbox.run, [], set()
+
+        def run(target, *a, **k):
+            if target == "server.uploads:rewritten" and a[1] in refuse:
+                ran.append(a[1])
+                raise sandbox.Refused()
+            return real(target, *a, **k)
+        db = dbm.connect()
+        try:
+            def put(pid):
+                up = uploads.create(db, pid, self.uid["robin"])
+                uploads.add_file(db, pid, up, "apple_health_export/export.xml", io.BytesIO(body))
+                uploads.finish(db, pid, up, unzip=False)
+                return up, next(p for u, rel, p in uploads.stored_files(db, pid) if u == up)
+
+            def holds(path):
+                return any(w in crypto.read_file(path).lower() for w in HK_CYCLE + HK_NEVER)
+            (bad, bad_path), (good, good_path) = put(old), put(old)
+            refuse.add(bad_path)
+            dbm.meta_set(db, cycle_tracking.STRIPPED, f"{good}:{bad - 1}")   # (as an older version kept them)
+            said = io.StringIO()
+            with mock.patch.object(sandbox, "run", side_effect=run), contextlib.redirect_stdout(said):
+                for start in range(1, 5):
+                    cycle_tracking.strip_old(db)
+                    self.assertFalse(holds(good_path), "the one after it written again, at the first start")
+                    self.assertTrue(holds(bad_path))
+                    self.assertEqual(len(ran), min(start, 3), f"start {start}: tried three times, then not at start")
+            self.assertEqual(dbm.meta_get(db, cycle_tracking.STRIPPED), f"{good}:{good}")
+            self.assertEqual(said.getvalue().count("isn't tried again at start"), 1, said.getvalue())
+            self.assertFalse(re.findall(r"\d", re.sub(r"^\d+ |at \d+ starts", "", said.getvalue(), flags=re.M)), "no upload named")
+            # a deletion's retry at start (restored): the same, and the deletion is still not done
+            ran.clear()
+            with dbm.transaction(db):
+                cycle_tracking.turn(db, deleting, True, self.uid["robin"])
+            (bad2, bad2_path), (good2, good2_path) = put(deleting), put(deleting)
+            refuse.add(bad2_path)
+            with dbm.transaction(db):   # everything deleted, and a stop before the app's part was done
+                cycle_tracking.delete_all(db, deleting, self.uid["robin"])
+            said = io.StringIO()
+            with mock.patch.object(sandbox, "run", side_effect=run), contextlib.redirect_stdout(said):
+                for start in range(1, 5):
+                    cycle_tracking.restored(db)
+                    self.assertFalse(holds(good2_path), "the other upload written again, at the first start")
+                    self.assertTrue(holds(bad2_path))
+                    self.assertEqual(ran.count(bad2_path), min(start, 3), f"start {start}")
+                    self.assertTrue(cycle_tracking.owed(db, deleting), "still owed")
+            self.assertEqual(said.getvalue().count("isn't tried again at start"), 1, said.getvalue())
+            self.assertFalse(re.findall(r"\d", re.sub(r"^(Deleting cycle records: )?\d+ |at \d+ starts", "", said.getvalue(), flags=re.M)),
+                             "no profile or upload named")
+            self.assertIsNone(cycle_tracking.status(db, deleting, "owner")["deletion"]["done"], "not done, on the page")
+            uploads.discard(db, deleting, bad2)   # once it's gone, the deletion is done
+            self.assertEqual(cycle_tracking.restored(db), 1)
+            self.assertFalse(cycle_tracking.owed(db, deleting))
+        finally:
+            db.close()
+
+    def test_9d9_an_upload_with_two_refused_exports_is_tried_at_three_starts(self):   # #1545
+        """A deletion's retry at start counted a refusal once a file: an upload with two exports refused was counted
+        twice a start, so its count passed TRIES without reaching it, was never said to be given up, and each start
+        said it would be tried again. Now an upload counts once a start: tried at three starts, said once, not tried
+        at a fourth, and "tried again" said only while it is."""
+        import contextlib
+        from unittest import mock
+        from server import sandbox, uploads
+        body = (b'<?xml version="1.0"?>\n<HealthData>\n'
+                b' <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowLight"/>\n</HealthData>\n')
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Sif (fictional)", owner_id=self.uid["robin"])
+        finally:
+            db.close()
+        self.addCleanup(self._drop_uploads, pid)
+        real, ran = sandbox.run, []
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                cycle_tracking.turn(db, pid, True, self.uid["robin"])
+            up = uploads.create(db, pid, self.uid["robin"])
+            for rel in ("apple_health_export/export.xml", "older/apple_health_export/export.xml"):
+                uploads.add_file(db, pid, up, rel, io.BytesIO(body))
+            uploads.finish(db, pid, up, unzip=False)
+            paths = {p for u, rel, p in uploads.stored_files(db, pid) if u == up}
+            self.assertEqual(len(paths), 2)
+
+            def run(target, *a, **k):
+                if target == "server.uploads:rewritten" and a[1] in paths:
+                    ran.append(a[1])
+                    raise sandbox.Refused()
+                return real(target, *a, **k)
+            with dbm.transaction(db):   # everything deleted, and a stop before the app's part was done
+                cycle_tracking.delete_all(db, pid, self.uid["robin"])
+            said = io.StringIO()
+            with mock.patch.object(sandbox, "run", side_effect=run), contextlib.redirect_stdout(said):
+                for start in range(1, 5):
+                    cycle_tracking.restored(db)
+                    self.assertEqual(len(ran), 2 * min(start, 3), f"start {start}: both files, at three starts")
+                    self.assertTrue(cycle_tracking.owed(db, pid))
+            self.assertEqual(said.getvalue().count("isn't tried again at start"), 1, said.getvalue())
+            self.assertEqual(said.getvalue().count("It's tried again at the next start"), 2, said.getvalue())
+            uploads.discard(db, pid, up)   # once it's gone, the deletion is done (and owes nothing to a later test's start)
+            cycle_tracking.restored(db)
+            self.assertFalse(cycle_tracking.owed(db, pid))
         finally:
             db.close()
 
@@ -1120,8 +1310,9 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
                          "uploaded while it's off: none kept")
 
     def _drop_uploads(self, *pids):
-        """Remove the profiles' uploads: the crafted exports of 9d3-9d5, each left as it came, would otherwise be read
-        again by a later test's strip_old (9e: every ready upload, #1205) at the child's full time limit, 10 minutes."""
+        """Remove the profiles' uploads: a crafted export left as it came (9g2, or 9d3-9d5 should one be kept) would
+        otherwise be read again by a later test's strip_old (9e: every ready upload, #1205) at the child's full time
+        limit, 10 minutes."""
         from server import uploads
         db = dbm.connect()
         try:
@@ -1270,8 +1461,9 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         body = b'<?xml version="1.0"?>\n<HealthData>' + b"<a>" * (8 * 1024 ** 2 // 3)
         from server.importers import apple_health
         here = AssertionError("an uploaded export read in the server's own process")   # (the child has its own)
-        with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2), mock.patch.object(apple_health, "stripped", side_effect=here):
-            up = self._upload(pid, {"apple_health_export/export.xml": body})
+        with mock.patch.object(apple_health, "without", side_effect=here), mock.patch.object(apple_health, "stripped", side_effect=here):
+            up = self._upload(pid, {"apple_health_export/export.xml": body})   # (kept: its finish's rewrite, in the child, isn't
+        with mock.patch.object(sandbox, "MEMORY", 400 * 1024 ** 2), mock.patch.object(apple_health, "stripped", side_effect=here):   # refused at the full limit, #1545)
             self.assertEqual(self._kept(pid, up)[(up, "apple_health_export/export.xml")], body, "left as it came")
             before = rss()
             r = c.get(f"/api/profiles/{pid}/export")
@@ -1601,6 +1793,157 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         finally:
             db.close()
 
+    def test_9l_a_deletion_reaches_job_rows_and_what_a_restore_set_aside(self):   # #1591
+        """Turning tracking off (or deleting everything) left a saved import's job row counting the cycle records it
+        brought ("cycle" in its sealed summary, in every backup after, once the setting was forgotten: #935's kind of
+        trace), and a cancelled preview's its counts; and the profile's data a restore set aside (before-restore-<time>/,
+        kept 30 days) kept every one of them: the imports' own, the uploaded exports' and a waiting preview's. Now the
+        job rows count none, and the set-aside copy of the profile's data is done as the live one is, up to the ids the
+        deletion covers: its cycle files deleted (an import's own, an uploaded Sanguity export's cycle/cycle.json), its
+        Apple Health exports and previews written again without them. Another profile's set-aside data is left, and so
+        is another person's set aside under this profile's number (a backup from another copy of the install, #1189:
+        another profiles.uid in the database set aside with it)."""
+        import shutil, sqlite3
+        from server import backup, uploads
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Lin (fictional)", owner_id=self.uid["robin"])
+            other = prof.create_profile(db, "Mae (fictional)", owner_id=self.uid["robin"])
+        finally:
+            db.close()
+        flow = ('<Record type="HKCategoryTypeIdentifierMenstrualFlow" sourceName="Test Phone" startDate="{0} 00:00:00 -0500" '
+                'endDate="{0} 00:00:00 -0500" value="HKCategoryValueMenstrualFlowMedium"/>\n')
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n<ExportDate value="2026-11-13 09:00:00 -0500"/>\n'
+               + flow.format("2026-11-09") + flow.format("2026-11-10") + "</HealthData>\n").encode()
+        self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": True}, headers=H).status_code, 200)
+        _, done = self.import_export(pid, xml=xml)
+        waiting, _ = self.import_export(pid, confirm=False, xml=xml.replace(b"2026-11-", b"2026-10-"))
+        self.assertEqual((done.get("cycle"), waiting["counts"].get("cycle")), (2, 2))
+
+        def summaries():
+            d = dbm.connect()
+            try:
+                return {r["id"]: json.loads(crypto.dec(r["summary"])) for r in d.execute(
+                    "SELECT id, summary FROM jobs WHERE profile_id=? AND summary IS NOT NULL", (pid,))}
+            finally:
+                d.close()
+        self.assertEqual(summaries()[done["id"]].get("cycle"), 2)
+        # a restore set the profile's data aside (as restore() moves it: profiles/<id>/ whole), and an Apple Health
+        # export uploaded to it; an uploaded Sanguity export's cycle/cycle.json beside it (#918); another profile's
+        # data, and an upload past the ids the deletion covers (a restored database's, #1205), are left
+        aside = os.path.join(TMP, "before-restore-20261201-120000")
+        self.addCleanup(shutil.rmtree, aside, True)
+        mine, theirs = (os.path.join(aside, "profiles", str(p)) for p in (pid, other))
+        shutil.copytree(prof.profile_dir(pid), mine)
+        shutil.copytree(prof.profile_dir(pid), theirs)
+        up = done["upload_id"]
+        shutil.copytree(os.path.join(mine, "uploads", str(up)), os.path.join(mine, "uploads", str(up + 1000)))
+        cycle_json = json.dumps({"note": "Menstrual cycle records from the phone apps, as recorded: Sanguity doesn't predict or "
+                                 "interpret them.", "spans": [{"from": "2026-11-09"}], "marks": []}, indent=1).encode()
+        crypto.write_file(os.path.join(mine, "uploads", str(up), "f-cycle-json"), cycle_json)
+        stranger = os.path.join(TMP, "before-restore-20261202-120000")   # another person's, with this profile's number
+        self.addCleanup(shutil.rmtree, stranger, True)
+        shutil.copytree(prof.profile_dir(pid), os.path.join(stranger, "profiles", str(pid)))
+        d = dbm.connect()
+        try:
+            uid = d.execute("SELECT uid FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        finally:
+            d.close()
+        for where, who in ((aside, uid), (stranger, "another-person")):   # (the database set aside with it)
+            con = sqlite3.connect(os.path.join(where, "sanguity.db"))
+            con.execute("CREATE TABLE profiles(id INTEGER PRIMARY KEY, uid TEXT)")
+            con.execute("INSERT INTO profiles(id, uid) VALUES(?, ?)", (pid, who))
+            con.commit()
+            con.close()
+        self.assertEqual([r["name"] for r in backup.replaced()], [os.path.basename(aside), os.path.basename(stranger)])
+
+        def held(base):
+            """What of the cycle records the folder holds: the imports' own files, records in its uploads (an Apple
+            Health export, an uploaded Sanguity export's cycle.json) and previews."""
+            out = set()
+            for p in glob.glob(os.path.join(base, "**", "*"), recursive=True):
+                if not os.path.isfile(p) or p.endswith(".db"):
+                    continue
+                if os.sep + os.path.join("watch", "cycle") + os.sep in p:
+                    out.add("imported")
+                body = crypto.read_file(p).lower()
+                if any(w in body for w in HK_CYCLE):
+                    out.add("upload" if os.sep + "uploads" + os.sep in p else "preview")
+                if b"menstrual cycle records from the phone apps" in body:
+                    out.add("cycle.json")
+                if os.sep + "previews" + os.sep in p and b'"cycle"' in body:
+                    out.add("preview")
+            return out
+        self.assertEqual(held(mine), {"imported", "upload", "preview", "cycle.json"})
+        self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": False}, headers=H).status_code, 200)
+        for jid, v in summaries().items():
+            self.assertNotIn("cycle", v, f"job {jid}")
+            self.assertNotIn("cycle", v.get("counts") or {}, f"job {jid}")
+        self.assertEqual(held(os.path.join(mine, "watch")) | held(os.path.join(mine, "previews")), set())
+        self.assertEqual(held(os.path.join(mine, "uploads", str(up))), set())
+        self.assertEqual(sorted(os.listdir(os.path.join(mine, "uploads", str(up)))),
+                         sorted(n for n in os.listdir(os.path.join(theirs, "uploads", str(up)))), "the export kept, without them")
+        self.assertEqual(held(os.path.join(mine, "uploads", str(up + 1000))), {"upload"}, "past the deletion's ids: left")
+        self.assertEqual(held(theirs), {"imported", "upload", "preview"}, "another profile's: left")
+        self.assertEqual(held(stranger), {"imported", "upload", "preview"}, "another person's with its number: left")
+        st = self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()
+        self.assertFalse(st["deletion"]["uploads_left"], "the app's part done")
+
+    def test_9l2_a_set_aside_database_without_uid_or_that_cant_be_read(self):   # #1591
+        """The profile a restore set aside is told by backup._same_profiles' identity: profiles.uid, or 'p<id>.<created>'
+        in a database from before the column (schema version 59). Another person's there is left, this one's done; a
+        database set aside that can't be read can't tell whose it is: left, and the deletion is said and stays owed
+        (the next start tries again) until it can be told or the folder goes."""
+        import contextlib, shutil, sqlite3
+        flow = ('<Record type="HKCategoryTypeIdentifierMenstrualFlow" sourceName="Test Phone" startDate="2026-11-09 00:00:00 -0500" '
+                'endDate="2026-11-09 00:00:00 -0500" value="HKCategoryValueMenstrualFlowMedium"/>\n')
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n' + flow + "</HealthData>\n").encode()
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Tove (fictional)", owner_id=self.uid["robin"])
+            db.execute("UPDATE profiles SET uid='p' || id || '.' || created WHERE id=?", (pid,))   # (made before version 59)
+            created = db.execute("SELECT created FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        finally:
+            db.close()
+        self.addCleanup(self._drop_uploads, pid)
+        self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": True}, headers=H).status_code, 200)
+        self._upload(pid, {"apple_health_export/export.xml": xml})
+        asides = {}
+        for name, made in (("same", created), ("other", created + 1), ("unreadable", None)):
+            where = asides[name] = os.path.join(TMP, f"before-restore-2026120{len(asides) + 3}-120000")
+            self.addCleanup(shutil.rmtree, where, True)
+            shutil.copytree(prof.profile_dir(pid), os.path.join(where, "profiles", str(pid)))
+            if made is None:
+                with open(os.path.join(where, "sanguity.db"), "wb") as f:
+                    f.write(b"not a database " * 100)
+                continue
+            con = sqlite3.connect(os.path.join(where, "sanguity.db"))   # without the uid column
+            con.execute("CREATE TABLE profiles(id INTEGER PRIMARY KEY, name TEXT, created INTEGER)")
+            con.execute("INSERT INTO profiles(id, name, created) VALUES(?, 'x', ?)", (pid, made))
+            con.commit()
+            con.close()
+
+        def holds(where):
+            return any(any(w in crypto.read_file(p).lower() for w in HK_CYCLE)
+                       for p in glob.glob(os.path.join(where, "profiles", str(pid), "uploads", "*", "*")))
+        self.assertTrue(all(holds(w) for w in asides.values()))
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/cycle", json={"on": False}, headers=H).status_code, 200)
+        self.assertFalse(holds(asides["same"]), "this profile's ('p<id>.<created>'): done")
+        self.assertTrue(holds(asides["other"]), "another person's with its number: left")
+        self.assertTrue(holds(asides["unreadable"]), "whose it is can't be told: left")
+        self.assertIn("Deleting cycle records", said.getvalue(), "said")
+        self.assertNotIn("uploaded Apple Health export", said.getvalue(), "a database that can't be read, not an export")
+        self.assertTrue(self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()["deletion"]["uploads_left"], "still owed")
+        shutil.rmtree(asides["unreadable"])   # (the folder gone: the next start finishes it)
+        db = dbm.connect()
+        try:
+            cycle_tracking.restored(db)
+            self.assertFalse(cycle_tracking.owed(db, pid))
+        finally:
+            db.close()
+
     def test_9k_only_an_apple_health_export_is_written_again(self):   # #1205
         """Every .xml of an upload went through uploads.rewrite, which reads the manifest each time: finishing an
         upload of thousands of a portal's .xml files took minutes. Now the manifest is read once, and only an .xml with
@@ -1709,6 +2052,7 @@ class Receiver(unittest.TestCase):
         as the worker does, and the next sweep run. Returns the store."""
         sealed_keys({"profiles": [{"slot": "", "secret": "fictional-secret"}], "cycle": [""], "legacy": False})
         stores = {"": rx.Store("")}
+        getattr(rx, "seen", {}).clear()   # (#1481) uploads the receiver doesn't remember having (more than 10,000 since)
         if before:   # the same upload came earlier while it was on, and was folded in
             first = cycle.keep(json.dumps(payload).encode(), True)   # as the receiver kept it: the same bytes as below
             rx.archive(first, "")
@@ -1743,7 +2087,7 @@ class Receiver(unittest.TestCase):
         self.assertTrue(any("basal_body" in a for a in archived("")), "written with what was kept while it was on")
         item = rx.work.get(timeout=5)
         if before:
-            self.assertEqual(stores[""].ingest(json.loads(item[1]), item[2]), "duplicate", "the same bytes as the first")
+            self.assertEqual(stores[""].ingest(json.loads(rx.read_raw(item[1])), item[2]), "duplicate", "the same bytes as the first")
         rx.fold(stores, item)
         rx.settle(stores, {""})   # uploads stop coming: the next sweep
         for a in archived(""):
@@ -1768,12 +2112,158 @@ class Receiver(unittest.TestCase):
                                      "data": [{"date": "2026-01-14 06:00:00 -0600", "qty": 36.4, "source": "Fictional Phone"}]})
         self._upload_as_tracking_goes_off(h)
 
+    def test_the_sweeps_log_names_no_profile_and_no_count(self):   # #1543
+        """The container log is plain and kept: a line naming the slot whose cycle records went, or how many uploads
+        held them, says that profile tracked its cycle. The sweep says neither, says nothing when nothing was
+        rewritten (a profile that never tracked, at its first upload), and words the first-time check as a check."""
+        said = []
+        real, rx.log = rx.log, lambda *a: said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+        sealed_keys({"profiles": [], "cycle": []})
+        body = json.dumps({"source": "health_connect", "timezone": TZ, "sequence": 1, "timestamp": "2026-03-21T12:00:00Z",
+                           "steps": [{"start": utc("2026-03-20"), "end": utc("2026-03-20", 9), "count": 4000}]}).encode()
+        rx.archive(body, "7")   # never tracked: nothing of the kind in it
+        rx.cycle_sweep({"7": rx.Store("7")})
+        self.assertEqual(rx.Store("7").meta("cycle_clean"), "1", "checked")
+        self.assertEqual(said, [], "nothing rewritten: nothing said")
+        for n in (1, 2):   # an older version's uploads, archived whole: the first-time check rewrites them
+            b = json.dumps(ldc(seq=n)).encode()
+            rx.archive(b, "8")
+        rx.cycle_sweep({"8": rx.Store("8")})
+        self.assertFalse(any("menstru" in a for a in archived("8")))
+        sealed_keys({"profiles": [], "cycle": ["9"]})
+        store = rx.Store("9")
+        for n in (1, 2, 3):
+            b = json.dumps(ldc(seq=n)).encode()
+            rx.archive(b, "9")
+            store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        sealed_keys({"profiles": [], "cycle": [], "cycle_purge": {"9": "token-9"}})   # turned off: a deletion asked
+        rx.cycle_sweep({"9": store})
+        self.assertFalse(any("menstru" in a for a in archived("9")))
+        self.assertEqual(len(said), 2, said)
+        for line in said:
+            self.assertFalse(re.search(r"\d|first profile", line), f"no slot, no count: {line}")
+        self.assertIn("check", said[0], "the first-time check is said as a check")
+
+    def _said(self):
+        said = []
+        real, rx.log = rx.log, lambda *a: said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+        return said
+
+    def test_a_deletion_that_rewrites_no_upload_says_nothing(self):   # #1543
+        """Records in the database, every archived upload already without them: the deletion asked for rewrites none,
+        so it says nothing."""
+        said = self._said()
+        sealed_keys({"profiles": [], "cycle": ["5"]})
+        store = rx.Store("5")
+        b = json.dumps(ldc()).encode()
+        store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())   # folded in, never archived with them
+        rx.archive(cycle.keep(b, False), "5")
+        self.assertGreater(store.db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0)
+        sealed_keys({"profiles": [], "cycle": [], "cycle_purge": {"5": "token-5"}})
+        rx.cycle_sweep({"5": store})
+        self.assertEqual(store.db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0, "done")
+        self.assertEqual(store.meta("cycle_purged"), "token-5")
+        self.assertEqual(said, [])
+
+    def test_a_sweeps_skips_and_failures_name_no_profile(self):   # #1543
+        """An archived upload it can't read, and a sweep that fails, are said without the slot or the upload's path
+        (which holds the slot): the sweep runs for a deletion asked for."""
+        said = self._said()
+        slot = "98765"
+        sealed_keys({"profiles": [], "cycle": [slot]})
+        store = rx.Store(slot)
+        b = json.dumps(ldc()).encode()
+        rx.archive(b, slot)
+        store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        junk = os.path.join(rx.slot_dir(slot), "raw", "2026", "03", "21", "120000000000-000000000000.json.gz")
+        os.makedirs(os.path.dirname(junk), exist_ok=True)
+        with open(junk, "wb") as f:
+            f.write(b"not an upload")
+
+        def fails():
+            raise OSError(f"fictional failure writing {rx.slot_dir(slot)}")
+        store.write_summary = fails
+        sealed_keys({"profiles": [], "cycle": [], "cycle_purge": {slot: "token-x"}})
+        rx.cycle_sweep({slot: store})
+        self.assertTrue(any(line.startswith("skip") for line in said), said)
+        self.assertTrue(any(line.startswith("FAILED") for line in said), said)
+        for line in said:
+            self.assertNotIn(slot, line)
+            self.assertNotIn("first profile", line)
+
     def test_reprocess_remembers_deletions_done(self):
         sealed_keys({"profiles": [], "cycle": [""], "cycle_purge": {"": "token-a"}})
         store = rx.Store("")
         store.cycle_purge("token-a")
         rx.reprocess()
         self.assertEqual(rx.Store("").meta("cycle_purged"), "token-a", "a rebuild doesn't delete again what came after")
+
+
+class Upgrade(unittest.TestCase):
+    def test_older_cycle_entries_are_logged_as_settings(self):   # #1546
+        """Schema step 62 re-labels the activity entries an older version logged as "cycle": a setting changed, like
+        any other, the change sealed in its detail as it was; every other entry stays as it was."""
+        from unittest import mock
+        path = os.path.join(tempfile.mkdtemp(prefix="upgrade-", dir=TMP), "sanguity.db")
+        con = sqlite3.connect(path, isolation_level=None)
+        con.row_factory = sqlite3.Row
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:61]):   # weakened: builds a version-61 database to test step 62 on; SCHEMA itself is not what is tested
+            dbm.upgrade(con)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 61)
+        con.execute("INSERT INTO users(id, username, pw_hash, created) VALUES(1, 'robin', 'x', 0)")
+        con.execute("INSERT INTO profiles(id, name, created) VALUES(1, 'Robin (fictional)', 0)")
+        sealed = {c: f"{crypto.FIELD}fictional-sealed-{c}" for c in ("on", "delete", "off")}   # copied as it is, never opened
+        for c in ("on", "delete", "off"):
+            con.execute("INSERT INTO activity(at, profile_id, actor_id, actor, action, detail, ip) VALUES(5, 1, 1, 'robin', 'cycle', ?, '127.0.0.1')",
+                        (sealed[c],))
+        con.execute("INSERT INTO activity(at, profile_id, actor_id, actor, action, detail, ip) VALUES(6, 1, 1, 'robin', 'view', NULL, '127.0.0.1')")
+        dbm.upgrade(con)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        got = [(r["action"], r["detail"]) for r in con.execute("SELECT action, detail FROM activity ORDER BY id")]
+        self.assertEqual(got, [("settings", sealed["on"]), ("settings", sealed["delete"]), ("settings", sealed["off"]), ("view", None)])
+        self.assertEqual(plain_cycle(con), [])
+        con.close()
+
+
+class Leftovers(unittest.TestCase):
+    def test_freed_space_keeps_no_bytes(self):   # #1546
+        """The app's connections zero what they free (secure_delete), so a re-labelled entry or a deleted setting
+        leaves no plain bytes in the file's free space, whatever SQLite's build defaults to."""
+        from unittest import mock
+        real = sqlite3.connect
+
+        def off_by_default(*a, **k):   # a build whose default is off (this one's may be on)
+            con = real(*a, **k)
+            con.execute("PRAGMA secure_delete=OFF")
+            return con
+        with mock.patch.object(dbm.sqlite3, "connect", off_by_default):
+            db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("PRAGMA secure_delete").fetchone()[0], 1)
+        finally:
+            db.close()
+
+    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails; weakened: skips only where node is absent outside CI, CI fails without it
+    def test_the_activity_page_tells_cycle_entries_from_other_settings(self):   # #1546
+        """A cycle entry, new (its kind sealed) or re-labelled by schema step 62 ({"change"} alone), reads as cycle
+        tracking; any other setting's entry never does, one with a "change" of its own (a height typed in on the
+        import page, routes_manual.py) included."""
+        import subprocess
+        entries = [{"kind": "cycle", "change": "on"}, {"change": "delete"}, {"kind": "cycle", "change": "off"},
+                   {"setting": "heights", "label": "Height", "change": "add", "typed": True},
+                   {"setting": "units", "label": "Units"}, {"section": "labs", "label": "Labs", "reset": True}]
+        js = ("const vm = require('vm'), fs = require('fs'); const ctx = vm.createContext({});"
+              "vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);"
+              "ctx.entries = JSON.parse(process.argv[2]);"
+              "console.log(JSON.stringify(vm.runInContext('entries.map(d => describe({action: \"settings\", detail: d}))', ctx)));")
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "activity.js"), json.dumps(entries)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [
+            "turned cycle tracking on", "deleted the cycle records kept", "turned cycle tracking off, deleting what was kept",
+            "changed the setting “Height”", "changed the setting “Units”", "reset the Labs settings to their defaults"])
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 import json, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
-from . import calendar, crypto, medications
+from . import calendar, crypto, medications, stale
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
@@ -195,10 +195,14 @@ def remove(db, pid, rid):
     return was
 
 
+REV = ("remind", "paused")   # (#1563) what a line's version takes besides its body: Remind me and paused, set alone
+
+
 def listing(db, pid, ids=None):
     """The profile's schedule lines, oldest first: {id, med, name, times, amounts, days, from, until, tz, asneeded, dose,
-    on (Remind me), paused, by, at, changed, changed_by}. ids: only those lines (a change's reply carries the one it changed,
-    #271). One from before #1094 is read as it reminded: its times with no amounts."""
+    on (Remind me), paused, by, at, changed, changed_by, rev}. ids: only those lines (a change's reply carries the one it
+    changed, #271). One from before #1094 is read as it reminded: its times with no amounts. rev: its version (stale.py,
+    #1563), sent back with a change."""
     out = []
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
     for r in db.execute(f"""SELECT id, body, remind, paused, created_name, created, changed_name, changed FROM med_reminders
@@ -211,13 +215,39 @@ def listing(db, pid, ids=None):
                     "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
                     "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
                     "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
-                    "changed_by": r["changed_name"]})
+                    "changed_by": r["changed_name"], "rev": stale.rev(r, REV)})
     return out
 
 
 def log_detail(change_, r=None):
     """What the activity log keeps: what was done and how many times a day, never the medication or the amounts."""
     return {"change": change_, **({"times": len(r.get("times") or [])} if r else {})}
+
+
+def begins(r, med):
+    """(#1412) The first day a line runs: its from, or the day its medication starts (med's "start", from
+    medications.history) when that's later: a schedule set ahead of a medication's start gives nothing before it."""
+    start = (med or {}).get("start")
+    return start if start and start > r["from"] else r["from"]   # (by their text: an imported 2031-02-30 orders right too)
+
+
+def _real(day):
+    """The day a "YYYY-MM-DD" names, or the first real day after it when it names none (an imported file's
+    2031-02-30: 2031-03-01), as the counts read it, by its text; None after 9999."""
+    y, mo, d = (int(x) for x in day[:10].split("-"))
+    if y < 1:
+        return date.min
+    if mo < 1:
+        mo, d = 1, 1
+    if mo > 12:
+        y, mo, d = y + 1, 1, 1
+    try:
+        return date(y, mo, max(d, 1))
+    except ValueError:   # past its month's last day, or the year 10000
+        try:
+            return date(y + mo // 12, mo % 12 + 1, 1)
+        except ValueError:
+            return None
 
 
 def ends(r, med):
@@ -381,7 +411,8 @@ def feed_events(db, pid, full, today):
         m = meds.get(r["med"])
         if not r["on"] or r["paused"] or not m or not r.get("from") or r["asneeded"] or not r["times"]:
             continue
-        if date.fromisoformat(r["from"]) > calendar.LAST_DAY:   # restored from late 9999: never in the calendar
+        begin = _real(begins(r, m))   # (#1412) not before its medication starts
+        if begin is None or begin > calendar.LAST_DAY:   # restored from late 9999: never in the calendar
             continue
         last, _ = ends(r, m)
         last_day = date.fromisoformat(last) if last else None
@@ -391,7 +422,7 @@ def feed_events(db, pid, full, today):
             continue   # over: nothing to remind of
         zone = _zone(r["tz"])
         if zone is not None:
-            y0 = max(date.fromisoformat(r["from"]), calendar.FIRST_DAY).year   # as recurrence starts it
+            y0 = max(begin, calendar.FIRST_DAY).year   # as recurrence starts it
             y1 = max(today.year + 2, last_day.year if last_day else 0)
             a, b = zones.get(r["tz"], (y0, y1))
             zones[r["tz"]] = (min(a, y0), max(b, y1))
@@ -407,7 +438,7 @@ def feed_events(db, pid, full, today):
             for a, b in ps if not b or date.fromisoformat(b) >= today]
         for at, amounts in at_times.items():
             for first, until in windows:
-                lines = recurrence(r, at, until, zone, first)
+                lines = recurrence(r, at, until, zone, first or begin)
                 if lines is None:
                     continue
                 amount = together(amounts)

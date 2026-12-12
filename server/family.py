@@ -108,9 +108,10 @@ def _rows(db, pid):
 
 def listing(db, pid):
     """The profile's own entries and hidings, oldest first: {id, key, own, the body's fields, by, at, changed,
-    changed_by} (an export's "familyEntries")."""
+    changed_by, rev} (an export's "familyEntries"; rev: stale.rev, #1563)."""
+    from . import stale
     return [{"id": r["id"], **b, "own": bool(b.get("own")), "by": r["created_name"], "at": r["created"],
-             "changed": r["changed"], "changed_by": r["changed_name"]} for r, b in _rows(db, pid)]
+             "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r)} for r, b in _rows(db, pid)]
 
 
 def get(db, pid, eid):
@@ -125,7 +126,7 @@ OWN_FIELDS = ("relation", "name", "conditions", "deceased", "deathAge", "note")
 def with_entries(entries, rows):
     """(DATA.familyHistory, DATA.hiddenFamily): the records' entries (one per key, the last import's), those hidden
     left out and listed apart ({key, relation, name, id}), and the profile's own added ("own": {id, by, at, changed,
-    changed_by}, "src": "Typed in") after them; the records' in their own order. rows: listing()'s."""
+    changed_by, rev}, "src": "Typed in") after them; the records' in their own order. rows: listing()'s."""
     by_key = {}
     for x in entries or []:
         if isinstance(x, dict) and isinstance(x.get("conditions", []), list):
@@ -141,7 +142,7 @@ def with_entries(entries, rows):
     for r in rows:
         if r["own"]:
             shown.append({**{k: r[k] for k in OWN_FIELDS if k in r}, "key": r["key"], "src": "Typed in",
-                          "own": {k: r.get(k) for k in ("id", "by", "at", "changed", "changed_by")}})
+                          "own": {k: r.get(k) for k in ("id", "by", "at", "changed", "changed_by", "rev")}})
     hidden.sort(key=relative)
     return shown, hidden
 

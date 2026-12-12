@@ -42,7 +42,8 @@ The data it replaces is moved to DATA_DIR/before-restore-<time>/, and an older b
 date as it's restored. That folder
 may hold a profile deleted before the restore, or since, so it is deleted RESTORE_KEEP_DAYS (30) after the restore
 (#595): at start and hourly while the app runs (backup_jobs.sweep_replaced), or by an admin's Delete now on Admin ->
-Backups (replaced(), delete_replaced()). No backup takes it: a backup holds only the database, profiles/, build/, languages/ and the server's own files.
+Backups (replaced(), delete_replaced()). Until then a profile's cycle records in it go as its live ones do, when
+its tracking is turned off or its data deleted (cycle_tracking._drop_aside, #1591). No backup takes it: a backup holds only the database, profiles/, build/, languages/ and the server's own files.
 The setup build's files are put back with the times they had (the manifest's "times", #1104): a build's version is
 its files' times (profiles.build_version), so a restored profile's saved version still matches it, and the build isn't
 loaded again at the first start, which would give every record a new id.
@@ -64,6 +65,7 @@ CONTENTS = ("profiles", "build", "languages")   # folders under DATA_DIR, beside
 SERVER = "server"   # (#1177) the server's own files in the archive, by their names in DATA_DIR (_server_files)
 LOCK_FILE = os.path.join(config.DATA_DIR, "app.lock")
 SNAPSHOT, CHECKING = ".sanguity-snapshot-", ".sanguity-check-"   # working folders in the backups folder, gone when done
+KEY_CHECK = ".sanguity-key-check-"   # (#1473) a restore's key check's copy of the backup's database, in DATA_DIR
 WATCH = "watch"          # the receiver's data in the archive (#227)
 WATCH_STAGE = "restore"   # in the receiver's keys folder: a restore's watch data, moved in when the receiver starts
 STAMP = "%Y%m%d%H%M%S%f"   # the receiver's raw/ names and its "saved" mark (watch/receiver.py)
@@ -599,7 +601,8 @@ def create(dest=None, keep=None, name=None, progress=None):
                                              "schema": schema, "files": hashes, "counts": _seal_counts(counts),
                                              **({"watch": slots} if slots else {}),
                                              **({"times": times} if times else {})}, indent=1).encode())
-        os.replace(part, final)
+            tar.close()   # (its end written first, so all of it is on disk before it's named a backup, #1523)
+            crypto.replace_synced(raw, part, final)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.remove(part)
@@ -628,7 +631,8 @@ def list_backups(dest=None):
 
 def clean_leftovers(dest=None):
     """At start-up: what a stop in the middle of a backup or a check left in the backups folder (a .part archive,
-    a database snapshot, a check's restored copy). Only Sanguity's own names are touched. Returns how many."""
+    a database snapshot, a check's restored copy), and (#1473) what a restore stopped during its key check left in the
+    data folder (the backup's database). Only Sanguity's own names are touched, never through a link. Returns how many."""
     dest = dest or config.BACKUP_DIR
     n = 0
     for p in glob.glob(os.path.join(dest, "sanguity-backup-*.tar.gz.part")):
@@ -636,8 +640,8 @@ def clean_leftovers(dest=None):
             with contextlib.suppress(FileNotFoundError):
                 os.remove(p)
                 n += 1
-    for prefix in (SNAPSHOT, CHECKING):
-        for p in glob.glob(os.path.join(dest, prefix + "*")):
+    for folder, prefix in ((dest, SNAPSHOT), (dest, CHECKING), (config.DATA_DIR, KEY_CHECK)):
+        for p in glob.glob(os.path.join(folder, prefix + "*")):
             if os.path.isdir(p) and not os.path.islink(p):
                 shutil.rmtree(p, ignore_errors=True)
                 n += 1
@@ -737,7 +741,7 @@ def _check_key(archive):
             except crypto.KeyError_ as e:
                 refuse(e)
         try:
-            with tempfile.TemporaryDirectory(prefix=".sanguity-key-check-", dir=config.DATA_DIR) as tmp:
+            with tempfile.TemporaryDirectory(prefix=KEY_CHECK, dir=config.DATA_DIR) as tmp:
                 path = os.path.join(tmp, "sanguity.db")
                 _extract(tar, tar.getmember("sanguity.db"), path)
                 con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
@@ -903,6 +907,7 @@ CYCLE = "_cycle"   # a profile's cycle tracking (cycle_tracking.KEY, #964)
 ACCESS_SETTINGS = ("_watch.receiver", CYCLE)   # a profile's phone upload secret (watch_keys.KEY), its cycle tracking
 ACCESS_META = ("require_2fa", "setup_code",   # the install's two-factor rule; first-time setup's code, while there's no account
                "oidc", "oidc.secret",   # (#1109) the sign-in provider and its client secret: how people get in
+               "oidc.secret_env",   # (#1553) the issuer the environment's client secret was first sent to
                "oidc.auth_time")   # (#1187) whether that provider says when it signed its person in, with it
 # (#1005, as #917 keeps today's access) the install's own settings are today's too: every value saved for the whole
 # install (settings.INSTALL_ROWS: General's, the sync defaults, any install setting the registry gets later, whatever
@@ -910,7 +915,8 @@ ACCESS_META = ("require_2fa", "setup_code",   # the install's two-factor rule; f
 # database of this install's to keep them from) takes the backup's, and the restore names them (_install_settings).
 INSTALL_META = ("backup.schedule", "backup.keep",
                 "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
-                "outside.proxy_password")   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
+                "outside.proxy_password",   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
+                "outside.proxy_password_env")   # (#1553) the proxy the environment's password was first sent to
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
 
 
@@ -966,9 +972,16 @@ def _same_profiles(con, now_tables):
     con.execute(f"DROP TABLE IF EXISTS {KEPT}")
     con.execute(f"CREATE TEMP TABLE {KEPT.split('.')[1]}(id INTEGER PRIMARY KEY)")
     if "profiles" in now_tables:
-        theirs = "n.uid" if "uid" in _columns(con, "now", "profiles") else "'p' || n.id || '.' || n.created"
+        theirs = identity(_columns(con, "now", "profiles"), "n.")
         con.execute(f"INSERT INTO {KEPT}(id) SELECT p.id FROM main.profiles p JOIN now.profiles n ON n.id = p.id "
                     f"AND {theirs} = p.uid")
+
+
+def identity(columns, alias=""):
+    """(#1189) A profile's identity in SQL, given its table's columns: profiles.uid, or 'p<id>.<created>' for a database
+    from before the column (schema version 59), as its migration gave every profile then. Also cycle_tracking's, for
+    the database a restore set aside (#1591)."""
+    return f"{alias}uid" if "uid" in columns else f"'p' || {alias}id || '.' || {alias}created"
 
 
 def _keep_sources(con, now_tables):
@@ -1062,6 +1075,18 @@ def _keep_access(con, now_tables):
     for k in ACCESS_META + INSTALL_META + ((RETIRED,) if con.execute("SELECT 1 FROM now.meta WHERE k=?", (RETIRED,)).fetchone() else ()):
         con.execute("DELETE FROM main.meta WHERE k=?", (k,))
         con.execute("INSERT INTO main.meta(k, v) SELECT k, v FROM now.meta WHERE k=?", (k,))
+    # (#1522) today's activity entries since the backup's last one: who changed access since and when (the access they
+    # left is kept), and what was seen. An account's and the same profiles' only; the actor's account where it's one of
+    # today's (main's accounts are, by now), else none: the entry keeps the name
+    if "activity" in now_tables:
+        have = set(_columns(con, "now", "activity"))
+        cols = [c for c in _columns(con, "main", "activity") if c in have]
+        picks = ", ".join("CASE WHEN actor_id IN (SELECT id FROM main.users) THEN actor_id END" if c == "actor_id"
+                          else f'"{c}"' for c in cols)
+        names = ", ".join(f'"{c}"' for c in cols)
+        con.execute(f"INSERT INTO main.activity({names}) SELECT {picks} FROM now.activity "
+                    "WHERE id > (SELECT IFNULL(MAX(id), 0) FROM main.activity) "
+                    f"AND (profile_id IS NULL OR profile_id IN (SELECT id FROM {KEPT})) ORDER BY id")
     # ids never given again (#588): each count past the highest today's database gave, for records too
     tables = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
     seqs = con.execute("SELECT name, seq FROM now.sqlite_sequence").fetchall() if "sqlite_sequence" in now_tables else []
@@ -1081,7 +1106,7 @@ def _install_settings(con):
     meta = dict(con.execute(f"SELECT k, v FROM main.meta WHERE k IN ({', '.join('?' * len(INSTALL_META))})", INSTALL_META))
     if meta.get("outside.proxy_password"):
         out.append("the outbound proxy's password")
-    if meta.keys() - {"outside.proxy_password"}:
+    if meta.keys() - {"outside.proxy_password", "outside.proxy_password_env"}:
         sched, keep = meta.get("backup.schedule"), meta.get("backup.keep")
         out.append(f"the backup schedule ({sched if sched in backup_jobs.SCHEDULES else 'off'}, keeping "
                    f"{keep if keep and keep.isdigit() else backup_jobs.KEEP_DEFAULT})")
@@ -1240,7 +1265,9 @@ def restore(archive):
     except OSError as e:
         raise BackupError(_unwritable(e)) from None
     live, ready = os.path.join(config.DATA_DIR, "sanguity.db"), os.path.join(aside, ".restoring.db")
-    earlier = None
+    earlier = watch = None
+    # (#1055) for the guarded step below; (#1089) set here, so nothing runs between the two guards
+    moved, step, moving = [], "moving today's data aside", None
     try:   # the backup's database, brought up to date and given today's access, before anything is replaced
         with tarfile.open(archive, "r:gz") as tar:
             _extract(tar, tar.getmember("sanguity.db"), ready)
@@ -1258,14 +1285,15 @@ def restore(archive):
         if earlier:   # (#1189) the slots an earlier restore asked the receiver to set aside, not taken yet: still asked
             others = _slot_order(set(others) | set(_earlier_aside(earlier)))
         watch, staged = _stage_watch(archive, manifest, stamp, aside=others)
+        existed = [n for n in REPLACES if os.path.lexists(os.path.join(config.DATA_DIR, n))]   # today's, as the move starts
     except BaseException:
+        if watch:   # (#1089) the receiver's data staged for this restore, as below
+            shutil.rmtree(watch, ignore_errors=True)
         shutil.rmtree(aside, ignore_errors=True)
         _put_earlier_back(earlier)
         raise
     # (#1055) today's files moved aside, the backup's extracted and its database put in place: one guarded step. On any
     # failure (the disk filling while profiles/ is extracted, say) what was extracted goes and today's files are put back
-    moved, step, moving = [], "moving today's data aside", None
-    existed = [n for n in REPLACES if os.path.lexists(os.path.join(config.DATA_DIR, n))]   # today's, as the move starts
     try:
         for n in existed:
             moving = n
@@ -1320,6 +1348,14 @@ def restore(archive):
     if not any(names for _, _, names in os.walk(aside)):   # (#1104) nothing was replaced (disaster recovery): no folder
         shutil.rmtree(aside, ignore_errors=True)
         aside = None
+    # (#1522) the restore in Install activity, last: a failure to write it (said, as an error) leaves nothing undone
+    from . import activity
+    db = dbm.connect()
+    try:
+        activity.log(db, "backup.restore", actor=activity.COMMAND_LINE,
+                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"]})
+    finally:
+        db.close()
     return manifest, aside
 
 

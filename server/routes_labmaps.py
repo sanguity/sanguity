@@ -69,13 +69,14 @@ class OwnChange(BaseModel):
 @router.get("/api/profiles/{pid}/labmaps")
 def profile_labmaps(pid: int, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
-    hide = {"one_profile"} if s["is_admin"] else {"one_profile", "created_by", "changed_by"}   # (#1114: who, to admins)
-    filing = None if s["is_admin"] else labmap.every_filing(db, pid)   # (#1114: a member, only those filing this profile's results)
+    is_admin = accounts.is_admin(db, s)
+    hide = {"one_profile"} if is_admin else {"one_profile", "created_by", "changed_by"}   # (#1114: who, to admins)
+    filing = None if is_admin else labmap.every_filing(db, pid)   # (#1114: a member, only those filing this profile's results)
     return {"matches": [{**{k: v for k, v in m.items() if k != "one_profile"}, "label": _label(m["importer"])} for m in labmap.own(db, pid)],
             "tests": labmap.tests(db, pid), "can_change": RANK[role] >= RANK["editor"],
             "every": [{**{k: v for k, v in m.items() if k not in hide}, "label": _label(m["importer"])} for m in labmap.listing(db)
                       if filing is None or m["id"] in filing],
-            "can_change_every": bool(s["is_admin"]) and not accounts.admin_needs_second_factor(db, s)}   # (as main.admin lets them)
+            "can_change_every": is_admin}   # (as main.admin lets them)
 
 
 def _done(db, pid, s, request, change, out):

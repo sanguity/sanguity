@@ -6,8 +6,9 @@
      beside them Test (to the admin's own topic), and the only words a notification says. admin.js starts it
      (adminStart: loadNotifyServer).
    - Settings → You → Notifications (#notify, everyone): shown once the server is set; this person's own topic's
-     address to subscribe to (Copy, Send a test, Make a new topic), and each profile they can see, with New results
-     and Dose reminders, each turned on or off at once. account.js starts it (acctStart).
+     address to subscribe to (Copy, Send a test, Make a new topic), marked when it was made new along with another
+     change until it's copied or a test reaches it (#1558), and each profile they can see, with New results and Dose
+     reminders, each turned on or off at once. account.js starts it (acctStart).
    call() and plural() are settings.js's. */
 "use strict";   // $, el, setRow, helpNodes, present, toast and sayIn come from util.js
 
@@ -79,18 +80,18 @@ async function notifySave(msg, had) {
   const value = $("#notifyUrl")?.value.trim(), token = $("#notifyToken")?.value.trim(), saved = [];
   try {
     if (notifyUrlDirty()) {
-      if (!await confirmed(typed => fresh(() => call(`settings/install/${NOTIFY.st.key}`, "PUT", {value, was: NOTIFY.st.value, confirm: typed}), notifyReauth()))) {
+      if (!await confirmed(typed => fresh(() => call(`settings/install/${NOTIFY.st.key}`, "PUT", {value, was: NOTIFY.st.value, confirm: typed}), notifyReauth(), "save the notification server"))) {
         sayIn(msg, "The notification server isn't saved.");
         return;
       }
       saved.push("the notification server");
     }
     if (token && !notifyEnv()) {
-      await fresh(() => call("settings/install/notify/token", "PUT", {token}), notifyReauth());
+      await fresh(() => call("settings/install/notify/token", "PUT", {token}), notifyReauth(), "save the notification access token");
       saved.push("its access token");
     }
   } catch (e) {
-    sayIn(msg, `${saved.length ? "Saved " + saved.join(" and ") + ", but not the rest" : "Notifications aren't saved"}: ${e.message}`, true);
+    if (!e.superseded) sayIn(msg, `${saved.length ? "Saved " + saved.join(" and ") + ", but not the rest" : "Notifications aren't saved"}: ${e.message}`, true);
     if (saved.length) await loadNotifyServer();
     return;
   }
@@ -119,9 +120,19 @@ async function loadNotify() {
   const msg = el("p", {class: "msg", id: "notifyMsg", role: "status"});
   const addr = el("code", {id: "notifyTopic", text: d.topic});
   const tmsg = el("span", {class: "msg", role: "status"});
+  /* (#1558) the topic made new along with another change (a reset, a recovery code's sign-in, another server): marked until
+     its address is copied or a test reaches it, as their ntfy app is still on the old one */
+  const mark = d.renewed ? el("p", {class: "notify-new", id: "notifyNew",
+    text: "Your notification topic is new: subscribe to it again in the ntfy app on each device. Its old address gets nothing more."}) : null;
+  const seen = async () => {   // (kept, to be taken off at the next copy, if the server isn't reached)
+    if (!mark?.isConnected || mark.dataset.going) return;
+    mark.dataset.going = "1";
+    try { await call("me/notify/renewed", "DELETE"); mark.remove(); } catch (e) { delete mark.dataset.going; }
+  };
+  const copy = copyBtn(() => addr.textContent, {what: "your topic's address", sel: addr, copied: seen});   // (only selected: kept)
   const test = el("button", {type: "button", class: "btn small", text: "Send a test", onclick: async () => {
     test.disabled = true; sayIn(tmsg, "Sending…");
-    try { await call("me/notify/test", "POST"); sayIn(tmsg, "Sent: check that it arrived."); }
+    try { await call("me/notify/test", "POST"); sayIn(tmsg, "Sent: check that it arrived."); mark?.remove(); }
     catch (e) { sayIn(tmsg, e.message, true); }
     test.disabled = false;
   }});
@@ -145,7 +156,7 @@ async function loadNotify() {
       return el("label", {class: "check"}, box, " " + label);
     }))], {"data-profile": p.id}));
   card.replaceChildren(...present(
-    el("h2", {id: "notifyHd", tabindex: -1, text: "Notifications"}),
+    el("h2", {id: "notifyHd", tabindex: -1, text: "Notifications"}), mark,
     helpNodes(`To your own topic on ${d.host}, this server's own notification server, for the profiles you turn them on for.\n` +
       "Each says only which profile and what kind, like “Sanguity: " + (sgConnected(ME) ? "new results for Ben" : "a dose is due for Ben") +
       "”: never a result, a medication or anything else of the records. Tapping one opens Sanguity, where you sign in to see what it is. " +
@@ -153,7 +164,7 @@ async function loadNotify() {
       "keep its address to yourself, since whoever subscribes to it sees what's sent there."),
     setRow([el("p", {class: "set-row-name", text: "Your topic"}),
       el("p", {class: "hint", text: "Subscribe to this address in the ntfy app on your phone (Subscribe to topic, Use another server)."})],
-      [el("div", {class: "copy-val-row"}, addr, copyBtn(() => addr.textContent, {what: "your topic's address", sel: addr})),
+      [el("div", {class: "copy-val-row"}, addr, copy),
        el("div", {class: "row"}, test, again, tmsg), el("p", {class: "msg", id: "notifyTopicMsg", role: "status"})]),
     ...(rows.length ? rows : [emptyState("No profile yet: once one is yours or shared with you, it's listed here.", null, {cls: ""})]), msg));
 }

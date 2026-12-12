@@ -1302,6 +1302,8 @@ class LabMapping(unittest.TestCase):
                 self.assertEqual(codes.setdefault(d["loinc"], name), name, f"{d['loinc']} is two labs' code")
         self.assertFalse({"neutrophils", "basophils", "eosinophils"} & set(owner))
         self.assertFalse({"vitals", "other"} & {p.lower() for p in table["panels"]})
+        for name, d in table["labs"].items():   # (#1695) each spelling "learned" one of the lab's own aliases
+            self.assertEqual(set(d.get("learned", [])) - set(d.get("aliases", [])), set(), name)
 
     def test_a_series_with_no_panel_of_its_own_is_put_in_one(self):
         """the records the page reads: a series whose import gave no panel has the one another import gave a series of the
@@ -1323,6 +1325,69 @@ class LabMapping(unittest.TestCase):
         finally:
             db.close()
         self.assertEqual(stored, [("Hemoglobin", ""), ("Made-up assay (fictional)", ""), ("Potassium, Blood", ""), ("WBC", ""), ("WBC", "My clinic's own panel")])
+
+    # ---------------------------------------------------------------- ALT and AST by their other names (#1695)
+
+    CMP1695 = "Comprehensive metabolic panel"
+
+    def liver_enzymes(self, name):
+        """A profile with ALT and AST from one source (each ordered on its own, three results each) and then a
+        comprehensive metabolic panel from another naming them "ALT (SGPT)" and "AST (SGOT)" (one result each)."""
+        pid = self.profile(name)
+        self.save(pid, self.previewed(pid, csv(*[[d, t, v, "U/L", r, "", t, ""] for d in ("2026-01-10", "2026-02-10", "2026-04-10")
+                                                 for t, v, r in (("ALT", "29", "7 - 56"), ("AST", "25", "10 - 40"))])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.CMP1695, ""],
+                                               ["2026-03-02", "Potassium", "4.2", "mmol/L", "3.5 - 5.1", "", self.CMP1695, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.CMP1695, ""],
+                                               ["2026-03-02", "AST (SGOT)", "27", "U/L", "10 - 40", "", self.CMP1695, ""])))
+        return pid
+
+    def test_alt_and_ast_by_their_other_names_are_the_lists(self):
+        """lab-aliases.json knows ALT's and AST's other names (letter case aside), and their LOINC codes"""
+        from server.importers import common
+        for n in ("ALT (SGPT)", "SGPT", "Alanine aminotransferase", "ALANINE AMINOTRANSFERASE", "alt (sgpt)"):
+            self.assertEqual(common.canonical_lab(n), "ALT", n)
+        for n in ("AST (SGOT)", "SGOT", "Aspartate aminotransferase", "ASPARTATE AMINOTRANSFERASE"):
+            self.assertEqual(common.canonical_lab(n), "AST", n)
+        self.assertEqual([common.canonical_lab("Liver enzyme (fictional)", c) for c in ("1742-6", "1920-8")], ["ALT", "AST"])
+
+    def test_alt_and_ast_from_a_panel_and_another_source_are_one_series_each(self):
+        """ALT and AST from one source and "ALT (SGPT)" and "AST (SGOT)" from a metabolic panel from another: one ALT
+        and one AST in the records as served, every result in it; the panel's result rows keep the names as reported"""
+        pid = self.liver_enzymes("One ALT")
+        data = self.data(pid)
+        names = {s["name"] for s in data["labs"]}
+        self.assertFalse({"ALT (SGPT)", "AST (SGOT)"} & names, names)
+        self.assertEqual(self.points(pid, "ALT"), [("2026-01-10", 29), ("2026-02-10", 29), ("2026-03-02", 31), ("2026-04-10", 29)])
+        self.assertEqual(self.points(pid, "AST"), [("2026-01-10", 25), ("2026-02-10", 25), ("2026-03-02", 27), ("2026-04-10", 25)])
+        rows = {r[0] for d in data["details"].values() if isinstance(d, dict) for r in d.get("rows") or [] if isinstance(r, list) and r}
+        self.assertTrue({"ALT (SGPT)", "AST (SGOT)"} <= rows, rows)
+
+    def test_a_test_is_under_the_panel_most_of_its_results_came_in(self):
+        """the records as served: every series of a test under one panel, the one most of its results came in of those
+        that hold another test too: ALT ordered on its own three times (its panel "ALT", only its own) and once in a
+        metabolic panel is under the metabolic panel, not Other, whichever import came first; AST too; what's stored
+        keeps what each import gave"""
+        pid = self.liver_enzymes("ALT's panel")
+        got = {(s["name"], s["panel"]) for s in self.data(pid)["labs"] if s["name"] in ("ALT", "AST")}
+        self.assertEqual(got, {("ALT", self.CMP1695), ("AST", self.CMP1695)})
+        db = dbm.connect()
+        try:
+            from server import records
+            stored = {(s["name"], s["panel"]) for s in records.assemble(db, pid, raw=True)["labs"] if s["name"] in ("ALT", "AST")}
+        finally:
+            db.close()
+        self.assertEqual(stored, {("ALT", "ALT"), ("AST", "AST"), ("ALT", self.CMP1695), ("AST", self.CMP1695)})
+
+    def test_a_panel_spelled_two_ways_is_one_under_its_usual_spelling(self):
+        """a panel two reports spell two ways (letter case, spacing) is one panel in the records as served, under the
+        spelling most of its results came with"""
+        pid = self.profile("Panel spellings")
+        self.save(pid, self.previewed(pid, csv(*[[d, t, v, "mmol/L", "", "", "Basic metabolic panel", ""] for d in ("2026-01-05", "2026-02-05")
+                                                 for t, v in (("Sodium", "140"), ("Potassium", "4.1"), ("Chloride", "101"))])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-05", "Sodium", "139", "mmol/L", "", "", "BASIC  METABOLIC PANEL", ""],
+                                               ["2026-03-05", "Potassium", "4.3", "mmol/L", "", "", "BASIC  METABOLIC PANEL", ""])))
+        self.assertEqual({s["panel"] for s in self.data(pid)["labs"]}, {"Basic metabolic panel"})
 
     # ---------------------------------------------------------------- Sanguity's names (#1332)
 

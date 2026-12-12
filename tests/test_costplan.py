@@ -210,11 +210,14 @@ class PlanYears(unittest.TestCase):
         b3 = self.newest(self.send("POST", "bills", {"service": "2026-06-30", "provider": "Harbor Imaging", "amount": 80}, 201))
         self.assertEqual((b3["claim"], b3["match"], b3["none"]), (None, None, False))
         # chosen by hand, and "no claim yet"
-        bs = self.bills(self.send("PUT", f"bills/{b3['id']}", {"service": "2026-06-30", "provider": "Harbor Imaging", "amount": 80, "claim": ids["fict:CL-12"]}))
+        bs = self.bills(self.send("PUT", f"bills/{b3['id']}", {"service": "2026-06-30", "provider": "Harbor Imaging", "amount": 80, "claim": ids["fict:CL-12"],
+                                                              "was": self.bills()[b3["id"]]["rev"]}))
         self.assertEqual((bs[b3["id"]]["claim"], bs[b3["id"]]["match"], bs[b3["id"]]["owe"]), (ids["fict:CL-12"], "marked", 55.0))
-        bs = self.bills(self.send("PUT", f"bills/{b2['id']}", {"service": "2026-06-29", "provider": "Lakeside Clinic", "amount": 300, "claim": 0}))
+        bs = self.bills(self.send("PUT", f"bills/{b2['id']}", {"service": "2026-06-29", "provider": "Lakeside Clinic", "amount": 300, "claim": 0,
+                                                              "was": bs[b2["id"]]["rev"]}))
         self.assertEqual((bs[b2["id"]]["claim"], bs[b2["id"]]["none"]), (None, True))
-        bs = self.bills(self.send("PUT", f"bills/{b2['id']}", {"service": "2026-06-29", "provider": "Lakeside Clinic", "amount": 300, "claim": -1}))
+        bs = self.bills(self.send("PUT", f"bills/{b2['id']}", {"service": "2026-06-29", "provider": "Lakeside Clinic", "amount": 300, "claim": -1,
+                                                              "was": bs[b2["id"]]["rev"]}))
         self.assertEqual(bs[b2["id"]]["claim"], ids["fict:CL-14"], "worked out again")
         for body, words in (({"service": "2026-01-01", "provider": " ", "amount": 5}, "who the bill is from"),
                             ({"service": "2026-01-01", "provider": "X", "amount": -5}, "from $0"),
@@ -250,8 +253,8 @@ class PlanYears(unittest.TestCase):
         self.assertEqual((x["match"], x["owe"], x["file"]), ("auto", 120.0, b["file"]))
         # changed: the file kept; then dropped
         body = {"service": "2027-02-01", "provider": "Harbor Imaging", "amount": 500}
-        self.assertEqual(self.bills(self.send("PUT", f"bills/{b['id']}", body))[b["id"]]["file"], b["file"])
-        self.assertIsNone(self.bills(self.send("PUT", f"bills/{b['id']}", {**body, "drop_file": True}))[b["id"]]["file"])
+        self.assertEqual(self.bills(self.send("PUT", f"bills/{b['id']}", {**body, "was": x["rev"]}))[b["id"]]["file"], b["file"])
+        self.assertIsNone(self.bills(self.send("PUT", f"bills/{b['id']}", {**body, "drop_file": True, "was": self.bills()[b["id"]]["rev"]}))[b["id"]]["file"])
         db = dbm.connect()
         try:
             self.assertNotIn("Harbor", db.execute("SELECT body FROM cost_bills WHERE id=?", (b["id"],)).fetchone()[0], "encrypted at rest")
@@ -261,6 +264,28 @@ class PlanYears(unittest.TestCase):
             self.assertEqual(got["costBills"][0][1]["service"], "2025-07-02")
         finally:
             db.close()
+
+    def test_6b_a_save_from_an_older_page_is_refused(self):   # #1563
+        """A bill is listed with its version (rev); a change sent with the one its page read (was) is refused (409, in a
+        sentence) once someone has saved it since, as is one sent with none, and changes nothing; with the one it has
+        now it saves"""
+        b = self.newest(self.send("POST", "bills", {"service": "2027-03-01", "provider": "Older Page Clinic (fictional)", "amount": 90}, 201))
+        try:
+            old = b
+            self.assertRegex(old["rev"], r"^[0-9a-f]{20}$")
+            body = {"service": "2027-03-01", "provider": "Older Page Clinic (fictional)", "amount": 90}
+            now = self.bills(self.send("PUT", f"bills/{b['id']}", {**body, "amount": 95, "was": old["rev"]}))[b["id"]]
+            self.assertNotEqual(now["rev"], old["rev"], "another version")
+            for sent in ({**body, "due": "2027-04-01", "was": old["rev"]}, {**body, "due": "2027-04-01"}):   # read before; none sent
+                got = self.send("PUT", f"bills/{b['id']}", sent, 409)
+                self.assertTrue(got["detail"].startswith("Someone changed this since you opened it: "), got)
+                self.assertEqual(self.bills()[b["id"]], now, "the bill unchanged")
+            got = self.bills(self.send("PUT", f"bills/{b['id']}", {**body, "amount": 95, "due": "2027-04-01", "was": now["rev"]}))[b["id"]]
+            self.assertEqual((got["amount"], got["due"]), (95.0, "2027-04-01"))
+            self.send("PUT", "bills/99999", {**body, "was": now["rev"]}, 404)
+            self.send("PUT", f"bills/{b['id']}", {**body, "was": got["rev"]}, 403, c=self.kim)
+        finally:   # (the later tests line up the bills there are: this one never among them)
+            self.robin.delete(f"/api/profiles/{self.pid}/costs/bills/{b['id']}", headers=H)
 
     def test_7_a_bill_with_no_claim_paid(self):   # #1193
         """A self-pay bill (no claim will come) is Not yet paid until its payment is typed in: then it's paid, matched

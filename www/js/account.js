@@ -19,7 +19,7 @@ function reauthIn(card) {
   if (!box) { box = el("div", {class: "reauth", hidden: true}); card.querySelector("h2").after(box); }
   return box;
 }
-const proved = (send, card) => pwOff() ? fresh(send, reauthIn(card)) : send();
+const proved = (send, card, what) => pwOff() ? fresh(send, reauthIn(card), what) : send();
 
 /* ---------------------------------------------------------------- password */
 /* each with Show (util.js pwField, #492), hidden again only as it's sent: not over a mismatch. Its reply brought into
@@ -63,7 +63,14 @@ function curAsked(on) {
 }
 $("#pwForm").onsubmit = async ev => {
   ev.preventDefault();
-  if ($("#pwNew").value !== $("#pwNew2").value) return pwSay("The new passwords don't match.", true);
+  if (typeof cancelReauth === "function") cancelReauth();
+  // (#1510) each empty field, or the mismatch, said on its own field: marked invalid, described by the words, focused
+  const said = (f, text) => { fieldSaid($("#pwErr"), text, f, $("#pwFeeds")); if (f) { f.closest("label").after($("#pwErr")); $("#pwErr").scrollIntoView({block: "nearest"}); } };
+  said(null, "");
+  if (!$("#pwCur").closest("label").hidden && !$("#pwCur").value) return said($("#pwCur"), "Type your current password.");
+  if (!$("#pwNew").value) return said($("#pwNew"), "Type a new password.");
+  if (!$("#pwNew2").value) return said($("#pwNew2"), "Type the new password again.");
+  if ($("#pwNew").value !== $("#pwNew2").value) return said($("#pwNew2"), "The new passwords don't match.");
   pwSent(ev.target);
   try {
     const r = await call("me/password", "POST", {current: $("#pwCur").value, new: $("#pwNew").value});
@@ -184,7 +191,7 @@ async function loadTwoFactor(focus = false) {
     tfHint(`Ask for a code from an authenticator app as well as your password, so a stolen password alone can't open your records.` +
       (st.required ? " This server requires it." : ""));
     // your password first (#590: a device left signed in could turn on an app of its own and lock you out), with Show
-    const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
+    const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password, to turn on two-factor sign-in", required: true});
     body.replaceChildren(el("form", {class: "row", onsubmit: ev => { ev.preventDefault(); pwSent(ev.target); startTwoFactor(pw.value); }},
       pwOff() ? null : pwField(pw).box, el("button", {class: "btn primary", type: "submit", text: "Turn on"})));
     if (focus) tfFocus(pw);
@@ -196,10 +203,11 @@ async function loadTwoFactor(focus = false) {
     (st.codes_stopped ? " But codes from your authenticator app are stopped: too many wrong ones were entered since the last right one, " +
       "so someone may know your password. Change your password, then sign in once with a recovery code to use codes again, " +
       "or ask an admin to reset your two-factor sign-in." : ""));
-  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "Code from the app", "aria-label": "Code from your authenticator app"});
-  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password"});
+  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "Code from the app", "aria-label": "Code from the app, to make new recovery codes"});
+  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password, to turn it off"});
   body.replaceChildren(
     el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
+      if (typeof cancelReauth === "function") cancelReauth();
       try { showRecoveryCodes((await call("me/2fa/recovery-codes", "POST", {code: code.value})).recovery_codes); } catch (e) { say("#tfMsg", e.message, true); } }},
       code, el("button", {class: "btn small", type: "submit", text: "Make new recovery codes"})),
     st.required && !st.passkeys ? el("p", {class: "hint", text: "This server requires two-factor sign-in, so it can't be turned off. Add a passkey first to stop using the app."}) :
@@ -208,21 +216,22 @@ async function loadTwoFactor(focus = false) {
                       action: "Turn off", danger: true})) return;
       pwSent(ev.target);
       try {
-        const r = await proved(() => call("me/2fa/off", "POST", {password: pw.value}), $("#twofa"));
+        const r = await proved(() => call("me/2fa/off", "POST", {password: pw.value}), $("#twofa"), "turn off two-factor sign-in");
         if (r.must_change_pw) { location.replace(location.pathname + location.search + "#password"); location.reload(); return; }
         await Promise.all([loadTwoFactor(true), loadPasskeys(), loadSessions()]);
         // said, with the devices it signed out (#1198: nothing was), once the card is drawn again (which clears its line)
-        say("#tfMsg", "Two-factor sign-in is off." + (r.signed_out_elsewhere ? ` Signed out ${plural(r.signed_out_elsewhere, "other device")}.` : ""));
-      } catch (e) { say("#tfMsg", e.message, true); } }},
+        say("#tfMsg", "Two-factor sign-in is off." + (r.signed_out_elsewhere ? ` Signed out ${plural(r.signed_out_elsewhere, "other device")}.` : "") +
+          topicGone(r.notify_topic));   // (#1558)
+      } catch (e) { if (!e.superseded) say("#tfMsg", e.message, true); } }},
       pwOff() ? null : pwField(pw).box, el("button", {class: "btn small", type: "submit", text: "Turn off"})));   // with Show (#492)
   if (focus) tfFocus($("#twofa h2"));
 }
 /* password: the one typed beside Turn on, sent again with the first code (the server checks both, #590) */
 async function startTwoFactor(password) {
   let s;
-  try { s = await proved(() => call("me/2fa/start", "POST", {password}), $("#twofa")); } catch (e) { return say("#tfMsg", e.message, true); }
+  try { s = await proved(() => call("me/2fa/start", "POST", {password}), $("#twofa"), "turn on two-factor sign-in"); } catch (e) { return !e.superseded && say("#tfMsg", e.message, true); }
   sayIn($("#tfMsg"), "");   // (#1433) a wrong password's refusal, no longer so
-  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123 456", "aria-label": "Code from your authenticator app", required: true});
+  const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123 456", "aria-label": "Code from your authenticator app", "aria-describedby": "tfHint", required: true});
   tfHint(`Scan this with ${APPS}, then enter the code it shows. If you can't scan, type the key instead.`, true);
   // its QR code drawn here from the otpauth address (qr.js, #495: the server drew a second one), shown, as it's the way
   // in; the key under it with the app's one Copy (util.js copyBtn), for typing it in instead
@@ -233,15 +242,20 @@ async function startTwoFactor(password) {
       el("div", {class: "copy-val"}, el("span", {class: "copy-val-name", text: "Key"}),
         el("div", {class: "copy-val-row"}, key, copyBtn(s.secret, {what: "the key", sel: key})))),
     el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
-      try { showRecoveryCodes((await proved(() => call("me/2fa/confirm", "POST", {code: code.value, password}), $("#twofa"))).recovery_codes, true); } catch (e) { say("#tfMsg", e.message, true); } }},
+      try { const r = await proved(() => call("me/2fa/confirm", "POST", {code: code.value, password}), $("#twofa"), "turn on two-factor sign-in");
+            showRecoveryCodes(r.recovery_codes, true, r.signed_out_elsewhere); } catch (e) { if (!e.superseded) say("#tfMsg", e.message, true); } }},
       code, el("button", {class: "btn primary small", type: "submit", text: "Confirm"}),
       el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => loadTwoFactor(true)})));
   code.focus();
+  announce("Two-factor sign-in, step 2: scan the code or type the key, then type the code it shows.");   // (#1593) the steps' change, said
 }
-function showRecoveryCodes(codes, justTurnedOn) {
+/* signedOut: the other devices turning it on signed out (#1568), said as turning it off says them */
+function showRecoveryCodes(codes, justTurnedOn, signedOut = 0) {
   const text = "Sanguity recovery codes for " + ME.user.username + "\nEach works once, in place of a code from your app.\n\n" + codes.join("\n") + "\n";
-  say("#tfMsg", "");   // (#502: a wrong code's "doesn't match" stayed under them)
-  // the headline says it's on as the codes show, not once they're saved (#1311); turning it on signs nobody out
+  // (#502: a wrong code's "doesn't match" stayed under them)
+  say("#tfMsg", signedOut ? `Signed out ${plural(signedOut, "other device")}.` : "");
+  if (signedOut) loadSessions();
+  // the headline says it's on as the codes show, not once they're saved (#1311)
   if (justTurnedOn) acctNow({app: true});
   tfHint((justTurnedOn ? "Two-factor sign-in is on. " : "") +
     "Save these recovery codes somewhere safe, away from your phone. Each one signs you in once if you lose your phone. " +
@@ -249,9 +263,11 @@ function showRecoveryCodes(codes, justTurnedOn) {
   const done = el("button", {class: "btn primary small", type: "button", text: "I've saved them", onclick: async () => {
     if (ME.user.needs_two_factor) { location.replace("./"); return; }
     await Promise.all([loadTwoFactor(true), loadPasskeys(), loadSessions()]);
+    announce("Two-factor sign-in is on.");   // (#1593) once the card is drawn again
     adminAgain("#tfMsg"); }});
   // the codes focused as they're shown (#499), in view
-  const shown = el("pre", {class: "tf-codes", tabindex: "-1", text: codes.join("\n")});
+  // a list of its own (#1424: flat text), named, and described by the card's words (#1593)
+  const shown = el("ul", {class: "tf-codes", role: "list", tabindex: "-1", "aria-label": "Recovery codes", "aria-describedby": "tfHint"}, ...codes.map(c => el("li", {text: c})));
   $("#tfBody").replaceChildren(
     shown,
     el("div", {class: "row"},
@@ -330,7 +346,7 @@ function pkList(st) {
             title: last ? "This server requires two-factor sign-in, and this is your only second step" : null, onclick: async () => {
               // your password, as adding one asks (#590: a device left signed in could take it away); every other
               // device is signed out, as turning off the authenticator app does
-              const pw = el("input", {type: "password", autocomplete: "current-password", required: true});
+              const pw = el("input", {type: "password", autocomplete: "current-password", "aria-label": `Your password, to remove ${k.name}`, required: true});
               const label = el("label", {}, "Your password", pw), feeds = await feedsNow();
               pwField(pw);
               if (!await ask({title: `Remove the passkey “${k.name}”?`, message: ["Remove it from the device too, in its passwords or passkeys settings.",
@@ -338,7 +354,7 @@ function pkList(st) {
                               action: "Remove passkey", danger: true, field: pwOff() ? null : pw})) return;
               const at = st.passkeys.indexOf(k);
               try {
-                const r = await proved(() => call("me/passkeys/" + k.id, "DELETE", {password: pw.value}), $("#passkeys"));
+                const r = await proved(() => call("me/passkeys/" + k.id, "DELETE", {password: pw.value}), $("#passkeys"), `remove the passkey “${k.name}”`);
                 if (r.must_change_pw) { location.replace(location.pathname + location.search + "#password"); location.reload(); return; }
                 await Promise.all([loadPasskeys(), loadSessions()]);
                 // said whatever else went with it (#1198: with no other device signed in and no feed, nothing was), and
@@ -346,31 +362,35 @@ function pkList(st) {
                 say("#pkMsg", "Removed." + (r.signed_out_elsewhere ? ` Signed out ${plural(r.signed_out_elsewhere, "other device")}.` : "") +
                   feedsGone(r.calendar_feeds) + topicGone(r.notify_topic));
                 if (r.calendar_feeds) { ME.calendar_feeds = 0; pwFeeds(); }
-              } catch (e) { e.status === 404 ? pkGone(at, e.message) : say("#pkMsg", e.message, true); return; }
+              } catch (e) { if (e.superseded) return; e.status === 404 ? pkGone(at, e.message) : say("#pkMsg", e.message, true); return; }
               pkFocus(at); }})));
     }))) : emptyState("No passkeys yet: each one you add is listed here, with when it was last used.", null, {cls: ""}));   // (#494)
   if (last) $("#pkList").append(el("p", {class: "hint", text: "This server requires two-factor sign-in, so your only passkey can't be removed until you add another or turn on the authenticator app."}));
 }
 /* Add a passkey: its name, your password */
 function pkAdd() {
-  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
-  const nm = el("input", {value: guessName(), maxlength: 60, placeholder: "Name, e.g. My phone", "aria-label": "Passkey name"});
+  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password, to add a passkey", required: true});
+  const nm = el("input", {value: guessName(), maxlength: 60, placeholder: "Name, e.g. My phone", "aria-label": "Name, e.g. My phone, for this passkey"});
   $("#pkBody").replaceChildren(el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
     pkSay(null); pwSent(ev.target);   // a row's last reply gone too (#524: two at once)
     try {
-      const o = await proved(() => call("me/passkeys/options", "POST", {password: pw.value}), $("#passkeys"));
+      const o = await proved(() => call("me/passkeys/options", "POST", {password: pw.value}), $("#passkeys"), "add a passkey");
       let credential;
       try { credential = await passkeyCreate(o.options); } catch (e) { throw new Error(passkeyProblem(e)); }
       const r = await call("me/passkeys", "POST", {state: o.state, credential, name: nm.value});
       if (ME.user.needs_two_factor) { location.replace("./"); return; }
-      await loadPasskeys(); pkSay(r.id, `Added “${r.name}”.`, false, true); loadTwoFactor(); adminAgain("#pkRowMsg");
-    } catch (e) { say("#pkMsg", e.message, true); } }},
+      // the other devices a first passkey signed out (#1568), said as Remove says them
+      await Promise.all([loadPasskeys(), r.signed_out_elsewhere && loadSessions()]);
+      pkSay(r.id, `Added “${r.name}”.` + (r.signed_out_elsewhere ? ` Signed out ${plural(r.signed_out_elsewhere, "other device")}.` : ""), false, true);
+      loadTwoFactor(); adminAgain("#pkRowMsg");
+    } catch (e) { if (!e.superseded) say("#pkMsg", e.message, true); } }},
     nm, pwOff() ? null : pwField(pw).box, el("button", {class: "btn primary small", type: "submit", text: "Add a passkey"})));   // with Show (#492)
 }
 /* a passkey's reply (#519: Added and Renamed were under the Add form, out of sight), as Admin's rows' (rowSay): under its
    name until the next one (id null: just that), the row in view; focus: on its Rename, as it's added (the form that had
    focus was drawn again) */
 function pkSay(id, text, bad = false, focus = false) {
+  if (id == null && typeof cancelReauth === "function") cancelReauth();
   for (const m of document.querySelectorAll("#pkList .row-msg")) m.remove();
   say("#pkMsg", "");
   const tr = id != null && $(`#pkList tr[data-pk="${id}"]`);
@@ -395,38 +415,46 @@ async function pkGone(at, text) {
 /* this account's identity at the install's provider (routes_oidc.py): linked by signing in there (after the fresh
    check, in the card: admin.js fresh), which goes to the provider and back through the sign-in page (login.js, which
    leaves what happened in OIDC_SAID for this card to say); unlinked after the fresh check, which signs out every other
-   device. Hidden while the install has no provider. */
+   device. Every identity is listed, an earlier provider's marked (#1642: it would sign in again were that provider set
+   back), as Install → Accounts lists them (admin.js oidcItems). Hidden while the install has no provider and none is
+   left (kept: just unlinked here, so the card stays to say so). */
 const OIDC_SAID = "sgOidcSaid", OIDC_LINK = "sgOidcLink";
-async function loadOidc() {
-  const card = $("#oidc"), p = ME.sign_in_provider;
-  if (!p) { card.hidden = true; return; }
+async function loadOidc(kept) {
+  const card = $("#oidc");
   let st;
   try { st = await call("me/oidc"); } catch (e) { say("#oidcMsg", e.message, true); return; }
+  const prov = st.provider || ME.sign_in_provider, all = st.identities;
+  if (!prov && !all.length && !kept) { card.hidden = true; return; }
   card.hidden = false;
-  const label = (st.provider || p).label, mine = st.identities.filter(i => i.current);
-  $("#oidcHint").textContent = `Sign in with ${label} too, once your identity there is linked to this account.` +
-    ((st.provider || p).only ? ` This server signs in with ${label} only.` : "");
-  // the password first, as adding a passkey asks it (#1109's review: someone at a signed-in browser for a few minutes
-  // could link an identity of their own); with OIDC only on, the fresh check instead (proved)
-  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password", required: true});
-  const link = el("form", {class: "row", onsubmit: async ev => {
+  const label = prov?.label;
+  $("#oidcHint").textContent = prov ? `Sign in with ${label} too, once your identity there is linked to this account.` +
+    (prov.only ? ` This server signs in with ${label} only.` : "") :
+    "No sign-in provider is set up on this server now. An identity linked at an earlier one would sign in again were that " +
+    "provider set back: unlink it if you don't use it.";
+  // the Link form, while a provider is set up and no identity there is linked: the password first, as adding a passkey
+  // asks it (#1109's review: someone at a signed-in browser for a few minutes could link an identity of their own);
+  // with OIDC only on, the fresh check instead (proved)
+  const pw = el("input", {type: "password", autocomplete: "current-password", placeholder: "Your password", "aria-label": `Your password, to link your ${label} identity`, required: true});
+  const link = prov && !all.some(i => i.current) && el("form", {class: "row", onsubmit: async ev => {
     ev.preventDefault(); say("#oidcMsg", ""); pwSent(ev.target);
     try {
-      const r = await proved(() => call("me/oidc/start", "POST", {password: pw.value}), $("#oidc"));
+      const r = await proved(() => call("me/oidc/start", "POST", {password: pw.value}), $("#oidc"), `link your ${label} identity`);
       sessionStorage.setItem(OIDC_LINK, "1");
       location.assign(r.url);
-    } catch (e) { say("#oidcMsg", e.message, true); }
+    } catch (e) { if (!e.superseded) say("#oidcMsg", e.message, true); }
   }}, pwOff() ? null : pwField(pw).box, el("button", {class: "btn small", type: "submit", id: "oidcLinkBtn", text: `Link your ${label} identity`}));
-  $("#oidcList").replaceChildren(...present(mine.length ? el("table", {class: "tbl pk"},
+  $("#oidcList").replaceChildren(...present(all.length ? el("table", {class: "tbl pk"},
     el("thead", {}, el("tr", {}, ...["Identity", "Linked", "Last used", ""].map(thOf))),
-    el("tbody", {}, ...mine.map(i => el("tr", {"data-oidc": i.id},
-      el("td", {}, i.name || i.subject, i.name ? el("div", {class: "muted", text: `ID ${i.subject}`}) : null,
+    el("tbody", {}, ...all.map(i => el("tr", {"data-oidc": i.id},
+      el("td", {}, i.name || i.subject, i.current ? null : " (earlier provider)", i.name ? el("div", {class: "muted", text: `ID ${i.subject}`}) : null,
+        i.current ? null : el("div", {class: "muted", text: "Linked at an earlier sign-in provider: it would sign in again were that provider set back."}),
         // an admin's link (by its subject): said to its person, a warning until it's first used (#1109's review)
         i.linked_by_admin ? el("div", {class: i.last_used ? "muted" : "warn", text: i.last_used ? `Linked for you by ${i.linked_by || "an admin"}.` :
           `Linked for you by ${i.linked_by || "an admin"}, and not used yet. If you don't know it, unlink it and tell them.`}) : null),
       el("td", {text: when(i.created)}), el("td", {text: i.last_used ? when(i.last_used) : "never"}),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Unlink", onclick: () => oidcUnlink(i, label)})))))) :
-    emptyState(`Not linked: link it to sign in with ${label}.`, null, {cls: ""}), mine.length ? null : link));
+    emptyState(prov ? `Not linked: link it to sign in with ${label}.` : "No identity is linked to your account.", null, {cls: ""}),
+    link || null));
   const said = sessionStorage.getItem(OIDC_SAID);   // from the sign-in page, back from the provider
   if (said && JSON.parse(said).where === "oidc") {
     sessionStorage.removeItem(OIDC_SAID);
@@ -438,13 +466,15 @@ async function loadOidc() {
 async function oidcUnlink(i, label) {
   say("#oidcMsg", "");
   if (!await ask({title: `Unlink “${i.name || i.subject}”?`, danger: true, action: "Unlink",
-      message: [`It no longer signs in to this account with ${label}.`, "Every other device signed in to your account is signed out."]})) return;
+      message: [...i.current ? [`It no longer signs in to this account with ${label}.`] : ["It was linked at an earlier sign-in " +
+        "provider, and would sign in again were that provider set back.", "It no longer signs in to this account."],
+        "Every other device signed in to your account is signed out."]})) return;
   try {
-    const r = await fresh(() => call("me/oidc/" + i.id, "DELETE"), $("#oidcReauth"));
-    await Promise.all([loadOidc(), loadSessions()]);
+    const r = await fresh(() => call("me/oidc/" + i.id, "DELETE"), $("#oidcReauth"), `unlink “${i.name || i.subject}”`);
+    await Promise.all([loadOidc(true), loadSessions()]);
     say("#oidcMsg", "Unlinked." + (r.signed_out_elsewhere ? ` Signed out ${r.signed_out_elsewhere} other device${r.signed_out_elsewhere === 1 ? "" : "s"}.` : ""));
-    $("#oidcLinkBtn")?.focus();
-  } catch (e) { say("#oidcMsg", e.message, true); }
+    ($("#oidcLinkBtn") || $("#oidcHd")).focus();
+  } catch (e) { if (!e.superseded) say("#oidcMsg", e.message, true); }
 }
 
 /* ---------------------------------------------------------------- start (settings-nav.js) */

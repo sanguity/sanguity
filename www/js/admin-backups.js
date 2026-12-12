@@ -16,7 +16,7 @@ const bkSize = n => n == null ? "unknown" : n >= 2 ** 30 ? (n / 2 ** 30).toFixed
   : n >= 1024 ? Math.round(n / 1024) + " KB" : `${n} bytes`;
 const bkAgo = s => s < 3600 ? "less than an hour ago" : s < 2 * 86400 ? plural(Math.floor(s / 3600), "hour") + " ago" : plural(Math.floor(s / 86400), "day") + " ago";
 const bkRemoves = (n, sched, keep) => sched === "off" ? 0 : Math.max(0, n + 1 - keep);   // as backup_jobs.removes
-let BK = null, bkPolling = null, bkShowAll = false;
+let BK = null, bkPolling = null, bkShowAll = false, bkSent = null;
 
 /* "late" beside Backups in the sidebar while they are, put back each time the sidebar's links are drawn again (another
    profile's groups: settings-nav.js) */
@@ -38,7 +38,8 @@ async function loadBackups() {
 }
 
 function drawBackups(st) {
-  const was = BK && BK.running;
+  const was = (BK && BK.running) || bkSent;   // (bkSent: Back up now's run, pressed before Backups' state was in, #1597)
+  bkSent = null;
   BK = st;
   const now = Date.now() / 1000;
   $("#bkKeyFile").replaceChildren("On this server the key file is ", el("code", {text: st.key_file}), ".");
@@ -71,6 +72,14 @@ function drawBackups(st) {
   if (st.running) poll();
   else if (was) finished(st.runs.find(r => r.id === was.id));
 }
+/* (#1597) the update notice's backup line (gen-instance.js), where it's drawn: when the last was taken; its Back up
+   now held while one runs */
+function bkLastSay() {
+  const at = document.getElementById("giUpdBkLast");
+  if (!at || !BK) return;
+  at.textContent = BK.newest ? `The last backup was ${bkAgo(Date.now() / 1000 - BK.newest.at)} (${when(BK.newest.at)}).` : "No backups yet.";
+  hold(document.getElementById("giUpdBk"), !!BK.running);
+}
 
 /* what the next backup takes of the watch receiver's data (#227, backup.watch_status) */
 function bkWatchSays(w) {
@@ -84,14 +93,28 @@ function bkWatchSays(w) {
 }
 
 /* ---------------------------------------------------------------- Back up now, and following a run */
-$("#bkNow").onclick = async () => {
-  try { const r = await call("backups", "POST"); say("#bkNowMsg", "Backing up…"); BK.running = {id: r.id, kind: "backup", state: "queued"}; drawRunning(BK.running); poll(); }
-  catch (e) { say("#bkNowMsg", e.message, true); }
-};
+/* (#1582) a button held while a run goes: aria-disabled, not disabled, so focus stays on it (a press does nothing) */
+const hold = (b, on) => { if (b) { if (on) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); } };
+let bkSayAt = "#bkNowMsg";   // where the Back up now pressed says how it went: Backups', or the update notice's (#1597)
+async function bkBackUpNow(at) {
+  if (bkSent || (BK && BK.running)) return;   // (one at a time; the button is only held, not off)
+  bkSayAt = at;
+  try {
+    const r = await call("backups", "POST");
+    say(at, "Backing up…");
+    const run = {id: r.id, kind: "backup", state: "queued"};
+    if (BK) { BK.running = run; drawRunning(run); }
+    else bkSent = run;   // (Backups' state comes with the poll, which says how it went, even if it's done by then)
+    poll();
+  }
+  catch (e) { say(at, e.message, true); }
+}
+$("#bkNow").onclick = () => bkBackUpNow("#bkNowMsg");
 function drawRunning(run) {
   const box = $("#bkProgress");
-  $("#bkNow").disabled = !!run;
-  for (const b of document.querySelectorAll("#bkList button")) b.disabled = !!run;
+  hold($("#bkNow"), !!run);
+  bkLastSay();
+  for (const b of document.querySelectorAll("#bkList button")) hold(b, !!run);
   box.hidden = !run;
   if (!run) { box.replaceChildren(); return; }
   const pct = run.total ? Math.min(100, Math.round(100 * run.done / run.total)) : null;
@@ -109,10 +132,12 @@ function poll() {
 }
 function finished(run) {
   if (!run) return;
+  if (!$(bkSayAt)) bkSayAt = "#bkNowMsg";   // (the update notice gone meanwhile)
   if (run.kind === "backup") {
-    if (run.state === "done") say("#bkNowMsg", `Backed up: ${run.file}, ${bkSize(run.size)}` +
+    if (run.state === "done") say(bkSayAt, `Backed up: ${run.file}, ${bkSize(run.size)}` +
       (run.result && run.result.removed && run.result.removed.length ? `. Removed ${plural(run.result.removed.length, "older backup")}.` : "."));
-    else say("#bkNowMsg", `The backup failed: ${run.message}`, true);
+    else say(bkSayAt, `The backup failed: ${run.message}`, true);
+    bkSayAt = "#bkNowMsg";
   } else drawResult(run);
 }
 
@@ -160,7 +185,8 @@ async function bkPut(body) {
   if (more > 0 && !await ask({title: `Keep only the newest ${plural(body.keep, "backup")}?`,
       message: `The next backup then deletes ${more === 1 ? "the oldest backup" : `the ${more} oldest backups`} from the folder.`,
       action: "Keep fewer", danger: true})) return null;
-  const st2 = await fresh(() => call("backups/schedule", "PUT", body), $("#bkReauth"));
+  const st2 = await fresh(() => call("backups/schedule", "PUT", body), $("#bkReauth"),
+    body.schedule === "off" ? "turn off scheduled backups" : "change the backup schedule");
   drawBackups(st2);
   return st2;
 }
@@ -176,7 +202,7 @@ const bkUndo = (part, from, to) => async () => {
   if (BK[part] !== to) { sayIn($("#bkSchedMsg"), "The schedule was changed since, so it's left as it is."); return; }
   let st;
   try { st = await bkPut({schedule: BK.schedule, keep: BK.keep, [part]: from}); }
-  catch (e) { bkBack(() => undo.isConnected ? undo : null); throw new Error(e.why || e.message); }
+  catch (e) { if (e.superseded) return false; bkBack(() => undo.isConnected ? undo : null); throw new Error(e.why || e.message); }
   if (!st) return false;   // (asked, and the answer was no: the toast stays)
   bkBack(part === "keep" ? bkKeepIn : bkSchedIn);
   sayIn($("#bkSchedMsg"), "Undone: " + bkSays(st));
@@ -186,7 +212,7 @@ async function bkFreq(v) {
   const from = BK.schedule, back = () => bkBack(bkSchedIn);
   let st;
   try { st = await bkPut({schedule: v, keep: BK.keep}); }
-  catch (e) { drawSchedule(BK); sayIn($("#bkSchedMsg"), `Not saved: ${e.why || e.message}`, true); back(); return; }
+  catch (e) { drawSchedule(BK); if (!e.superseded) { sayIn($("#bkSchedMsg"), `Not saved: ${e.why || e.message}`, true); back(); } return; }
   if (!st) { drawSchedule(BK); return; }   // (the answer was no: as it was)
   back();
   const said = bkSays(st);
@@ -199,7 +225,7 @@ async function bkKeepSave(msg, had) {
   if (!Number.isInteger(keep) || keep < 1 || keep > BK.keep_max) { sayIn(msg, `${what}keep between 1 and ${BK.keep_max} backups.`, true); return; }
   let st;
   try { st = await bkPut({schedule: BK.schedule, keep}); }
-  catch (e) { sayIn(msg, what + (e.why || e.message), true); if (!had) bkBack(bkKeepIn); return; }   // (Enter, then the check's Cancel: #541; from the bar, on its Save)
+  catch (e) { if (!e.superseded) { sayIn(msg, what + (e.why || e.message), true); if (!had) bkBack(bkKeepIn); } return; }   // (Enter, then the check's Cancel: #541; from the bar, on its Save)
   if (!st) return;   // (the answer was no: it stays in the bar)
   bkTyped = null; drawSchedule(st);
   const said = `Saved: keeping the newest ${plural(st.keep, "backup")}.`;
@@ -227,12 +253,13 @@ function drawList(st) {
       el("td", {}, when(b.at), el("div", {class: "muted bk-name", text: b.name})),
       el("td", {text: bkSize(b.size)}),
       el("td", {}, b.checked ? [icon(b.checked.ok ? "check" : "x"), ` ${b.checked.ok ? "good" : "not good"}, ${when(b.checked.at)}`] : "not yet"),
-      el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Check", disabled: !!st.running,
+      el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Check", "aria-disabled": st.running ? "true" : null,
         "aria-label": `Check the backup from ${when(b.at)}`, onclick: () => checkBackup(b)})))))),
     st.backups.length > 5 ? el("button", {class: "btn small", type: "button", text: bkShowAll ? "Show fewer" : `Show all ${st.backups.length}`,
       onclick: () => { bkShowAll = !bkShowAll; drawList(BK); }}) : null));
 }
 async function checkBackup(b) {
+  if (bkSent || (BK && BK.running)) return;
   try {
     const r = await call("backups/check", "POST", {name: b.name});
     $("#bkResult").replaceChildren();
@@ -319,8 +346,8 @@ async function bkDeleteReplaced(r) {
       message: [`It's deleted from the data folder now, rather than ${r.deletes <= Date.now() / 1000 ? "within the hour" : "on " + when(r.deletes)}, and can't be put back.`,
                 "The live data and the backups stay as they are" + (bkLeft(r) ? ": the backup it came from still has it." : ".")]})) { bkBack(button); return; }
   let st;
-  try { st = await fresh(() => call("backups/replaced/" + encodeURIComponent(r.name), "DELETE"), $("#bkReplacedReauth")); }
-  catch (e) { say("#bkReplacedMsg", `Not deleted: ${e.why || e.message}`, true); bkBack(button); return; }
+  try { st = await fresh(() => call("backups/replaced/" + encodeURIComponent(r.name), "DELETE"), $("#bkReplacedReauth"), `delete ${what}`); }
+  catch (e) { if (!e.superseded) { say("#bkReplacedMsg", `Not deleted: ${e.why || e.message}`, true); bkBack(button); } return; }
   const at = (BK.replaced || []).findIndex(x => x.name === r.name);
   drawBackups(st);
   say("#bkReplacedMsg", `Deleted ${what}.`);

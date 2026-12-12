@@ -69,6 +69,7 @@ BUDGETS = {
                                         # (#253; compressed as sent since Redesign 4; 320 KB for 0.2.0's features: the owner's choices)
 }
 RUNS = 3
+PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
 
 from server import atrest, config, db as dbm, main, profiles as prof, records, security, sync   # noqa: E402
 from tests.fakefhir import FakeFHIR   # noqa: E402
@@ -484,7 +485,7 @@ FRAMES_JS = "() => new Promise(r => requestAnimationFrame(() => requestAnimation
 
 def page_times(viewport, throttle=1):
     """{tab: median ms to the page ready, loaded on that tab}, {tab: median ms of its first draw with the period
-    "All"}, {tab: its elements}, {tab: the median frame of a drag across its charts (PAN_JS, #292)}, any script or console errors, what Costs' out-of-pocket list shows before and
+    "All"}, {tab: its elements}, {tab: the best of PAN_RUNS drags' median frame (PAN_JS, #292, #1601)}, any script or console errors, what Costs' out-of-pocket list shows before and
     after Show all N (#1304), Body and activity's sections with their cards (#276), the Timeline's list shown whole
     (TL_ALL_JS, #277), and Body and activity with every card on Table (H_TABLES_JS, #460: its draw and elements are
     the tab's "health, every table"). throttle: Chromium's CPU slowdown (4: a phone)."""
@@ -555,8 +556,9 @@ def page_times(viewport, throttle=1):
         page.goto(f"{BASE}/index.html?profile=1&pan=1#overview")
         ready()
         page.evaluate("() => applyPreset('all')")
-        for tab in PAN_TABS:
-            pan_ms[tab] = statistics.median(page.evaluate(PAN_JS, tab) for _ in range(RUNS))
+        for tab in PAN_TABS:   # one drag first, not counted: the first pays for compiling and layout caches; then the
+            page.evaluate(PAN_JS, tab)   # best of PAN_RUNS medians, as a slower page raises all of them (#1601)
+            pan_ms[tab] = min(page.evaluate(PAN_JS, tab) for _ in range(PAN_RUNS))
         browser.close()
     return ready_ms, draw_ms, elements, errors, paged, sections, tl_all, tables, pan_ms
 

@@ -26,17 +26,48 @@ CONTAINER). The server's settings are the page's, kept in /data (#1158): one giv
 is taken in once, on the first start of a version that keeps them there, and ignored after, with a warning. The app
 listens on 127.0.0.1 only, so its trusted proxies default to * (only nginx, beside it, can reach it).
 """
-import os, signal, subprocess, sys, time
+import os, re, signal, subprocess, sys, time
 
 sys.stdout.reconfigure(line_buffering=True)
 UID, GID = int(os.environ.get("PUID") or 1000), int(os.environ.get("PGID") or 1000)
+DATA = os.environ.get("SANGUITY_DATA", "/data")
 AUTH = os.environ.get("SANGUITY_AUTH", "/run/secrets/sanguity")
+BACKUPS = os.environ.get("SANGUITY_BACKUPS", "/backups")
 WATCH = os.environ.get("SANGUITY_WATCH", "/watch")
 NGINX_TMP = "/tmp/nginx"
+MOUNTINFO = "/proc/self/mountinfo"
 
 
 def log(msg):
     print(f"[all-in-one] {msg}")
+
+
+def check_mounts():
+    """(#1539) A folder that isn't mounted (a folder of the host, or a named volume) is the container's own, and goes
+    when it's replaced at the next update: stop for the records' and the key's, before setup writes anything there;
+    only warn for the backups' and the phone data's, which aren't the records. The container's mount table decides:
+    os.path.ismount misses a bind mount on its parent's device (the parent mounted too, or Docker's vfs driver), and
+    is only the fallback where the table can't be read."""
+    try:
+        with open(MOUNTINFO, encoding="utf-8") as f:   # each line's fifth field: a mount point, octal-escaped
+            points = {re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), line.split()[4])
+                      for line in f if len(line.split()) > 4}
+    except OSError:
+        points = None
+
+    def mounted(p):
+        return os.path.normpath(p) in points if points is not None else os.path.ismount(p)
+    missing = [p for p in (DATA, AUTH) if not mounted(p)]
+    if missing:
+        what = {DATA: "the records", AUTH: "the encryption key"}
+        sys.exit(f"Mount a folder of this machine at {' and another at '.join(missing)} "
+                 f"({' '.join('-v <folder>:' + p for p in missing)}; on Unraid, the template's paths): without "
+                 f"{'it' if len(missing) == 1 else 'them'}, {' and '.join(what[p] for p in missing)} would be kept inside "
+                 "the container and lost when it's replaced at the next update. Nothing was written.")
+    for p, what in ((BACKUPS, "the backups written there"), (WATCH, "the phone and watch data")):
+        if not mounted(p):
+            log(f"warning: {p} isn't mounted, so {what} would be lost when the container is replaced: mount a folder "
+                f"there (-v <folder>:{p})")
 
 
 def nginx_folder():
@@ -51,8 +82,9 @@ def main():
     if os.getuid() != 0:
         sys.exit("The all-in-one container starts as root (it hands its files to PUID:PGID, then runs everything "
                  "as that user). Don't set --user; set PUID and PGID instead.")
-    if UID == 0 or GID == 0:
-        sys.exit("Set PUID and PGID to a user and group other than root (on Unraid: 99 and 100).")
+    if UID == 0:   # (PGID 0 with another user is an install's own choice, as setup allows: #1548)
+        sys.exit("Set PUID to a user other than root (on Unraid: 99).")
+    check_mounts()
 
     log("setup: secrets, folders and the built data")
     r = subprocess.run([sys.executable, "-I", "/app/docker/setup.py"], env={**os.environ, "PUID": str(UID), "PGID": str(GID)})

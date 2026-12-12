@@ -69,9 +69,9 @@ NOT_PAYMENTS = ("billed", "owe", "unit", "range", "flag", "loinc")   # a claims 
 
 TEMPLATE = ("Date,Paid to,Amount,Paid with,Memo\r\n"
             "2026-03-21,Lakeside Clinic,40.00,HSA card,Office visit copay\r\n"
-            "2026-04-03,Example Health Plan,186.00,Checking,Monthly premium\r\n")
+            "2026-04-03,Example Health Plan,186.00,Checking,Monthly insurance premium\r\n")
 
-GROUPS = (("Health insurance premiums", r"premium"), ("Pharmacy", r"pharm|\brx\b|prescription|drug"),
+GROUPS = (("Health insurance premiums", r"\binsurance[\s-]+premium"), ("Pharmacy", r"pharm|\brx\b|prescription|drug"),
           ("Dental", r"dental|dentist|orthodont"), ("Vision", r"vision|optic|optometr|eye ?care|glasses|contact lens"),
           ("Equipment & supplies", r"equipment|supplies|supply|device"))
 _LOOKUP = {s: f for f, spellings in FIELDS.items() for s in spellings}
@@ -182,7 +182,8 @@ KNOWN = ("Medical bills", "Pharmacy", "Health insurance premiums", "Dental", "Vi
 
 def group_of(category, *texts):
     """What a payment was for: its category as written where it's one of Type records in's (KNOWN) or names a
-    premium ("Dental insurance premiums"); else GROUPS' first that fits the category, memo or payee; else medical
+    premium ("Dental insurance premiums"); else GROUPS' first that fits the category, memo or payee (a premium there
+    only as "insurance premium": "Premium Eyewear Outlet" is spending on glasses); else medical
     bills."""
     if category and (category.lower() in {k.lower() for k in KNOWN} or re.search(r"premium", category, re.I)):
         return next((k for k in KNOWN if k.lower() == category.lower()), category)

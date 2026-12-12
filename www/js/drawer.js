@@ -580,7 +580,7 @@ function docText(d) {
   const box = el("div", {class: "doc-text"});
   api(`profiles/${PROFILE.id}/document-text/${doc}`).then(r => r.ok ? r.json() : null).then(t => {
     if (!t || !box.isConnected) return;
-    const of = `${t.read} of its ${t.pages} pages`, part = t.capped === "pages" ? `Only the first ${of} were read.`
+    const of = `${t.read} of its ${t.pages ?? `more than ${t.max_pages}`} pages`, part = t.capped === "pages" ? `Only the first ${of} were read.`
       : t.capped === "time" ? `Reading stopped after ${t.max_minutes} minutes, with ${of} read.` : t.pages > t.read ? `${of[0].toUpperCase() + of.slice(1)} could be read.` : "";
     const name = t.source === "ocr" ? "Text found by text recognition" : "Text in this PDF";
     if (t.state === "found") box.replaceChildren(el("details", {class: "res"}, el("summary", {}, el("span", {text: name}), el("span", {class: "spacer"}), icon("chevron-down")), el("div", {},
@@ -839,11 +839,27 @@ function afterEdit(reopen, reply, x, at) {
   if (!reply?.records) { location.reload(); return; }
   const was = drawer.classList.contains("open") ? state.selEv : undefined;
   storeRecords(reply.records);
-  if (!same) { announce("Saved."); return; }   // drawn anew meanwhile (another record, a form opened): left as it is
+  const said = reopen.said || "Saved.";   // (#1541 a decision on a possible match says what it did)
+  if (!same) { announce(said); return; }   // drawn anew meanwhile (another record, a form opened): left as it is
   const e = byId.get(reopen.event) || byId.get(reopen.alt);
-  if (e && e.id === was) drawerKeep(() => openEvent(e));   // the same record: as it was, scrolled to where it was (#404)
-  else if (e) openEvent(e); else openEdits();
-  announce("Saved.");
+  const drawn = e && e.id === was ? drawerKeep(() => openEvent(e))   // the same record: as it was, scrolled to where it was (#404)
+    : e ? openEvent(e) : openEdits();
+  // (#1541) where focus goes: the new link's line, or the drawer's heading, once drawn (its details may be loading); the
+  // frames after drawerKeep's own focus, and again once its details are drawn (drawn again then, showDrawer focuses the
+  // close button). Waited for up to 8 s, not a count of frames (30 were half a second, and slow details left focus on the
+  // drawer's close button), and only while focus is still the drawer's own: one moved on stays
+  if (reopen.focus) {
+    const until = performance.now() + 8000, dlg = document.getElementById("drawer");
+    const place = () => {
+      if (!dlg?.open || (document.activeElement && document.activeElement !== document.body && !dlg.contains(document.activeElement))) return;
+      const to = reopen.focus();
+      if (to) { if (!to.hasAttribute("tabindex") && !/^(BUTTON|A|INPUT)$/.test(to.tagName)) to.tabIndex = -1; to.focus({preventScroll: true}); }
+      else if (performance.now() < until) requestAnimationFrame(place);
+    };
+    requestAnimationFrame(place);
+    if (drawn?.then) drawn.then(() => requestAnimationFrame(place), () => {});
+  }
+  announce(said);
 }
 async function sendEdit(path, opts, msg, reopen) {
   const free = drawerBusy(reopen.from || msg), at = drawerNow();

@@ -5,6 +5,10 @@ describes one container, so it runs the published image's default command, `dock
 setup, then the app, nginx and the watch receiver in the one container. The container starts as root so setup
 can hand its files to `PUID:PGID` (99:100, Unraid's `nobody:users`, by default), then runs everything else as
 that user. The root filesystem is read-only (`--read-only --tmpfs /tmp`), and it restarts unless stopped (`--restart unless-stopped`: Restart now, in Settings → Install, stops it to apply a setting).
+It drops every capability and can't gain one (`--cap-drop ALL`, `--security-opt no-new-privileges`, #1643), adding back
+only what the root start-up needs: `CHOWN`, `DAC_OVERRIDE` and `FOWNER` to hand setup's files to `PUID:PGID`, `SETUID`
+and `SETGID` to run the rest as that user, and `KILL` to stop them (root without it can't signal another user's
+process).
 
 | Setting | Container | Default on the server |
 |---|---|---|
@@ -28,6 +32,21 @@ Commands from the README run with `docker exec` as the app's user, for example
 `docker exec -u 99:100 Sanguity python3 -m server.manage list`. A rebuild of `sources.json` data runs as root:
 `docker exec Sanguity python3 -I /app/docker/setup.py rebuild`. The setup code is in the container's log, and in
 `data/setup-code.txt`.
+
+A command run as root (`docker exec Sanguity python3 -m server.manage ...` without `-u`) becomes the data folder's
+owner first, and says so, so what it writes stays the app's to open (#1538). To restore a backup, stop the container,
+run the restore in one of its own with the same folders (the backup must be readable by the app's user, as its own
+backups are), and start it again. On a new server, start the container once first, so its setup makes the folders
+and hands them to `PUID:PGID`: with a data folder that's root's or not there yet, the restore runs as root, says so,
+and leaves files the app can't open.
+
+```sh
+docker stop Sanguity
+docker run --rm -it -v /mnt/user/appdata/sanguity/data:/data -v /mnt/user/appdata/sanguity-key:/run/secrets/sanguity \
+  -v /mnt/user/appdata/sanguity/backups:/backups -v /mnt/user/appdata/sanguity/watch:/watch ghcr.io/sanguity/sanguity \
+  python3 -m server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz
+docker start Sanguity
+```
 
 ## Before CA: install it from the template
 

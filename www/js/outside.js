@@ -47,7 +47,7 @@ const SgOutside = (() => {
   }
 
   const say = (text, bad) => sayIn($("#outsideMsg"), text, bad);
-  const put = (key, value) => confirmed(typed => fresh(() => call(`settings/install/${encodeURIComponent(key)}`, "PUT", {value, confirm: typed}), $("#outsideReauth")));
+  const put = (key, value, what) => confirmed(typed => fresh(() => call(`settings/install/${encodeURIComponent(key)}`, "PUT", {value, confirm: typed}), $("#outsideReauth"), what));
   const btn = (text, onclick, more = {}) => el("button", {type: "button", class: "btn small", text, onclick, ...more});
   const again = async (note, focus) => { await load(); if (note) say(note); if (focus) document.getElementById(focus)?.focus({preventScroll: true}); };
 
@@ -56,12 +56,13 @@ const SgOutside = (() => {
     const row = (id, name, help, on, key, said) => {
       const box = el("input", {type: "checkbox", role: "switch", id, checked: on ? "" : null, "aria-labelledby": id + "-l", "aria-describedby": id + "-h",
         onchange: async () => {
-          try { if (!await put(key, key === "outside.none" ? box.checked : box.checked)) { box.checked = !box.checked; return; } await again(said(box.checked), id); }
-          catch (e) { box.checked = !box.checked; say(`Not changed: ${e.message}`, true); }
+          try { if (!await put(key, box.checked, `change “${name}”`)) { box.checked = !box.checked; return; } await again(said(box.checked), id); }
+          catch (e) { box.checked = !box.checked; if (!e.superseded) say(`Not changed: ${e.message}`, true); }
         }});
       return setRow([el("p", {class: "set-row-name", id: id + "-l", text: name}), el("p", {class: "hint", id: id + "-h", text: help})], el("label", {class: "check switch"}, box));
     };
     return [sub("What may connect"),
+      sw.unreadable ? el("p", {class: "warn", id: "outUnreadable", text: sw.unreadable}) : null,   // (#1718)
       row("outNone", "No outside connections at all", "On: this server contacts nobody, whatever is switched on below; every feature that would says why.", sw.none, "outside.none",
         on => on ? "No outside connections at all: this server contacts nobody." : "Outside connections are as switched below."),
       ...sw.kinds.map(k => row("outK-" + k.kind, k.name, `${k.for} Off: ${k.off}${sw.none ? " (No outside connections at all is on.)" : ""}`, k.on, k.key,
@@ -73,8 +74,8 @@ const SgOutside = (() => {
     const blocked = v.switches.blocked, list = v.may_contact.filter(h => !blocked.includes(h));
     const result = el("div", {id: "outTestSaid", role: "status"});
     const block = async (h, on) => {
-      try { if (await put("outside.blocked", on ? [...blocked, h] : blocked.filter(x => x !== h))) await again(on ? `${h} is blocked: Sanguity won't contact it.` : `${h} isn't blocked now.`); }
-      catch (e) { say(`Not changed: ${e.message}`, true); }
+      try { if (await put("outside.blocked", on ? [...blocked, h] : blocked.filter(x => x !== h), `${on ? "block" : "unblock"} ${h}`)) await again(on ? `${h} is blocked: Sanguity won't contact it.` : `${h} isn't blocked now.`); }
+      catch (e) { if (!e.superseded) say(`Not changed: ${e.message}`, true); }
     };
     const test = async (h, b) => {
       result.replaceChildren(el("p", {class: "hint", text: `Testing ${h}…`}));
@@ -110,21 +111,21 @@ const SgOutside = (() => {
       const values = Object.fromEntries(rows.map((st, i) => [st.name, inputs[i].value.trim() || null]));
       const changed = rows.filter((st, i) => inputs[i].value.trim() !== String(st.next ?? st.value));
       try {
-        const d = await confirmed(typed => fresh(() => call("settings/install/restart/values", "PUT", {values, confirm: typed}), $("#outsideReauth")));
+        const d = await confirmed(typed => fresh(() => call("settings/install/restart/values", "PUT", {values, confirm: typed}), $("#outsideReauth"), "save the outbound proxy"));
         if (!d) { say("Not saved: it wasn't confirmed.", true); return; }
         await again("Saved.", "outPxSave");
         await rsSaved(d, changed.map(st => st.name), document.getElementById("outPxSave"));
-      } catch (e) { say(`Not saved: ${e.why || e.message}`, true); }
+      } catch (e) { if (!e.superseded) say(`Not saved: ${e.why || e.message}`, true); }
     };
     const box = el("input", {type: "password", id: "outPxPw", autocomplete: "new-password", "aria-describedby": "outPxPwH", disabled: env});
     const setPw = async value => {
-      try { await fresh(() => call("outside/proxy-password", "PUT", {value}), $("#outsideReauth")); await again(value ? "The proxy's password is set." : "The proxy's password is removed.", "outPxPw"); }
-      catch (e) { say(`Not changed: ${e.message}`, true); }
+      try { await fresh(() => call("outside/proxy-password", "PUT", {value}), $("#outsideReauth"), value ? "set the proxy password" : "remove the proxy password"); await again(value ? "The proxy's password is set." : "The proxy's password is removed.", "outPxPw"); }
+      catch (e) { if (!e.superseded) say(`Not changed: ${e.message}`, true); }
     };
     return [sub("Outbound proxy"),
       waits ? el("p", {class: "warn", text: "Saved, and waiting for a restart: Restart now is at the top of Install."}) : null,
       ...rows.map((st, i) => setRow([el("label", {for: inputs[i].id}, st.label, rsTag()), el("p", {class: "hint", id: `outPx-${st.name}-h`, text: st.help})], inputs[i])),
-      setRow([el("label", {for: "outPxPw", text: "Proxy password"}), el("p", {class: "hint", id: "outPxPwH", text: env ? `Managed by the environment (${pw.env}): change it there.`
+      setRow([el("label", {for: "outPxPw", text: "Proxy password"}), el("p", {class: "hint", id: "outPxPwH", text: env ? `Managed by the environment (${pw.env}): change it there.` + (pw.elsewhere ? " It was first sent to another proxy, so it isn't sent to this one: python -m server.manage secrets-rebind, on the server, sends it here." : "")   // (#1553)
         : pw.source ? "Set, and never shown. Type a new one to replace it, or Remove it." : "None set. Only if the proxy asks for one; kept for this proxy alone, never shown."})],
         env ? null : el("div", {class: "form inline"}, box, btn("Set password", () => setPw(box.value), {class: "btn"}),   // (#352: a field's height)
           pw.source ? btn("Remove", () => setPw(""), {class: "btn"}) : null)),
@@ -165,9 +166,9 @@ const SgOutside = (() => {
     };
     const clear = async () => {
       try {
-        const r = await confirmed(typed => fresh(() => call("outside/clear", "POST", {confirm: typed}), $("#outsideReauth")));
+        const r = await confirmed(typed => fresh(() => call("outside/clear", "POST", {confirm: typed}), $("#outsideReauth"), "clear the contact history"));
         if (r) await again(`Cleared ${r.cleared} contact${r.cleared === 1 ? "" : "s"}: it's said in Install activity.`, "outLogClear");
-      } catch (e) { say(`Not cleared: ${e.message}`, true); }
+      } catch (e) { if (!e.superseded) say(`Not cleared: ${e.message}`, true); }
     };
     const lbl = (id, text) => el("label", {for: id, text});
     setTimeout(show);

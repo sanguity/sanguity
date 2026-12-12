@@ -11,7 +11,7 @@ records on a phone, the Sources and Sharing pages, Settings (its Install part fo
   V12 files, V13 API and V14 configuration. Level 3-only requirements are left out.
 - **Code reviewed:** `main` after Phase 6's first wave (#199, #200, #165, #201, #58, #213 and #34), plus the fixes in
   the branch for #203. Every route in `server/main.py` and `server/routes_*.py`, and the modules behind them.
-- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected; the features added after it (insurance cards, notifications, text recognition, the emergency card, key documents, spots) have no section of their own yet (#1471). Phase 1 was reviewed on 15 November 2026 (#79, #81).
+- **Reviewed:** 17 November 2026 (#203). The sections below describe the app as of that review, with the settings, limits and HTTPS lines since corrected. The features added after it (follow-ups, records requests, family history, key documents, Costs' plan years and bills, insurance cards, notifications, text recognition, the emergency card, the journal's spots) each have a section of their own under [Features since Phase 1](#features-since-phase-1), written from the code as of 0.3.7 (#1471), as are [Reachable without an account](#reachable-without-an-account) and [Settings that change who can reach what](#settings-that-change-who-can-reach-what) (#1343). Phase 1 was reviewed on 15 November 2026 (#79, #81).
 - **In scope since #203:** the watch receiver's checking of each profile's secret (`watch/receiver.py`, #46, #148).
 - **Out of scope:** `tools/anonymise.py` (#34) is a tool you run on your own computer, on your own export, before
   sharing a sample; the server never runs it and it opens no connection. Its limits are in
@@ -60,7 +60,7 @@ check changes without updating the list, and it exercises this table against a l
 
 | What | Viewer | Editor | Owner | Admin (not a member) | Share-link holder | Calendar feed |
 |---|---|---|---|---|---|---|
-| A profile's records: Overview, Timeline, Labs, Body and activity, Costs, Medications, documents; a record's details by `GET /api/profiles/{pid}/details?ids=` when it's opened (#217) | Read | Read | Read | No (404) | Only the sections, labs and dates the link was made with; no documents, report text or settings | Upcoming appointments and expected lab draws, minimal by default |
+| A profile's records: Overview, Timeline, Labs, Body and activity, Costs, Medications, documents; a record's details by `GET /api/profiles/{pid}/details?ids=` when it's opened (#217); the visits the workout rules count, matched on the server, by `GET /api/profiles/{pid}/visit-workouts` (#1468) | Read | Read | Read | No (404) | Only the sections, labs and dates the link was made with; no documents, report text or settings | Upcoming appointments and expected lab draws, minimal by default |
 | A watch's ECG recordings and irregular rhythm notifications (#182): the events with the records, a recording's samples by `GET /api/profiles/{pid}/watch/ecg/{name}` when its drawer opens | Read | Read | Read | No (404) | Only if its owner ticks "ECGs and irregular rhythm notifications" (#225, unticked by default): the date and what the device said, never the samples | No |
 | The journal | Read | Add, change, delete | Add, change, delete | No | If the link includes it (without who wrote what) | No |
 | The journal's photos (#161): `GET /api/profiles/{pid}/journal/photos/{id}`, sent first by `PUT …/journal/photos` | Read | Send, attach, remove | Send, attach, remove | No (404) | Only if its owner ticks "Photos in the journal" too (unticked by default; offered only when there are some), each fetched with the token like the view | No |
@@ -100,10 +100,12 @@ check changes without updating the list, and it exercises this table against a l
 | Who has access: share, change roles, remove someone | Leave only | Leave only | Yes | Repairs a profile with no active owner only | No | No |
 | The profile's activity log | No | No | Yes | No | No | No |
 | Rename or delete the profile | No | No | Yes | No | No | No |
+| The demo profile on Settings → Install → General (#1101, an admin's page): its name, Open it; Remove demo, which deletes it whole (after a fresh check, #1208) | Its name, if an admin | Its name, if an admin | Its name and Remove demo, if an admin | Told there's one, nothing of it; Remove answers 404 (#1474) | No | No |
 | Outside connections (Settings → Install) | Empty list | Their profiles' entries | Their profiles' entries | The whole install | No | No |
-| Notifications (#1130): turn on new results and dose reminders for the profile, for themself, sent to their own unguessable topic (`/api/me/notify`; a new topic, a test); the notification server, its write-only access token and Test (`/api/settings/install/notify`) | Yes, for themself | Yes, for themself | Yes, for themself | The server, the token (after a fresh check) and Test | No | No |
+| Notifications (#1130): turn on new results and dose reminders for the profile, for themself, sent to their own unguessable topic (`/api/me/notify`; a new topic, a test, the mark of one made new along with another change taken off, #1558); the notification server, its write-only access token and Test (`/api/settings/install/notify`) | Yes, for themself | Yes, for themself | Yes, for themself | The server, the token (after a fresh check) and Test | No | No |
 | Accounts, require two-factor, sign-in notices, account activity | No | No | No | Yes (with their own second factor) | No | No |
 | Connected-source apps (vendor setup), lab-name matches, install settings, backups | No | No | No | Yes (with their own second factor; the most powerful changes, and every change to an install setting (#1006), also need a fresh check) | No | No |
+| The update notice (#1597): a newer release's upgrade notes (GitHub's text, shown as text only, never markup or links), Back up now, how to update; "Updated to" once after an update, and dismissing it (`POST /api/settings/install/updates/seen`) | No | No | No | Yes (with their own second factor) | No | No |
 | The provider directory: search it | Yes | Yes | Yes | Yes | No | No |
 | The provider directory: add or update Epic's and Oracle Health's lists, the weekly update (#992, `/api/provider-directory`) | No | No | No | Yes (with their own second factor; turning the weekly update on or off also needs a fresh check) | No | No |
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
@@ -113,6 +115,109 @@ check changes without updating the list, and it exercises this table against a l
 Someone signed in to an account a profile isn't shared with gets 404 on every route of that profile. A share link
 or a feed address opens nothing but itself: with it and no session, every other route answers 401, and a feed's
 token is not a share link's token or the other way around (`Reach.test_a_share_link_or_feed_opens_only_itself`).
+
+## Reachable without an account
+
+What someone without an account can send the server, ranked by what the entry point parses (#1343): the more it
+reads, the more review it gets. Before any route, every request passes `main.guard`: a name that isn't one of this
+server's is refused once public addresses are set (`main._foreign_host`), and a state-changing `/api/` call needs the
+`X-Sanguity` header and, when the browser sends an `Origin`, a same-site one. And on every route whose handler takes a
+body model, FastAPI reads the request's body and decodes its JSON before the session dependency answers 401 (the
+model's own checks come after it): so anyone can make the server decode up to 64 KB of JSON (nginx's cap for `/api/`,
+and built-in HTTPS's) at any such route, signed in or not; nothing is written. The sizes are nginx's, and built-in HTTPS's own (`https_guard.Limits`,
+the same table). Built-in HTTPS closes a connection whose request head hasn't arrived within 60 seconds (#1519) or
+whose request body stops arriving for 60 seconds, and closes a connection past its 1,024 as it's made, without an
+answer (#1640) (`server/__main__.py` `HeadInTime`, `https_server`).
+
+| Rank | Entry point | Untrusted input it parses | What it can write | Size and rate limits | Test |
+|---|---|---|---|---|---|
+| 1 | A SMART Health Link's server (whoever runs the host a pasted link names), once an editor has pasted the link and confirmed each host (`routes_shl.import_link`) | The manifest (JSON), compact JWEs (AES-256-GCM, DEFLATE inflated under the cap), FHIR JSON and SMART Health Cards (JWS, ES256, their issuer's JWKS) (`shl.fetch`, `shl.read_cards`); the import then reads the files in a child process (`server/sandbox.py`) | An upload, sealed, and its import job; nothing is saved until the editor saves the preview. Each host is recorded before it's contacted (`outside.record`) | HTTPS only (TLS 1.2 or later), public addresses only, the checked address connected to, redirects only on the same host, at most 3; `SHL_MAX_MB` (64) and `SHL_MAX_FILES` (50) for the whole link; each request within 4 x `SHL_TIMEOUT` (80 s), the link within 8 x (`shl._request`, `shl.LINK_WAITS`, #1550) | `tests/test_shl.py` `test_size_and_file_caps`, `test_unpacking_is_capped`, `test_private_and_http_targets_refused`, `test_redirect_to_another_host_not_followed`, `test_a_server_that_dribbles_is_cut_off_at_the_deadline`, `test_a_file_on_another_host_is_asked_about_first` |
+| 2 | The phone receiver's `POST /ingest`, on `RECEIVER_PORT` (plain HTTP by default, A1) | Without a right secret: its headers, and a signed body read only to check its HMAC, never parsed. With a profile's secret (the phone, or whoever has it): the JSON of Life Dashboard or Health Auto Export (`watch/receiver.py` `H.do_POST`, `H._keep`) | Without a secret: nothing but in-memory counts and a log line by address. With one: that profile's slot alone: the upload archived sealed under `raw/`, folded into its sealed database and summary; an upload it already has (the newest 10,000 a slot) is answered `ok` and not kept again (#1481) | `MAX_BODY` 32 MB; no header: 401 before the body; at most 4 unchecked bodies read at once (503), each averaging 16 KB a second after 30 s (408); 10 bad signatures an address in 15 minutes, then waits doubling to 15 minutes; wrong bearer secrets counted apart; at most 4 uploads with a right secret read and parsed at once, 2 of one profile's (#1482) | `tests/test_receiver_hae.py` `test_unsigned_refused_before_reading_its_body`, `test_bad_signatures_slow_the_address`, `test_a_flood_of_unchecked_bodies_is_answered_503`, `test_uploads_past_the_reads_at_once_are_answered_503`, `test_one_profiles_slow_uploads_dont_refuse_another_profiles`, `test_the_same_upload_sent_again_is_archived_once`; `tests/test_receiver_poison.py` `test_an_upload_that_fails_part_way_leaves_nothing` |
+| 3 | The OIDC callback, `POST /api/login/oidc/return` (and `/start`, which takes no body), while a provider is set up | From the browser: `state` (at most 200 characters), `code` (at most 2,000), `error` (shown only when it's valid UTF-8, at most 60), and the browser cookie. From the provider: the token answer and its ID token (a JWT: RS256 with a key of 2,048 bits or more, or ES256; every claim checked), and the JWKS (`oidc.finish`, `oidc.verify`) | A session and the device row, as a password's sign-in; the identity's last use and the name its provider gives (`oidc.used`); a failed sign-in's row (`alerts.record`) once the code reached the provider | 64 KB; a state used up as it comes back, 10 minutes, bound to the browser that started it; at most 10,000 waiting, the adding address group's oldest dropped first; the provider's answers at most 1 MB each (`oidc.MAX_BODY`) within `OIDC_TIMEOUT`; failures past the code throttled as a passkey's (`security.oidc_keys`); a failed discovery answered from memory for 30 s (#1551) | `tests/test_oidc.py` `test_every_bad_token_is_refused`, `test_a_state_is_good_once_in_the_browser_it_was_started_in`, `test_a_full_store_drops_the_flooding_addresss_own_never_anothers`, `test_made_up_returns_dont_count_and_a_known_browser_counts_on_its_own`, `test_lone_surrogate_in_return_error_or_code_is_refused`, `test_a_failed_discovery_is_remembered_for_a_while` |
+| 4 | Passkey sign-in, `POST /api/login/passkey/options` and `/api/login/passkey` | A WebAuthn assertion (`credential`: its authenticator data, client data JSON and signature, checked by py_webauthn), its `state` (at most 200 characters) and, after a first step, its ticket (`passkeys.authenticate`) | A challenge kept in memory; on success a session and the device row; a failed sign-in's row | 64 KB; options throttled per account, known browser or address group (an IPv6 address's /64), and challenges capped per account or address group, 10,000 in all, 5 minutes each (#1569); answers throttled as sign-ins; a state that matches nothing isn't counted (#1187). Refused before anything is checked while Sign in with OIDC only is on and no first step was made (`main._oidc_only`) | `tests/test_api.py` `test_malformed_passkey_answer_and_options_flood_throttled`, `test_made_up_passkey_answers_dont_count_and_a_known_browser_counts_on_its_own`, `test_passkeys` |
+| 5 | Password and code sign-in, `POST /api/login` and `/api/login/code`; and Log out, `POST /api/logout`, which reads only the session cookie and deletes that session | A username (cut at 64 characters) and a password (cut at 256), checked with Argon2id; a ticket and a 6-digit code or a recovery code (`main.login`, `main.login_code`) | On success a session, the device row and a rehashed password; a code's step, or a recovery code used; on failure a failed sign-in's row, kept 30 days | 64 KB; free tries 5 per account and address, 20 per address, 30 per account, then waits doubling to 15 minutes, and at most 100 wrong passwords an account in any hour (`security.Throttle`); a ticket lasts 5 minutes and 5 wrong codes; an account's codes stop after 100 wrong ones; at most `HASH_PARALLEL` hashes at once (503 past 2 s) | `tests/test_api.py` `test_throttle`, `test_wrong_passwords_sent_together_are_throttled_after_the_free_tries`, `test_one_account_guessed_at_from_ever_changing_addresses_gets_no_more_than_100_wrong_passwords_an_hour`, `test_wrong_codes_since_the_last_right_one_stop_code_sign_in`, `test_lone_surrogate_auth_is_refused_and_counted` |
+| 6 | First-run setup, `GET` and `POST /api/setup`, while no account exists | The setup code (12 characters from the log or `setup-code.txt`, about 60 bits), a username, a password, a profile's name and the demo's box (`main.setup`) | The first account, an admin; the records already there made its own; a profile, and the demo profile if asked; a session. Once an account exists: 409, and the code is gone | 64 KB; throttled per address on its own key (`security.key("pair", "setup", …)`: the throttle's 5 free tries, then waits doubling, as `test_throttle` holds for sign-in), which no typed name can spell (`test_no_typed_username_spells_another_steps_throttle_key`); GET says only whether setup is due, whether records are waiting for the first account, the password's length, the sign-in lengths and where the code is | `tests/test_api.py` `test_a_flow`; `tests/test_first_run.py` `test_2_setup_with_the_demo` |
+| 7 | Share links, `POST /api/share/view` | A JSON body: the token (20 to 100 URL-safe characters), and a photo's, a card's or a section's id (`routes_share_links._ask`, `share_links.find`) | The link's view count and last view, and one activity entry for each view and Show all, never for its photos (`share_links.viewed`) | 1 KB at nginx and as the app reads it; any refusal the same bare 404; 10 wrong tokens an address, 60 views and 60 photos a link in 15 minutes, then waits doubling; a working token is never held up by others' wrong ones (#203) | `tests/test_share_links.py` `test_wrong_malformed_and_missing_tokens`, `test_throttled`, `test_no_cookie_is_set_and_none_is_read`, `test_checks_what_it_is_asked_for`, `test_revoked_expired_and_maker_no_longer_owner`; `tests/test_security_refresh.py` `Reach.test_a_share_link_or_feed_opens_only_itself` |
+| 8 | Calendar feeds, `GET` or `HEAD /api/profiles/{pid}/calendar.ics?token=` | The profile's id and the token (20 to 100 characters) (`calendar.find`) | The feed's last fetch; a feed whose person can't view the profile any more is deleted | 1 KB at nginx; GET and HEAD only; 10 wrong tokens an address and 30 fetches a feed in 15 minutes, then waits doubling | `tests/test_calendar.py` `test_wrong_token_tells_nothing`, `test_wrong_tokens_are_throttled`, `test_feed_stops_when_access_ends` |
+| 9 | Static files and healthz: the pages, `css/`, `js/`, `fonts/`, `icons/`, the manifest, the service worker and `/connect/return`; `GET /api/healthz`; the receiver's `GET /healthz` | The path and the method only | Nothing | GET and HEAD with no body (nginx's allow-list; `https_guard.RULES` where the app serves them, `main.Headed`); any other path 404, any other method refused | `tests/test_pwa.py` `test_nginx_serves_them_with_the_same_types_and_headers`, `test_dev_server_sends_the_types_and_page_headers`; `tests/test_server_settings.py` `test_b3b_the_https_listener_serves_every_page_nginx_names`; `tests/test_outside.py` `test_static_files_have_the_pages_headers` |
+
+Other servers' answers are parsed too, but only once an admin has set them up or turned them on: the update check's
+release notes (shown as text, `updates.py`), the notification server's answers, Epic's and Oracle Health's directory
+lists (read in a child process), a language file's download, and a connected source's records (off by default,
+#1096). `GET /api/login/oidc` takes nothing and says only the provider's button name, whether it's the only way in,
+and, while it's switched off, why (never its host, #1592).
+
+## Settings that change who can reach what
+
+The settings that touch access, outside connections or encryption, and for each pair where one guard reads another
+(taken from the guard's own condition in the code, not every combination), what happens and the test that holds it
+(#1343). There is no read-only demo mode (#1176 isn't built): the demo profile (#1101) is a profile like any other.
+
+| Settings | The guard's condition | What happens | Test |
+|---|---|---|---|
+| Sign in with OIDC only, and a provider set up | `oidc.only` is the switch and (`oidc.configured`: an issuer and a client ID, or `oidc.unusable()`: a provider the environment names that can't be used, #1714); `main._oidc_only` refuses a password and a passkey on its own while it holds | The switch can't be turned on before the provider is saved and the admin's own identity has signed in with it, nor the provider changed while it's on (`routes_oidc.install_put`); a provider the environment names but can't be used keeps it on, passwords still refused; `python -m server.manage oidc-only off` is the way back | `tests/test_oidc.py` `test_oidc_only_needs_the_admins_own_sign_in_and_server_manage_turns_it_off`, `test_a_value_that_fails_its_check_or_an_empty_file_never_lets_passwords_back_in` |
+| Sign in with OIDC only, and Outside connections' sign-in provider switch, "No outside connections at all" or a blocked issuer | `outside.refusal` refuses the provider's hosts; `oidc.only` doesn't read those switches | Nobody signs in: passwords and passkeys on their own are refused, and the provider can't be reached. Turning either switch so is asked first, saying nobody signs in, passkeys included, and naming the commands that put it back (`outside._locks_out`, #1711); the sign-in page says the command too. Blocking a host of the provider's is asked first the same way (#1719; A15 remains) | `tests/test_oidc.py` `test_turning_the_provider_off_under_oidc_only_says_what_happens`, `test_blocking_the_providers_host_under_oidc_only_is_asked_first`; `tests/test_outside.py` `test_the_sign_in_page_without_the_provider_while_its_off` |
+| Sign in with OIDC only, and the password as a fresh check, a password change and an admin's reset | `main.reauth` and `main._password` take no password while `oidc.only`; `main.must_change` holds nobody at a password change; `main._edit_check` refuses a one-time password | A code, a passkey or the provider's own fresh check (`prompt=login`, `max_age=0`) stands in for the password | `tests/test_oidc.py` `test_oidc_only_the_provider_stands_in_for_the_password_and_the_password_confirms_nothing`, `test_with_oidc_only_nobody_is_held_at_a_password_change_and_no_password_is_reset`, `test_oidc_only_needs_a_way_to_confirm_its_you` |
+| Session lengths (`SESSION_DAYS`, `SESSION_HOURS_WITHOUT_2FA`, `SESSION_IDLE_MINUTES`), and a second factor or the provider's | `main._lifetime` uses the hours without a second factor when they're shorter and `accounts.signed_in_with_two` is false (no code or passkey of the account's own, and the session's sign-in not the provider's two factors); `main._over` judges from the sign-in too | A session from before the second factor went ends at the shorter length; idle sign-out is off at 0, and a page's own polling doesn't keep a sign-in in use (#1063); a shorter length is asked first, saying how many sign-ins it ends | `tests/test_api.py` `test_session_lifetime_follows_second_factor`, `test_a_page_polling_doesnt_keep_an_idle_sign_in`; `tests/test_settings.py` `test_a_shorter_sign_in_counts_the_ones_it_ends_and_asks` |
+| The Secure cookie (`COOKIE_SECURE`), and how the request came: built-in HTTPS, or a trusted proxy's `X-Forwarded-Proto` | `main._secure`: Always and Never win; Automatic reads `request.url.scheme`; `config.session_cookie` names the cookie for it, and each request reads only its own (#1560) | Over HTTPS the cookie is `__Host-` and Secure; Never over HTTPS sends it as a plain cookie, and Always over plain HTTP means no browser keeps it (localhost aside): either change is asked first | `tests/test_api.py` `test_session_cookie_follows_scheme`, `test_cookie_flags`; `tests/test_settings.py` `test_a_value_set_past_what_the_page_takes_is_never_taken_weaker` |
+| Built-in HTTPS, and the trusted proxies (`FORWARDED_ALLOW_IPS`) | `server/__main__.py` `https_server` runs uvicorn with `proxy_headers=False`, and `https_guard.ToBase` drops `X-Forwarded-Host`, `-Proto` and `-For` (#1518); `server_settings.asgi_app` applies the trusted proxies to the plain port alone | On the HTTPS port the address is the peer's and the scheme https, whatever the trusted proxies say | `tests/test_server_settings.py` `test_b2_the_https_listener_believes_no_forwarded_header_and_keeps_nginxs_limits`, `test_b5_the_https_listener_drops_forwarded_headers` |
+| Built-in HTTPS, and the URL base | `https_guard.rule` takes the base off before matching nginx's caps; `https_guard.ToBase` sends `/` and the base to `<base>/` unless a proxy in front took it off; `config.cookie_suffix` names every cookie for the base | The caps and methods are the same under a base as without; `__Host-` cookies stay at `/`; a changed base signs everyone out | `tests/test_server_settings.py` `test_b_the_url_base_everywhere`, `test_b3_nginx_and_the_https_listener_cap_every_route_alike` |
+| Built-in HTTPS, and HSTS | `https_guard.https_app` adds `Hsts` only when `HTTPS_HSTS` is on, and only to the HTTPS listener | Off by default; never sent on the plain port nor by nginx | `tests/test_server_settings.py` `test_b4_hsts_is_opt_in_and_only_built_in_https_sends_it` |
+| HTTPS, and the exports' `Sec-Fetch-Dest` check | `main.page_or_fetch` refuses a request the browser says is for a picture, a frame or a style; browsers send the header only to a secure origin | Holds on HTTPS installs only; over plain HTTP an HTML record's picture can still log an export (A11, accepted) | `tests/test_export.py` `test_an_export_loaded_as_a_picture_is_refused`; `tests/test_costs.py` `test_96_a_tax_report_loaded_as_a_picture_is_refused` |
+| The trusted proxies, and every per-address throttle, the security log and the Secure cookie | uvicorn's proxy middleware sets the client and the scheme from a trusted peer's headers; `main._client_ip` is what the sign-in, setup, share-link and feed throttles key on | `*` is the default only under Sanguity's own templates, where only nginx reaches the app and it overwrites `X-Forwarded-For`; elsewhere `127.0.0.1`. `*` with the app's port reachable lets a client pick its address and so dodge the per-address counts (the per-account ones still hold). Trusting everyone is typed to confirm, and a list leaving out the proxy the change came through is refused | `tests/test_server_settings.py` `test_k_what_the_page_wouldnt_take_is_never_taken_weaker`, `test_l_trusting_everyone_and_the_proxy_in_between` |
+| Public addresses (`PUBLIC_ORIGINS`), and the host check and the cross-site check | `main._foreign_host` checks names only while some are set; `main._same_site` takes a listed origin as this site's | With none set, a DNS-rebinding page passes the cross-site check on the routes that need no sign-in (Deployment defaults); a list leaving out the page's own address is refused | `tests/test_host_check.py` `test_a_none_set_any_name_passes`, `test_c_unlisted_name_refused`, `test_e_host_guard_refuses_a_list_without_this_page` |
+| Outbound proxy, and local addresses and its bypass list | `net.Proxy.bypasses`: a local address (`net.local_address`: private, loopback, link-local, 100.64.0.0/10), `localhost`, a dotless or local name, or one on the bypass list goes direct; any other name goes to the proxy, which looks it up | An address block under Outside connections can't apply to a name the proxy looks up (its help says so); a notification server on 100.64.0.0/10 is reached directly, never through the proxy with its token in plain HTTP (#1554) | `tests/test_outside.py` `test_through_the_outbound_proxy`, `test_a_notification_server_on_the_carrier_grade_range_goes_around_the_proxy` |
+| Outbound proxy, and Health Links' public-address rule (`shl.ALLOW_PRIVATE`) | `shl._addresses` looks the link's host up on this server, refuses any address that isn't global (`shl._allowed`: 100.64.0.0/10 included, an IPv6 address carrying an IPv4 one judged by it), then asks the proxy for that address | A Health Link never reaches this network through the proxy. `ALLOW_PRIVATE` is a module constant, `False`, set only by the tests' own server (`tests/shl_server.py`): no setting or variable turns it on | `tests/test_shl.py` `test_http_and_private_addresses_refused_before_any_connection`, `test_ipv6_addresses_carrying_an_ipv4_address_are_judged_by_it`; `tests/test_outside.py` `test_the_proxys_help_and_the_readme_say_a_health_links_host_is_looked_up_here` |
+| Outbound proxy, and "No outside connections at all", each kind's switch and the blocked hosts | `net.policy` asks `outside.refusal` before any socket is opened, proxy or not; at start, a changed `OUTBOUND_PROXY` is kept only once the proxy takes a connection (`server/__main__.py` `healthy`, `net.proxy_answers`) | The proxy carries only what the switches let through; a new proxy that doesn't answer at start is given up for the settings that last worked | `tests/test_outside.py` `test_each_kind_off_the_master_switch_and_a_blocked_host_refused_in_the_gateway`, `test_a_blocked_host_whatever_its_port_and_its_addresses` |
+| A secret from the environment, and where it's sent: the proxy's password, the provider's client secret, the notification token | `outside.proxy`, `oidc.client_secret` and `notify.py` send each only to the proxy, issuer origin or server origin it was first sent to (#1553) | An admin who points one elsewhere gets no secret; `python -m server.manage secrets-rebind` binds them again | `tests/test_server_settings.py` `test_d_the_environments_proxy_password_goes_to_the_first_proxy_alone`; `tests/test_oidc.py` `test_the_client_secret_goes_to_its_issuers_origin_alone`; `tests/test_notify.py` `test_the_environment_token_goes_to_the_first_scheme_and_host_alone` |
+| The notification server's address, and the local network | `settings.notify_url` takes `http://` only for a local host (`settings.local_host`, `net.local_address`) | Anywhere else it must be HTTPS; a name sent to over HTTP is resolved first and connected to at the address checked | `tests/test_notify.py` `test_https_only_unless_the_server_is_on_the_local_network` |
+| Connected sources (off by default), and their routes, syncs and hosts | `settings.connected_sources` is read by `main.connected` (404 on every connections, sync and directory route) and, as the kinds "sources" and "directory", by `outside.kind_on` | Off: no route, no sync, no host of theirs contacted; what they brought is kept. `http://` to a source only with `CONNECT_ALLOW_HTTP`, an environment variable for a local test server | `tests/test_outside.py` `test_connected_sources_off_contact_nobody_and_keep_what_they_had`; `tests/test_settings.py` `test_connected_sources_start_off_and_an_upgrade_keeps_them_on_where_it_finds_them` |
+| The demo profile, and share links and admins | `demo.py` makes an ordinary profile; `main.demo_remove` needs its owner, as deleting any profile (#1474) | Only its members see it and only its owner removes it; an admin it isn't shared with is told there's one, nothing of it. Share links and calendar feeds have no rule of their own for it (`share_links.py` and `calendar.py` never read the demo's mark); no test makes a link of the demo | `tests/test_first_run.py` `test_3b_only_its_members_see_the_demo_and_only_its_owner_removes_it` |
+| The receiver's trusted proxies (`RECEIVER_TRUSTED_PROXIES`), and its bad-upload counts | `receiver.caller` believes `X-Forwarded-For` only from a proxy named there (none by default) | Behind a named proxy a stranger's bad uploads hold up only the stranger; with none named, every upload counts by the address it comes from | `tests/test_receiver_hae.py` `test_behind_a_named_proxy_a_strangers_bad_uploads_hold_up_only_the_stranger`, `test_with_no_proxy_named_every_upload_counts_by_the_address_it_comes_from` |
+
+**Which wins when the settings file and a default disagree** (`config.lookup`, `server_settings.lookup`):
+
+| Where a value comes from | What wins | Test |
+|---|---|---|
+| An install setting saved in the app (the database's settings) | The saved value, else the default; with `SANGUITY_SAVED_SETTINGS=off`, the default, for as long as it's set (the way back in when a saved value locks everyone out) | `tests/test_settings.py` `test_command_line_shows_and_resets_server_settings`, `test_saved_settings_off_lets_a_locked_out_install_back_in` |
+| A setting that needs a restart (`data/server-settings.json`) | The file's good values as this process started, else the default; values being tried that don't come up healthy fall back to the last good ones | `tests/test_server_settings.py` `test_b_each_applies_after_a_restart`, `test_e_a_pending_value_that_fails_falls_back` |
+| The environment | Taken into the settings once, on the first start of a version, then ignored with a warning; a value past the page's bounds is taken as the nearest bound, never weaker | `tests/test_settings.py` `test_the_environment_is_taken_in_once`, `test_a_value_set_past_what_the_page_takes_is_never_taken_weaker`; `tests/test_server_settings.py` `test_c_the_environment_taken_in_once` |
+| The opt-in environment-managed ones (`OIDC_*`, `NOTIFY_TOKEN`, `OUTBOUND_PROXY_PASSWORD`, each or its `_FILE`) | The environment's, while it's set, locked on the page (`config.managed`) | `tests/test_oidc.py` `test_the_environment_may_manage_the_provider_opt_in` |
+
+**A missing or unreadable setting**: what each does, and whether it refuses rather than opens:
+
+| Case | What happens | Test |
+|---|---|---|
+| The saved settings can't be read (the database busy past its timeout, or briefly missing) | The values last read are kept (`settings.saved_values`). With none read yet, only `settings.STRICTEST`'s refuse: Sign-in rules' eight (profiles by admins only, the longest passwords, the fewest tries, the shortest fresh check and one-time password), and the sign-ins' lengths end none (`settings.ENDS_NONE`: a sign-in's days and idle sign-out at their defaults, the longest and off, and no shorter limit without a second factor, #1735), the Secure cookie excepted (below); every other install setting is at its default meanwhile, except that no outside connection is made at all, said once in the log and on Outside connections (#1718), and the daily activity clean-up reads `activity.days` from the database itself as it runs (#1735). A saved row that doesn't read back is said once in the log by its name, never its value, and is read the same way for what's in force and for what config show, the pages and a change compare with (`settings._read_rows`, #1735): one of `settings.STRICTEST`'s takes its strictest value (Sign-in rules' limits, "No outside connections at all" on, and each kind of outside connection off, #1735), Blocked hosts keeps the hosts that still pass, and a Blocked hosts row that isn't a list turns "No outside connections at all" on; a sign-in length takes its value in `settings.ENDS_NONE` or its default, ending none; `activity.days` stops the daily clean-up until it's saved again, never its default's 365 deleting for good what an admin kept longer; every other one takes its default until it's saved again, which puts the row right even with the value in force, and config reset or resetting its section takes it away. The Secure cookie is the one exception to none being signed out, accepted: saved as Always behind a proxy that doesn't say HTTPS, a row that doesn't read back (or a first read that fails) puts auto in force, and sign-ins aren't found until it reads again; a bad row needs write access to the database, a failed first read clears itself, and taking both cookies' names would give up what `__Host-` protects | `tests/test_settings.py` `test_a_saved_settings_read_error_fails_closed`, `test_a_saved_value_that_doesnt_read_back_never_falls_to_its_default`, `test_an_outside_kind_saved_off_stays_off_when_its_row_doesnt_read_back`, `test_a_switch_whose_row_doesnt_read_back_is_shown_and_saved_as_in_force`, `test_config_reset_takes_away_a_row_that_doesnt_read_back`, `test_every_saved_row_that_doesnt_read_back_is_said_once`, `test_the_activity_clean_up_waits_while_its_days_dont_read_back`, `test_the_activity_clean_up_goes_by_the_days_saved_now`, `test_a_section_reset_takes_away_a_row_that_doesnt_read_back`, `test_a_sign_ins_length_that_doesnt_read_back_ends_no_sign_in`, `test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection`; `tests/test_outside.py` `test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch`; `tests/test_oidc.py` `test_the_sign_in_page_while_the_saved_settings_cant_be_read`, `test_the_sign_in_page_when_the_providers_switch_doesnt_read_back` |
+| A secret bound where this install's keys can't read the binding | Refuses: it's sent nowhere, said once in the log | `tests/test_oidc.py` `test_an_environments_secret_bound_where_the_keys_cant_read_isnt_sent`; `tests/test_server_settings.py` `test_d_the_environments_proxy_password_first_bound_beside_a_write_and_unreadable` |
+| The sign-in provider can't be reached while Sign in with OIDC only is on | Refuses: no sign-in falls back to a password or a passkey on its own | `tests/test_oidc.py` `test_turning_the_provider_off_under_oidc_only_says_what_happens` |
+| `data/server-settings.json` can't be read | Refuses (#1713): a running server keeps the last good values and refuses a change and Restart now until it can be read; a server starting with no good copy refuses to start, saying why (`server_settings.start`). Another process (the command line, a development server) uses the defaults then (A12) | `tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`, `test_g_the_file` |
+| An environment-managed `OIDC_ONLY_FILE`, `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that's empty or can't be read, or an `OIDC_ONLY`, issuer or client ID the page wouldn't take | Refuses (#1714): OIDC only stays on; an issuer or client ID file keeps the value last read, else the provider is off for signing in while passwords are still refused, the sign-in page naming the variable (`config.managed_state`). A blank `OIDC_ISSUER` counts as unset (A14) | `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`, `test_a_value_that_fails_its_check_or_an_empty_file_never_lets_passwords_back_in` |
+| The receiver's secrets file can't be read | Refuses (#1712): the secrets read last stay in force, and with none read yet every upload is refused, never the retired shared secret; a file deleted after it existed is A13 | `tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret` |
+
+### What writing these found (0.3.7)
+
+Eight gaps turned up while these sections and the features' below were written and reviewed (#1343, #1471), all
+fixed, with their tests:
+
+1. Built-in HTTPS timed no request body, so connections holding a head with no body could fill its cap: fixed in
+   #1640 (`tests/test_server_settings.py` `test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap`).
+2. The question asked before cutting the provider off under OIDC only said a passkey still signs in: fixed in #1711
+   (`tests/test_oidc.py` `test_turning_the_provider_off_under_oidc_only_says_what_happens`).
+3. An unreadable receiver secrets file let the retired shared secret in: fixed in #1712
+   (`tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret`; A13 remains).
+4. An unreadable `server-settings.json` put the defaults in force, dropping the outbound proxy: fixed in #1713
+   (`tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`; A12 remains).
+5. An unreadable `OIDC_ONLY_FILE` or `OIDC_ISSUER_FILE` let passwords sign in again: fixed in #1714
+   (`tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`; A14 remains).
+6. "No `innerHTML` in `www/js`" had no test of its own: `tests/test_firm_rules.py` holds it now (#1341,
+   `test_no_markup_from_a_string_in_the_pages_scripts`).
+7. Saved settings that can't be read before any were read put every install setting but Sign-in rules' at its
+   default, so "No outside connections at all" and the blocked hosts didn't hold meanwhile: fixed in #1718
+   (`tests/test_outside.py` `test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch`).
+8. Blocking the sign-in provider's host under Sign in with OIDC only locked everyone out without the question the
+   switches ask: fixed in #1719 (`tests/test_oidc.py` `test_blocking_the_providers_host_under_oidc_only_is_asked_first`;
+   A15 remains).
 
 ## Fixes made in #203
 
@@ -135,7 +240,7 @@ The Phase 1 fixes. Each has a test in `tests/test_api.py` or `tests/browser_chec
 | Security event log | 7.1.3, 7.1.4, 7.2.1, 7.2.2, 2.8.5 | Each security event becomes one JSON line on the app's output, so `docker compose logs app` shows it. The events: sign-ins and how they were made, failed passwords, codes, recovery codes and passkeys, a reused authenticator code, throttled tries, a wrong password when re-checked, refused access to a profile or an admin route, refused cross-site requests, and (since #47) a refused share-link token. The lines never hold a password, code or token. They name a username only when it matches an account, because a name that matches none may be a password typed into the wrong field. JSON encoding means a username can't add lines to the log (`main._audit`). |
 | No inline script | 14.4.3, 5.3.3 | The pages' CSP is `script-src 'self'`, without `'unsafe-inline'`. The dev server sends the same CSP (`main.PAGE_CSP`), and a test checks that it matches `nginx.conf`. The browser check runs every page under the real CSP and expects no violations. |
 | One-time passwords expire | 2.3.1 | A one-time password from an admin stops working after `TEMP_PASSWORD_DAYS` (7 days by default). Schema version 7 adds `users.temp_pw_expires`. |
-| `__Host-` session cookie | 3.4.4 | Over HTTPS the session cookie is `__Host-sg_session`. Plain HTTP can't use the prefix, so there it stays `sg_session`. A cookie from before the change is still read, and the next HTTPS sign-in replaces it. |
+| `__Host-` session cookie | 3.4.4 | Over HTTPS the session cookie is `__Host-sg_session`. Plain HTTP can't use the prefix, so there it stays `sg_session`. Since #1560, each request reads only the cookie for how it arrived (never a plain `sg_session` over HTTPS), and an HTTPS sign-in removes any plain cookie and deletes its session row. |
 | API answers download | 14.4.2 | Every `/api/` answer that doesn't set its own carries `Content-Disposition: attachment; filename="api.json"`. Documents say `inline`. |
 | Zip size limit | 12.1.2 | `server.manage import` refuses an export zip that unpacks to more than 100,000 files or 16 GB, before writing anything. |
 
@@ -171,11 +276,16 @@ Found in #203, each low, and accepted for the reason given:
 | A4 (4.1.3) | A viewer could change the visit summary's questions draft, which was shared by everyone the profile is shared with. | **Fixed (#219):** each person keeps their own draft per profile (`summary_drafts`, encrypted), gone with their access, so no one's questions replace someone else's. Schema step 31 moved each shared draft once: to whoever kept it last and, unless that was a viewer, to the profile's owners and editors too; a viewer never gets someone else's. `tests/test_summary.py` `test_a_draft_per_person`, `SharedDraftMoves`. |
 | A5 (8.2.2, 8.2.3) | Offline records (#56), when someone turns them on for a device, are a plain copy of one profile's records in that browser's cache. If the session is ended elsewhere (signed out on another device, account disabled) while the phone stays offline, the copy stays until the sign-in's own end time. | Explained in `www/js/pwa.js` and in Settings → This device: the key would have to sit beside the copy to open it offline. The copy is deleted on sign-out, on reaching the sign-in page, at the sign-in's end (even offline), on any 401, when the option is turned off, and as soon as a page hears from the server that the profile isn't the person's any more: removed from it, left, or deleted (#591, `SgOffline.still`). Off by default; Settings → This device says to leave it off on a shared device. |
 | A6 (8.2.2) | The lab series picked on Labs, by name, stayed in the browser's `localStorage` after sign-out (as Phase 1 recorded for view preferences). | **Fixed (#220):** on sign-out and on reaching the sign-in or setup page, the picked names (`sel`) are taken out of every saved view (`ht-state:*`, `www/js/pwa.js` `forgetPicks`); the period, tab and kinds stay. browser_check signs out and finds none left. |
-| A7 (4.2.2) | `GET /api/profiles/{id}/connect/start?source=...` changes state (a pending sign-in, and a request to the vendor's discovery address) without the `X-Sanguity` check, since a page navigates to it. | The session cookie is `SameSite=Strict`, so a navigation from another site carries no session and is refused. What it does is start a sign-in bound to that session, at a source an admin set up; nothing is changed until the person signs in at the vendor and comes back. |
+| A7 (4.2.2) | `GET /api/profiles/{id}/connect/start?source=...` changed state (a pending sign-in, and a request to the vendor's discovery address) without the `X-Sanguity` check, since a page navigated to it. | **Removed (#1485):** no page used it (Sources starts a sign-in with the `POST`, which the CSRF check covers), and its refusal sent its words back to Sources as `?problem=`, which the page showed as its own warning, so any link could. `tests/test_connections.py` `test_no_get_start`. |
 | A8 (5.3.3) | An HTML record (a portal message, a Health Link's attachment) opened with **Open in new tab** could send that tab elsewhere with a `<meta http-equiv="refresh">`. | **Fixed (#221):** HTML records are served with `sandbox allow-same-origin` added to their CSP (`main.HTML_SANDBOX`), the same sandbox as the app's panel frame, so a refresh is refused in a tab of its own too; PDFs and pictures are served without it, so they still open. `tests/test_api.py` `test_html_record_loads_its_own_pictures_and_styles`, and browser_check opens a record with a refresh in its own tab. |
 | A9 (5.2.6, 12.6.1) | An editor who confirms a SMART Health Link makes the server fetch from the host the link names, which can be any public HTTPS host. | That is what a Health Link is. Only after confirming, and only the hosts the page named (another host the link names is named and confirmed
 first, #919); HTTPS only, public addresses only (loopback, private, link-local and reserved addresses refused, the address checked and then connected to), redirects only on the same host, size and file caps (`config.SHL_*`); each contact is recorded with its host in the profile's activity and the outside-connections view. |
 | A10 (12.1.1, 11.1.4) | The watch receiver read an upload's body (up to 32 MB) before checking its signature, with no limit on tries. | **Fixed (#222):** an upload with neither `X-Signature` nor `Authorization: Bearer` is answered 401 at once, and a bearer secret is checked, before any of the body is read; after `BAD_FREE` (10) bad signatures or secrets in 15 minutes an address gets 429 with `Retry-After` for its signed uploads, unread, the wait doubling from 30 seconds up to 15 minutes (`watch/receiver.py` `BadSignatures`, the app's `security.Throttle`). A right bearer secret is known before the body, so it's never held up; a signed upload from a waiting address waits too, since only reading its body could tell it apart. `tests/test_receiver_hae.py` `test_unsigned_refused_before_reading_its_body`, `test_bad_signatures_slow_the_address`. **#1221:** at most `PREAUTH_READS` (4) signed bodies are read at once before their signature is checked (more: 503, saying why), a connection silent for 30 seconds is closed, and an unchecked body averaging under 16 KB a second after those 30 seconds is answered 408 and closed, however steadily it trickles, and a signed body that never arrives whole (too slow, silent, or ended by its caller) counts as a bad signature for its address. So the memory unchecked uploads take is bounded (four 32 MB bodies at most). What remains: one address sending 16 KB a second on each of four connections (bodies over about 7 MB, so fewer than 10 end in any 15 minutes), or about eight addresses sending nothing, can keep the four reads busy and signed uploads answered 503 for as long as they keep at it; uploads with a bearer secret are never held up; wrong bearer secrets are counted apart (429 past `BAD_FREE`) and never hold up a signed upload; behind a reverse proxy named in `RECEIVER_TRUSTED_PROXIES` (never every address) an address is the one its `X-Forwarded-For` says the proxy saw, so a stranger's bad uploads hold up only the stranger; none named (the default), the peer's, as before. `test_a_flood_of_unchecked_bodies_is_answered_503`, `test_a_slow_sender_is_cut_off`, `test_a_trickling_sender_is_cut_off_by_the_overall_deadline`, `test_an_unchecked_body_that_never_arrives_whole_counts_as_a_bad_try`, `test_a_silent_upload_counts_as_a_bad_try`, `test_behind_a_named_proxy_a_strangers_bad_uploads_hold_up_only_the_stranger`, `test_wrong_bearer_secrets_counted_apart_from_signed_uploads`. |
+| A11 (5.3.3, 7.3.3) | Browsers send `Sec-Fetch-Dest` only to a secure origin (HTTPS, or localhost), so on a plain-HTTP install (the README's default `http://<machine>:8730`) `main.page_or_fetch` has nothing to read: an imported HTML record's picture pointing at Export everything or the tax-year report (`<img src="…/export">`), opened by someone who can export, still adds an export entry to the profile's activity log in their name. And on any install, a link clicked inside an HTML record opened in a tab of its own arrives as a page (`document`) and is answered. | No data leaves: the zip goes to the person's own browser as a picture it can't show, and each such entry costs only an export plan. A request that doesn't say what it's for is answered as before, since refusing it would break exports from older browsers, scripts and every plain-HTTP install. A link clicked in a record is the person's own doing and its download is real, so its entry is true. HTTPS behind a proxy (9.1.1) closes the first case (#1484). |
+| A12 (14.1.3) | A process other than the server's (`python -m server.manage`, or a development `uvicorn server.main:app`) that finds `server-settings.json` unreadable without having read it well before uses the defaults (#1713). | The Docker images run `python -m server`, which refuses to start then; the command line uses those values only to show or change settings (and `config reset --all` is the way back), and a development server isn't a deployment. |
+| A13 (2.10.1) | A receiver secrets file that's deleted after it existed lets the install's retired shared secret (`auth/watch_secret`, slot "") upload again, since no secrets file at all is how an install from before #46 looks (#1712). | Deleting it needs write access to `WATCH_DIR/keys/`, which is the app's and the receiver's alone and already holds every profile's secret; the app writes the file again at its next start and with every secret change, and an unreadable one fails closed. |
+| A14 (14.1.3) | A blank `OIDC_ISSUER` (or `OIDC_CLIENT_ID`) in the environment counts as unset: the page's value is used, and with no provider set up at all, Sign in with OIDC only doesn't apply (#1714's review). | The existing design (#1158): a variable left blank in a template is no value, as for every managed variable; only one that's set and fails its check, or a `_FILE` that's empty or can't be read, fails closed. |
+| A15 (4.1.3) | Under Sign in with OIDC only, a Blocked hosts change is asked first only where it covers a host of the provider's as written or as an address (#1719): a block of the address the issuer's name resolves to, and, after a restart before anyone has signed in, of a token endpoint's or JWKS's host other than the issuer's (not known until discovery is read), locks everyone out unasked. | Knowing them would take a DNS lookup or a discovery request from the confirmation itself, an outside contact an admin didn't ask for; both are refused at the gateway as any block is, the sign-in page says so, and `python -m server.manage oidc-only off` or `config set outside.blocked` is the way back. |
 
 ## Follow-ups
 
@@ -233,6 +343,8 @@ Not opened as issues; written up here for the owner to file or drop:
   - The check's real strength is the `X-Sanguity` header. A cross-site page can't send it without a CORS
     preflight, and the app never grants one.
   - A client that forges `X-Forwarded-Host` only affects its own requests and answers.
+  - Built-in HTTPS (#1518), reached by clients directly, drops `X-Forwarded-Host`, `-Proto` and `-For` before the
+    app sees them (`https_guard.ToBase`), and sets nginx's security headers on every answer, refusals too (#1587).
   - DNS rebinding (#1064): with public addresses set, a request whose Host or `X-Forwarded-Host` is a name that
     isn't one of the server's (the public addresses' names, localhost, a dotless name, `.local`, `.lan`, `.home`,
     `.home.arpa`, `.internal`) is refused on every route and logged (`main._foreign_host`); IP addresses always pass.
@@ -263,13 +375,30 @@ Not opened as issues; written up here for the owner to file or drop:
   - The app sees the watch receiver's folder read-only (#227: its databases and archived uploads go in backups); it
     writes only `keys/` there (the receiver's secrets, and a restore's data for the receiver to take). The receiver
     sees nothing of the app's. TrueNAS's app library mounts the whole dataset writable (deploy/README.md).
+  - Every service drops every Linux capability and can't gain one (`cap_drop: [ALL]`, `no-new-privileges`); only
+    setup, which runs as root to make the folders and hand what it writes to `PUID:PGID`, keeps `CHOWN`,
+    `DAC_OVERRIDE` and `FOWNER`, and it refuses `PUID` 0 (group 0 is allowed). In `compose.release.yaml` and the
+    CasaOS and TrueNAS templates, nginx sees only the data folder's `web/`, read-only, never the database or the
+    profiles' files (#1548; `deploy/check.py` checks every template). The all-in-one container stops before writing
+    anything when `/data` or the key's folder isn't mounted, so records and the key can't be left inside a container
+    an update replaces (#1539). Tests: `tests/test_first_run.py` `test_5_setup_refuses_root_for_puid_but_allows_group_0`,
+    `test_7_the_all_in_one_container_stops_without_its_data_or_key_mounted`; `tests/test_server_settings.py`
+    `test_b1_nginx_is_given_the_url_base_alone_in_a_folder_of_its_own`.
+  - Built-in HTTPS (#1159, opt-in, its own port) stands in for nginx where clients reach the app directly: nginx's
+    caps and methods per route (`https_guard.Limits`, #1177), its security headers on every answer, refusals too
+    (#1587), no forwarded header believed (#1518), listening only once the app's start-up is done (#1576), a request
+    head within 60 seconds (#1519), a request body closed once it stops arriving for 60 seconds, and at most 1,024
+    connections, one past them closed as it's made, without an answer (#1640). Tests: `tests/test_server_settings.py`
+    `test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections`,
+    `test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap`,
+    `test_b6_every_https_answer_has_nginxs_headers`.
   - API docs and OpenAPI are switched off, and uvicorn sends no `Server` header.
 
 ## V2 Authentication
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 2.1.1 | Passwords at least 12 characters | Met | 12 characters (`PASSWORD_MIN_LENGTH`, an admin may raise it), or 8 with two-factor sign-in on, per NIST SP 800-63B (`config.PASSWORD_MIN_2FA`). If the second factor goes, a short password must be replaced (`accounts.short_password_check`). |
+| 2.1.1 | Passwords at least 12 characters | Met | 12 characters (`PASSWORD_MIN_LENGTH`, an admin may raise it), or 8 with two-factor sign-in on, per NIST SP 800-63B (`config.PASSWORD_MIN_LENGTH_2FA`). If the second factor goes, a short password must be replaced (`accounts.short_password_check`). |
 | 2.1.2 | Passwords of 64+ characters allowed, at most 128 | Met | Up to 256 (`config.PASSWORD_MAX`). |
 | 2.1.3 | No truncation | Met | New passwords over 256 are refused, not cut. Sign-in cuts at 256, which no stored password exceeds. |
 | 2.1.4 | Any printable Unicode allowed | Met | No character rules (`security.password_problem`). |
@@ -320,14 +449,14 @@ Not opened as issues; written up here for the owner to file or drop:
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 3.1.1 | Session token never in a URL | Met | Cookie only. Two-factor tickets, passkey states and share-link tokens go in request bodies; a share link's token is after the `#` of `share.html#…`, which browsers never send. The one token in an address is a calendar feed's, which isn't a session (13.1.3). |
+| 3.1.1 | Session token never in a URL | Met | Cookie only. Two-factor tickets, passkey states and share-link tokens go in request bodies; a share link's token is after the `#` of `share.html#…`, which browsers never send, and the page takes it out of its address once read, so a printed page's header or footer doesn't carry it (#1555). The browser's own history and address suggestions still hold the address first opened, token and all, which `history.replaceState` can't reach; #1555 is about print. The one token in an address is a calendar feed's, which isn't a session (13.1.3). |
 | 3.2.1 | New token at sign-in | Met | `main._start_session` at every sign-in. |
 | 3.2.2 | At least 64 bits of entropy | Met | 256 bits (`security.new_token`) for sessions, share links and calendar feeds; 256 bits (`secrets.token_urlsafe(32)`) for a profile's upload secret and a connected source's sign-in state. |
 | 3.2.3 | Stored safely in the browser | Met | HttpOnly cookie. Only its SHA-256 is in the database; so are share-link and feed tokens (`share_links.token_hash`, `calendar_feeds.token_hash`) and the sign-in state (`connect_pending.state_hash`). The upload secrets must be compared with an uploaded signature, so they're kept sealed with the data key instead. |
 | 3.2.4 | Approved random generator | Met | `secrets`. |
 | 3.3.1 | Sign-out ends the session on the server | Met | `POST /api/logout` deletes the session row; a pending connected-source sign-in of that session goes with it (`connect_pending` cascades). |
 | 3.3.2 | Re-authentication after 12 hours, or 30 minutes idle | **Changed** (#76; partly Accepted) | 12 hours from sign-in on an account without a second factor, 30 days with one (`main._lifetime`). The idle limit is off by default; with it on (and at a sign-in's own end), a page left open hides what it shows once the limit passes and goes to the sign-in page unless the server, asked within 10 s, says the sign-in is still in use; with something written and not saved, it stays out of sight and asks to sign in again in another tab, to save it (#1202, `pwa.js` SgIdle; the offline copy's view at its end, `offline.js`). |
-| 3.3.3 | Option to end other sessions after a password change | Met | They end automatically (`change_password`). |
+| 3.3.3 | Option to end other sessions after a password change | Met; **Fixed (#1727)** | They end automatically (`change_password`), along with other known browsers and in-flight sign-in tickets (`accounts.sign_out_others`, #1566). No sign-in under way as that happens starts a session after it: each starts its session in one transaction that first confirms what it checked is still there, the account not disabled. `main.login`: the account's `pw_hash` is still the one the password was checked against; if not, the password is checked once more against the hash there now (another sign-in's rehash), else refused as a wrong password; its rehash of a pre-pepper hash replaces only that hash. `main.login_passkey`: the passkey is still registered. `routes_oidc.login_return`: the identity is still linked (`oidc.still_linked`). A second step (`main.login_code`, `main.login_passkey` with a ticket): the ticket keeps what its first step checked, a digest of the password's hash or the provider's identity, and `main._first_still` confirms it, else it's refused as a ticket gone stale. A password change, turning two-factor off and starting its setup, by a session ended while its password was checked (a change elsewhere, an admin's reset), are refused with 401 (`main._session_holds`, in the change's transaction); the change's UPDATE is only over the hash it checked, so it can't land over an admin's reset, and a pending authenticator secret can't be written back after a change cleared it. A session still signed in whose hash changed meanwhile (another device's rehash, the form sent twice) is never told 401 (#1224): its password is checked once more against the hash there now, and it goes on, or gets 403 (tests `test_api.py` `test_a_sign_in_checked_as_the_password_changes_starts_no_session`, `test_a_pre_pepper_rehash_doesnt_undo_a_password_change`, `test_a_passkey_sign_in_as_its_passkey_is_removed_starts_no_session`, `test_a_sign_in_checked_as_its_account_is_disabled_starts_no_session`, `test_a_second_step_whose_password_changed_starts_no_session`, `test_two_sign_ins_racing_a_rehash_both_start`, `test_a_password_change_over_an_admins_reset_mid_check_is_refused`, `test_two_factor_off_from_a_session_ended_mid_check_is_refused`, `test_an_account_disabled_during_its_code_step_starts_no_session`, `test_a_password_change_racing_a_rehash_goes_on`, `test_a_password_change_sent_twice_keeps_its_session`, `test_two_factor_start_from_a_session_ended_mid_check_is_refused`; `test_oidc.py` `test_an_oidc_sign_in_as_its_identity_is_unlinked_starts_no_session`). |
 | 3.3.4 | Users can see and end their sessions | Met | `GET/DELETE /api/sessions`, `revoke-others`, and Settings → Sign-in and security. |
 | 3.4.1 | Secure attribute | Met | Set over HTTPS (`main._secure`). The Secure cookie setting (Settings → Install → Accounts and sign-in → Sign-in rules) can force it Always or Never. |
 | 3.4.2 | HttpOnly attribute | Met | Session and device cookies (test `test_cookie_flags`). |
@@ -337,7 +466,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 3.5.1 | OAuth: refresh tokens kept by the relying party | Met | A connected source (#32, #91) is OAuth 2 with PKCE (S256); its refresh token or private key stays on the server, encrypted, and is deleted on disconnect, after revoking it where the vendor allows. The sign-in's state is single use, bound to the session that started it, and lasts 10 minutes (`connections.finish`). |
 | 3.5.2 | Static API keys avoided for users | Met | None for people. The phone's upload secret is a device credential for one profile's watch data only, replaced from the Sources page (Accepted A1 on how it travels). |
 | 3.5.3 | Stateless tokens signed and checked | N/A | None are relied on: a vendor's access token's `aud` and `iss` are compared with what was asked, and the token itself goes back only to that vendor. SMART Health Cards' signatures are checked against their issuer's keys (`shl.check_card`). |
-| 3.7.1 | Re-check before sensitive changes | Met; **Fixed (#590)** | Changing the password needs the current one. Turning 2FA on or off, adding a passkey and removing one need the password (turning it on and removing a passkey didn't, #590); removing a passkey also signs out every other session, and it and a password change end the account's calendar feeds (#597). New recovery codes need a code. Deleting a profile needs its name typed. The most powerful admin actions need a fresh check (4.3.3). |
+| 3.7.1 | Re-check before sensitive changes | Met; **Fixed (#590)** | Changing the password needs the current one. Turning 2FA on or off, adding a passkey and removing one need the password (turning it on and removing a passkey didn't, #590); removing a passkey also signs out every other session, and it and a password change end the account's calendar feeds (#597). Turning on the first second factor (the authenticator app or a passkey) signs out every other session too (`accounts.end_other_sign_ins`, #1568), so none made with the password alone outlasts the second factor. New recovery codes need a code. Deleting a profile needs its name typed. The most powerful admin actions need a fresh check (4.3.3). |
 
 ## V4 Access control
 
@@ -348,10 +477,10 @@ Not opened as issues; written up here for the owner to file or drop:
 | 4.1.3 | Least privilege | Met; see A2, and A4 (fixed, #219) | Viewer, editor and owner per profile (`main.need`), as in [Who can reach what](#who-can-reach-what). Admin manages accounts and the install but sees no records. A setting's scope decides who changes it (`settings.may_change`). Every route is listed with its check (`tests/test_security_refresh.py`). |
 | 4.1.5 | Fails securely | Met | Errors are raised before any data is read. A profile that isn't shared with you is a 404 (`need`). A refused share-link or feed token is the same bare 404 whatever the reason. |
 | 4.2.1 | No insecure direct object references | Met | Every profile route calls `need()`. What's inside a profile (uploads, jobs, imports, edits, journal entries, cost marks, "same result" decisions, connections, share links, calendar feeds, documents) is looked up with its profile's id, so another profile's id finds nothing. Sessions and passkeys are matched to the caller's `user_id`; a feed only by its owner, or by an owner of its profile. A sign-in coming back from a vendor is checked against the profile and session it was started from. |
-| 4.2.2 | CSRF protection | Met; see A7 | `X-Sanguity` header plus Origin check on every state-changing `/api/` call (`main.guard`), and SameSite=Strict (`test_csrf`). |
+| 4.2.2 | CSRF protection | Met | `X-Sanguity` header plus Origin check on every state-changing `/api/` call (`main.guard`), and SameSite=Strict (`test_csrf`). |
 | 4.3.1 | Admin interfaces use multi-factor | Met (#75) | The `admin` dependency refuses every admin route, Settings → Install's backups, vendor setup, lab-name matches and install settings included, until the admin has an authenticator app or a passkey, once the server has more than one account. |
 | 4.3.2 | No directory browsing or metadata files | Met | nginx serves an allow-list of paths, with no autoindex. |
-| 4.3.3 | Step-up for lower-value systems | Met (#75); **Fixed (#590)** | Resetting a password, turning off someone's two-factor sign-in, making someone an admin, turning scheduled backups off or keeping fewer (#200), deleting what a restore replaced (#595), every change to a server setting (#1006: the install's settings, Sync defaults among them, and requiring two-factor sign-in for everyone, each logged with its old and new value), and every way an admin could reach a profile's records (#590: disabling its only owner, giving a profile without an owner a new one, removing an account while handing its profiles over), and removing the demo profile, which deletes a whole profile (#1208) (`main.fresh`) need the password, a code or a passkey within `REAUTH_MINUTES` (5); a sign-in with the provider counts only by its ID token's `auth_time` (#1187). A passkey must verify the person for it (#930: a PIN or a biometric, asked for and checked, with a challenge issued for the fresh check only), as it does when it signs in without the password. |
+| 4.3.3 | Step-up for lower-value systems | Met (#75); **Fixed (#590, #1564)** | Resetting a password, turning off someone's two-factor sign-in, making or removing an admin, enabling a disabled account, removing any account (#1564), turning scheduled backups off or keeping fewer (#200), deleting what a restore replaced (#595), every change to a server setting (#1006: the install's settings, Sync defaults among them, and requiring two-factor sign-in for everyone, each logged with its old and new value), and every way an admin could reach a profile's records (#590: disabling its only owner, giving a profile without an owner a new one, removing an account while handing its profiles over), and removing the demo profile, which deletes a whole profile (#1208) (`main.fresh`) need the password, a code or a passkey within `REAUTH_MINUTES` (5); a sign-in with the provider counts only by its ID token's `auth_time` (#1187). A passkey must verify the person for it (#930: a PIN or a biometric, asked for and checked, with a challenge issued for the fresh check only), as it does when it signs in without the password. |
 
 ## V5 Validation, sanitization and encoding
 
@@ -361,20 +490,20 @@ Not opened as issues; written up here for the owner to file or drop:
 | 5.1.2 | Mass assignment | Met | Each route has its own pydantic model with only the fields it accepts; the one route taking a free object (`PATCH .../connections/{id}`) refuses any key but `kinds`, `since` and `attach`. |
 | 5.1.3 | Input validated by allow-list | Met | Roles, schedules, feed details and similar are `Literal`s; settings each have a checker (`settings.define`); share-link sections, dates and labs are checked (`share_links.clean`); upload paths are normalised and refused if absolute or with `..` (`uploads.clean_path`); time zones match a pattern. nginx caps request bodies (see [Deployment defaults](#deployment-defaults)). |
 | 5.1.4 | Structured data typed | Met | pydantic. |
-| 5.1.5 | Redirects only to allowed places | Met | No redirect takes a URL parameter, and the old addresses (`account.html`, `admin.html`, `import.html`: `www/js/moved.js`) send the browser only to a page of their own tables, reading the `#` as an id, never as an address (#1188; `tests/test_security_refresh.py` Moved). A connected source's sign-in redirects to the vendor's authorization address from the discovery an admin tested, and back to the Sources page. |
+| 5.1.5 | Redirects only to allowed places | Met | No redirect takes a URL parameter, and the old addresses (`account.html`, `admin.html`, `import.html`: `www/js/moved.js`) send the browser only to a page of their own tables, reading the `#` as an id, never as an address (#1188; `tests/test_security_refresh.py` Moved). A connected source's sign-in redirects to the vendor's authorization address from the discovery an admin tested, and back to the Sources page. Signing in goes back to the page this tab was signed out on, kept by that page in the tab's own storage, only when it's a page of the app by its name (no host, scheme, folder or backslash; not the sign-in, setup or a share link's page), else the records page, as it is for another account than the one this tab's pages last had; a sign-in that ended or was ended clears it (#1501, `login.js` askedPage). |
 | 5.2.1–5.2.3 | Rich text, unstructured input, SMTP | N/A | Journal entries, questions and notes are plain text, shown with `textContent`. No email. |
-| 5.2.4 | No eval of user data | Met | None in the server or the pages; the CSP forbids inline script and eval. Milestone rules are regular expressions, length-limited and checked for catastrophic backtracking (`tests/test_milestones.py`). |
+| 5.2.4 | No eval of user data | Met | None in the server or the pages; the CSP forbids inline script and eval. Milestone rules are regular expressions, length-limited and checked for catastrophic backtracking (`tests/test_milestones.py`), and run only on the server, within a time limit; the page never runs one (#1468). |
 | 5.2.5 | Template injection | N/A | No server-side templates. The PDF is drawn by `pdfdoc.py` from text. |
 | 5.2.6 | SSRF | Met (was N/A); see A9 | The server's only way out is `server/net.py`, with a permit per purpose naming the hosts allowed (`outside.py`): a connected source's hosts as an admin set it up and tested it, or a Health Link's host after an editor confirmed it. Any other host is refused, and a disconnected source's hosts at once, even mid-pull. Health Links: HTTPS only, public addresses only, the checked address connected to, same-host redirects only. `tests/test_outside.py` checks that nothing in `server/` opens a connection any other way. |
 | 5.2.7 | SVG scriptable content | Met | Uploaded SVG isn't served (not in `DOC_TYPES` or `PART_TYPES`). |
 | 5.2.8 | Template languages | N/A | None. |
 | 5.3.1 | Output encoded for its context | Met | The pages build the DOM with `textContent` and attributes (`el()` in `www/js/util.js`); no `innerHTML` in `www/js`. The calendar feed escapes and folds each value (RFC 5545, `calendar.escape`). The PDF writes text, not markup. |
-| 5.3.3 | Protection against reflected, stored and DOM XSS | Met; A8 fixed (#221) | As 5.3.1. Records are shown as text. Documents run under `script-src 'none'` (`main.DOC_CSP`), and an HTML record is sandboxed, in the app's panel and in a tab of its own (`main.HTML_SANDBOX`). A provider's logo is shown only if it's a `data:` image. |
+| 5.3.3 | Protection against reflected, stored and DOM XSS | Met; A8 fixed (#221) | As 5.3.1. Records are shown as text. Documents run under `script-src 'none'` (`main.DOC_CSP`), and an HTML record is sandboxed, in the app's panel and in a tab of its own (`main.HTML_SANDBOX`). A provider's logo is shown only if it's a `data:` image. On an HTTPS install, an HTML record's pictures can't log an export in the name of whoever opens it: Export everything and the tax-year report, the GETs that log one, refuse a request the browser says is for anything but a page or a fetch (`Sec-Fetch-Dest`; `main.page_or_fetch`, #1484). Over plain HTTP, see A11. |
 | 5.3.4 | Parameterized database queries | Met | Every value is a `?` parameter. The f-strings in SQL hold fixed table and column names only. |
 | 5.3.6–5.3.7, 5.3.10 | JSON, LDAP and XPath injection | N/A | None. |
-| 5.3.8 | OS command injection | Met | The app runs no commands. |
+| 5.3.8 | OS command injection | Met | No shell, ever: the programs the app runs are its own Python readers in a child process (`python -I -B`: `server/sandbox.py`, `importers/pdf_labs.py`, `ocr.py`'s PDF reader, `directory/build.py`), Tesseract for text recognition, and the demo's generator, each with an argument list fixed in the code; a language's name is a code matched to `[a-z_]{3,16}` before it's a file's name (`ocr.LANG_FILE`). Text recognition's picture goes on Tesseract's standard input (#1129). |
 | 5.3.9 | Local file inclusion | Met | Document paths are fixed at import and checked to be inside the profile's or exports folder (`profiles.resolve_document`, `_inside` with `realpath`). A backup is named, never given as a path (`backup.NAME`). |
-| 5.5.1–5.5.3 | Deserialization | Met | JSON only; no pickle or YAML. XML importers refuse a document that declares a `DOCTYPE` or `ENTITY` before parsing (C-CDA, CareSpace), or any `<!ENTITY` (Apple Health, whose own DOCTYPE only declares elements); Python's expat doesn't load external entities, and the image's is current (Alpine's, with its protection against entity expansion). A backup's tar is checked member by member, regular files with safe names only, against its manifest, before anything is read (`backup.verify`). |
+| 5.5.1–5.5.3 | Deserialization | Met | JSON only; no pickle or YAML. XML importers refuse a document that declares a `DOCTYPE` or `ENTITY` before reading it into a tree (C-CDA, CareSpace: expat itself reads the prolog, in whatever encoding it will read the document in, UTF-16 without a byte-order mark included), or any `<!ENTITY` (Apple Health, whose own DOCTYPE only declares elements); Python's expat doesn't load external entities, and the image's is current (Alpine's, with its protection against entity expansion). A backup's tar is checked member by member, regular files with safe names only, against its manifest, before anything is read (`backup.verify`). |
 
 ## V6 Stored cryptography
 
@@ -471,7 +600,7 @@ made, failed, checked and the schedule changed.
 | 12.3.2 | No path traversal | Met | `uploads.clean_path` (no absolute paths, `..`, drive letters, backslashes or control characters), the decrypted copy checked to be inside its folder (`uploads.open_plain`), and `_inside` with `realpath` for documents (tests: `test_document_paths`, `tests/test_uploads.py`). |
 | 12.3.3 | No remote file inclusion | Met | Nothing fetched is ever run or included; what a source or Health Link returns is parsed as data. |
 | 12.3.4 | No reflected file download | Met | `Content-Disposition` carries the quoted original name. API answers are `attachment` (14.4.2). |
-| 12.3.5–12.3.6 | OS commands and file paths | N/A | None. |
+| 12.3.5–12.3.6 | OS commands and file paths | Met | As 5.3.8: no shell, and no file path from a request reaches a program. |
 | 12.4.1 | Files stored outside the web root | Met | nginx serves only `www/`. Records, uploads and backups are reached through the API, or not at all. |
 | 12.4.2 | Antivirus scan | Accepted | Uploads are your own exports, stored encrypted, parsed as data and never run; documents are served under `script-src 'none'` with `nosniff`. A virus scanner is unusual on a home server; your devices' own protection applies when a document is downloaded. |
 | 12.5.1 | Only allowed file types served | Met | nginx allow-list. The API's `DOC_TYPES` and `PART_TYPES`. |
@@ -528,9 +657,22 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 ### Uploads, imports and their history (#19, #20, #24, #38)
 - Owners and editors only. Each file is streamed to disk sealed (`crypto.StreamWriter`) under a random name, its
   path kept encrypted; a zip is unpacked on the server under the limits in 12.1 (`server/uploads.py`).
-- An import runs in the background on a decrypted copy in a private temporary folder, removed when it ends; a
-  failed one saves nothing and tells the person why, encrypted, and is logged by type and place only (#203).
-- Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups.
+- An import runs in the background on a decrypted copy in a private temporary folder, removed when it ends (one a
+  hard stop left, an unzip's, a connected source's and a command-line Apple Health import's too, at the next start,
+  before jobs and syncs: only the app's own user's folders, never through a link, never one another process holds as
+  in use, `uploads.sweep_plain`, #1537); a failed one saves nothing and tells the person why, encrypted, and is
+  logged by type and place only (#203).
+- Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups, but
+  those of an export loaded with `server.manage import`: undoing it removes the uploads it put back (#1533), all but one
+  an import job reads, another import was saved from, or a document is stored in, and never those an earlier load put
+  back (#1729).
+- An upload too large for the room left in the app's temporary folder (or one that fills it, or the data folder, as
+  it's decrypted or unpacked) is answered 507 saying how much room it needs, and the upload stays as it was, to finish
+  again or discard (`uploads.no_room`, #1536). Every sealed file, the key file's new key, a backup and the settings
+  files are flushed to disk before they're renamed into place, so a power cut leaves the old file or the new one,
+  never an empty one (`crypto.write_file`, #1523). Tests: `tests/test_uploads.py`
+  `test_a_zip_that_doesnt_fit_the_temporary_folder`, `test_a_file_that_cant_reach_the_disk_leaves_nothing`;
+  `tests/test_backups.py` `test_24_writes_reach_the_disk_before_their_rename`.
 
 ### Typed-in records, corrections, "same result" and lab-name matches (#27, #33, #96, #23)
 - Owners and editors; each change is in the activity log and encrypted. A review's lab-name match is its profile's
@@ -546,6 +688,42 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 - A setting's scope says who changes it: a profile's, its owners and editors; a person's own, that person; the
   install's, admins with their second factor. Values are never logged, only which setting changed. Private ones are
   sealed; the plain ones are listed in `tests/test_security_refresh.py`. Milestone regular expressions are checked.
+- The settings that need a restart (`server-settings.json`, #1121): a file that can't be read never puts the defaults
+  in force (#1713), which would drop the outbound proxy and raise lowered upload limits. A running server keeps the last
+  good values (a start in the same process and a fresh lookup included), refuses a change, a one-setting reset and
+  Restart now until it can be read, and leaves the receiver's copy as it was; a server starting with no good copy
+  refuses to start, in a sentence saying why and what to do (`server_settings.start`,
+  `tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`).
+- The settings saved in the app (#1046): a read that fails keeps the values last read, and with none read yet
+  Security's limits are at their strictest and no outside connection is made at all (#1718), never "No outside
+  connections at all" off and no host blocked, their defaults; each refusal, the log (once, by the error's type) and
+  Outside connections say so, and the values saved apply again by themselves once a read succeeds
+  (`settings.saved_values`, `tests/test_outside.py` `test_unreadable_saved_settings_never_lift_a_block_or_the_master_switch`).
+  A saved row that reads but doesn't pass its check (or isn't JSON) is read one way for what's in force and for what
+  config show, the pages and a change compare with (`settings._read_rows`, #1735), and the log names the setting once,
+  never a value. One that guards something takes its strictest value (one of those limits, "No outside connections at
+  all" on, or, #1735, each kind of outside connection off: an admin's "off" never turns back on), and Blocked hosts
+  keeps the hosts that still pass, or, where it isn't a list of hosts at all, turns "No outside connections at all" on
+  (`settings._read_back`, `tests/test_settings.py`
+  `test_a_saved_value_that_doesnt_read_back_never_falls_to_its_default`,
+  `test_an_outside_kind_saved_off_stays_off_when_its_row_doesnt_read_back`). A sign-in length ends no sign-in:
+  without a second factor no shorter limit, the days and idle sign-out at their defaults, the longest and off
+  (`settings.ENDS_NONE`, as with none read; `test_a_sign_ins_length_that_doesnt_read_back_ends_no_sign_in`).
+  `activity.days` stops the daily activity clean-up until it's saved again, so its default, 365, never deletes for
+  good what an admin kept longer; the clean-up reads it from the database as it runs, never a value held from before
+  (`activity._prune_now_and_then`, `test_the_activity_clean_up_waits_while_its_days_dont_read_back`,
+  `test_the_activity_clean_up_goes_by_the_days_saved_now`). Every other one takes its default until it's saved again;
+  saving it on its page puts the row right even with the value in force, and config reset or resetting its section
+  takes it away (`test_a_switch_whose_row_doesnt_read_back_is_shown_and_saved_as_in_force`,
+  `test_config_reset_takes_away_a_row_that_doesnt_read_back`,
+  `test_a_section_reset_takes_away_a_row_that_doesnt_read_back`). The Secure cookie is the one exception to none being
+  signed out, and it's accepted: saved as Always behind a proxy that doesn't say HTTPS, a row that doesn't read back
+  (or a first read that fails) puts auto in force, so sign-ins aren't found until it reads again. A bad row needs
+  write access to the database, a failed first read clears itself, and taking both cookies' names would give up what
+  `__Host-` protects. A sign-in provider's switch that doesn't read back
+  under Sign in with OIDC only: the sign-in page names `oidc-only off` or saving the switch again (`tests/test_oidc.py`
+  `test_the_sign_in_page_when_the_providers_switch_doesnt_read_back`). While none could be read, the sign-in page
+  names making the database readable or `oidc-only off`, never saving the switches over the admin's.
 
 ### Connected sources and their sync controls (#32, #91, #92, #99, #101, #102, #165)
 - Each install registers its own app with each vendor; admins set up and test it in Settings → Install, its client
@@ -560,6 +738,14 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 ### Outside connections (#59, #97)
 - `GET /api/outside` lists every host the install may contact and when it did: admins the whole install, owners and
   editors their own profiles, viewers nothing. Hosts are encrypted at rest; never a path, query or token.
+- The outbound proxy (#1159, a setting that needs a restart): every outside connection goes through it but a local
+  address's (private, loopback, link-local and, since #1554, 100.64.0.0/10), a local name's and the bypass list's
+  (`net.Proxy.bypasses`). The permit, the switches and the blocks are checked first, proxy or not (`net.policy`); a
+  name goes to the proxy unresolved, so an address block can't apply to it; a Health Link's host is the exception,
+  looked up here and checked public first (#1552, below). The proxy's password is write-only and goes only to the
+  proxy it was first sent to (#1553). Tests: `tests/test_outside.py` `test_through_the_outbound_proxy`,
+  `test_a_notification_server_on_the_carrier_grade_range_goes_around_the_proxy`; `tests/test_server_settings.py`
+  `test_d_the_proxy_password_is_write_only_and_kept_for_its_proxy`.
 
 ### SMART Health Links and Cards (#94)
 - Pasting a link only reads what it says; fetching needs the editor's confirmation. The key and passcode are never
@@ -567,6 +753,11 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   issuer's keys (A9). Only the hosts the page named and the editor confirmed are contacted: a host the link itself
   names beyond its own (a file's location elsewhere, a card's issuer) stops the fetch before anything is sent to it,
   and is named and confirmed first (#919: they were fetched as well, learning the server's address).
+- A server that sends its answer slowly is cut off: each request, redirects included, within four times
+  `SHL_TIMEOUT`, and the whole link within eight times it (`shl._request`, `shl.LINK_WAITS`, #1550). With an outbound
+  proxy, the server looks the link's host up itself, refuses any address that isn't public (100.64.0.0/10 included),
+  then asks the proxy for that address (#1552). Tests: `tests/test_shl.py`
+  `test_a_server_that_dribbles_is_cut_off_at_the_deadline`, `test_a_link_whose_files_each_come_slowly_is_cut_off_at_the_links_deadline`.
 
 ### The provider directory (#93)
 - A bundled file searched on the server; no outside lookups, logos shown only as `data:` images.
@@ -584,18 +775,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 
 ### The journal, medications and costs (#49, #50, #55)
 - Read by anyone the profile is shared with; written by owners and editors; every change logged without its text;
-  bodies and cost marks encrypted; in exports and backups.
-- Photos (#161, `server/journal_photos.py`): accepted only as JPEG, PNG or WebP, by the file's own bytes and a walk of
-  its structure (a file that isn't a whole picture of its type is refused; SVG, GIF, HEIC and anything else too), at
-  most `JOURNAL_PHOTO_MAX_MB` (20; nginx caps the one route at 25 MB), six to an entry, thirty waiting per profile
-  (abandoned ones swept after a day: whenever a photo is sent or an entry saved, and when the app starts, with any file
-  no photo names, #591; a photo's file is removed only once the change that drops it is committed). Metadata is taken out before anything is stored, without decoding the picture:
-  in JPEG every EXIF block (GPS, camera make, model and serial, times, thumbnail, maker notes), XMP, IPTC/Photoshop,
-  comments, other application blocks and anything after the picture's end; kept: JFIF, the ICC colour profile,
-  Adobe's colour flag, and the orientation, written back as an EXIF block holding nothing else. In PNG, text chunks,
-  `eXIf` and `tIME`; in WebP, the EXIF and XMP chunks. Sealed in `profiles/<id>/journal/` under random names; served
-  inline under the documents' strict CSP with `nosniff`, only while an entry lists the photo. The symptom groups are
-  the sealed profile setting `journal.groups`.
+  bodies and cost marks encrypted; in exports and backups. The symptom groups are the sealed profile setting
+  `journal.groups`.
 - Medication reminders (#162, `med_reminders`): the same, the body (medication, times, days, dates, zone) encrypted,
   the activity log saying only what was done and how many times a day. A calendar feed lists them only while they are
   on, minimal ("Medication") unless its person chose full details; the feed's own rules (above) are unchanged.
@@ -603,27 +784,230 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   medication or the note. A phone's doses arrive with the watch data (Health Auto Export, sealed like the rest of it).
 - Your own medications and your changes to the records' (#1091, `med_entries`): the same again, the body (the
   medication's key and every field) encrypted; the activity log says only what was done.
-- Family history of your own, and your hiding of the records' (#1134, `family_entries`): the same again, the body (the
-  relative, their conditions, ages and note, or the hidden entry's key) encrypted; changed by owners and editors only
-  (`POST …/family/own`, `PUT`/`DELETE …/family/own/{eid}`, `PUT …/family/hidden`); the activity log says only what was
-  done ("family"), never the relative or a condition.
-- Costs' plan years and bills (#1127, #1128, `cost_plans`, `cost_bills`): the same again, the body (dates, amounts,
-  the provider, the claim's and the file's keys) encrypted, who typed it and when plain as `med_entries`'; the activity
-  log says only what was done ("of": plan or bill, add, change or remove). A bill's file is a document typed in (hand
-  entry's checks and storage), never read for numbers.
 - Costs' tax-year report (#1136): a zip streamed to anyone who can read the profile (nothing in it they can't open on
   Costs), logged as an export with its year. Its names hold only row numbers and dates (`receipts/003-2026-03-21.pdf`),
   never a payee's or a file's name; a CSV cell that would start a formula is written as text. The tax year's first
-  month is a plain profile setting (`costs.taxStart`, 1–12).
-- Follow-ups from a visit (#1138, `followups`): the same again, the body (its words, date and the record it's about)
-  encrypted; the activity log says only what was done. A calendar feed shows its words only for one set to show them
-  (unticked by default), whatever the feed's detail setting: calendar apps keep the feed on their servers; and only in
-  the feeds of the people who ticked it, each for their own (#1194, `calendar.words_for`), never another member's,
-  whose own choice it isn't; a save carries only the saver's own choice, so one never passes to whoever saves next.
-- Records requests (#1133, `records_requests`): the same again, the body (who it went to, when, the rule, the records
-  and format wanted, the name for the letter, a note) encrypted; the import it's linked to is a plain id (set to NULL
-  when that import is undone), and only an import of the same profile can be linked. The letter is made in the browser
-  and never sent anywhere by Sanguity.
+  month is a plain profile setting (`costs.taxStart`, 1–12). On an HTTPS install, a request the browser makes for a
+  picture, a frame or a style is refused (`main.page_or_fetch`, #1484; plain HTTP: A11).
+
+Each section below says, from the code as of 0.3.7 (#1471): what input the feature takes, who can reach it, its
+limits, what's encrypted, and the tests that hold it; then its result against the checklist above. Every route is
+also in `tests/test_security_refresh.py` with its role (`Routes`), and every column it adds is encrypted or listed as
+plain on purpose (`AtRest`).
+
+### The journal's photos (#161)
+- **Input:** a picture, the request body of `PUT …/journal/photos`, then named by its entry when that's saved
+  (`server/journal_photos.py`). Accepted only as JPEG, PNG or WebP, by the file's own bytes and a walk of its
+  structure (a file that isn't a whole picture of its type is refused; SVG, GIF, HEIC and anything else too).
+- **Who:** owners and editors send, attach and remove; anyone the profile is shared with sees them; a share link only
+  when its owner ticks "Photos in the journal" (each fetched with the token, in the link's dates).
+- **Limits:** at most `JOURNAL_PHOTO_MAX_MB` (20; nginx and built-in HTTPS cap the route at 25 MB), six to an entry,
+  thirty waiting per profile (abandoned ones swept after a day: whenever a photo is sent or an entry saved, and when
+  the app starts, with any file no photo names, #591; a photo's file is removed only once the change that drops it is
+  committed).
+- **Metadata:** taken out before anything is stored, without decoding the picture: in JPEG every EXIF block (GPS,
+  camera make, model and serial, times, thumbnail, maker notes), XMP, IPTC/Photoshop, comments, other application
+  blocks (JFXX too), the JFIF header's thumbnail (#1559) and anything after the picture's end; kept: the JFIF header
+  (its thumbnail 0 x 0), the ICC colour profile, Adobe's colour flag, and the orientation, written back as an EXIF
+  block holding nothing else. In PNG, text chunks, `eXIf` and `tIME`; in WebP, the EXIF and XMP chunks.
+- **At rest:** sealed in `profiles/<id>/journal/` under random names; the table holds the file's name, type and size;
+  what a photo shows (its alt text) is in the entry's encrypted body. Served inline under the documents' strict CSP
+  with `nosniff`, only while an entry lists the photo.
+- **Review:** met (5.2.7, 8.3.4, 12.1.1, 12.2.1, 12.3.1, 12.5.2). Checked again for 0.3.7: no finding.
+- **Tests:** `tests/test_journal.py` `test_photos`, `test_photo_metadata_taken_out`,
+  `test_photo_jfif_jfxx_thumbnails_taken_out`, `test_photos_left_behind_go_at_start_up`,
+  `test_a_save_that_fails_keeps_its_photos`, `test_photos_in_export_and_share_links`.
+
+### The journal's spots (#1139)
+- **Input:** a spot's name (at most 80 characters, spaces evened out), given as a photo is tagged when its entry is
+  saved; `PUT …/journal/spots/{sid}` {name}, `POST …/spots/{sid}/merge` {into}, `DELETE …/spots/photos/{id}`
+  (`journal_photos.rename_spot`, `merge_spots`, `untag`).
+- **Who:** owners and editors; viewers see each photo's spot in the records; a share link never names a spot.
+- **Limits:** a spot and a photo are found only among the profile's own (`journal_photos._spots_with`: another
+  profile's id is a 404); a rename to another spot's name is refused (merge them instead); a spot no photo is of goes
+  (`tidy_spots`). A save from a page read before someone else's never untags a spot added since (#1206).
+- **At rest:** `journal_spots.name` encrypted; who made it and when plain. The activity log says only the action
+  (`spot.rename`, `spot.merge`, `spot.untag`), never a name. Export everything carries each photo's spot by name.
+- **Review:** met (4.1.3, 4.2.1, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_journal.py` `test_spots`, `test_spots_in_export`,
+  `test_a_page_read_before_never_deletes_a_photo_added_since`.
+
+### Family history (#1134)
+- **Input:** the records' (FHIR FamilyMemberHistory, a C-CDA's Family History section), read by the importers in
+  their child process; and the profile's own entries: a relative (at most 100 characters), a name (100), up to 30
+  conditions (each 200, its onset 40), whether deceased, an age at death (40) and a note (2,000); and the hiding of
+  one of the records' entries by its key (`server/family.py` `check`, `routes_family.py`).
+- **Who:** read by anyone the profile is shared with (in the records); changed by owners and editors only
+  (`POST …/family/own`, `PUT`/`DELETE …/family/own/{eid}`, `PUT …/family/hidden`). Not a share-link section; in the
+  visit summary and the FHIR export only as the person picks them.
+- **Limits:** 64 KB a request; an own entry's key is `own:` and hex only; a change is refused when someone saved it
+  since the page read it (`was`, #1563). No count of entries per profile (12.1.3).
+- **At rest:** `family_entries.body` encrypted; the activity log says only what was done ("family"), never the
+  relative or a condition. Nothing here works out a risk.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_family.py` `test_records_own_entries_and_hiding`, `test_a_save_from_an_older_page_is_refused`,
+  `test_summary_fhir_export_and_export_everything`, `test_fhir_family_member_history`, `test_ccda_family_history_section`.
+
+### Costs' plan years and bills (#1127, #1128)
+- **Input:** a plan year: its start, the deductible and out-of-pocket maximum, the family amounts if wanted; a bill:
+  the date of service, the provider (at most 300 characters), the amount, a due date, the claim it's for, and its file
+  (`costplan.check_plan`, `costplan.check_bill`; `POST`/`PUT`/`DELETE …/costs/plans` and `…/costs/bills`). A bill's
+  file is a document typed in just before (`file_import`), found only among the profile's own records' documents.
+- **Who:** owners and editors change them; anyone the profile is shared with sees what Costs shows. Not in share links.
+- **Limits:** amounts from $0 to $10,000,000; dates within the calendar's range; at most 100 plan years and 2,000
+  bills a profile (an export that would pass either is refused whole); two plan years may not overlap; a bill changed
+  since the page read it is refused (`was`, #1563).
+- **At rest:** `cost_plans.body` and `cost_bills.body` encrypted (dates, amounts, the provider, the claim's and the
+  file's keys); who typed it and when plain. The activity log says only what was done ("of": plan or bill, add,
+  change or remove), never an amount or a name. A bill's file is a document of the records, never read for numbers.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.3, 7.1.2). No finding.
+- **Tests:** `tests/test_costplan.py` `test_3_refused`, `test_6_a_file_and_a_later_claim`,
+  `test_6b_a_save_from_an_older_page_is_refused`, `test_9c_an_amount_past_the_largest_number`,
+  `test_9e_an_export_holds_the_bills_and_plan_years_a_profile_keeps`.
+
+### Follow-ups from a visit (#1138)
+- **Input:** its words (at most 300 characters), a date or "in N days, weeks or months" (N from 1 to 600) from the
+  visit it's about, the record it's about (an id, a title cut at 200 and a day), done or not, and whether its words
+  show in the saver's own calendar feed (`followups.check`; `POST`/`PUT`/`PATCH`/`DELETE …/followups`).
+- **Who:** read by anyone the profile is shared with (in the records); changed by owners and editors. A calendar feed
+  lists each one not done with a date as "Sanguity follow-up", with its words only for one set to show them
+  (unticked by default), only in a feed set to full details (#1570), and only in the feeds of the people who ticked
+  it, each for their own (#1194, `calendar.words_for`); a save carries only the saver's own choice.
+- **Limits:** dates within the calendar's range (#1217); a change from a page read before someone's save is refused
+  (`was`, #1563), and Mark done sends done alone (`PATCH`). No count per profile (12.1.3).
+- **At rest:** `followups.body` encrypted (its words, date and the record it's about); who and when plain. The
+  activity log says only what was done.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2, 13.1.3). No finding.
+- **Tests:** `tests/test_calendar.py` `test_added_from_a_visit_and_listed_in_the_records`,
+  `test_its_words_only_in_the_feed_of_who_chose_them`, `test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone`,
+  `test_a_date_past_the_calendar`, `test_in_the_export_and_put_back_from_it`.
+
+### Records requests (#1133)
+- **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
+  the person's own days, 1 to 365), the extension, the status, the records and format wanted (300), the name for the
+  letter (200) and a note (2,000) (`rec_requests.check`); and the import it's linked to
+  (`PUT …/requests/{rid}/import`), found only among the profile's own imports (`rec_requests.link`).
+- **Who:** read by anyone the profile is shared with; changed by owners and editors. A calendar feed lists each one
+  waiting or extended on its due day as "Sanguity records request", with who it went to only as follow-ups show their
+  words (#1194, #1570). The letter is made in the browser and never sent anywhere by Sanguity.
+- **Limits:** dates within the calendar's range; a change from a page read before someone's save is refused (`was`,
+  #1563). No count per profile (12.1.3).
+- **At rest:** `records_requests.body` encrypted; the linked import a plain id, set to NULL when that import is undone,
+  and left out of Export everything. The activity log says only what was done, never who it went to.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_calendar.py` `test_linked_to_an_import_and_undone_with_it`,
+  `test_who_it_went_to_only_in_the_feed_of_who_chose_it`, `test_encrypted_and_in_the_export`,
+  `test_a_save_from_an_older_page_is_refused`, `test_a_date_past_the_calendar`.
+
+### Key documents (#1135)
+- **Input:** `PUT …/keydocs` {event, kind, kept}: the event's id, one of six kinds, and where it's kept (at most 200
+  characters); `DELETE …/keydocs/{event}` (`keydocs.check`, `routes_keydocs.py`).
+- **Who:** owners and editors mark; anyone the profile is shared with sees the marks in the records. The event must be
+  one of the profile's own (`edits._event`: else 404). Not in share links; the emergency card says "<kind>: on file
+  (kept at ...)", never the document.
+- **Limits:** at most 100 marks a profile, each key at most 400 characters.
+- **At rest:** the marks are the sealed profile setting `keyDocs`; each change is logged as a settings change (the
+  setting, never the document or where it's kept).
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
+- **Tests:** `tests/test_keydocs.py` `test_check`, `test_1_mark_change_unmark`,
+  `test_2_follows_a_reimport_and_goes_in_the_export`.
+
+### Insurance cards (#1137, #1168)
+- **Input:** a plan's fields (its name at most 120 characters, the member ID and group number 60 each, up to 4 phone
+  numbers, its kind and order, the policyholder, its dates, the pharmacy numbers, the payer ID, a website kept only as
+  an `http(s)://` address, the plan years it's linked to) (`insurance.check`); a photo of each side, the request
+  body of `PUT …/insurance/{id}/front` or `/back`, checked and cleaned as a journal photo is (above); and (#1168) a
+  photo sent to `POST …/insurance/read`, read by text recognition on this server and kept nowhere.
+- **Who:** owners and editors add, change and remove plans and photos, read a card and get the records' suggestions;
+  anyone the profile is shared with sees them; a share link only when its owner ticks "Insurance cards" (every plan,
+  whatever the dates, each photo fetched with the token).
+- **Limits:** at most 10 plans a profile; photos as the journal's (25 MB at nginx and built-in HTTPS); reading a card
+  is one at a time, at most 60 seconds, under text recognition's limits (below); a plan changed since the page read it
+  is refused (`was`, #1563). The photo is of the card alone: the page crops it before sending, so the original never
+  leaves the device.
+- **At rest:** `insurance_plans.body` encrypted; photos sealed under random names in `profiles/<id>/insurance/`, any
+  file no plan names removed at start-up. A member ID is never logged: the activity log says only that a plan was
+  added, changed or removed, or which side's photo was put on or taken off; a card read is logged only as read.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2, 12.1.1, 12.2.1). No finding.
+- **Tests:** `tests/test_insurance.py` `test_add_change_remove_and_who_may`, `test_what_cant_be_saved`,
+  `test_member_id_encrypted_and_never_logged`, `test_photos_checked_cleaned_replaced_removed`, `test_read_the_card`,
+  `test_suggestions_from_records`, `test_share_link_only_when_ticked`, `test_a_save_from_an_older_page_is_refused`.
+
+### The emergency card (#1126, #1162)
+- **Input:** the card as made in its editor (`PUT …/emergency` {card, was}; `POST …/emergency/preview`): its
+  sections, each at most 40 lines of 300 characters, control characters, lone surrogates and bidirectional controls
+  dropped (#1561) (`ecard.check`); for its PDF, the paper and form (fixed choices) and the QR code's rows of 0 and 1,
+  21 to 177 a side, drawn only when the text they're said to encode is the saved card's QR text
+  (`routes_emergency._modules`); the server doesn't decode the rows, and the PDF goes only to whoever asked for it.
+- **Who:** anyone the profile is shared with makes its files (the PDF and the lock-screen image) from the saved card;
+  owners and editors see the records' suggestions and save it. No share link and no address opens it without
+  signing in.
+- **Limits:** 64 KB a request; a save or a PDF from a page that read an older card is refused (#1192); a card at the
+  editor's limits makes its PDFs in a second or two (#1557); the PDF is made in memory, streamed, `no-store`.
+- **At rest:** the sealed profile setting `emergency.card`. Each file made and each save is logged ("emergency":
+  which file, or saved), never what's on it. Nothing goes on the card by itself: the records only suggest.
+- **Review:** met (4.1.3, 5.1.3, 5.3.1, 6.1.1, 7.1.2, 8.1.1). No finding.
+- **Tests:** `tests/test_emergency.py` `test_card_checked`, `test_2_nothing_automatic_the_records_suggest`,
+  `test_3_saved_placed_and_changed_since`, `test_4b_control_characters_are_dropped_from_the_card`,
+  `test_4c_a_lone_surrogate_in_any_text_is_a_400_not_a_500`, `test_7_only_signed_in`, `test_9_changed_since`,
+  `test_a_card_at_the_editors_limits_makes_its_pdfs_in_seconds`.
+
+### Notifications (#1130)
+- **Input:** an admin's notification server (the install setting `notify.url`) and its access token (letters, digits
+  and signs only); each person's choice per profile they can see and per kind (`PUT /api/me/notify` {profile, kind,
+  on}: `need(..., "viewer")`), Make a new topic, and a test (`server/notify.py`, `routes_notify.py`).
+- **Who:** each person for themself; the server, the token (after the fresh check) and Test, admins. A notification
+  goes only to the topic of each person who turned that kind on for the profile and can still see it; an opt-in ends
+  with the access it was made with (#1571).
+- **Limits:** nothing is sent until an admin sets a server; HTTPS unless the server is on the local network
+  (`settings.notify_url`, 100.64.0.0/10 included, #1554); a test at most every 10 seconds a person; each notification
+  made once per person, tried a few times, then dropped and logged without its words. Every contact through the
+  gateway to the server's host alone; the token goes only to the origin it's for (#1553).
+- **What's sent:** `notify.message` makes the only words a notification may have, from its kind and the profile's
+  name ("Sanguity: a dose is due for Ben"): no result, medication, amount or time. The profile's name does reach the
+  notification server, which is the install's own.
+- **At rest:** each person's topic (24 random characters) encrypted, made new when the server's origin changes, at a
+  password or second-factor reset, and at signing out other devices (#1558 marks it); the token encrypted in meta,
+  never given to a page.
+- **Review:** met (4.1.3, 5.2.6, 6.1.1, 7.1.1, 9.2.1). No finding.
+- **Tests:** `tests/test_notify.py` `test_nothing_is_sent_or_contacted_before_a_server_is_set`,
+  `test_https_only_unless_the_server_is_on_the_local_network`, `test_the_server_its_write_only_token_and_test`,
+  `test_the_token_change_needs_the_fresh_check`, `test_each_person_opts_in_per_profile_they_can_see_and_per_kind`,
+  `test_an_opt_in_ends_with_the_access_it_was_made_with`, `test_someone_without_access_never_gets_one`,
+  `test_only_the_allowed_words_ever_reach_a_payload`, `test_another_server_makes_every_topic_new_asked_first`.
+
+### Text recognition (#1129)
+- **Input:** every imported document of a type it reads (a PDF or a picture), which may be hostile: a PDF opened by
+  pypdf in a process of its own with a memory limit, its pages' text layer used where there is one; a picture measured
+  from its own headers the way Tesseract's libraries decode it (a TIFF's first width and height, every frame of a GIF,
+  #1477) before Tesseract runs on it, with no shell, the picture on its standard input, at a lower priority, one core
+  (`server/ocr.py`). And an admin's language file (`PUT /api/settings/install/ocr/languages/{name}`): its name a
+  language code's, its structure checked, its own settings cut to recognition's, then a trial run.
+- **Who:** a document's text and the search of documents' text, anyone the profile is shared with (the search a POST,
+  so the words looked for are in no address); languages, admins, after the fresh check; a download only while an
+  admin has turned `ocr.downloads` on, through the gateway to the tesseract-ocr project's host alone.
+- **Limits:** a document at most 200 MB, 20 pages and 300 seconds; a run at most 120 seconds and 1.5 GB; a page's
+  picture at most 60 million pixels; a TIFF directory at most 1,000 entries; text kept at most 200,000 characters; a
+  language file at most 64 MB (65 MB at nginx); a document whose reading was begun twice is marked failed.
+- **At rest:** `document_text` encrypted; nothing decrypted is written to disk; a document read by its text is logged
+  as opened.
+- **Review:** met (5.3.8, 6.1.1, 12.1.1, 12.2.1, 12.3.3). 5.3.8 corrected below: the app runs Tesseract and its own
+  readers, never a shell.
+- **Tests:** `tests/test_ocr.py` `test_b_a_scanned_picture_is_read_and_its_text_kept_encrypted`,
+  `test_h_large_pdfs_are_capped_by_pages_and_time`, `test_lc_a_pictures_size_is_the_one_tesseracts_libraries_decode`,
+  `test_ld_every_frame_of_a_gif_is_measured`, `test_lb_a_crafted_pnm_header_is_measured_in_linear_time`,
+  `test_la_a_document_read_by_its_text_is_logged_as_opened`, `test_m_importing_a_language_file_is_checked`,
+  `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`.
+
+### Saves from an older page (#1563)
+- A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of
+  one's own or one's change to the records', an insurance plan and a bill are listed with their version (`rev`), which
+  the page sends back with a change (`was`); the change's transaction compares it with the row's as saved now, and
+  refuses (409) one someone else saved since, a missing one included (`server/stale.py` `check`, `held`). The
+  version is a hash of the row's stored, encrypted body with its changed time, never of the plain text, so it says
+  nothing of what the row holds; every save encrypts afresh, so each save has its own.
+- Tests: `tests/test_calendar.py` `test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone`;
+  `tests/test_insurance.py` `test_a_save_from_an_older_page_is_refused`.
 
 ### About this person (#194)
 - Birth date, sex used for reference ranges and height history are three profile settings (`person.*`), sealed like
@@ -661,12 +1045,39 @@ What each added, and how it keeps to the rules above. Each file named has its ow
 - **Logging (7.1.1, 8.3.5):** every view is in the profile's activity, readable by its owners, with the viewer's
   address and never the token; refused tokens are a `share.refused` security event.
 - **Pages (14.4.3):** `share.html` is served under the same CSP as the other pages, with no inline script.
+- **What a link shows over time (4.1.3, #1695):** its scope is fixed when it's made. A link made since 0.3.7 carries a
+  mark (`labsAs`, `share_links.create`) and picks its labs by the names they're charted under, so a test whose spelling
+  Sanguity has learned since shows all of it; a link made before has none and is matched by the names its results
+  were charted under then, so it keeps showing only what it showed, never more (`share_links._build`). Tests:
+  `tests/test_lab_aliases_change.py` `test_settings_saved_under_a_learned_spelling_apply_to_its_test`,
+  `test_a_link_made_since_picking_a_spelling_shows_its_test`.
+- **The page (3.1.1, #1555, #1590):** `share.html` takes the token out of its address once read, so a printed page
+  doesn't carry it; it registers no service worker, and removes one an earlier version registered in a browser
+  Sanguity isn't otherwise used in. The browser's own history still holds the address first opened (3.1.1).
 
 ### Phone and watch uploads per profile (#46, #148, #166)
 - Each profile's own secret, made or replaced by its owners and editors on the Sources page, shown once and then
   only as its last four characters; kept sealed in the settings table and in the receiver's sealed secrets file.
   Health Connect signs each upload with it; Health Auto Export sends it as a bearer token (A1). Every profile's
   secret is compared in constant time; an upload lands only in the profile whose secret matched.
+- A secrets file the receiver can't read (damaged, sealed with a key it lacks, not an object, not a file) fails closed
+  (#1712): the secrets read from it last stay in force, and with none read yet every upload is refused, never the
+  install's retired shared secret (`auth/watch_secret`, slot "") in their place, which is taken only while there's no
+  secrets file at all; the log says why by the error's type alone (`receiver._unreadable`,
+  `tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret`).
+- The receiver (`watch/receiver.py`, A10 for what it reads before a signature is checked): at most 4 uploads with a
+  right secret read and parsed at once, 2 of them one profile's (`SLOT_READS`), more answered 503, a bearer one's body
+  paced as an unchecked one's; an upload waiting to be folded in is queued as where it's archived, never its body
+  (#1482). An upload a profile already has (the same bytes, the newest 10,000 a profile), sent again by the phone or
+  replayed by someone who captured it, is answered `ok` and not archived or queued again (#1481). A deleted reading's
+  id is matched as it is, never as a pattern (#1483); a record at a time past the calendar's end is left out alone
+  (#1486); an upload that fails part-way leaves nothing (#1577). A profile's database that can't be read is set aside
+  beside it as it was, still sealed, and built again from its archived uploads, the other profiles untouched (#596);
+  its status file (`receiver-status.json`, slots and times only) is sealed with the app's key too (#1619). Tests:
+  `tests/test_receiver_hae.py` `test_one_profiles_slow_uploads_dont_refuse_another_profiles`,
+  `test_the_same_upload_sent_again_is_archived_once`, `test_sealed_and_an_old_plain_one_is_read_then_replaced_sealed`;
+  `tests/test_receiver_poison.py` `test_a_deletions_uuid_is_matched_as_it_is_never_as_a_pattern`,
+  `test_a_watch_db_of_zeros_is_set_aside_sealed`, `test_an_upload_that_fails_part_way_leaves_nothing`.
 
 ### Menstrual cycle tracking, opt-in (#183)
 - Off for every profile until one of its owners turns it on (`PUT /api/profiles/{pid}/cycle`, owners only; reading it
@@ -730,6 +1141,14 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   a link or a path, with the fresh check; each deletion an account event (`backup.replaced`). No backup includes it.
   The phone and watch data a restore leaves in `DATA_DIR/watch-restored-<time>/` to be moved in by hand (#603) is
   listed and deleted the same way.
+- A restore (the command line only, with the app stopped) refuses a backup this install's key can't open before
+  anything is replaced, trying it on a sealed file or, with none, the backup's pepper in a temporary folder it removes
+  (`backup._check_key`, #1215); moves today's files aside and puts the backup's in as one guarded step, undone whole on
+  a failure (#1055), with nothing staged for the receiver until it will go ahead and nothing left by a stop just before
+  it (#1089); keeps the activity log's entries made since the backup, each with who did it, so a removed viewer or a
+  revoked link keeps its record; and logs itself in Install activity (#1522). Tests: `tests/test_backups.py`
+  `test_13d_a_restore_with_the_wrong_key_refuses_before_replacing_anything`, `test_21_a_restore_that_fails_part_way`,
+  `test_21d_a_stop_just_before_the_guarded_step`, `test_13g_a_restore_keeps_todays_activity_and_logs_itself`.
 
 ### Sign in with OIDC (#1109)
 - One provider per install (`server/oidc.py`, `routes_oidc.py`): the authorization code flow with PKCE (S256), `state`
@@ -764,10 +1183,18 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   (`prompt=login`), finished only for the session that started it; an admin's for an account by its subject, after the
   fresh check, which the account is told on its Sign-in and security (and the security log, as its event) and whose
   name the provider gives shows once it's first used. Unlinking ends the
-  account's other sessions (an admin's, all of them).
+  account's other sessions (an admin's, all of them), and a sign-in with that identity still under way as it's unlinked
+  starts none after it (`oidc.still_linked`, read in the session's transaction; a second step's ticket keeps the
+  identity, #1727).
 - The client secret is encrypted with the data key (meta `oidc.secret`, resealed by a key rotation) and never sent to a
-  page; `OIDC_CLIENT_SECRET` in the environment wins. Each change to the provider asks for the fresh check and is in
-  the install's log (the secret by name only). Contact goes through the gateway to the issuer's host and the hosts its
+  page; `OIDC_CLIENT_SECRET` in the environment wins. Each follows its issuer's origin, scheme, host and port (#1553):
+  a saved one is removed when the issuer moves to another, to be typed again (logged, under the environment's too);
+  the environment's goes only to the issuer it was first sent to (meta `oidc.secret_env`), as `OUTBOUND_PROXY_PASSWORD`
+  goes only to the first proxy it was sent to (meta `outside.proxy_password_env`). The binding follows the origin, not
+  the value: a changed value stays bound there, one that can't be read is sent nowhere (said once in the log), and only
+  the server's command line, `python -m server.manage secrets-rebind`, clears both (said, and in Install activity), so
+  each binds to the one in force at its next use. An admin's change of issuer or proxy binds the one in force first.
+  Each change to the provider asks for the fresh check and is in the install's log (the secret by name only). Contact goes through the gateway to the issuer's host and the hosts its
   discovery names for the token endpoint and JWKS, none while no provider is set up, each listed under Outside
   connections for admins.
 - Sign in with OIDC only refuses a password sign-in and a passkey on its own; it's refused until the admin's own
@@ -776,7 +1203,44 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   password is asked (two-factor sign-in, passkeys, linking), a fresh check with a code, a passkey or the provider stands
   in (`sessions.stepped_at`, never a sign-in's), the provider's a round trip with `prompt=login` and `max_age=0` whose ID
   token's `auth_time` must be now, as an identity linked to that account; nobody is held at a password change.
-  `server.manage oidc-only off` is the way back.
+  `server.manage oidc-only off` is the way back. Turning the provider off under it (or every outside connection, or
+  blocking a host of the provider's, whatever its port or however its address is written, not an address its name resolves to, #1719, A15) is asked first, in
+  the words of those rules: nobody can sign in, admins included, not with a password nor a passkey on its own; who's
+  signed in stays so; and the command that puts it back is named (#1711), for a block the one that puts back the
+  hosts blocked before (`outside._locks_out`, `tests/test_oidc.py`
+  `test_blocking_the_providers_host_under_oidc_only_is_asked_first`).
+- Managed by the environment (#1158), it fails closed (#1714): `OIDC_ONLY_FILE` naming a file that can't be read or is
+  empty, or an `OIDC_ONLY` value it doesn't take, keeps OIDC only on; `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that
+  can't be read or is empty keeps the value last read from it, and with none read yet, or an issuer or client ID that
+  fails the page's check, the provider is off for signing in (never the page's value) (the sign-in page says
+  so, naming the variable, never the path) while OIDC only still refuses passwords. The log names the file, never its
+  contents (`config.managed_state`, `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`).
+- Since 0.3.7: every session started while a provider is set up, and Log out, mark the browser (an HttpOnly cookie,
+  `__Host-` over HTTPS) so its next sign-in at the provider sends `prompt=login`, for the session's length and 30 days
+  more: on a shared browser the next person isn't signed in as the last (`routes_oidc.signed_out`, #1526, #1641). An
+  identity linked at an earlier provider is listed, marked so, with Unlink, on the person's own card and an admin's
+  (#1588, #1642). A failed discovery is answered from memory for 30 seconds, contacting nobody (#1551); a saved secret
+  the keys can't open is treated as none (#1529). Tests: `tests/test_oidc.py`
+  `test_after_log_out_the_next_sign_in_at_the_provider_asks_who_it_is`, `test_a_session_that_ends_any_way_leaves_its_browser_marked`,
+  `test_an_admin_sees_and_unlinks_an_identity_linked_at_an_earlier_provider`, `test_a_failed_discovery_is_remembered_for_a_while`.
+
+### The firm rules, held by tests
+- CONTRIBUTING's rules are checked, not only written: every route with its session dependency and least role
+  (`tests/test_security_refresh.py` `Routes`), every text column encrypted or plain on purpose (`AtRest`), no inline
+  script and the same CSP from nginx and the app (`tests/test_api.py`
+  `test_api_answers_download_and_pages_run_no_inline_script`, and browser_check under the real CSP), and every request
+  to another host through `server/net.py` (`tests/test_outside.py` `test_only_the_gateway_imports_network_modules`),
+  with `tests/netguard.py` refusing at the socket any connection or lookup a test run makes to a host it didn't start,
+  the app's own code going around the gateway even to a test server (`test_the_guard_catches_code_that_goes_around_the_gateway`,
+  `test_the_guard_catches_the_app_going_around_the_gateway_even_to_a_test_server`).
+- `tests/test_firm_rules.py` (#1341) reads the source: no markup from a string in `www/js` (`innerHTML`, `outerHTML`,
+  `insertAdjacentHTML`, `document.write`, `srcdoc` and the like, by name or as a string), no `eval` or `Function`;
+  in `server/` and `watch/`, by their syntax tree, XML parsed only by the hardened readers it lists, pickles read only
+  by the sandbox's restricted unpickler, and no `shell=True`, `os.system`, `eval`, `exec` or YAML. Each rule has a
+  line planted to make it fail. It can't see a name built as the code runs (`el["inner" + "HTML"]`); the CSP and
+  the network guard hold some of that at run time. Tests: `test_no_markup_from_a_string_in_the_pages_scripts`,
+  `test_xml_only_in_the_hardened_readers`, `test_pickles_only_through_the_sandboxs_unpickler`,
+  `test_no_shell_no_code_from_strings_no_yaml`.
 
 ### Big records stay fast (#201) and the anonymiser (#34)
 - Performance budgets change no access or storage. The anonymiser is out of scope (see the top of this document).

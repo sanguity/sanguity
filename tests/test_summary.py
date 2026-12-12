@@ -8,7 +8,7 @@ today so the "upcoming" appointments stay upcoming.
 
   python3 tests/test_summary.py
 """
-import datetime, io, json, os, re, shutil, sys, tempfile, unittest, zlib
+import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-summary-test-")
@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary   # noqa: E402
+from server import accounts, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -518,6 +518,21 @@ class Summary(unittest.TestCase):
         self.assertIn("Page 2 of 2", text)
         self.assertIn("isn't medical advice", reader.pages[1].extract_text(), "the notice is on every page")
 
+    def test_a_name_that_ends_with_its_unit_says_it_once(self):   # #1695
+        """a trend whose name ends with its unit in brackets ("Band neutrophils (%)" in %) is named so once in the PDF's
+        trends table and over its chart, not "(%) (%)"; one without it has its unit after its name"""
+        s = self.preview()
+        self.assertIs(s["charts"], True)
+        hb = next(t for t in s["trends"] if t["name"] == "Hemoglobin")
+        self.assertGreater(len(hb["spark"]), 1, "charted")
+        said = units.said(hb["unit"])
+        hb["label"] = f"Fictional marker ({said})"
+        text = text_of(summary.render(s)[0])[1]
+        self.assertGreaterEqual(text.count(f"Fictional marker ({said})"), 2, "in the table and over its chart")
+        self.assertNotIn(f"({said}) ({said})", text.replace("\n", " "))
+        hb["label"] = "Fictional marker"
+        self.assertGreaterEqual(text_of(summary.render(s)[0])[1].count(f"Fictional marker ({said})"), 2, "its unit after it")
+
     def test_trends_charts(self):   # #302: a chart per trend of two results or more, under the table, only where it all fits
         s = self.preview()
         self.assertIs(s["charts"], True)
@@ -612,6 +627,33 @@ class Summary(unittest.TestCase):
         reader, text = text_of(r.content)
         self.assertIn("No current medications in the records.", text)
         self.assertIn(f"the last {summary.DEFAULT_DAYS} days", text)
+
+    def test_no_results_says_so(self):   # #1567: not "nothing outside its range", which reads like a clean result
+        db = dbm.connect()
+        pid = prof.create_profile(db, "No results (fictional)", owner_id=self.uid["robin"])
+        db.close()
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json=self.opts(appointment=None), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["out_of_range"], r.json()["results"]), ([], {"since": 0, "all": 0}))
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=self.opts(appointment=None), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        text = text_of(r.content)[1]
+        self.assertIn("No results in the records yet.", text)
+        self.assertNotIn("outside the reference range", text)
+        self.assertIsNone(re.search(r"(Out of range|Trends) since .*\(0\)", text), "no empty result sections")
+        self.assertIn("No current medications in the records.", text, "the other sections as they were")
+        # results, none since the chosen day: said so, with the day; the key labs' trends still listed
+        s = self.preview(since=d(-2))
+        self.assertEqual(s["results"]["since"], 0)
+        self.assertGreater(s["results"]["all"], 0)
+        text = text_of(self.pdf(since=d(-2)).content)[1]
+        self.assertRegex(text, r"No results since [A-Z][a-z]{2} \d{1,2}, \d{4}\.")
+        self.assertNotIn("outside the reference range", text)
+        self.assertIn("Trends since", text)
+        # a result since then: as before
+        s = self.preview()
+        self.assertGreater(s["results"]["since"], 0)
+        self.assertNotIn("No results", text_of(self.pdf().content)[1])
 
     # ---------------------------------------------------------------- the phone's and watch's measures (#225)
 
@@ -942,6 +984,32 @@ class Summary(unittest.TestCase):
         self.assertIn("weight, the smart scale's and those typed in;", b["targets"]["note"])
 
 
+class PreviewHeadline(unittest.TestCase):
+    """(#1567) The preview's headline (www/js/summary.js sumFind) with no results since the "since" day says so, as the
+    PDF does; in node, ranges.js and summary.js loaded as the page loads them, the page around them a stand-in"""
+
+    def find(self, s):
+        js = ("const vm = require('vm'), fs = require('fs');"
+              "const stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+              "const el = (tag, attrs, ...kids) => ({text: (attrs || {}).text, kids: kids.flat()});"
+              "const ctx = vm.createContext({$: () => stub, document: stub, window: stub, MutationObserver: stub, ResizeObserver: stub, el, CFG: {units: {}}});"
+              "for (const f of ['ranges.js', 'summary.js']) vm.runInContext(fs.readFileSync(process.argv[1] + f, 'utf8'), ctx, {filename: f});"
+              "const said = n => n.text ?? n.kids.map(k => typeof k === 'string' ? k : said(k)).join('');"
+              "console.log(JSON.stringify(vm.runInContext('sumFind', ctx)(JSON.parse(process.argv[2]), 'Sep 11, 2026', {}).map(said)));")
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", ""), json.dumps(s)], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        return json.loads(r.stdout)
+
+    def test_no_results_said_first(self):
+        s = {"out_of_range": [], "trends": [], "medications": [], "sections": ["out_of_range", "trends", "medications"]}
+        # the empty trends section isn't shown then, so the line under the headline doesn't name it
+        self.assertEqual(self.find({**s, "results": {"since": 0, "all": 0}}), ["No results in the records yet.", "With no current medications."])
+        self.assertEqual(self.find({**s, "results": {"since": 0, "all": 4}}), ["No results since Sep 11, 2026.", "With no current medications."])
+        self.assertEqual(self.find({**s, "results": {"since": 2, "all": 4}}),
+                         ["Nothing since Sep 11, 2026 is outside its reference range or flagged on its report.", "With no trends and no current medications."])
+
+
 class SharedDraftMoves(unittest.TestCase):
     """(#219) Schema step 31 moves each profile's shared draft (the settings key summary.questions) once: to whoever
     kept it last and, unless that was a viewer, to every owner and editor; a viewer never gets someone else's."""
@@ -1011,6 +1079,37 @@ class OwnUnit(unittest.TestCase):
                          ["98.6", "68.9", "72", "82"])
         self.assertEqual([said("<0.5", 0.5), said("4,5", 4.5), said("Negative", None), said("5 to 10", 5)],
                          ["<0.5", "4,5", "Negative", "5 to 10"], "a value with no unit of its own as reported")
+
+
+class JoinedUnit(unittest.TestCase):
+    """#1540: a result in a unit that converts exactly to its test's first series' unit (131 g/L of hemoglobin typed in
+    beside a clinic's g/dL) is one trend on the page; the visit summary, share links (both summary._series) and the
+    lab-day PDF (labday._in_units) showed it as a second one of the same test. It's in that series there too, converted,
+    what was reported kept beside it; the person's own unit choice still has the last word in the lab-day PDF."""
+
+    def test_one_trend_in_the_first_series_unit(self):
+        from server import labday, units
+        lab = lambda unit, pts, **kw: {"name": "Hemoglobin", "unit": unit, "panel": "CBC", "n": len(pts), "pts": pts, "txt": [], **kw}
+        data = units.annotate({"imports": {}, "events": [], "details": {}, "labs": [
+            lab("g/dL", [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]], imp=1),
+            lab("g/L", [["2026-11-05T09:00:00", 131.0, 135, 175, "L", "131", "Typed in"]], imp=2)]})
+        series = summary._series(data)
+        hb = series["Hemoglobin"]
+        self.assertEqual((hb["unit"], hb["also"]), ("g/dL", []))
+        got = lambda s: [[round(p["v"], 9), p["text"], round(p["lo"], 9), round(p["hi"], 9), p["flag"], p.get("reported")] for p in s["pts"]]
+        self.assertEqual(got(hb), [[14.1, "14.1", 13.5, 17.5, "", None], [13.1, "13.1", 13.5, 17.5, "L", "131 g/L"]])
+        self.assertEqual([summary.value_text(p) for p in hb["pts"]], ["14.1", "13.1"])
+        shown = labday._in_units(summary._series(data), data, {"lab": "reported"})["Hemoglobin"]
+        self.assertEqual((shown["unit"], got(shown)), ("g/dL", got(hb)))
+        si = labday._in_units(summary._series(data), data, {"lab": "si"})["Hemoglobin"]
+        self.assertEqual((si["unit"], si["also"]), ("g/L", []))
+        self.assertEqual(got(si), [[141.0, "141", 135.0, 175.0, "", "14.1 g/dL"], [131.0, "131", 135.0, 175.0, "L", None]],
+                         "in the unit it was typed in, nothing said beside it")
+        # a unit with no exact conversion is a trend of its own, as before
+        data["labs"].append(lab("mmol/L", [["2026-11-20T09:00:00", 8.4, None, None, "", "8.4", "Typed in"]], imp=3))
+        units.annotate(data)
+        hb = summary._series(data)["Hemoglobin"]
+        self.assertEqual([(s["unit"], len(s["pts"])) for s in summary.each({"Hemoglobin": hb})], [("mmol/L", 1), ("g/dL", 2)])
 
 
 class TypedOnce(unittest.TestCase):

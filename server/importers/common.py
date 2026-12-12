@@ -301,6 +301,21 @@ def report_flag(printed, v, lo, hi, cmp="", edge=""):
     return way or range_flag(v, lo, hi, cmp, edge) or ("A" if any(w in _FLAG_NO_WAY for w in words) else "")
 
 
+_INTERPRETATION_TEXT = {"pos": "Positive", "det": "Detected"}   # HL7 ObservationInterpretation codes (#842)
+
+
+def interpretation_text(codes):
+    """(#842) What HL7's interpretation codes POS (positive) and DET (detected) say, as a result's text: "Positive" or
+    "Detected" (the first of them among codes), else "". For a result with no value of its own, whose text they are
+    (a C-CDA's interpretationCode, a FHIR Observation's interpretation). Never a flag: a positive pregnancy test isn't
+    abnormal, so only the report's own H, L or A flag sets one (report_flag)."""
+    for c in codes if isinstance(codes, (list, tuple)) else [codes]:
+        t = _INTERPRETATION_TEXT.get(c.strip().lower()) if isinstance(c, str) else None
+        if t:
+            return t
+    return ""
+
+
 def flag_code(printed):
     """A printed flag as HL7's ObservationInterpretation code, by the same words as report_flag (#835: the FHIR export's,
     which the FHIR importer reads back to the same flag): "H" or "L" where it says which way, "HH" or "LL" where it says
@@ -560,6 +575,14 @@ def lab_alias():
 
 
 @functools.lru_cache(maxsize=None)
+def learned_alias():
+    """(#1695) {lower-case spelling: canonical name} for the aliases lab-aliases.json's "learned" names: added after
+    imports could have saved a series under them (labmap.listed charts such a series with its lab)."""
+    return {a.lower(): c for c, d in lab_defs().items() for a in d.get("learned", [])
+            if a.lower() in {x.lower() for x in d.get("aliases", [])}}
+
+
+@functools.lru_cache(maxsize=None)
 def ext_alias():
     """{"... (External)" alias: canonical name}: the spellings Epic gives results copied in from elsewhere."""
     return {a: c for c, d in lab_defs().items() for a in d.get("aliases", []) if a.endswith(" (External)")}
@@ -709,9 +732,9 @@ def panel_name(p):
     return _FIRST_LOWER.sub(lambda m: m.group(1) + m.group(2).upper(), _PANEL_WORD.sub(_panel_word, p), count=1)
 
 
+TIDY_LENGTH = 200   # tidy_lab_name's longest name
 # each pattern starting at the end of a name starts only where a run of spaces does (or at its comma): the same match
 # a search finds, without trying every space of a long run again (test_importer_redos)
-_TRAIL = re.compile(r"(?<!\s)\s*(?::|\s-)\Z", _A)                  # one ":" or " -" at the end
 _ALNUM = re.compile(r"[A-Za-z0-9]", _A)
 _AUTO = re.compile(r"(%|\babsolute),\s*auto\Z", _A | re.I)        # ", Auto" after a "%" or "Absolute" only
 _CELL = re.compile(r"\b(?:neut|lymph|mono|eos|baso|band|blast|seg|gran|myelo|promyel|metamyel|nrbc|retic)", _A | re.I)
@@ -769,13 +792,21 @@ def _split_tail(s):
     return s[:j], s[j:]
 
 
+def _trail(s):
+    """s without one ":" or " -" at its end, nor the spaces before it (#1622: a string step, not a pattern)."""
+    t = s.rstrip()
+    if t.endswith(":") or (t.endswith("-") and t[:-1] != t[:-1].rstrip()):
+        return t[:-1].rstrip()
+    return s
+
+
 def _tidy_once(s):
     split = _split_tail(s)
     if split is None:
         return s
     base, tail = split
     caps = not _HAS_LOWER.search(base)
-    b = _TRAIL.sub("", base, count=1)
+    b = _trail(base)
     if not _ALNUM.search(b):
         b = base
     b = _AUTO.sub(r"\1", b, count=1)
@@ -796,9 +827,10 @@ def tidy_lab_name(name):
     ("X (Y):", "X (Y"), spacing aside. "Abs" is never expanded (it's antibodies in "TPO Abs"), and only ", Auto"
     goes ("DAT Auto Control" keeps it). A name the rules would tidy again differently ("X::") is left as it is (spacing
     aside), so the result is always its own tidy name. Display text only, never a key or a match; lab_names decides
-    whether it's shown. tests/fixtures/lab-name-tidy.json pins the rules."""
+    whether it's shown. A name over TIDY_LENGTH characters keeps its spacing collapse alone (#1622: lab names are
+    short, and the rules' patterns needn't see a long one). tests/fixtures/lab-name-tidy.json pins the rules."""
     s = " ".join(str(name).split())
-    if not s or not s.isascii():
+    if not s or not s.isascii() or len(s) > TIDY_LENGTH:
         return s
     t = _tidy_once(s)
     return t if _tidy_once(t) == t else s

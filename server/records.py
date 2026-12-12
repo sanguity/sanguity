@@ -65,7 +65,7 @@ import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
 from . import costplan, crossmatch, crypto, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
-from .importers import common
+from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
 ROWS = ("events", "details", "labs", "costs")   # the parts kept as rows; the rest of the object is the meta
@@ -129,11 +129,16 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
                      None if d is None else _enc(d), None if c is None else _enc({**c, "id": n}), seq, _hash(secret, e.get("key"))))
     db.executemany("INSERT INTO events(id, profile_id, import_id, body, detail, cost, cost_seq, key_hash) VALUES(?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
+    loaded = fmt in (FORMAT, EXPORT_FORMAT)   # (#1549) an export, loaded or uploaded
+    froms = data.get("imports") if loaded and isinstance(data.get("imports"), dict) else {}
     for s in data.get("labs") or []:
         if not isinstance(s, dict):
             continue
+        body = {k: v for k, v in s.items() if k not in ("pts", "imp", labmap.SRC_FMT, *SERIES_WORKED_OUT)}
+        if loaded and (src := _src_fmt(froms, s)):   # (#1549) an export's series: the importer it came from
+            body[labmap.SRC_FMT] = src
         sid = db.execute("INSERT INTO series(profile_id, import_id, body, key_hash) VALUES(?, ?, ?, ?)",
-                         (pid, iid, _enc({k: v for k, v in s.items() if k not in ("pts", "imp", *SERIES_WORKED_OUT)}), _hash(secret, s.get("key")))).lastrowid
+                         (pid, iid, _enc(body), _hash(secret, s.get("key")))).lastrowid
         db.executemany("INSERT INTO results(profile_id, import_id, series_id, body) VALUES(?, ?, ?, ?)",
                        [(pid, iid, sid, _enc(p)) for p in s.get("pts") or []])
     _bump(db, pid)
@@ -142,6 +147,18 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
 
 SERIES_WORKED_OUT = labmap.WORKED_OUT   # never kept from a file: worked out as the records are put together
 _series_body = labmap.series_body       # a stored series' body as it's read (0.3.0 security pass)
+
+
+def _src_fmt(froms, s):
+    """(#1549) The importer a series of an export came from, or None: the one it first came from, where it says so (an
+    export of records loaded from one: importers/sanguity.py sets it from the file's "imports" map on an upload), else
+    its import's format in the file (data.json's "imports" map and the series' "imp"); only a name an importer could
+    have, never a data file's."""
+    of = froms.get(str(s.get("imp"))) if s.get("imp") is not None else None
+    for f in (s.get(labmap.SRC_FMT), of.get("format") if isinstance(of, dict) else None):
+        if isinstance(f, str) and len(f) <= 80 and f != FORMAT and NAME_RE.fullmatch(f):
+            return f
+    return None
 
 
 # ---------------------------------------------------------------- source keys, found without decrypting (#22, #89)
@@ -491,6 +508,11 @@ def _merge_lab_copies(db, imps, pids):
             copies.sort(key=lambda c: (c[0], c[1]))
             _, rid0, e0, r0, q0 = copies[0]
             for imp, rid, eid, r, q in copies[1:]:   # each later pull: what it found, then what it says
+                if (eid, r) == (e0, r0):   # (#1516) a copy in the kept copy's own row: its result goes, never the row
+                    db.execute("DELETE FROM results WHERE id=?", (rid,))
+                    emptied.add(of[rid])
+                    n += 1
+                    continue
                 row = db.execute("SELECT body, cost FROM events WHERE id=?", (e0,)).fetchone()
                 db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
                            (imp, e0, _enc({"body": _dec(row["body"]), "detail": copy.deepcopy(items[e0]["detail"]),
@@ -525,6 +547,63 @@ def _merge_lab_copies(db, imps, pids):
         for ch in _chunks(sorted(emptied)):   # a series a result went from, left with none
             db.execute(f"""DELETE FROM series WHERE profile_id=? AND id IN ({','.join('?' * len(ch))})
                            AND NOT EXISTS(SELECT 1 FROM results WHERE series_id=series.id)""", (pid, *ch))
+    return n
+
+
+EDGES = "lab_edges_kept"   # meta: backfill_edges has run (#812)
+
+
+def backfill_edges(db):
+    """Once, at start-up (#812): a lab result imported before #780 has no edge on its point (pts[7]), so a value at the
+    limit of a one-sided range that leaves it out (5 against "<5") read in range. Each such point gets the edge its lab
+    event's row printed, as the importers read it now (common.range_edge, with the point's own low and high: only where
+    the printed number, read by the file's decimal commas, is its one limit); a point with an edge, or whose row prints
+    none, is left as it is. Said in the app's log. -> how many results were given one; None when it has run before"""
+    from . import db as dbm
+    if dbm.meta_get(db, EDGES):
+        return None
+
+    def opened(v):   # (a row that can't be read is left as it is: start-up goes on, #1044)
+        try:
+            return _dec(v)
+        except (crypto.KeyError_, ValueError, TypeError):   # not its key or damaged; not base64, UTF-8 or JSON
+            return None
+    n = 0
+    with dbm.transaction(db):
+        for (pid,) in db.execute("SELECT DISTINCT profile_id FROM results").fetchall():
+            items = [{**b, "id": r["id"], "imp": r["import_id"], "detail": opened(r["detail"])}
+                     for r in db.execute("SELECT id, import_id, body, detail FROM events WHERE profile_id=? AND detail IS NOT NULL", (pid,))
+                     if isinstance(b := opened(r["body"]), dict) and b.get("k") == "labitem"]
+            details = {str(e["id"]): e["detail"] for e in items}
+            rows = crossmatch._rows({"events": items, "details": details})
+            if not rows:
+                continue
+            bodies = {r["id"]: (r["import_id"], _series_body(opened(r["body"])))
+                      for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=?", (pid,))}
+            changed = 0
+            for r in db.execute("SELECT id, series_id, body FROM results WHERE profile_id=?", (pid,)).fetchall():
+                p, (imp, s) = opened(r["body"]), bodies.get(r["series_id"], (None, None))
+                if not (isinstance(p, list) and len(p) > 3 and isinstance(s, dict)) or (len(p) > 7 and p[7]):
+                    continue
+                lo, hi = crossmatch._num(p[2]), crossmatch._num(p[3])
+                at = (lo is None) != (hi is None) and crossmatch._row_of(rows, {**s, "imp": imp}, p)
+                row = details[str(at[0])]["rows"][at[1]] if at else None
+                # read by its file's decimal commas, which aren't kept: those its limit was read by ("<1,250" is a
+                # high of 1250 in a comma-delimited spreadsheet, 1.25 in a semicolon-delimited one); not known, first
+                text = row[3] if isinstance(row, list) and len(row) > 3 and isinstance(row[3], str) else ""
+                edge = next((e for dc in (None, False, True) if text and (e := common.range_edge(text, lo, hi, dc))), "")
+                if edge:
+                    q = p + [None] * (8 - len(p))
+                    q[7] = edge
+                    db.execute("UPDATE results SET body=? WHERE id=?", (_enc(q), r["id"]))
+                    changed += 1
+            if changed:
+                _bump(db, pid)
+                n += changed
+        dbm.meta_set(db, EDGES, "1")
+    if n:
+        print(f"Kept the edge of {n} lab result(s)' one-sided ranges from their printed range, as imports have since #780: "
+              "a value at a limit that leaves it out (5 against \"<5\") is now flagged.", flush=True)
     return n
 
 
@@ -740,18 +819,37 @@ def rename_import(db, pid, iid, name):
     return label, name
 
 
+def _panel_key(p):
+    return " ".join(p.split()).lower()
+
+
 def _panels(labs):
     """(#994) Each lab series whose import gave it no panel is put in one: the panel another import gave a series of the
     same name, else the one lab-aliases.json's "panels" names for it (importers.common.lab_panel), so a lab typed in or
-    from a spreadsheet is grouped as the pages group it (labGroups) with the rest of its panel, not under Other. The
-    records as stored keep what each import gave."""
-    given = {}
+    from a spreadsheet is grouped as the pages group it (labGroups) with the rest of its panel, not under Other.
+    (#1695) And every series of one name is put in one panel, whichever import came first (the pages group a name by
+    its first series'): of the panels its imports gave it that hold another test too, the one most of its results
+    came in; else the one most came in. ALT ordered on its own three times (its "panel" its own name, alone: Other)
+    and once in a metabolic panel is under the metabolic panel. A panel two reports spell two ways (letter case,
+    spacing) is one, by the spelling most of its results came with, so the pages don't list it twice. A watch's
+    metric and a visit's Vitals keep theirs. The records as stored keep what each import gave."""
+    lab = lambda s: isinstance(s, dict) and not s.get("watch") and s.get("panel") != "Vitals"   # noqa: E731
+    size = lambda s: sum(len(s[k]) for k in ("pts", "txt") if isinstance(s.get(k), list))       # noqa: E731
+    votes, spelled = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
     for s in labs:
-        if s.get("panel") and s.get("name") not in given:
-            given[s.get("name")] = s["panel"]
+        p = s.get("panel") if lab(s) else None
+        if isinstance(p, str) and p.strip():
+            votes[s.get("name")][_panel_key(p)] += size(s)
+            spelled[_panel_key(p)][p] += size(s)
+    held = collections.Counter(k for v in votes.values() for k in v)   # how many tests' series each panel holds
+    chosen = {}
+    for name, v in votes.items():
+        pool = [kv for kv in v.items() if held[kv[0]] > 1] or list(v.items())
+        k = max(pool, key=lambda kv: kv[1])[0]   # (a tie: the first import's)
+        chosen[name] = spelled[k].most_common(1)[0][0]
     for s in labs:
-        if not s.get("panel") and not s.get("watch"):
-            s["panel"] = given.get(s.get("name")) or common.lab_panel(s.get("name"))
+        if lab(s) and (isinstance(s.get("panel"), str) or not s.get("panel")):
+            s["panel"] = chosen.get(s.get("name")) or common.lab_panel(s.get("name"))
 
 
 def _assemble(db, pid, raw=False):
@@ -788,10 +886,19 @@ def _assemble(db, pid, raw=False):
     pts = {}
     for r in db.execute("SELECT series_id, body FROM results WHERE profile_id=? ORDER BY id", (pid,)):
         pts.setdefault(r["series_id"], []).append(_dec(r["body"]))
-    shown = {} if raw else labmap.charted(db, pid)   # (#1097) a series re-filed under another test, charted there
-    labs = [{**b, "imp": r["import_id"], "pts": pts.get(r["id"], []), **({"name": shown[r["id"]]} if r["id"] in shown else {})}
-            for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=? ORDER BY id", (pid,))
-            if (b := _series_body(_dec(r["body"]))) is not None]
+    saved = [(r["id"], r["import_id"], b.get(labmap.SRC_FMT) or r["format"], b)
+             for r in db.execute("""SELECT s.id, s.import_id, s.body, i.format FROM series s LEFT JOIN imports i ON i.id = s.import_id
+                                    WHERE s.profile_id=? ORDER BY s.id""", (pid,))
+             if (b := _series_body(_dec(r["body"]))) is not None]
+    # (#1097) a series re-filed under another test, charted there; (#1695) one saved under a spelling lab-aliases.json
+    # learned since ("ALT (SGPT)"), charted as its lab where that's charted under another name too (labmap.listed)
+    refiled = {} if raw else labmap.refiled_as(db, pid)
+    joined = {} if raw else labmap.listed(db, pid, refiled, saved)
+    shown = {**refiled, **joined}   # (labmap.charted's)
+    labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
+             **({"name": shown[sid]} if sid in shown else {}),
+             **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
+            for sid, iid, _, b in saved]
     if raw:   # #589: the rows as stored, for an export to load again exactly
         oop.stamp(out, pay_imps)   # (#1190) each payment with the import it came from, so an export's are still compared
         out = {**out, "events": events, "details": details, "labs": labs, "costs": costs}
@@ -1052,6 +1159,19 @@ def document_title(db, pid, doc):
     activity log says was opened, rather than the stored file's name"""
     e = _entry(db, pid)
     return e["docs"].get(doc) if e else None
+
+
+def visits(db, pid):
+    """(the records' revision, a function giving their visits [(event id, title as the page shows it)], read from them
+    only when it's called), or None when there's no such profile: what its workout rules are matched against
+    (settings.visit_workouts_kept, #1468)."""
+    e = _entry(db, pid)
+    if not e:
+        return None
+    page = e["page"]
+    return e["rev"], lambda: [] if page is None else [
+        (x["id"], x["title"]) for x in json.loads(page).get("events") or []
+        if isinstance(x, dict) and x.get("k") == "visit" and isinstance(x.get("title"), str)]
 
 
 def served(db, pid):

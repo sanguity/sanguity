@@ -17,7 +17,7 @@ setup, the app, nginx and the receiver together in one container.
 
 **Status:** nothing has been submitted to any catalog. Each folder's README says how. A catalog install can only
 work once a version is tagged and its image published. The TrueNAS and CasaOS templates name the version being
-released (CHANGELOG.md's newest, now `0.3.0`) and Unraid's `latest`. When cutting a release, set the TrueNAS and
+released (CHANGELOG.md's newest, now `0.3.7`) and Unraid's `latest`. When cutting a release, set the TrueNAS and
 CasaOS versions to the new one in the same change: `deploy/check.py` fails until they match, and release.yml runs it
 with the tag's version before it builds anything (#1195).
 
@@ -40,7 +40,12 @@ release workflow's last job fails until GHCR lets anyone pull it (#1195).
 - TrueNAS and CasaOS run the same four services as `compose.release.yaml`, with the same mounts (read-only
   where it is), container ports, commands and read-only root filesystems. One difference is allowed: TrueNAS's
   app library mounts whole datasets, so its app container has the one watch folder writable, where compose mounts
-  it read-only (its summaries, and its data for backups, #227) with only `keys/` writable;
+  it read-only (its summaries, and its data for backups, #227) with only `keys/` writable; nor can it mount a
+  dataset's subfolder, so the web container's folder (below) is a volume of its own there, over the app's `data/web`;
+- (#1548) the web container (nginx, facing the network) mounts nothing but the data folder's `web/`, read-only, where
+  the app writes the URL base for it, never the database or the profiles' files; every service drops every
+  capability (`cap_drop: [ALL]`) and can't gain one (`no-new-privileges`), and only setup, which runs as root, adds
+  back `CHOWN`, `DAC_OVERRIDE` and `FOWNER` (TrueNAS's app library drops them and sets `no-new-privileges` itself);
 - the Unraid container mounts every folder those services do, publishes 8080→8730 and 8081→8731, and sets
   PUID, PGID and TZ;
 - (#1158) the settings file is the source of truth for every server setting, as in Sonarr and Radarr: no template

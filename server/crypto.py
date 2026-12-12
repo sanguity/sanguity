@@ -86,7 +86,33 @@ def make_key_file(path):
         f.write("# Sanguity's encryption key. Back this file up somewhere other than the data: without it, the\n"
                 "# records, documents and backups can't be read. One key per line; the first one encrypts.\n")
         f.write(base64.b64encode(secrets.token_bytes(32)).decode() + "\n")
+        f.flush()
+        os.fsync(f.fileno())   # on disk before anything is sealed with it (#1523); made in place, so never over another's
+    _sync_folder(path)
     return True
+
+
+def replace_synced(f, tmp, path):
+    """Rename tmp, written through the open file f, over path once its bytes are on disk (f is closed first), then the
+    folder's record of the rename too, as server_settings._write does: a power cut seconds later leaves the old file or
+    the new one whole, never an empty one that a database row or the key file's name points to (#1523)."""
+    try:
+        f.flush()
+        os.fsync(f.fileno())
+    finally:
+        f.close()
+    os.replace(tmp, path)
+    _sync_folder(path)
+
+
+def _sync_folder(path):
+    """The folder's record of path (a new name, or a rename into it) on disk too."""
+    with contextlib.suppress(OSError):   # (a folder can't be opened to sync everywhere, Windows among them)
+        d = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
+        try:
+            os.fsync(d)
+        finally:
+            os.close(d)
 
 
 def add_key(path):
@@ -99,7 +125,7 @@ def add_key(path):
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as f:
         f.write("\n".join(comments + [base64.b64encode(secrets.token_bytes(32)).decode()] + keys) + "\n")
-    os.replace(tmp, path)
+        replace_synced(f, tmp, path)
 
 
 # ---------------------------------------------------------------- bytes and fields
@@ -199,7 +225,7 @@ def write_file(path, data):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(seal(data))
-        os.replace(tmp, path)
+            replace_synced(f, tmp, path)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.remove(tmp)
@@ -251,10 +277,13 @@ class StreamWriter:
             del self._buf[:self.chunk]
 
     def close(self):
-        self._emit(self._buf, True)
-        self._buf.clear()
-        self._f.close()
-        os.replace(self.path + ".tmp", self.path)
+        try:
+            self._emit(self._buf, True)
+            self._buf.clear()
+            replace_synced(self._f, self.path + ".tmp", self.path)
+        except BaseException:   # (a disk that fills or fails as it's written: nothing half-written left behind)
+            self.abort()
+            raise
 
     def abort(self):
         self._f.close()

@@ -329,20 +329,33 @@ def filename(v, kind, form="page"):
     return f"emergency-card-{slug}{'-wallet' if form == 'wallet' else ''}-{v['saved'] or 'unsaved'}.{kind}"
 
 
-def _rows(parts, shown, size, room, more):
+def _block(p, i, k, size, room, more, wraps):
+    """The rows of part p (the i-th) showing k of its lines: its heading, then each line wrapped (wraps keeps each wrap
+    for this one render, so no card text outlives it), then "and N more" for the rest."""
+    out = [(0, p["heading"].upper(), size * 0.8, True, False, size * 0.5 if i else 0, True)]
+    bold = p["id"] == "alerts"
+    for n, t in enumerate(p["lines"][:k]):
+        if (t, bold) not in wraps:
+            wraps[t, bold] = pdfdoc.wrap(t, size, room - 8, bold)
+        ws = wraps[t, bold]
+        out += [(8, w, size, bold, False, size * 0.15 if n and j == 0 else 0, j < len(ws) - 1) for j, w in enumerate(ws)]
+    if k < len(p["lines"]):
+        out.append((8, f"and {len(p['lines']) - k} more: {more}", size, False, True, 0, False))
+    return out
+
+
+def _rows(parts, shown, size, room, more, blocks=None):
     """The parts as rows to draw at size within room points: [(x offset, text, size, bold, grey, space above, keep)]; shown
     is how many lines of each part, the rest said as "and N more: <more>". A critical alert is in bold. keep: the row
     stays with the next one (#1174): a heading with its part's first line, a line wrapped onto more rows with the rest
-    of itself, so neither is parted by a fold or a page's end."""
+    of itself, so neither is parted by a fold or a page's end. blocks: a dict that keeps each part's rows by (part, shown),
+    so a part trimmed by a line is the only one laid again."""
+    blocks = {} if blocks is None else blocks
     out = []
-    for p, k in zip(parts, shown):
-        out.append((0, p["heading"].upper(), size * 0.8, True, False, size * 0.5 if out else 0, True))
-        bold = p["id"] == "alerts"
-        for n, t in enumerate(p["lines"][:k]):
-            ws = pdfdoc.wrap(t, size, room - 8, bold)
-            out += [(8, w, size, bold, False, size * 0.15 if n and i == 0 else 0, i < len(ws) - 1) for i, w in enumerate(ws)]
-        if k < len(p["lines"]):
-            out.append((8, f"and {len(p['lines']) - k} more: {more}", size, False, True, 0, False))
+    for i, (p, k) in enumerate(zip(parts, shown)):
+        if (i, k) not in blocks:
+            blocks[i, k] = _block(p, i, k, size, room, more, blocks.setdefault("wraps", {}))
+        out += blocks[i, k]
     return out
 
 
@@ -372,16 +385,19 @@ def _fit(page, parts, x, top, bottom, room, sizes, more, folds=()):
     """parts drawn in the largest of sizes that fits between top and bottom; where even the smallest doesn't, the longest
     parts show fewer lines ("and N more", counted, never cut silently), then the last parts none. -> lines left out"""
     for size in sizes:
-        shown = [len(p["lines"]) for p in parts]
-        if _column(None, _rows(parts, shown, size, room, more), x, top, bottom, folds) >= bottom:
+        blocks, shown = {}, [len(p["lines"]) for p in parts]
+        fits = lambda: _column(None, _rows(parts, shown, size, room, more, blocks), x, top, bottom, folds) >= bottom   # noqa: E731
+        if fits():
             break
-    fits = lambda: _column(None, _rows(parts, shown, size, room, more), x, top, bottom, folds) >= bottom   # noqa: E731
-    while not fits() and max(shown, default=0) > 1:
-        i = max(range(len(shown)), key=lambda n: shown[n])
-        shown[i] -= 1
-    while not fits() and any(shown):
+    for _ in range(sum(shown)):   # (one line fewer each time: no more times than there are lines)
+        if fits() or max(shown, default=0) <= 1:
+            break
+        shown[max(range(len(shown)), key=lambda n: shown[n])] -= 1
+    for _ in range(len(shown)):
+        if fits() or not any(shown):
+            break
         shown[max(i for i, k in enumerate(shown) if k)] = 0
-    _column(page, _rows(parts, shown, size, room, more), x, top, bottom, folds)
+    _column(page, _rows(parts, shown, size, room, more, blocks), x, top, bottom, folds)
     return sum(len(p["lines"]) - k for p, k in zip(parts, shown))
 
 

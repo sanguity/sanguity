@@ -144,27 +144,59 @@ def conversions(canon, unit, change=False):
     return out
 
 
-def _canon(s):
-    name = str(s.get("name") or "").strip()
+def _loinc(s):
+    """A series' LOINC code: its own, else its key's ("loinc:<code>|..."), else None."""
     code = str(s.get("loinc") or "").strip() or None
     if not code and isinstance(s.get("key"), str) and s["key"].startswith("loinc:"):
         code = s["key"][6:].split("|", 1)[0].strip() or None
-    return common.canonical_lab(name, code) or name
+    return code
+
+
+def _code(s):
+    """(#1540) A series' LOINC code for whether two join: its own, else the one lab-aliases.json gives its name, else None."""
+    return _loinc(s) or common.loinc_of(_canon(s))
+
+
+def _canon(s):
+    name = str(s.get("name") or "").strip()
+    return common.canonical_lab(name, _loinc(s)) or name
 
 
 def annotate(data):
     """Add "conv" to each lab series that can be shown in another unit, "uk" to each, its unit's comparable form
     (common.unit_key: the page charts a test's series in one unit spelled two ways together, www/js/same.js joinSeries;
-    #1102: "10³/µL" and "K/µL" platelets were two), and "unitConv" for the units the page assumes itself (clinic weights,
-    in lb). Returns data."""
-    for s in data.get("labs") or []:
-        if isinstance(s, dict):
-            s["uk"] = common.unit_key(s.get("unit"))
-            c = conversions(_canon(s), s.get("unit"))
-            if c:
-                s["conv"] = c
-            else:
-                s.pop("conv", None)
+    #1102: "10³/µL" and "K/µL" platelets were two), "join" to each in another unit than its name's first series (the
+    first imported with results and a unit) has, where it converts to that one exactly (lab_factor), and "unitConv" for
+    the units the page assumes itself (clinic weights, in lb). Returns data.
+    join is [the first series' unit, a], the value in it being value x a (#1540: 131 g/L of hemoglobin typed in for a
+    profile with it in g/dL was a second Hemoglobin chart); only between two whose LOINC codes are the same or that have
+    none (a series without one taking the code lab-aliases.json gives its name: _code), as two codes are two tests of
+    one name (a urine creatinine in mmol/L beside a serum one in µmol/L): the page shows such a series in the first's
+    unit, so it's one chart, unless the person's own unit choice (conv) puts them in one already (www/js/units.js
+    applyUnits). The values stay as reported; a unit with no exact conversion is a series of its own, as before."""
+    labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
+    for s in labs:
+        s["uk"] = common.unit_key(s.get("unit"))
+        c = conversions(_canon(s), s.get("unit"))
+        if c:
+            s["conv"] = c
+        else:
+            s.pop("conv", None)
+        s.pop("join", None)
+    named = lambda s: not s.get("watch") and isinstance(s.get("name"), str) and isinstance(s.get("unit"), str)
+    first = {}   # name -> its first series with results' (unit, LOINC code)
+    for s in labs:
+        if named(s) and isinstance(s.get("pts"), list) and s["pts"]:
+            first.setdefault(s["name"], (s["unit"], _code(s)))
+    for s in labs:
+        to, code = first.get(s["name"], (None, None)) if named(s) else (None, None)
+        if to is None or s["uk"] == common.unit_key(to):
+            continue
+        if code != _code(s):   # another test of one name (a urine creatinine beside a serum one)
+            continue
+        f = lab_factor(_canon(s), s["unit"], to)
+        if f is not None:
+            s["join"] = [to, _num(f)]
     data["unitConv"] = {"lb": conversions(None, "lb")}
     return data
 
@@ -222,6 +254,21 @@ def annotate_watch(summary):
 
 _SUP = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 _A = re.ASCII   # (\b and the classes as JavaScript reads them)
+
+
+def _unit_norm(u):
+    return re.sub(r"\s+", "", str(u).lower().replace("µ", "u").replace("μ", "u"))
+
+
+def unit_after(name, unit):
+    """(#1695) " (unit)" to follow a lab's name where the server writes it with its unit (the visit summary's PDF), or
+    "" where it has no unit or its name ends with that unit in brackets already ("Band neutrophils (%)" in %: said
+    once), letter case, spacing and µ/u aside: www/js/util.js unitAfter's rule, step for step (tests/fixtures/
+    unit-after.json holds the two alike)."""
+    u = unit.strip() if isinstance(unit, str) else ""
+    n = str(name if name is not None else "").rstrip()
+    i = n.rfind("(")
+    return f" ({unit})" if u and not (n.endswith(")") and i >= 0 and _unit_norm(n[i + 1:-1]) == _unit_norm(u)) else ""
 
 
 def said(u):

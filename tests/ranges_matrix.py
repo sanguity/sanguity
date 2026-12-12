@@ -317,7 +317,10 @@ def latest_of(cases, keys):
     """Of two imports' cases (COPIES, LATEST), each (lab, unit) of keys: its latest result's value as given; and each lab's
     tile, the (lab, unit) whose latest is the latest (the first, in import order, of two at one time), as the Overview
     and Settings' preview show it. -> ({(lab, unit): value}, {lab: (lab, unit)})"""
-    at = {k: min((d, imp, t) for imp, rows in cases[k].items() for d, _, _, _, _, t, *_ in rows) for k in keys}
+    at = {k: min([(d, imp, t) for imp, rows in cases[k].items() for d, _, _, _, _, t, *_ in rows]
+                 # (#1540) a series' results joined to it, converted: at one time the later import's, as the page sorts them
+                 + [(d, -1, said[t]) for j, (to, said) in JOINED.items() if to == k and j in cases
+                    for rows in cases[j].values() for d, _, _, _, _, t, *_ in rows]) for k in keys}
     tiles = {}
     for k in keys:
         if k[0] not in tiles or at[k][:2] < at[tiles[k[0]]][:2]:
@@ -688,6 +691,43 @@ COPIES_OUT_SAME.update({("ALT", "U/L"): ["30", "Flagged", "7–56", 2, 2], ("AST
 COPIES_LINKED = sorted(COPIES_LINKED + ["ALT", "ALT", "AST", "AST"])
 COPIES_DAYS.update({(i, d): [("ALT", f), ("AST", f)] for i in (1, 2) for d, f in ((35, "H"), (33, "A"))})
 COPIES_DAYS_SAME.update({(1, d): [("ALT", f), ("AST", f)] for d, f in ((35, "H"), (33, "A"))})
+
+# ---- #1540: a lab in two units that convert exactly is one series, in the unit of its first with results (the first
+# import's: glucose's mg/dL in mmol/L by its molar mass, Hemoglobin's g/L in g/dL, Troponin I's ng/L in ng/mL), each
+# result of the other converted, its range and edge with it: on Labs, in the summary and a share link alike. One result
+# in two units is then two results at its time in that series until Same result links them, as before in two series
+
+
+def _joined(d, gone, now):
+    """d with the keys gone left out and those of now given now's value, in place, in d's order (now's others after)."""
+    kept = {k: now.get(k, v) for k, v in d.items() if k not in gone}
+    d.clear()
+    d.update(kept)
+    d.update({k: v for k, v in now.items() if k not in d})
+
+
+JOINED = {("Glucose, Blood", "mg/dL"): (("Glucose, Blood", "mmol/L"), {"92": "5.11"}),   # each one's series and its values said there
+          ("Hemoglobin", "g/L"): (("Hemoglobin", "g/dL"), {"110": "11.0"}), ("Troponin I", "ng/L"): (("Troponin I", "ng/mL"), {"40": "0.0400"})}
+_GONE = set(JOINED)
+
+
+def reported(joined=True):
+    """{(lab, unit, value shown): what was reported} for each result of JOINED shown in its series' unit, said beside it
+    in the summary and on a share link; none once Same result keeps the other copy (joined False)."""
+    return {(*to, shown): f"{v} {j[1]}" for j, (to, said) in JOINED.items() for v, shown in said.items()} if joined else {}
+
+
+_GLUCOSE = [["", 3.9, 5.5], ["L", 3.9, 5.5], ["", 3.89, 5.5]]   # 92 mg/dL (70-99) is 5.11 mmol/L (3.89-5.50)
+_joined(COPIES_ONCE, _GONE, {("Glucose, Blood", "mmol/L"): _GLUCOSE, ("Hemoglobin", "g/dL"): [["", None, None], ["L", 12, 16]],
+                             ("Troponin I", "ng/mL"): [["", None, None], ["H", None, 0.04, "<"]]})
+_joined(COPIES_SAME, _GONE, {("Glucose, Blood", "mmol/L"): _GLUCOSE})
+_joined(COPIES_TRENDS, _GONE, {("Glucose, Blood", "mmol/L"): [["5.0", None], ["5.11", None], "3.89–5.5"],
+                               ("Hemoglobin", "g/dL"): [None, ["11.0", "Low"], "12–16"],
+                               ("Troponin I", "ng/mL"): [None, ["0.0400", "High"], "< 0.04"]})
+_joined(COPIES_TRENDS_SAME, _GONE, {("Glucose, Blood", "mmol/L"): COPIES_TRENDS[("Glucose, Blood", "mmol/L")]})
+_joined(COPIES_OUT, _GONE, {("Glucose, Blood", "mmol/L"): ["3.1", "Low", "3.9–5.5", 1, 2],
+                            ("Hemoglobin", "g/dL"): ["11.0", "Low", "12–16", 1, 2], ("Troponin I", "ng/mL"): ["0.0400", "High", "< 0.04", 1, 2]})
+_joined(COPIES_OUT_SAME, _GONE, {("Glucose, Blood", "mmol/L"): ["3.1", "Low", "3.9–5.5", 1, 2]})
 
 
 def copies(imp, today=None, cases=None):

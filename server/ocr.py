@@ -54,6 +54,8 @@ MAX_SECONDS = 300            # time spent on one document
 RUN_TIMEOUT = 120            # one Tesseract run (a page)
 MAX_BYTES = 200 * config.MB  # a document bigger than this isn't read
 MAX_PIXELS = 60_000_000      # a page's picture bigger than this isn't (an A4 page at 600 dpi is 35 million)
+TIFF_ENTRIES = 1000          # a TIFF directory with more entries than this isn't a page (a scan's has a dozen or two)
+GIF_BLOCKS = 1_000_000       # a GIF's blocks walked to measure its frames (encoders write 255 bytes a block: 255 MB)
 MAX_CHARS = 200_000          # text kept of one document
 LAYER_CHARS = 32             # a PDF page with this many letters and digits of its own is read from its text layer
 MEMORY = 1024 * config.MB    # address-space limit of the PDF reader's process, where the system has one
@@ -203,7 +205,7 @@ def dimensions(data):
         if data[:2] == b"\xff\xd8":
             return _jpeg(data)
         if data[:6] in (b"GIF87a", b"GIF89a"):
-            return [struct.unpack("<HH", data[6:10])]
+            return _gif(data)
         if data[:2] == b"BM":
             w, h = struct.unpack("<ii", data[18:26])
             return [(abs(w), abs(h))]
@@ -249,18 +251,57 @@ def _webp(data):
     return None
 
 
+def _gif(data):
+    """Its frames stacked as one picture as wide as the widest, each frame the larger of its logical screen and its
+    image (#1477: giflib reads every frame and holds them all at once, and Leptonica sizes by the image), so its
+    pixels are all its frames' together; walked past colour tables, extensions and image data to the trailer. None
+    with no frame, or frames that can't all be walked (cut short, or more than GIF_BLOCKS blocks, frames and
+    extensions counted too)."""
+    screen, packed = struct.unpack("<HH", data[6:10]), data[10]
+    i = 13 + (3 << ((packed & 7) + 1) if packed & 0x80 else 0)
+    wide, pixels, frames, blocks = 0, 0, 0, 0
+    while data[i] != 0x3B:   # the trailer
+        blocks += 1
+        if blocks > GIF_BLOCKS:
+            return None
+        if data[i] == 0x2C:   # an image: its size, its own colour table, then the LZW code size before its data
+            w, h = struct.unpack("<HH", data[i + 5:i + 9])
+            w, h = max(screen[0], w), max(screen[1], h)
+            wide, pixels, frames = max(wide, w), pixels + w * h, frames + 1
+            i += 10 + (3 << ((data[i + 9] & 7) + 1) if data[i + 9] & 0x80 else 0) + 1
+        elif data[i] == 0x21:   # an extension: its label, then its data
+            i += 2
+        else:
+            return None
+        while data[i]:   # sub-blocks of a length byte each, to an empty one
+            blocks += 1
+            if blocks > GIF_BLOCKS:
+                return None
+            i += 1 + data[i]
+        i += 1
+    if not frames:
+        return None
+    return [(wide, -(-pixels // wide) if wide else 0)]
+
+
 def _tiff(data):
-    """Each page's size, from its image file directory (ImageWidth, ImageLength)."""
+    """Each page's size, from its image file directory (ImageWidth, ImageLength), as libtiff reads them (#1477): the
+    first of a tag given twice, SHORT or LONG alone; None for a directory without both, or crowded. Walks MAX_PAGES + 1
+    directories at most: one past MAX_PAGES says there are more than that."""
     e = "<" if data[:2] == b"II" else ">"
     at, out, seen = struct.unpack(e + "I", data[4:8])[0], [], set()
-    while at and at not in seen and len(out) < 10000:
+    while at and at not in seen and len(out) <= MAX_PAGES:
         seen.add(at)
         n = struct.unpack(e + "H", data[at:at + 2])[0]
+        if n > TIFF_ENTRIES:
+            return None
         size = {}
         for k in range(n):
             tag, kind = struct.unpack(e + "HH", data[at + 2 + 12 * k:at + 6 + 12 * k])
-            value = data[at + 10 + 12 * k:at + 14 + 12 * k]
-            if tag in (256, 257):
+            if tag in (256, 257) and tag not in size:
+                if kind not in (3, 4):
+                    return None
+                value = data[at + 10 + 12 * k:at + 14 + 12 * k]
                 size[tag] = struct.unpack(e + "H", value[:2])[0] if kind == 3 else struct.unpack(e + "I", value)[0]
         if len(size) < 2:
             return None
@@ -480,6 +521,7 @@ def read(path, ext, codes=("eng",)):
 
 
 def _read_tiff(data, folder, codes, deadline, pages):
+    """pages: how many dimensions found, one more than MAX_PAGES at most; given as None (more than MAX_PAGES) then."""
     texts, done, capped = [], 0, None
     for i in range(min(pages, MAX_PAGES)):
         try:
@@ -490,8 +532,9 @@ def _read_tiff(data, folder, codes, deadline, pages):
         except _Unreadable:
             pass
         done += 1
-    return {"texts": texts, "ocr": True, "pages": pages, "read": done,
-            "capped": capped or ("pages" if pages > MAX_PAGES else None)}
+    more = pages > MAX_PAGES
+    return {"texts": texts, "ocr": True, "pages": None if more else pages, "read": done,
+            "capped": capped or ("pages" if more else None)}
 
 
 def _read_pdf(data, folder, codes, deadline):

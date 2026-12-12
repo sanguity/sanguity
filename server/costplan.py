@@ -28,7 +28,7 @@ years; oop.annotate serves them as data["oop"]["years"] and the plan years thems
 import json, math
 from datetime import date, timedelta
 
-from . import calendar, crypto, db as dbm
+from . import calendar, crypto, db as dbm, stale
 from .importers import common
 
 PLAN_FIELDS = ("start", "deductible", "oop", "familyDeductible", "familyOop")
@@ -267,7 +267,7 @@ def years(data, typed, flows=()):
 # Served as data["oop"]["bills"]: [{id, service, provider, amount, due, claim (event id), match ("marked" | "auto" |
 # None), none (said to have no claim yet), owe (the claim's share), paid (payments matched to that claim, or with no
 # claim to the bill itself, its paidBy "auto": oop._pay_bills, #1193),
-# payments ([i]), file (the document's event id), by, at, changed, changed_by}], newest service first.
+# payments ([i]), file (the document's event id), by, at, changed, changed_by, rev (#1563)}], newest service first.
 
 BILL_DAYS = 3
 MAX_BILLS = 2000
@@ -297,9 +297,9 @@ def check_bill(fields):
 
 
 def bills(db, pid):
-    """The profile's bills as kept: {id, service, provider, amount, due?, claim?, file?, by, at, changed, changed_by}
-    (an export's "costBills")."""
-    return [_listed(r, b) for r, b in _rows(db, "cost_bills", pid)]
+    """The profile's bills as kept: {id, service, provider, amount, due?, claim?, file?, by, at, changed, changed_by,
+    rev} (an export's "costBills"; rev: its version, stale.py, #1563)."""
+    return [{**_listed(r, b), "rev": stale.rev(r)} for r, b in _rows(db, "cost_bills", pid)]
 
 
 def bill(db, pid, eid):
@@ -336,7 +336,7 @@ def lined_up(data, kept, claim_paid, keys_of):
             ckey.setdefault(k, c)
     out, taken = [], set()
     for b in kept:
-        x = {k: b.get(k) for k in ("id", "service", "provider", "amount", "due", "by", "at", "changed", "changed_by")}
+        x = {k: b.get(k) for k in ("id", "service", "provider", "amount", "due", "by", "at", "changed", "changed_by", "rev")}
         doc = by_key.get(b.get("file")) if b.get("file") else None
         x.update(claim=None, match=None, none=b.get("claim") == "", owe=None, paid=0.0, payments=[], paidBy=None,
                  file=doc["id"] if doc and doc.get("k") in ("document", "letter") else None)

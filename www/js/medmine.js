@@ -25,21 +25,29 @@ const mmChanged = m => m.change ? MM_FIELDS.filter(([k]) => k in m.change) : [];
 const mmFields = m => m.own ? Object.fromEntries(MM_FIELDS.map(([k]) => [k, m.own[k] || ""]))
   : {...mmListed(m), ...Object.fromEntries(mmChanged(m).map(([k]) => [k, m.change[k]]))};
 const mmSays = (k, v) => !v ? "None" : k === "start" || k === "stop" ? fmtD(dayTs(v)) : v;
-/* a change sent; its reply's records put in place -> the reply, or null (said in msg, or announced). base: the API's
-   part (family history's too, family.js) */
-async function mmSend(method, path, body, msg, base = "medications") {
-  const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
+/* a change sent; its reply's records put in place -> the reply, or null (said in msg; with none, in a toast, #1563: a
+   refusal only announced was seen by no one; a success is announced by its caller). base: the API's
+   part (family history's too, family.js); again: a form's, to draw it again once refused as changed since (#1563,
+   followups.js staleSaid) */
+async function mmSend(method, path, body, msg, base = "medications", again = null) {
+  const say = (t, bad) => msg ? sayIn(msg, t, bad) : toast(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
   if (msg) sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${base}/${path}`, {method, body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
   catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
-  if (!r.ok) { free(); say(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return null; }
+  if (!r.ok) {
+    free();
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
+    if (r.status === 409 && msg && again) staleSaid(msg, said, again); else say(said, true);
+    return null;
+  }
   if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
-  free();
-  if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records, its tabs drawn (#1091)
-  else storeRecords(j.records);
+  try {
+    if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records, its tabs drawn (#1091)
+    else storeRecords(j.records);
+  } finally { free(); }   // (#1584) its form busy till they're drawn: a second press while they were saved a second
   return j;
 }
 /* Add → Add a medication (nav.js #add-medication), on this page or arriving from another: the form, the address the
@@ -130,12 +138,16 @@ async function mmRemove(m) {
     if (await mmSend("PUT", "hidden", {key: m.key, hidden: false})) { mmOpen(m.key); announce(`${name} is shown again.`); }
   }}));
 }
+/* the version of what Edit changes (#1563): your own entry's, your change's, or "" for one of the records not changed */
+const mmRev = m => (m.own || m.change)?.rev || "";
 async function mmPutBack(m) {
-  const was = mmFields(m);
-  if (!await mmSend("PUT", "listed", {key: m.key, ...mmListed(m)})) return;
-  medAgain(MEDS.find(x => x.key === m.key));
+  const was = mmFields(m), j = await mmSend("PUT", "listed", {key: m.key, ...mmListed(m), was: mmRev(m)});
+  if (!j) return;
+  const now = MEDS.find(x => x.key === m.key), rev = now ? mmRev(now) : "";   // (#1563) Undo: refused if someone changed it since
+  medAgain(now);
+  // (#1531) the times it was started again go with the change (the reply's "was" has them): Undo puts both back
   toast(`${was.name}: as the records list it again.`, {action: "Undo", onAction: async () => {
-    if (await mmSend("PUT", "listed", {key: m.key, ...was})) { mmOpen(m.key); announce("Your change is back."); }
+    if (await mmSend("PUT", "listed", {key: m.key, ...was, again: j.was?.again || [], was: rev})) { mmOpen(m.key); announce("Your change is back."); }
   }});
 }
 
@@ -217,7 +229,9 @@ function medEditForm(m) {
         message: `It starts on ${fmtD(dayTs(out.start))}, after today. It isn't listed in today's doses until then.`,
         action: m ? "Save" : "Add medication", cancel: "Change the date", cls: "sg-ask-start"})) { if (form.isConnected) inp.start.focus(); return; }
     if (!form.isConnected || !drawer.classList.contains("open")) return;   // the drawer was closed meanwhile (Back, Discard): nothing is saved from it
-    const at = drawerNow(), j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg);
+    if (m) out.was = mmRev(m);   // (#1563) refused when someone saved it since
+    const at = drawerNow(), j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg, "medications",
+      m && (() => { const now = MEDS.find(x => x.key === m.key); if (now) medEditForm(now); else closeDrawer(); }));
     if (!j) return;
     if (drawerSaved(form, at)) mmOpen(j.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(m ? "Saved." : `${out.name} added.`);

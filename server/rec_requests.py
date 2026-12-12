@@ -26,7 +26,7 @@ back.
 import json, re
 from datetime import date, timedelta
 
-from . import calendar, crypto, db as dbm
+from . import calendar, crypto, db as dbm, stale
 
 RULES = {"hipaa": ("US HIPAA", 30, 30), "gdpr": ("UK/EU GDPR", 1, 2), "other": ("Your own rule", None, None)}
 HOW = ("portal", "email", "fax", "post", "in person")
@@ -154,7 +154,8 @@ def _shown(r, b, imports):
     first, ext = due(b)
     out = {"id": r["id"], **b, "due_first": first.isoformat(), "due_ext": ext.isoformat() if ext else None,
            "due": (ext if b["extended"] and ext else first).isoformat(), "rule_words": rule_words(b),
-           "by": r["created_name"], "at": r["created"], "changed": r["changed"], "changed_by": r["changed_name"]}
+           "by": r["created_name"], "at": r["created"], "changed": r["changed"], "changed_by": r["changed_name"],
+           "rev": stale.rev(r)}   # (#1563) its version, sent back with a change
     if r["import_id"] is not None and r["import_id"] in imports:
         out["import"] = imports[r["import_id"]]
     return out

@@ -61,7 +61,7 @@ def use_list(change=None):
         change(d["labs"])
     with open(ALIASES, "w", encoding="utf-8") as f:
         json.dump(d, f)
-    for fn in (common._aliases_file, common.lab_alias, common.ext_alias, common._by_loinc, common._panels):
+    for fn in (common._aliases_file, common.lab_alias, common.ext_alias, common._by_loinc, common._panels, common.learned_alias):
         fn.cache_clear()
     pdf_labs._cache.clear()
 
@@ -222,6 +222,289 @@ class AliasChange(unittest.TestCase):
     def test_a_mychart_export_again_after_a_name_was_given_a_code(self):
         self.again_nothing_new("MyChart", folder("epic-mychart/willowbrook-export"),
                                lambda labs: labs.update({"Cellularity": {"loinc": "11150-0", "aliases": []}}))
+
+    # ---------------------------------------------------------------- saved before the list knew a spelling (#1695)
+
+    @staticmethod
+    def without_liver_spellings(labs):
+        """the list as it was before it knew ALT's and AST's other names"""
+        for n in ("ALT", "AST"):
+            labs[n]["aliases"] = []
+
+    PANEL = "Comprehensive metabolic panel"
+
+    def test_saved_under_a_spelling_the_list_learned_since(self):
+        """"ALT (SGPT)" and "AST (SGOT)" saved from a metabolic panel before the list knew them as ALT's and AST's, beside
+        the ALT and AST another source gave: once the list knows them, the records as served chart them as ALT and AST,
+        without importing anything again, and so do the tests a lab name match is made to and found by; what's stored
+        keeps the names each import gave"""
+        from server import labmap, records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Saved before the spelling")
+        self.save(pid, self.previewed(pid, csv(*[[d, t, v, "U/L", r, "", t, ""] for d in ("2026-01-10", "2026-04-10")
+                                                 for t, v, r in (("ALT", "29", "7 - 56"), ("AST", "25", "10 - 40"))])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.PANEL, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.PANEL, ""],
+                                               ["2026-03-02", "AST (SGOT)", "27", "U/L", "10 - 40", "", self.PANEL, ""])))
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [("2026-03-02", 31)], "charted apart before")
+
+        use_list()
+        records.forget()   # (as a restart into the new list does)
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [])
+        self.assertEqual(self.points(pid, "AST (SGOT)"), [])
+        self.assertEqual(self.points(pid, "ALT"), [("2026-01-10", 29), ("2026-03-02", 31), ("2026-04-10", 29)])
+        self.assertEqual(self.points(pid, "AST"), [("2026-01-10", 25), ("2026-03-02", 27), ("2026-04-10", 25)])
+        db = dbm.connect()
+        try:
+            stored = {s["name"] for s in records.assemble(db, pid, raw=True)["labs"]}
+            tests = {t["name"] for t in labmap.tests(db, pid)}
+            found = {ident[1] for ident in labmap.charted_as(db, pid, "ALT")}
+        finally:
+            db.close()
+        self.assertTrue({"ALT (SGPT)", "AST (SGOT)", "ALT", "AST"} <= stored, stored)
+        self.assertFalse({"ALT (SGPT)", "AST (SGOT)"} & tests, tests)
+        self.assertEqual(found, {"ALT", "ALT (SGPT)"})
+
+    def test_kept_as_its_own_test_stays_apart_once_the_list_learns_its_name(self):
+        """"SGPT" kept as its own test by a choice remembered for it, then the list making it a spelling of ALT: still
+        charted apart, as chosen"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Kept before the spelling")
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "7 - 56", "", "", ""])))
+        j = self.previewed(pid, csv(["2026-02-10", "SGPT", "33", "U/L", "7 - 56", "", "", ""]))
+        self.save(pid, j, {next(e for e in j["labs"] if e["name"] == "SGPT")["ref"]: None})
+        use_list()
+        records.forget()
+        self.assertEqual(self.points(pid, "SGPT"), [("2026-02-10", 33)])
+        self.assertEqual(self.points(pid, "ALT"), [("2026-01-10", 29)])
+
+    def test_alone_under_a_spelling_the_list_learned_it_keeps_its_chart(self):
+        """"ALT (SGPT)" saved before the list knew it, with no ALT beside it: charted as it was (a name the person may
+        have given ranges or a name of their own), and ALT imported after joins it, one chart (#1102's rule)"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Alone under the spelling")
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.PANEL, ""])))
+        use_list()
+        records.forget()
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [("2026-03-02", 31)])
+        self.save(pid, self.previewed(pid, csv(["2026-04-10", "ALT", "29", "U/L", "7 - 56", "", "", ""])))
+        self.assertEqual(self.points(pid, "ALT (SGPT)"), [("2026-03-02", 31), ("2026-04-10", 29)])
+        self.assertEqual(self.points(pid, "ALT"), [])
+
+    def test_a_csv_again_once_the_list_knows_its_spelling(self):
+        """A CSV with "ALT (SGPT)" saved before the list knew it, uploaded again after: nothing new"""
+        files = csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "7 - 56", "", self.PANEL, ""],
+                    ["2026-03-02", "AST (SGOT)", "27", "U/L", "10 - 40", "", self.PANEL, ""])
+        use_list(self.without_liver_spellings)
+        self.again_nothing_new("CSV spelled", files, None)
+
+    def test_settings_saved_under_a_learned_spelling_apply_to_its_test(self):
+        """A name, a range for results without one, key labs, Labs' first labs, a saved view and a share link's pick saved
+        under "ALT (SGPT)" and "AST (SGOT)" before the list knew them: once they're charted as ALT and AST, each applies to
+        the test where the test has none of its own (AST's own name, range and key-lab place win), so nothing set
+        disappears; what's saved stays as it was. A share link made before keeps showing only what it showed (those
+        results saved under the name it picked), now by the test's name; one made since that picks ALT shows all of it"""
+        from server import records, settings as st
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Settings before the spelling")
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""], ["2026-01-10", "AST", "25", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.PANEL, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""],
+                                               ["2026-03-02", "AST (SGOT)", "27", "U/L", "", "", self.PANEL, ""])))
+        put = {"labNicknames": {"ALT (SGPT)": "Fictional liver enzyme A", "AST (SGOT)": "Fictional liver enzyme B", "AST": "AST of its own"},
+               "overview.keyLabs": ["ALT (SGPT)", "Sodium, Blood", "AST (SGOT)", "AST"],
+               "trends.defaultLabs": ["ALT (SGPT)"],
+               "trends.views": [{"name": "Liver (fictional)", "labs": ["AST (SGOT)", "ALT (SGPT)"], "default": False}],
+               "ranges.overrides": [{"lab": "ALT (SGPT)", "unit": "U/L", "sex": "any", "low": 7, "high": 40},
+                                    {"lab": "AST (SGOT)", "unit": "U/L", "sex": "any", "low": 1, "high": 2},
+                                    {"lab": "AST", "unit": "U/L", "sex": "any", "low": 10, "high": 35}]}
+        for k, v in put.items():
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{k}", json={"value": v}, headers=H)
+            self.assertEqual(r.status_code, 200, (k, r.text))
+        old = {n: self.link(pid, [n], before=True) for n in ("ALT (SGPT)", "ALT")}
+
+        use_list()
+        records.forget()
+        cfg = self.robin.get(f"/api/profiles/{pid}/settings").json()
+        nick = cfg["labNicknames"]
+        self.assertEqual((nick.get("ALT"), nick.get("AST")), ("Fictional liver enzyme A", "AST of its own"))
+        self.assertEqual(cfg["overview"]["keyLabs"], ["ALT", "Sodium, Blood", "AST"])
+        self.assertEqual(cfg["trends"]["defaultLabs"], ["ALT"])
+        self.assertEqual(cfg["trends"]["views"][0]["labs"], ["AST", "ALT"])
+        rows = {(x["lab"], x["low"], x["high"]) for x in cfg["ranges"]["overrides"]}
+        self.assertIn(("ALT", 7, 40), rows)
+        self.assertEqual({x for x in rows if x[0] == "AST"}, {("AST", 10, 35)})
+        db = dbm.connect()
+        try:
+            stored = st.stored(db, "profile", pid)
+        finally:
+            db.close()
+        self.assertEqual(stored["overview.keyLabs"], put["overview.keyLabs"], "what's saved stays as it was")
+        self.assertNotIn("ALT", stored["labNicknames"])
+        seen = lambda token: [(x["name"], x["label"], [p["t"][:10] for p in x["results"]])   # noqa: E731
+                              for x in client().post("/api/share/view", json={"token": token}, headers=H).json()["results"]]
+        self.assertEqual(seen(old["ALT (SGPT)"]), [("ALT", "Fictional liver enzyme A", ["2026-03-02"])], "only what it showed, by the test's name")
+        self.assertEqual(seen(old["ALT"]), [("ALT", "Fictional liver enzyme A", ["2026-01-10"])], "only what it showed")
+        self.assertEqual(seen(self.link(pid, ["ALT"])), [("ALT", "Fictional liver enzyme A", ["2026-03-02", "2026-01-10"])], "a new link: all of ALT")
+
+    # ---------------------------------------------------------------- settings carried over, changed (#1695, round 3)
+
+    def joined_with_settings(self, name, put):
+        """A profile with ALT from one source and "ALT (SGPT)" from a metabolic panel saved before the list knew it,
+        put saved under the old names; then the list as it is now. Its id."""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile(name)
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "Sodium", "140", "mmol/L", "136 - 145", "", self.PANEL, ""],
+                                               ["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""])))
+        for k, v in put.items():
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{k}", json={"value": v}, headers=H)
+            self.assertEqual(r.status_code, 200, (k, r.text))
+        use_list()
+        records.forget()
+        return pid
+
+    def cfg(self, pid):
+        return self.robin.get(f"/api/profiles/{pid}/settings").json()
+
+    def stored(self, pid):
+        from server import settings as st
+        db = dbm.connect()
+        try:
+            return st.stored(db, "profile", pid)
+        finally:
+            db.close()
+
+    SAVED = {"labNicknames": {"ALT (SGPT)": "Fictional liver enzyme A"}, "overview.keyLabs": ["ALT (SGPT)", "Sodium, Blood"],
+             "trends.defaultLabs": ["ALT (SGPT)"], "trends.views": [{"name": "Liver (fictional)", "labs": ["ALT (SGPT)"], "default": False}],
+             "ranges.overrides": [{"lab": "ALT (SGPT)", "unit": "U/L", "sex": "any", "low": 7, "high": 40}]}
+
+    @staticmethod
+    def dig(cfg, key):
+        for k in key.split("."):
+            cfg = cfg[k]
+        return cfg
+
+    def test_a_carried_setting_changed_as_read_is_saved(self):
+        """A page that changes a setting carried over (Labs' saved views, a name, key labs, Labs' first labs, a range)
+        sends it with the value it read, the carried one: it's saved, not refused as changed since (409) every time; the
+        Settings screen's, sent with the value as stored, is saved too"""
+        pid = self.joined_with_settings("Saved as read", self.SAVED)
+        changed = {"labNicknames": lambda v: {**v, "Sodium, Blood": "Fictional sodium"},
+                   "overview.keyLabs": lambda v: v + ["Hemoglobin"],
+                   "trends.defaultLabs": lambda v: v + ["Hemoglobin"],
+                   "trends.views": lambda v: v + [{"name": "Another (fictional)", "labs": ["Sodium, Blood"], "default": False}],
+                   "ranges.overrides": lambda v: v + [{"lab": "Sodium, Blood", "unit": "mmol/L", "sex": "any", "low": 135, "high": 145}]}
+        for key, change in changed.items():
+            was = self.dig(self.cfg(pid), key)
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json={"value": change(was), "was": was}, headers=H)
+            self.assertEqual(r.status_code, 200, (key, r.text))
+        pid = self.joined_with_settings("Saved as stored", self.SAVED)
+        for key, change in changed.items():
+            was = self.stored(pid)[key]
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json={"value": change(was), "was": was}, headers=H)
+            self.assertEqual(r.status_code, 200, (key, r.text))
+            self.assertIn("ALT", json.dumps(self.dig(self.cfg(pid), key)), (key, "what it carried kept"))
+
+    def test_a_carried_setting_sent_with_was_before_as_read(self):   # #1730
+        """A carried setting's change sent as the page is left while one is on its way (was_before, #1730): was_before
+        the carried value as the page read it, "was" another: saved as_read, as the same sent with that "was" is"""
+        drop = {"labNicknames": lambda v: {k: x for k, x in v.items() if k != "ALT"},
+                "overview.keyLabs": lambda v: [x for x in v if x != "ALT"],
+                "trends.defaultLabs": lambda v: [x for x in v if x != "ALT"],
+                "trends.views": lambda v: [{**x, "labs": ["Sodium, Blood"]} for x in v],
+                "ranges.overrides": lambda v: [x for x in v if x["lab"] != "ALT"]}
+        got = {}
+        for how in ("was", "was_before"):
+            pid = self.joined_with_settings(f"Sent with {how}", self.SAVED)
+            for key, change in drop.items():
+                read = self.dig(self.cfg(pid), key)
+                body = {"value": change(read), "was": read} if how == "was" else {"value": change(read), "was": "stale (fictional)", "was_before": read}
+                r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json=body, headers=H)
+                self.assertEqual(r.status_code, 200, (how, key, r.text))
+            got[how] = {k: self.stored(pid)[k] for k in drop}
+        self.assertNotIn("ALT", json.dumps(got["was"]), "cleared as read: stays cleared")
+        self.assertEqual(got["was_before"], got["was"])
+
+    def test_a_carried_setting_cleared_or_renamed_stays_so(self):
+        """A name, key lab, first lab, view's lab or range carried over to ALT, cleared or changed from a page: the change
+        is ALT's own, and the entry under "ALT (SGPT)" it came from goes, so it doesn't come back"""
+        pid = self.joined_with_settings("Cleared", self.SAVED)
+        r = self.robin.put(f"/api/profiles/{pid}/settings/labNicknames/name", json={"name": "ALT", "to": ""}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("ALT", self.cfg(pid)["labNicknames"], "cleared from Labs: stays cleared")
+        self.assertNotIn("ALT (SGPT)", self.stored(pid)["labNicknames"])
+        r = self.robin.put(f"/api/profiles/{pid}/settings/labNicknames/name", json={"name": "ALT", "to": "Fictional enzyme"}, headers=H)
+        self.assertEqual(self.cfg(pid)["labNicknames"].get("ALT"), "Fictional enzyme", "renamed: stays so")
+        for key, drop in (("overview.keyLabs", lambda v: [x for x in v if x != "ALT"]), ("trends.defaultLabs", lambda v: [x for x in v if x != "ALT"]),
+                          ("trends.views", lambda v: [{**x, "labs": ["Sodium, Blood"]} for x in v]),
+                          ("ranges.overrides", lambda v: [x for x in v if x["lab"] != "ALT"])):
+            was = self.dig(self.cfg(pid), key)
+            r = self.robin.put(f"/api/profiles/{pid}/settings/{key}", json={"value": drop(was), "was": was}, headers=H)
+            self.assertEqual(r.status_code, 200, (key, r.text))
+            self.assertNotIn("ALT", json.dumps(self.dig(self.cfg(pid), key)), (key, "cleared: stays cleared"))
+            self.assertNotIn("ALT (SGPT)", json.dumps(self.stored(pid)[key]), key)
+        pid = self.joined_with_settings("Cleared on Settings", self.SAVED)
+        was = self.stored(pid)["labNicknames"]
+        r = self.robin.put(f"/api/profiles/{pid}/settings/labNicknames", json={"value": {}, "was": was}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("ALT", self.cfg(pid)["labNicknames"], "its entry taken away on the Settings screen: gone")
+
+    def test_two_spellings_carried_onto_one_test_once(self):
+        """"SGPT" and "ALT (SGPT)" both charted as ALT, each with a name, a range and a key-lab place: ALT has the one of
+        the spelling with the more results, once (no two ranges, no lab twice)"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Two spellings")
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-02-02", "SGPT", "30", "U/L", "", "", "", ""])))
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""],
+                                               ["2026-04-02", "ALT (SGPT)", "32", "U/L", "", "", self.PANEL, ""])))
+        put = {"labNicknames": {"SGPT": "From SGPT", "ALT (SGPT)": "From the panel"}, "overview.keyLabs": ["SGPT", "ALT (SGPT)"],
+               "ranges.overrides": [{"lab": "SGPT", "unit": "U/L", "sex": "any", "low": 1, "high": 2},
+                                    {"lab": "ALT (SGPT)", "unit": "U/L", "sex": "any", "low": 7, "high": 40}]}
+        for k, v in put.items():
+            self.assertEqual(self.robin.put(f"/api/profiles/{pid}/settings/{k}", json={"value": v}, headers=H).status_code, 200, k)
+        use_list()
+        records.forget()
+        cfg = self.cfg(pid)
+        self.assertEqual(cfg["labNicknames"].get("ALT"), "From the panel")
+        self.assertEqual(cfg["overview"]["keyLabs"], ["ALT"])
+        self.assertEqual([(x["low"], x["high"]) for x in cfg["ranges"]["overrides"] if x["lab"] == "ALT"], [(7, 40)])
+
+    def test_a_link_made_since_picking_a_spelling_shows_its_test(self):
+        """A share link made since, picking "ALT (SGPT)" while it was the only ALT the profile charted: once it's charted
+        as ALT, the link shows ALT (all of it), not nothing"""
+        from server import records
+        use_list(self.without_liver_spellings)
+        pid = self.profile("Link made since")
+        self.save(pid, self.previewed(pid, csv(["2026-03-02", "ALT (SGPT)", "31", "U/L", "", "", self.PANEL, ""])))
+        token = self.link(pid, ["ALT (SGPT)"])
+        self.save(pid, self.previewed(pid, csv(["2026-01-10", "ALT", "29", "U/L", "", "", "", ""])))
+        use_list()
+        records.forget()
+        got = client().post("/api/share/view", json={"token": token}, headers=H).json()["results"]
+        self.assertEqual([(x["name"], [p["t"][:10] for p in x["results"]]) for x in got], [("ALT", ["2026-03-02", "2026-01-10"])])
+
+    def link(self, pid, labs, before=False):
+        """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,
+        labs and dates only). Its token."""
+        from server import crypto
+        r = self.robin.post(f"/api/profiles/{pid}/links", json={"sections": ["results"], "labs": labs, "from": "2026-01-01"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        if before:
+            db = dbm.connect()
+            try:
+                lid = r.json()["link"]["id"]
+                scope = json.loads(crypto.dec(db.execute("SELECT scope FROM share_links WHERE id=?", (lid,)).fetchone()[0]))
+                scope = {k: scope[k] for k in ("sections", "labs", "from", "to")}
+                db.execute("UPDATE share_links SET scope=? WHERE id=?", (crypto.enc(json.dumps(scope)), lid))
+            finally:
+                db.close()
+        return r.json()["path"].split("#", 1)[1]
 
 
 if __name__ == "__main__":

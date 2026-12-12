@@ -87,7 +87,7 @@ const SgSources = (() => {
     { const w = plainHttpWarning(); if (w) { $("#insecure").textContent = w; $("#insecure").hidden = false; } }
     if (!me.profiles.length) { none = true; nav.hide(true); $("#noProfiles").hidden = false; return null; }   // nor in the title (#527)
     ME = me;
-    SgNav.profiles(me.profiles);   // the top bar's picker (nav.js, #170)
+    if (SgNav.profiles(me.profiles) == null) { none = true; nav.hide(true); return null; }   // the top bar's picker (nav.js, #170); none when the address names a profile that isn't yours (app test a3: nav.js says so)
     backTo();   // #199
     sel.addEventListener("change", () => { hint(); show(nav.current()); });   // a group this role can't use: All sources, in the address too
     $("#intro").hidden = false;

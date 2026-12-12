@@ -309,6 +309,7 @@ def stripped(pieces, types, left=None):
 
 # ------------------------------------------------------------------ dates
 _ZONES = {}
+_OFFSET = re.compile(r"[+-]\d{4}\Z", re.ASCII)   # (#1482) the offsets remembered: int() reads other digits too
 
 
 def _zone(off):
@@ -320,13 +321,16 @@ def _zone(off):
 
 
 def _when(s):
-    """"2024-03-09 23:41:07 -0500" -> an aware datetime in that offset (its local date is the record's day)."""
+    """"2024-03-09 23:41:07 -0500" -> an aware datetime in that offset (its local date is the record's day); None in
+    year 1 or 9999 (#1486: in UTC, or at its next midnight, it can be past the calendar's edge)."""
     try:
-        if len(s) == 25 and s[19] == " ":
-            return datetime.fromisoformat(s[:19]).replace(tzinfo=_zone(s[20:]))
-        return datetime.strptime(s, "%Y-%m-%d %H:%M:%S %z")
+        if len(s) == 25 and s[19] == " " and _OFFSET.match(s, 20):
+            t = datetime.fromisoformat(s[:19]).replace(tzinfo=_zone(s[20:]))
+        else:
+            t = datetime.strptime(s, "%Y-%m-%d %H:%M:%S %z")
     except (TypeError, ValueError, IndexError):
         return None
+    return t if 1 < t.year < 9999 else None
 
 
 def _split_days(start, end):
@@ -781,7 +785,8 @@ def home_summary(bp, temp):
     days, out = {}, {}
 
     def put(key, d, v):
-        days.setdefault(key, {})[d] = round(v, 2)
+        if math.isfinite(v):   # (#1479) two readings past half the largest number average to Infinity, which isn't JSON
+            days.setdefault(key, {})[d] = round(v, 2)
     bp = [r for r in bp if r[3] is not None]
     by = {}
     for _, d, s, di, *_ in bp:

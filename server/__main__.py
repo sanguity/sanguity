@@ -6,12 +6,85 @@ anything reads a setting (security.py reads HASH_PARALLEL as it's imported), so 
 
 (#1159) With built-in HTTPS set (a certificate and key in the data folder), the same app is also served over HTTPS on
 HTTPS_PORT, pages included, by a second uvicorn server in a thread of its own (the first runs the app's start-up and
-handles the signals); healthy then means both are serving, and, with an outbound proxy set, that it answers."""
+handles the signals); healthy then means both are serving, and, with an outbound proxy set, that it answers. (#1576)
+It's started once the first reports started, its start-up done (schema upgrade, key and pepper, re-encryption), as
+nothing reaches the app behind nginx before then."""
 import threading
+import time
 
+import h11
 import uvicorn
+from uvicorn.protocols.http.h11_impl import H11Protocol
 
 from . import server_settings
+
+HEAD_SECONDS = 60   # (#1519) nginx's client_header_timeout (its default, as nginx.conf leaves it)
+BODY_SECONDS = 60   # (#1640) nginx's client_body_timeout (its default): the most between two parts of a request body
+MOST_CONNECTIONS = 1024   # a documented cap: docker/nginx-main.conf's worker_connections, which nginx allows per worker
+
+
+class HeadInTime(H11Protocol):
+    """(#1519) A connection whose request head hasn't all arrived within HEAD_SECONDS is closed: a new connection's
+    first, or the next on a kept-alive one (uvicorn's keep-alive timeout stops at its first byte), as nginx does.
+    Timed while h11 waits for a head (IDLE), stopped once one has arrived; the TLS handshake before it is asyncio's
+    (60 s). (#1640) Then its body: closed when nothing of it arrives for BODY_SECONDS while h11 waits for it
+    (SEND_BODY), each part restarting the wait, as nginx's client_body_timeout, but not while the wait is ours (reading
+    paused for the app to catch up, or a 100 Continue it hasn't asked for yet). And a connection past MOST_CONNECTIONS
+    is closed as it's made, without an answer, as nginx past its worker_connections."""
+    head_timer = None
+    body_timer = None
+
+    def connection_made(self, transport):
+        super().connection_made(transport)
+        if len(self.server_state.connections) > MOST_CONNECTIONS:
+            self.transport.abort()   # connection_lost follows, taking it off the count
+            return
+        self.time_request()
+
+    def data_received(self, data):
+        self.stop("body_timer")   # each part of a body restarts its wait
+        super().data_received(data)
+
+    def handle_events(self):
+        super().handle_events()
+        self.time_request()
+
+    def time_request(self):
+        state, closing = self.conn.their_state, self.transport.is_closing()
+        if state is h11.IDLE and not closing:
+            if self.head_timer is None:
+                self.head_timer = self.loop.call_later(HEAD_SECONDS, self.head_too_slow)
+        else:
+            self.stop("head_timer")
+        if state is h11.SEND_BODY and not closing:
+            if self.body_timer is None:
+                self.body_timer = self.loop.call_later(BODY_SECONDS, self.body_too_slow)
+        else:
+            self.stop("body_timer")
+
+    def stop(self, name):
+        if (timer := getattr(self, name)) is not None:
+            timer.cancel()
+            setattr(self, name, None)
+
+    def head_too_slow(self):
+        self.head_timer = None
+        if self.conn.their_state is h11.IDLE:
+            self.transport.abort()   # at once: a TLS close would wait for the peer's close_notify
+
+    def body_too_slow(self):
+        self.body_timer = None
+        if self.conn.their_state is not h11.SEND_BODY or self.transport.is_closing():
+            return
+        if self.flow.read_paused or (self.cycle is not None and self.cycle.waiting_for_100_continue):
+            self.time_request()   # waiting on the app, not the client: timed again
+        else:
+            self.transport.abort()
+
+    def connection_lost(self, exc):
+        self.stop("head_timer")
+        self.stop("body_timer")
+        super().connection_lost(exc)
 
 
 def refuse_newer_database():
@@ -35,6 +108,30 @@ def refuse_newer_database():
         sys.exit("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
 
 
+def https_server(app, files, port):
+    """(#1159's review) The built-in HTTPS listener: reached by clients directly, so no forwarded header believed, and
+    nginx's limits: nginx.conf's (https_guard), (#1519) a request head in time and (#1640) its body, and a cap on
+    connections, past which one is closed as it's made (HeadInTime). uvicorn's limit_concurrency is one more, so its own
+    plain 503 (which doesn't pass through the app or https_guard, so it carries none of their headers) is left only for
+    requests still running after their connections closed."""
+    return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, ssl_certfile=files[0], ssl_keyfile=files[1],
+                                         proxy_headers=False, server_header=False, access_log=False, lifespan="off",
+                                         http=HeadInTime, limit_concurrency=MOST_CONNECTIONS + 1))
+
+
+def serve_once_started(server, https, poll=0.1):
+    """(#1576) https run in a thread of its own once server has started (its lifespan's start-up done and listening);
+    never if server stops first."""
+    def run():
+        while not (server.started or server.should_exit):
+            time.sleep(poll)
+        if not server.should_exit:
+            https.run()
+    t = threading.Thread(target=run, name="https", daemon=True)
+    t.start()
+    return t
+
+
 if __name__ == "__main__":
     refuse_newer_database()
     server_settings.start()
@@ -49,12 +146,9 @@ if __name__ == "__main__":
                                            server_header=False, access_log=False))
     https = None
     if (files := server_settings.https_files()):
-        # (#1159's review) reached by clients directly: no forwarded header believed, and nginx.conf's limits
         from . import https_guard
-        https = uvicorn.Server(uvicorn.Config(https_guard.https_app(main.app), host="0.0.0.0", port=server_settings.value("HTTPS_PORT"),
-                                              ssl_certfile=files[0], ssl_keyfile=files[1], proxy_headers=False,
-                                              server_header=False, access_log=False, lifespan="off"))
-        threading.Thread(target=https.run, name="https", daemon=True).start()
+        https = https_server(https_guard.https_app(main.app), files, server_settings.value("HTTPS_PORT"))
+        serve_once_started(server, https)
     proxy_seen = []   # the outbound proxy answered once, as these settings are tried (net.proxy_answers)
 
     def healthy():

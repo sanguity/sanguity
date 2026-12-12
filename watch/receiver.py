@@ -18,7 +18,12 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   address too. So the memory unchecked uploads take is bounded (four 32 MB bodies at most), but they can still be
   made to wait: one address sending 16 KB a second on each of four connections (bodies over about 7 MB, so fewer
   than BAD_FREE end in any 15 minutes), or about eight addresses sending nothing, can keep the four reads busy and
-  signed uploads answered 503 for as long as they keep at it; uploads with a bearer secret are never held up.
+  signed uploads answered 503 for as long as they keep at it; uploads with a bearer secret are never held up by them.
+  At most AUTH_READS (4) uploads whose secret is right are read and parsed at once, SLOT_READS (2) of them one
+  profile's, a bearer one's body paced as an unchecked one's; more are answered 503 too (#1482). An upload waiting to be folded in is queued as where it's
+  archived, and the worker reads it from there: no body is held in memory past its archive (#1482).
+- An upload a profile already has (the same bytes; the newest 10,000 a profile) is answered "ok" and not archived or
+  queued again (#1481).
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
 - Folds records into an SQLite database following docs/webhook.md:
   dedupe on uuid / sequence, bucket replace-vs-combine, deletions.
@@ -42,7 +47,9 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
 - A workout's heart rate (#197, server/hrzones.py): Health Auto Export's readings during it (or only its average and
   maximum), Health Connect's heart rate samples in the session's time; kept as seconds at each bpm, so the app works
   out the zones for whatever maximum heart rate applies.
-- Writes per-day summaries for Sanguity: $DATA/public/daily.json, or public/profiles/<slot>/daily.json.
+- Writes per-day summaries for Sanguity: $DATA/public/daily.json, or public/profiles/<slot>/daily.json; and, beside
+  $KEYS_FILE (the one folder the app necessarily shares), when it last wrote each slot's (receiver-status.json, #1619:
+  slots and times only), so the app can say when it reads another watch folder than this one.
 - Menstrual cycle records (#183, server/cycle.py) only for a profile whose owner turned cycle tracking on ("cycle" in
   $KEYS_FILE): for any other they are taken out of the upload before it is archived, so they are never kept at all.
   Sexual activity is taken out of every upload. A profile's cycle records are in public/.../cycle.json, never in
@@ -75,7 +82,7 @@ encryption, and files sealed with an older key, are re-sealed with the current k
 Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
-import gzip, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
+import bisect, gzip, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -143,6 +150,8 @@ BAD_FREE = 10   # bad signatures or secrets an address may send in 15 minutes be
 IDLE = 30   # (#1221.2) seconds a connection may send nothing before it's closed
 PREAUTH_READS = 4   # (#1221.2) signed bodies read at once before their signature is checked; more are answered 503
 PREAUTH_RATE = 16 * 1024   # (#1221.2's review) bytes a second an unchecked body must average after IDLE's grace, else 408
+AUTH_READS = 4   # (#1482) uploads with a right secret read and parsed at once; more are answered 503
+SLOT_READS = 2   # (#1482) of those, at most this many for one profile, so its slow uploads can't hold up another's
 
 
 def _days(name, default):
@@ -213,6 +222,31 @@ class BadSignatures(security.Throttle):
 
 throttle = BadSignatures()
 reading = threading.BoundedSemaphore(PREAUTH_READS)   # (#1221.2) up to 128 MB held by callers not yet known
+authed = threading.BoundedSemaphore(AUTH_READS)   # (#1482) and by those known, as they're read, parsed and archived
+_reads, _reads_lock = {}, threading.Lock()   # (#1482) {slot: how many of AUTH_READS its uploads hold}
+
+
+def take_read(slot):
+    """(#1482) One of AUTH_READS for an upload to a slot; False when all are taken, or SLOT_READS by that slot."""
+    with _reads_lock:
+        if _reads.get(slot, 0) >= SLOT_READS or not authed.acquire(blocking=False):
+            return False
+        _reads[slot] = _reads.get(slot, 0) + 1
+        return True
+
+
+def give_read(slot):
+    with _reads_lock:
+        _reads[slot] -= 1
+        if not _reads[slot]:
+            del _reads[slot]
+        authed.release()
+
+
+def reads_held():
+    """(#1482) How many of AUTH_READS uploads hold now."""
+    with _reads_lock:
+        return sum(_reads.values())
 BUSY = b"Too many uploads are being checked at once. Try again in a minute."
 SLOW = b"The upload came in too slowly, so it was stopped. Try again on a better connection."
 
@@ -374,33 +408,55 @@ def secret():
         return None
 
 
-_keys = {"sig": False, "doc": None}
+_keys = {"sig": False, "doc": None, "said": None}
 
 
 def keys():
     """[(slot, secret)] the receiver takes now: every profile's from $KEYS_FILE (read again when it changes), and
-    the install's single secret for slot "" while that's still in use."""
+    the install's single secret for slot "" while that's still in use. (#1712) A file there that can't be read takes
+    nothing new: see _unreadable."""
     try:
         st = os.stat(KEYS_FILE)
         sig = (st.st_mtime_ns, st.st_size)
     except FileNotFoundError:
         sig = None
+    except OSError as e:   # there, but not to be looked at (its folder's permissions)
+        return _unreadable(e)
     if sig != _keys["sig"]:
         doc = None
         if sig is not None:
             try:
                 doc = json.loads(crypto.read_file(KEYS_FILE))
-            except Exception as e:   # unreadable: keep what was read last, and try again next time
-                log("couldn't read", KEYS_FILE, type(e).__name__, e)
-                return _from(_keys["doc"])
-        _keys.update(sig=sig, doc=doc)
+                if not isinstance(doc, dict):
+                    raise ValueError("not a secrets file")
+            except Exception as e:   # unreadable: try again next time
+                return _unreadable(e)
+        _keys.update(sig=sig, doc=doc, said=None)
     return _from(_keys["doc"])
+
+
+def _unreadable(e):
+    """(#1712) The secrets file is there but can't be read (damaged, sealed with a key the key file lacks, not the
+    app's, not a file): the secrets read from it last stay in force; with none read yet, every upload is refused. Never
+    the retired shared secret (slot "") in their place: that's taken only while there's no secrets file at all (an
+    install from before #46). Said once until it's read again, by the error's type alone (never a secret)."""
+    kept = isinstance(_keys["doc"], dict)
+    said = (f"can't read the secrets file {KEYS_FILE} ({type(e).__name__}): "
+            + ("keeping the secrets read from it last until it can be read" if kept
+               else "refusing every upload until it can be read"))
+    if _keys["said"] != said:
+        _keys["said"] = said
+        log(said)
+    return _from(_keys["doc"]) if kept else []
 
 
 def _from(doc):
     out = []
     if isinstance(doc, dict):
-        for p in doc.get("profiles") or []:
+        ps = doc.get("profiles")
+        for p in ps if isinstance(ps, list) else []:
+            if not isinstance(p, dict):
+                continue
             slot, sec = str(p.get("slot", "")), p.get("secret")
             if (slot == "" or slot.isdigit()) and isinstance(sec, str) and sec:
                 out.append((slot, sec.encode()))
@@ -427,7 +483,14 @@ def slots_on_disk():
 
 
 def parse_t(s):
-    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+    """An upload's time; None in year 1 or 9999 (#1486)."""
+    return within(datetime.fromisoformat(s.replace("Z", "+00:00")))
+
+
+def within(t):
+    """(#1486) A time, or None in year 1 or 9999: any offset can carry those past the calendar's ends, where its day or
+    UTC can't be worked out, and the whole upload failed."""
+    return None if t is None or t.year in (1, 9999) else t
 
 
 def zone(name):
@@ -469,23 +532,49 @@ def _migrate(slot):
     db = os.path.join(slot_dir(slot), "watch.db")
     if os.path.isfile(db) and not crypto.file_is_encrypted(db):   # an SQLite file from before encryption
         con = sqlite3.connect(db)
-        con.execute("PRAGMA journal_mode=DELETE")   # folds in and removes its -wal; an in-memory copy can't use WAL
-        image = con.serialize()
-        con.close()
-        crypto.write_file(db, image)
-        for ext in ("-wal", "-shm"):
-            if os.path.exists(db + ext):
-                os.remove(db + ext)
-        n += 1
+        try:
+            con.execute("PRAGMA journal_mode=DELETE")   # folds in and removes its -wal; an in-memory copy can't use WAL
+            image = con.serialize()
+        except sqlite3.DatabaseError:   # (#596) not one: sealed as it is below, then set aside by Store
+            image = None
+        finally:
+            con.close()
+        if image is not None:
+            crypto.write_file(db, image)
+            for ext in ("-wal", "-shm"):
+                if os.path.exists(db + ext):
+                    os.remove(db + ext)
+            n += 1
     paths = [p for _, p in raw_files(slot)] + [db, summary_file(slot), cycle_file(slot)] + ecg_files(slot)   # ECG samples (#182), cycle.json (#1189)
     for p in paths:
         if os.path.isfile(p):
             with open(p, "rb") as f:
                 head = f.read(8)
             if crypto.needs_resealing(head):
-                crypto.write_file(p, crypto.read_file(p))
+                try:
+                    crypto.write_file(p, crypto.read_file(p))
+                except crypto.KeyError_:
+                    if p != db or not _known_key(p):
+                        raise   # a key the key file lacks: every slot's would fail
+                    continue   # (#596) a damaged database, under an older key: Store sets it aside
                 n += 1
     return n
+
+
+def _known_key(path):
+    """Whether a file is sealed with a key the key file has (so a seal that fails its check is damage, not a lost key)."""
+    with open(path, "rb") as f:
+        head = f.read(8)
+    return head[:4] in (crypto.MAGIC, crypto.STREAM) and head[4:8] in crypto.keyring.load()[1]
+
+
+_aside_left = set()   # (#1728) the deletions a set-aside database was left by, said in the log already
+
+
+def unreadable(slot):
+    """A slot's watch.db files set aside as unreadable (#596)."""
+    d = slot_dir(slot)
+    return sorted(os.path.join(d, n) for n in (os.listdir(d) if os.path.isdir(d) else ()) if n.startswith("watch.db.unreadable-"))
 
 
 class Store:
@@ -493,11 +582,17 @@ class Store:
     def __init__(self, slot=""):
         self.slot = slot
         os.makedirs(slot_dir(slot), exist_ok=True)
-        self.path = path = os.path.join(slot_dir(slot), "watch.db")
+        self.path = os.path.join(slot_dir(slot), "watch.db")
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
-        self.loaded = os.path.isfile(path)
+        self.loaded = os.path.isfile(self.path)
         if self.loaded:
-            self.db.deserialize(crypto.read_file(path))
+            try:
+                self.db.deserialize(crypto.read_file(self.path))
+                self.db.execute("SELECT count(*) FROM sqlite_master").fetchone()   # what isn't a database fails here
+            except (sqlite3.DatabaseError, crypto.KeyError_) as e:   # (#596) one damaged slot doesn't stop the others
+                if isinstance(e, crypto.KeyError_) and not _known_key(self.path):
+                    raise   # a key the key file lacks: every slot's would fail
+                self._set_aside(e)
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS processed(seq INTEGER, digest TEXT PRIMARY KEY, at TEXT);
         CREATE TABLE IF NOT EXISTS samples(type TEXT, uuid TEXT, t INTEGER, day TEXT, v REAL, v2 REAL, src TEXT,
@@ -522,6 +617,31 @@ class Store:
         self._ecg_init()   # ECG recordings and irregular rhythm notifications (#182)
         self._workout_hr_init()   # a workout's heart rate (#197)
         self._meds_init()   # medication doses (#235)
+        self.db.commit()   # (#1577) what a new store notes above isn't rolled back with an upload that fails
+
+    def _set_aside(self, e):
+        """(#596) Its watch.db moved aside, and any -wal and -shm beside it, each sealed (as it is, when it wasn't:
+        --reprocess runs no migrate), and the store started empty: catch_up folds in all of raw/ again."""
+        aside = f"{self.path}.unreadable-{datetime.now(timezone.utc).strftime(STAMP)}"
+        for src, dest in ((self.path, aside), (self.path + "-wal", aside + "-wal"), (self.path + "-shm", aside + "-shm")):
+            if not os.path.isfile(src):
+                continue
+            if crypto.file_is_encrypted(src):
+                os.replace(src, dest)
+            else:
+                with open(src, "rb") as f:
+                    crypto.write_file(dest, f.read())
+                os.remove(src)
+        log(f"set aside the watch.db of {f'profile {self.slot}' if self.slot else 'the first profile'}, which can't be "
+            f"read ({type(e).__name__}), as {aside}: starting it again from its archived uploads")
+        self.db.close()
+        self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        self.loaded = False
+
+    def own(self):
+        """Whether the slot has anything of its own: its watch.db, an archived upload, or an upload folded in since."""
+        return self.loaded or bool(raw_files(self.slot)) or \
+            self.db.execute("SELECT 1 FROM processed LIMIT 1").fetchone() is not None
 
     def meta(self, k, v=None):
         if v is None:
@@ -561,6 +681,13 @@ class Store:
         if cycle.holds(p) and not cycle_on(self.slot):   # (#1239.1) checked while on, written after it went off and
             self.meta("cycle_clean", 0)   # the deletion ran (or the same upload again): the next sweep takes it out of raw/
             self.db.commit()
+        try:
+            return self._ingest(p, digest)
+        except BaseException:   # (#1577) all of it or nothing: what it folded in before failing isn't kept by a later
+            self.db.rollback()   # commit, and its digest stays unrecorded, so each restart's catch_up adds nothing
+            raise
+
+    def _ingest(self, p, digest):
         hae = is_hae(p)
         if not hae and (p.get("test") or p.get("source") not in LD_SOURCES):
             return "skipped"
@@ -576,7 +703,7 @@ class Store:
         seq = seq if isinstance(seq, int) and not isinstance(seq, bool) else 0   # (a word kept made the next upload fail)
         app = IOS if p.get("source") == IOS else None   # which phone: an iPhone's readings are Apple Health's
         c = self.db.cursor()
-        n = 0
+        n = self.far = 0
         for key, (f1, f2) in SAMPLE_TYPES.items():
             for r in p.get(key) or []:
                 if "bucket_start" in r:
@@ -588,6 +715,9 @@ class Store:
                 if v is None:
                     continue
                 t = parse_t(r["time"])
+                if t is None:
+                    self.far += 1
+                    continue
                 c.execute("INSERT OR REPLACE INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES(?,?,?,?,?,?,?,?,?)",
                           (key, r.get("uuid") or f"{key}@{r['time']}", int(t.timestamp()), day(t),
                            v, number(r.get(f2)) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None, app))
@@ -598,12 +728,18 @@ class Store:
                     n += self._bucket(c, key, r, day)
         for r in p.get("sleep") or []:
             end = parse_t(r["session_end_time"])
+            if end is None:
+                self.far += 1
+                continue
             c.execute("INSERT OR REPLACE INTO sleep VALUES(?,?,?,?,?,?)",
                       (r.get("uuid") or f"sleep@{r['session_end_time']}", int(end.timestamp()), day(end),
                        number(r.get("duration_seconds")) or 0, json.dumps(stages_of(r.get("stages"))), r.get("source")))
             n += 1
         for r in p.get("exercise") or []:
             s, e = parse_t(r["start_time"]), parse_t(r["end_time"])
+            if s is None or e is None:
+                self.far += 1
+                continue
             c.execute(EXERCISE_INSERT,
                       (r.get("uuid") or f"ex@{r['start_time']}", int(s.timestamp()), int(e.timestamp()), day(s),
                        r.get("type"), r.get("name"), r.get("title"), number(r.get("duration_seconds")), r.get("source"), None))
@@ -622,7 +758,8 @@ class Store:
             if not u:
                 continue
             if typ in SAMPLE_TYPES:
-                c.execute("DELETE FROM samples WHERE type=? AND (uuid=? OR uuid LIKE ?)", (typ, u, u + "#%"))
+                # its sample, and a series' ("<uuid>#<n>"): matched as it is, never as a pattern (#1483)
+                c.execute("DELETE FROM samples WHERE type=? AND (uuid=? OR substr(uuid, 1, ?)=?)", (typ, u, len(u) + 1, u + "#"))
             elif typ == "sleep":
                 c.execute("DELETE FROM sleep WHERE uuid=?", (u,))
             elif typ == "exercise":
@@ -630,10 +767,15 @@ class Store:
         c.execute("INSERT INTO processed VALUES(?,?,?)", (seq, digest, datetime.now(timezone.utc).isoformat()))
         self.meta("last_payload", p.get("timestamp") or "")
         self.db.commit()
+        if self.far:
+            log(f"left out {self.far} records whose time can't be put on a day")
         return f"{n} records"
 
     def _bucket(self, c, key, r, day):
         s, e = parse_t(r["bucket_start"]), parse_t(r["bucket_end"])
+        if s is None or e is None:
+            self.far += 1
+            return 0
         k = (key, int(s.timestamp()))
         old = c.execute("SELECT n, avg, min, max, total FROM buckets WHERE type=? AND start=?", k).fetchone()
         n, avg, mn, mx, tot = (number(r.get(f)) for f in ("sample_count", "avg", "min", "max", "total"))
@@ -997,8 +1139,22 @@ class Store:
     def cycle_purge(self, token=None):
         """Delete every cycle record this profile's slot keeps: the database's (vacuumed, so nothing is left in its
         free pages) and each archived upload's, rewritten without them. token: the deletion the app asked for, said
-        back in cycle.json. Returns how many archived uploads were rewritten."""
+        back in cycle.json. Returns how many archived uploads were rewritten. (#1728) Asked for, it also deletes each
+        watch.db the slot set aside as unreadable (#596): the records can't be taken out of a file that can't be
+        opened, and everything else it held is folded in again from raw/, where raw/ could be read (a reading only in
+        an archived upload that can't be read is lost with it). One that can't be removed doesn't stop the rest, but
+        the deletion isn't said done while it's there: the next sweep tries again."""
+        left = None
+        if token:
+            for path in unreadable(self.slot):
+                try:
+                    os.remove(path)
+                except FileNotFoundError:
+                    pass
+                except OSError as e:
+                    left = e
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        own = self.own()
         self.db.execute("DELETE FROM cycle")
         n = 0
         for _, path in raw_files(self.slot):
@@ -1006,23 +1162,33 @@ class Store:
                 body = read_raw(path)
                 kept = cycle.keep(body, False)
             except Exception as e:   # unreadable: it was never folded in either
-                log("skip", path, type(e).__name__)
+                log("skip an archived upload it can't read", type(e).__name__)   # (#1543) not its path: that names the slot
                 continue
             if kept is not body:
                 crypto.write_file(path, gzip.compress(kept))
                 self.db.execute("INSERT OR IGNORE INTO processed VALUES(?,?,?)", (0, hashlib.sha256(kept).hexdigest(), now))
                 n += 1
+        if n:
+            forget(self.slot)   # (#1481) one sent again is taken again
         self.meta("cycle_clean", 1)
         self.meta("cycle_left_out", cycle.LEFT_OUT)   # (#1239.5) with what it took out
-        if token:
+        if token and left is None:
             self.meta("cycle_purged", token)
             self.meta("cycle_purged_at", now)
+        elif token and token not in _aside_left:   # said once; (#1543) never which profile nor the file: that names it
+            _aside_left.add(token)
+            log(f"couldn't delete a database set aside as unreadable ({type(left).__name__}): the cycle records' "
+                "deletion asked for isn't done until it can be, and is tried again at each sweep")
         self.db.commit()
         self.db.execute("VACUUM")
-        self.save()
+        if own or token:   # (#596) a store with nothing of its own (demo data's slot at a first start) keeps no
+            self.save()   # watch.db for it, and doesn't write its empty summary over one it didn't make
         self._cycle_write()   # said done at once: a summary that fails below doesn't leave cycle.json showing them
-        self.write_summary()
-        log(f"deleted the cycle records of {self.slot or 'the first profile'} ({n} archived uploads rewritten)")
+        if own or not os.path.exists(summary_file(self.slot)):
+            self.write_summary()
+        if n:   # (#1543) never which profile nor how many: the log is plain, and that would say it tracked its cycle
+            log("deleted the cycle records asked for, rewriting the archived uploads that held them" if token else
+                "checked the archived uploads for cycle records, rewriting those that held them")
         return n
 
     def _cycle_write(self):
@@ -1153,12 +1319,12 @@ class Store:
             for d, v in days.items():
                 out.setdefault(k, {}).setdefault(d, v)   # a day Health Connect gave this metric for keeps its value
         rows = q("SELECT start_t, end_t, type, name, title, duration, hr, src FROM exercise ORDER BY start_t").fetchall()
-        ld = [(s, e) for s, e, *_, src in rows if src != "health_auto_export"]
+        sent_by_both = sent_by_life_dashboard([(s, e) for s, e, *_, src in rows if src != "health_auto_export"])
         exercises =[{"start": datetime.fromtimestamp(s, timezone.utc).isoformat(), "end": datetime.fromtimestamp(e, timezone.utc).isoformat(),
                       "name": (title or name or f"type {typ}"), "kind": name or typ, "minutes": round((number(dur) or (e - s)) / 60),
                       **({"hr": h} if (h := self._workout_hr(s, e, hr)) else {})}   # its heart rate (#197)
                      for s, e, typ, name, title, dur, hr, src in rows
-                     if not (src == "health_auto_export" and any(same_workout(s, e, a, b) for a, b in ld))]   # (sent by both: once)
+                     if not (src == "health_auto_export" and sent_by_both(s, e))]   # (sent by both: once)
         META = {
             "steps": ("Steps", "steps", "Activity"), "distance_km": ("Distance", "km", "Activity"),
             "active_cal": ("Active calories", "kcal", "Activity"),
@@ -1256,7 +1422,7 @@ def cycle_sweep(stores):
         try:   # one profile that fails (its summary can't be written) doesn't hold up the others'
             _cycle_sweep_slot(stores, slot, on, purge)
         except Exception as e:
-            log("FAILED the cycle records' sweep of", slot or "the first profile", quiet(e))
+            log("FAILED the cycle records' sweep of a profile", quiet(e))   # (#1543) not which: that says it tracked
     # (#946) a deletion said done for a slot that never received anything (just above), no longer asked for: it goes
     top = os.path.join(DATA, "public", "profiles")
     for slot in [""] + sorted(n for n in (os.listdir(top) if os.path.isdir(top) else ()) if n.isdigit()):
@@ -1294,7 +1460,7 @@ def slot_paths(slot):
     if slot != "":
         return [slot_dir(slot), os.path.dirname(summary_file(slot))]
     pub = os.path.dirname(summary_file(""))
-    return [os.path.join(DATA, n) for n in ("watch.db", "watch.db-wal", "watch.db-shm", "raw")] + \
+    return [os.path.join(DATA, n) for n in ("watch.db", "watch.db-wal", "watch.db-shm", "raw")] + unreadable("") + \
            [summary_file(""), os.path.join(pub, "ecg"), cycle_file("")]
 
 
@@ -1346,9 +1512,11 @@ def _write_json(path, v):
 def _delete_slot(stores, slot):
     """Everything a slot keeps, and its database in memory. Returns whether anything was on disk."""
     stores.pop(slot, None)
+    forget(slot)   # (#1481)
     paths = [p for p in slot_paths(slot) if os.path.lexists(p)]
     for p in paths:
         _remove(p)
+    said_written({}, drop=(slot,))   # (#1619) when its summary was written goes with it
     return bool(paths)
 
 
@@ -1496,6 +1664,25 @@ def same_workout(s, e, s2, e2):
     return min(e, e2) - max(s, s2) >= 0.5 * max(1, min(e - s, e2 - s2))
 
 
+LONG_WORKOUT = 2 * 86400   # (#1480) seconds: Life Dashboard's workouts longer than this are checked on their own
+
+
+def sent_by_life_dashboard(ld):
+    """(#1480) For Life Dashboard's workouts [(start, end)]: whether one is the same as a workout (start, end), by
+    same_workout. Of those up to LONG_WORKOUT long, only those starting before its end, and not before its start less
+    the longest of them, can overlap it: found by bisecting, not by comparing every pair. The few longer ones (a
+    clock gone wrong) are checked each, so one of them doesn't widen every workout's window to all the others."""
+    short = sorted((s, e) for s, e in ld if e - s <= LONG_WORKOUT)
+    long_ = [(s, e) for s, e in ld if e - s > LONG_WORKOUT]
+    starts = [s for s, _ in short]
+    longest = max((e - s for s, e in short), default=0)
+
+    def sent(s, e):
+        near = short[bisect.bisect_left(starts, s - longest):bisect.bisect_left(starts, e)]
+        return any(same_workout(s, e, a, b) for a, b in near) or any(same_workout(s, e, a, b) for a, b in long_)
+    return sent
+
+
 def is_hae(p):
     """A Health Auto Export upload: {"data": {"metrics": [...], "workouts": [...]}}, or its ECG and heart rate
     notification automations' {"data": {"ecg": [...]}} and {"data": {"heartRateNotifications": [...]}} (#182), or its
@@ -1533,20 +1720,21 @@ def ecg_files(slot):
 
 def hae_when(s):
     """Health Auto Export's dates, "2024-03-09 08:00:00 -0500" (or on a 12-hour clock, "8:00:00 AM -0500", maybe with
-    a narrow space) -> an aware datetime in that offset, whose local date is the reading's day."""
+    a narrow space) -> an aware datetime in that offset, whose local date is the reading's day; None for one it can't
+    read, or in year 1 or 9999 (#1486)."""
     if not isinstance(s, str):
         return None
     s = " ".join(s.replace(" ", " ").split())
     if (t := ah._when(s)) is not None:
-        return t
+        return within(t)
     for fmt in ("%Y-%m-%d %I:%M:%S %p %z", "%Y-%m-%dT%H:%M:%S%z"):
         try:
-            return datetime.strptime(s, fmt)
+            return within(datetime.strptime(s, fmt))
         except ValueError:
             pass
     try:
         t = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        return t if t.tzinfo else None
+        return within(t) if t.tzinfo else None
     except ValueError:
         return None
 
@@ -1582,22 +1770,59 @@ def unarchive(path, slot):
 
 
 work = queue.Queue()
+SEEN_MAX = 10000   # (#1481) the newest digests remembered a slot
+seen, seen_lock = {}, threading.Lock()   # (#1481) {slot: {digest: None}}: what each slot has, folded in or queued
+
+
+def first_time(slot, digest):
+    """(#1481) Whether a slot hasn't an upload with this digest yet (its database had none at start, and none was taken
+    since), noting that it has now. One it has is answered "ok" and not archived or queued again: a replay archived
+    every time filled raw/ and held up the worker."""
+    with seen_lock:
+        got = seen.setdefault(slot, {})
+        if digest in got:
+            return False
+        got[digest] = None
+        if len(got) > SEEN_MAX:
+            del got[next(iter(got))]
+        return True
+
+
+def unseen(slot, digest):
+    """(#1481) An upload taken by first_time but not kept after all."""
+    with seen_lock:
+        seen.get(slot, {}).pop(digest, None)
+
+
+def forget(slot):
+    """(#1481) Every upload a slot had: its archive rewritten or deleted, they no longer stand for what it keeps."""
+    with seen_lock:
+        seen.pop(slot, None)
+
+
+def seen_load(stores):
+    """(#1481) As the receiver starts, before it serves: each slot's newest SEEN_MAX uploads folded in."""
+    for slot, store in stores.items():
+        for (digest,) in reversed(store.db.execute("SELECT digest FROM processed ORDER BY rowid DESC LIMIT ?", (SEEN_MAX,)).fetchall()):
+            first_time(slot, digest)
 
 
 SWEEP_EVERY = 3600   # seconds between the worker's sweeps of slots nothing names and old restore folders (#593)
+SETTLE_EVERY = 60   # (#1481) seconds at most between settles while uploads keep coming
 
 
 def fold(stores, item):
-    """Fold one queued upload into its slot's database. Returns whether it changed anything. Not for a slot no secret
-    uploads to any more (its profile deleted since the upload was checked, #593): what it kept is being deleted."""
-    slot, body, digest = item
+    """Fold one queued upload (its slot, where it's archived, its digest) into its slot's database, read from raw/
+    (#1482: the queue holds no body). Returns whether it changed anything. Not for a slot no secret uploads to any
+    more (its profile deleted since the upload was checked, #593): what it kept is being deleted."""
+    slot, path, digest = item
     if slot not in live_slots():
         log("not folded in: no secret uploads to", slot or "the first profile", "any more")
         return False
     try:
         if slot not in stores:
             stores[slot] = Store(slot)
-        res = stores[slot].ingest(json.loads(body), digest)
+        res = stores[slot].ingest(json.loads(read_raw(path)), digest)
         log("ingested", res, "for", slot or "first profile")
         return res not in ("skipped", "duplicate")
     except Exception as e:   # logged without what it held (quiet, #592): it stays in raw/, folded in again at next start
@@ -1606,26 +1831,32 @@ def fold(stores, item):
 
 
 def worker(stores):
-    """Folds uploads in, one at a time; a slot's snapshot and summary are written once uploads stop coming."""
+    """Folds uploads in, one at a time; the sweeps run, and a slot's snapshot and summary are written, once uploads stop
+    coming for 5 seconds, and (#1481) at least every SETTLE_EVERY while they keep coming."""
     dirty, swept = set(), time.monotonic()
+    settled = swept
     while True:
         try:
             item = work.get(timeout=5)
         except queue.Empty:
-            try:
-                slot_sweep(stores)   # (#588)
-                if time.monotonic() - swept >= SWEEP_EVERY:   # (#593)
-                    swept = time.monotonic()
-                    orphan_sweep(stores)
-                    restore_sweep()
-                dirty &= set(stores)   # a deleted slot's summary isn't written again
-            except Exception as e:
-                log("FAILED the slots' sweep", quiet(e))
-            settle(stores, dirty)
-            dirty = set()
-            continue
-        if fold(stores, item):
-            dirty.add(item[0])
+            item = None
+        if item is not None:
+            if fold(stores, item):
+                dirty.add(item[0])
+            if time.monotonic() - settled < SETTLE_EVERY:
+                continue
+        try:
+            slot_sweep(stores)   # (#588)
+            if time.monotonic() - swept >= SWEEP_EVERY:   # (#593)
+                swept = time.monotonic()
+                orphan_sweep(stores)
+                restore_sweep()
+            dirty &= set(stores)   # a deleted slot's summary isn't written again
+        except Exception as e:
+            log("FAILED the slots' sweep", quiet(e))
+        settle(stores, dirty)
+        dirty, settled = set(), time.monotonic()
+
 
 def settle(stores, dirty):
     """Once uploads stop coming: the cycle sweep (#183), then each changed slot's snapshot and summary."""
@@ -1633,11 +1864,75 @@ def settle(stores, dirty):
         cycle_sweep(stores)
     except Exception as e:
         log("FAILED the cycle records' sweep", quiet(e))
+    written = {}
     for slot in sorted(dirty):
         try:
             stores[slot].save(); stores[slot].write_summary(); log("summary written:", slot or "first profile")
+            written[slot] = int(time.time())   # its own time, right after its own summary (#1619)
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
+    if written:
+        said_written(written)
+
+
+STATUS_NAME = "receiver-status.json"   # beside $KEYS_FILE: {"version": 1, "slots": {slot: when its summary was last written}}
+STATUS_MAX = 64 * 1024   # bytes, as the app reads it (server/watch_keys.py): a bigger file is taken for none
+STATUS_SEAL = 64         # bytes the seal adds (marker, key id, nonce, tag)
+
+
+def status_file():
+    return os.path.join(os.path.dirname(KEYS_FILE), STATUS_NAME)
+
+
+def _said_slots():
+    """{slot: time} from the status file; {} when there's none or it can't be read (too big, not JSON, nested past the
+    parser's depth, the wrong shape), so the next write replaces it."""
+    try:
+        with open(status_file(), "rb") as f:
+            raw = f.read(STATUS_MAX + STATUS_SEAL + 1)
+        # sealed (as it's written now); one the version before wrote, plain, passes through unseal and is sealed by the next write
+        doc = json.loads(crypto.unseal(raw)) if len(raw) <= STATUS_MAX + STATUS_SEAL else None
+    except Exception:
+        return {}
+    said = doc.get("slots") if isinstance(doc, dict) else None
+    return {s: t for s, t in said.items() if isinstance(s, str) and isinstance(t, int) and not isinstance(t, bool)} \
+        if isinstance(said, dict) else {}
+
+
+def said_written(times, drop=()):
+    """(#1619) When each slot's summary was last written ({slot: time}, each taken right after its own), in the keys
+    folder, the one the app and the receiver necessarily share (the app writes the secrets there): written well after
+    the summary the app sees, or with none there, the app reads another watch folder than this one, and Phone and
+    watch says so (server/watch_keys.py). Merged with what's there, written whole (a temporary file renamed into
+    place), once a settle, and only when something changes; drop: slots that go. Only slots and times. Nothing here
+    escapes: a failure is logged (quietly) and never fails an upload, the worker or the start; it's only for telling."""
+    try:
+        path = status_file()
+        kept = _said_slots()
+        before = dict(kept)
+        kept.update(times)
+        for s in drop:
+            kept.pop(s, None)
+        if kept == before:
+            return
+        try:
+            crypto.write_file(path, json.dumps({"version": 1, "slots": kept}, separators=(",", ":")).encode())   # sealed, a temporary file renamed into place
+        except OSError as e:
+            log("couldn't say when it wrote the summaries, in", path, type(e).__name__)
+    except Exception as e:
+        log("FAILED to say when it wrote the summaries", quiet(e))
+
+
+def said_prune():
+    """As it starts: a slot whose summary isn't here (a restore without its data, #227) leaves the status file, so the
+    app doesn't take it for one written where it can't see. Written only when something goes; nothing escapes."""
+    try:
+        gone = [s for s in _said_slots() if not os.path.isfile(summary_file(s))]
+    except Exception as e:
+        log("FAILED to check the slots it said it wrote", quiet(e))
+        return
+    if gone:
+        said_written({}, drop=gone)
 
 
 class Server(ThreadingHTTPServer):
@@ -1731,18 +2026,46 @@ class H(BaseHTTPRequestHandler):
             throttle.fail(ip)
             log("rejected: bad signature from", who)
             return self._refuse(401)
-        if body is None:
-            body = self.rfile.read(n)
+        if not take_read(slot):   # (#1482) as many as it reads and parses at once, two a profile
+            log("refused: too many uploads being read at once, from", who)
+            return self._refuse(503, 30, BUSY)
+        try:
+            self._keep(slot, body, n, who)
+        finally:
+            give_read(slot)
+
+    def _keep(self, slot, body, n, who):
+        """An upload whose secret is right: read (a bearer one), its cycle records left out, archived and queued."""
+        if body is None:   # (#1482) paced as an unchecked one is, as its read holds one of AUTH_READS
+            try:
+                body = read_paced(self.connection, self.rfile, n, self.timeout)
+            except TooSlow:
+                log("refused: an upload came in too slowly, from", who)
+                try:
+                    return self._refuse(408, 0, SLOW)
+                except OSError:   # gone meanwhile
+                    return
+            if body is None:   # it went before its body was all here
+                self.close_connection = True
+                return
         try:   # cycle records left out unless this profile turned tracking on, before anything is kept (#183)
             body = cycle.keep(body, cycle_on(slot))
         except ValueError:
             return self._send(400)
-        digest, path = _archive(body, slot)
+        digest = hashlib.sha256(body).hexdigest()
+        if not first_time(slot, digest):   # (#1481) sent before: kept already, or queued to be
+            return self._send(200, b"ok")
+        try:
+            path = _archive(body, slot)[1]
+        except BaseException:
+            unseen(slot, digest)   # not kept: sent again, it's taken
+            raise
         if slot not in live_slots():   # its secret went while this was checked and written (#593): not kept
             unarchive(path, slot)
+            unseen(slot, digest)
             log("rejected: the secret went before the upload was kept, from", who)
             return self._refuse(401)
-        work.put((slot, body, digest))
+        work.put((slot, path, digest))
         self._send(200, b"ok")
 
     def log_message(self, *a):
@@ -1760,6 +2083,7 @@ def reprocess():
         store = Store(slot)
         for k, v in done.items():
             store.meta(k, v)
+        store.db.commit()   # (an upload that fails below rolls back to here)
         n = store.catch_up()   # a new database: every upload in raw/
         store.save()
         store.write_summary()
@@ -1869,6 +2193,8 @@ if __name__ == "__main__":
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
     cycle_sweep(stores)   # cycle records of profiles that haven't turned tracking on: none kept, not even archived (#183)
+    seen_load(stores)   # (#1481) before serving: an upload each slot has isn't archived again
+    said_prune()   # (#1619) only slots with a summary here
     log(f"taking uploads signed with {len(keys())} secret(s)")
     threading.Thread(target=worker, args=(stores,), daemon=True).start()
     log(f"listening on :{PORT}")

@@ -6,6 +6,9 @@ Sharing), a group's title, then one of its parts' titles (a palette entry's, or 
 section renamed or moved (Needs a restart, General → About, Settings → Dashboard) fails here until each mention of it
 follows. Words after a place's name ("General says so once", "Install's sections") are prose, and pass.
 
+And (#1343) the tests the security review names: each row of its "Reachable without an account" and "Settings that
+change who can reach what" names a test file that exists, and each test it names is one.
+
   python3 tests/test_doc_places.py
 """
 import glob, os, re, unittest
@@ -155,6 +158,112 @@ class DocPlaces(unittest.TestCase):
         self.maxDiff = None
         self.assertEqual(bad, [], "places the app's own words name that have moved (www/js/groups.js has them now)")
         self.assertTrue(P["Settings"]["parts"].get("You") and "Display" in P["Settings"]["groups"], "groups.js read")
+
+
+# ---------------------------------------------------------------- the security review's tests named (#1343)
+REVIEW = "docs/security-review.md"
+
+
+def review_section(text, heading):
+    """The text under docs/security-review.md's "## heading", up to the next "## ", or None."""
+    m = re.search(r"^## " + re.escape(heading) + r"\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return m.group(1) if m else None
+
+
+def table_rows(body):
+    """Each row of each table in body, past its header and its rule."""
+    out = []
+    for block in re.split(r"\n[ \t]*\n", body):
+        lines = [ln for ln in block.splitlines() if ln.startswith("|")]
+        out += lines[2:]
+    return out
+
+
+def tests_unnamed(where, text):
+    """What text says of the tests that isn't so: no tests/test_*.py named, a file named that doesn't exist, or a test
+    named (`test_x`, `Class.test_x`) that none of the files it names defines."""
+    files = sorted(set(re.findall(r"tests/(test_\w+\.py)", text)))
+    if not files:
+        return [f"{where}: names no tests/test_*.py"]
+    bad = [f"{where}: tests/{f} doesn't exist" for f in files if not os.path.isfile(os.path.join(ROOT, "tests", f))]
+    source = "\n".join(read(os.path.join("tests", f)) for f in files if os.path.isfile(os.path.join(ROOT, "tests", f)))
+    for name in sorted(set(re.findall(r"`(?:[A-Z]\w*\.)?(test_\w+)`", text))):
+        if not re.search(r"^\s*def " + name + r"\(", source, re.M):
+            bad.append(f"{where}: {name} isn't a test in {', '.join(files)}")
+    return bad
+
+
+class SecurityReviewTests(unittest.TestCase):
+    """(#1343) docs/security-review.md's "Reachable without an account" ranks every way in without an account, and
+    "Settings that change who can reach what" the settings whose guards read one another: each row names the test
+    that holds it, a tests/ file that exists, and each test it names by name is one of that file's."""
+
+    def rows_of(self, heading, at_least):
+        body = review_section(read(REVIEW), heading)
+        self.assertIsNotNone(body, f"{REVIEW} has a section \"## {heading}\"")
+        rows = table_rows(body)
+        self.assertGreaterEqual(len(rows), at_least, heading)
+        return body, rows
+
+    def test_reachable_without_an_account_ranked_each_row_naming_its_test(self):
+        body, rows = self.rows_of("Reachable without an account", 9)
+        firsts = [r.split("|")[1].strip() for r in rows]
+        self.assertEqual(firsts, [str(i) for i in range(1, len(rows) + 1)], "ranked 1, 2, 3, ... in order")
+        for way in ("Share link", "SMART Health Link", "Calendar feed", "phone receiver", "Sign-in", "First-run setup",
+                    "OIDC", "Static files", "healthz"):
+            self.assertTrue(any(way.lower() in r.lower() for r in rows), f"a row for {way}")
+        bad = [b for i, r in enumerate(rows, 1) for b in tests_unnamed(f"row {i}", r)]
+        self.maxDiff = None
+        self.assertEqual(bad, [])
+
+    def test_settings_that_change_access_each_pair_naming_its_test(self):
+        body, rows = self.rows_of("Settings that change who can reach what", 10)
+        for setting in ("OIDC only", "URL base", "Built-in HTTPS", "Demo", "Outbound proxy", "ALLOW_PRIVATE",
+                        "Connected sources", "FORWARDED_ALLOW_IPS", "Session lengths"):
+            self.assertIn(setting.lower(), body.lower(), f"the section says what {setting} does with the others")
+        for said in ("settings file and a default disagree", "missing or unreadable"):
+            self.assertIn(said, body, "which wins, and what a setting that can't be read does")
+        bad = [b for i, r in enumerate(rows, 1) for b in tests_unnamed(f"row {i} ({r.split('|')[1].strip()[:40]})", r)]
+        self.maxDiff = None
+        self.assertEqual(bad, [])
+
+    def test_each_numbered_finding_names_tests_that_exist(self):
+        """The numbered list of what writing the review found, under the settings section: a finding that names a test
+        names its file, and the test is that file's; one still open names its issue instead."""
+        body = review_section(read(REVIEW), "Settings that change who can reach what")
+        items = re.findall(r"^\d+\. (.*?)(?=^\d+\. |^\s*$|\Z)", body, re.M | re.S)
+        self.assertGreaterEqual(len(items), 6, "the findings are listed")
+        bad = []
+        for i, item in enumerate(items, 1):
+            if "`test_" in item or "tests/" in item:
+                bad += tests_unnamed(f"finding {i}", item)
+            elif not re.search(r"\bopen\b.*#\d+|#\d+.*\bopen\b", item, re.S):
+                bad.append(f"finding {i}: names no test, nor an open issue")
+        self.maxDiff = None
+        self.assertEqual(bad, [])
+
+    # (#1471) the features added since 0.2.0, each a section of its own under "Features since Phase 1": by the issues
+    # its heading names
+    FEATURES = {"follow-ups": ("#1138",), "records requests": ("#1133",), "family history": ("#1134",),
+                "key documents": ("#1135",), "plan years and bills": ("#1127", "#1128"), "insurance cards": ("#1137", "#1168"),
+                "notifications": ("#1130",), "text recognition": ("#1129",), "emergency card": ("#1126", "#1162"),
+                "spots": ("#1139",), "photos": ("#161",)}
+
+    def test_each_feature_since_0_2_0_has_a_section_naming_its_tests(self):   # #1471
+        text = read(REVIEW)
+        self.assertFalse("no section of their own yet" in text, "the header says they have one now")
+        body = review_section(text, "Features since Phase 1")
+        self.assertIsNotNone(body)
+        parts = {m.group(1): m.group(2) for m in re.finditer(r"^### ([^\n]+)\n(.*?)(?=^### |\Z)", body, re.M | re.S)}
+        bad = []
+        for what, issues in self.FEATURES.items():
+            heading = next((h for h in parts if what in h.lower() and all(re.search(re.escape(n) + r"\b", h) for n in issues)), None)
+            if heading is None:
+                bad.append(f"no section for {what} ({', '.join(issues)})")
+                continue
+            bad += tests_unnamed(heading, parts[heading])
+        self.maxDiff = None
+        self.assertEqual(bad, [])
 
 
 if __name__ == "__main__":

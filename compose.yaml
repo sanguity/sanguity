@@ -14,6 +14,9 @@ services:
     restart: "no"
     command: ["python3", "-I", "/app/docker/setup.py"]
     working_dir: /app
+    cap_drop: [ALL]   # (#1548), and back only what root needs here: handing what it writes to PUID:PGID (CHOWN)
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]   # in folders PUID:PGID owns (DAC_OVERRIDE; FOWNER: a .tmp of theirs a stop left)
+    security_opt: ["no-new-privileges:true"]
     environment:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
@@ -59,6 +62,8 @@ services:
       SANGUITY_DEPLOYMENT: compose   # how it's deployed, named on Settings → Install → About (#1004)
     # no ports: only nginx (web) reaches it, over the compose network
     read_only: true
+    cap_drop: [ALL]   # (#1548) none: it runs as a user other than root, with none to use
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp
     volumes:
@@ -91,6 +96,8 @@ services:
     ports:
       - "${WEB_PORT:-8730}:8080"   # this machine : container (nginx always listens on 8080 inside)
     read_only: true
+    cap_drop: [ALL]   # (#1548) none: it runs as a user other than root, with none to use
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp
     volumes:
@@ -123,6 +130,8 @@ services:
     ports:
       - "${RECEIVER_PORT:-8731}:8080"
     read_only: true
+    cap_drop: [ALL]   # (#1548) none: it runs as a user other than root, with none to use
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp
     volumes:

@@ -30,10 +30,11 @@ table once at start-up (migrate_files), then deleted (#934). A setup build's set
 only seeds a linked profile's settings the first time the build is loaded into it, filling what isn't set; after
 that a rebuild never changes settings, and says so in the log when the build's settings.json differs from them.
 """
-import contextlib, datetime, json, os, re, sqlite3, threading, time, urllib.parse
+import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sqlite3, threading, time, urllib.parse
 
 from . import config, crypto, db as dbm, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
+from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
 
 SCOPES = ("install", "profile", "user")   # broadest first: the order values are layered in
 
@@ -147,17 +148,18 @@ def name_map(most=500):
 
 # ---------------------------------------------------------------- #43 visits counted as workouts: rule checks
 # A rule matches visit titles either as plain text (anywhere in the title, ignoring case: the default) or, as an
-# advanced option, as a regular expression. Both the server and the page (www/js/health.js) run the pattern, so a
-# regular expression is held to a small, safe subset that means the same in Python and JavaScript, and that can't
-# backtrack catastrophically: short; few quantifiers, and at most two that repeat more than once (*, +, {2,}...),
-# since even side by side, as in a*a*a*b, each one more multiplies the work on a title that doesn't match; no
-# quantifier that repeats more than once around something that is itself repeated, optional or has alternatives (the
-# "(a+)+" shape, and #1221.11's "(a?){26}"); no more than REGEX_WAYS ways through its alternatives and optional
-# parts together, since each choice side by side multiplies the work on a title that doesn't match ("(.|)" * 24
-# took seconds), and no more than REGEX_WAYS_WIDE with two repeats that match more than once, whose work each way runs
-# again ("(.|)" * 8 + ".*.*!" took a second); all counted as written, as the page's JavaScript runs it, not as Python
-# simplifies it (_as_written); no backreferences, lookarounds or inline flags. And only a title's first TITLE_MAX characters are
-# matched, which bounds what's left.
+# advanced option, as a regular expression. Only the server runs the pattern (visit_workouts, #1468: the page asks it
+# which visits count). A regular expression is held to a small, safe subset (one that, until #1468, the page ran too,
+# so it means the same in Python and JavaScript) that can't backtrack catastrophically: short; few quantifiers, and
+# at most two that repeat more than once (*, +, {2,}...), since even side by side, as in a*a*a*b, each one more
+# multiplies the work on a title that doesn't match; no quantifier that repeats more than once around something that
+# is itself repeated, optional or has alternatives (the "(a+)+" shape, and #1221.11's "(a?){26}"); no more than
+# REGEX_WAYS ways through its alternatives and optional parts together, since each choice side by side multiplies the
+# work on a title that doesn't match ("(.|)" * 24 took seconds), and no more than REGEX_WAYS_WIDE with two repeats
+# that match more than once, whose work each way runs again ("(.|)" * 8 + ".*.*!" took a second); all counted as
+# written, as JavaScript ran it, not as Python simplifies it (_as_written); no backreferences, lookarounds or inline
+# flags. And only a title's first TITLE_MAX characters are matched, which bounds what's left, with a time limit on
+# them all together (MATCH_SECONDS).
 
 PATTERN_MAX, REGEX_MAX, REGEX_REPEATS, REGEX_WIDE, REGEX_BOUND, TITLE_MAX = 200, 100, 8, 2, 100, 200
 REGEX_WAYS = 2 ** REGEX_REPEATS   # as many as eight optional parts side by side make, as before
@@ -336,7 +338,7 @@ def whole(lo, hi, what):
     """hi may be a function, read at each check (a limit of the server's that can change: ceiling_mb)."""
     def check(v):
         top = hi() if callable(hi) else hi
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v) or not lo <= v <= top:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= top:
             raise SettingError(f"{what} must be a whole number from {lo} to {top}.")
         return int(v)
     check.lo, check.hi = lo, hi   # (#1001) its bounds, for the page's field (Setting.public)
@@ -363,12 +365,86 @@ def some_of(choices, what):
     return check
 
 
+def _head(title):
+    """What of a visit's title a rule is matched against: its first TITLE_MAX characters, its spaces made single."""
+    return " ".join((title or "").split())[:TITLE_MAX]
+
+
 def rule_matches(rule, title):
-    """Whether a visit title (its first TITLE_MAX characters) matches a rule, as www/js/health.js does it."""
-    title = " ".join((title or "").split())[:TITLE_MAX]
+    """Whether a visit title (its first TITLE_MAX characters) matches a rule."""
+    title = _head(title)
     if rule.get("regex"):
         return re.search(rule["match"], title, re.I) is not None
     return rule["match"].casefold() in title.casefold()
+
+
+# (#1468) Each of the safe subset's patterns runs in milliseconds at most on a title's first TITLE_MAX characters, but
+# fifty of them over hundreds of visits would take minutes: the regular expressions share MATCH_SECONDS, each its
+# share of what's left as it starts, and one still running at the end of its share is left out (and named, so the
+# page can say so). Plain-text rules can't be slow, so they're all matched first.
+MATCH_SECONDS = 0.5
+
+
+def visit_workouts(rules, visits, seconds=MATCH_SECONDS):
+    """(matches [[visit id, rule index], ...], slow [rule index, ...]: the rules left out as too slow) for the workout
+    rules (visitWorkouts) over visits [(id, title)], each title matched as rule_matches does."""
+    heads = {}   # each title once: visits of a series share theirs
+    for vid, title in visits:
+        heads.setdefault(_head(title), []).append(vid)
+    folded = [(h.casefold(), ids) for h, ids in heads.items()]
+    got, slow = {}, []
+    for i, r in enumerate(rules):
+        if not r.get("regex"):
+            want = r["match"].casefold()
+            got[i] = [vid for h, ids in folded if want in h for vid in ids]
+    regex = [(i, re.compile(r["match"], re.I)) for i, r in enumerate(rules) if r.get("regex")]
+    end = time.monotonic() + seconds
+    for n, (i, rx) in enumerate(regex):
+        now = time.monotonic()
+        stop, found = now + (end - now) / (len(regex) - n), []
+        for h, ids in heads.items():
+            if time.monotonic() > stop:
+                slow.append(i)
+                break
+            if rx.search(h):
+                found += ids
+        else:
+            got[i] = found
+    return [[vid, i] for i in sorted(got) for vid in sorted(got[i])], slow
+
+
+def rules_print(rules):
+    """A list of workout rules' fingerprint: the page's (www/js/health.js rulesPrint) is the same, so it can tell an
+    answer of visit_workouts_kept is for the rules it has."""
+    text = json.dumps([[r["match"], r["regex"], r["name"], r["minutes"]] for r in rules], separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# (#1468) visit_workouts' answers, kept for a profile's records revision and its rules, so asking again doesn't spend
+# the time limit again (nor come out differently, a rule only just in time one time and too slow the next): ids and
+# rule indexes only, never a title. Matched once at a time per profile, so two asking at once (the page and its offline
+# copy) don't each spend it: the second waits for the first's answer.
+VW_KEPT = 8
+_vw_kept, _vw_lock, _vw_locks = collections.OrderedDict(), threading.Lock(), {}
+
+
+def visit_workouts_kept(pid, rev, rules, visits):
+    """(matches, slow, the rules' fingerprint) as visit_workouts answers them for profile pid's records at revision
+    rev, kept; visits(): the visits [(id, title)], read only when they're matched."""
+    key = (pid, rev, rules_print(rules))
+    with _vw_lock:
+        lock = _vw_locks.setdefault(pid, threading.Lock())
+    with lock:
+        with _vw_lock:
+            if key in _vw_kept:
+                _vw_kept.move_to_end(key)
+                return (*_vw_kept[key], key[2])
+        got = visit_workouts(rules, visits())
+        with _vw_lock:
+            _vw_kept[key] = got
+            while len(_vw_kept) > VW_KEPT:
+                _vw_kept.popitem(last=False)
+    return (*got, key[2])
 
 
 # ---------------------------------------------------------------- the registry: every key of settings.example.json
@@ -519,14 +595,6 @@ def local_host(host):
         return local_address(ipaddress.ip_address(host.split("%")[0]))
     except ValueError:
         return bool(host) and ("." not in host or host == "localhost" or host.endswith(LOCAL_SUFFIXES))
-
-
-def local_address(ip):
-    """An address of the local network: private, loopback, link-local or the carrier-grade range (Tailscale's)."""
-    import ipaddress
-    if getattr(ip, "ipv4_mapped", None):
-        ip = ip.ipv4_mapped
-    return ip.is_private or ip.is_loopback or ip.is_link_local or (ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10"))
 
 
 def notify_url(v):
@@ -1303,16 +1371,30 @@ def clear(db, keys, scope, pid=None, uid=None):
 def stored(db, scope, pid=None, uid=None):
     """{key: value} set at exactly this scope (keys no longer in the registry, or unreadable, left out)."""
     where, args = _where(scope, pid, uid)
-    out = {}
+    out, own = {}, []
     for r in db.execute(f"SELECT key, value, sealed FROM settings WHERE {where}", args):
         s = SETTINGS.get(r["key"])
-        if s:
+        if s and scope == "install" and _own(s):   # (#1735) the install's own: as in force (_read_rows), never two readings
+            own.append((r["key"], r["value"]))
+        elif s:
             try:
                 v = _load(r)
                 out[r["key"]] = s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
             except (ValueError, TypeError):   # SettingError is one: a value no longer accepted is left at its default
                 continue
-    return out
+    return {**out, **_read_rows(own)[0]}
+
+
+def read_install(db):
+    """(#1735) ({key: value in force}, {keys whose saved row doesn't read back}) of the install's own saved settings, read
+    from db now (never the values held for SAVED_SECONDS)."""
+    out, failed = _read_rows(db.execute(f"SELECT key, value FROM settings WHERE {INSTALL_ROWS}").fetchall())
+    return out, set(failed)
+
+
+def unread_rows(db):
+    """(#1735) The install settings whose saved row doesn't read back as it is (not JSON, or not passing its check)."""
+    return read_install(db)[1]
 
 
 def effective(db, pid, uid):
@@ -1335,15 +1417,30 @@ def effective(db, pid, uid):
 # their own, read-only, so a process with no database (the watch receiver, which imports config) never makes one.
 
 SAVED_SECONDS = 2
-_saved = {"values": None, "at": 0.0, "db": None, "good": None}   # good: the values last read, for a read that fails
+_saved = {"values": None, "at": 0.0, "db": None, "good": None,   # good: the values last read, for a read that fails
+          "unreadable": None}   # (#1718) why the values in force are STRICTEST's, while they are
 _saved_lock = threading.Lock()
 # (#1046) a read that fails (busy past its timeout, the database briefly missing) keeps the values last read: it
 # fails closed. With none read yet, Security's permissions and limits are at their strictest (only admins create
 # profiles, the longest passwords, the fewest tries, the shortest fresh check and one-time password). Never the
-# sign-ins' lengths or idle sign-out: those stay at the defaults, so a failed first read signs no one out
+# sign-ins' lengths or idle sign-out: those end no sign-in (ENDS_NONE), so a failed first read signs no one out. (#1718)
+# And no outside connection at all: the blocked hosts and "No outside connections at all" an admin saved aren't known
+# yet. (#1735) And each kind of outside connection off, so a saved "off" whose row doesn't read back stays off
 STRICTEST = {"security.profiles": "admins", "security.passwordMin": "hi", "security.passwordMin2fa": "hi",
              "security.tempPasswordDays": "lo", "security.reauthMinutes": "lo", "security.triesHere": "lo",
-             "security.triesAddress": "lo", "security.triesAccount": "lo"}
+             "security.triesAddress": "lo", "security.triesAccount": "lo", "outside.none": True,
+             "outside.healthLinks": False, "outside.signIn": False, "outside.notifications": False,
+             "outside.directory": False}
+# (#1735) The sign-ins' lengths while what's saved isn't known (none read yet, or a row that doesn't read back): none
+# ends a sign-in. Without a second factor, no shorter limit (the default, 12 hours, would end the older password-only
+# sign-ins an admin's 0 kept); a sign-in's days and idle sign-out are at their defaults, already the longest and off.
+# The Secure cookie is the exception, taken as it is: saved as Always behind a proxy that doesn't say HTTPS, its row
+# unreadable (or not read yet) puts auto in force, and the sign-ins' cookies aren't found until it reads again. A bad
+# row needs write access to the database, a failed first read clears itself, and taking both cookies' names would
+# give up what __Host- protects.
+ENDS_NONE = {"security.sessionHours": 0}
+# (#1735) What the log says of a row that doesn't read back where it isn't just its default in force
+UNREAD_SAID = {"activity.days": "the daily clean-up of old activity deletes nothing until it's saved again"}
 
 
 def strictest():
@@ -1355,31 +1452,90 @@ def strictest():
     return out
 
 
-def _read_saved():
-    """The saved values, or None where they couldn't be read (a database there that can't be, now)."""
-    keys = [k for k, s in SETTINGS.items() if s.scope == "install" and not s.private]   # (#1001: install_value's too)
+def _read_saved(why=None):
+    """The saved values, or None where they couldn't be read (a database there that can't be, now), its reason added to
+    the list why (#1718: the error's type alone, never its text, which can name the database's path)."""
+    why = [] if why is None else why
+    keys = [k for k, s in SETTINGS.items() if _own(s)]   # (#1001: install_value's too)
     if not keys:
         return {}
     if not os.path.exists(config.DB_PATH):
+        why.append("the database is missing")
         return None
     try:
         db = sqlite3.connect(f"file:{urllib.parse.quote(config.DB_PATH)}?mode=ro", uri=True, timeout=10)
-    except sqlite3.Error:
+    except sqlite3.Error as e:
+        why.append(type(e).__name__)
         return None
     try:
         rows = db.execute("SELECT key, value FROM settings WHERE profile_id IS NULL AND user_id IS NULL AND key IN "
                           "(SELECT value FROM json_each(?))", (json.dumps(keys),)).fetchall()
-    except sqlite3.Error:   # busy past the timeout, or not made yet (a database before schema version 18)
+    except sqlite3.Error as e:   # busy past the timeout, or not made yet (a database before schema version 18)
+        why.append(type(e).__name__)
         return None
     finally:
         db.close()
-    out = {}
-    for key, value in rows:
-        try:
-            out[key] = SETTINGS[key].clean(json.loads(value))   # a value no longer accepted is left at its default
-        except (ValueError, TypeError):
-            continue
+    out, failed = _read_rows(rows)
+    for key, said in failed.items():
+        if key not in _row_said:
+            _row_said.add(key)
+            print(f"[settings] The saved {key} can't be read back as it is: {said}. Save it again (on its "
+                  f"page, or python -m server.manage config set {key} VALUE).", flush=True)
+    _row_said.intersection_update(failed)   # read well again: said again should it fail again
     return out
+
+
+_row_said = set()   # (#1718's review) the keys whose saved row was said not to read back, once each
+
+
+def _own(s):
+    """Whether s is one of the install's own settings, read as the server has them in force (_read_saved, stored)."""
+    return s.scope == "install" and not s.private
+
+
+def _read_rows(rows):
+    """[(key, text)] of the install's own saved rows -> ({key: value in force}, {key that doesn't read back: what the
+    log says}): each through its check; one that doesn't pass (or isn't JSON) is left at its default, except
+    (#1718's review) one that guards something, which never falls to its default: it fails closed (_read_back). Read
+    so by the server (_read_saved) and by what shows or compares with it (stored, #1735): never two readings."""
+    out, failed = {}, {}
+    for key, value in rows:
+        s = SETTINGS.get(key)
+        if s is None or not _own(s):
+            continue
+        try:
+            out[key] = s.clean(json.loads(value))
+        except (ValueError, TypeError):
+            failed[key] = UNREAD_SAID.get(key, "its default is in force meanwhile")   # (#1735) said too: not in force
+            if key in STRICTEST or key == "outside.blocked":
+                out[key], failed[key] = _read_back(key, value)
+            elif key in ENDS_NONE:
+                out[key], failed[key] = ENDS_NONE[key], "no shorter limit is in force meanwhile, so no sign-in is ended by it"
+    if out.get("outside.blocked") is None and "outside.blocked" in failed:   # which hosts were blocked isn't known
+        out["outside.blocked"], out["outside.none"] = [], True
+    return out, failed
+
+
+def _read_back(key, text):
+    """(#1718's review) A saved row of a setting that guards something, which doesn't pass its check (or isn't JSON):
+    (the value in force, what the log says, never a value). One of STRICTEST's: its strictest. Blocked hosts: the hosts
+    that still pass, one by one; None where it isn't a list at all."""
+    if key in STRICTEST:
+        return strictest()[key], "its strictest value is in force meanwhile"
+    try:
+        raw = json.loads(text)
+    except ValueError:
+        raw = None
+    if not isinstance(raw, list):   # (_read_saved turns "No outside connections at all" on: its strictest)
+        return None, "it isn't a list of hosts, so No outside connections at all is on meanwhile"
+    kept, gone = [], 0
+    for h in raw:
+        try:
+            kept += [x for x in host_list([h]) if x not in kept]
+        except (ValueError, TypeError):
+            gone += 1
+    return kept, (f"{gone} host{'' if gone == 1 else 's'} in it didn't pass and {'was' if gone == 1 else 'were'} "
+                  f"dropped; the other {len(kept)} stay blocked")
 
 
 def saved_values():
@@ -1390,13 +1546,30 @@ def saved_values():
         if c["values"] is None or c["db"] != config.DB_PATH or time.monotonic() - c["at"] > SAVED_SECONDS:
             if c["db"] != config.DB_PATH:
                 c["good"] = None
-            got = _read_saved()
+            why = []
+            got = _read_saved(why)
+            strict = None
             if got is None:   # (#1046) unreadable now: the last good values; none yet, the strictest (no database: none saved)
-                got = c["good"] if c["good"] is not None else strictest() if os.path.exists(config.DB_PATH) else {}
+                if c["good"] is not None:
+                    got = c["good"]
+                elif os.path.exists(config.DB_PATH):
+                    got, strict = {**strictest(), **ENDS_NONE}, (why or ["unknown"])[0]
+                else:
+                    got = {}
             else:
                 c["good"] = got
-            c.update(values=got, at=time.monotonic(), db=config.DB_PATH)
+            if strict and not c["unreadable"]:   # (#1718) said once, as it starts; by the error's type alone
+                print(f"[settings] The saved settings can't be read ({strict}): until they can, Security's limits are "
+                      "at their strictest and no outside connections are made.", flush=True)
+            c.update(values=got, at=time.monotonic(), db=config.DB_PATH, unreadable=strict)
         return c["values"]
+
+
+def saved_unreadable():
+    """(#1718) Why the saved settings in force are STRICTEST's (they can't be read and none were read before: no
+    outside connection is made meanwhile), else None. As the latest read had it."""
+    saved_values()
+    return _saved["unreadable"]
 
 
 def forget_saved():
@@ -1471,7 +1644,108 @@ def shown_to(key, is_admin):
 def merged(db, pid, uid, is_admin=True):
     """What GET /api/profiles/{pid}/settings returns: the object settings.json used to be, every key filled in (for
     someone who isn't an admin, the install's only where shown_to)."""
-    return nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)})
+    return carried(db, pid, nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)}))
+
+
+def _lab_lists(cfg):
+    """The lists of lab names in merged settings (key labs, Labs' first labs, each saved view's), as (holder, key)."""
+    out = [(cfg.get("overview") or {}, "keyLabs"), (cfg.get("trends") or {}, "defaultLabs")]
+    views = (cfg.get("trends") or {}).get("views")
+    out += [(v, "labs") for v in views if isinstance(v, dict)] if isinstance(views, list) else []
+    return [(h, k) for h, k in out if isinstance(h, dict) and isinstance(h.get(k), list)]
+
+
+CARRIED = ("labNicknames", "overview.keyLabs", "trends.defaultLabs", "trends.views", "ranges.overrides")   # (#1695)
+
+
+def _overrides(cfg):
+    rows = (cfg.get("ranges") or {}).get("overrides") if isinstance(cfg.get("ranges"), dict) else None
+    return rows if isinstance(rows, list) else []
+
+
+def _joined_for(db, pid, cfg):
+    """(#1695) labmap.joined_names for profile pid ({"ALT (SGPT)": "ALT"}, most results first), where cfg (nested
+    settings, whole or in part) names a spelling lab-aliases.json learned; else {}, the records not read."""
+    from .importers import common
+    learned = common.learned_alias()
+    nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
+    names = [*nick, *(x for h, k in _lab_lists(cfg) for x in h[k]), *(r.get("lab") for r in _overrides(cfg) if isinstance(r, dict))]
+    if pid is None or not any(isinstance(n, str) and " ".join(n.split()).lower() in learned for n in names):
+        return {}
+    from . import labmap
+    return labmap.joined_names(db, pid)
+
+
+def _carry(cfg, joined):
+    """cfg (a copy, changed in place) with what's saved under each name of joined applied to its lab where the lab has
+    none of its own: of two names charted as one lab, the one with the more results (joined's order) only, once."""
+    from . import ranges
+    nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
+    for old, new in joined.items():
+        if old in nick and new not in nick:
+            nick[new] = nick[old]
+    for h, k in _lab_lists(cfg):
+        out = []
+        for x in h[k]:
+            new = joined.get(x) if isinstance(x, str) else None
+            if new is None:
+                out.append(x)
+            elif new not in h[k] and new not in out:
+                out.append(new)
+        h[k] = out
+    rows = _overrides(cfg)
+    have = {ranges.norm_name(r.get("lab")) for r in rows if isinstance(r, dict)}
+    for old, new in joined.items():
+        if ranges.norm_name(new) in have:
+            continue
+        mine = [{**r, "lab": new} for r in rows if isinstance(r, dict) and ranges.norm_name(r.get("lab")) == ranges.norm_name(old)]
+        if mine:
+            rows.extend(mine)
+            have.add(ranges.norm_name(new))
+    return cfg
+
+
+def carried(db, pid, cfg):
+    """(#1695) Merged settings with those saved under a name profile pid's labs are charted under no more, as a
+    spelling lab-aliases.json learned since ("ALT (SGPT)", charted as ALT: labmap.joined_names), applied to the lab
+    where it has none of its own (its own wins): a name (labNicknames), a range for results without one (its rows
+    copied to it, where it has no row), and its place in the key labs, Labs' first labs and each saved view (taken by
+    it, or left out where the lab is listed itself); of two such names of one lab, the one with the more results. So
+    nothing set under the old name disappears. Worked out as they're read; saved as the lab's own only once it's
+    changed (settled). The profile's records are read only where a setting names a learned spelling."""
+    joined = _joined_for(db, pid, cfg)
+    return _carry(copy.deepcopy(cfg), joined) if joined else cfg   # (a copy: its values are the defaults and what's stored)
+
+
+def carried_one(db, pid, key, value):
+    """(#1695) The value of setting key as merged() gives it (carried), for a change sent with the value it read."""
+    if key not in CARRIED or pid is None:
+        return value
+    return _dig(carried(db, pid, nest({key: value})), key)[0]
+
+
+def settled(db, pid, key, value, as_read):
+    """(#1695) The value to save for setting key of profile pid, changed from a page: as the lab's own, without the
+    entries under the names now charted as it (so one cleared or renamed stays so, never carried back). as_read: made
+    from the value merged() gave (carried already); else from the value as stored (the Settings screen's), carried
+    first, so what it showed is kept."""
+    if key not in CARRIED or pid is None:
+        return value
+    cfg = nest({key: copy.deepcopy(value)})
+    joined = _joined_for(db, pid, cfg)
+    if not joined:
+        return value
+    if not as_read:
+        _carry(cfg, joined)
+    from . import ranges
+    nick = cfg.get("labNicknames") if isinstance(cfg.get("labNicknames"), dict) else {}
+    for old in joined:
+        nick.pop(old, None)
+    for h, k in _lab_lists(cfg):
+        h[k] = [x for x in h[k] if not (isinstance(x, str) and x in joined)]
+    rows, olds = _overrides(cfg), {ranges.norm_name(o) for o in joined}
+    rows[:] = [r for r in rows if not (isinstance(r, dict) and ranges.norm_name(r.get("lab")) in olds)]
+    return _dig(cfg, key)[0]
 
 
 def may_change(scope, role, is_admin):
@@ -1643,6 +1917,7 @@ def rename(db, key, name, to, pid=None, uid=None, by=None):
     name = _text(name, "The name")
     to = " ".join(to.split()) if isinstance(to, str) else ""
     have = dict(effective(db, pid, uid)[key][0])
+    have = dict(settled(db, pid, key, have, False))   # (#1695) a name carried over to its lab: the lab's own from now on
     if to and to != name:
         have[name] = to
     elif to and key == "labNicknames" and _common.sanguity_name(name):

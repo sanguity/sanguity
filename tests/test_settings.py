@@ -156,6 +156,13 @@ class Settings(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
+    def test_a_value_that_is_not_a_finite_number_is_refused_not_a_500(self):   # #1579
+        for word in ("NaN", "Infinity", "-Infinity"):
+            r = self.c["robin"].put("/api/profiles/1/settings/costs.taxStart", content=b'{"value": %s}' % word.encode(),
+                                    headers={**H, "Content-Type": "application/json"})
+            self.assertEqual(r.status_code, 400, (word, r.text))
+            self.assertEqual(r.json()["detail"], "The tax year's first month must be a whole number from 1 to 12.")
+
     def fresh_profile(self, name="Fresh (fictional)"):
         db = dbm.connect()
         pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
@@ -435,16 +442,21 @@ class Settings(unittest.TestCase):
                         said = []
                         settings_import.take(db, say=said.append)
                         self.assertTrue(any("ACTIVITY_DAYS in the environment couldn't be taken in as it's set" in s for s in said), said)
-                # the Secure cookie, Always to Automatic over plain HTTP (TestClient's): asked first, a reset too
+                # the Secure cookie, Always to Automatic over plain HTTP (TestClient's): asked first, a reset too.
+                # Under Always, requests read only __Host-sg_session (#1560), as a reverse proxy terminating HTTPS sends.
                 settings.put(db, "security.cookieSecure", "always")
                 settings.forget_saved()
-                ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
-                r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto"}, headers=H)
-                self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
-                r = ada.post("/api/settings/install/reset", json={"section": "security"}, headers=H)
-                self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
-                r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto", "confirm": "Automatic"}, headers=H)
-                self.assertEqual(r.status_code, 200, r.text)
+                ada.cookies.set("__Host-sg_session", ada.cookies["sg_session"])
+                try:
+                    ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
+                    r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto"}, headers=H)
+                    self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
+                    r = ada.post("/api/settings/install/reset", json={"section": "security"}, headers=H)
+                    self.assertEqual((r.status_code, r.json()["detail"]["confirm"]["type"]), (409, "automatic"), r.text)
+                    r = ada.put("/api/settings/install/security.cookieSecure", json={"value": "auto", "confirm": "Automatic"}, headers=H)
+                    self.assertEqual(r.status_code, 200, r.text)
+                finally:
+                    ada.cookies.delete("__Host-sg_session")
             finally:
                 settings.clear(db, keys, "install")
                 for k, v in had.items():
@@ -565,7 +577,8 @@ class Settings(unittest.TestCase):
         """A read of the saved server settings that fails (busy past its timeout, the database briefly missing) gave
         none for SAVED_SECONDS: the defaults, the most lenient bounds and profiles for everyone. It keeps the values
         read before; with none read yet, Security's permissions and limits are at their strictest (profiles admins
-        only), and the sign-ins' lengths and idle sign-out at their defaults: none is signed out."""
+        only), and the sign-ins' lengths and idle sign-out end none: at their defaults, the longest and off, and (#1735)
+        no shorter limit without a second factor."""
         import sqlite3
         keys = ("security.profiles", "security.passwordMin2fa")
         with contextlib.closing(dbm.connect()) as db:   # an admin's stricter values, saved
@@ -594,10 +607,273 @@ class Settings(unittest.TestCase):
                     self.assertEqual((config.setting("PASSWORD_MIN_LENGTH_2FA"), config.setting("REAUTH_MINUTES"),
                                       settings.install_value("security.triesAccount")), (64, 1, 10))
                     self.assertEqual((config.setting("SESSION_DAYS"), config.setting("SESSION_HOURS_WITHOUT_2FA"),
-                                      config.setting("SESSION_IDLE_MINUTES")), (30, 12, 0), "sign-ins' lengths: the defaults, ending none")
+                                      config.setting("SESSION_IDLE_MINUTES")), (30, 0, 0), "sign-ins' lengths: ending none (#1735: no shorter limit without a second factor)")
                 with mock.patch.dict(settings._saved, good=None), missing:   # no database at all: nothing saved
                     self.assertEqual(settings.saved_values(), {})
         settings.forget_saved()
+
+    def test_a_saved_value_that_doesnt_read_back_never_falls_to_its_default(self):   # #1718's review
+        """A saved row that reads but doesn't pass its check (or isn't JSON): one of the strictest keys takes its strictest
+        value, "No outside connections at all" included (on), never the default; Blocked hosts keeps the hosts that
+        still pass, one by one. The log says which setting, once, and how many hosts were dropped, never a value."""
+        rows = {"outside.none": "not json", "security.passwordMin2fa": "3",
+                "outside.blocked": json.dumps(["records.example.org", "not a host!", "10.0.0.5:8443"])}
+
+        def put_rows(values):
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE key IN (SELECT value FROM json_each(?)) AND {settings.INSTALL_ROWS}",
+                           (json.dumps(list(rows)),))
+                for key, text in values.items():
+                    db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+            settings.forget_saved()
+        self.addCleanup(put_rows, {})
+        put_rows(rows)
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for _ in range(2):
+                self.assertIs(settings.install_value("outside.none"), True)
+                self.assertEqual(config.setting("PASSWORD_MIN_LENGTH_2FA"), 64)
+                self.assertEqual(settings.install_value("outside.blocked"), ["records.example.org", "10.0.0.5:8443"])
+            said = out.getvalue()
+            for key in rows:
+                self.assertEqual(said.count(f"The saved {key} "), 1, f"{key} said once: {said!r}")
+            self.assertIn("1 host", said)
+            self.assertNotIn("not a host", said)
+            self.assertNotIn("records.example.org", said)
+            put_rows({})   # saved again (here: taken away): as saved, and nothing more said
+            self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")), (False, []))
+            self.assertEqual(out.getvalue(), said)
+
+    def test_an_outside_kind_saved_off_stays_off_when_its_row_doesnt_read_back(self):   # #1735
+        """Each of Outside connections' kind switches, saved off and then made unreadable (an unrelated string, then not
+        JSON), stays off, its strictest, never its default (on): an admin's "off" never turns back on. The log names the
+        setting once, never a value; saved again, as saved."""
+        keys = ("outside.healthLinks", "outside.notifications", "outside.directory", "outside.signIn")
+
+        def put_row(key, text):
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE key IN (SELECT value FROM json_each(?)) AND {settings.INSTALL_ROWS}",
+                           (json.dumps(keys),))
+                if text is not None:
+                    db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+            settings.forget_saved()
+        self.addCleanup(put_row, None, None)
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for key in keys:
+                with self.subTest(key):
+                    put_row(key, "false")
+                    self.assertIs(settings.install_value(key), False, "saved off")
+                    for bad in (json.dumps("an unrelated string"), "{not json"):
+                        put_row(key, bad)
+                        for _ in range(2):
+                            self.assertIs(settings.install_value(key), False, f"{bad!r}: still off")
+                    put_row(key, "true")
+                    self.assertIs(settings.install_value(key), True, "saved again: as saved")
+            said = out.getvalue()
+            for key in keys:
+                self.assertEqual(said.count(f"The saved {key} "), 1, f"{key} said once: {said!r}")
+            self.assertNotIn("an unrelated string", said)
+            self.assertNotIn("not json", said)
+
+    def put_install_row(self, key, text):
+        """An install setting's saved row made text, as only the database's own writer could (None: taken away)."""
+        with contextlib.closing(dbm.connect()) as db:
+            db.execute(f"DELETE FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,))
+            if text is not None:
+                db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+        settings.forget_saved()
+
+    def config_run(self, *args):
+        from server import manage
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            manage.run(["config", *args])
+        return out.getvalue()
+
+    def test_a_switch_whose_row_doesnt_read_back_is_shown_and_saved_as_in_force(self):   # #1735's review
+        """A kind switch saved off whose row then isn't JSON is off in force: config show says off, as the server has
+        it, and the page's "on" is saved and in force (before, both took the default, on: config show said on, and the
+        page's on, compared with it, saved nothing and said it was on). Saved again as it's in force, the row is put
+        right."""
+        key = "outside.healthLinks"
+        ada = self.c["ada"]
+        ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
+        self.addCleanup(self.put_install_row, key, None)
+        self.assertEqual(ada.put(f"/api/settings/install/{key}", json={"value": False}, headers=H).status_code, 200)
+        self.put_install_row(key, "{not json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIs(settings.install_value(key), False)
+            shown = {line.split()[0]: line.split()[1] for line in self.config_run("show").splitlines() if line.strip()}
+            self.assertEqual(shown[key], "off", "config show: as in force")
+            r = ada.put(f"/api/settings/install/{key}", json={"value": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            with contextlib.closing(dbm.connect()) as db:
+                row = db.execute(f"SELECT value FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,)).fetchone()
+            self.assertEqual(row[0], "true", "saved")
+            self.assertIs(settings.install_value(key), True, "and in force")
+            # saved again as it's in force (off), as the log asks: the row is put right, not left as it was
+            self.put_install_row(key, "{not json")
+            r = ada.put(f"/api/settings/install/{key}", json={"value": False}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            with contextlib.closing(dbm.connect()) as db:
+                row = db.execute(f"SELECT value FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,)).fetchone()
+            self.assertEqual(row[0], "false", "saved again: put right")
+
+    def test_config_reset_takes_away_a_row_that_doesnt_read_back(self):   # #1735's review
+        """config reset SETTING and config reset --all take away a saved row that isn't JSON, of a switch that fails
+        closed and of a plain setting alike, saying so without its value (before, each stopped with a KeyError)."""
+        rows = {"outside.signIn": "{not json", "instance.name": "{not json"}
+        with contextlib.closing(dbm.connect()) as db:   # (--all takes away the rest saved here: put back after)
+            kept = [tuple(r) for r in db.execute(f"SELECT key, value, sealed, changed, changed_by FROM settings WHERE {settings.INSTALL_ROWS}")]
+
+        def put_back():
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE {settings.INSTALL_ROWS}")
+                db.executemany("INSERT INTO settings(key, value, sealed, changed, changed_by) VALUES(?, ?, ?, ?, ?)", kept)
+            settings.forget_saved()
+        self.addCleanup(put_back)
+        with contextlib.redirect_stdout(io.StringIO()):
+            for args in ([["reset", key] for key in rows], [["reset", "--all"]]):
+                for key, text in rows.items():
+                    self.put_install_row(key, text)
+                for a in args:
+                    said = self.config_run(*a)
+                    self.assertNotIn("not json", said)
+                with contextlib.closing(dbm.connect()) as db:
+                    left = db.execute(f"SELECT key FROM settings WHERE key IN (?, ?) AND {settings.INSTALL_ROWS}", tuple(rows)).fetchall()
+                self.assertEqual(left, [], args)
+                settings.forget_saved()
+                self.assertEqual((settings.install_value("outside.signIn"), settings.install_value("instance.name")), (True, ""))
+
+    def test_every_saved_row_that_doesnt_read_back_is_said_once(self):   # #1735's review
+        """A saved row of any install setting that doesn't read back (not JSON, or not passing its check) is said in the
+        log once, by the setting's name and never its value, so an admin learns their choice isn't in force; read well
+        again, said again should it fail again."""
+        rows = {"instance.name": "{not json", "activity.days": "5", "sync.staleDays": json.dumps("a fictional word")}
+        for key in rows:
+            self.addCleanup(self.put_install_row, key, None)
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for key, text in rows.items():
+                self.put_install_row(key, text)
+            for _ in range(2):
+                self.assertEqual(settings.install_value("instance.name"), "")
+            said = out.getvalue()
+            for key in rows:
+                self.assertEqual(said.count(f"The saved {key} can't be read back"), 1, f"{key} said once: {said!r}")
+            self.assertNotIn("not json", said)
+            self.assertNotIn("a fictional word", said)
+            self.put_install_row("instance.name", json.dumps("Home (fictional)"))
+            self.assertEqual(settings.install_value("instance.name"), "Home (fictional)")
+            self.put_install_row("instance.name", "{not json")
+            settings.install_value("instance.name")
+            self.assertEqual(out.getvalue().count("The saved instance.name can't be read back"), 2, "failed again: said again")
+
+    def test_the_activity_clean_up_waits_while_its_days_dont_read_back(self):   # #1735's review
+        """While the saved Activity kept for (days) doesn't read back, the daily clean-up deletes nothing (it would go by
+        the default, 365, and delete for good what an admin chose to keep longer), saying so once in the log, never a
+        value; saved again, it goes by that."""
+        from server import activity
+        key, now = "activity.days", dbm.now()
+        self.addCleanup(self.put_install_row, key, None)
+        with contextlib.closing(dbm.connect()) as db:
+            old = db.execute("INSERT INTO activity(at, profile_id, actor, action) VALUES(?, NULL, 'fictional', 'view')",
+                             (now - 400 * 86400,)).lastrowid
+
+        def clean_up():   # the next daily clean-up: a day after the last
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute("UPDATE meta SET v='0' WHERE k='activity_pruned'")
+                activity.log(db, "view", None, 1, actor="fictional")
+                return db.execute("SELECT 1 FROM activity WHERE id=?", (old,)).fetchone() is not None
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.put_install_row(key, "3650")
+            self.assertTrue(clean_up(), "kept: 3650 days")
+            for bad in ("{not json", "7"):
+                self.put_install_row(key, bad)
+                self.assertTrue(clean_up(), f"{bad!r}: nothing deleted")
+            said = out.getvalue()
+            self.assertEqual(said.count("clean-up of old activity"), 1, said)
+            self.assertNotIn("not json", said)
+            self.put_install_row(key, "365")
+            self.assertFalse(clean_up(), "saved again: by that")
+
+    def test_a_sign_ins_length_that_doesnt_read_back_ends_no_sign_in(self):   # #1735's review
+        """A saved sign-in length whose row doesn't read back ends no sign-in: without a second factor, no shorter limit
+        (0), not the default 12 hours, which would end older password-only sign-ins an admin's 0 kept; a sign-in's days
+        and idle sign-out at their defaults, the longest and off. Said once, never a value."""
+        rows = {"security.sessionHours": "0", "security.sessionDays": "7", "security.idleMinutes": "60"}
+        for key in rows:
+            self.addCleanup(self.put_install_row, key, None)
+        lengths = lambda: tuple(config.setting(n) for n in ("SESSION_DAYS", "SESSION_HOURS_WITHOUT_2FA", "SESSION_IDLE_MINUTES"))   # noqa: E731
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for key, text in rows.items():
+                self.put_install_row(key, text)
+            self.assertEqual(lengths(), (7, 0, 60), "as saved")
+            for bad in ("{not json", "-1"):
+                for key in rows:
+                    self.put_install_row(key, bad)
+                self.assertEqual(lengths(), (30, 0, 0), f"{bad!r}: none ended")
+            said = out.getvalue()
+            self.assertEqual(said.count("The saved security.sessionHours can't be read back"), 1, said)
+            self.assertNotIn("not json", said)
+
+    def test_the_activity_clean_up_goes_by_the_days_saved_now(self):   # #1735's re-review
+        """The daily clean-up goes by the days saved as it runs, not by a value read a moment before: put right by
+        another process (config set) while this one still holds the default it read for a row that didn't read back,
+        it keeps what the days saved keep."""
+        from server import activity
+        key, now = "activity.days", dbm.now()
+        self.addCleanup(self.put_install_row, key, None)
+        with contextlib.closing(dbm.connect()) as db:
+            old = db.execute("INSERT INTO activity(at, profile_id, actor, action) VALUES(?, NULL, 'fictional', 'view')",
+                             (now - 400 * 86400,)).lastrowid
+        with mock.patch.object(settings, "SAVED_SECONDS", 3600), contextlib.redirect_stdout(io.StringIO()):  # weakened: a long SAVED_SECONDS only holds the value read before, as a moment's wait does; nothing checked is skipped
+            self.put_install_row(key, "{not json")
+            self.assertEqual(config.setting("ACTIVITY_DAYS"), 365, "read now, and held")
+            with contextlib.closing(dbm.connect()) as db:   # another process puts it right: this one isn't told
+                db.execute(f"UPDATE settings SET value='3650' WHERE key=? AND {settings.INSTALL_ROWS}", (key,))
+                db.execute("UPDATE meta SET v='0' WHERE k='activity_pruned'")
+                activity.log(db, "view", None, 1, actor="fictional")
+                self.assertIsNotNone(db.execute("SELECT 1 FROM activity WHERE id=?", (old,)).fetchone(), "kept: 3650 days")
+
+    def test_a_section_reset_takes_away_a_row_that_doesnt_read_back(self):   # #1735's re-review
+        """Resetting a section takes away a saved row of it that doesn't pass its check (JSON all the same), which is
+        at its default meanwhile: before, nothing in the section counted as saved, and the row stayed."""
+        key = "sync.staleDays"
+        ada = self.c["ada"]
+        ada.post("/api/me/reauth", json={"secret": PW["ada"]}, headers=H)
+        self.addCleanup(self.put_install_row, key, None)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.put_install_row(key, json.dumps("a fictional word"))
+            r = ada.post("/api/settings/install/reset", json={"section": "sync"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("reset")), (200, [key]), r.text)
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertIsNone(db.execute(f"SELECT 1 FROM settings WHERE key=? AND {settings.INSTALL_ROWS}", (key,)).fetchone())
+
+    def test_a_blocked_hosts_row_that_isnt_a_list_stops_every_outside_connection(self):   # #1718's review
+        """A saved Blocked hosts row that isn't a list of hosts at all (not JSON, or another kind of value): which hosts
+        were blocked isn't known, so "No outside connections at all" is on (its strictest), whatever its own row says;
+        the log names the setting once. Saved again, as saved."""
+        keys = ("outside.blocked", "outside.none")
+
+        def put_rows(values):
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute(f"DELETE FROM settings WHERE key IN (?, ?) AND {settings.INSTALL_ROWS}", keys)
+                for key, text in values.items():
+                    db.execute("INSERT INTO settings(key, value, changed) VALUES(?, ?, 0)", (key, text))
+            settings.forget_saved()
+        self.addCleanup(put_rows, {})
+        with mock.patch.object(settings, "SAVED_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()) as out:  # weakened: SAVED_SECONDS 0 only makes each read go to the database, as the test needs; nothing checked is skipped
+            for bad in ("not json", json.dumps({"records.example.org": True})):
+                with self.subTest(bad):
+                    put_rows({"outside.blocked": bad, "outside.none": "false"})
+                    for _ in range(2):
+                        self.assertIs(settings.install_value("outside.none"), True)
+                    put_rows({"outside.blocked": json.dumps(["records.example.org"]), "outside.none": "false"})
+                    self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")),
+                                     (False, ["records.example.org"]), "saved again: as saved")
+            said = out.getvalue()
+            self.assertEqual(said.count("The saved outside.blocked "), 2, f"once each time: {said!r}")
+            self.assertIn("No outside connections at all", said)
+            self.assertNotIn("records.example.org", said)
 
     def test_command_line_shows_and_resets_server_settings(self):
         """#1006: python -m server.manage config show lists every server setting, its value and where it comes from;
@@ -917,6 +1193,65 @@ class Settings(unittest.TestCase):
         self.assertEqual(ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:1], "was": kinds}, headers=H).status_code, 200)
         self.assertEqual(ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:2], "was": kinds}, headers=H).status_code, 409)
         ada.post("/api/settings/install/reset", json={"section": "sync"}, headers=H)
+
+    def test_was_before_on_a_profile_and_the_install(self):   # #1730
+        """was_before on a profile's setting (the symptom groups) and the install's (the attachment kinds): with "was"
+        another, it's saved when was_before is what's stored, and refused (409) when neither is; a viewer is refused as
+        without it; and sent without "was", it does nothing: saved as a change without "was" is"""
+        pid = self.fresh_profile("was_before (fictional)")
+        db = dbm.connect()
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["kim"], pid))
+        db.close()
+        url = f"/api/profiles/{pid}/settings/journal.groups"
+        put = lambda who, value, **kw: self.c[who].put(url, json={"value": value, **kw}, headers=H)   # noqa: E731
+        groups = lambda: self.merged(pid)["journal"]["groups"]   # noqa: E731
+        migraine, asthma = {"name": "Migraine day", "symptoms": ["Headache"]}, {"name": "Asthma flare", "symptoms": ["Wheeze"]}
+        self.assertEqual(put("robin", [migraine]).status_code, 200)
+        r = put("lee", [migraine, asthma], was=[asthma], was_before=[migraine])   # the editor: was another, was_before stored
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(groups(), [migraine, asthma])
+        r = put("lee", [asthma], was=[asthma], was_before=[migraine])   # neither is what's stored
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("changed since", r.json()["detail"])
+        self.assertEqual(groups(), [migraine, asthma], "left as it is")
+        now = groups()
+        r = put("kim", [], was=now, was_before=now)   # a viewer: refused as without it
+        self.assertEqual(r.status_code, 403, r.text)
+        self.assertEqual(r.json(), put("kim", [], was=now).json())
+        self.assertEqual(groups(), now)
+        self.assertEqual(put("lee", [asthma], was_before=[{"name": "Stale (fictional)"}]).status_code, 200, "was_before alone: as no was")
+        self.assertEqual(groups(), [asthma])
+        self.assertEqual(put("lee", [migraine], was_before=[asthma]).status_code, 200)
+        self.assertEqual(groups(), [migraine])
+        # the install's: an admin, "was" another, was_before what's stored
+        ada = self.c["ada"]
+        kinds = {st["key"]: st for sec in ada.get("/api/settings/install").json()["sections"] for st in sec["settings"]}["sync.attachTypes"]["value"]
+        r = ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:1], "was": ["stale (fictional)"], "was_before": kinds}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = ada.put("/api/settings/install/sync.attachTypes", json={"value": kinds[:2], "was": kinds, "was_before": ["stale (fictional)"]}, headers=H)
+        self.assertEqual(r.status_code, 409, r.text)
+        ada.post("/api/settings/install/reset", json={"section": "sync"}, headers=H)
+
+    def test_a_save_sent_as_the_page_is_left_may_come_before_the_one_on_its_way(self):   # #1730
+        """Units lb, then ft/in sent as the page is left while lb is on its way (saveLeft): "was" lb's value, and
+        "was_before" the value lb was made from. Whichever reaches the server first, both are saved; ft/in first, lb
+        after it is refused as changed since. A change made since in another tab is still never lost under it."""
+        get = lambda: self.c["robin"].get("/api/settings/user").json()["units"]   # noqa: E731
+        put = lambda body: self.c["robin"].put("/api/settings/user/units", json=body, headers=H)   # noqa: E731
+        start = get()
+        v0 = {**start, "weight": "kg", "height": "cm", "temperature": "C"}
+        v1 = {**v0, "weight": "lb"}
+        v2 = {**v1, "height": "ftin"}
+        first, left = {"value": v1, "was": v0}, {"value": v2, "was": v1, "was_before": v0}
+        for order in ([first, left], [left, first]):
+            put({"value": v0})
+            got = [put(b).status_code for b in order]
+            self.assertEqual(get(), v2, f"both saved, {'lb' if order[0] is first else 'ft/in'} first")
+            self.assertEqual(got, [200, 200] if order[0] is first else [200, 409], got)
+        put({"value": {**v0, "temperature": "F"}})   # another tab's change, made since
+        self.assertEqual(put(left).status_code, 409)
+        self.assertEqual(get()["temperature"], "F", "the other tab's kept")
+        put({"value": start})
 
     def test_fewer_days_of_activity_counts_and_confirms(self):   # #1002
         """General → Logging: keeping fewer days of activity counts the entries the next daily clean-up deletes, every
@@ -1852,6 +2187,67 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.c["robin"].get(url, headers={"X-Forwarded-Host": "nas.lan"}).json()["addresses"],
                          ["http://health.example.test:8731/ingest"])
 
+    def test_watch_receiver_wrote_where_the_app_cant_see(self):
+        """#1619: the receiver says, in its status file beside the secrets (the one folder both necessarily share),
+        when it last wrote each slot's summary. Written well after the summary the app reads (or with none there),
+        the two use different watch folders: Phone and watch says so (mismatch) instead of "Nothing received yet".
+        A file that's too big, not JSON or of the wrong shape is ignored."""
+        import time
+        pid = self.fresh_profile("Split watch folders (fictional)")
+        self.rotate(pid)
+        slot, plain = str(pid), self.fresh_profile("No phone (fictional)")
+        status = os.path.join(os.path.dirname(config.WATCH_KEYS), "receiver-status.json")
+        summary = watch_keys.summary_path(slot)
+        url = f"/api/profiles/{pid}/watch/receiver"
+
+        def got(p=pid):
+            j = self.c["robin"].get(f"/api/profiles/{p}/watch/receiver").json()
+            return j["receiver_wrote"], j["mismatch"]
+
+        def says(raw):
+            with open(status, "wb") as f:
+                f.write(raw if isinstance(raw, bytes) else crypto.seal(json.dumps(raw).encode()))
+        now = int(time.time())
+        try:
+            self.assertEqual(got(), (None, False))   # no status file: nothing said
+            says({"version": 1, "slots": {slot: now, str(plain): now}})
+            self.assertEqual(got(), (now, True))     # the receiver wrote it; the app's folder has nothing
+            self.assertEqual(got(plain), (None, False))   # a profile with no phone set up: not its business
+            os.makedirs(os.path.dirname(summary), exist_ok=True)
+            with open(summary, "wb") as f:
+                f.write(b"{}")
+            os.utime(summary, (now - 5, now - 5))
+            self.assertEqual(got(), (now, False))    # the same folder: the summary is the one it wrote
+            self.assertEqual(self.c["robin"].get(url).json()["last"], now - 5)
+            os.utime(summary, (now - 3600, now - 3600))
+            self.assertEqual(got(), (now, True))     # an old summary: what the receiver wrote since isn't here
+            says(json.dumps({"version": 1, "slots": {slot: now}}).encode())
+            self.assertEqual(got(), (now, True))     # one the version before wrote, plain, is read all the same
+            says(crypto.seal(b"not json"))
+            self.assertEqual(got(), (None, False))   # sealed, but not the receiver's
+            says(b"SGE1" + b"\0" * 40)
+            self.assertEqual(got(), (None, False))   # sealed and damaged
+            says({"version": 1, "slots": {"": now}})
+            self.assertEqual(got(), (None, False))   # only another slot's
+            s = slot.encode()
+            for bad in (b"not json", b"[]", b'{"slots": []}', {"slots": {slot: "soon"}}, {"slots": {slot: True}},
+                        {"slots": {slot: -5}}, {"slots": {slot: now + 2 * 86400}}, {"slots": {slot: 10 ** 20}},   # past tomorrow
+                        b'{"slots": {"%s": Infinity}}' % s, b'{"slots": {"%s": NaN}}' % s,
+                        b'{"slots": {"%s": %d}, "pad": "%s"}' % (s, now, b"x" * 70000),   # past the size cap
+                        b"[" * 60000, b"\xff\xfe"):
+                says(bad)
+                self.assertEqual(got(), (None, False), bad[:40] if isinstance(bad, bytes) else bad)
+            os.remove(status)
+            os.makedirs(status)   # not a file at all
+            self.assertEqual(got(), (None, False))
+        finally:
+            if os.path.isdir(status):
+                os.rmdir(status)
+            elif os.path.exists(status):
+                os.remove(status)
+            if os.path.exists(summary):
+                os.remove(summary)
+
     def test_watch_two_profiles_with_the_real_receiver(self):
         import hashlib, hmac, socket, subprocess, time, urllib.error, urllib.request
         top = os.path.dirname(os.path.dirname(config.WATCH_KEYS))   # the receiver's DATA (WATCH_DIR)
@@ -1932,6 +2328,16 @@ class Settings(unittest.TestCase):
             self.assertEqual(post(port, made["secret"], "2026-10-02", 60), 200)
             until(lambda: "2026-10-02" in days(other))
             self.assertIsInstance(self.c["lee"].get(f"/api/profiles/{other}/watch/receiver").json()["last"], int)   # Sources' overview (#166)
+            # (#1619) the receiver says when it wrote each slot, beside the secrets; one folder, so no mismatch
+            until(lambda: self.c["lee"].get(f"/api/profiles/{other}/watch/receiver").json()["receiver_wrote"])
+            st = self.c["lee"].get(f"/api/profiles/{other}/watch/receiver").json()
+            self.assertEqual((st["mismatch"], type(st["receiver_wrote"])), (False, int))
+            self.assertFalse(self.c["lee"].get(f"/api/profiles/{first}/watch/receiver").json()["mismatch"])
+            with open(os.path.join(os.path.dirname(config.WATCH_KEYS), "receiver-status.json"), "rb") as f:
+                raw = f.read()
+            self.assertEqual(raw[:4], b"SGE1")   # sealed, like every file the receiver writes
+            said = json.loads(crypto.unseal(raw))
+            self.assertEqual((said["version"], sorted(said["slots"])), (1, ["", str(other)]))   # slots and times, nothing else
             self.assertNotIn("2026-10-02", days(first))
             self.assertNotIn("2026-10-01", days(other))
             self.assertEqual(post(port, "a guess", "2026-10-03", 99), 401)
@@ -1967,6 +2373,76 @@ class Settings(unittest.TestCase):
             html = f.read()
         self.assertNotIn("<script>", html)          # strict CSP: scripts only from js/
         self.assertNotRegex(html, r"\son[a-z]+=")   # and no inline handlers
+
+
+class SavedAtOnce(unittest.TestCase):
+    """(#1563) a simple preference saved as it's changed (settings.js saveNow: Home readings, Measures ticked, Units) and
+    one sent as the page is left (saveLeft) send a whole value (a list, a map) with the one it was made from ("was"), as
+    the bar's Save does (#923): one changed since in another tab or by someone else is refused, not put back over it"""
+    DRIVE = r"""
+const vm = require('vm'), fs = require('fs');
+const sent = [], said = [];
+const ctx = vm.createContext({addEventListener() {}, document: {addEventListener() {}}, $: () => ({}), logOut() {}, SG_PAGES: {},
+  location: {pathname: '/settings.html'}, setTimeout, sent, said, sayIn: (m, t, bad) => said.push([m, t, !!bad]), toast() {},
+  T_PUT: 409, T_KEPT: {weight: 'lb', height: 'cm'},
+  api: async (path, o = {}) => {   // (a PUT refused as changed since unless T_PUT is 200; the sections read: Units as T_KEPT, none: none)
+    sent.push([path, o.method || 'GET', o.body ? JSON.parse(o.body) : null, !!o.keepalive]);
+    return o.method === 'PUT' && ctx.T_PUT === 409 ? {ok: false, status: 409, statusText: 'Conflict', json: async () => ({detail: 'Changed since (fictional).'})}
+      : o.method === 'PUT' ? {ok: true, status: 200, json: async () => ({})}
+      : {ok: true, status: 200, json: async () => ({sections: [{settings: ctx.T_KEPT ? [{key: 'units', value: ctx.T_KEPT, from: 'user'}] : []}]})}; }});
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx, {filename: 'settings.js'});
+vm.runInContext(`(async () => {
+  const item = (key, value, now, more) => { const it = Object.assign({st: {key, label: key, value, from: 'user', scope: 'user', kind: key},
+    instant: true, held: false, node: {isConnected: true, closest: () => null}, msg: key + '-msg', dirty: () => true, value: () => now,
+    sending: undefined, saved() {}, refuse() { it.refused = true; }, back(v, f) { it.wasBack = [v, f]; }, put(v, held) { it.wasPut = [v, held]; }}, more);
+    return it; };
+  const card = {sgPid: null, sgSec: {id: 'units'}, sgChanged() {}, sgTidy() {}, querySelector: () => null};
+  const units = SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'cm'});
+  saveNow(units, card);
+  await units.queue;
+  const now = [sent.splice(0), units.wasBack, units.wasPut, said.filter(s => s[0] === 'units-msg'), !!units.refused];
+  // (fix round 1) refused with nothing stored to read again: held, so leaving doesn't send it again with that was
+  T_KEPT = null;
+  const bare = SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'cm'});
+  saveNow(bare, card);
+  await bare.queue;
+  const none = [bare.wasBack, !!bare.refused, sent.splice(0).length];
+  // (fix round 1) one queued on an item drawn again since: the was its first save stored, the item drawn now's
+  T_PUT = 200;
+  const card2 = {sgPid: null, sgSec: {id: 'units'}, sgChanged() {}, sgTidy() {}, querySelector: () => null};
+  const old = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'ftin'});
+  SET_ITEMS.units = item('units', {weight: 'lb', height: 'cm'}, {weight: 'lb', height: 'cm'}, {node: {isConnected: true, closest: () => card2}});
+  saveNow(old, card);
+  await old.queue;
+  const redrawn = sent.splice(0)[0];
+  SET_ITEMS.units = item('units', {weight: 'kg', height: 'cm'}, {weight: 'lb', height: 'ftin'},
+    {sending: {weight: 'lb', height: 'cm'}, sendingRead: {was: {weight: 'kg', height: 'cm'}}, path: 'settings/user/units'});
+  SET_ITEMS.tiles = item('tiles', ['bp'], ['bp', 'weight'], {path: 'profiles/1/settings/tiles'});
+  SET_ITEMS.theme = item('theme', 'light', 'dark', {path: 'settings/user/theme'});
+  saveLeft();
+  return {now, none, redrawn, left: sent.splice(0)};
+})()`, ctx).then(out => console.log(JSON.stringify(out)));
+"""
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+    def test_sent_with_the_value_it_was_made_from(self):
+        import subprocess
+        r = subprocess.run(["node", "-e", self.DRIVE, os.path.join(ROOT, "www", "js", "settings.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        # saved at once with the value it was made from; refused (changed since): read again and shown as it is now, said
+        self.assertEqual(got["now"], [[["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "cm"}, "was": {"weight": "kg", "height": "cm"}}, True],
+                                       ["settings/user/sections", "GET", None, False]],
+                                      [{"weight": "lb", "height": "cm"}, "user"], [{"weight": "lb", "height": "cm"}, False],
+                                      [["units-msg", "Changed since (fictional).", True]], False])
+        self.assertEqual(got["none"], [None, True, 2], "refused, nothing to read again: held (the bar's Save, not leaving, sends it)")
+        self.assertEqual(got["redrawn"], ["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"}}, True])
+        # left: a whole value with the one it was made from, the one on its way when there is one, and (#1730) the one
+        # that one was made from (was_before: it may reach the server first); a single value alone
+        self.assertEqual(got["left"], [["settings/user/units", "PUT", {"value": {"weight": "lb", "height": "ftin"}, "was": {"weight": "lb", "height": "cm"},
+                                                                       "was_before": {"weight": "kg", "height": "cm"}}, True],
+                                       ["profiles/1/settings/tiles", "PUT", {"value": ["bp", "weight"], "was": ["bp"]}, True],
+                                       ["settings/user/theme", "PUT", {"value": "dark"}, True]])
 
 
 if __name__ == "__main__":

@@ -504,6 +504,14 @@ class Backups(unittest.TestCase):
             for d in leftovers[1:]:
                 os.makedirs(os.path.join(FOLDER, d, "profiles"))
             open(os.path.join(FOLDER, "notes.txt"), "w").write("kept")
+            # (#1473) a restore stopped during its key check: the backup's database copied into the data folder
+            os.makedirs(os.path.join(DATA, ".sanguity-key-check-x"))
+            open(os.path.join(DATA, ".sanguity-key-check-x", "sanguity.db"), "wb").write(b"the backup's database")
+            outside = tempfile.mkdtemp(prefix="sanguity-outside-", dir=TMP)   # a link by that name: left, and what it names
+            open(os.path.join(outside, "kept.txt"), "w").write("kept")
+            os.symlink(outside, os.path.join(DATA, ".sanguity-key-check-link"))
+            for other in (".sanguity-key-checkup", "key-check-x"):   # folders of other names stay
+                os.makedirs(os.path.join(DATA, other))
             db = dbm.connect()
             try:
                 ins = lambda kind, f, state: db.execute(
@@ -522,6 +530,13 @@ class Backups(unittest.TestCase):
                 self.assertEqual(state[rid], ("failed", backup_jobs.INTERRUPTED))
             self.assertEqual(sorted(n for n in os.listdir(FOLDER) if not backup.NAME.match(n)), ["notes.txt"])
             os.remove(os.path.join(FOLDER, "notes.txt"))
+            self.assertFalse(os.path.exists(os.path.join(DATA, ".sanguity-key-check-x")), "the key check's copy is gone (#1473)")
+            self.assertTrue(os.path.islink(os.path.join(DATA, ".sanguity-key-check-link")))
+            self.assertTrue(os.path.isfile(os.path.join(outside, "kept.txt")), "a link isn't followed")
+            for other in (".sanguity-key-checkup", "key-check-x"):
+                self.assertTrue(os.path.isdir(os.path.join(DATA, other)), other)
+            for left in (".sanguity-key-check-link", ".sanguity-key-checkup", "key-check-x"):
+                (os.remove if left.endswith("link") else os.rmdir)(os.path.join(DATA, left))
         finally:
             backup_jobs.start()
 
@@ -1128,6 +1143,60 @@ class Backups(unittest.TestCase):
             shutil.rmtree(made)
             shutil.rmtree(outside)
 
+    def test_12b_a_command_run_as_root_runs_as_the_data_folders_owner(self):   # #1538
+        """server.manage run as root (docker exec or docker run on the all-in-one image, which starts as root) with the
+        data folder another user's: it becomes that user and group (no other groups), saying so in one line, before
+        anything else, so what a restore, backup or import writes is the app's to open, not root's. As another user it
+        changes nothing; as root with a data folder root's own (or none yet: a container never started), it stays root
+        and says in one line that what it writes will be root's; one that can't switch stops, saying how to run it."""
+        from server import config
+        real_stat, done = os.stat, []
+
+        def run(euid, owner, refuse=None):
+            done.clear()
+
+            def stat_(p, *a, **kw):   # the data folder as the all-in-one image's setup leaves it: PUID:PGID's
+                if p == config.DATA_DIR and owner == "none":
+                    raise FileNotFoundError(2, "No such file or directory", p)
+                st = real_stat(p, *a, **kw)
+                if p == config.DATA_DIR and owner:
+                    st = os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, *owner) + tuple(st)[6:])
+                return st
+
+            def call(name):
+                def f(*a):
+                    if name == refuse:
+                        raise PermissionError(1, "Operation not permitted")
+                    done.append((name, *a))
+                return f
+            err = io.StringIO()
+            with mock.patch("os.geteuid", return_value=euid), mock.patch("os.stat", stat_), \
+                    mock.patch("os.setgroups", call("setgroups")), mock.patch("os.setgid", call("setgid")), \
+                    mock.patch("os.setuid", call("setuid")), \
+                    mock.patch.object(atrest, "keep_private", lambda walk=True: done.append(("keep_private",))), \
+                    contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                manage.run(["list"])
+            return err.getvalue()
+
+        said = run(0, (99, 100))
+        self.assertEqual(done[:4], [("setgroups", []), ("setgid", 100), ("setuid", 99), ("keep_private",)])
+        self.assertEqual(len([l for l in said.splitlines() if "99:100" in l]), 1, said)
+        self.assertIn(config.DATA_DIR, said)
+        said = run(0, (950, 0))   # PGID 0 with another user is an install's own choice (#1548)
+        self.assertEqual(done[:3], [("setgroups", []), ("setgid", 0), ("setuid", 950)])
+        self.assertEqual(run(1000, (99, 100)), "")
+        self.assertEqual(done[:1], [("keep_private",)])
+        for owner in ((0, 0), "none"):
+            said = run(0, owner)
+            self.assertEqual(done[:1], [("keep_private",)], owner)
+            self.assertEqual(len(said.splitlines()), 1, said)
+            self.assertIn("root", said)
+            self.assertIn("start the container once", said)
+        with self.assertRaises(SystemExit) as stop:
+            run(0, (99, 100), refuse="setuid")
+        self.assertIn("-u 99:100", str(stop.exception.code))
+        self.assertNotIn(("keep_private",), done)
+
     # ---------------------------------------------------------------- a restore keeps today's access (#917)
 
     def restore_into(self, folder, path, today=None, change=None, damage=None):
@@ -1565,6 +1634,67 @@ class Backups(unittest.TestCase):
         for n in pws:
             accounts.remove(db, uid[n])
         db.execute("DELETE FROM summary_drafts WHERE profile_id=?", (pid,))
+        db.close()
+
+    def test_13g_a_restore_keeps_todays_activity_and_logs_itself(self):   # #1522
+        """A restore that keeps today's access keeps the activity log's entries made since the backup (a viewer removed,
+        the records opened, an account event), each with its actor, but not those of a profile made since (it isn't in
+        the backup); and it logs itself, by the command line, naming the backup. Disaster recovery logs itself too."""
+        from server import activity
+        pw = "wes's fictional passphrase, long enough"
+        db = dbm.connect()
+        wes = accounts.create(db, "wes", password=pw)[0]
+        db.close()
+        pid, robin, ada = self.pid, self.uids["robin"], self.uids["ada"]
+        self.assertEqual(self.robin.put(f"/api/profiles/{pid}/members", json={"username": "wes", "role": "viewer"}, headers=H).status_code, 200)
+        viewer = client()
+        self.assertEqual(viewer.post("/api/login", json={"username": "wes", "password": pw}, headers=H).status_code, 200)
+        path = backup.create(os.path.join(TMP, "backups-1522"))
+        db = dbm.connect()
+        last = db.execute("SELECT MAX(id) FROM activity").fetchone()[0]
+        db.close()
+
+        # since the backup: the viewer opens the records, then is removed; an account event; a profile made, and logged
+        self.assertEqual(viewer.get(f"/api/profiles/{pid}/data").status_code, 200)
+        self.assertEqual(self.robin.delete(f"/api/profiles/{pid}/members/{wes}", headers=H).status_code, 200)
+        db = dbm.connect()
+        new_pid = prof.create_profile(db, "Made after 1522 (fictional)", owner_id=robin)
+        activity.log(db, "rename", {"id": robin, "username": "robin"}, new_pid, {"from": "a", "to": "b"})
+        activity.log(db, "settings.install", {"id": ada, "username": "ada"}, None, {"setting": "x", "label": "X"})
+        uma = accounts.create(db, "uma", password="uma's fictional passphrase, long enough")[0]   # an account made since
+        activity.log(db, "password", {"id": uma, "username": "uma"})
+        since = [tuple(r) for r in db.execute("SELECT id, profile_id, actor_id, actor, action FROM activity WHERE id > ? "
+                                              "AND (profile_id IS NULL OR profile_id = ?) ORDER BY id", (last, pid))]
+        db.close()
+        for row in ((pid, wes, "wes", "view"), (pid, robin, "robin", "unshare"), (None, ada, "ada", "settings.install"),
+                    (None, uma, "uma", "password")):
+            self.assertIn(row, [r[1:] for r in since])
+
+        def dangling(con):   # an entry whose account isn't one of today's (written with foreign keys off)
+            con.execute("INSERT INTO activity(at, actor_id, actor, action) VALUES(0, 999999, 'gone (fictional)', 'password')")
+        said, con = self.restore_into(os.path.join(TMP, "restored-1522"), path, today=True, change=dangling)
+        rows = [tuple(r) for r in con.execute("SELECT id, profile_id, actor_id, actor, action FROM activity WHERE id > ? "
+                                              "ORDER BY id", (last,))]
+        self.assertEqual(rows[:-2], since, "today's entries since the backup, with their actors (an account made since "
+                                           "included, as it's one of today's); none of the profile made since")
+        self.assertEqual(rows[-2][1:], (None, None, "gone (fictional)", "password"), "no account: none, the name kept")
+        name = os.path.basename(path)
+        self.assertEqual(rows[-1][1:], (None, None, "command line", "backup.restore"))
+        detail = con.execute("SELECT detail FROM activity WHERE id=?", (rows[-1][0],)).fetchone()[0]
+        self.assertEqual(json.loads(crypto.dec(detail)), {"name": name, "kept": True})
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM activity WHERE profile_id=?", (new_pid,)).fetchone()[0], 0)
+        self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+        # disaster recovery: nothing of today's to keep, and the restore logged all the same
+        said, con = self.restore_into(os.path.join(TMP, "restored-1522-none"), path)
+        got = con.execute("SELECT actor, action, detail FROM activity ORDER BY id DESC LIMIT 1").fetchone()
+        self.assertEqual(got[:2], ("command line", "backup.restore"))
+        self.assertEqual(json.loads(crypto.dec(got[2])), {"name": name, "kept": False})
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM activity WHERE id > ?", (last,)).fetchone()[0], 1)
+        db = dbm.connect()
+        prof.delete_profile(db, new_pid)
+        for u in (wes, uma):
+            accounts.remove(db, u)
         db.close()
 
     def test_14_a_restore_keeps_todays_connected_sources(self):
@@ -2191,6 +2321,108 @@ class Backups(unittest.TestCase):
             said = str(cm.exception.code)
             self.assertIn(f"The data folder {folder} can't be written by this user (Permission denied): nothing was changed.", said)
             self.assertEqual(sorted(os.listdir(folder)), before, today)
+
+    def test_21d_a_stop_just_before_the_guarded_step(self):   # #1089
+        """A stop (Ctrl-C) while the restore works out which of today's files are there to move aside, between its
+        setup and its guarded step, used to leave before-restore-<time>/ with the backup's database and the receiver's
+        data staged. Now nothing runs outside a guard: the stop stops the restore, no folder is left, nothing is staged
+        for the receiver, and today's database is as it was."""
+        path = backup.create(os.path.join(TMP, "backups-1089"))
+        folder = os.path.join(TMP, "restored-1089")
+        shutil.copytree(DATA, folder, ignore=shutil.ignore_patterns("sanguity.db*", "app.lock", "before-restore-*"))
+        src, dst = sqlite3.connect(os.path.join(DATA, "sanguity.db")), sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        src.backup(dst)
+        src.close()
+        dst.close()
+        live, keys = os.path.join(folder, "sanguity.db"), os.path.join(STORE, "keys")
+        real_lexists = os.path.lexists
+
+        def receivers():   # the receiver's keys folder: where a restore stages its data, an earlier restore's included
+            return {os.path.relpath(os.path.join(r, n), keys): read(os.path.join(r, n)) for r, _, ns in os.walk(keys) for n in ns}
+
+        def stopped(p):   # Ctrl-C as it asks whether today's database is there to move aside
+            if p == live:
+                raise KeyboardInterrupt
+            return real_lexists(p)
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=live):
+            before = live_state(), read(live), receivers()
+            with (mock.patch.object(backup, "_app_is_running", return_value=False),   # weakened: the stopped app a restore needs; the restore itself runs unmocked
+                    mock.patch.object(backup, "_other_slots", return_value=["5"]),   # weakened: another profile's receiver slot for the restore to stage, without a receiver
+                    mock.patch.object(backup.os.path, "lexists", side_effect=stopped), self.assertRaises(KeyboardInterrupt)):
+                backup.restore(path)
+            self.assertEqual([n for n in os.listdir(folder) if n.startswith("before-restore-")], [], "no folder left aside")
+            self.assertEqual(receivers(), before[2], "nothing staged for the receiver (an earlier restore's put back)")
+            self.assertEqual((live_state(), read(live)), before[:2], "today's data as it was")
+
+    def test_24_writes_reach_the_disk_before_their_rename(self):   # #1523
+        """The key file's rotation, a sealed file, an upload's stream, a backup and the Docker setup's files are flushed
+        to disk before they're renamed into place, and the rename after it: a power cut seconds later leaves the old
+        file or the new one whole, never an empty one that a database row (or the key file's name) points to."""
+        spec = importlib.util.spec_from_file_location("sanguity_docker_setup", os.path.join(ROOT, "docker", "setup.py"))
+        setup = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, SANGUITY_APP=ROOT):
+            spec.loader.exec_module(setup)
+        folder = os.path.join(TMP, "durable-1523")
+        os.makedirs(folder)
+        key = os.path.join(folder, "data_key")
+        crypto.make_key_file(key)
+
+        def add_key():
+            crypto.add_key(key)
+            return key
+
+        def write_file():
+            crypto.write_file(os.path.join(folder, "sealed"), b"A fictional note.")
+            return os.path.join(folder, "sealed")
+
+        def stream():
+            with crypto.StreamWriter(os.path.join(folder, "streamed")) as w:
+                w.write(b"A fictional upload. " * 1000)
+            return os.path.join(folder, "streamed")
+
+        def setup_write():
+            setup.write(os.path.join(folder, "watch_secret"), "fictional\n")
+            return os.path.join(folder, "watch_secret")
+
+        events, real_fsync, real_replace = [], os.fsync, os.replace
+
+        def fsync(fd):
+            st = os.fstat(fd)
+            events.append(("fsync", "folder" if stat.S_ISDIR(st.st_mode) else "file", (st.st_dev, st.st_ino)))
+            real_fsync(fd)
+
+        def replace(src, dst, *a, **kw):
+            events.append(("replace", dst))
+            real_replace(src, dst, *a, **kw)
+        for what, write in (("add_key", add_key), ("write_file", write_file), ("StreamWriter", stream),
+                            ("backup", lambda: backup.create(os.path.join(TMP, "backups-1523"))), ("setup", setup_write)):
+            with self.subTest(what):
+                events.clear()
+                with mock.patch.object(os, "fsync", fsync), mock.patch.object(os, "replace", replace):
+                    path = write()
+                self.assertIn(("replace", path), events)
+                i = events.index(("replace", path))
+                st, up = os.stat(path), os.stat(os.path.dirname(path))
+                self.assertEqual(events[i - 1] if i else None, ("fsync", "file", (st.st_dev, st.st_ino)), "the file, before its rename")
+                self.assertEqual(events[i + 1:i + 2], [("fsync", "folder", (up.st_dev, up.st_ino))], "its folder, after")
+
+    def test_24b_a_new_key_file_reaches_the_disk(self):   # #1523, its review
+        """The first key, made at first start, is on disk (and the folder's record of it) before anything is sealed
+        with it: a power cut seconds later doesn't leave an empty key file beside data it can't read."""
+        key = os.path.join(TMP, "durable-1523b", "data_key")
+        events, real_fsync = [], os.fsync
+
+        def fsync(fd):
+            st = os.fstat(fd)
+            events.append(("folder" if stat.S_ISDIR(st.st_mode) else "file", (st.st_dev, st.st_ino)))
+            real_fsync(fd)
+        with mock.patch.object(os, "fsync", fsync):
+            self.assertTrue(crypto.make_key_file(key))
+        st, up = os.stat(key), os.stat(os.path.dirname(key))
+        self.assertEqual(events, [("file", (st.st_dev, st.st_ino)), ("folder", (up.st_dev, up.st_ino))])
+        self.assertEqual(stat.S_IMODE(st.st_mode), 0o600)
+        self.assertEqual(len(crypto.Keyring(key).load()[1]), 1, "one whole key")
+        self.assertFalse(crypto.make_key_file(key), "one there already is kept")
 
     def test_21b_a_move_aside_cut_short_keeps_both_halves(self):   # #1055, its closing recheck
         """A move of profiles/ to another disk copies, then deletes: cut short between the two, part of today's profiles/

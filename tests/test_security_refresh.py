@@ -84,6 +84,7 @@ ROUTES = {
     ("POST", "/api/settings/install/notify/test"): (ADMIN, None),
     ("GET", "/api/me/notify"): (USER, None), ("PUT", "/api/me/notify"): (USER, "viewer"),
     ("POST", "/api/me/notify/topic"): (USER, None), ("POST", "/api/me/notify/test"): (USER, None),   # one's own topic
+    ("DELETE", "/api/me/notify/renewed"): (USER, None),                # its new-topic mark taken off (#1558)
     # anyone signed in: nothing of anyone's records
     ("POST", "/api/profiles"): (USER, None), ("GET", "/api/uploads/limits"): (USER, None), ("GET", "/api/lab-names"): (USER, None),
     ("GET", "/api/lab-test-pages"): (USER, None),                     # "What is this test?" pages: the app's own table (#163)
@@ -95,6 +96,7 @@ ROUTES = {
     # a profile's: viewers
     ("GET", "/api/profiles/{pid}/data"): (USER, "viewer"), ("GET", "/api/profiles/{pid}/watch"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/details"): (USER, "viewer"),   # records' details, as the page opens them (#217)
+    ("GET", "/api/profiles/{pid}/visit-workouts"): (USER, "viewer"),   # the visits workout rules count, matched here (#1468)
     ("GET", "/api/profiles/{pid}/watch/ecg/{name}"): (USER, "viewer"),   # an ECG recording's samples (#182)
     ("GET", "/api/profiles/{pid}/documents/{doc}"): (USER, "viewer"),
     ("HEAD", "/api/profiles/{pid}/documents/{doc}"): (USER, "viewer"),   # its size (#1113)
@@ -170,7 +172,7 @@ ROUTES = {
     ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/followups"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1138)
-    ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),
+    ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"), ("PATCH", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1563: done alone)
     # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
     ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/requests"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/requests"): (USER, "editor"),   # (#1133)
@@ -188,7 +190,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/cycle"): (USER, "editor"),           # cycle tracking, opt-in (#183): not viewers
     ("POST", "/api/profiles/{pid}/watch/receiver/rotate"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/shl/inspect"): (USER, "editor"), ("POST", "/api/profiles/{pid}/shl/import"): (USER, "editor"),
-    ("GET", "/api/profiles/{pid}/connect/start"): (USER, "editor"), ("POST", "/api/profiles/{pid}/connect/start"): (USER, "editor"),
+    ("POST", "/api/profiles/{pid}/connect/start"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/connections/{cid}/sync"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/connections/{cid}/reconnect"): (USER, "editor"),
     ("PATCH", "/api/profiles/{pid}/connections/{cid}"): (USER, "editor"),
@@ -214,7 +216,7 @@ ROUTES = {
     ("GET", "/api/settings/install/backups-logging"): (ADMIN, None),   # General → Backups and logging (#1002)
     ("GET", "/api/settings/install/about"): (ADMIN, None),   # Install → About (#1004)
     ("GET", "/api/settings/install/demo"): (ADMIN, None), ("POST", "/api/settings/install/demo"): (ADMIN, None),   # General → Demo profile (#1101)
-    ("DELETE", "/api/settings/install/demo"): (ADMIN, None),
+    ("DELETE", "/api/settings/install/demo"): (ADMIN, "owner"),   # (#1474) its owner, as deleting any profile
     ("GET", "/api/settings/install/restart"): (ADMIN, None), ("PUT", "/api/settings/install/restart/values"): (ADMIN, None),   # the settings that need a restart (#1121, #1173)
     ("POST", "/api/settings/install/restart"): (ADMIN, None),
     ("PUT", "/api/outside/proxy-password"): (ADMIN, None),   # (#1159) the outbound proxy's password, write-only
@@ -222,6 +224,7 @@ ROUTES = {
     ("GET", "/api/outside/log"): (USER, None),   # (#1167) recent contacts: each person's own profiles' entries, as /api/outside
     ("GET", "/api/settings/install/instance"): (ADMIN, None), ("PUT", "/api/settings/install/defaults/{key}"): (ADMIN, None),   # General → This server (#1159)
     ("POST", "/api/settings/install/updates/check"): (ADMIN, None),
+    ("POST", "/api/settings/install/updates/seen"): (ADMIN, None),   # (#1597) "Updated to X.Y.Z" read: not shown again until the next version
     ("POST", "/api/settings/install/taken/seen"): (ADMIN, None),   # General's word on what was taken from the environment (#1158)
     # General -> Text recognition (#1129): the pass, a language imported, downloaded or removed; and a document's text and
     # the search of documents' text, as the records are
@@ -355,7 +358,7 @@ class Reach(unittest.TestCase):
         table = [
             (V, [p + "/data", p + "/details?ids=1", p + "/watch", p + "/members", p + "/imports", p + "/settings", p + "/settings/sections",
                 p + "/connections", p + "/connections/warnings", p + "/calendar", p + "/journal", p + "/summary", p + "/person",
-                p + "/latest/seen"]),
+                p + "/latest/seen", p + "/visit-workouts"]),
             (E, [p + "/export", p + "/jobs", p + "/edits", p + "/watch/receiver", p + "/cycle", p + "/condition-presets"]),
             (O, [p + "/activity", p + "/links"]),
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
@@ -479,7 +482,7 @@ PLAIN = {
     "notify_optins": {"kind"}, "notify_sent": {"key", "kind", "state"},   # (#1130) ids, a kind and a state: never a message
     "oidc_identities": {"issuer", "subject"},   # (#1109) the provider's address and its id for the person: looked up by, as a credential id
     "profiles": {"name", "build_mtime", "watch_file", "uid"}, "recovery_codes": {"code_hash"}, "same_results": {"pair"},
-    "series": {"key_hash"}, "sessions": {"token_hash", "ip", "agent"}, "settings": {"key", "value"},
+    "series": {"key_hash"}, "sessions": {"token_hash", "ip", "agent", "device_hash"}, "settings": {"key", "value"},
     "share_links": {"created_name", "token_hash", "revoked_name"}, "signin_failures": {"ip", "step"},
     "smart_clients": {"name", "vendor", "issuer", "client_id", "auth", "scopes", "discovery"},
     "sync_removed": {"what"}, "sync_skipped": {"ref_hash"}, "upload_files": {"name", "file"}, "uploads": {"state"},

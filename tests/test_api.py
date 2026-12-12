@@ -148,6 +148,52 @@ class Api(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return c
 
+    def version_root(self, git):
+        """A copy of the source's top with a CHANGELOG and the given .git files, in place of the real one."""
+        d = tempfile.mkdtemp(prefix="sanguity-root-")
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(d, "CHANGELOG.md"), "w", encoding="utf-8") as f:
+            f.write("# Changelog\n\n## [Unreleased]\n\n## [0.3.0] - 2026-12-07\n\n## [0.2.1] - 2026-11-30\n")
+        os.makedirs(os.path.join(d, ".git", "refs", "heads"))
+        for name, text in git.items():
+            with open(os.path.join(d, ".git", *name.split("/")), "w", encoding="utf-8") as f:
+                f.write(text)
+        return d
+
+    def version_label(self, root, image=""):
+        from server import general
+        with mock.patch.object(general, "ROOT", root), mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": image}):  # weakened: ROOT points at a made-up checkout so the version said for it can be checked; nothing checked is skipped
+            return general.version()["label"]
+
+    def test_version_a_checkout_says_its_last_release_and_commit(self):
+        sha = "abc1234def5678" + "0" * 26
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/dev\n", "refs/heads/dev": sha + "\n"})), "0.3.0-dev (abc1234)")
+        self.assertEqual(self.version_label(self.version_root({"HEAD": sha + "\n"})), "0.3.0-dev (abc1234)")   # detached
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/x\n", "packed-refs": f"# pack-refs\n{sha} refs/heads/x\n"})),
+                         "0.3.0-dev (abc1234)")
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/gone\n"})), "0.3.0-dev")   # no commit found
+        self.assertEqual(self.version_label(tempfile.gettempdir() + "/sanguity-no-such-root"), "a checkout")   # neither
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "ref: refs/heads/dev\n", "refs/heads/dev": sha}), "dev"), "0.3.0-dev (abc1234)")
+
+    def test_version_the_image_says_its_own_version(self):
+        self.assertEqual(self.version_label(self.version_root({"HEAD": "0" * 40}), "0.3.0"), "0.3.0")
+
+    def test_version_me_and_the_command_agree_for_everyone_signed_in(self):
+        import contextlib, io
+        from server import manage
+        sha = "abc1234def5678" + "0" * 26
+        root = self.version_root({"HEAD": sha})
+        from server import general
+        with mock.patch.object(general, "ROOT", root):  # weakened: ROOT points at a made-up checkout so the version said for it can be checked; nothing checked is skipped
+            for name in ("ben",):
+                me = self.login(name).get("/api/me").json()
+                self.assertEqual(me["label"], "0.3.0-dev (abc1234)", name)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["version"])
+        self.assertEqual(out.getvalue().strip(), me["label"])
+        self.assertEqual(client().get("/api/me").status_code, 401)   # signed out: no version to see
+
     def test_a_flow(self):   # runs first: it does the first-run setup the other tests rely on
         anon = client()
         self.assertTrue(anon.get("/api/setup").json()["needed"])
@@ -180,6 +226,9 @@ class Api(unittest.TestCase):
         for typed in (CODE.replace("-", ""), CODE.replace("-", " ").lower(), " " + CODE + " "):
             r = anon.post("/api/setup", json={**weak, "code": typed}, headers=H)
             self.assertEqual(r.status_code, 400, typed)   # past the code, to the (weak) password
+        r = anon.post("/api/setup", content=json.dumps({**bad, "code": CODE, "profile_name": "bad\ud800name"}).encode("ascii"),
+                      headers={**H, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 400, r.text)   # #1569: lone surrogate in profile_name never 500s
         ben = client()
         r = ben.post("/api/setup", json={**bad, "code": CODE.lower()}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
@@ -207,6 +256,10 @@ class Api(unittest.TestCase):
         # ---- admins need a second factor of their own, except on a one-person install (issue #75)
         self.assertFalse(me["user"]["admin_needs_two_factor"])
         self.assertEqual(ben.get("/api/users").status_code, 200)   # the only account: no second factor needed
+        self.assertTrue(ben.get("/api/outside").json()["admin"])   # (#1542) solo admin without 2FA still gets admin view
+        self.assertIn("security", ben.get("/api/profiles/1/settings").json())
+        self.assertTrue(ben.get("/api/profiles/1/labmaps").json()["can_change_every"])
+        self.assertTrue(me["may_create_profiles"])
         r = ben.post("/api/users", json={"username": "alex"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertTrue(r.json()["admin_needs_two_factor"])   # not alone any more
@@ -896,9 +949,11 @@ class Api(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
         self.assertIsNone(db.execute("SELECT 1 FROM users WHERE username='new-admin'").fetchone())
         self.assertFalse(db.execute("SELECT is_admin FROM users WHERE id=?", (ivo_id,)).fetchone()[0])   # nothing changed
-        # the everyday ones don't
+        # disabling a non-sole-owner still doesn't ask; enabling a disabled account does (#1564)
         self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"disabled": True}, headers=H).status_code, 200)
-        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"disabled": False}, headers=H).status_code, 200)
+        r = ada.patch(f"/api/users/{ivo_id}", json={"disabled": False}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"))
+        self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ivo_id,)).fetchone()[0], 1)
         # the password renews it
         with self.assertLogs("sanguity.security", "WARNING") as logged:
             self.assertEqual(ada.post("/api/me/reauth", json={"secret": "not my password at all"}, headers=H).status_code, 403)
@@ -906,6 +961,7 @@ class Api(unittest.TestCase):
         r = ada.post("/api/me/reauth", json={"secret": "ada keeps a long passphrase"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertAlmostEqual(r.json()["until"], dbm.now() + config.setting("REAUTH_MINUTES") * 60, delta=5)
+        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"disabled": False}, headers=H).status_code, 200)
         r = ada.patch(f"/api/users/{ivo_id}", json={"reset_password": True}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIn("temporary_password", r.json())
@@ -915,7 +971,12 @@ class Api(unittest.TestCase):
         self.assertEqual(ada.post("/api/me/reauth", json={"secret": "000000"}, headers=H).status_code, 403)
         self.assertEqual(ada.post("/api/me/reauth", json={"secret": c}, headers=H).status_code, 200)
         self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"is_admin": True}, headers=H).status_code, 200)
-        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"is_admin": False}, headers=H).status_code, 200)   # removing: no check
+        stale()
+        r = ada.patch(f"/api/users/{ivo_id}", json={"is_admin": False}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"))   # taking admin away asks (#1564)
+        self.assertEqual(db.execute("SELECT is_admin FROM users WHERE id=?", (ivo_id,)).fetchone()[0], 1)
+        self.assertEqual(ada.post("/api/me/reauth", json={"secret": "ada keeps a long passphrase"}, headers=H).status_code, 200)
+        self.assertEqual(ada.patch(f"/api/users/{ivo_id}", json={"is_admin": False}, headers=H).status_code, 200)
         stale()
         self.assertEqual(ada.post("/api/me/reauth", json={"secret": c}, headers=H).status_code, 403)   # already used
         # and a passkey of the account's own
@@ -969,6 +1030,184 @@ class Api(unittest.TestCase):
         db.execute("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE username IN ('ada', 'ivo', 'new-admin'))")
         db.close()
 
+    def test_admin_without_second_factor_gets_member_view(self):   # #1542: non-admin routes don't leak admin view or powers
+        import json, time
+        from unittest import mock
+        from server import accounts, crypto, labmap, outside, profiles as prof, settings, twofactor, updates
+        code = lambda secret: twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        db = dbm.connect()
+        ben = self.login("ben")
+        ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
+        no2fa_pw = "no2fa keeps a long passphrase"
+        no2fa_id, _ = accounts.create(db, "no2fa1542", is_admin=True, password=no2fa_pw)
+        own_pid = prof.create_profile(db, "Own Profile 1542", owner_id=no2fa_id)
+        other_pid = prof.create_profile(db, "Other Profile 1542", owner_id=ben_id)
+        c = self.login("no2fa1542", no2fa_pw)
+        now = dbm.now()
+        # Seed outside contacts for own profile, another profile, and install-level
+        outside.record(db, own_pid, "own-1542.example.org", outside.LINK, actor="no2fa1542")
+        outside.record(db, other_pid, "other-1542.example.org", outside.LINK, actor="ben")
+        outside.record(db, None, "install-1542.example.org", outside.UPDATES, actor="ben")
+        # Seed two global (every-profile) labmaps: one unrelated, one filing own_pid's saved series
+        other_lm_id = db.execute(
+            """INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, checked)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+            (labmap.lookup("manual", "Secret Other Test 1542", "mg/dL", ""), "manual",
+             crypto.enc(json.dumps({"name": "Secret Other Test 1542", "unit": "mg/dL", "loinc": ""})),
+             crypto.enc("Glucose"), ben_id, "ben", now, now)).lastrowid
+        own_lm_id = db.execute(
+            """INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, checked)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+            (labmap.lookup("manual", "Own Filed Test 1542", "mg/dL", ""), "manual",
+             crypto.enc(json.dumps({"name": "Own Filed Test 1542", "unit": "mg/dL", "loinc": ""})),
+             crypto.enc("Glucose"), ben_id, "ben", now, now)).lastrowid
+        own_imp_id = db.execute(
+            "INSERT INTO imports(profile_id, at, origin, format) VALUES(?, ?, ?, ?)",
+            (own_pid, now, "manual", "manual")).lastrowid
+        db.execute(
+            "INSERT INTO series(profile_id, import_id, body) VALUES(?, ?, ?)",
+            (own_pid, own_imp_id,
+             crypto.enc(json.dumps({"name": "Glucose", "reported": "Own Filed Test 1542", "unit": "mg/dL"}))))
+        prev_profiles = settings.stored(db, "install").get("security.profiles")
+        prev_updates = settings.stored(db, "install").get("updates.check")
+        prev_cs = settings.stored(db, "install").get("experimental.connectedSources")
+        prev_latest = dbm.meta_get(db, updates.META)
+        made_pids = []
+        try:
+            settings.put(db, "security.profiles", "admins", by=ben_id)
+            settings.put(db, "updates.check", True, by=ben_id)
+            settings.put(db, "experimental.connectedSources", True, by=ben_id)
+            dbm.meta_set(db, updates.META, json.dumps({"checked": now, "latest": "9.9.9", "url": updates.RELEASES_PAGE + "tag/v9.9.9"}))
+
+            # 1. /api/me still flags is_admin + admin_needs_two_factor for the UI, but denies admin-only powers/views
+            with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "0.2.0"}):
+                me = c.get("/api/me").json()
+                ben_me = ben.get("/api/me").json()
+            self.assertTrue(me["user"]["is_admin"])
+            self.assertTrue(me["user"]["admin_needs_two_factor"])
+            self.assertFalse(me["may_create_profiles"])
+            self.assertIsNone(me["update"])
+            self.assertTrue(ben_me["may_create_profiles"])
+            self.assertEqual(ben_me["update"]["version"], "9.9.9")
+
+            # Profile creation refused while security.profiles == "admins"
+            r = c.post("/api/profiles", json={"name": "Refused 1542"}, headers=H)
+            self.assertEqual(r.status_code, 403, r.text)
+            r = ben.post("/api/profiles", json={"name": "Allowed 1542"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            made_pids.append(r.json()["id"])
+
+            # 2. Outside connections (/api/outside and /api/outside/log): member's view only
+            v = c.get("/api/outside").json()
+            self.assertFalse(v["admin"])
+            self.assertNotIn("switches", v)
+            self.assertNotIn("updates", v)
+            self.assertNotIn("directory", v)
+            hl_hosts = {x["host"] for x in v["health_links"]}
+            self.assertIn("own-1542.example.org", hl_hosts)
+            self.assertNotIn("other-1542.example.org", hl_hosts)
+            self.assertTrue(all(x["profile_name"] != "Other Profile 1542" for x in v["health_links"]))
+            log = c.get("/api/outside/log").json()["contacts"]
+            log_hosts = {x["host"] for x in log}
+            self.assertIn("own-1542.example.org", log_hosts)
+            self.assertNotIn("other-1542.example.org", log_hosts)
+            self.assertNotIn("install-1542.example.org", log_hosts)
+            self.assertTrue(all(x["profile"] not in (None, other_pid) for x in log))
+            # Admin with 2FA sees the whole install
+            bv = ben.get("/api/outside").json()
+            self.assertTrue(bv["admin"])
+            self.assertIn("switches", bv)
+            self.assertIn("other-1542.example.org", {x["host"] for x in bv["health_links"]})
+            blog_hosts = {x["host"] for x in ben.get("/api/outside/log").json()["contacts"]}
+            self.assertTrue({"other-1542.example.org", "install-1542.example.org"} <= blog_hosts)
+
+            # 3. Settings via own profile: no install-only values leaked on view, change, rename, reset
+            merged = c.get(f"/api/profiles/{own_pid}/settings").json()
+            self.assertNotIn("security", merged)
+            self.assertNotIn("activity", merged)
+            secs = c.get(f"/api/profiles/{own_pid}/settings/sections").json()["sections"]
+            shown_keys = {s["key"]: s for sec in secs for s in sec["settings"]}
+            self.assertNotIn("security.profiles", shown_keys)
+            self.assertNotIn("activity.keepDays", shown_keys)
+            for k, item in shown_keys.items():
+                if settings.SETTINGS[k].scope == "install":
+                    self.assertFalse(item["can_change"], k)
+            r = c.put(f"/api/profiles/{own_pid}/settings/overview.keyLabs", json={"value": ["Glucose"]}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json())
+            r = c.put(f"/api/profiles/{own_pid}/settings/labNicknames/name", json={"name": "Glucose", "to": "Sugar"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json())
+            r = c.delete(f"/api/profiles/{own_pid}/settings/overview.keyLabs", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json())
+            r = c.post(f"/api/profiles/{own_pid}/settings/reset", json={"section": "overview"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("security", r.json()["settings"])
+            # Direct install setting mutation via profile route still returns admin_two_factor_required
+            r = c.put(f"/api/profiles/{own_pid}/settings/security.profiles", json={"value": "everyone"}, headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, "admin_two_factor_required"))
+            r = c.delete(f"/api/profiles/{own_pid}/settings/security.profiles", headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, "admin_two_factor_required"))
+            r = c.post(f"/api/profiles/{own_pid}/settings/reset", json={"section": "security"}, headers=H)
+            self.assertEqual(r.status_code, 403)
+            # Admin with 2FA sees install settings
+            self.assertIn("security", ben.get("/api/profiles/1/settings").json())
+            ben_keys = {s["key"]: s for sec in ben.get("/api/profiles/1/settings/sections").json()["sections"] for s in sec["settings"]}
+            self.assertTrue(ben_keys["security.profiles"]["can_change"])
+
+            # 4. Labmaps via own profile: only matches filing own_pid, and without created_by / changed_by
+            lm = c.get(f"/api/profiles/{own_pid}/labmaps").json()
+            self.assertFalse(lm["can_change_every"])
+            every_by_id = {m["id"]: m for m in lm["every"]}
+            self.assertNotIn(other_lm_id, every_by_id)
+            self.assertIn(own_lm_id, every_by_id)
+            self.assertNotIn("created_by", every_by_id[own_lm_id])
+            self.assertNotIn("changed_by", every_by_id[own_lm_id])
+            # Admin with 2FA sees all every-profile labmaps and who made them
+            blm = ben.get("/api/profiles/1/labmaps").json()
+            self.assertTrue(blm["can_change_every"])
+            b_every = {m["id"]: m for m in blm["every"]}
+            self.assertIn(other_lm_id, b_every)
+            self.assertEqual(b_every[other_lm_id]["created_by"], "ben")
+
+            # 5. Connections list admin flag
+            self.assertFalse(c.get(f"/api/profiles/{own_pid}/connections").json()["admin"])
+            self.assertTrue(ben.get("/api/profiles/1/connections").json()["admin"])
+
+            # 6. Once no2fa adds a second factor on the multi-account server, they get the admin view
+            secret = c.post("/api/me/2fa/start", json={"password": no2fa_pw}, headers=H).json()["secret"]
+            self.assertEqual(c.post("/api/me/2fa/confirm", json={"code": code(secret), "password": no2fa_pw}, headers=H).status_code, 200)
+            self.assertTrue(c.get("/api/outside").json()["admin"])
+            self.assertIn("other-1542.example.org", {x["host"] for x in c.get("/api/outside/log").json()["contacts"]})
+            self.assertIn("security", c.get(f"/api/profiles/{own_pid}/settings").json())
+            lm2 = c.get(f"/api/profiles/{own_pid}/labmaps").json()
+            self.assertTrue(lm2["can_change_every"])
+            self.assertIn(other_lm_id, {m["id"] for m in lm2["every"]})
+            self.assertEqual({m["id"]: m for m in lm2["every"]}[other_lm_id]["created_by"], "ben")
+            self.assertTrue(c.get("/api/me").json()["may_create_profiles"])
+            self.assertTrue(c.get(f"/api/profiles/{own_pid}/connections").json()["admin"])
+            r = c.post("/api/profiles", json={"name": "Allowed After 2FA 1542"}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            made_pids.append(r.json()["id"])
+        finally:
+            for key, prev in (("security.profiles", prev_profiles), ("updates.check", prev_updates),
+                              ("experimental.connectedSources", prev_cs)):
+                if prev is None:
+                    settings.clear(db, [key], "install")
+                else:
+                    settings.put(db, key, prev, by=ben_id)
+            dbm.meta_set(db, updates.META, prev_latest)
+            db.execute("DELETE FROM labmaps WHERE id IN (?, ?)", (other_lm_id, own_lm_id))
+            db.execute("DELETE FROM outside_contacts WHERE profile_id IN (?, ?) OR (profile_id IS NULL AND purpose=?)",
+                       (own_pid, other_pid, outside.UPDATES))
+            db.execute("DELETE FROM activity WHERE action=? AND (profile_id IN (?, ?) OR profile_id IS NULL)",
+                       (outside.ACTION, own_pid, other_pid))
+            for pid in (*made_pids, own_pid, other_pid):
+                prof.delete_profile(db, pid)
+            db.execute("DELETE FROM users WHERE id=?", (no2fa_id,))
+            db.close()
+
     def test_admin_ways_into_records_need_the_fresh_check(self):   # #590: each gives an admin, or whoever they name, a profile
         from server import accounts, config, profiles as prof
         db = dbm.connect()
@@ -980,7 +1219,7 @@ class Api(unittest.TestCase):
         ben = self.login("ben")
         ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
         stale = lambda: db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now() - config.setting("REAUTH_MINUTES") * 60 - 1, ben_id))
-        refused = lambda r: self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"), r.text)
+        refused = lambda r: self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"), r.text)
         renew = lambda: self.assertEqual(ben.post("/api/me/reauth", json={"secret": PW["ben"]}, headers=H).status_code, 200)
         # disabling a profile's only owner (force): asked first as before, then the fresh check
         stale()
@@ -1005,13 +1244,185 @@ class Api(unittest.TestCase):
         renew()
         r = ben.request("DELETE", f"/api/users/{ids['zia']}", json={"confirm_name": "zia", "hand_to": "ben"}, headers=H)
         self.assertEqual((r.status_code, r.json()["handed_over"]), (200, ["Wes's (590)"]))
-        # the everyday ones still don't ask: enabling, and removing an account that hands nothing over
+        # enabling a disabled account, and removing an account that hands nothing over, also ask (#1564)
         stale()
+        refused(ben.patch(f"/api/users/{ids['wes']}", json={"disabled": False}, headers=H))
+        self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["wes"],)).fetchone()[0], 1)
+        renew()
         self.assertEqual(ben.patch(f"/api/users/{ids['wes']}", json={"disabled": False}, headers=H).status_code, 200)
         db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+        stale()
+        refused(ben.request("DELETE", f"/api/users/{ids['wes']}", json={"confirm_name": "wes", "hand_to": "ben"}, headers=H))
+        self.assertIsNotNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["wes"],)).fetchone())
+        renew()
         r = ben.request("DELETE", f"/api/users/{ids['wes']}", json={"confirm_name": "wes", "hand_to": "ben"}, headers=H)
         self.assertEqual((r.status_code, r.json()["handed_over"]), (200, []))
         db.close()
+
+    def test_removing_demoting_and_enabling_accounts_need_the_fresh_check(self):   # #1564
+        """Removing any account (plain, sole owner with force, or handing over), taking an admin's role away, and
+        enabling a disabled account (including a disabled admin) all need a fresh check; invalid or sole-owner 409
+        requests still fail before prompting."""
+        from server import accounts, config, profiles as prof
+        db = dbm.connect()
+        ids = {}
+        for name, is_admin in (("nora1564", False), ("omar1564", False), ("paul1564", True)):
+            row = db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()
+            ids[name] = row[0] if row else accounts.create(db, name, is_admin=is_admin, password=f"{name} keeps a long passphrase")[0]
+        pid = prof.create_profile(db, "Omar's (1564)", owner_id=ids["omar1564"])
+        ben = self.login("ben")
+        ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
+        stale = lambda: db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now() - config.setting("REAUTH_MINUTES") * 60 - 1, ben_id))
+        refused = lambda r: self.assertEqual((r.status_code, r.json().get("detail")), (403, "reauth_required"), r.text)
+        renew = lambda: self.assertEqual(ben.post("/api/me/reauth", json={"secret": PW["ben"]}, headers=H).status_code, 200)
+        try:
+            # invalid removal requests fail before prompting for reauth
+            stale()
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ben_id}", json={"confirm_name": "ben"}, headers=H).status_code, 400)
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ids['nora1564']}", json={"confirm_name": "wrong"}, headers=H).status_code, 400)
+            self.assertEqual(ben.request("DELETE", "/api/users/999999", json={"confirm_name": "nobody"}, headers=H).status_code, 404)
+            # removing an account that owns no profiles still needs the fresh check
+            refused(ben.request("DELETE", f"/api/users/{ids['nora1564']}", json={"confirm_name": "nora1564"}, headers=H))
+            self.assertIsNotNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["nora1564"],)).fetchone())
+            renew()
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ids['nora1564']}", json={"confirm_name": "nora1564"}, headers=H).status_code, 200)
+            self.assertIsNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["nora1564"],)).fetchone())
+            # removing a sole owner: 409 sole_owner_of still comes before reauth; force needs the fresh check
+            stale()
+            r = ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564"}, headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]["sole_owner_of"]), (409, ["Omar's (1564)"]))
+            refused(ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564", "force": True}, headers=H))
+            self.assertIsNotNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["omar1564"],)).fetchone())
+            renew()
+            self.assertEqual(ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564", "force": True}, headers=H).status_code, 200)
+            self.assertIsNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["omar1564"],)).fetchone())
+            # disabling a non-sole-owner admin works stale; turning them back on needs the fresh check
+            stale()
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)
+            refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H))
+            self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
+            renew()
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H).status_code, 200)
+            self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
+            # taking an admin's role away needs the fresh check
+            stale()
+            refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"is_admin": False}, headers=H))
+            self.assertEqual(db.execute("SELECT is_admin FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
+            renew()
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"is_admin": False}, headers=H).status_code, 200)
+            self.assertEqual(db.execute("SELECT is_admin FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
+        finally:
+            db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            db.execute("DELETE FROM users WHERE username IN ('nora1564', 'omar1564', 'paul1564')")
+            db.close()
+
+    def test_concurrent_admins_cannot_leave_install_without_admin(self):   # #1565
+        """Two admins who demote, disable or remove each other at the same moment can't both succeed and leave the
+        install with no active admin: one succeeds (200), the other is refused (403/409), and multi-field edits stay
+        atomic."""
+        import threading
+        from server import accounts, crypto, twofactor
+        db = dbm.connect()
+        other_admins = [r[0] for r in db.execute("SELECT id FROM users WHERE is_admin=1")]
+        real_fresh, real_sole = main.fresh, accounts.sole_owned
+
+        def active_admins():
+            return db.execute("SELECT COUNT(*) FROM users WHERE is_admin=1 AND disabled=0").fetchone()[0]
+
+        def make_pair():
+            db.execute("DELETE FROM users WHERE username IN ('adm1565a', 'adm1565b')")
+            db.execute("UPDATE users SET is_admin=0")
+            ids, clients = {}, {}
+            for name in ("adm1565a", "adm1565b"):
+                pw = f"{name} keeps a long passphrase"
+                ids[name] = accounts.create(db, name, is_admin=True, password=pw)[0]
+                clients[name] = self.login(name, pw)
+                db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), ids[name]))
+            self.assertEqual(active_admins(), 2)
+            return ids, clients
+
+        def together(send):
+            """Hold each of two concurrent admin requests right before its write until the other is there too."""
+            met, seen, lock = threading.Barrier(2), set(), threading.Lock()
+
+            def wait_once():
+                tid = threading.get_ident()
+                with lock:
+                    hold = tid not in seen and len(seen) < 2
+                    if hold:
+                        seen.add(tid)
+                if hold:
+                    met.wait(timeout=5)
+
+            def wrapped_fresh(*a, **kw):
+                r = real_fresh(*a, **kw)
+                wait_once()
+                return r
+
+            def wrapped_sole(*a, **kw):
+                r = real_sole(*a, **kw)
+                wait_once()
+                return r
+
+            out = [None, None]
+            with mock.patch.object(main, "fresh", wrapped_fresh), mock.patch.object(accounts, "sole_owned", wrapped_sole):   # weakened: barrier wrapper calls real fresh/sole_owned unchanged to align both threads before the write
+                threads = [threading.Thread(target=lambda i=i: out.__setitem__(i, send(i))) for i in (0, 1)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+            return out
+
+        try:
+            # 1. Mutual demotion
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"is_admin": False}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"is_admin": False}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 2. Mutual disable
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"disabled": True}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"disabled": True}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 3. Mutual removal
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].request("DELETE", f"/api/users/{ids['adm1565b']}", json={"confirm_name": "adm1565b"}, headers=H)
+                                      if i == 0 else c["adm1565b"].request("DELETE", f"/api/users/{ids['adm1565a']}", json={"confirm_name": "adm1565a"}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 4. Mixed: one demotes while the other disables
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"is_admin": False}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"disabled": True}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+
+            # 5. Atomic multi-field edit: a rejected demotion + password reset must not partially reset the winner's password
+            ids, c = make_pair()
+            got = together(lambda i: (c["adm1565a"].patch(f"/api/users/{ids['adm1565b']}", json={"is_admin": False}, headers=H)
+                                      if i == 0 else c["adm1565b"].patch(f"/api/users/{ids['adm1565a']}", json={"is_admin": False, "reset_password": True}, headers=H)).status_code)
+            self.assertEqual(got.count(200), 1, got)
+            self.assertIn(max(got), (403, 409), got)
+            self.assertEqual(active_admins(), 1)
+            a_row = db.execute("SELECT is_admin, must_change_pw FROM users WHERE id=?", (ids["adm1565a"],)).fetchone()
+            if got[0] == 200:
+                self.assertEqual((a_row["is_admin"], a_row["must_change_pw"]), (1, 0))
+            else:
+                self.assertEqual((a_row["is_admin"], a_row["must_change_pw"]), (0, 1))
+        finally:
+            db.execute("DELETE FROM users WHERE username IN ('adm1565a', 'adm1565b')")
+            for aid in other_admins:
+                db.execute("UPDATE users SET is_admin=1 WHERE id=?", (aid,))
+            db.close()
 
     def test_a_phone_secret_ends_with_its_makers_access(self):   # #929
         """The profile's phone upload secret, made by an editor, is taken away when they lose access to change the
@@ -1100,6 +1511,491 @@ class Api(unittest.TestCase):
         r = gus.post("/api/me/2fa/confirm", json={"code": code(secret), "password": "gus keeps a long passphrase"}, headers=H)
         self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10))
         self.assertTrue(gus.get("/api/me/2fa").json()["on"])
+        db.close()
+
+    def test_turning_on_a_second_factor_signs_out_other_password_only_sessions(self):   # #1568
+        """Turning on the authenticator app, or adding the account's first passkey, ends its other sessions and forgets
+        its other known browsers: someone holding a session made with the password alone doesn't keep it, nor on a
+        server requiring two-factor pass without a second step. This one stays; other accounts' sessions stay; a
+        second factor added beside one already there ends nothing."""
+        import time
+        from server import accounts, twofactor
+        code = lambda secret: twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        db = dbm.connect()
+        for name in ("ivy1568", "jem1568", "ola1568"):
+            if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+                accounts.create(db, name, password=f"{name} keeps a long passphrase")
+        uid = lambda name: db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+        known = lambda name: db.execute("SELECT COUNT(*) FROM devices WHERE user_id=?", (uid(name),)).fetchone()[0]
+        ola = self.login("ola1568", "ola1568 keeps a long passphrase")   # another account's session
+        # (a) the authenticator app: the other device signed out and forgotten, this one kept
+        ivy = self.login("ivy1568", "ivy1568 keeps a long passphrase")
+        ivy_other = self.login("ivy1568", "ivy1568 keeps a long passphrase")
+        self.assertEqual(known("ivy1568"), 2)
+        secret = ivy.post("/api/me/2fa/start", json={"password": "ivy1568 keeps a long passphrase"}, headers=H).json()["secret"]
+        r = ivy.post("/api/me/2fa/confirm", json={"code": code(secret), "password": "ivy1568 keeps a long passphrase"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 1), r.text)
+        self.assertEqual(ivy_other.get("/api/me").status_code, 401)
+        self.assertEqual(ivy.get("/api/me").status_code, 200)
+        self.assertEqual(known("ivy1568"), 1)
+        # (c) a passkey beside the authenticator app ends nothing
+        db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid("ivy1568"),))   # (each code once)
+        c = client()
+        t = c.post("/api/login", json={"username": "ivy1568", "password": "ivy1568 keeps a long passphrase"}, headers=H).json()["ticket"]
+        self.assertEqual(c.post("/api/login/code", json={"ticket": t, "code": code(secret)}, headers=H).status_code, 200)
+        o = ivy.post("/api/me/passkeys/options", json={"password": "ivy1568 keeps a long passphrase"}, headers=O).json()
+        r = ivy.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "Phone"}, headers=O)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 0), r.text)
+        self.assertEqual(c.get("/api/me").status_code, 200)
+        # (b) the account's first passkey: the other device signed out and forgotten, this one kept
+        jem = self.login("jem1568", "jem1568 keeps a long passphrase")
+        jem_other = self.login("jem1568", "jem1568 keeps a long passphrase")
+        key = SoftKey()
+        o = jem.post("/api/me/passkeys/options", json={"password": "jem1568 keeps a long passphrase"}, headers=O).json()
+        r = jem.post("/api/me/passkeys", json={"state": o["state"], "credential": key.create(o["options"]), "name": "Phone"}, headers=O)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 1), r.text)
+        self.assertEqual(jem_other.get("/api/me").status_code, 401)
+        self.assertEqual(jem.get("/api/me").status_code, 200)
+        self.assertEqual(known("jem1568"), 1)
+        # (c) a second passkey ends nothing
+        KEYS["jem1568"] = key
+        try:
+            jem_again = self.login("jem1568", "jem1568 keeps a long passphrase")   # (its second step with the first passkey)
+        finally:
+            KEYS.pop("jem1568")
+        o = jem.post("/api/me/passkeys/options", json={"password": "jem1568 keeps a long passphrase"}, headers=O).json()
+        r = jem.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "Key"}, headers=O)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 0), r.text)
+        self.assertEqual(jem_again.get("/api/me").status_code, 200)
+        # (c) the authenticator app beside a passkey ends nothing: the sessions made since passed a second step
+        secret = jem.post("/api/me/2fa/start", json={"password": "jem1568 keeps a long passphrase"}, headers=H).json()["secret"]
+        r = jem.post("/api/me/2fa/confirm", json={"code": code(secret), "password": "jem1568 keeps a long passphrase"}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("signed_out_elsewhere")), (200, 0), r.text)
+        self.assertEqual(jem_again.get("/api/me").status_code, 200)
+        self.assertEqual(known("jem1568"), 2)
+        # (d) the other account's session through all of it
+        self.assertEqual(ola.get("/api/me").status_code, 200)
+        self.assertEqual(known("ola1568"), 1)
+        db.close()
+
+    def test_password_sign_in_racing_a_first_second_factor_asks_for_the_second_step(self):   # #1568's review
+        """A sign-in that read the account before the authenticator app was turned on, and finishes its slow password
+        check after, asks for the second step: it starts no session the sign-out of other devices never ended."""
+        import time
+        from server import accounts, crypto, twofactor
+        PWR = "rae1568 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='rae1568'").fetchone():
+            accounts.create(db, "rae1568", password=PWR)
+        uid = db.execute("SELECT id FROM users WHERE username='rae1568'").fetchone()[0]
+        secret, real = twofactor.new_secret(), main._password_right
+
+        def meanwhile(*a, **k):   # the authenticator turned on (from another session) during the password's hash
+            ok = real(*a, **k)
+            x = dbm.connect()
+            x.execute("UPDATE users SET totp_secret=?, totp_last_step=0 WHERE id=?", (crypto.enc(secret), uid))
+            x.close()
+            return ok
+        c = client()
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the second factor lands mid-sign-in; the second-step decision is what is tested
+            r = c.post("/api/login", json={"username": "rae1568", "password": PWR}, headers=H)
+        self.assertEqual((r.status_code, r.json().get("two_factor")), (200, True), r.text)
+        self.assertEqual(c.get("/api/me").status_code, 401)
+        r = c.post("/api/login/code", json={"ticket": r.json()["ticket"],
+                                            "code": twofactor._code(secret, int(time.time() // twofactor.PERIOD))}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)   # the second step, then signed in
+        db.close()
+
+    def _password_change_during_sign_in(self, name, old, new, pre_pepper=False):
+        """(#1727) Someone signs in with account name's old password while its owner, signed in elsewhere, changes it
+        to new: the owner's change lands while the old password is being checked. pre_pepper: the stored hash is one
+        from before the pepper, which a sign-in replaces. -> (the sign-in's answer, its client, the owner's client)"""
+        from server import accounts
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+            accounts.create(db, name, password=old)
+        owner = self.login(name, old)
+        if pre_pepper:
+            db.execute("UPDATE users SET pw_hash=? WHERE username=?", (sec._ph.hash(old), name))
+        db.close()
+        real, changed = main._password_right, []
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not changed:   # (once: the change checks a password too)
+                changed.append(None)
+                changed[0] = owner.post("/api/me/password", json={"current": old, "new": new}, headers=H)
+            return ok
+        other = client()
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the change lands mid-sign-in; the session start's check is what is tested
+            r = other.post("/api/login", json={"username": name, "password": old}, headers=H)
+        self.assertEqual(changed[0].status_code, 200, changed[0].text)
+        return r, other, owner
+
+    def test_a_sign_in_checked_as_the_password_changes_starts_no_session(self):   # #1727
+        """A sign-in with the old password whose check straddles a password change is refused as a wrong password
+        would be: it starts no session that the change's sign-out of other devices never ended."""
+        old, new = "uma1727 keeps a long passphrase", "uma1727 chose another passphrase"
+        r, other, owner = self._password_change_during_sign_in("uma1727", old, new)
+        self.assertEqual((r.status_code, r.json().get("detail")), (401, "Wrong username or password."), r.text)
+        self.assertEqual(other.get("/api/me").status_code, 401)
+        self.assertEqual(owner.get("/api/me").status_code, 200)
+        self.assertEqual(client().post("/api/login", json={"username": "uma1727", "password": old}, headers=H).status_code, 401)
+        self.login("uma1727", new)
+
+    def test_a_pre_pepper_rehash_doesnt_undo_a_password_change(self):   # #1727
+        """A sign-in that replaces a hash from before the pepper, checked as the password changes, doesn't write the
+        old password's hash over the new one: the new password signs in, the old one doesn't."""
+        old, new = "vic1727 keeps a long passphrase", "vic1727 chose another passphrase"
+        r, other, owner = self._password_change_during_sign_in("vic1727", old, new, pre_pepper=True)
+        self.assertEqual(client().post("/api/login", json={"username": "vic1727", "password": new}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login", json={"username": "vic1727", "password": old}, headers=H).status_code, 401)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(other.get("/api/me").status_code, 401)
+
+    def test_a_passkey_sign_in_as_its_passkey_is_removed_starts_no_session(self):   # #1727
+        """A passkey sign-in (on its own, or as the second step) checked as that passkey is removed from another
+        session is refused as a passkey not registered here is: it starts no session the removal's sign-out never
+        ended. On its own the removal lands right after the passkey's check; as the second step, right after its
+        ticket is taken, as the removal drops a ticket it finds (#1566)."""
+        from server import accounts, passkeys
+        pw = "wes1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='wes1727'").fetchone():
+            accounts.create(db, "wes1727", password=pw)
+        db.close()
+        owner = self.login("wes1727", pw)
+        for second_step in (False, True):
+            key = SoftKey()
+            pk = self.add_passkey(owner, pw, key)
+            removed = []
+            where = (main._tickets, "consume") if second_step else (passkeys, "authenticate")
+            real = getattr(*where)
+
+            def meanwhile(*a, **k):
+                out = real(*a, **k)
+                if out and not removed:   # the owner removes it while its sign-in is under way
+                    removed.append(owner.request("DELETE", f"/api/me/passkeys/{pk}", json={"password": pw}, headers=H))
+                return out
+            other = client()
+            ticket = other.post("/api/login", json={"username": "wes1727", "password": pw}, headers=H).json()["ticket"] if second_step else None
+            o = other.post("/api/login/passkey/options", json={"ticket": ticket} if ticket else {}, headers=O).json()
+            with mock.patch.object(*where, meanwhile):   # weakened: the removal lands between the passkey's check (or its ticket's taking) and the session's start; that start's check is what is tested
+                r = other.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"]),
+                                                           **({"ticket": ticket} if ticket else {})}, headers=O)
+            self.assertEqual(removed[0].status_code, 200, removed[0].text)
+            self.assertEqual((r.status_code, r.json().get("detail")), (401, passkeys.STALE), (second_step, r.text))
+            self.assertEqual(other.get("/api/me").status_code, 401, second_step)
+            self.assertEqual(owner.get("/api/me").status_code, 200)
+
+    def test_a_sign_in_checked_as_its_account_is_disabled_starts_no_session(self):   # #1727
+        """An account disabled while its right password is being checked, or right after its passkey second step's
+        ticket is taken, is refused: no session is started for it."""
+        from server import accounts
+        pw = "xan1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='xan1727'").fetchone():
+            accounts.create(db, "xan1727", password=pw)
+        uid = db.execute("SELECT id FROM users WHERE username='xan1727'").fetchone()[0]
+        owner = self.login("xan1727", pw)
+        key = SoftKey()
+        sessions = lambda: db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (uid,)).fetchone()[0]   # noqa: E731
+        for second_step in (False, True):
+            db.execute("UPDATE users SET disabled=0 WHERE id=?", (uid,))
+            if second_step:   # (the password alone first, with no second factor yet)
+                self.add_passkey(owner, pw, key)
+            where = (main._tickets, "consume") if second_step else (main, "_password_right")
+            real, done = getattr(*where), []
+
+            def meanwhile(*a, **k):
+                out = real(*a, **k)
+                if out and not done:   # an admin disables the account meanwhile
+                    done.append(dbm.connect().execute("UPDATE users SET disabled=1 WHERE id=?", (uid,)))
+                return out
+            other, before = client(), sessions()
+            with mock.patch.object(*where, meanwhile):   # weakened: the account is disabled between the check and the session's start; that start's check is what is tested
+                r = other.post("/api/login", json={"username": "xan1727", "password": pw}, headers=H)
+                if second_step:
+                    t = r.json()["ticket"]
+                    o = other.post("/api/login/passkey/options", json={"ticket": t}, headers=O).json()
+                    r = other.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"]), "ticket": t}, headers=O)
+            self.assertTrue(done, second_step)
+            self.assertEqual(r.status_code, 401, (second_step, r.text))
+            self.assertEqual(sessions(), before, second_step)
+        db.close()
+
+    def test_a_second_step_whose_password_changed_starts_no_session(self):   # #1727's review
+        """A second step (an authenticator code, a passkey or a recovery code) whose ticket is taken just before the
+        password its first step checked is changed starts no session: it's refused as a ticket that took too long is,
+        and a recovery code it brought stays unused."""
+        import time
+        from server import accounts, crypto, twofactor
+        pws = ["yul1727 keeps a long passphrase", "yul1727 chose another passphrase", "yul1727 picked a third passphrase",
+               "yul1727 settled on a fourth passphrase"]
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='yul1727'").fetchone():
+            accounts.create(db, "yul1727", password=pws[0])
+        uid = db.execute("SELECT id FROM users WHERE username='yul1727'").fetchone()[0]
+        secret, recovery = twofactor.new_secret(), twofactor.new_recovery_codes()[0]
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0 WHERE id=?", (crypto.enc(secret), uid))
+        db.execute("INSERT INTO recovery_codes(user_id, code_hash) VALUES(?, ?)", (uid, twofactor.recovery_hash(recovery)))
+
+        def code():
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            return twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        owner = client()
+        t = owner.post("/api/login", json={"username": "yul1727", "password": pws[0]}, headers=H).json()["ticket"]
+        self.assertEqual(owner.post("/api/login/code", json={"ticket": t, "code": code()}, headers=H).status_code, 200)
+        key = SoftKey()
+        self.add_passkey(owner, pws[0], key)   # (beside the app: ends nothing)
+        for n, step in enumerate(("code", "passkey", "recovery code")):
+            now, then = pws[n], pws[n + 1]
+            other = client()
+            t = other.post("/api/login", json={"username": "yul1727", "password": now}, headers=H).json()["ticket"]
+            real, done = main._tickets.consume, []
+
+            def meanwhile(*a, **k):
+                out = real(*a, **k)
+                if out and not done:   # the owner changes the password meanwhile
+                    done.append(owner.post("/api/me/password", json={"current": now, "new": then}, headers=H))
+                return out
+            with mock.patch.object(main._tickets, "consume", meanwhile):   # weakened: the change lands between the ticket's taking and the session's start; that start's check is what is tested
+                if step == "passkey":
+                    o = other.post("/api/login/passkey/options", json={"ticket": t}, headers=O).json()
+                    r = other.post("/api/login/passkey", json={"state": o["state"], "credential": key.get(o["options"]), "ticket": t}, headers=O)
+                else:
+                    r = other.post("/api/login/code", json={"ticket": t, "code": code() if step == "code" else recovery}, headers=H)
+            self.assertEqual(done[0].status_code, 200, done[0].text)
+            self.assertEqual((r.status_code, r.json().get("detail")), (401, "That took too long. Enter your password again."), (step, r.text))
+            self.assertEqual(other.get("/api/me").status_code, 401, step)
+            self.assertEqual(owner.get("/api/me").status_code, 200, step)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchone()[0], 1)
+        db.close()
+
+    def test_an_account_disabled_during_its_code_step_starts_no_session(self):   # #1727's review
+        """An account disabled (by an admin) right after its authenticator code step's ticket is taken: the code step
+        is refused as a ticket gone stale, and no session is started for it."""
+        import time
+        from server import accounts, crypto, twofactor
+        pw = "ned1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='ned1727'").fetchone():
+            accounts.create(db, "ned1727", password=pw)
+        uid = db.execute("SELECT id FROM users WHERE username='ned1727'").fetchone()[0]
+        secret = twofactor.new_secret()
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0, disabled=0 WHERE id=?", (crypto.enc(secret), uid))
+        c = client()
+        t = c.post("/api/login", json={"username": "ned1727", "password": pw}, headers=H).json()["ticket"]
+        real, done = main._tickets.consume, []
+
+        def meanwhile(*a, **k):
+            out = real(*a, **k)
+            if out and not done:   # an admin disables the account meanwhile
+                done.append(dbm.connect().execute("UPDATE users SET disabled=1 WHERE id=?", (uid,)))
+            return out
+        before = db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (uid,)).fetchone()[0]
+        with mock.patch.object(main._tickets, "consume", meanwhile):   # weakened: the account is disabled between the ticket's taking and the session's start; that start's check is what is tested
+            r = c.post("/api/login/code", json={"ticket": t, "code": twofactor._code(secret, int(time.time() // twofactor.PERIOD))}, headers=H)
+        self.assertTrue(done)
+        self.assertEqual((r.status_code, r.json().get("detail")), (401, "That took too long. Enter your password again."), r.text)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (uid,)).fetchone()[0], before)
+        db.close()
+
+    def test_two_sign_ins_racing_a_rehash_both_start(self):   # #1727's review
+        """Two sign-ins with the right password on a hash from before the pepper, the second checked and started while
+        the first is being checked: the first finds the hash replaced by the second's rehash, checks the password
+        against the new one, and starts too."""
+        from server import accounts
+        pw = "gus1727 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='gus1727'").fetchone():
+            accounts.create(db, "gus1727", password=pw)
+        db.execute("UPDATE users SET pw_hash=? WHERE username='gus1727'", (sec._ph.hash(pw),))   # (from before the pepper)
+        db.close()
+        real, other = main._password_right, []
+        first, second = client(), client()
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not other:   # the person's other device signs in meanwhile
+                other.append(None)   # (marked first: that sign-in checks a password too)
+                other[0] = second.post("/api/login", json={"username": "gus1727", "password": pw}, headers=H)
+            return ok
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the other sign-in's rehash lands mid-check; the session start's check is what is tested
+            r = first.post("/api/login", json={"username": "gus1727", "password": pw}, headers=H)
+        self.assertEqual(other[0].status_code, 200, other[0].text)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((first.get("/api/me").status_code, second.get("/api/me").status_code), (200, 200))
+
+    def test_a_password_change_over_an_admins_reset_mid_check_is_refused(self):   # #1727's review
+        """A password change whose current password is checked as an admin resets the account (which ends that
+        session) doesn't land over the one-time password: it's refused as from a session that has ended."""
+        from server import accounts
+        old, mine = "zed1727 keeps a long passphrase", "zed1727 wanted this passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='zed1727'").fetchone():
+            accounts.create(db, "zed1727", password=old)
+        uid = db.execute("SELECT id FROM users WHERE username='zed1727'").fetchone()[0]
+        db.close()
+        c = self.login("zed1727", old)
+        real, temp = main._password_right, []
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not temp:   # an admin's reset meanwhile
+                x = dbm.connect()
+                temp.append(accounts.set_temp_password(x, uid))
+                x.close()
+            return ok
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the reset lands mid-check; the change's own check is what is tested
+            r = c.post("/api/me/password", json={"current": old, "new": mine}, headers=H)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(client().post("/api/login", json={"username": "zed1727", "password": temp[0]}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login", json={"username": "zed1727", "password": mine}, headers=H).status_code, 401)
+
+    def test_two_factor_off_from_a_session_ended_mid_check_is_refused(self):   # #1727's review
+        """Turning the authenticator app off, with the password checked as the owner changes it from another session
+        (which ends this one), is refused: two-factor stays on and no fresh session is started for it."""
+        import time
+        from server import accounts, crypto, twofactor
+        old, new = "abe1727 keeps a long passphrase", "abe1727 chose another passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='abe1727'").fetchone():
+            accounts.create(db, "abe1727", password=old)
+        uid = db.execute("SELECT id FROM users WHERE username='abe1727'").fetchone()[0]
+        secret = twofactor.new_secret()
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0 WHERE id=?", (crypto.enc(secret), uid))
+
+        def signed_in():
+            c = client()
+            t = c.post("/api/login", json={"username": "abe1727", "password": old}, headers=H).json()["ticket"]
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            r = c.post("/api/login/code", json={"ticket": t, "code": twofactor._code(secret, int(time.time() // twofactor.PERIOD))}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            return c
+        owner, other = signed_in(), signed_in()
+        real, done = main._password_right, []
+
+        def meanwhile(*a, **k):
+            ok = real(*a, **k)
+            if not done:   # the owner changes the password meanwhile (marked first: the change checks one too)
+                done.append(None)
+                done[0] = owner.post("/api/me/password", json={"current": old, "new": new}, headers=H)
+            return ok
+        with mock.patch.object(main, "_password_right", meanwhile):   # weakened: stands in for the slow password check so the change lands mid-check; the turning off's own check is what is tested
+            r = other.post("/api/me/2fa/off", json={"password": old}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(other.get("/api/me").status_code, 401)
+        self.assertIsNotNone(db.execute("SELECT totp_secret FROM users WHERE id=?", (uid,)).fetchone()[0])
+        self.assertEqual(owner.get("/api/me").status_code, 200)
+        db.close()
+
+    def _during_password_check(self, action):
+        """(#1727's review) A patch of main._password_right that runs action() once, right after the next check returns;
+        -> (the patch, the list action's answer goes in)"""
+        real, done = main._password_right, []
+
+        def checked(*a, **k):
+            ok = real(*a, **k)
+            if not done:
+                done.append(None)   # (marked first: action may check a password too)
+                done[0] = action()
+            return ok
+        return mock.patch.object(main, "_password_right", checked), done   # weakened: stands in for the slow password check so another request lands mid-check; the checks after it are what is tested
+
+    def test_a_password_change_racing_a_rehash_goes_on(self):   # #1727's review
+        """A password change whose current password is checked as another device's sign-in replaces the hash from
+        before the pepper (the same password, hashed anew) goes on: its session stays, and the new password signs in."""
+        from server import accounts
+        old, new = "ivo1727 keeps a long passphrase", "ivo1727 chose another passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='ivo1727'").fetchone():
+            accounts.create(db, "ivo1727", password=old)
+        me = self.login("ivo1727", old)
+        db.execute("UPDATE users SET pw_hash=? WHERE username='ivo1727'", (sec._ph.hash(old),))   # (from before the pepper)
+        db.close()
+        patch, done = self._during_password_check(lambda: client().post("/api/login", json={"username": "ivo1727", "password": old}, headers=H))
+        with patch:
+            r = me.post("/api/me/password", json={"current": old, "new": new}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(me.get("/api/me").status_code, 200)
+        self.login("ivo1727", new)
+
+    def test_a_password_change_sent_twice_keeps_its_session(self):   # #1727's review
+        """The password form sent twice from one session (a double-click, or two tabs): the second, whose current
+        password was checked as the first changed it, is refused with 403, saying so, never 401, which the pages read as
+        signed out (#1224); the session stays, and the first's password is the one that signs in."""
+        from server import accounts
+        old, one, two = "jan1727 keeps a long passphrase", "jan1727 tab one's passphrase", "jan1727 tab two's passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='jan1727'").fetchone():
+            accounts.create(db, "jan1727", password=old)
+        db.close()
+        me = self.login("jan1727", old)
+        patch, done = self._during_password_check(lambda: me.post("/api/me/password", json={"current": old, "new": one}, headers=H))
+        with patch:
+            r = me.post("/api/me/password", json={"current": old, "new": two}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 403, r.text)
+        self.assertIn("changed", r.json()["detail"])
+        self.assertEqual(me.get("/api/me").status_code, 200)
+        self.login("jan1727", one)
+        self.assertEqual(client().post("/api/login", json={"username": "jan1727", "password": two}, headers=H).status_code, 401)
+
+    def test_two_factor_start_from_a_session_ended_mid_check_is_refused(self):   # #1727's review
+        """Starting the authenticator app's setup, with the password checked as the owner changes it from another
+        session (which ends this one), is refused: no secret is given out or kept waiting, so the owner's own setup
+        doesn't hand out one the ended session holds."""
+        from server import accounts
+        old, new = "kai1727 keeps a long passphrase", "kai1727 chose another passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='kai1727'").fetchone():
+            accounts.create(db, "kai1727", password=old)
+        owner, other = self.login("kai1727", old), self.login("kai1727", old)
+        patch, done = self._during_password_check(lambda: owner.post("/api/me/password", json={"current": old, "new": new}, headers=H))
+        with patch:
+            r = other.post("/api/me/2fa/start", json={"password": old}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertIsNone(db.execute("SELECT totp_pending FROM users WHERE username='kai1727'").fetchone()[0])
+        self.assertEqual(owner.post("/api/me/2fa/start", json={"password": new}, headers=H).status_code, 200)
+        db.close()
+
+    def test_first_second_factor_drops_in_flight_sign_in_tickets(self):   # #1568's review
+        """A ticket made by a password step before the authenticator app or a first passkey was turned on (from
+        another session) no longer finishes its sign-in; a new one, after, does."""
+        import time
+        from server import accounts, twofactor
+        code = lambda secret: twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        db = dbm.connect()
+        for name in ("sol1568", "tam1568"):
+            if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+                accounts.create(db, name, password=f"{name} keeps a long passphrase")
+        uid = lambda name: db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+        # the authenticator app: a ticket from before it, refused with a right code; one made after takes it
+        sol = self.login("sol1568", "sol1568 keeps a long passphrase")
+        old = main._tickets.issue(uid("sol1568"))   # (a password step made it as the app was being turned on)
+        secret = sol.post("/api/me/2fa/start", json={"password": "sol1568 keeps a long passphrase"}, headers=H).json()["secret"]
+        r = sol.post("/api/me/2fa/confirm", json={"code": code(secret), "password": "sol1568 keeps a long passphrase"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid("sol1568"),))   # (each code once)
+        c = client()
+        self.assertEqual(c.post("/api/login/code", json={"ticket": old, "code": code(secret)}, headers=H).status_code, 401)
+        self.assertEqual(c.get("/api/me").status_code, 401)
+        t = c.post("/api/login", json={"username": "sol1568", "password": "sol1568 keeps a long passphrase"}, headers=H).json()["ticket"]
+        self.assertEqual(c.post("/api/login/code", json={"ticket": t, "code": code(secret)}, headers=H).status_code, 200)
+        # a first passkey: a ticket from before it can't start its passkey step; one made after can
+        tam, key = self.login("tam1568", "tam1568 keeps a long passphrase"), SoftKey()
+        old = main._tickets.issue(uid("tam1568"))
+        self.add_passkey(tam, "tam1568 keeps a long passphrase", key)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": old}, headers=O).status_code, 401)
+        KEYS["tam1568"] = key
+        try:
+            self.assertEqual(self.login("tam1568", "tam1568 keeps a long passphrase").get("/api/me").status_code, 200)
+        finally:
+            KEYS.pop("tam1568")
         db.close()
 
     def test_wrong_codes_since_the_last_right_one_stop_code_sign_in(self):   # #928
@@ -1196,8 +2092,13 @@ class Api(unittest.TestCase):
         if not db.execute("SELECT 1 FROM users WHERE username='hal'").fetchone():
             accounts.create(db, "hal", password="hal keeps a long passphrase")
         hal = self.login("hal", "hal keeps a long passphrase")
-        other = self.login("hal", "hal keeps a long passphrase")   # another device
-        pk = self.add_passkey(hal, "hal keeps a long passphrase", SoftKey())
+        key = SoftKey()
+        pk = self.add_passkey(hal, "hal keeps a long passphrase", key)
+        KEYS["hal"] = key   # another device, signed in after the passkey (a first passkey signs out the others: #1568)
+        try:
+            other = self.login("hal", "hal keeps a long passphrase")
+        finally:
+            KEYS.pop("hal")
         gone = lambda: db.execute("SELECT COUNT(*) FROM passkeys WHERE id=?", (pk,)).fetchone()[0] == 0
         self.assertEqual(hal.delete(f"/api/me/passkeys/{pk}", headers=H).status_code, 422)
         with self.assertLogs("sanguity.security", "WARNING") as logged:
@@ -1303,6 +2204,141 @@ class Api(unittest.TestCase):
         db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL WHERE id=?", (uid,))
         db.execute("DELETE FROM recovery_codes WHERE user_id=?", (uid,))
         db.close()
+
+    def test_unicode_digits_in_authenticator_codes(self):   # #1562
+        """Full-width and Arabic-Indic digits work wherever an authenticator code is checked (turning 2FA on, sign-in,
+        fresh check, new recovery codes) without 500ing or counting as a wrong code; non-ASCII non-digits such as
+        superscripts, fractions, and lone surrogates are cleanly refused and never 500."""
+        import hashlib, time
+        from server import accounts, twofactor
+        PWW = "uni1562 keeps a long passphrase"
+        fw = lambda s: s.translate(str.maketrans("0123456789", "０１２３４５６７８９"))
+        ar = lambda s: s.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+        step = lambda: int(time.time() // twofactor.PERIOD)
+        bad_non_digits = ("²²²²²²", "¹²³⁴⁵⁶", "½½½½½½", "日本語コード")
+
+        # direct unit checks on twofactor helpers (including lone surrogates)
+        s0, now = twofactor.new_secret(), 1_700_000_000
+        c0 = twofactor._code(s0, now // twofactor.PERIOD)
+        self.assertTrue(twofactor.looks_like_code(c0))
+        self.assertTrue(twofactor.looks_like_code(fw(c0)))
+        self.assertTrue(twofactor.looks_like_code(fw(c0[:3]) + "\u3000" + fw(c0[3:])))
+        self.assertTrue(twofactor.looks_like_code(ar(c0)))
+        self.assertTrue(twofactor.looks_like_code(ar(c0[:3]) + " " + ar(c0[3:])))
+        for nope in (*bad_non_digits, "\ud800" * 6, "１２３４５", "１２３４５６７", "", None):
+            self.assertFalse(twofactor.looks_like_code(nope), repr(nope))
+            self.assertIsNone(twofactor.verify(s0, nope, now=now), repr(nope))
+        self.assertEqual(twofactor.verify(s0, fw(c0[:3]) + "\u3000" + fw(c0[3:]), now=now), now // twofactor.PERIOD)
+        self.assertEqual(twofactor.verify(s0, ar(c0), now=now), now // twofactor.PERIOD)
+        wrong0 = next(f"{n:06d}" for n in range(10) if f"{n:06d}" != c0)
+        self.assertIsNone(twofactor.verify(s0, fw(wrong0), now=now))
+        self.assertIsNone(twofactor.verify(s0, ar(wrong0), now=now))
+        self.assertFalse(twofactor.recovery_matches(twofactor.recovery_hash("abcd-efgh"), "\ud800" * 6))
+        self.assertFalse(twofactor.recovery_matches(hashlib.sha256(b"abcdefgh").hexdigest(), "\ud800" * 6))
+
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='uni1562'").fetchone():
+            accounts.create(db, "uni1562", password=PWW)
+        uid = db.execute("SELECT id FROM users WHERE username='uni1562'").fetchone()[0]
+        fails = lambda: db.execute("SELECT totp_fails FROM users WHERE id=?", (uid,)).fetchone()[0]
+        try:
+            me = self.login("uni1562", PWW)
+
+            # 1. Turning 2FA on (/api/me/2fa/confirm): full-width and Arabic-Indic work; wrong / non-digits 400
+            r = me.post("/api/me/2fa/start", json={"password": PWW}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            secret = r.json()["secret"]
+            wrong = lambda: next(f"{n:06d}" for n in range(10)
+                                 if f"{n:06d}" not in {twofactor._code(secret, s) for s in range(step() - 2, step() + 3)})
+            for bad in (*bad_non_digits, fw(wrong()), ar(wrong())):
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = me.post("/api/me/2fa/confirm", json={"password": PWW, "code": bad}, headers=H)
+                self.assertEqual(r.status_code, 400, f"confirm {bad!r}: {r.status_code} {r.text}")
+            self.assertFalse(me.get("/api/me/2fa").json()["on"])
+            sec.throttle.clear(*list(sec.throttle._fails))
+            code = twofactor._code(secret, step())
+            r = me.post("/api/me/2fa/confirm", json={"password": PWW, "code": fw(code[:3]) + "\u3000" + fw(code[3:])}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+            self.assertTrue(me.get("/api/me/2fa").json()["on"])
+            # also confirm with Arabic-Indic digits
+            db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            secret = me.post("/api/me/2fa/start", json={"password": PWW}, headers=H).json()["secret"]
+            code = twofactor._code(secret, step())
+            r = me.post("/api/me/2fa/confirm", json={"password": PWW, "code": ar(code)}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+
+            # 2. Sign-in code step (/api/login/code)
+            def ticket():
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = client().post("/api/login", json={"username": "uni1562", "password": PWW}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                return r.json()["ticket"]
+
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            code = twofactor._code(secret, step())
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": fw(code)}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            # reusing the same step in full-width digits answers 401 (never 500) and counts as 1 fail
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": fw(code)}, headers=H)
+            self.assertEqual(r.status_code, 401, r.text)
+            self.assertEqual(fails(), 1)
+            # Arabic-Indic right code signs in and resets fails to 0
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            code = twofactor._code(secret, step())
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": ar(code)}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            # wrong Arabic-Indic code answers 401 and increments fails
+            r = client().post("/api/login/code", json={"ticket": ticket(), "code": ar(wrong())}, headers=H)
+            self.assertEqual(r.status_code, 401, r.text)
+            self.assertEqual(fails(), 1)
+            # non-ASCII non-digits answer 401 (recovery path), never 500, and don't increment totp_fails
+            for bad in bad_non_digits:
+                r = client().post("/api/login/code", json={"ticket": ticket(), "code": bad}, headers=H)
+                self.assertEqual(r.status_code, 401, f"login/code {bad!r}: {r.status_code} {r.text}")
+            self.assertEqual(fails(), 1)
+
+            # 3. Fresh check (/api/me/reauth)
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/reauth", json={"secret": fw(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/reauth", json={"secret": ar(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(fails(), 0)
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/reauth", json={"secret": fw(wrong())}, headers=H)
+            self.assertEqual(r.status_code, 403, r.text)
+            self.assertEqual(fails(), 1)
+            for bad in bad_non_digits:
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = me.post("/api/me/reauth", json={"secret": bad}, headers=H)
+                self.assertEqual(r.status_code, 403, f"reauth {bad!r}: {r.status_code} {r.text}")
+            self.assertEqual(fails(), 1)
+
+            # 4. New recovery codes (/api/me/2fa/recovery-codes)
+            db.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/2fa/recovery-codes", json={"code": fw(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+            self.assertEqual(fails(), 0)
+            db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))
+            sec.throttle.clear(*list(sec.throttle._fails))
+            r = me.post("/api/me/2fa/recovery-codes", json={"code": ar(twofactor._code(secret, step()))}, headers=H)
+            self.assertEqual((r.status_code, len(r.json()["recovery_codes"])), (200, 10), r.text)
+            self.assertEqual(fails(), 0)
+            for bad in (*bad_non_digits, ar(wrong())):
+                sec.throttle.clear(*list(sec.throttle._fails))
+                r = me.post("/api/me/2fa/recovery-codes", json={"code": bad}, headers=H)
+                self.assertEqual(r.status_code, 400, f"recovery-codes {bad!r}: {r.status_code} {r.text}")
+        finally:
+            db.execute("UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_last_step=0, totp_fails=0 WHERE id=?", (uid,))
+            db.execute("DELETE FROM recovery_codes WHERE user_id=?", (uid,))
+            db.close()
 
     def test_wrong_passwords_sent_together_are_throttled_after_the_free_tries(self):   # #1213.3
         """Twelve wrong passwords sent at once, each check slowed so all are in flight together: only the free tries
@@ -1685,6 +2721,183 @@ class Api(unittest.TestCase):
                                   headers=O).status_code, 429)
         sec.throttle.clear(*list(sec.throttle._fails))
 
+    def test_lone_surrogate_auth_is_refused_and_counted(self):   # #1569
+        """A lone UTF-16 surrogate (\\ud800) in any auth input never causes a 500: login refuses it with 401 and
+        counts it against the throttle, and code, passkey, reauth, password change and OIDC return refuse with 4xx."""
+        from server import accounts, twofactor
+        pw = "surrogate account long passphrase"
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username='sur1569'")
+        uid, _ = accounts.create(db, "sur1569", password=pw)
+        secret = twofactor.new_secret()
+        from server import crypto
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(secret), uid))
+        accounts.new_recovery_codes(db, uid)
+        db.close()
+
+        def post_raw(c, path, payload, headers=H):
+            return c.post(path, content=json.dumps(payload).encode("ascii"),
+                          headers={**headers, "Content-Type": "application/json"})
+
+        # lone surrogate username: 401 and counted (6th try waits with 429)
+        sec.throttle.clear(*list(sec.throttle._fails))
+        for _ in range(5):
+            r = post_raw(client(), "/api/login", {"username": "\ud800", "password": "not a real password"})
+            self.assertEqual(r.status_code, 401, r.text)
+        r = post_raw(client(), "/api/login", {"username": "\ud800", "password": "not a real password"})
+        self.assertEqual(r.status_code, 429, r.text)
+        self.assertIn("retry-after", {k.lower() for k in r.headers})
+
+        # lone surrogate password for an existing account: 401 and counted (6th try waits even with right password)
+        sec.throttle.clear(*list(sec.throttle._fails))
+        for _ in range(5):
+            r = post_raw(client(), "/api/login", {"username": "sur1569", "password": "\ud800"})
+            self.assertEqual(r.status_code, 401, r.text)
+        r = client().post("/api/login", json={"username": "sur1569", "password": pw}, headers=H)
+        self.assertEqual(r.status_code, 429, r.text)
+
+        # lone surrogate password for a missing account: 401 and counted
+        sec.throttle.clear(*list(sec.throttle._fails))
+        for _ in range(5):
+            r = post_raw(client(), "/api/login", {"username": "nobody1569", "password": "\ud800"})
+            self.assertEqual(r.status_code, 401, r.text)
+        r = post_raw(client(), "/api/login", {"username": "nobody1569", "password": "\ud800"})
+        self.assertEqual(r.status_code, 429, r.text)
+
+        # /api/login/code, /api/login/passkey/options, /api/login/passkey, /api/login/oidc/return with surrogates
+        sec.throttle.clear(*list(sec.throttle._fails))
+        self.assertEqual(post_raw(client(), "/api/login/code", {"ticket": "\ud800", "code": "123456"}).status_code, 401)
+        t = client().post("/api/login", json={"username": "sur1569", "password": pw}, headers=H).json()["ticket"]
+        self.assertEqual(post_raw(client(), "/api/login/code", {"ticket": t, "code": "\ud800"}).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/passkey/options", {"ticket": "\ud800"}, headers=O).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/passkey", {"state": "\ud800", "credential": {}}, headers=O).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/passkey", {"state": "x", "ticket": "\ud800", "credential": {}}, headers=O).status_code, 401)
+        o = client().post("/api/login/passkey/options", json={}, headers=O).json()
+        self.assertEqual(post_raw(client(), "/api/login/passkey", {"state": o["state"], "credential": {"id": "\ud800", "response": {}}}, headers=O).status_code, 401)
+        self.assertEqual(post_raw(client(), "/api/login/oidc/return", {"state": "\ud800", "code": "\ud800"}).status_code, 401)
+
+        # signed-in routes: reauth and change_password, plus username_problem / password_problem
+        sec.throttle.clear(*list(sec.throttle._fails))
+        c = client()
+        t = c.post("/api/login", json={"username": "sur1569", "password": pw}, headers=H).json()["ticket"]
+        self.assertEqual(c.post("/api/login/code", json={"ticket": t, "code": twofactor._code(secret, int(__import__("time").time() // 30))}, headers=H).status_code, 200)
+        self.assertEqual(post_raw(c, "/api/me/reauth", {"secret": "\ud800"}).status_code, 403)
+        self.assertEqual(post_raw(c, "/api/me/password", {"current": "\ud800", "new": "another long passphrase here"}).status_code, 403)
+        self.assertEqual(post_raw(c, "/api/me/password", {"current": pw, "new": "long enough \ud800 password"}).status_code, 400)
+        self.assertIsNotNone(sec.username_problem("bad\ud800name"))
+        self.assertIsNotNone(sec.password_problem("long enough \ud800 password"))
+        sec.throttle.clear(*list(sec.throttle._fails))
+
+    def test_malformed_passkey_answer_and_options_flood_throttled(self):   # #1569
+        """A passkey answer whose response isn't an object is refused with 4xx (never 500) for an existing credential
+        at sign-in, reauth and registration; and flooding /api/login/passkey/options is throttled with 429 while
+        legitimate sign-ins (and known browsers behind the same address) keep working."""
+        from server import accounts, passkeys
+        pw = "passkey hardening long passphrase"
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username='pk1569'")
+        accounts.create(db, "pk1569", password=pw)
+        db.close()
+        user_c, key = client(), SoftKey()
+        self.assertEqual(user_c.post("/api/login", json={"username": "pk1569", "password": pw}, headers=H).status_code, 200)
+        self.add_passkey(user_c, pw, key)
+
+        # malformed response for an existing credential: 401 STALE (never 500)
+        for bad_resp in (["x"], [], "not-an-object", 123, True, None, {"userHandle": [1]}):
+            sec.throttle.clear(*list(sec.throttle._fails))
+            o = client().post("/api/login/passkey/options", json={}, headers=O).json()
+            r = client().post("/api/login/passkey",
+                              json={"state": o["state"], "credential": {"id": SoftKey.b64(key.cid), "response": bad_resp}},
+                              headers=O)
+            self.assertEqual((r.status_code, r.json()["detail"]), (401, passkeys.STALE), f"response={bad_resp!r}: {r.text}")
+
+        # same on reauth/passkey: 403 STALE (never 500)
+        sec.throttle.clear(*list(sec.throttle._fails))
+        o = user_c.post("/api/me/reauth/passkey/options", headers=O).json()
+        r = user_c.post("/api/me/reauth/passkey",
+                        json={"state": o["state"], "credential": {"id": SoftKey.b64(key.cid), "response": ["x"]}},
+                        headers=O)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, passkeys.STALE), r.text)
+
+        # malformed registration credential (non-object response, non-list transports, surrogate name): never 500
+        o = user_c.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        r = user_c.post("/api/me/passkeys", json={"state": o["state"], "credential": {"id": "x", "response": ["x"]}, "name": "Bad"}, headers=O)
+        self.assertEqual(r.status_code, 400, r.text)
+        o = user_c.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        cred = SoftKey().create(o["options"])
+        cred["response"]["transports"] = [["usb"]]
+        r = user_c.post("/api/me/passkeys", json={"state": o["state"], "credential": cred, "name": "OddTransports"}, headers=O)
+        self.assertEqual(r.status_code, 200, r.text)
+        o = user_c.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        r = user_c.post("/api/me/passkeys",
+                        content=json.dumps({"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "bad\ud800name"}).encode("ascii"),
+                        headers={**O, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 400, r.text)
+        # renaming a passkey with a lone surrogate: 400 (never 500)
+        pk_id = user_c.get("/api/me/passkeys").json()["passkeys"][0]["id"]
+        r = user_c.patch(f"/api/me/passkeys/{pk_id}",
+                         content=json.dumps({"name": "bad\ud800rename"}).encode("ascii"),
+                         headers={**H, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 400, r.text)
+
+        # /api/login/passkey/options flood from an unknown browser is throttled with 429
+        sec.throttle.clear(*list(sec.throttle._fails))
+        stranger = client()
+        for i in range(20):
+            r = stranger.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(r.status_code, 200, f"call {i}: {r.text}")
+        r = stranger.post("/api/login/passkey/options", json={}, headers=O)
+        self.assertEqual(r.status_code, 429, r.text)
+        self.assertIn("retry-after", {k.lower() for k in r.headers})
+
+        # behind the same address, an unknown browser that passed the password step (ticket) is NOT locked out,
+        # and an invalid/expired ticket still answers 401 before throttling
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": "bogus-ticket"}, headers=O).status_code, 401)
+        ticket_c = client()
+        t = ticket_c.post("/api/login", json={"username": "pk1569", "password": pw}, headers=H).json()["ticket"]
+        o = ticket_c.post("/api/login/passkey/options", json={"ticket": t}, headers=O)
+        self.assertEqual(o.status_code, 200, f"ticketed options while anon IP throttled: {o.text}")
+        r = ticket_c.post("/api/login/passkey",
+                          json={"state": o.json()["state"], "credential": key.get(o.json()["options"]), "ticket": t},
+                          headers=O)
+        self.assertEqual(r.status_code, 200, f"ticketed login while anon IP throttled: {r.text}")
+
+        # a known browser behind the same address can still sign in repeatedly without premature throttling
+        for i in range(6):
+            o = user_c.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(o.status_code, 200, f"legit options {i}: {o.text}")
+            r = user_c.post("/api/login/passkey", json={"state": o.json()["state"], "credential": key.get(o.json()["options"])}, headers=O)
+            self.assertEqual(r.status_code, 200, f"legit login {i}: {r.text}")
+
+        # unanswered options calls from the known browser get the same 20 free tries as an unknown one (never stricter),
+        # and are throttled with 429 after that
+        for i in range(20):
+            self.assertEqual(user_c.post("/api/login/passkey/options", json={}, headers=O).status_code, 200, f"known browser try {i}")
+        r = user_c.post("/api/login/passkey/options", json={}, headers=O)
+        self.assertEqual(r.status_code, 429, r.text)
+
+        # IPv6 /64 flood across distinct addresses in the same /64 is throttled and does NOT evict another user's pending challenge
+        from fastapi.testclient import TestClient
+        sec.throttle.clear(*list(sec.throttle._fails))
+        passkeys.challenges._c.clear()
+        with mock.patch.object(passkeys.challenges, "MAX", 15):
+            victim = TestClient(main.app, base_url="http://testserver", client=("198.51.100.7", 50000))
+            vo = victim.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(vo.status_code, 200, vo.text)
+            for i in range(20):
+                flooder = TestClient(main.app, base_url="http://testserver", client=(f"2001:db8:1:2::{i + 1:x}", 50000))
+                r = flooder.post("/api/login/passkey/options", json={}, headers=O)
+                self.assertEqual(r.status_code, 200, f"ipv6 flood {i}: {r.text}")
+            flooder = TestClient(main.app, base_url="http://testserver", client=("2001:db8:1:2::15", 50000))
+            r = flooder.post("/api/login/passkey/options", json={}, headers=O)
+            self.assertEqual(r.status_code, 429, r.text)
+            self.assertIn("retry-after", {k.lower() for k in r.headers})
+            r = victim.post("/api/login/passkey",
+                            json={"state": vo.json()["state"], "credential": key.get(vo.json()["options"])},
+                            headers=O)
+            self.assertEqual(r.status_code, 200, f"victim challenge evicted by /64 flood: {r.text}")
+        sec.throttle.clear(*list(sec.throttle._fails))
+
     def test_short_idle_timeout_keeps_active_sessions(self):
         db = dbm.connect()
         if not db.execute("SELECT 1 FROM users WHERE username='idle'").fetchone():
@@ -1725,6 +2938,33 @@ class Api(unittest.TestCase):
             self.assertLessEqual(abs(j["session_ends"] - (dbm.now() + 300)), 2)
         finally:
             env.__exit__(None, None, None)
+            db.execute(f"DELETE FROM sessions WHERE {who}")
+            db.close()
+
+    def test_me_says_whether_use_moves_the_end(self):   # #1593
+        """A page warns two minutes before its sign-in ends (pwa.js SgIdle, WCAG 2.2.1): with Stay signed in where use
+        moves the end (idle sign-out's), and with the time and no Stay where it can't (the sign-in's own length, 12 hours
+        or 30 days). /api/me's session_idle_end says which one session_ends is."""
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='idle-which'").fetchone():
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES('idle-which', ?, 0)", (sec.hash_password(PW["ben"]),))
+        who = "user_id=(SELECT id FROM users WHERE username='idle-which')"
+        c = self.login("idle-which", PW["ben"])
+        try:
+            j = c.get("/api/me").json()
+            self.assertIs(j["session_idle_end"], False, j)   # idle sign-out off: the sign-in's own end
+            env = given.settings(SESSION_IDLE_MINUTES="5")
+            env.__enter__()
+            try:
+                j = c.get("/api/me").json()
+                self.assertIs(j["session_idle_end"], True, j)   # 5 minutes unused ends it first: use moves it
+                db.execute(f"UPDATE sessions SET expires=? WHERE {who}", (dbm.now() + 60,))
+                j = c.get("/api/me").json()
+                self.assertIs(j["session_idle_end"], False, j)   # its own end in a minute, before the idle one
+                self.assertLessEqual(abs(j["session_left"] - 60), 2, j["session_left"])
+            finally:
+                env.__exit__(None, None, None)
+        finally:
             db.execute(f"DELETE FROM sessions WHERE {who}")
             db.close()
 
@@ -2101,6 +3341,98 @@ class Api(unittest.TestCase):
         self.assertEqual(s.post("/api/logout", headers=H).status_code, 200)
         self.assertEqual(s.get("/api/me").status_code, 401)
 
+    def test_session_cookie_follows_scheme(self):   # #1560
+        """Over HTTPS a planted plain sg_session is ignored; over HTTP an ended __Host- cookie doesn't hide a live
+        sg_session (for auth or idempotency); and an HTTPS sign-in removes both the plain cookie and its session row."""
+        from server import profiles as prof, server_settings
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='cookie'").fetchone():
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES('cookie', ?, 0)", (sec.hash_password(PW["ben"]),))
+        uid = db.execute("SELECT id FROM users WHERE username='cookie'").fetchone()["id"]
+        if not db.execute("SELECT 1 FROM users WHERE username='cookie_other'").fetchone():
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES('cookie_other', ?, 0)", (sec.hash_password(PW["ben"]),))
+        pid = prof.create_profile(db, "Cookie1560", owner_id=uid)
+        db.close()
+        try:
+            # 1. Plain-HTTP sign-in produces a live sg_session; over HTTPS without __Host-sg_session, it is signed out.
+            plain = client()
+            self.assertEqual(plain.post("/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H).status_code, 200)
+            plain_tok = plain.cookies.get("sg_session")
+            self.assertTrue(plain_tok)
+            self.assertEqual(plain.get("/api/me").status_code, 200)
+            self.assertEqual(db_count("SELECT COUNT(*) FROM sessions WHERE token_hash=?", sec.token_hash(plain_tok)), 1)
+
+            planted = TestClient(main.app, base_url="https://testserver")
+            planted.cookies.set("sg_session", plain_tok)
+            self.assertEqual(planted.get("/api/me").status_code, 401, "HTTPS must not accept a plain sg_session cookie")
+
+            with given.settings(COOKIE_SECURE="always"):
+                self.assertEqual(plain.get("/api/me").status_code, 401, "COOKIE_SECURE=always must not accept plain sg_session")
+
+            # 2. Over plain HTTP, an ended __Host-sg_session must not hide a live sg_session (nor share its Once key).
+            host_c = TestClient(main.app, base_url="https://testserver")
+            self.assertEqual(host_c.post("/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H).status_code, 200)
+            ended_host = host_c.cookies.get("__Host-sg_session")
+            self.assertTrue(ended_host)
+            self.assertEqual(host_c.post("/api/logout", headers=H).status_code, 200)
+
+            both = client()
+            both.cookies.set("__Host-sg_session", ended_host)
+            both.cookies.set("sg_session", plain_tok)
+            me = both.get("/api/me")
+            self.assertEqual(me.status_code, 200, "ended __Host- cookie must not hide live sg_session over HTTP")
+            self.assertEqual(me.json()["user"]["username"], "cookie")
+
+            # guard's X-Sanguity-Once key must follow the active HTTP cookie (sg_session), not the stale __Host- cookie.
+            other = client()
+            self.assertEqual(other.post("/api/login", json={"username": "cookie_other", "password": PW["ben"]}, headers=H).status_code, 200)
+            other.cookies.set("__Host-sg_session", ended_host)
+            once_h = {**H, "X-Sanguity-Once": "cookie-1560-once"}
+            entry = {"kind": "note", "t": "2026-11-10", "note": "private note"}
+            self.assertEqual(both.post(f"/api/profiles/{pid}/journal", json=entry, headers=once_h).status_code, 201)
+            r_other = other.post(f"/api/profiles/{pid}/journal", json=entry, headers=once_h)
+            self.assertEqual(r_other.status_code, 404, "stale __Host- cookie must not share X-Sanguity-Once across HTTP sessions")
+            self.assertNotIn("x-sanguity-repeat", r_other.headers)
+
+            # 3. An HTTPS sign-in removes the plain cookie AND deletes its session row from sessions.
+            upgrade = TestClient(main.app, base_url="https://testserver")
+            upgrade.cookies.set("sg_session", plain_tok)
+            r = upgrade.post("/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H)
+            self.assertEqual(r.status_code, 200)
+            ck = r.headers["set-cookie"].lower()
+            self.assertIn("__host-sg_session=", ck)
+            self.assertRegex(ck, r'sg_session=""; ')
+            self.assertEqual(db_count("SELECT COUNT(*) FROM sessions WHERE token_hash=?", sec.token_hash(plain_tok)), 0,
+                             "HTTPS sign-in must delete the replaced plain cookie's session row")
+            self.assertEqual(plain.get("/api/me").status_code, 401, "deleted plain session must no longer work over HTTP")
+            self.assertEqual(upgrade.get("/api/me").status_code, 200)
+
+            # 4. Same rules hold under a URL base (suffixed cookie names and paths).
+            with mock.patch.object(server_settings, "in_force", lambda: {"URL_BASE": "/sanguity"}):
+                sfx = main.config.cookie_suffix("/sanguity")
+                p_name, h_name = "sg_session" + sfx, "__Host-sg_session" + sfx
+                bp = client()
+                self.assertEqual(bp.post("/sanguity/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H).status_code, 200)
+                bp_tok = bp.cookies.get(p_name)
+                self.assertTrue(bp_tok)
+                bh = TestClient(main.app, base_url="https://testserver")
+                bh.cookies.set(p_name, bp_tok)
+                self.assertEqual(bh.get("/sanguity/api/me").status_code, 401, "HTTPS under URL_BASE must reject plain cookie")
+                bh_both = client()
+                bh_both.cookies.set(h_name, ended_host)
+                bh_both.cookies.set(p_name, bp_tok)
+                self.assertEqual(bh_both.get("/sanguity/api/me").status_code, 200, "HTTP under URL_BASE must use plain cookie")
+                r = bh.post("/sanguity/api/login", json={"username": "cookie", "password": PW["ben"]}, headers=H)
+                self.assertEqual(r.status_code, 200)
+                self.assertTrue(any(c.startswith(f'{p_name}=""; ') and "Path=/sanguity/" in c for c in r.headers.get_list("set-cookie")))
+                self.assertEqual(db_count("SELECT COUNT(*) FROM sessions WHERE token_hash=?", sec.token_hash(bp_tok)), 0,
+                                 "HTTPS sign-in under URL_BASE must delete the plain cookie's session row")
+        finally:
+            db = dbm.connect()
+            db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            db.execute("DELETE FROM users WHERE username='cookie_other'")
+            db.close()
+
     def test_security_log(self):
         """Sign-ins, refused second steps and refused access go to the app's log, without passwords or codes."""
         import time
@@ -2276,6 +3608,68 @@ class Api(unittest.TestCase):
         self.assertEqual(atrest.load_pepper(db), pepper)
         self.login("ben")
         db.close()
+
+    def test_encryption_key_rotation_keeps_the_setup_build(self):   # issue #1544
+        """A new key re-encrypts the setup build's files without changing it: the next start keeps its import, its
+        records' ids, the name given to it and a records request's link to it. A real rebuild keeps the name and link."""
+        import datetime
+        from server import atrest, config, crypto, profiles as prof, rec_requests, records as rec
+        db = dbm.connect()
+        try:
+            atrest.seal_everything(db)   # the build as the setup service leaves it, sealed (the tests above write it plain)
+            prof.sync_build(db)
+            [iid] = rec.imports(db, 1, "build")
+            who = dict(db.execute("SELECT id, username FROM users WHERE username='ben'").fetchone())
+            with dbm.transaction(db):
+                rec.rename_import(db, 1, iid, "Clinic exports")
+                rid = rec_requests.add(db, 1, who, rec_requests.check({"to": "Example Clinic"}, datetime.date(2026, 11, 1)))
+                self.assertTrue(rec_requests.link(db, 1, who, rid, iid))
+
+            def state():
+                [i] = rec.imports(db, 1, "build")
+                name = db.execute("SELECT name FROM imports WHERE id=?", (i,)).fetchone()[0]
+                return {"import": i, "name": name and crypto.dec(name),
+                        "ids": [r[0] for r in db.execute("SELECT id FROM events WHERE import_id=? ORDER BY id", (i,))],
+                        "request": db.execute("SELECT import_id FROM records_requests WHERE id=?", (rid,)).fetchone()[0]}
+            before, version = state(), prof.build_version()
+            self.assertEqual((before["import"], before["name"], before["request"]), (iid, "Clinic exports", iid))
+            self.assertTrue(before["ids"])
+            # a profile's own file, unlike the build's, gets a new time when it's re-encrypted: a mirror that skips
+            # files by size and time (rsync's default) would otherwise keep its copy on the old key
+            mine = os.path.join(prof.profile_dir(1), "rotation-check.bin")
+            crypto.write_file(mine, b"profile file")
+            os.utime(mine, ns=(10**18, 10**18))
+            crypto.add_key(config.KEY_FILE)   # setup new-key, then the app's next start
+            crypto.keyring.reset()
+            self.assertGreater(atrest.seal_everything(db)["files"], 0)
+            path = os.path.join(TMP, "build", "data.json")
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id())
+            self.assertEqual(prof.build_version(), version)
+            self.assertNotEqual(os.stat(mine).st_mtime_ns, 10**18)
+            with open(mine, "rb") as f:
+                self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id())
+            os.remove(mine)
+            prof.sync_build(db)
+            self.assertEqual(state(), before)
+            # a rebuild with changed records: a new import, with the old one's name and the request's link
+            was = crypto.read_file(path)
+            data = json.loads(was)
+            data["events"].append({"id": max(e["id"] for e in data["events"]) + 1, "t": "2026-11-14T09:00:00", "k": "visit",
+                                   "title": "Rebuild check", "sub": ""})
+            crypto.write_file(path, json.dumps(data).encode())
+            prof.sync_build(db)
+            after = state()
+            self.assertNotEqual(after["import"], iid)
+            self.assertEqual((after["name"], after["request"]), ("Clinic exports", after["import"]))
+            self.assertEqual(len(after["ids"]), len(before["ids"]) + 1)
+            with dbm.transaction(db):   # as it was for the tests after this one
+                rec_requests.remove(db, 1, rid)
+                rec.rename_import(db, 1, after["import"], None)
+            crypto.write_file(path, was)
+            prof.sync_build(db)
+        finally:
+            db.close()
 
     def test_records_are_rows(self):   # issue #17
         from server import crypto, profiles as prof, records as rec
@@ -2748,6 +4142,230 @@ class Api(unittest.TestCase):
             manage.run(["import", str(pid), os.path.join(TMP, "no-such-dir")])
         self.assertEqual(db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0], 1)
         db.close()
+
+    def test_sign_out_others_forgets_other_known_browsers_only(self):
+        """(#1566) Changing password, Sign out all other devices and removing a passkey forget every other known
+        browser of the account while keeping this browser and leaving other accounts on a shared browser untouched."""
+        from server import accounts, config
+        pw_a, pw_b = "amber velvet compass harbor", "cobalt lantern meadow spruce"
+        db = dbm.connect()
+        uid_a = (db.execute("SELECT id FROM users WHERE username='dev1566a'").fetchone() or [None])[0]
+        if uid_a is None:
+            uid_a, _ = accounts.create(db, "dev1566a", password=pw_a)
+        uid_b = (db.execute("SELECT id FROM users WHERE username='dev1566b'").fetchone() or [None])[0]
+        if uid_b is None:
+            uid_b, _ = accounts.create(db, "dev1566b", password=pw_b)
+        db.close()
+
+        def dev_hash(c):
+            tok = next(ck.value for ck in c.cookies.jar if ck.name == config.DEVICE_COOKIE)
+            return sec.token_hash(tok)
+
+        def dev_hashes(uid):
+            d = dbm.connect()
+            try:
+                return {r[0] for r in d.execute("SELECT token_hash FROM devices WHERE user_id=?", (uid,))}
+            finally:
+                d.close()
+
+        def trip(name):
+            stranger = client()
+            codes = [stranger.post("/api/login", json={"username": name, "password": "wrong password guess"}, headers=H).status_code
+                     for _ in range(8)]
+            self.assertEqual(codes[-1], 429, f"throttle should trip for {name}")
+
+        for action, next_pw in (("password", "crimson harbor pebble willow"), ("revoke-others", None), ("passkey-remove", None)):
+            sec.throttle.clear(*list(sec.throttle._fails))
+            d = dbm.connect()
+            d.execute("DELETE FROM devices WHERE user_id IN (?, ?)", (uid_a, uid_b))
+            d.close()
+            mine, other = client(), client()
+            self.assertEqual(mine.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200)
+            # shared browser: both accounts signed in on `other`
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200)
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566b", "password": pw_b}, headers=H).status_code, 200)
+            mine_h, other_h = dev_hash(mine), dev_hash(other)
+            self.assertNotEqual(mine_h, other_h)
+            self.assertEqual(dev_hashes(uid_a), {mine_h, other_h}, action)
+            self.assertEqual(dev_hashes(uid_b), {other_h}, action)
+
+            if action == "password":
+                r = mine.post("/api/me/password", json={"current": pw_a, "new": next_pw}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                pw_a = next_pw
+            elif action == "revoke-others":
+                r = mine.post("/api/sessions/revoke-others", headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+            else:
+                pk = self.add_passkey(mine, pw_a, SoftKey())
+                r = mine.request("DELETE", f"/api/me/passkeys/{pk}", json={"password": pw_a}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+
+            self.assertEqual(dev_hashes(uid_a), {mine_h}, f"{action}: only this browser stays known")
+            self.assertEqual(dev_hashes(uid_b), {other_h}, f"{action}: other account on shared browser stays known")
+
+            trip("dev1566a")
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 429,
+                             f"{action}: other browser no longer bypasses throttle")
+            self.assertEqual(mine.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200,
+                             f"{action}: this browser still gets in")
+            trip("dev1566b")
+            self.assertEqual(other.post("/api/login", json={"username": "dev1566b", "password": pw_b}, headers=H).status_code, 200,
+                             f"{action}: other account on shared browser still gets in")
+
+        # session with no known device (e.g. pre-upgrade or setup): fails closed by forgetting every known browser of the account
+        sec.throttle.clear(*list(sec.throttle._fails))
+        d = dbm.connect()
+        d.execute("DELETE FROM devices WHERE user_id IN (?, ?)", (uid_a, uid_b))
+        d.close()
+        other = client()
+        self.assertEqual(other.post("/api/login", json={"username": "dev1566a", "password": pw_a}, headers=H).status_code, 200)
+        self.assertEqual(other.post("/api/login", json={"username": "dev1566b", "password": pw_b}, headers=H).status_code, 200)
+        tok, now = sec.new_token(), dbm.now()
+        db = dbm.connect()
+        db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires, verified_at) VALUES(?, ?, ?, ?, ?, ?)",
+                   (sec.token_hash(tok), uid_a, now, now, now + 3600, now))
+        db.close()
+        plain = client()
+        plain.cookies.set(config.session_cookie(False)[0], tok)
+        self.assertEqual(plain.post("/api/sessions/revoke-others", headers=H).status_code, 200)
+        self.assertEqual(dev_hashes(uid_a), set(), "no device on this session: all known browsers for the account forgotten")
+        self.assertEqual(dev_hashes(uid_b), {dev_hash(other)}, "other account on shared browser still untouched")
+
+    def test_in_flight_tickets_end_on_password_change_revoke_and_reset(self):
+        """(#1566) In-flight second-step sign-in tickets stop working at /api/login/code, /api/login/passkey/options
+        and /api/login/passkey (even with options fetched beforehand) after a password change, Sign out all other
+        devices, passkey removal, recovery-code sign-in, or an admin reset/disable."""
+        import time
+        from server import accounts, crypto, twofactor
+        pw, pw_new = "silver birch canyon kettle", "copper ridge lantern thistle"
+        pw_b, pw_adm = "marble orchard cedar whistle", "quartz meadow anchor spruce"
+        db = dbm.connect()
+        uid = (db.execute("SELECT id FROM users WHERE username='tkt1566'").fetchone() or [None])[0]
+        if uid is None:
+            uid, _ = accounts.create(db, "tkt1566", password=pw)
+        uid_b = (db.execute("SELECT id FROM users WHERE username='tkt1566b'").fetchone() or [None])[0]
+        if uid_b is None:
+            uid_b, _ = accounts.create(db, "tkt1566b", password=pw_b)
+        uid_adm = (db.execute("SELECT id FROM users WHERE username='adm1566'").fetchone() or [None])[0]
+        if uid_adm is None:
+            uid_adm, _ = accounts.create(db, "adm1566", is_admin=True, password=pw_adm)
+        secret_a, secret_b = twofactor.new_secret(), twofactor.new_secret()
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0, totp_fails=0 WHERE id=?", (crypto.enc(secret_a), uid))
+        db.execute("UPDATE users SET totp_secret=?, totp_last_step=0, totp_fails=0 WHERE id=?", (crypto.enc(secret_b), uid_b))
+        rec_codes = accounts.new_recovery_codes(db, uid)
+        db.close()
+
+        def fresh_code(who, secret):
+            d = dbm.connect()
+            d.execute("UPDATE users SET totp_last_step=0, totp_fails=0 WHERE id=?", (who,))
+            d.close()
+            return twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+
+        def issue_ticket(name, password):
+            r = client().post("/api/login", json={"username": name, "password": password}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertTrue(r.json().get("two_factor"), r.text)
+            return r.json()["ticket"]
+
+        def pre_options(ticket):
+            r = client().post("/api/login/passkey/options", json={"ticket": ticket}, headers=O)
+            self.assertEqual(r.status_code, 200, r.text)
+            return r.json()
+
+        # sign in on mine and register two passkeys (key1 stays, key2 will be removed); also set up adm1566 with a passkey
+        mine = client()
+        t0 = mine.post("/api/login", json={"username": "tkt1566", "password": pw}, headers=H).json()["ticket"]
+        self.assertEqual(mine.post("/api/login/code", json={"ticket": t0, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 200)
+        key1, key2 = SoftKey(), SoftKey()
+        self.add_passkey(mine, pw, key1, "Laptop")
+        pk2 = self.add_passkey(mine, pw, key2, "Phone")
+
+        adm = client()
+        self.assertEqual(adm.post("/api/login", json={"username": "adm1566", "password": pw_adm}, headers=H).status_code, 200)
+        self.add_passkey(adm, pw_adm, SoftKey(), "AdminKey")
+
+        # 1. password change invalidates all in-flight tickets (code, recovery, passkey options, pre-fetched passkey finish)
+        t_code = issue_ticket("tkt1566", pw)
+        t_rec = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        t_other_acct = issue_ticket("tkt1566b", pw_b)
+
+        r = mine.post("/api/me/password", json={"current": pw, "new": pw_new}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        pw = pw_new
+
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401,
+                         "in-flight TOTP ticket must fail after password change")
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_rec, "code": rec_codes[0]}, headers=H).status_code, 401,
+                         "in-flight recovery ticket must fail after password change")
+        self.assertEqual(db_count("SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND used_at IS NULL", uid), len(rec_codes),
+                         "refused ticket must not burn a recovery code")
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401,
+                         "in-flight ticket must fail at passkey options after password change")
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401,
+                         "pre-fetched passkey options with in-flight ticket must fail after password change")
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_other_acct, "code": fresh_code(uid_b, secret_b)}, headers=H).status_code, 200,
+                         "another account's in-flight ticket is unaffected")
+        t_fresh = issue_ticket("tkt1566", pw)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_fresh, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 200,
+                         "a new ticket after password change still works")
+
+        # 2. revoke-others invalidates in-flight tickets
+        t_code = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        self.assertEqual(mine.post("/api/sessions/revoke-others", headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401)
+
+        # 3. passkey removal invalidates in-flight tickets (even for a different passkey that remains registered)
+        t_code = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        self.assertEqual(mine.request("DELETE", f"/api/me/passkeys/{pk2}", json={"password": pw}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401)
+
+        # 4. admin password reset and disable invalidate in-flight tickets permanently
+        t_code = issue_ticket("tkt1566", pw)
+        t_pk_opt = issue_ticket("tkt1566", pw)
+        t_pk_fin = issue_ticket("tkt1566", pw)
+        o_pre = pre_options(t_pk_fin)
+        r = adm.patch(f"/api/users/{uid}", json={"reset_password": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        temp_pw = r.json()["temporary_password"]
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_code, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_pk_opt}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_pre["state"], "credential": key1.get(o_pre["options"]), "ticket": t_pk_fin},
+                                       headers=O).status_code, 401)
+
+        t_temp = issue_ticket("tkt1566", temp_pw)
+        o_temp = pre_options(t_temp)
+        self.assertEqual(adm.patch(f"/api/users/{uid}", json={"disabled": True}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/passkey/options", json={"ticket": t_temp}, headers=O).status_code, 401)
+        self.assertEqual(client().post("/api/login/passkey", json={"state": o_temp["state"], "credential": key1.get(o_temp["options"]), "ticket": t_temp},
+                                       headers=O).status_code, 401)
+        self.assertEqual(adm.patch(f"/api/users/{uid}", json={"disabled": False}, headers=H).status_code, 200)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_temp, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401,
+                         "re-enabling the account must not revive a ticket invalidated on disable")
+
+        # 5. recovery-code sign-in finishes its own ticket while dropping sibling in-flight tickets
+        t_rec_use = issue_ticket("tkt1566", temp_pw)
+        t_sibling = issue_ticket("tkt1566", temp_pw)
+        r = client().post("/api/login/code", json={"ticket": t_rec_use, "code": rec_codes[0]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(client().post("/api/login/code", json={"ticket": t_sibling, "code": fresh_code(uid, secret_a)}, headers=H).status_code, 401,
+                         "recovery-code sign-in drops other in-flight tickets for the account")
 
 
 class Backups(unittest.TestCase):

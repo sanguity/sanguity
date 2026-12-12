@@ -34,7 +34,9 @@
   const reachList = () => el("ul", {class: "cy-list"},
       el("li", {text: "Deleted: what the watch receiver keeps (its database, every upload it archived, rewritten without them, and its summary for this page). Sanguity's own database never holds the records."}),
       el("li", {text: "Deleted: what imported Apple Health exports brought, the exports you uploaded too (each written again without them), and an import waiting for review that held only cycle records (it's cancelled, and its upload removed)."}),   // #539, #555
+      el("li", {text: "Deleted too: the same in this profile's data a restore set aside on the server."}),   // #1591
       el("li", {text: "Not reached: backups of the server or of the receiver's folder made before you delete. A backup can't be rewritten: it keeps what it had until it's deleted itself."}),
+      el("li", {text: "Not reached: the phone and watch data a restore set aside, until the receiver takes it in or it's deleted (30 days after the restore, by default)."}),   // #1591
       el("li", {text: "Not reached: exports and visit summaries already downloaded with them ticked in."}),
       el("li", {text: "Not reached: your phone. Health Connect or Apple Health, and the app that sends them, keep their own."}));
   /* deleting what's kept, or turning it off (which deletes it too): neither can be undone, so they're in the danger zone

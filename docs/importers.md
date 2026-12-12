@@ -141,8 +141,10 @@ comparator, edge)`, the one rule every importer uses (#817): "H" or "L" as print
 saying which way ("A", "AA", "Abnormal", "Critical", or a "Yes" in an "Abnormal" column, #835) placed by the range
 (`common.range_flag`), and kept as `"A"` where the range doesn't place it, a report's own flag first (#752); none
 printed (or "N", "Normal", "No"), the range's. `common.flag_code(printed)` gives the same flag as HL7's interpretation
-code, as the FHIR export writes it. A flag stored before this rule, as its report printed it (an older import's "N",
-">", "HH", "Normal"), is read by the same rule wherever it's shown, the page's and the server's alike
+code, as the FHIR export writes it. HL7's POS (positive) and DET (detected) set no flag: on a result with no value of
+its own they are its text, "Positive" or "Detected" (`common.interpretation_text`, #842). A flag stored before this
+rule, as its report printed it (an older import's "N", ">", "HH", "Normal"), is read by the same rule wherever it's
+shown, the page's and the server's alike
 (`server/ranges.py read_flag`, `www/js/ranges.js readFlag`, #839), so it reads as a new import of it would; nothing
 stored is changed. The edge is for a one-sided range whose limit leaves its edge out, as printed: `"<"` for `"<5"` (5 is above it), `">"` for
 `">60"` (60 is below it); leave it off (or `""`) for a range that keeps it (`"<=5"`, `"< OR = 5"`, `">=60"`) or one

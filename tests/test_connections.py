@@ -263,11 +263,15 @@ class Connections(unittest.TestCase):
         self.assertIsNone(db.execute("SELECT 1 FROM connect_pending WHERE profile_id=?", (self.pid,)).fetchone())
         db.close()
 
-    def test_get_start_redirects_to_the_vendor(self):
+    def test_no_get_start(self):
+        """(#1485) A sign-in starts only by the page's POST: no GET opened by a link, whose refusal sent its words back
+        to Sources as ?problem=, shown there as the app's warning."""
         sid = self.source()
         r = self.robin.get(f"/api/profiles/{self.pid}/connect/start?source={sid}", follow_redirects=False)
-        self.assertEqual(r.status_code, 303)
-        self.assertTrue(r.headers["location"].startswith(self.fake.authorize_url + "?"))
+        self.assertEqual(r.status_code, 405)
+        db = dbm.connect()
+        self.assertIsNone(db.execute("SELECT 1 FROM connect_pending WHERE profile_id=?", (self.pid,)).fetchone())
+        db.close()
 
     def test_pkce_mismatch_is_refused(self):
         sid = self.source()
@@ -359,7 +363,6 @@ class Connections(unittest.TestCase):
         cid = self.connect(sid)
         r = self.kim.post(f"/api/profiles/{self.pid}/connect/start", json={"source": sid}, headers=H)
         self.assertEqual(r.status_code, 403)
-        self.assertEqual(self.kim.get(f"/api/profiles/{self.pid}/connect/start?source={sid}", follow_redirects=False).status_code, 403)
         listed = self.kim.get(f"/api/profiles/{self.pid}/connections")
         self.assertEqual(listed.status_code, 200)
         self.assertFalse(listed.json()["can_connect"])
@@ -952,6 +955,44 @@ class Connections(unittest.TestCase):
             db.close()
         draw3 = self.draw()
         self.assertEqual((self.counts(), draw3), (n0, draw0))
+
+    def test_two_copies_in_the_kept_copys_row_leave_it(self):   # #1516
+        """A labitem row the kept copy still uses is never removed, whatever the later copies point at: two copies of one
+        Observation in the earliest pull's row (a result saved twice there) and a third in a later pull's own labitem.
+        Each later copy's row was removed, the second's the kept copy's own, so its labitem went (from its lab day too)
+        and the result kept had no row. Now that row and its result stay, saying what the latest says; the later pull's
+        row goes."""
+        from contextlib import redirect_stdout
+        t, key = "2025-03-04T08:00:00", "fhir:Observation/obs-hgb-1516"
+
+        def pull(v, flag, rng, n):   # a pull's lab day of one row, its result n times
+            row = ["Hemoglobin", str(v), "g/dL", rng, flag]
+            return {"events": [{"id": "d", "t": t, "k": "lab", "title": "1 lab result", "sub": "CBC", "key": "fhir:labday:2025-03-04"},
+                               {"id": "li", "t": t, "k": "labitem", "title": "CBC", "hidden": True, "key": "fhir:DiagnosticReport/rep-1516"}],
+                    "details": {"d": {"type": "labday", "ids": ["li"]}, "li": {"type": "result", "order": "CBC", "rows": [row], "keys": [key]}},
+                    "labs": [{"name": "Hemoglobin", "unit": "g/dL", "key": "fhir:lab:hemoglobin",
+                              "pts": [[t, v, float(rng.split("-")[0]), float(rng.split("-")[1]), flag, str(v)]] * n}], "costs": []}
+        db = dbm.connect()
+        try:
+            cid = db.execute("""INSERT INTO connections(profile_id, source, issuer, fhir_base, state, created)
+                                VALUES(?, 'Fictional portal', 'https://fhir.example.test/1516', 'https://fhir.example.test/1516', 'disconnected', 0)""",
+                             (self.pid,)).lastrowid
+            with dbm.transaction(db):
+                for data in (pull(12.1, "L", "13.5-17.5", 2), pull(12.1, "", "12.0-15.5", 1)):
+                    db.execute("UPDATE imports SET connection_id=? WHERE id=?", (cid, records.store(db, self.pid, data, "sync", fmt="fhir")))
+            first = db.execute("SELECT MIN(id) FROM imports WHERE profile_id=?", (self.pid,)).fetchone()[0]
+            kept = db.execute("SELECT id FROM events WHERE import_id=? ORDER BY id", (first,)).fetchall()[1][0]
+            dbm.meta_set(db, records.COPIES, "1")
+            with redirect_stdout(io.StringIO()):
+                records.merge_copies(db)
+        finally:
+            db.close()
+        self.assertEqual(self.counts()["results"], 1, "one result, the later copies' gone")
+        d = self.data()
+        self.assertEqual([r[:5] for r in (d["details"].get(str(kept)) or {}).get("rows") or []], [["Hemoglobin", "12.1", "g/dL", "12.0-15.5", ""]],
+                         "the kept copy's row, saying what the latest says")
+        self.assertEqual([(e["title"], d["details"][str(e["id"])]["ids"]) for e in d["events"] if e["k"] == "lab"], [("1 lab result", [kept])])
+        self.assertEqual(self.faults(), [], "the result with its row")
 
     def test_three_copies_a_stamp_made_become_one_and_undo_in_turn(self):   # #1068, #1082
         """A visit and a lab result each changed twice at their source, each change added again at a pull before #1022:

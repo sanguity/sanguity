@@ -18,10 +18,16 @@ services:
     user: "0:0"            # creates missing folders, then hands every file it writes to PUID:PGID
     restart: "no"
     command: ["python3", "-I", "/app/docker/setup.py"]
+    # (#1539) the image's health check is for the services it starts, not for this one-shot
+    healthcheck:
+      disable: true
     environment:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
     read_only: true
+    cap_drop: [ALL]   # (#1548), and back only what root needs here: handing what it writes to PUID:PGID (CHOWN)
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]   # in folders PUID:PGID owns (DAC_OVERRIDE; FOWNER: a .tmp of theirs a stop left)
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp
     volumes:
@@ -62,6 +68,8 @@ services:
     # ports:
     #   - "${HTTPS_PUBLISHED_PORT:-8443}:8443"   # this machine : the app's HTTPS port
     read_only: true
+    cap_drop: [ALL]   # (#1548) none: it runs as a user other than root, with none to use
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp
     volumes:
@@ -82,7 +90,7 @@ services:
     image: *image
     user: "${PUID:-1000}:${PGID:-1000}"
     restart: unless-stopped
-    # nginx under the URL base the app runs with (#1159): read from the settings file, reloaded when it changes
+    # nginx under the URL base the app runs with (#1159): read from the file the app writes, reloaded when it changes
     command: ["python3", "-I", "/app/docker/web.py"]
     depends_on:
       app:
@@ -90,10 +98,14 @@ services:
     ports:
       - "${WEB_PORT:-8730}:8080"   # this machine : container (nginx always listens on 8080 inside)
     read_only: true
+    cap_drop: [ALL]   # (#1548) none: it runs as a user other than root, with none to use
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp
     volumes:
-      - ${DATA_DIR:-./data}:/data:ro   # only server-settings.json is read: the URL base (docker/web.py)
+      # (#1548) of the data folder only web/, read-only: the URL base the app writes for nginx (docker/web.py), not the
+      # database nor the profiles' files
+      - ${DATA_DIR:-./data}/web:/data/web:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 60s
@@ -116,6 +128,8 @@ services:
     ports:
       - "${RECEIVER_PORT:-8731}:8080"
     read_only: true
+    cap_drop: [ALL]   # (#1548) none: it runs as a user other than root, with none to use
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp
     volumes:

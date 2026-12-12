@@ -48,16 +48,23 @@ function costFigures(box, head, rest, more, top = []) {
 /* the three figures' grid (#448): in a row where a third is wide enough (.stats.three, app.css) and each figure fits
    its tile, else one under another (.one, #456: "1 002 666 $US" in a French browser is wider than a third of a narrow
    column). Measured as its width changes and once the fonts are in */
+/* what a fit was measured at: the grid's width and the root's text size (#1692: a browser's text-size change leaves the
+   width as it was, as presetsFit in core.js keys on) */
+const figKey = g => Math.round(g.getBoundingClientRect().width) + "," + getComputedStyle(document.documentElement).fontSize;
 const threeFit = g => {
+  g.sgW = figKey(g);
   g.classList.remove("one");
   if (g.clientWidth && [...g.children].some(t => t.scrollWidth > t.clientWidth + 1)) g.classList.add("one");
 };
 const threeSeen = new ResizeObserver(es => { for (const e of es) {
-  const g = e.target, w = Math.round(e.contentRect.width);
+  const g = e.target;
   if (!g.isConnected) threeSeen.unobserve(g);
-  else if (g.sgW !== w) { g.sgW = w; threeFit(g); }   // not again for its own height, which the fit changes
+  else if (figKey(g) !== g.sgW) threeFit(g);   // not again for its own height, which the fit changes
 } });
 document.fonts?.ready.then(() => document.querySelectorAll(".stats.three").forEach(threeFit));
+new ResizeObserver(() => document.querySelectorAll(".stats.three, .stats.four").forEach(g => {   // the root's height follows its text size
+  if (figKey(g) !== g.sgW) (g.classList.contains("four") ? fourFit : threeFit)(g);
+})).observe(document.documentElement);
 function threeFigures(tiles) { const g = el("div", {class: "stats three"}, ...tiles); threeSeen.observe(g); return g; }
 /* the claims' table, a claim per stacked row (.fold, app.css) where it's wider than its box (#465): measured, as the
    figures are, not at a fixed width (in French figures it needs 700–723 px, in English 660). A table wider than its
@@ -626,13 +633,18 @@ const amountIn = v => {
     : x == null || x < 0 ? {wrong: (name, eg) => `Type the ${name} as an amount, such as ${eg}.`} : {t};
 };
 /* a plan year's or a bill's change; its reply's oop put in place. -> true saved, false refused (the server's answer, so
-   nothing was kept), null unknown (the server not reached) */
-async function costSend(path, method, body, msg, then) {
+   nothing was kept), null unknown (the server not reached). again: a form's, to draw it again once refused as changed
+   since (followups.js staleSaid, #1563) */
+async function costSend(path, method, body, msg, then, again = null) {
   sayIn(msg, "Saving…");
   try {
     const r = await api(`profiles/${PROFILE.id}/costs/${path}`, {method, body: body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save (${r.status}).`, true); return false; }
+    if (!r.ok) {
+      const said = typeof j.detail === "string" ? j.detail : `Couldn't save (${r.status}).`;
+      if (r.status === 409 && again) staleSaid(msg, said, again); else sayIn(msg, said, true);
+      return false;
+    }
     then();
     if (j.records) storeRecords(j.records); else storePut("oop", j);   // a bill's file is a document new to the page (#1128)
     return true;
@@ -648,6 +660,24 @@ const planMeter = (label, got, of, note) => el("div", {class: "ov-row still plan
 const UNSAID = "Your claims don't say how much went to the deductible";   // (#1163: only some claims files do)
 const planUnsaid = label => el("div", {class: "ov-row still plan-row"}, el("span", {class: "n", text: label}), el("span", {class: "v", text: "Not said"}),
   el("span", {class: "s plan-unsaid", text: UNSAID}));
+/* (#1593, WCAG 3.3.1) a refusal the page makes: said in the form's message line and put on its field (aria-invalid, described
+   by the line), which has focus; the mark goes when the field is typed in, or at the next Save. A refusal from the server
+   stays in the line, field-less. */
+function costBad(msg, field, text) {
+  costClear(msg);
+  sayIn(msg, text, true);
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", [msg.id, field.getAttribute("aria-describedby")].filter(Boolean).join(" "));
+  field.addEventListener("input", () => costClear(msg), {once: true});
+  field.focus();
+}
+function costClear(msg) {
+  for (const f of document.querySelectorAll(`[aria-describedby~="${msg.id}"]`)) {
+    const rest = f.getAttribute("aria-describedby").split(" ").filter(x => x !== msg.id).join(" ");
+    f.removeAttribute("aria-invalid");
+    if (rest) f.setAttribute("aria-describedby", rest); else f.removeAttribute("aria-describedby");
+  }
+}
 function planForm(p) {   // a plan year typed: new (p null) or changed
   const msg = el("p", {class: "hint", id: "planMsg"}), id = f => "plan-" + f;
   const f = (k, label, v, type = "text") => el("label", {for: id(k)}, el("span", {text: label}),
@@ -657,11 +687,13 @@ function planForm(p) {   // a plan year typed: new (p null) or changed
     f("familyOop", "Family out-of-pocket max (optional)", p?.familyOop));
   const back = () => { planState.edit = null; keepFocus(renderCosts); $(p ? `#plan-${p.id} .plan-change` : "#planAdd")?.focus(); };
   form.append(el("button", {class: "btn primary", type: "button", text: "Save", onclick: () => {
+    costClear(msg);
     const body = {start: $("#plan-start").value};
+    if (!body.start) { costBad(msg, $("#plan-start"), "Choose the date the plan year starts."); return; }
     for (const k of ["deductible", "oop", "familyDeductible", "familyOop"]) {
       const a = amountIn($("#plan-" + k).value), name = $(`label[for=plan-${k}] span`).textContent.replace(/ \(optional\)/, "").toLowerCase();
       body[k] = a && a.t;
-      if (a && a.wrong) { sayIn(msg, a.wrong(name, 3000), true); $("#plan-" + k).focus(); return; }
+      if (a && a.wrong) { costBad(msg, $("#plan-" + k), a.wrong(name, 3000)); return; }
     }
     costSend(p ? `plans/${p.id}` : "plans", p ? "PUT" : "POST", body, msg, () => { planState.edit = null; summaryState.year = body.start;   // the Summary on it (#1163)
       requestAnimationFrame(() => { ($(p ? `#plan-${p.id} .plan-change` : "#planAdd") || $("#planCard h3")).focus(); announce("Plan year saved."); }); });
@@ -765,7 +797,21 @@ function renderSummary(box) {
       el("div", {class: "ov-row still"}, el("span", {class: "n", text: l}), el("span", {class: "v", text: usd(v)}), el("span", {class: "s", text: s}))))));
 }
 /* four figures (#1163): in a row where a quarter is wide enough, else two by two, else one under another (.stats.four) */
-const fourFigures = tiles => el("div", {class: "stats four"}, ...tiles);
+const fourFit = g => {
+  g.sgW = figKey(g);
+  g.classList.remove("two", "one");
+  const wide = () => g.clientWidth && [...g.children].some(t => t.scrollWidth > t.clientWidth + 1);
+  if (wide()) { g.classList.add("two"); if (wide()) g.classList.add("one"); }
+};
+const fourSeen = new ResizeObserver(es => { for (const e of es) {
+  const g = e.target;
+  if (!g.isConnected) fourSeen.unobserve(g);
+  else if (figKey(g) !== g.sgW) fourFit(g);   // not again for its own height, which the fit changes
+} });
+document.fonts?.ready.then(() => document.querySelectorAll(".stats.four").forEach(fourFit));
+/* a figure wider than its quarter (six figures at the tiles' size, #1692) puts them two a row, and one a row where two
+   don't fit either, as threeFigures does for three (.stats.four.two, .one): measured as its width changes and once the fonts are in */
+const fourFigures = tiles => { const g = el("div", {class: "stats four"}, ...tiles); fourSeen.observe(g); return g; };
 /* ---- bills (#1128): a provider's bill typed in (owners and editors), lined up against the claim's share, worked out
    by provider, date of service and amount or chosen (server: costplan.lined_up, DATA.oop.bills), with the payments
    matched to that claim. Plain facts. Its file, when given, is saved first as a document typed in (an import of its
@@ -815,21 +861,24 @@ function billForm(b) {   // a bill typed: new (b null) or changed
     try { await billSave(); } finally { busy = false; $("#billEdit .btn.primary")?.removeAttribute("aria-disabled"); }
   }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
   async function billSave() {
+    costClear(msg);
     const a = amountIn($("#bill-amount").value), body = {service: $("#bill-service").value, provider: $("#bill-provider").value.trim(), amount: a && a.t,
       due: $("#bill-due").value || null, claim: +claim.value, drop_file: !!$("#bill-drop")?.checked};
-    if (a && a.wrong) { sayIn(msg, a.wrong("amount billed", 1240), true); $("#bill-amount").focus(); return; }
+    if (a && a.wrong) { costBad(msg, $("#bill-amount"), a.wrong("amount billed", 1240)); return; }
     // (#1228) what the server needs, before the file is sent: it was saved as a document first, then again on each Save
-    const missing = [["service", "Type the date of service."], ["provider", "Type who the bill is from."], ["amount", "Type the amount billed."]]
+    const missing = [["service", "Choose the date of service."], ["provider", "Type who the bill is from."], ["amount", "Type the amount billed."]]
       .find(([k]) => body[k] == null || body[k] === "");
-    if (missing) { sayIn(msg, missing[1], true); $("#bill-" + missing[0]).focus(); return; }
+    if (missing) { costBad(msg, $("#bill-" + missing[0]), missing[1]); return; }
     const file = $("#bill-file").files[0];
     if (file) {
       sayIn(msg, "Saving the bill's file…");
       try { body.file_import = await billFile(file, body.service, body.provider); }
       catch (e) { sayIn(msg, "The bill's file wasn't saved: " + e.message, true); return; }
     }
+    if (b) body.was = b.rev;   // (#1563) refused when someone saved it since
     const saved = await costSend(b ? `bills/${b.id}` : "bills", b ? "PUT" : "POST", body, msg, () => { billState.edit = null;
-      requestAnimationFrame(() => { ($(b ? `#bill-${b.id} .bill-change` : "#billAdd") || $("#billCard h3")).focus(); announce("Bill saved."); }); });
+      requestAnimationFrame(() => { ($(b ? `#bill-${b.id} .bill-change` : "#billAdd") || $("#billCard h3")).focus(); announce("Bill saved."); }); },
+      b && (() => { billState.edit = (DATA.oop?.bills || []).some(x => x.id === b.id) ? b.id : null; keepFocus(renderCosts); $("#bill-service")?.focus(); }));
     // the bill refused: its file's import taken back before the next Save can start, so it doesn't add a second copy
     // (#1228); its refusal stays said, and if the file can't be taken back, that too. Not when the server wasn't
     // reached: the bill may have been saved with it

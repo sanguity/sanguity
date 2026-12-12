@@ -212,16 +212,37 @@ async function loadSetup({walk = true} = {}) {
   }
   prefill();
 }
-/* Sources' Find your provider (#166) sends an admin here to set a provider up: settings.html?vendor=…&issuer=…&name=…#admin (#apps before #1153)
-   fills the form in with it, once */
+/* Sources' Find your provider (#166) sends an admin here to set a provider up, settings.html?h=…#admin (#apps before
+   #1153): its vendor, FHIR base and name handed over in this browser's storage under the name h (providers.js
+   setupHandOver, #1644: never in the address, which the browser keeps), filling the form in with it, once. The hand-over
+   is taken from the storage whether or not it's used, and h out of the address; any other past its minute (a tab that
+   never opened) goes too */
+const SETUP_HANDOVER = "sg-setup-source:";   // + the hand-over's own name
 let prefilled = false;
 function prefill() {
-  const p = new URLSearchParams(location.search);
-  if (prefilled || !p.get("issuer")) return;
+  if (prefilled) return;
   prefilled = true;
-  if (SETUP.guides[p.get("vendor")]) { $("#fVendor").value = p.get("vendor"); $("#fVendor").onchange(); }
-  $("#fIssuer").value = p.get("issuer");
-  $("#fName").value = p.get("name") || "";
+  const p = new URLSearchParams(location.search), h = p.get("h");
+  let w = null;
+  try {
+    if (h && /^[0-9a-f]{18}$/.test(h)) { w = JSON.parse(localStorage.getItem(SETUP_HANDOVER + h) || "null"); localStorage.removeItem(SETUP_HANDOVER + h); }
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(SETUP_HANDOVER)) continue;
+      let at = 0; try { at = JSON.parse(localStorage.getItem(k)).at; } catch (e) {}
+      if (!(Date.now() - at < 60000)) old.push(k);
+    }
+    old.forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+  if (p.has("h")) {
+    p.delete("h");
+    try { history.replaceState(history.state, "", location.pathname + (String(p) ? "?" + p : "") + location.hash); } catch (e) {}
+  }
+  if (!w || typeof w !== "object" || typeof w.issuer !== "string" || !w.issuer) return;
+  if (typeof w.vendor === "string" && Object.prototype.hasOwnProperty.call(SETUP.guides, w.vendor)) { $("#fVendor").value = w.vendor; $("#fVendor").onchange(); }
+  $("#fIssuer").value = w.issuer;
+  $("#fName").value = typeof w.name === "string" ? w.name : "";
 }
 
 {   // the return address's Copy at the top, the app's one (#495: it copied silently, and a refusal went unhandled)
@@ -298,9 +319,9 @@ const syncList = labels => labels.map((l, i) => (i === 0 ? "" : i === labels.len
 let SYNC = [];   // the settings drawn: {st, dirty(), counts(), held, get(), put(value)}
 let SYNC_REAUTH = null;   // where the card asks for the fresh check (#1006): kept as the card is drawn again
 const syncReauth = () => SYNC_REAUTH || (SYNC_REAUTH = el("div", {id: "syncReauth", class: "reauth", hidden: true}));
-const syncFresh = async action => {   // focus back where it was once it's answered (it fell to the page with the form)
+const syncFresh = async (action, what) => {   // focus back where it was once it's answered (it fell to the page with the form)
   const had = document.activeElement?.id;
-  try { return await fresh(action, syncReauth()); }
+  try { return await fresh(action, syncReauth(), what); }
   finally { if (had && (!document.activeElement || document.activeElement === document.body)) document.getElementById(had)?.focus({preventScroll: true}); }
 };
 
@@ -345,21 +366,21 @@ function drawSync(sec, note, keep = []) {
 const syncSec = d => d.sections.find(s => s.id === "sync");
 /* a sync default saved: the kinds ticked, a list, by util.js saveWhole with the list it was made from (read), refused if
    changed elsewhere since (409, #923), this page's quick second tick going on from its first (#956) */
-async function syncPut(key, value, read) {
-  const path = `settings/install/${encodeURIComponent(key)}`;
-  if (!Array.isArray(value)) return syncFresh(() => call(path, "PUT", {value}));
+async function syncPut(key, value, read, label) {
+  const path = `settings/install/${encodeURIComponent(key)}`, what = label ? `save “${label}”` : "save the sync defaults";
+  if (!Array.isArray(value)) return syncFresh(() => call(path, "PUT", {value}), what);
   return syncFresh(async () => {
     const r = await saveWhole(path, value, read), j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status, detail: j.detail});
     return j;
-  });
+  }, what);
 }
 /* an Undo: each setting put back as it was (was: [{key, label, value, wrote}]), only one still as written */
 async function syncUndo(was) {
   const now = syncSec(await call("settings/install")).settings, back = [], since = [];
   for (const w of was) {
     if (!same(now.find(st => st.key === w.key)?.value, w.wrote)) { since.push(w.label); continue; }
-    await syncPut(w.key, w.value, w.wrote);
+    await syncPut(w.key, w.value, w.wrote, w.label);
     back.push(w.label);
   }
   const text = [back.length ? `Undone: ${syncList(back)} ${back.length === 1 ? "is" : "are"} as before.` : "",
@@ -372,17 +393,18 @@ function syncNow(e) {
   // (#923, #956) the kinds ticked, a list: sent as it's ticked, util.js saveWhole queueing it after this page's save
   // before it and going on from that one; refused if changed elsewhere since, and read again
   const list = Array.isArray(e.st.value) && e.dirty() ? [e.get(), e.st.value] : null;
-  const put = list && syncPut(e.st.key, list[0], list[1]);
+  const put = list && syncPut(e.st.key, list[0], list[1], e.st.label);
   put?.catch(() => {});   // (answered below, in turn)
   e.queue = (e.queue || Promise.resolve()).then(async () => {
     if (!put && !e.dirty()) return;
     const value = list ? list[0] : e.get(), was = [{key: e.st.key, label: e.st.label, value: list ? list[1] : e.st.value, wrote: value}];
     let d;
-    try { d = await (put || syncPut(e.st.key, value, e.st.value)); }
+    try { d = await (put || syncPut(e.st.key, value, e.st.value, e.st.label)); }
     catch (err) {
       if (err.status === 409) { drawSync(syncSec(await call("settings/install")), err.message, SYNC.filter(x => x !== e && x.dirty())); return; }
       const now = SYNC.find(x => x.st.key === e.st.key && x.dirty()) || e;   // (drawn again meanwhile: that one)
-      sayIn($("#sec-sync .set-msg"), `“${e.st.label}” isn't saved: ${err.message}`, true); now.held = true; now.mark(); return;
+      if (!err.superseded) sayIn($("#sec-sync .set-msg"), `“${e.st.label}” isn't saved: ${err.message}`, true);
+      now.held = true; now.mark(); return;
     }
     const said = `Saved “${e.st.label}”.`;
     drawSync(syncSec(d), said, SYNC.filter(x => x !== e && x.dirty()));
@@ -395,9 +417,9 @@ async function syncSave(msg, had) {
   let last = null;
   for (const e of todo) {
     const value = e.get();
-    try { last = await syncFresh(() => call(`settings/install/${encodeURIComponent(e.st.key)}`, "PUT", {value})); }
+    try { last = await syncFresh(() => call(`settings/install/${encodeURIComponent(e.st.key)}`, "PUT", {value}), `save “${e.st.label}”`); }
     catch (err) {
-      sayIn(msg, (done.length ? `Saved ${syncList(done)}. ` : "") + `“${e.st.label}” isn't saved: ${err.message}`, true);
+      if (!err.superseded) sayIn(msg, (done.length ? `Saved ${syncList(done)}. ` : "") + `“${e.st.label}” isn't saved: ${err.message}`, true);
       if (last) drawSync(syncSec(last), "", SYNC.filter(x => x.dirty() && !done.includes(x.st.label)));
       return;
     }
@@ -420,8 +442,8 @@ async function syncReset(sec) {
       message: "They go back to Sanguity's own, for every connection that doesn't set its own, and your changes not saved yet are lost."})) return;
   const was = sec.settings.filter(st => !same(st.value, st.default)).map(st => ({key: st.key, label: st.label, value: st.value, wrote: st.default}));
   let d;
-  try { d = await syncFresh(() => call("settings/install/reset", "POST", {section: "sync"})); }
-  catch (e) { sayIn($("#sec-sync .set-msg"), e.message, true); return; }
+  try { d = await syncFresh(() => call("settings/install/reset", "POST", {section: "sync"}), "reset the sync defaults"); }
+  catch (e) { if (!e.superseded) sayIn($("#sec-sync .set-msg"), e.message, true); return; }
   const said = "The sync defaults are back to Sanguity's own.";
   drawSync(syncSec(d), said);
   $("#sec-sync-hd").focus({preventScroll: true});
@@ -519,9 +541,10 @@ $("#dirGet").onclick = async () => {
 async function dirWeekly(sw) {
   const on = sw.checked;
   try {
-    await fresh(() => call(`settings/install/${encodeURIComponent(sw.id)}`, "PUT", {value: on}), $("#dirReauth"));
+    await fresh(() => call(`settings/install/${encodeURIComponent(sw.id)}`, "PUT", {value: on}), $("#dirReauth"),
+      on ? "turn on weekly provider directory updates" : "turn off weekly provider directory updates");
     await loadDirectory();
     document.getElementById("directory.weekly")?.focus({preventScroll: true});
     say("#dirMsg", on ? "The lists will be read again once a week." : "Weekly updates are off: the lists are read only when you press Update now.");
-  } catch (e) { sw.checked = !on; say("#dirMsg", `Not changed: ${e.why || e.message}`, true); }
+  } catch (e) { sw.checked = !on; if (!e.superseded) say("#dirMsg", `Not changed: ${e.why || e.message}`, true); }
 }

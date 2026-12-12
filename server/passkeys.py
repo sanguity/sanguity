@@ -82,20 +82,26 @@ def site(origin, made=()):
 
 
 class _Challenges:
-    """Each ceremony's challenge, server-side and single-use, under a random state token the page sends back."""
-    TTL, MAX = 300, 10000
+    """Each ceremony's challenge, server-side and single-use, under a random state token the page sends back.
+    At most PER_GROUP wait per account or address group (an IPv6 address's /64), and when MAX are waiting the adding
+    group's own oldest goes first, then the oldest of all, so a flood can't evict anyone else's prompt (#1569)."""
+    TTL, MAX, PER_GROUP = 300, 10000, 100
 
     def __init__(self):
         self._c, self._lock = {}, threading.Lock()
 
     def issue(self, **kw):
         token, now = sec.new_token(), dbm.now()
+        group = f"account {kw['uid']}" if kw.get("uid") is not None else sec.address_group(kw.get("ip"))
         with self._lock:
-            if len(self._c) >= self.MAX:
-                self._c = {k: v for k, v in self._c.items() if v["expires"] > now}
-                if len(self._c) >= self.MAX:   # still full: drop the oldest
-                    self._c.pop(next(iter(self._c)))
-            self._c[sec.token_hash(token)] = {**kw, "expires": now + self.TTL}
+            self._c = {k: v for k, v in self._c.items() if v["expires"] > now}
+            mine = [k for k, v in self._c.items() if v.get("group") == group]
+            for k in mine[:max(0, len(mine) - self.PER_GROUP + 1)]:
+                del self._c[k]
+            mine = [k for k in mine if k in self._c]
+            while len(self._c) >= self.MAX:
+                del self._c[mine.pop(0) if mine else next(iter(self._c))]
+            self._c[sec.token_hash(token)] = {**kw, "group": group, "expires": now + self.TTL}
         return token
 
     def take(self, token):
@@ -166,16 +172,22 @@ def register(db, u, state, credential, name):
     c = challenges.take(state)
     if c["kind"] != "register" or c["uid"] != u["id"]:
         raise PasskeyError("That took too long. Try again.", 401)
+    if not isinstance(credential, dict) or not isinstance(credential.get("response"), dict):
+        raise PasskeyError("The passkey couldn't be checked.")
     try:
         v = webauthn.verify_registration_response(credential=credential, expected_challenge=c["challenge"],
                                                   expected_rp_id=c["rp_id"], expected_origin=c["origin"],
                                                   require_user_verification=True)
     except (WebAuthnException, ValueError, KeyError, TypeError) as e:
-        raise PasskeyError(f"The passkey couldn't be checked ({e}).") from None
-    transports = [t for t in ((credential.get("response") or {}).get("transports") or []) if t in TRANSPORTS]
+        msg = str(e) if sec.valid_utf8(str(e)) else ""
+        raise PasskeyError(f"The passkey couldn't be checked ({msg})." if msg else "The passkey couldn't be checked.") from None
+    raw_transports = credential["response"].get("transports")
+    transports = [t for t in raw_transports if isinstance(t, str) and t in TRANSPORTS] if isinstance(raw_transports, list) else []
     cid = bytes_to_base64url(v.credential_id)
     if db.execute("SELECT 1 FROM passkeys WHERE credential_id=?", (cid,)).fetchone():
         raise PasskeyError("That passkey is already registered.", 409)
+    if name and not sec.valid_utf8(name):
+        raise PasskeyError("That passkey name contains characters that can't be saved.")
     name = " ".join((name or "").split())[:NAME_MAX] or "Passkey"
     return db.execute("""INSERT INTO passkeys(user_id, credential_id, public_key, sign_count, rp_id, name, transports, created)
                          VALUES(?,?,?,?,?,?,?,?)""",
@@ -184,7 +196,7 @@ def register(db, u, state, credential, name):
 
 # ---------------------------------------------------------------- signing in with one
 
-def authentication_options(db, origin, uid=None, fresh=False, ticket=None):
+def authentication_options(db, origin, uid=None, fresh=False, ticket=None, ip=None):
     """Options for navigator.credentials.get. With uid (after the password): that account's passkeys at this
     address, the state bound to the password's ticket (#1065: only finished with it). Without: any passkey the browser
     holds for this site, which must verify the person; so must one for the fresh check (fresh, with uid: #930), which
@@ -204,7 +216,7 @@ def authentication_options(db, origin, uid=None, fresh=False, ticket=None):
         rp_id=rp_id, allow_credentials=allow,
         user_verification=UserVerificationRequirement.REQUIRED if verify else UserVerificationRequirement.PREFERRED)
     state = challenges.issue(kind="fresh check" if fresh else "sign-in", uid=uid, challenge=opts.challenge, rp_id=rp_id,
-                             origin=origin, verify=verify, ticket=sec.token_hash(ticket) if ticket else None)
+                             origin=origin, verify=verify, ticket=sec.token_hash(ticket) if ticket else None, ip=ip)
     return state, json.loads(webauthn.options_to_json(opts))
 
 
@@ -219,11 +231,16 @@ def authenticate(db, state, credential, fresh=False, ticket=None):
     if c.get("ticket") is not None and (not ticket or not hmac.compare_digest(sec.token_hash(ticket), c["ticket"])):
         raise PasskeyError("That took too long. Enter your password again.", 401)
     cid = credential.get("id") if isinstance(credential, dict) else None
-    row = db.execute("SELECT * FROM passkeys WHERE credential_id=? AND rp_id=?", (str(cid)[:1400], c["rp_id"])).fetchone() if cid else None
+    row = (db.execute("SELECT * FROM passkeys WHERE credential_id=? AND rp_id=?", (cid[:1400], c["rp_id"])).fetchone()
+           if isinstance(cid, str) and cid and sec.valid_utf8(cid) else None)
     if not row or (c["uid"] is not None and row["user_id"] != c["uid"]):
         raise PasskeyError(STALE, 401)
-    handle = (credential.get("response") or {}).get("userHandle")
-    if handle and handle != db.execute("SELECT webauthn_handle FROM users WHERE id=?", (row["user_id"],)).fetchone()[0]:
+    resp = credential.get("response") if isinstance(credential, dict) else None
+    if not isinstance(resp, dict):
+        raise PasskeyError(STALE, 401)
+    handle = resp.get("userHandle")
+    if handle and (not isinstance(handle, str)
+                   or handle != db.execute("SELECT webauthn_handle FROM users WHERE id=?", (row["user_id"],)).fetchone()[0]):
         raise PasskeyError(STALE, 401)
     try:
         v = webauthn.verify_authentication_response(credential=credential, expected_challenge=c["challenge"],
@@ -234,6 +251,7 @@ def authenticate(db, state, credential, fresh=False, ticket=None):
     except (WebAuthnException, ValueError, KeyError, TypeError) as e:
         if c["verify"] and "user was not verified" in str(e):   # (py_webauthn's words for the flag clear)
             raise PasskeyError(UNVERIFIED, 401) from None
-        raise PasskeyError(f"The passkey didn't check out ({e}).", 401) from None
+        msg = str(e) if sec.valid_utf8(str(e)) else ""
+        raise PasskeyError(f"The passkey didn't check out ({msg})." if msg else "The passkey didn't check out.", 401) from None
     db.execute("UPDATE passkeys SET sign_count=?, last_used=? WHERE id=?", (v.new_sign_count, dbm.now(), row["id"]))
     return row["user_id"], row["name"], bool(v.user_verified)

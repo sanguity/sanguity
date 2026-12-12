@@ -292,5 +292,175 @@ class BrowserParts(unittest.TestCase):
         self.assertEqual(jobs["browser"]["if"], "needs.changes.outputs.app == 'true'")
 
 
+class TestActionsPinned(unittest.TestCase):
+    """Every action a workflow uses is pinned by its full commit SHA, with the version it is in a comment (#1589), so a
+    moved or hijacked tag can't change what CI runs."""
+
+    def test_every_uses_is_a_sha_with_a_version_comment(self):
+        wdir = os.path.join(changelog.ROOT, ".github", "workflows")
+        pinned = re.compile(r"uses:\s+[\w.-]+/[\w./-]+@[0-9a-f]{40}\s+# v\d")
+        bad = []
+        for name in sorted(os.listdir(wdir)):
+            if not name.endswith((".yml", ".yaml")):
+                continue
+            with open(os.path.join(wdir, name), encoding="utf-8") as f:
+                for n, line in enumerate(f, 1):
+                    if re.search(r"\buses:\s", line) and not re.search(r"uses:\s+\./", line) and not pinned.search(line):
+                        bad.append(f"{name}:{n}: {line.strip()}")
+        self.assertEqual(bad, [])
+
+
+class TestInstallStepRetries(unittest.TestCase):
+    """The step that installs Playwright and Chromium (apt and a browser download) retries each network call with a
+    timeout, in every job that has it, so one failed or hung mirror isn't a failed run (#1645)."""
+
+    def test_install_step_retries(self):
+        found = 0
+        for jname, job in workflow()["jobs"].items():
+            for st in job.get("steps", []):
+                if "playwright install" not in st.get("run", ""):
+                    continue
+                found += 1
+                run, where = st["run"], f"{jname}: {st.get('name')}"
+                self.assertIn("Acquire::Retries", run, where)
+                self.assertRegex(run, r"for \w+ in 1 2 3", where)
+                self.assertIn("timeout ", run, where)
+                self.assertIn("sleep ", run, where)
+                self.assertNotIn("--with-deps", run, where)   # one retried call for apt, one for the download
+                self.assertNotIn("apt-get update", run, where)   # install-deps runs its own
+                self.assertRegex(run, r"sudo timeout -k 10 120 .*-m playwright install-deps chromium", where)   # the timeout inside sudo: it can't kill a root process from outside
+                self.assertIn("DPkg::Lock::Timeout", run, where)   # in apt's config: playwright runs apt-get itself
+                self.assertNotRegex(run, r"timeout \d+ sudo", where)
+                self.assertRegex(run, r"retry .*playwright install-deps", where)
+                self.assertRegex(run, r"retry .*playwright install chromium", where)
+                self.assertNotIn("sudo -E", run, where)   # the python path is absolute: no environment needed
+                self.assertIn("sudo dpkg --configure -a || true", run, where)   # a timeout mid-unpack leaves dpkg interrupted
+                self.assertIn("120", run, where)
+                self.assertRegex(run, r"\$\?|\$rc", where)   # the echo names the try's exit code
+                self.assertRegex(run, r'\[ "\$try" -lt 3 \] && \{.*sleep 15', where)   # no sleep after the last try
+        self.assertGreaterEqual(found, 2)
+
+
+class TestSmokeRetry(unittest.TestCase):
+    """docker_smoke's retry after a restart (#1645): a reset is retried for a read only, a refusal for any call, the
+    watch receiver's /healthz goes through the same retry, and the workflow waits for it after a restart."""
+
+    def smoke(self):
+        sys.path.insert(0, os.path.join(changelog.ROOT, "tests"))
+        import docker_smoke
+        return docker_smoke
+
+    def test_may_retry(self):
+        import urllib.error
+        may_retry = self.smoke().may_retry
+        reset, refused = ConnectionResetError(104, "reset"), ConnectionRefusedError(111, "refused")
+        self.assertTrue(may_retry(reset, True))
+        self.assertFalse(may_retry(reset, False))
+        self.assertTrue(may_retry(urllib.error.URLError(refused), False))
+        self.assertTrue(may_retry(urllib.error.URLError(reset), True))
+        self.assertFalse(may_retry(urllib.error.URLError(reset), False))
+        self.assertFalse(may_retry(TimeoutError(), True))
+
+    def test_fetch_retries_a_read_after_a_reset_once(self):
+        smoke = self.smoke()
+        calls, waited = [], []
+
+        def opener(r, timeout):
+            calls.append(r)
+            if len(calls) == 1:
+                raise ConnectionResetError(104, "reset")
+            return mock.MagicMock(status=200, headers={}, read=lambda: b"ok",
+                                  __enter__=lambda s: s, __exit__=lambda *a: False)
+        st, _, body = smoke.fetch(opener, "http://x:8731/healthz", True, "http://x:8731", wait=waited.append)
+        self.assertEqual((st, body, len(calls), waited), (200, b"ok", 2, ["http://x:8731"]))
+        calls.clear()
+
+        def always(r, timeout):
+            calls.append(r)
+            raise ConnectionResetError(104, "reset")
+        with self.assertRaises(ConnectionResetError):
+            smoke.fetch(always, "u", True, "b", wait=lambda b: None)
+        self.assertEqual(len(calls), 2)
+        calls.clear()
+        with self.assertRaises(ConnectionResetError):   # a change isn't sent again after a reset
+            smoke.fetch(always, "u", False, "b", wait=lambda b: None)
+        self.assertEqual(len(calls), 1)
+
+    def test_receiver_check_goes_through_the_retry(self):
+        import inspect
+        src = inspect.getsource(self.smoke().main)
+        self.assertNotIn("urllib.request.urlopen(a.receiver", src)
+        self.assertIn("a.receiver", src)
+
+    def test_wait_polls_the_apps_health_path(self):
+        import inspect
+        self.assertIn('"/api/healthz"', inspect.getsource(self.smoke()._wait_for))
+
+    def test_wait_keeps_polling_through_a_5xx(self):
+        import urllib.error
+        smoke = self.smoke()
+        answers = [urllib.error.HTTPError("u", 502, "bad gateway", {}, None), urllib.error.HTTPError("u", 503, "x", {}, None),
+                   urllib.error.URLError(ConnectionRefusedError()), mock.MagicMock()]
+
+        def urlopen(url, timeout):
+            a = answers.pop(0)
+            if isinstance(a, BaseException):
+                raise a
+            return a
+        with mock.patch.object(smoke.urllib.request, "urlopen", urlopen), mock.patch.object(smoke.time, "sleep"):
+            smoke._wait_for("http://x")
+        self.assertEqual(answers, [], "polled until the app answered, not at nginx's 502")
+        with mock.patch.object(smoke.urllib.request, "urlopen", side_effect=urllib.error.HTTPError("u", 404, "n", {}, None)):
+            smoke._wait_for("http://x")   # a 404 is an answer (the receiver has no /api/healthz)
+
+    def test_workflow_waits_for_the_receiver_too(self):
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+            lines = [l for l in f if "8730/api/healthz" in l and "seq 1" in l]
+        self.assertGreaterEqual(len(lines), 4)
+        for l in lines:
+            self.assertIn("8731/healthz", l, l)
+
+def unlisted(test_files, wf):
+    """The test files (tests/test_*.py names) check.yml doesn't both compile (its "Python files compile" step, a glob
+    there too) and run in a step of their own (python tests/test_x.py, or unittest discover's pattern), each with what
+    it lacks. Importer tests (test_importer_*.py) are found by the discover step, as CONTRIBUTING says."""
+    import fnmatch, shlex
+    compiled, ran = [], []
+    for job in wf["jobs"].values():
+        for st in job.get("steps", []):
+            run = str(st.get("run", ""))
+            if run.startswith("python -m py_compile "):
+                compiled += [a.removeprefix("tests/") for a in shlex.split(run)[3:] if a.startswith("tests/")]
+                continue
+            ran += re.findall(r"\bpython3?\b(?: -I)? tests/(test_\w+\.py)\b", run)
+            ran += re.findall(r"-m unittest discover -s tests -p \"([^\"]+)\"", run)
+    return sorted(f"{name}: " + " and ".join(what for what, places in (("not compiled", compiled), ("not run", ran))
+                                             if not any(fnmatch.fnmatchcase(name, p) for p in places))
+                  for name in test_files
+                  if not name.startswith("test_importer_") and not all(any(fnmatch.fnmatchcase(name, p) for p in places)
+                                                                     for places in (compiled, ran)))
+
+
+class TestFilesInCI(unittest.TestCase):
+    """Every test file is compiled and run by check.yml (a step of its own), but the importers' own, which its discover
+    step finds (#1341's review: tests/test_taxreport.py ran nowhere)."""
+
+    def test_every_test_file_is_in_check_yml(self):
+        names = sorted(os.path.basename(p) for p in os.listdir(os.path.join(changelog.ROOT, "tests"))
+                       if p.startswith("test_") and p.endswith(".py"))
+        self.assertGreater(len(names), 80)
+        self.assertEqual(unlisted(names, workflow()), [], "add each to check.yml's compile step and as a step of its own")
+
+    def test_a_planted_test_file_fails_it(self):
+        wf = workflow()
+        self.assertEqual(unlisted(["test_api.py", "test_importers.py", "test_importer_planted.py"], wf), [])
+        self.assertEqual(unlisted(["test_planted.py"], wf), ["test_planted.py: not compiled and not run"])
+        compile_step = next(st for st in wf["jobs"]["tests"]["steps"] if str(st.get("run", "")).startswith("python -m py_compile "))
+        compile_step["run"] += " tests/test_planted.py"
+        self.assertEqual(unlisted(["test_planted.py"], wf), ["test_planted.py: not run"])
+        wf["jobs"]["tests"]["steps"].append({"run": "python tests/test_planted.py"})
+        self.assertEqual(unlisted(["test_planted.py"], wf), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

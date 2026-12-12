@@ -177,7 +177,8 @@ class InTheRecords(unittest.TestCase):
                     {"relation": "Aunt", "status": "maybe"}, {"relation": "x" * 101}):
             self.assertEqual(self.c.post(p + "/family/own", headers=H, json=bad).status_code, 400, bad)
         r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Jo", "status": "deceased", "deathAge": "40",
-                                                                  "conditions": [{"name": "Migraine", "onset": "16"}], "note": "Fictional"})
+                                                                  "conditions": [{"name": "Migraine", "onset": "16"}], "note": "Fictional",
+                                                                  "was": own["own"]["rev"]})
         self.assertEqual(r.status_code, 200, r.text)
         own = next(x for x in self.data(pid)["familyHistory"] if x.get("own"))
         self.assertEqual((own["key"], own["deceased"], own["deathAge"], own["note"]), (key, True, "40", "Fictional"))
@@ -230,6 +231,35 @@ class InTheRecords(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM family_entries WHERE profile_id=?", (pid,)).fetchone()[0], 0, "gone with the profile")
         finally:
             db.close()
+
+    def test_a_save_from_an_older_page_is_refused(self):   # #1563
+        """An own entry is listed with its version (own.rev); a change sent with the one its page read (was) is refused
+        (409, in a sentence) once someone has saved it since, as is one sent with none, and changes nothing; with the one it has now it saves"""
+        pid = self.profile("Family, two pages (fictional)")
+        p = f"/api/profiles/{pid}"
+        r = self.c.post(p + "/family/own", headers=H, json={"relation": "Sister", "name": "Jo", "conditions": [{"name": "Migraine"}]})
+        self.assertEqual(r.status_code, 201, r.text)
+        eid = r.json()["id"]
+        mine = lambda d: next(x for x in d["familyHistory"] if x.get("own"))
+        old = mine(r.json()["records"])
+        self.assertRegex(old["own"]["rev"], r"^[0-9a-f]{20}$")
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Jo", "note": "Fictional",
+                                                                  "conditions": [{"name": "Migraine", "onset": "16"}], "was": old["own"]["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        now = mine(r.json()["records"])
+        self.assertNotEqual(now["own"]["rev"], old["own"]["rev"], "another version")
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Joanna", "conditions": [{"name": "Migraine"}],
+                                                                  "was": old["own"]["rev"]})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertTrue(r.json()["detail"].startswith("Someone changed this since you opened it: "), r.json())
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Joanna", "conditions": [{"name": "Migraine"}]})
+        self.assertEqual((r.status_code, r.json().get("detail", "").startswith("Someone changed this since you opened it: ")), (409, True),
+                         "(fix round 1) one sent without a version: refused too")
+        self.assertEqual(mine(self.data(pid)), now, "the entry unchanged")
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": "Joanna", "note": "Fictional",
+                                                                  "conditions": [{"name": "Migraine", "onset": "16"}], "was": now["own"]["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((mine(self.data(pid))["name"], mine(self.data(pid))["note"]), ("Joanna", "Fictional"))
 
     def test_summary_fhir_export_and_export_everything(self):
         from pypdf import PdfReader

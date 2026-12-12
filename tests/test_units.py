@@ -168,6 +168,22 @@ class PageFigures(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [units.said(u) for u in UNIT_CASES])
 
+    def test_a_unit_after_a_name_said_once_alike_on_the_page_and_the_server(self):
+        """#1695: a lab's unit after its name only where the name doesn't end with it in brackets already ("Band
+        neutrophils (%)" in %), letter case, spacing and µ/u aside: util.js unitAfter and units.unit_after give the
+        same for every case of tests/fixtures/unit-after.json, and what it says"""
+        import json, re, subprocess
+        with open(os.path.join(ROOT, "tests", "fixtures", "unit-after.json"), encoding="utf-8") as f:
+            cases = json.load(f)["cases"]
+        want = [w for _, _, w in cases]
+        self.assertEqual([units.unit_after(n, u) for n, u, _ in cases], want, "the server's")
+        src = open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8").read()
+        rule = re.search(r"\nconst unitNorm = .*?\nconst unitAfter = .*?\n\};\n", src, re.S).group()
+        r = subprocess.run(["node", "-e", rule + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([n, u]) => unitAfter(n, u))))",
+                            json.dumps(cases)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), want, "the pages'")
+
 
 # units as reports code them, and as people write them (#1103: util.js unitSaid, units.said)
 UNIT_SAID = {"10*3/uL": "10³/µL", "x10E3/uL": "10³/µL", "10^9/L": "10⁹/L", "x10E12/L": "10¹²/L", "10*6/uL": "10⁶/µL",
@@ -240,6 +256,46 @@ class UnitSaid(unittest.TestCase):
         "109/L", which reads as another number."""
         from server import pdfdoc
         self.assertEqual([pdfdoc.plain(u) for u in ("10³/µL", "10⁹/L", "10¹²/L", "10⁻³/L", "kg/m²")], ["10³/µL", "10^9/L", "10¹²/L", "10^-3/L", "kg/m²"])
+
+
+class Joins(unittest.TestCase):
+    """#1540: which series of a test join its first one ("join", units.annotate), converted exactly."""
+
+    def test_never_two_tests_with_different_codes(self):
+        """A urine creatinine named "Creatinine" (LOINC 14683-7, mmol/L) beside a serum one (2160-0, µmol/L) is another
+        test: it never joins the serum chart x 1000. Two join only where their codes are the same or neither has one, a
+        series without a code taking the one lab-aliases.json gives its name ("Creatinine" is 2160-0), so a code-less
+        first series never takes in a coded one of another test."""
+        pt = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
+        serum = lambda unit, **kw: {"name": "Creatinine", "unit": unit, "pts": pt, "txt": [], **kw}
+        joins = lambda *labs: [s.get("join") for s in units.annotate({"labs": list(labs)})["labs"]]
+        self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L", loinc="14683-7")), [None, None])
+        self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L", key="loinc:14683-7|mmol/L")), [None, None])
+        self.assertEqual(joins(serum("umol/L", key="loinc:2160-0"), serum("mmol/L", loinc="2160-0")), [None, ["umol/L", 1000.0]])
+        self.assertEqual(joins(serum("umol/L", loinc="2160-0"), serum("mmol/L")), [None, ["umol/L", 1000.0]])
+        self.assertEqual(joins(serum("umol/L"), serum("mmol/L", loinc="14683-7")), [None, None])
+        self.assertEqual(joins(serum("umol/L"), serum("mmol/L", loinc="2160-0")), [None, ["umol/L", 1000.0]])
+        self.assertEqual(joins(serum("umol/L"), serum("mmol/L")), [None, ["umol/L", 1000.0]])
+        marker = lambda unit, **kw: {"name": "Fictional Marker", "unit": unit, "pts": pt, "txt": [], **kw}   # (a name lab-aliases.json doesn't know)
+        self.assertEqual(joins(marker("mg/dL"), marker("mg/L", loinc="99999-9")), [None, None])
+        self.assertEqual(joins(marker("mg/dL"), marker("mg/L")), [None, ["mg/dL", 0.1]])
+
+
+    def test_the_series_joined_is_the_first_with_results(self):
+        """The series the others join is the first of the name with results and a unit: not one of text results alone
+        (no number to chart), nor one with no unit. The page picks the same one (www/js/units.js applyUnits)."""
+        pt = lambda day, x: [[f"2026-{day}T08:10:00", x, None, None, "", str(x)]]
+        hb = lambda unit, pts, txt=(): {"name": "Hemoglobin", "unit": unit, "pts": pts, "txt": list(txt), "imp": 1}
+        labs = [hb("g/dL", [], [["2026-09-01T08:00:00", "See note"]]), hb("g/L", pt("10-02", 131.0)), hb("g/dL", pt("11-05", 14.1))]
+        self.assertEqual([s.get("join") for s in units.annotate({"labs": labs})["labs"]], [["g/L", 10.0], None, ["g/L", 10.0]])   # (its text results too)
+        nounit = [hb(None, pt("09-01", 13.0)), hb("g/dL", pt("10-02", 14.1)), hb("g/L", pt("11-05", 131.0))]
+        self.assertEqual([s.get("join") for s in units.annotate({"labs": nounit})["labs"]], [None, None, ["g/dL", 0.1]])
+        if not (__import__("shutil").which("node") or os.environ.get("CI")):
+            self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
+        show = ("(L => { for (const s of L) for (const p of s.pts) p.ts = Date.parse(p[0]); applyUnits(L);"
+                " return joinSeries(L).filter(s => s.pts.length).map(s => [s.unit, s.pts.map(p => +p[1].toFixed(9))]); })(%s)")
+        self.assertEqual(page_js(show % json.dumps(labs), also=("same.js",)), [["g/L", [131.0, 141.0]]])
+        self.assertEqual(page_js(show % json.dumps(nounit), also=("same.js",)), [[None, [13.0]], ["g/dL", [14.1, 13.1]]])
 
 
 class Served(unittest.TestCase):
@@ -324,6 +380,84 @@ class Served(unittest.TestCase):
             self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
         joined = page_js(f"joinSeries({json.dumps(ba)}).map(s => [s.name, s.pts.length])", also=("same.js",))
         self.assertEqual(joined, [["Basophils Absolute", 2]])
+
+    def test_a_result_typed_in_another_unit_joins_its_series(self):   # #1540
+        """131 g/L of Hemoglobin typed in for a profile whose Hemoglobin is in g/dL was a second Hemoglobin series, so
+        the lab's history and chart were split in two. Stored as typed (131 g/L), it's served with the exact factor to
+        the first series' unit, and the page charts it in that one series, converted (13.1 g/dL), what was typed kept
+        beside it. A unit with no exact conversion (Hemoglobin in mmol/L, typed in another time) still starts its own
+        series."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Another unit (fictional)", owner_id=self.uids["robin"])
+        hb = lab("Hemoglobin", "g/dL", [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "labs": [hb]}, "upload")
+        db.close()
+        for row in ({"date": "2026-11-05", "time": "09:00", "test": "Hemoglobin", "value": "131", "unit": "g/L", "range": "135-175",
+                     "flag": "L", "lab": "Fictional Outside Lab"},
+                    {"date": "2026-11-20", "time": "09:00", "test": "Hemoglobin", "value": "8.4", "unit": "mmol/L", "range": "",
+                     "flag": "", "lab": "Fictional Outside Lab"}):
+            r = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": [row], "save": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+        d = self.robin.get(f"/api/profiles/{pid}/data").json()
+        hb = [s for s in d["labs"] if s["name"] == "Hemoglobin"]
+        got = {s["unit"]: s for s in hb}
+        self.assertEqual(sorted(got), ["g/L", "g/dL", "mmol/L"])
+        self.assertEqual([p[1] for p in got["g/L"]["pts"]], [131.0], "stored as typed")
+        self.assertEqual(got["g/L"]["join"], ["g/dL", 0.1])
+        self.assertNotIn("join", got["g/dL"])   # the first series is the one the others join
+        self.assertNotIn("join", got["mmol/L"])   # no exact factor: its own series, as before
+        # the app's one table (lab_factor): a molar mass only for the tests it lists, a change of prefix for any
+        one = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
+        two = lambda name, u1, u2: [lab(name, u1, one), lab(name, u2, one)]
+        joins = lambda labs: [s.get("join") for s in units.annotate({"labs": labs})["labs"]]
+        self.assertEqual(joins(two("Glucose", "mg/dL", "mmol/L")), [None, ["mg/dL", float(Decimal("180.156") / 10)]])
+        self.assertEqual(joins(two("C-Reactive Protein", "mg/dL", "mg/L")), [None, ["mg/dL", 0.1]])
+        self.assertEqual(joins(two("Triglycerides", "mg/dL", "mmol/L")), [None, None])   # no fixed molar mass
+        self.assertEqual(joins(two("ALT", "U/L", "ukat/L")), [None, None])
+        if not (__import__("shutil").which("node") or os.environ.get("CI")):
+            self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
+        labs = json.dumps(hb)
+        show = ("(L => { for (const s of L) for (const p of s.pts) p.ts = Date.parse(p[0]); applyUnits(L);"
+                " return joinSeries(L).map(s => [s.unit, s.pts.map(p => [+p[1].toFixed(9), p[5], ucOrig(s, p)])]); })(%s)")
+        self.assertEqual(page_js(show % labs, also=("same.js",)),
+                         [["g/dL", [[14.1, "14.1", ""], [13.1, "13.1", "131 g/L, ref 135–175"]]], ["mmol/L", [[8.4, "8.4", ""]]]])
+        # with the person's own lab units chosen, each series in those, as before (SI: both in g/L, one series)
+        si = page_js(show % labs, also=("same.js",), pre="CFG.units = {lab: 'si'};")
+        self.assertEqual([(u, [p[0] for p in pts]) for u, pts in si], [("g/L", [141.0, 131.0]), ("mmol/L", [8.4])])
+
+    def test_a_joined_result_says_what_was_reported(self):   # #1540
+        """A result shown in its test's first series' unit (131 g/L as 13.1 g/dL) says what was reported beside it in the
+        visit summary's preview and PDF and on a share link, as Labs and the lab-day PDF do: a clinician reading 13.1 g/dL
+        can see the lab said 131 g/L. One shown as reported says nothing more."""
+        import io
+        from pypdf import PdfReader
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Reported (fictional)", owner_id=self.uids["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "labs": [
+                lab("Hemoglobin", "g/dL", [["2026-10-02T08:10:00", 14.1, 13.5, 17.5, "", "14.1"]])]}, "upload")
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "labs": [
+                lab("Hemoglobin", "g/L", [["2026-11-05T09:00:00", 131.0, 135, 175, "L", "131"]])]}, "upload", fmt="fhir")
+        db.close()
+        body = {"appointment": None, "since": "2026-10-15", "sections": ["out_of_range", "trends"], "labs": ["Hemoglobin"]}
+        s = self.robin.post(f"/api/profiles/{pid}/summary/preview", json=body, headers=H).json()
+        oor = next(r for r in s["out_of_range"] if r["name"] == "Hemoglobin")
+        self.assertEqual((oor["value"], oor["unit"], oor.get("reported")), ("13.1", "g/dL", "131 g/L"))
+        tr = next(r for r in s["trends"] if r["name"] == "Hemoglobin")
+        self.assertEqual((tr["then"]["value"], tr["then"].get("reported"), tr["now"]["value"], tr["now"].get("reported")),
+                         ("14.1", None, "13.1", "131 g/L"))
+        r = self.robin.post(f"/api/profiles/{pid}/summary/pdf", json=body, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        text = " ".join(" ".join(p.extract_text() for p in PdfReader(io.BytesIO(r.content)).pages).split())
+        self.assertEqual(text.count("reported 131 g/L"), 2, "in the out-of-range table and the trend's Now")
+        r = self.robin.post(f"/api/profiles/{pid}/links", json={"sections": ["results"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        view = TestClient(main.app, base_url="http://testserver").post("/api/share/view", json={"token": r.json()["path"].split("#", 1)[1]},
+                                                                        headers=H).json()
+        hb = next(x for x in view["results"] if x["name"] == "Hemoglobin")
+        self.assertEqual((hb["unit"], [(q["value"], q.get("reported")) for q in hb["results"]]), ("g/dL", [("13.1", "131 g/L"), ("14.1", None)]))
 
     def test_watch_weights_but_never_a_temperature_change(self):
         summary = {"metrics": [{"key": "weight", "name": "Weight", "unit": "lb", "group": "Body", "pts": [["2026-10-01", 176.0]]},

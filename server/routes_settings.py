@@ -74,13 +74,13 @@ def _confirmed(db, request, s, d, value, typed):
 
 def _save_install(db, s, d, body, request, now):
     """(#1006) A change to an install setting, from either route: refused if the value isn't one it takes (400), nothing
-    to do if it holds that one already, else the fresh check (403 reauth_required), then saved and logged with the old
+    to do if it holds that one already (and its row reads back, #1735), else the fresh check (403 reauth_required), then saved and logged with the old
     value and the new. now(): the value as a page shows it, for "was" (#923)."""
     try:
         value = d.clean(body.value)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    if value == _held(db, d):
+    if value == _held(db, d) and d.key not in settings.unread_rows(db):   # (#1735) a row that doesn't read back is put right
         return
     _confirmed(db, request, s, d, value, body.confirm)   # (#998) said and confirmed first, before the fresh check
     fresh(request, s, "change a server setting")
@@ -113,8 +113,8 @@ for _d in settings.SETTINGS.values():   # (#1001) each sign-in length's change, 
 def _reset_install(db, s, defs, request, section=None, label=None, confirm=None):
     """(#1006) Install settings back to their defaults: the fresh check when one has a saved value (403
     reauth_required); logged with what each held and goes back to. Returns the keys that had one."""
-    have = settings.stored(db, "install")
-    if not any(d.key in have for d in defs):
+    have, unread = settings.read_install(db)   # (#1735) a row that doesn't read back is taken away too
+    if not any(d.key in have or d.key in unread for d in defs):
         return []
     for d in defs:   # (#998) a default that must be confirmed: asked as a change to it is
         if d.key in have:
@@ -142,7 +142,7 @@ def _log(db, s, pid, scope, detail, request):
 def merged(pid: int, s=Depends(user), db=Depends(get_db)):
     """Every setting's value for this person on this profile, nested as settings.json was (what the page reads)."""
     need(db, s, pid, "viewer")
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
 
 
 @router.get("/api/profiles/{pid}/settings/sections")
@@ -150,15 +150,16 @@ def sections(pid: int, s=Depends(user), db=Depends(get_db)):
     """The Settings screen: each section with its settings, their values, where each value comes from ("default" or
     a scope) and whether this person may change it."""
     role = need(db, s, pid, "viewer")
+    is_admin = accounts.is_admin(db, s)
     eff = settings.effective(db, pid, s["id"])
     out = []
     for sid, title, help in settings.SECTIONS:
         items = []
         for k, d in settings.SETTINGS.items():
-            if d.section != sid or not d.screen or not settings.shown_to(k, s["is_admin"]):   # not d.screen: a page's own
+            if d.section != sid or not d.screen or not settings.shown_to(k, is_admin):   # not d.screen: a page's own
                 continue   # (the guide's, #199); not shown_to: an admin's alone (#998)
             v, src = eff[k]
-            items.append({**d.public(), "value": v, "from": src, "can_change": settings.may_change(d.scope, role, s["is_admin"])})
+            items.append({**d.public(), "value": v, "from": src, "can_change": settings.may_change(d.scope, role, is_admin)})
         if items:
             out.append({"id": sid, "title": title, "help": help, "settings": items})
     return {"role": role, "sections": out}
@@ -169,15 +170,26 @@ class Value(BaseModel):
     # (#923) the value as the page read it, its version: sent with a whole value (a list, a map) that the page made
     # from it, so a change made since, in another tab or by someone else, isn't lost under it
     was: Any = None
+    # (#1730) a change sent as the page is left while the one before it is still on its way ("was" that one's value):
+    # the value that one was made from. Either may reach the server first; this one first, it's saved (that one's
+    # change is in it), and that one, after, is refused as changed since
+    was_before: Any = None
     confirm: Any = None   # (#998) what's typed to confirm a change that's asked first (_confirmed)
 
 
-def _unchanged(body, now, d):
+def _unchanged(body, now, d, shown=None):
     """(#923) Refuse (409) a change sent with the value it was read at ("was") when the setting holds another now: the
-    page shows it as it is (it reads it again) and the change is made again on that. Call inside the transaction."""
-    if "was" in body.model_fields_set and body.was != now:
-        raise HTTPException(409, f"“{d.label}” was changed since this page read it, in another tab or by someone else. "
-                                 "It's shown as it is now: make your change again.")
+    page shows it as it is (it reads it again) and the change is made again on that. Call inside the transaction.
+    shown: (#1695) the value as the pages read it (settings.carried_one), which a page's "was" may be instead.
+    was_before (#1730): the value the save still on its way was made from, which the setting may hold instead.
+    Gives back the value read that the setting holds (now, without a "was")."""
+    if "was" not in body.model_fields_set:
+        return now
+    for read in [body.was] + ([body.was_before] if "was_before" in body.model_fields_set else []):
+        if read == now or (shown is not None and read == shown):
+            return read
+    raise HTTPException(409, f"“{d.label}” was changed since this page read it, in another tab or by someone else. "
+                             "It's shown as it is now: make your change again.")
 
 
 @router.put("/api/profiles/{pid}/settings/{key}")
@@ -190,15 +202,19 @@ def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), d
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _save_install(db, s, d, body, request, lambda: settings.effective(db, pid, s["id"])[key][0])
-        return settings.merged(db, pid, s["id"], s["is_admin"])
+        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
     try:
         with dbm.transaction(db):
-            _unchanged(body, settings.effective(db, pid, s["id"])[key][0], d)
-            settings.put(db, key, body.value, pid=pid, uid=s["id"], by=s["id"])
+            now = settings.effective(db, pid, s["id"])[key][0]
+            shown = settings.carried_one(db, pid, key, now)   # (#1695) a setting carried over to a lab, as the pages read it
+            read = _unchanged(body, now, d, shown)
+            # (#1695) made from the value as read (carried) or as stored: saved as the lab's own either way
+            as_read = read == shown and shown != now
+            settings.put(db, key, settings.settled(db, pid, key, body.value, as_read), pid=pid, uid=s["id"], by=s["id"])
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
 
 
 class Reset(BaseModel):
@@ -216,11 +232,11 @@ def reset_one(pid: int, key: str, request: Request, body: Reset | None = None, s
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _reset_install(db, s, [d], request, confirm=body and body.confirm)
-        return settings.merged(db, pid, s["id"], s["is_admin"])
+        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
     with dbm.transaction(db):
         if settings.clear(db, [key], d.scope, pid, s["id"]):
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label, "reset": True}, request)
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
 
 
 class Section(BaseModel):
@@ -236,9 +252,9 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
     titles = {sid: title for sid, title, _ in settings.SECTIONS}
     if body.section not in titles:
         raise HTTPException(404, "There's no such section.")
+    is_admin = accounts.is_admin(db, s)
     mine = [d for d in settings.SETTINGS.values() if d.section == body.section]
-    allowed = [d for d in mine if settings.may_change(d.scope, role, s["is_admin"])
-               and not (d.scope == "install" and accounts.admin_needs_second_factor(db, s))]
+    allowed = [d for d in mine if settings.may_change(d.scope, role, is_admin)]
     if not allowed:
         raise HTTPException(403, "You can't change the settings in this section.")
     reset = _reset_install(db, s, [d for d in allowed if d.scope == "install"], request, body.section, titles[body.section], body.confirm)
@@ -248,7 +264,7 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
             if gone:
                 _log(db, s, pid, scope, {"section": body.section, "label": titles[body.section], "settings": gone, "reset": True}, request)
             reset += gone
-    return {"reset": reset, "kept": [d.key for d in mine if d not in allowed], "settings": settings.merged(db, pid, s["id"], s["is_admin"])}
+    return {"reset": reset, "kept": [d.key for d in mine if d not in allowed], "settings": settings.merged(db, pid, s["id"], is_admin)}
 
 
 # ---------------------------------------------------------------- dashboard presets by condition (#186)
@@ -477,6 +493,14 @@ def updates_check_now(s=Depends(admin), db=Depends(get_db)):
     return _instance(db)
 
 
+@router.post("/api/settings/install/updates/seen")
+def updates_seen(s=Depends(admin), db=Depends(get_db)):
+    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version."""
+    from . import updates
+    updates.seen(db)
+    return {"updated": None}
+
+
 # ---------------------------------------------------------------- the settings that need a restart (#1121, server_settings.py),
 # each in its section of Settings → Install (#1173, www/js/restart.js)
 
@@ -583,7 +607,8 @@ def _restart_state():
     st["https"] = _https_state()
     nxt = server_settings.next_values().get("OUTBOUND_PROXY", "")   # (#1159) its password: write-only, or the environment's
     st["proxy_password"] = {"source": outside.proxy_password_source(address=nxt),
-                            "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV}
+                            "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV,
+                            "elsewhere": outside.proxy_password_elsewhere(nxt)}   # (#1553) the environment's, kept for another
     if not settings.connected_sources():   # (#1096) none of theirs while they're off, as About's limits
         st["settings"] = [r for r in st["settings"] if r["section"] not in CS_SECTIONS]
     kind = general.deployment()
@@ -626,6 +651,9 @@ def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=D
     _https_check(body.values)
     _risky_guard(body.values, body.confirm)
     fresh(request, s, "change a server setting")
+    if "OUTBOUND_PROXY" in body.values:
+        from . import outside
+        outside.keep_env_password(db)
     try:
         changed = server_settings.change(body.values, by=s["username"])
     except server_settings.Refused as e:
@@ -649,6 +677,9 @@ def restart_now(request: Request, s=Depends(admin), db=Depends(get_db)):
     if server_settings.state()["trying"]:   # a stop now would be taken for theirs failing: the next start would drop them
         raise HTTPException(409, f"The settings this server started with are still being checked (it takes about "
                                  f"{server_settings.PROMOTE_SECONDS} seconds after a start): restart once they're kept.")
+    if (err := server_settings.read_doc()[1]):   # (#1713) it wouldn't start again: say so now, while it still runs
+        raise HTTPException(409, f"Not restarted: {err}, and the server won't start without it. Make it readable again "
+                                 "(or restore it from a backup) first.")
     fresh(request, s, "restart the server")
     now, nxt = server_settings.in_force(), server_settings.next_values()
     changes = [{"setting": n, "label": _restart_label(n), "from": now.get(n, d.default), "to": nxt.get(n, d.default)}
@@ -681,4 +712,4 @@ def rename(pid: int, key: str, body: Rename, request: Request, s=Depends(user), 
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    return settings.merged(db, pid, s["id"], s["is_admin"])
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))

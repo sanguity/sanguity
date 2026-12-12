@@ -125,8 +125,25 @@ def width(text, size, bold=False):
     return total * size / 1000
 
 
+def _broken(word, size, room, bold):
+    """word (already plain) in pieces that each fit room (a piece is one character at least), in one pass of each
+    character's width added up as width() does."""
+    table, pieces, start, total = (_BOLD if bold else _REG), [], 0, 0
+    for i, ch in enumerate(word):
+        o = ord(ch)
+        total += table[o - 32] if 32 <= o <= 126 else _EXTRA.get(ch, (556, 556))[1 if bold else 0]
+        if total * size / 1000 > room and i > start:
+            pieces.append(word[start:i])
+            start, total = i, 0
+            o = ord(ch)
+            total += table[o - 32] if 32 <= o <= 126 else _EXTRA.get(ch, (556, 556))[1 if bold else 0]
+    pieces.append(word[start:])
+    return pieces
+
+
 def wrap(text, size, room, bold=False):
-    """text broken into lines that fit room points (a word longer than a line is broken across lines, never cut)."""
+    """text broken into lines that fit room points (a word longer than a line is broken across lines, never cut).
+    A tuple."""
     lines = []
     for para in str(text).split("\n"):
         if width(para, size, bold) <= room:   # kept as it is, spaces and all ("11.8 Low  Nov 3")
@@ -142,15 +159,12 @@ def wrap(text, size, room, bold=False):
                 continue
             if line:
                 lines.append(line)
-            while width(word, size, bold) > room and len(word) > 1:
-                n = len(word) - 1
-                while n > 1 and width(word[:n], size, bold) > room:
-                    n -= 1
-                lines.append(word[:n])
-                word = word[n:]
+            if width(word, size, bold) > room and len(word) > 1:
+                *whole, word = _broken(word, size, room, bold)
+                lines += whole
             line = word
         lines.append(line)
-    return lines
+    return tuple(lines)
 
 
 def _string(text):

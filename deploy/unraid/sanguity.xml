@@ -15,7 +15,10 @@
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/sanguity/sanguity/main/deploy/unraid/sanguity.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/sanguity/sanguity/main/docs/logo/sanguity-avatar.png</Icon>
-  <ExtraParams>--read-only --tmpfs /tmp --restart unless-stopped</ExtraParams>
+  <!-- (#1643) Every capability dropped but what the root supervisor (docker/allinone.py) needs: CHOWN, DAC_OVERRIDE
+       and FOWNER to hand setup's files to PUID:PGID, SETUID and SETGID to start the rest as them, and KILL to stop
+       them (root with no CAP_KILL can't signal another user's process). Docker takes one capability per cap-add flag. -->
+  <ExtraParams>--read-only --tmpfs /tmp --restart unless-stopped --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add KILL --security-opt no-new-privileges</ExtraParams>
   <PostArgs/>
   <CPUset/>
   <DonateText/>

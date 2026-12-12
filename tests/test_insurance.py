@@ -87,6 +87,9 @@ class Insurance(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
+    def rev(self, iid):   # (#1563) a plan's version as the page reads it, sent with a change
+        return next(p["rev"] for p in self.c["robin"].get(self.url()).json()["plans"] if p["id"] == iid)
+
     def files(self):
         d = insurance.folder(self.pid)
         return sorted(os.listdir(d)) if os.path.isdir(d) else []
@@ -111,15 +114,37 @@ class Insurance(unittest.TestCase):
         self.assertEqual(self.c["robin"].post(self.url(), json={"name": PLAN}).status_code, 403, "the CSRF check, as every change")
         # an editor changes it; its photos stay
         self.photo(iid)
-        r = self.c["lee"].put(self.url(f"/{iid}"), json={"name": "Fictional Dental", "member": "D-1", "group": "", "phones": []}, headers=H)
+        r = self.c["lee"].put(self.url(f"/{iid}"), json={"name": "Fictional Dental", "member": "D-1", "group": "", "phones": [], "was": self.rev(iid)}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         p = r.json()["plans"][0]
         self.assertEqual((p["name"], p["member"], p["group"], p["phones"], p["changed_by"]), ("Fictional Dental", "D-1", "", [], "lee"))
         self.assertEqual(p["front"], {"type": "jpeg"})
-        self.assertEqual(self.c["lee"].put(self.url("/99999"), json={"name": "X"}, headers=H).status_code, 404)
+        self.assertEqual(self.c["lee"].put(self.url("/99999"), json={"name": "X", "was": self.rev(iid)}, headers=H).status_code, 404)
         self.assertEqual(self.c["robin"].delete(self.url(f"/{iid}"), headers=H).json()["plans"], [])
         self.assertEqual(self.files(), [], "its photos went with it")
         self.assertEqual(self.c["robin"].delete(self.url(f"/{iid}"), headers=H).status_code, 404)
+
+    def test_a_save_from_an_older_page_is_refused(self):   # #1563
+        """A plan is listed with its version (rev); a change sent with the one its page read (was) is refused (409, in a
+        sentence) once someone has saved it since, as is one sent with none, and changes nothing; with the one it has
+        now it saves"""
+        iid = self.add()["id"]
+        plan = lambda: self.c["kim"].get(self.url()).json()["plans"][0]
+        old = plan()
+        self.assertRegex(old["rev"], r"^[0-9a-f]{20}$")
+        fields = {"name": PLAN, "member": MEMBER, "group": GROUP, "phones": old["phones"]}
+        r = self.c["robin"].put(self.url(f"/{iid}"), json={**fields, "member": "M-NEW-1563", "was": old["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        now = r.json()["plans"][0]
+        self.assertNotEqual(now["rev"], old["rev"], "another version")
+        self.assertEqual(plan(), now)
+        for body in ({**fields, "group": "G-OLDER-PAGE", "was": old["rev"]}, {**fields, "group": "G-OLDER-PAGE"}):   # read before; none sent
+            r = self.c["lee"].put(self.url(f"/{iid}"), json=body, headers=H)
+            self.assertEqual((r.status_code, r.json().get("detail", "").startswith("Someone changed this since you opened it: ")), (409, True), r.text)
+            self.assertEqual(plan(), now, "the plan unchanged")
+        r = self.c["lee"].put(self.url(f"/{iid}"), json={**fields, "member": "M-NEW-1563", "group": "G-READ-AGAIN", "was": now["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((plan()["member"], plan()["group"]), ("M-NEW-1563", "G-READ-AGAIN"))
 
     def test_what_cant_be_saved(self):
         for plan, words in (({"name": " "}, "Give the plan's name"), ({"name": "x" * 121}, "at most 120"),
@@ -137,7 +162,7 @@ class Insurance(unittest.TestCase):
     def test_member_id_encrypted_and_never_logged(self):
         iid = self.add()["id"]
         self.photo(iid)
-        self.c["robin"].put(self.url(f"/{iid}"), json={"name": PLAN, "member": MEMBER + "X"}, headers=H)
+        self.assertEqual(self.c["robin"].put(self.url(f"/{iid}"), json={"name": PLAN, "member": MEMBER + "X", "was": self.rev(iid)}, headers=H).status_code, 200)
         con = sqlite3.connect(config.DB_PATH)
         try:
             dump = "\n".join(con.iterdump())
@@ -393,7 +418,7 @@ class Insurance(unittest.TestCase):
         self.c["robin"].put(self.url(f"/{iid}"), json={"name": PLAN, "member": MEMBER, "group": GROUP, "kind": "medical", "order": "primary",
                                                     "holder": "Sam Example", "relation": "self", "rxbin": "004336", "payer": "87726",
                                                     "website": "https://www.fictional-plan.example", "end": "2030-01-01",
-                                                    "years": ["2026-07-01"], "payers": ["FICT-LINKED-INSURER"], "card": ["rx"]}, headers=H)
+                                                    "years": ["2026-07-01"], "payers": ["FICT-LINKED-INSURER"], "card": ["rx"], "was": self.rev(iid)}, headers=H)
         got = self.view(token).json()["insurance"][0]
         self.assertEqual(set(got), {"id", "name", "member", "group", "phones", "front", "back", *insurance.FIELDS})
         self.assertEqual((got["kind"], got["holder"], got["rxbin"], got["payer"], got["website"], got["end"]),

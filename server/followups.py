@@ -19,7 +19,7 @@ puts them back (export.restore).
 import json, re
 from datetime import date
 
-from . import calendar, crypto, db as dbm
+from . import calendar, crypto, db as dbm, stale
 
 TEXT_MAX, TITLE_MAX, N_MAX = 300, 200, 600
 GENERIC = "Sanguity follow-up"
@@ -124,9 +124,9 @@ def _rows(db, pid, ids=None):
 
 def listing(db, pid, ids=None):
     """The profile's follow-ups, oldest first: {id, text, due?, said?, from?, about?, show_for, done,
-    done_at?, by, at, changed, changed_by} (the records' "followups", an export's too)."""
+    done_at?, by, at, changed, changed_by, rev} (the records' "followups", an export's too; rev: stale.rev, #1563)."""
     return [{"id": r["id"], **b, "by": r["created_name"], "at": r["created"], "changed": r["changed"],
-             "changed_by": r["changed_name"]} for r, b in _rows(db, pid, ids)]
+             "changed_by": r["changed_name"], "rev": stale.rev(r)} for r, b in _rows(db, pid, ids)]
 
 
 def get(db, pid, fid):

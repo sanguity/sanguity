@@ -20,7 +20,8 @@ in the profile's activity log (as an "edit" with action "cost": what was said, n
                                                 the import holding the bill's file, a document typed in just before,
                                                 "drop_file"?: true to keep no file}
   PUT    /api/profiles/{pid}/costs/bills/{id}   the same, changed (its file kept unless file_import or drop_file);
-                                                with file_import, the reply has the records too ("records")
+                                                with file_import, the reply has the records too ("records"); with
+                                                "was": its rev as the page read it (#1563; none: refused)
   DELETE /api/profiles/{pid}/costs/bills/{id}   removed (its file, a document of the records, stays)
   GET    /api/profiles/{pid}/costs/tax-report?year=YYYY[&preview=1]   (#1136; taxreport.py) the tax year starting in
                                                 year (the profile's setting costs.taxStart its first month): with
@@ -39,8 +40,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from . import activity, costplan, db as dbm, edits, oop, records, settings, taxreport
-from .main import _client_ip, get_db, need, user
+from . import activity, costplan, db as dbm, edits, oop, records, settings, stale, taxreport
+from .main import _client_ip, get_db, need, page_or_fetch, user
 
 router = APIRouter()
 
@@ -150,6 +151,7 @@ class Bill(BaseModel):
     claim: Optional[int] = None
     file_import: Optional[int] = None
     drop_file: bool = False
+    was: Optional[str] = None      # a change (PUT): its version as the page read it (rev, stale.py, #1563)
 
 
 def _bill(db, pid, body, eid=None):
@@ -195,11 +197,14 @@ def add_bill(pid: int, body: Bill, request: Request, response: Response, s=Depen
 @router.put("/api/profiles/{pid}/costs/bills/{eid}")
 def change_bill(pid: int, eid: int, body: Bill, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    _entry(db, s, pid, request, "bill", "change", lambda db: (b := _bill(db, pid, body, eid)) and costplan.save_bill(db, pid, s, b, eid))
+    def change(db):
+        stale.check(db, "cost_bills", pid, eid, body.was)   # (#1563) a page read before someone's save: refused
+        return (b := _bill(db, pid, body, eid)) and costplan.save_bill(db, pid, s, b, eid)
+    _entry(db, s, pid, request, "bill", "change", change)
     return _bill_reply(db, pid, body, response)
 
 
-@router.get("/api/profiles/{pid}/costs/tax-report")
+@router.get("/api/profiles/{pid}/costs/tax-report", dependencies=[Depends(page_or_fetch)])   # (#1484)
 def tax_report(pid: int, year: int, request: Request, preview: bool = False, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
     if not 1900 <= year <= 2200:

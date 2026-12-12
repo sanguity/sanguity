@@ -490,10 +490,11 @@ def _rows(db, pid):
 
 def listing(db, pid):
     """The profile's own entries and changes, oldest first: {id, key, own, each field it has, hidden?, by, at, changed,
-    changed_by} (an export's "medEntries")."""
+    changed_by, rev} (an export's "medEntries"; rev: its version, stale.py, #1563)."""
+    from . import stale
     return [{"id": r["id"], "key": b.get("key"), "own": bool(b.get("own")), **{k: b[k] for k in FIELDS if k in b},
              **({"hidden": True} if b.get("hidden") else {}), **({"again": b["again"]} if b.get("again") else {}),             "by": r["created_name"], "at": r["created"],
-             "changed": r["changed"], "changed_by": r["changed_name"]} for r, b in _rows(db, pid)]
+             "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r)} for r, b in _rows(db, pid)]
 
 
 def get(db, pid, eid):
@@ -505,6 +506,13 @@ def get(db, pid, eid):
 def of_key(db, pid, key):
     """(id, body) of the change to the records' medication of this key, or (None, None)."""
     return next(((r["id"], b) for r, b in _rows(db, pid) if not b.get("own") and b.get("key") == key), (None, None))
+
+
+def change_rev(db, pid, key):
+    """(#1563) The version of the change to the records' medication of this key (its row's, as listing() gives it), or
+    stale.NONE when it has none."""
+    from . import stale
+    return next((stale.rev(r) for r, b in _rows(db, pid) if not b.get("own") and b.get("key") == key), stale.NONE)
 
 
 def _span(f, title):
@@ -660,6 +668,8 @@ def add_own(db, pid, who, fields, key=None, again=()):
             raise EntryError("That isn't an entry of your own to put back.")
         if any(b.get("key") == key for _, b in _rows(db, pid)):
             raise EntryError("That entry is here already.")
+        if again:
+            check_stop(fields.get("stop", ""), again)   # (#1531)
     return _save(db, pid, who, {"key": key or OWN + secrets.token_hex(8), "own": True, **fields,
                                 **({"again": list(again)} if key is not None and again else {})})
 
@@ -671,6 +681,8 @@ def change_own(db, pid, who, eid, fields):
     was = get(db, pid, eid)
     if was is None or not was.get("own"):
         return None
+    if was.get("again") and fields.get("stop", "") != was.get("stop", ""):
+        check_stop(fields.get("stop", ""), was["again"])
     _save(db, pid, who, {"key": was["key"], "own": True, **fields, **({"again": was["again"]} if was.get("again") else {})}, eid)
     if was.get("name") and was["name"] != fields.get("name"):
         for r in db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall():
@@ -689,9 +701,13 @@ def remove_own(db, pid, eid):
     return was
 
 
-def set_change(db, pid, who, key, was, fields=None, hidden=None):
+def set_change(db, pid, who, key, was, fields=None, hidden=None, again=None):
     """The change to the records' medication of this key (was: record_listed()): its fields (check()'d, all Edit
     showed: those the records say are dropped), and/or hidden or shown again. A change left with nothing is removed.
+    (#1531) Put back as listed (fields as the records say them, where the change had a stop of the person's) takes
+    the times it was started again with it, as they follow that stop; again (check_again()'d, with fields): those
+    times as they were, its Undo. Those given, or a stop changed, with the stop after the first of them or none at all,
+    are refused (EntryError).
     -> (what it was, or None; the row's id, or None once removed)"""
     eid, body = of_key(db, pid, key)
     before = dict(body) if body else None
@@ -699,6 +715,13 @@ def set_change(db, pid, who, key, was, fields=None, hidden=None):
     if fields is not None:
         body = {k: v for k, v in body.items() if k not in FIELDS}
         body.update(differs(was, fields))
+        if again is not None:
+            body.pop("again", None)
+            body.update({"again": again} if again else {})
+        elif "stop" in (before or {}) and not any(k in body for k in FIELDS):
+            body.pop("again", None)
+        if body.get("again") and (again is not None or body.get("stop") != (before or {}).get("stop")):
+            check_stop(body.get("stop", was.get("stop") or ""), body["again"])
     if hidden is not None:
         body.pop("hidden", None)
         body.update({"hidden": True} if hidden else {})
@@ -765,6 +788,14 @@ def check_again(v):
         out.append(x if x["to"] else {"from": x["from"], "to": "", "reason": ""})
         end = x["to"]
     return out
+
+
+def check_stop(stop, again):
+    """(#1531) A stop given to a medication started again since (again: its periods, check_again()'s): on or before
+    the day it was first started again, or EntryError (none at all, or a later one, would run over those times)."""
+    first = again[0]["from"]
+    if not stop or stop > first:
+        raise EntryError(f"It was started again on {first}: give a stop date on that day or before it.")
 
 
 def _entry(db, pid, key):
@@ -876,6 +907,8 @@ def put_taking(db, pid, who, key, was):
     body.update(fields)
     if periods:
         body["again"] = periods
+        # (#1531) after the stop they come with, or the records' where they come with none (own entries have their own)
+        check_stop(body["stop"] if "stop" in body else "" if is_own(key) else (record_listed(db, pid, key) or {}).get("stop") or "", periods)
     _keep(db, pid, who, key, eid, body)
 
 

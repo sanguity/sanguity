@@ -329,9 +329,10 @@ const emptyState = (what, next, {tag = "div", cls = "card"} = {}) => el(tag, {cl
    = "the upload address"). Copied, it says "Copied" on itself and to a screen reader, and "Copy" again after 2 s.
    Where the browser keeps the clipboard from the page (plain HTTP) or refuses, it selects the value instead (sel: the
    field or the element showing it) and says so, "Selected" on itself and "Selected: press Ctrl+C or ⌘C to copy it."
-   aloud. text: the value, or a function giving it when pressed. Its size: small beside a value shown as text, a
-   field's height beside a field (sel an input, #352). -> the button */
-function copyBtn(text, {what = "it", sel = null} = {}) {
+   aloud; with no sel (your menu's details for a bug report, #1733: nothing was selected), the value is shown selected
+   in a field of its own, in the app's dialog that says so. text: the value, or a function giving it when pressed. Its
+   size: small beside a value shown as text, a field's height beside a field (sel an input, #352). -> the button */
+function copyBtn(text, {what = "it", sel = null, copied = null} = {}) {   // copied: called once it's on the clipboard
   const b = el("button", {class: `btn${sel?.tagName === "INPUT" ? "" : " small"} copy-btn`, type: "button", text: "Copy", "aria-label": `Copy ${what}`});
   let back = null;
   b.onclick = async () => {
@@ -340,8 +341,15 @@ function copyBtn(text, {what = "it", sel = null} = {}) {
       if (!navigator.clipboard) throw new Error("no clipboard here");
       await navigator.clipboard.writeText(typeof text === "function" ? text() : text);
       b.textContent = "Copied";
+      copied?.();
     } catch (e) {
       if (sel && typeof sel.select === "function") { sel.focus(); sel.select(); } else if (sel) getSelection().selectAllChildren(sel);
+      else {
+        const f = el("textarea", {class: "copy-field", readonly: "", rows: 3, "aria-label": what.replace(/^\w/, c => c.toUpperCase())});
+        f.value = typeof text === "function" ? text() : text;
+        ask({title: `Copy ${what}`, message: [f, "It's selected: press Ctrl+C or ⌘C to copy it."], action: "Done", cancel: null, field: f, shows: true});
+        f.select();
+      }
       b.textContent = "Selected"; said = "Selected: press Ctrl+C or ⌘C to copy it.";
     }
     announce(said);
@@ -433,6 +441,9 @@ document.addEventListener("submit", ev => {
    only the date together, never "03 since 2026". A comma right after a date stays with it (#515: Chrome broke the
    line before it, ", 8:37 AM", where a date and its time are one). A time keeps its AM or PM as dates.js writes it
    (#517: a no-break space, on every page, keepDates or not) */
+/* a number as the pages write one: whole from 100, one place from 10, else two, trailing zeros dropped ("13.1", "0.04");
+   in core.js before #1540, here so units.js has it on every page that loads it (Settings, Sharing, a share link's) */
+const fmtNum = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? (+v.toFixed(1)).toString() : (+v.toFixed(2)).toString();
 const keepDates = s => String(s).split(/((?<!\p{L})as of(?!\p{L})|(?:(?<![\d.])\d{4}-\d{2}-\d{2}(?![-\d])|(?<![\d.])\d{1,2}\.? \p{L}{2,}\.? \d{4}(?![-\d])|(?<!\p{L})\p{L}{2,}\.? \d{1,2}, \d{4}(?![-\d])),?)/u)
   .map((t, i) => i % 2 ? el("span", {class: "nw", text: t}) : t).filter(t => t !== "");
 /* a tile's change in words (#298, #623): "↑ 5.3 lb", "↓ 0.2", or "no change" where its size is written as nothing (m,
@@ -574,6 +585,15 @@ function unitsSaid(x) {   // every "unit" in what a page read (an object or a li
   }
   return x;
 }
+/* (#1695) " (unit)" to follow a lab's name where a list, picker, chart or table names it with its unit, or "" where it
+   has no unit or its name ends with that unit in brackets already (lab-aliases.json's "Band neutrophils (%)", in %:
+   said once), letter case, spacing and µ/u aside ("Creatinine (umol/L)" in µmol/L). The server's units.unit_after is
+   the same rule, for the visit summary's PDF (tests/fixtures/unit-after.json holds the two alike) */
+const unitNorm = u => String(u).toLowerCase().replace(/[µμ]/g, "u").replace(/\s+/g, "");
+const unitAfter = (name, unit) => {
+  const u = typeof unit === "string" ? unit.trim() : "", n = String(name ?? "").trimEnd(), i = n.lastIndexOf("(");
+  return u && !(n.endsWith(")") && i >= 0 && unitNorm(n.slice(i + 1, -1)) === unitNorm(u)) ? ` (${unit})` : "";
+};
 
 /* The Overview's key-lab tiles (#36), shared by the Overview and the Settings preview: the chosen labs this profile
    has results for, in order. While the choice is still the default list and fewer than half of it (or of six) has
@@ -892,13 +912,16 @@ function labelCells(table) {
    undone (it removes, revokes or turns something off): its button is red and focus starts on Cancel, so a stray
    Enter or Space doesn't do it; otherwise focus starts on the action. safe: the action is not undone by a click but
    would stop or interrupt something (a restart): focus starts on cancel, the action keeps its colour. field: an input inside the message, focused
-   first; Enter in it does the action. Escape or Cancel say no. Resolves true for the action, false otherwise, and
+   first; Enter in it does the action. Escape or Cancel say no (cancel null: no Cancel, for a dialog that only shows
+   something, #1733; shows: true for one, which starts no action, so a pending "Confirm it's you" stays). Resolves true
+   for the action, false otherwise, and
    focus goes back to whatever had it (the button that opened it). Use: if (!await ask({...})) return;
    A plain notice isn't asked: it goes in the page's message line beside what it's about (sayIn, above). */
-function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, cls = ""} = {}) {   // cls: the dialog's own class too
+function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, cls = "", shows = false} = {}) {   // cls: the dialog's own class too
+  if (!shows && typeof cancelReauth === "function") cancelReauth();   // (#1583) another action starts: any pending fresh check closes
   const opener = document.activeElement, id = "sgAsk" + (ask.n = (ask.n || 0) + 1);
   return new Promise(resolve => {
-    const no = el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});
+    const no = cancel == null ? null : el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});   // (none: only told, #1733)
     const yes = el("button", {class: "btn " + (danger ? "danger" : "primary"), type: "submit", value: "yes", text: action});
     const box = el("dialog", {class: "sg-ask" + (cls ? " " + cls : ""), role: danger ? "alertdialog" : null, "aria-labelledby": id + "t", "aria-describedby": id + "m"},
       el("form", {method: "dialog"},
@@ -1466,6 +1489,7 @@ async function logOut() {
     return;
   }
   SgLogout.tell();   // the other tabs, to the sign-in page (#432)
+  try { sessionStorage.removeItem("sg-asked"); sessionStorage.removeItem("sg-asked-who"); } catch (e) {}   // (#1501: the next sign-in here starts on the records page)
   location.replace("login.html");
 }
 

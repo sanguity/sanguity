@@ -23,7 +23,8 @@ the same format:
   encode(url, key, ...) -> str        a shlink:/ text           encrypt(data, key, cty) -> compact JWE
   decrypt(jwe, key) -> (bytes, cty)
   fetch(link, passcode, permit) -> [{"cty", "data"}]   the one outbound fetch (plus a GET per file the manifest
-                                                       doesn't embed), decrypted
+                                                       doesn't embed), decrypted; all of it within LINK_WAITS x
+                                                       SHL_TIMEOUT, each request within 4 x (#1550)
   read_cards(data, permit) -> [card]   Health Cards: payload, FHIR bundle, signature verified / invalid / unchecked
   issuers(data) -> {host}             the hosts a Health Card file's cards would have their issuers' keys fetched from
   sign_card(payload, private_key, kid) -> JWS   for tests and #47
@@ -320,18 +321,28 @@ def check_url(url):
     return u.hostname.lower(), port, (u.path or "/") + (f"?{u.query}" if u.query else "")
 
 
-def _request(method, url, body=None, headers=None, limit=None, permit=None, purpose="SMART Health Link"):
+def _request(method, url, body=None, headers=None, limit=None, permit=None, purpose="SMART Health Link", deadline=None):
     """One HTTPS request under the rules above: (status, content type, body bytes). permit: a net.Permit for the
-    host (none: nothing is allowed)."""
+    host (none: nothing is allowed). deadline: the whole link's (fetch's), a time.monotonic()."""
     limit = limit or max_bytes()
     permit = permit or net.NOTHING
+    # (#1550) SHL_TIMEOUT is each read's wait; the whole request, redirects included, gets four times it (and no more
+    # than what's left of the link's), so a server sending a byte now and then can't hold a worker for as long as it likes
+    wait = config.setting("SHL_TIMEOUT")
+    deadline = min(time.monotonic() + 4 * wait, deadline or float("inf"))
+
+    def late(host):
+        return Refused(f"{host} took too long to send it. Try again later.", 502)
     for _ in range(4):   # the request and up to three redirects on the same host
         host, port, path = check_url(url)
         ips = _addresses(permit, url, host)
         conn, err = None, None
         for ip in ips:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise late(host)
             try:   # net records the host once the address is allowed, before anything is sent
-                conn = net.connection(permit, url, purpose, ip, config.setting("SHL_TIMEOUT"), _context())
+                conn = net.connection(permit, url, purpose, ip, min(wait, left), _context(), deadline)
             except net.Refused as e:
                 raise Refused(str(e)) from None
             try:
@@ -344,6 +355,8 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
                 raise Refused(f"{host}'s certificate couldn't be verified, so nothing was fetched.", 502) from None
             except net.Errors as e:
                 conn.close()
+                if time.monotonic() >= deadline:
+                    raise late(host) from None
                 conn, err = None, e
         if conn is None:
             timed_out = isinstance(err, TimeoutError)
@@ -360,6 +373,8 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
                 continue
             data = b""
             while len(data) <= limit:
+                if time.monotonic() >= deadline:
+                    raise late(host)
                 piece = resp.read(min(65536, limit + 1 - len(data)))
                 if not piece:
                     break
@@ -368,6 +383,8 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
                 raise Refused(f"{host} sent more than Sanguity takes from a link ({limit // config.MB} MB).", 413)
             return resp.status, (resp.getheader("Content-Type") or "").split(";")[0].strip().lower(), data
         except net.Errors:
+            if time.monotonic() >= deadline:
+                raise late(host) from None
             raise Refused(f"The connection to {host} broke off. Try again later.", 502) from None
         finally:
             conn.close()
@@ -375,6 +392,9 @@ def _request(method, url, body=None, headers=None, limit=None, permit=None, purp
 
 
 # ---------------------------------------------------------------- fetching a link's files
+
+LINK_WAITS = 8   # (#1550's review) a whole link's time, in SHL_TIMEOUTs: twice one request's four
+
 
 def fetch(link, passcode=None, permit=None, now=None):
     """Fetch and decrypt what a SMART Health Link holds: [{"cty", "data"}]. One request to the link's address (the
@@ -388,9 +408,11 @@ def fetch(link, passcode=None, permit=None, now=None):
     if "P" in link.flags and not passcode:
         raise Refused("This link needs its passcode.", 401)
     budget = [max_bytes()]
+    # (#1550's review) the whole link, its manifest, every file and their redirects, gets twice what one request does
+    deadline = time.monotonic() + LINK_WAITS * config.setting("SHL_TIMEOUT")
 
     def get(method, url, body=None, headers=None, purpose="SMART Health Link"):
-        status, ctype, data = _request(method, url, body, headers, budget[0], permit, purpose)
+        status, ctype, data = _request(method, url, body, headers, budget[0], permit, purpose, deadline)
         budget[0] -= len(data)
         return status, ctype, data
 

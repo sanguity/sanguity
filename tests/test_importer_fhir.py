@@ -619,6 +619,40 @@ class Flags(unittest.TestCase):
                           "Basophils": "", "Urine culture": "A"})
 
 
+    def test_positive_and_detected_are_a_text_results_text(self):
+        """#842: HL7's interpretation codes POS (positive) and DET (detected) on a result with no value of its own were
+        dropped (report_flag doesn't read them), so the result had no text at all. They're kept as its text, "Positive"
+        or "Detected", in the row and the series' text results, and set no flag (a positive pregnancy test isn't
+        abnormal): only the report's own H, L or A flag does. A result's own text or number is kept as it is."""
+        v3 = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+        code = lambda *cs: {"coding": [{"system": v3, "code": c} for c in cs]}
+
+        def obs(i, name, interp, value=None):
+            o = {"resourceType": "Observation", "id": f"p{i}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                 "code": {"text": name}, "effectiveDateTime": "2025-03-04T09:45:00-06:00", "interpretation": interp}
+            if isinstance(value, str):
+                o["valueString"] = value
+            elif value is not None:
+                o["valueQuantity"] = {"value": value, "unit": "mg/L"}
+            return {"resource": o}
+        entries = [obs(0, "hCG, Urine", [code("POS")]), obs(1, "SARS-CoV-2 RNA", [code("DET")]),
+                   obs(2, "Strep A Antigen", [code("POS"), code("A")]), obs(3, "RPR", [code("POS")], "Reactive"),
+                   obs(4, "CRP", [code("POS")], 3.1), obs(5, "Influenza A RNA", [code("N")]),
+                   obs(6, "Influenza B RNA", code("A", "DET"))]   # (one concept, DSTU2's shape)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with open(os.path.join(tmp, "text.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        d = fhir.parse({"text.json": os.path.join(tmp, "text.json")})["data"]
+        self.assertEqual({r[0]: [r[1], r[4]] for e in d["details"].values() if e.get("type") == "result" for r in e.get("rows") or []},
+                         {"hCG, Urine": ["Positive", ""], "SARS-CoV-2 RNA": ["Detected", ""], "Strep A Antigen": ["Positive", "A"],
+                          "RPR": ["Reactive", ""], "CRP": ["3.1", ""], "Influenza A RNA": ["", ""], "Influenza B RNA": ["Detected", "A"]})
+        self.assertEqual({s["name"]: [t for _, t in s["txt"]] for s in d["labs"] if s["txt"]},
+                         {"hCG, Urine": ["Positive"], "SARS-CoV-2 RNA": ["Detected"], "Strep A Antigen": ["Positive"], "RPR": ["Reactive"],
+                          "Influenza B RNA": ["Detected"]})
+        self.assertEqual([p[4] for s in d["labs"] for p in s["pts"]], [""])   # the CRP's: no flag from POS
+
+
 class ImpossibleDates(unittest.TestCase):
     """#1360: an Observation dated 2026-02-30 was kept as written, and the browser read it as Mar 2 ("Mar 2, 2026 HDL
     Cholesterol 55 mg/dL", no warning). A date that isn't on the calendar is refused with a warning, never moved."""
@@ -733,6 +767,37 @@ class ImpossibleDates(unittest.TestCase):
         with self.assertRaises(ValueError) as cm:   # every member impossible, no date of its own: refused, each said once
             self.parse_report("2025-02-30T09:45:00-06:00", alone=True, dated=False)
         self.assertIn("1 date in the upload doesn't exist on the calendar", str(cm.exception))
+
+    def test_an_ecg_at_the_calendars_edge_is_left_out_not_the_import(self):
+        """(#1486) an ECG at 9999-12-31T23:00:00-10:00 (or in year 1 with an offset east of UTC) is past the calendar's
+        end in UTC: it failed the whole import with an OverflowError. It reads as no time, so it's left out and the
+        bundle's lab still imports; the same ECG on an ordinary day is kept."""
+        from server import ecg
+        lab = {"resource": {"resourceType": "Observation", "id": "hdl", "status": "final",
+                            "category": [{"coding": [{"code": "laboratory"}]}], "code": {"text": "HDL Cholesterol"},
+                            "effectiveDateTime": "2025-01-10", "valueQuantity": {"value": 55, "unit": "mg/dL"}}}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        p = os.path.join(tmp, "b.json")
+        for when, kept in (("9999-12-31T23:00:00-10:00", 0), ("0001-01-01T01:00:00+05:00", 0),
+                           ({"start": "2025-01-10T08:00:00-05:00", "end": "9999-12-31T23:00:00-10:00"}, 1),
+                           ("2025-01-10T08:00:00-05:00", 1)):
+            with self.subTest(when=when):
+                at = {"effectivePeriod": when} if isinstance(when, dict) else {"effectiveDateTime": when}
+                rec = {"resource": {"resourceType": "Observation", "id": "e1", "status": "final",
+                                    "code": {"coding": [{"system": fhir.MEASURE, "code": "ecg"}]}, **at}}
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"resourceType": "Bundle", "type": "collection", "entry": [rec, lab]}, f)
+                out = fhir.parse({"b.json": p})
+                self.assertEqual([(s["name"], pt[0][:10]) for s in out["data"]["labs"] for pt in s["pts"]],
+                                 [("HDL Cholesterol", "2025-01-10")])
+                got = (out["data"].get("watch") or {}).get("ecg") or []
+                self.assertEqual(len(got), kept, got)
+                self.assertFalse([e for e in got if "end" in e], "an end past the calendar's is no end")
+        for s in ("9999-12-31T23:00:00-10:00", "9999-01-01 00:00:00 +0000", "0001-01-01 00:00:00 +0500",
+                  "0001-12-31T23:00:00Z"):
+            self.assertIsNone(ecg.when(s), s)
+        self.assertEqual(ecg.when("2025-01-10 08:00:00 -0500").isoformat(), "2025-01-10T08:00:00-05:00")
 
     def test_the_other_readers(self):
         from server.importers import ccda, common

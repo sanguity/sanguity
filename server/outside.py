@@ -43,9 +43,9 @@ Only the host is kept: never the path, query, token, key or passcode.
   recent(db, pid, limit=100) -> [{"at", "host", "purpose", "actor"}]   from the activity log
   view(db, s) -> what the Admin page's "Outside connections" section shows (GET /api/outside)
 """
-import json, logging
+import json, logging, sqlite3
 
-from . import activity, config, crypto, db as dbm, net, settings
+from . import accounts, activity, config, crypto, db as dbm, net, settings
 
 log = logging.getLogger("sanguity.outside")
 TRACE = 5   # (#1159) main.TRACE: each contact's host and purpose, at the log level Trace
@@ -76,7 +76,7 @@ def record(db, pid, host, purpose, who=None, ip=None, actor=None):
 
 def recent(db, pid, limit=100):
     return [{"at": r["at"], "host": r["detail"].get("host"), "purpose": r["detail"].get("purpose"), "actor": r["actor"]}
-            for r in activity.for_profile(db, pid, action=ACTION, limit=limit)]
+            for r in activity.for_profile(db, pid, action=ACTION, limit=limit, also=False)]
 
 
 # ---------------------------------------------------------------- permits (net.Permit)
@@ -139,9 +139,9 @@ def for_ocr(db, who=None, ip=None):
 
 # ---------------------------------------------------------------- the view
 
-def _profiles(db, s):
+def _profiles(db, s, admin):
     """{id: name} of the profiles whose entries s sees: every profile for admins, else those s owns or edits."""
-    if s["is_admin"]:
+    if admin:
         rows = db.execute("SELECT id, name FROM profiles")
     else:
         rows = db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
@@ -170,8 +170,8 @@ def view(db, s):
     Admins see the whole install; owners and editors their profiles' entries; nothing here is a health record. While
     connected sources are off (#1096), nothing of theirs: no sources, no directory, none contacted before."""
     from . import connections, smart
-    admin, on = bool(s["is_admin"]), settings.connected_sources()
-    profiles = _profiles(db, s)
+    admin, on = accounts.is_admin(db, s), settings.connected_sources()
+    profiles = _profiles(db, s, admin)
     contacts = [c for c in _contacts(db, profiles, admin) if on or not (c["purpose"].startswith(SOURCE) or c["purpose"] == DIRECTORY)]
     live = [c for c in db.execute("SELECT * FROM connections WHERE state != 'disconnected' ORDER BY id")
             if on and c["profile_id"] in profiles]
@@ -228,7 +228,10 @@ def view(db, s):
 # ---------------------------------------------------------------- (#1159) the outbound proxy
 
 PROXY_PASSWORD_META, PROXY_PASSWORD_ENV = "outside.proxy_password", "OUTBOUND_PROXY_PASSWORD"
+PROXY_ENV_META = "outside.proxy_password_env"   # (#1553) the proxy the environment's password is bound to (first sent to)
+UNREADABLE = "(a binding this install's keys can't read)"   # (oidc.py's too)
 _password = {}   # the saved password, read once: {"proxy": the proxy's address it's for, "password"}
+_warned = set()
 
 
 def proxy_password_source(db=None, address=None):
@@ -257,6 +260,65 @@ def _saved_password(db=None, address=None):
     return _password.get("password") if address and _password.get("proxy") == address else None
 
 
+def _env_proxy(address=None, claim=False, db=None):
+    """(#1553) The proxy address the environment's password is bound to: None while it's bound to none, or UNREADABLE.
+    With claim, unbound, it's bound to address. The binding follows the proxy, not the value: a changed password stays
+    bound where the first went, until `python -m server.manage secrets-rebind` clears it. Read at each use (that
+    command runs in another process)."""
+    own = db is None
+    db = db or dbm.connect()
+    try:
+        stored = dbm.meta_get(db, PROXY_ENV_META)
+        if stored:
+            try:
+                return json.loads(crypto.dec(stored))["proxy"]
+            except (ValueError, KeyError, TypeError, crypto.KeyError_):   # sent nowhere, never taken for unbound
+                if PROXY_ENV_META not in _warned:
+                    _warned.add(PROXY_ENV_META)
+                    log.warning("Where %s was first sent can't be read with this install's keys, so it isn't sent: "
+                                "python -m server.manage secrets-rebind binds it to the proxy in force.", PROXY_PASSWORD_ENV)
+                return UNREADABLE
+        if not (claim and address):
+            return None
+        try:
+            if own:   # (from inside an outbound connection: never wait on another connection's write, nor fail on it)
+                db.execute("PRAGMA busy_timeout=0")
+            dbm.meta_set(db, PROXY_ENV_META, crypto.enc(json.dumps({"proxy": address})))
+        except sqlite3.OperationalError as e:
+            # proxy()'s own connection, locked: bound at a later use (unbound, the proxy in force is the one it would be
+            # bound to, and an admin's change binds that first). Anywhere else (keep_env_password, on the admin's
+            # request) it's raised: the change is refused rather than leaving the next proxy the first it goes to
+            if not own or "database is locked" not in str(e):
+                raise
+        return address
+    finally:
+        if own:
+            db.close()
+
+
+def keep_env_password(db):
+    """(#1553) As an admin changes the proxy: the environment's password is bound to the one in force, if it was sent
+    to none yet (an install just upgraded), so the next isn't the first it's sent to."""
+    from . import server_settings
+    address = server_settings.value("OUTBOUND_PROXY")
+    if config.managed(PROXY_PASSWORD_ENV) is not None and address:
+        _env_proxy(address, claim=True, db=db)
+
+
+def rebind_env_password(db):
+    """(#1553) Clear where the environment's password is bound (secrets-rebind): it's bound to the proxy in force at its
+    next use. The address it was bound to, UNREADABLE, or None when it was bound to none."""
+    was = _env_proxy(db=db)
+    dbm.meta_set(db, PROXY_ENV_META, None)
+    _warned.discard(PROXY_ENV_META)   # (this process's: the running app's own says it once more only after a restart)
+    return was
+
+
+def proxy_password_elsewhere(address):
+    """Whether the environment's password is bound to another proxy than address, so isn't sent to it."""
+    return bool(address) and config.managed(PROXY_PASSWORD_ENV) is not None and _env_proxy() not in (None, address)
+
+
 def set_proxy_password(db, value, for_proxy):
     """A password for the proxy for_proxy (the address it's kept for: sent to no other); "" removes it."""
     value = (value or "").strip()
@@ -276,7 +338,9 @@ def proxy():
     host, port = rest.rsplit(":", 1)
     user = server_settings.value("OUTBOUND_PROXY_USER")
     password = config.managed(PROXY_PASSWORD_ENV)
-    if password is None and user:
+    if password is not None and user and _env_proxy(address, claim=True) != address:
+        password = ""   # (#1553) the environment's goes only to the proxy it was first sent to
+    elif password is None and user:
         password = _saved_password() or ""
     return net.Proxy(scheme, host.strip("[]"), int(port), user, password or "",
                      [b.strip() for b in server_settings.value("OUTBOUND_PROXY_BYPASS").split(",")])
@@ -357,48 +421,86 @@ def blocked_addresses():
     return {a for a in map(_address, blocked_names()) if a is not None}
 
 
+# (#1718) not UNREADABLE, the #1553 bindings' marker above, which secrets-rebind prints
+SAVED_UNREADABLE = "the saved settings can't be read just now, so no outside connections are made until they can be"
+
+
+def _none_why(said=None):
+    """Why every outside connection is refused: "No outside connections at all", or (#1718) saved settings that can't be
+    read, none read before, which never let the defaults (none off, no host blocked) through meanwhile. said: for the
+    sign-in page (anyone's), without the admin's page's words."""
+    if not settings.saved_unreadable():
+        return "“No outside connections at all” is on, under Outside connections"
+    return SAVED_UNREADABLE + ("" if said else " (Outside connections' switches and blocked hosts aren't known yet)")
+
+
 def address_refusal(ip):
     """(#1167's review) Why Sanguity won't connect to the address ip a name resolved to, or None: it's blocked (by itself,
     whatever the port), or every outside connection is off."""
     if settings.install_value("outside.none"):
-        return f"Sanguity won't contact {ip}: “No outside connections at all” is on, under Outside connections."
+        return f"Sanguity won't contact {ip}: {_none_why()}."
     a = _address(ip)
     if (a is not None and a in blocked_addresses()) or _name(str(ip)) in blocked_names():   # (#1159's re-review: as addresses)
         return f"Sanguity won't contact {ip}: it's blocked under Outside connections."
     return None
 
 
-def refusal(purpose, host):
+def refusal(purpose, host, said=None):
     """Why Sanguity won't contact host for purpose, whatever the permit says (net.py asks before anything is sent), or
-    None: "No outside connections at all" is on, host is blocked, or its kind is switched off."""
+    None: "No outside connections at all" is on, host is blocked, or its kind is switched off. said: what the reason
+    calls it instead of its host (#1592: the sign-in page's, for anyone signed out)."""
     host = net.norm(host)
+    who = said or host
     if settings.install_value("outside.none"):
-        return f"Sanguity won't contact {host}: “No outside connections at all” is on, under Outside connections."
+        return f"Sanguity won't contact {who}: {_none_why(said)}."
     a = _address(_name(host))
     if _name(host) in blocked_names() or (a is not None and a in blocked_addresses()):   # whatever the port
-        return f"Sanguity won't contact {host}: it's blocked under Outside connections."
+        return f"Sanguity won't contact {who}: it's blocked under Outside connections."
     kind = kind_of(purpose)
     if kind and not kind_on(kind):
-        return f"Sanguity won't contact {host}: {KINDS[kind][0]} is off under Outside connections."
+        return f"Sanguity won't contact {who}: {KINDS[kind][0]} is off under Outside connections."
     return None
 
 
 net.POLICY, net.ADDRESS_POLICY = refusal, address_refusal
 
 
+def _covers(blocks, host):
+    """Whether the blocked hosts blocks cover host, as refusal() has it: by name whatever the port, or as an address."""
+    names = {_name(b) for b in blocks}
+    a = _address(_name(net.norm(host)))
+    return _name(net.norm(host)) in names or (a is not None and a in {_address(n) for n in names})
+
+
 def _locks_out(db, before, after, request=None, s=None, *, key):
     """Turning the sign-in provider off (or every outside connection) while Sign in with OIDC only is on: everyone who
-    signs in with it is locked out until it's on again; asked first."""
+    signs in with it is locked out until it's on again; asked first. (#1711) In the words of the rules then in force
+    (main._oidc_only): a password and a passkey on its own are refused too, so nobody new signs in at all. (#1719) So
+    is a block that covers one of the provider's hosts (its issuer's, its token endpoint's or its JWKS's) none before
+    did; its way back puts the blocks from before back."""
     from . import oidc
-    off = (after is False) if key == "outside.signIn" else (after is True)
+    if key == "outside.blocked":
+        newly = [h for h in oidc.hosts(db) if _covers(after or (), h) and not _covers(before or (), h)]
+        off = bool(newly)
+        what = (f"{' and '.join(newly)} {'is' if len(newly) == 1 else 'are'} the sign-in provider's, so once "
+                f"{'it is' if len(newly) == 1 else 'they are'} blocked")
+        back = (f"python -m server.manage config set outside.blocked '{json.dumps(list(before))}' (the hosts blocked "
+                "before this)" if before else "python -m server.manage config reset outside.blocked")
+        title, action = "Block the sign-in provider?", "Block it"
+    else:
+        off = (after is False) if key == "outside.signIn" else (after is True)
+        what, back = "so while the sign-in provider can't be contacted", f"python -m server.manage config reset {key}"
+        title, action = "Turn off signing in with the provider?", "Turn it off"
     if not off or not oidc.only(db):
         return None
-    return {"count": 1, "type": "lock them out", "title": "Turn off signing in with the provider?", "action": "Turn it off",
-            "message": "Sign in with OIDC only is on: while the sign-in provider can't be contacted, nobody can sign in "
-                       "with it, admins included, unless they have a passkey. python -m server.manage config reset puts it back."}
+    return {"count": 1, "type": "lock them out", "title": title, "action": action,
+            "message": f"Sign in with OIDC only is on, {what} nobody can sign in, "
+                       "admins included: not with the provider, and not with a password, nor a passkey on its own. "
+                       f"Anyone signed in now stays signed in. To put it back, on the server's command line: {back} "
+                       "(or python -m server.manage oidc-only off, which lets passwords and passkeys sign in again)."}
 
 
-for _k in ("outside.signIn", "outside.none"):
+for _k in ("outside.signIn", "outside.none", "outside.blocked"):
     settings.SETTINGS[_k].confirm = (lambda k: lambda *a, **kw: _locks_out(*a, **kw, key=k))(_k)
 
 
@@ -409,7 +511,12 @@ def _hidden_kinds():
 def switches():
     """The kinds as Outside connections shows them: each one's name, setting, what it's for and what stops, and whether
     it's on; and the master switch."""
+    gone = settings.saved_unreadable()   # (#1718) said, and the way back
     return {"none": bool(settings.install_value("outside.none")), "blocked": sorted(blocked()),
+            "unreadable": (f"The saved settings can't be read just now ({gone}), so no outside connections are made "
+                           "until they can be: the switches and blocked hosts saved here apply again by themselves once "
+                           "the database can be read. If this stays, check the server's log and that the database file "
+                           "is readable by the app's user.") if gone else None,
             "kinds": [{"kind": k, "name": n, "key": key, "for": what, "off": stops, "on": kind_on(k)}
                       for k, (n, key, what, stops) in KINDS.items() if k not in _hidden_kinds()]}
 
@@ -417,7 +524,8 @@ def switches():
 def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
     """(#1167) Recent contacts from the activity log, as s may see them (admins: the install's, members: their
     profiles'), filtered by kind, host (a part of it) and time (epoch seconds, inclusive), newest first."""
-    profiles = _profiles(db, s)
+    admin = accounts.is_admin(db, s)
+    profiles = _profiles(db, s, admin)
     where, args = ["action=?"], [ACTION]
     if since:
         where.append("at >= ?"), args.append(int(since))
@@ -428,7 +536,7 @@ def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
     out = []
     for r in db.execute(f"SELECT at, profile_id, actor, detail FROM activity WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT 5000", args):
         pid = r["profile_id"]
-        if not (pid in profiles or (s["is_admin"] and pid is None)):
+        if not (pid in profiles or (admin and pid is None)):
             continue
         d = json.loads(crypto.dec(r["detail"])) if r["detail"] else {}
         k = kind_of(d.get("purpose", ""))
@@ -444,11 +552,13 @@ def history(db, s, kind=None, host=None, since=None, until=None, limit=200):
 
 
 def clear(db):
-    """Clear the history of outside contacts (the counts and every contact's activity entry): how many went."""
-    n = db.execute("SELECT COUNT(*) FROM activity WHERE action=?", (ACTION,)).fetchone()[0]
+    """Clear the history of outside contacts (the counts and every contact's activity entry, each profile's own among
+    them): {profile id: how many of its went} (None: the install's own), each profile's then said in its own log by
+    the caller (#1556)."""
+    per = {r[0]: r[1] for r in db.execute("SELECT profile_id, COUNT(*) FROM activity WHERE action=? GROUP BY profile_id", (ACTION,))}
     db.execute("DELETE FROM activity WHERE action=?", (ACTION,))
     db.execute("DELETE FROM outside_contacts")
-    return n
+    return per
 
 
 def probe(db, s, host, ip=None):

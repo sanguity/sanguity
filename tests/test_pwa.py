@@ -219,7 +219,10 @@ class Pwa(unittest.TestCase):
             self.assertIn('<link rel="manifest" href="manifest.webmanifest">', html, page)
             self.assertIn('<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">', html, page)
             self.assertEqual(len(re.findall(r'<meta name="theme-color" content="#[0-9a-f]{6}"(?: data-cool="#[0-9a-f]{6}")? media="\(prefers-color-scheme: (light|dark)\)">', html)), 2, page)
-            self.assertIn('<script src="js/util.js"></script>\n<script src="js/pwa.js"></script>', html, page)
+            if page == "share":   # (#1590) a share link's visitor gets no service worker: nothing is kept in their browser
+                self.assertNotIn("js/pwa.js", html)
+            else:
+                self.assertIn('<script src="js/util.js"></script>\n<script src="js/pwa.js"></script>', html, page)
             # no font is preloaded (#328): on a slow connection Inter's preload shared the bandwidth with the stylesheets
             # and held up the first paint by 0.15 to 0.3 s; the text shows at once in the metric-matched fallback instead
             # (base.css), and the stylesheets come first

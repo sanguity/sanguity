@@ -1,7 +1,8 @@
 """Command-line administration, for recovery and scripting. In Docker:  docker compose exec app python -m server.manage ...
 
   list                                   accounts, profiles and who has which role
-  create-user USERNAME [--admin]         new account with a one-time password (changed at first sign-in)
+  create-user USERNAME [--admin]         new account with a one-time password (changed at first sign-in); the
+                                         install's first, with --admin, owns the profiles nobody has access to
   reset-password USERNAME [--enable]     new one-time password; signs the account out everywhere
                                          (--enable also turns a disabled account back on)
   share PROFILE_ID USERNAME ROLE         give an account owner, editor or viewer access (or change it)
@@ -32,12 +33,17 @@
                                          Sanguity's list with the name Labs shows each by, most results first (#1336);
                                          no values, dates, sources or notes, and profiles by number (--names: their
                                          names too). Read-only, safe while the app runs
+  version                                the version this server runs, as the app's menu says it (read-only)
   verify ARCHIVE                         check a backup is complete and undamaged
   check ARCHIVE                          restore a backup into a temporary folder beside it, compare it with what it
                                          says it holds, then delete the copy (the Admin page's Check a backup); safe
                                          while the app runs: the live data isn't touched
   oidc-only off                          turn off Settings → Install → Accounts and sign-in → Sign-in provider's "Sign in with OIDC
                                          only", so passwords and passkeys sign in again (a provider that keeps everyone out)
+  secrets-rebind                         (#1553) the environment's OIDC_CLIENT_SECRET and OUTBOUND_PROXY_PASSWORD each go
+                                         only to the issuer or proxy they were first sent to, whatever their value: this
+                                         clears both, so each goes to the one in force at its next use (after moving the
+                                         provider or the proxy on purpose); says what it cleared, in Install activity too
   config show                            the server's settings: each one's value, and whether an admin saved it
                                          in the app (or in Settings → Install, applied at start: data/server-settings.json,
                                          #1121) or it's the default (#1006); the settings file is their one source of
@@ -60,9 +66,9 @@
                                          The phone and watch data in it goes to the receiver, which puts it back when
                                          it next starts (#227)
 """
-import json, os, shutil, sys, tempfile, zipfile
+import json, os, sys, zipfile
 
-from . import accounts, activity, atrest, backup, config, crypto, db as dbm, export, main, oidc, profiles as prof, server_settings, settings, watch_store
+from . import accounts, activity, atrest, backup, config, crypto, db as dbm, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
 
 
 APPLE_HEALTH_MAX_BYTES = 16 * 2**30   # export.xml, unzipped: far above a decade of a watch's records
@@ -101,11 +107,8 @@ def _apple_health_xml(path, tmp):
 def import_apple_health(db, pid, path):
     """Parse an Apple Health export and save it as the profile's watch summary. Returns (stored, warnings)."""
     from .importers import apple_health
-    tmp = tempfile.mkdtemp(prefix="sanguity-apple-health-")   # removed below: the plaintext copy lives only this long
-    try:
+    with uploads.plain_folder("sanguity-apple-health-") as tmp:   # the plaintext copy lives only this long (#1537)
         out = apple_health.parse({"apple_health_export/export.xml": _apple_health_xml(path, tmp)})
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     return watch_store.save_import(db, pid, out["data"]["watch"]), out["warnings"]
 
 
@@ -208,7 +211,7 @@ def _shown(v):
 
 def _config(db, args):
     """config show, config reset SETTING|--all (#1006): the way back in when a value saved in the app locks people out."""
-    have = settings.stored(db, "install")
+    have, unread = settings.stored(db, "install"), settings.unread_rows(db)   # (#1735) unread: shown by what it stands for
     defs = [d for d in settings.SETTINGS.values() if d.scope == "install"]
     if args[:1] == ["show"]:
         rows, nxt = [], server_settings.next_values()   # (#1121) the file's: as the last start that worked had them
@@ -253,7 +256,10 @@ def _config(db, args):
     elif args[1].strip() in server_settings.DEFS and not getattr(config.VARS.get(args[1].strip()), "setting", None):
         # (#1121) one that needs a restart: the file's value, good and pending
         name = args[1].strip()
-        restart = server_settings.reset([name])
+        try:
+            restart = server_settings.reset([name])
+        except server_settings.Refused as e:   # (#1713) a settings file that can't be read
+            sys.exit(str(e).replace("Not saved", "Not reset", 1))
         if not restart:
             print(f"{name} has no value changed on the page (it's {WHERE[server_settings.lookup(name)[0]]}): nothing to reset.")
         chosen = []
@@ -272,7 +278,7 @@ def _config(db, args):
         for d in chosen:
             if settings.clear(db, [d.key], "install"):
                 activity.log(db, "settings.install", detail={"setting": d.key, "label": d.label, "reset": True,
-                             **({} if d.private else {"from": have[d.key], "to": d.default})}, actor=activity.COMMAND_LINE)
+                             **({} if d.private else {"from": None if d.key in unread else have.get(d.key), "to": d.default})}, actor=activity.COMMAND_LINE)
                 gone.append(d)
         for name in restart:
             d = server_settings.DEFS[name]
@@ -287,7 +293,9 @@ def _config(db, args):
                                       else f"{chosen[0].key} has no value saved in the app."))
     for d in gone:
         src, value = config.lookup(d.env) if d.env else ("default", d.default)
-        print(f"{d.env or d.key}: the value saved in the app ({_shown(have[d.key]) if not d.private else 'private'}) is gone; "
+        was = ("private" if d.private else "one that couldn't be read back" if d.key in unread or d.key not in have
+               else _shown(have[d.key]))   # (#1735) never the strictest value standing in for it
+        print(f"{d.env or d.key}: the value saved in the app ({was}) is gone; "
               f"it's {_shown(value)} now, {WHERE[src]}.")
     if gone:
         print("The running app uses it within a few seconds; nothing needs restarting.")
@@ -416,10 +424,44 @@ def _backup_command(cmd, args):
         sys.exit(str(e))
 
 
+def _as_data_owner():
+    """(#1538) Run as root (docker exec or docker run on the all-in-one image, which starts as root) with the data folder
+    another user's: become that user and group, with no other groups, as the app runs, so what this writes (a restore's
+    database, a backup, an import, the WAL files of any command) is the app's to open, not root's alone. With the
+    folder root's own, or none yet (a container never started, whose setup hands it to PUID:PGID), it stays root, and
+    says so."""
+    if os.geteuid() != 0:
+        return
+    try:
+        st = os.stat(config.DATA_DIR)
+    except OSError:
+        st = None
+    if st is None or st.st_uid == 0:
+        state = "is root's own" if st else "isn't there yet"
+        print(f"Running as root: {config.DATA_DIR} {state}, so what this writes will be root's and the app may not open "
+              "it. On the all-in-one container, start the container once first (its setup hands the folder to PUID:PGID), "
+              "stop it, then run this again.", file=sys.stderr, flush=True)
+        return
+    try:
+        os.setgroups([])
+        os.setgid(st.st_gid)
+        os.setuid(st.st_uid)
+    except OSError:   # (without the capabilities to switch: compose's services drop them)
+        sys.exit(f"Can't run as {st.st_uid}:{st.st_gid}, the owner of {config.DATA_DIR}, from here: run the command as "
+                 f"that user (docker exec -u {st.st_uid}:{st.st_gid} ..., or docker compose exec app ...).")
+    print(f"Running as {st.st_uid}:{st.st_gid}, the owner of {config.DATA_DIR}, so the app can open what this writes.",
+          file=sys.stderr, flush=True)
+
+
 def run(argv):
+    _as_data_owner()   # before anything (#1538)
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
+    if argv and argv[0] == "version":   # (#1405) what the app's menu says; read-only, no database
+        from . import general
+        print(general.version()["label"])
+        return
     if argv and argv[0] == "lab-names":   # read-only: never migrates or writes the database (lab_names.py)
         from . import lab_names
         return lab_names.run(argv[1:])
@@ -451,15 +493,37 @@ def _command(db, argv):
                 "SELECT u.username, m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.profile_id=?", (p["id"],)))
             print(f"profile {p['id']:>3}  {p['name']}" + ("  [setup build]" if p["linked_build"] else "") + f"  {who or 'no members'}")
     elif cmd == "create-user" and args:
-        try:
-            uid, pw = accounts.create(db, args[0], is_admin="--admin" in args)
-        except accounts.AccountError as e:
-            sys.exit(str(e))
-        activity.log(db, "account.create", detail={"username": args[0].strip(), **({"admin": True} if "--admin" in args else {})},
-                     actor=activity.COMMAND_LINE)
-        if "--admin" in args:   # an admin created here also finishes first-time setup
-            accounts.claim_unowned(db, uid)
-        print(f"Created {args[0].strip()}. One-time password: {pw}  (they choose their own at first sign-in, within {config.setting('TEMP_PASSWORD_DAYS')} days)")
+        name, claimed = args[0].strip(), []
+        temp = accounts.temp_password()
+        temp_hash = sec.hash_password(temp)   # (the slow hash before the write lock: the app's writers don't wait on it)
+        # (#1575) one transaction: the account, whether it's the install's first (as first-run setup checks, inside its
+        # own) and what it takes, so a setup or another create-user at the same moment can't make both "first"
+        with dbm.transaction(db):
+            try:
+                uid, pw = accounts.create(db, args[0], is_admin="--admin" in args, temp=temp, pw_hash=temp_hash)
+            except accounts.AccountError as e:
+                sys.exit(str(e))
+            activity.log(db, "account.create", detail={"username": name, **({"admin": True} if "--admin" in args else {})},
+                         actor=activity.COMMAND_LINE)
+            if "--admin" in args:   # an admin created here also finishes first-time setup
+                if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1:
+                    # only the install's first account takes the profiles nobody has access to (the records already
+                    # here), as first-run setup's does: a later admin gets no records by being one
+                    claimed = accounts.claim_unowned(db, uid)
+                    for pid in claimed:
+                        activity.log(db, "share", profile_id=pid, detail={"username": name, "role": "owner", "claimed": True},
+                                     actor=activity.COMMAND_LINE)
+                else:
+                    accounts.forget_setup_code(db)
+        print(f"Created {name}. One-time password: {pw}  (they choose their own at first sign-in, within {config.setting('TEMP_PASSWORD_DAYS')} days)")
+        for pid in claimed:
+            pname = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+            print(f"{name} is now owner of profile {pid} ({pname}), which nobody had access to: the install's first account takes those.")
+        if "--admin" in args and not claimed and (n := db.execute("SELECT COUNT(*) FROM profiles WHERE id NOT IN (SELECT profile_id FROM memberships)").fetchone()[0]):
+            print(f"Note: {n} profile{'s' if n != 1 else ''} nobody has access to {'stay' if n != 1 else 'stays'} that way, as an "
+                  f"admin gets no records by being one: an admin gives {'each' if n != 1 else 'it'} an owner under Settings → "
+                  "Install → Accounts and sign-in (Profiles without an owner), or with python -m server.manage share "
+                  "PROFILE_ID USERNAME owner.")
     elif cmd == "reset-password" and args:
         u, enable = _user(db, args[0]), "--enable" in args
         pw = accounts.set_temp_password(db, u["id"])
@@ -580,6 +644,18 @@ def _command(db, argv):
             activity.log(db, "settings.install", detail={"setting": "oidc.only", "label": "Sign-in provider: sign in with OIDC only",
                                                          "from": True, "to": False}, actor=activity.COMMAND_LINE)
             print("Sign in with OIDC only is off: passwords and passkeys sign in again, in the running app at once.")
+    elif cmd == "secrets-rebind" and not args:   # (#1553) the way to point the environment's secrets somewhere new
+        from . import outside
+        for name, what, was in ((oidc.SECRET_ENV, "sign-in provider set up", oidc.rebind(db)),
+                                (outside.PROXY_PASSWORD_ENV, "outbound proxy in force",
+                                 outside.rebind_env_password(db))):
+            if was is None:
+                print(f"{name}: bound to no issuer or proxy yet; nothing to clear.")
+                continue
+            activity.log(db, "settings.install", detail={"setting": name, "label": f"Where {name} is sent",
+                                                         "from": was, "to": f"the {what} at its next use"},
+                         actor=activity.COMMAND_LINE)
+            print(f"{name}: no longer bound to {was}. It goes to the {what} at its next use, in the running app too.")
     elif cmd == "sync":
         failed = prof.sync_build(db)
         if failed:

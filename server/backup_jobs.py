@@ -19,7 +19,8 @@ item say so (status, late).
 
 At start-up (recover): rows left queued or running never finished. A backup whose file was completed is marked done
 (a stop just after writing it, or a database restored from that very backup, which holds its own row as running);
-the others failed. What they left in the backups folder goes (backup.clean_leftovers).
+the others failed. What they left in the backups folder goes (backup.clean_leftovers), and so does a restore's key
+check's copy in the data folder (#1473).
 
 What a restore replaced (DATA_DIR/before-restore-<time>/, #595), and the phone and watch data it left to move in by
 hand (watch-restored-<time>/, #603), is deleted RESTORE_KEEP_DAYS (30) after the restore:
@@ -341,7 +342,8 @@ def _check(db, r, note):
 # ---------------------------------------------------------------- start-up
 
 def recover(db):
-    """Rows a stop left queued or running, and what they left in the backups folder. Returns how many failed."""
+    """Rows a stop left queued or running, and what they (or a restore's key check, #1473) left behind. Returns how many
+    failed."""
     failed = 0
     for r in db.execute("SELECT * FROM backup_runs WHERE state IN ('queued', 'running')").fetchall():
         path = os.path.join(config.BACKUP_DIR, r["file"] or "")

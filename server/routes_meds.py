@@ -13,7 +13,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, db as dbm, med_log, med_reminders as mr, medications, records, settings
+from . import activity, db as dbm, med_log, med_reminders as mr, medications, records, settings, stale
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -36,6 +36,7 @@ class Reminder(BaseModel):
     asneeded: bool = False         # As needed: no times
     dose: Optional[Amount] = None  # As needed: its usual amount
     on: bool = True                # Remind me: in the calendar feed
+    was: Optional[str] = None      # a change (PUT): its version as the page read it (rev, stale.py, #1563; none: refused)
 
 
 class Switch(BaseModel):
@@ -87,6 +88,7 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
         raise HTTPException(404, "No such reminder.")
     r = _checked(db, pid, s, body, was.get("med"))
     with dbm.transaction(db):
+        stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
         if mr.change(db, pid, rid, s, r, body.on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
@@ -213,7 +215,10 @@ class MedFields(BaseModel):
     note: Optional[str] = None
     reason: Optional[str] = None               # why it stopped, in the person's words (#1161)
     key: Optional[str] = None                  # an own entry's, its removal undone (POST); the records' (PUT .../listed)
-    again: Optional[list] = None               # (#1191) an own entry's times started again, its removal undone (POST)
+    again: Optional[list] = None               # (#1191) an own entry's times started again, its removal undone (POST); (#1531) a
+                                               # change's, Put back as listed undone (PUT .../listed)
+    was: Optional[str] = None                  # (#1563) a change (PUT): the version the page read, own.rev or change.rev
+                                               # ("" for one of the records not changed yet); none: refused
 
 
 class Taking(BaseModel):
@@ -241,7 +246,7 @@ def _entry_reply(db, pid, reply, status=200):
 
 def _fields(body, own):
     try:
-        return medications.check(body.model_dump(exclude={"key", "again"}), own)
+        return medications.check(body.model_dump(exclude={"key", "again", "was"}), own)
     except medications.EntryError as x:
         raise HTTPException(400, str(x))
 
@@ -277,11 +282,15 @@ def add_own(pid: int, body: MedFields, request: Request, s=Depends(user), db=Dep
 def change_own(pid: int, eid: int, body: MedFields, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     f = _fields(body, True)
-    with dbm.transaction(db):
-        was = medications.change_own(db, pid, s, eid, f)
-        if was is None:
-            raise HTTPException(404, "No such medication of your own.")
-        activity.log(db, "medication", s, pid, medications.log_detail("own.change"), _client_ip(request))
+    try:
+        with dbm.transaction(db):
+            if not (medications.get(db, pid, eid) or {}).get("own"):
+                raise HTTPException(404, "No such medication of your own.")
+            stale.check(db, "med_entries", pid, eid, body.was)   # (#1563) a page read before someone's save: refused
+            was = medications.change_own(db, pid, s, eid, f)
+            activity.log(db, "medication", s, pid, medications.log_detail("own.change"), _client_ip(request))
+    except medications.EntryError as x:
+        raise HTTPException(400, str(x))
     return _entry_reply(db, pid, {"id": eid, "key": was["key"]})
 
 
@@ -300,12 +309,19 @@ def remove_own(pid: int, eid: int, request: Request, s=Depends(user), db=Depends
 @router.put("/api/profiles/{pid}/medications/listed")
 def change_listed(pid: int, body: MedFields, request: Request, s=Depends(user), db=Depends(get_db)):
     """Your changes to a medication of the records (body.key): every field Edit shows, those as the records say them
-    not kept. With none left it's as listed again (Put back as listed). "was": the change before, for an Undo."""
+    not kept. With none left it's as listed again (Put back as listed). Sent with the change's version its page read
+    (body.was, #1563); the reply's "was": the change before, for an Undo."""
     need(db, s, pid, "editor")
     f = _fields(body, False)
-    with dbm.transaction(db):
-        before, eid = medications.set_change(db, pid, s, body.key, _listed(db, pid, body.key), fields=f)
-        activity.log(db, "medication", s, pid, medications.log_detail("listed.change" if eid else "listed.back"), _client_ip(request))
+    try:
+        again = medications.check_again(body.again) if body.again is not None else None   # (#1531) Put back as listed's Undo
+        with dbm.transaction(db):
+            listed = _listed(db, pid, body.key)
+            stale.held(body.was, medications.change_rev(db, pid, body.key))   # (#1563) a page read before someone's save: refused
+            before, eid = medications.set_change(db, pid, s, body.key, listed, fields=f, again=again)
+            activity.log(db, "medication", s, pid, medications.log_detail("listed.change" if eid else "listed.back"), _client_ip(request))
+    except medications.EntryError as x:
+        raise HTTPException(400, str(x))
     return _entry_reply(db, pid, {"id": eid, "key": body.key, "was": before})
 
 

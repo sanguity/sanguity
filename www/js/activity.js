@@ -13,6 +13,7 @@ const WHAT = {
   create: () => "created the profile",
   rename: d => `renamed the profile from “${d.from}” to “${d.to}”`,
   share: d => d.repair ? `made ${d.username} an owner, as an admin (the profile had no active owner)` :
+    d.claimed ? `made ${d.username}, the install's first account, its owner (nobody had access to it)` :   // (#1575) manage create-user
     d.from ? `changed ${d.username}’s role from ${d.from} to ${d.role}` : `shared it with ${d.username} as ${d.role}`,
   unshare: (d, e) => d.username === e.actor ? "left the profile" : `removed ${d.username}’s access`,
   import: d => d.counts ? `imported an upload${d.skipped && (d.skipped.events || d.skipped.results)
@@ -24,7 +25,6 @@ const WHAT = {
   summary: d => d.kind === "lab-day" ? `made a PDF of the lab results of ${recordDate(d.day)}` : `made a visit summary${d.for ? ` for the appointment on ${recordDate(d.for)}` : ""}${(d.sections || []).includes("cycle") ? ", with the cycle records" : ""}`,
   emergency: d => d.saved ? "saved the emergency card" : d.file === "png" ? "made an emergency card lock-screen image"
     : `made an emergency card PDF${d.form === "wallet" ? ", wallet card" : ""}${d.paper === "a4" ? " (A4)" : ""}`,   // #1126, #1162
-  cycle: d => ({on: "turned cycle tracking on", off: "turned cycle tracking off, deleting what was kept", delete: "deleted the cycle records kept"}[d.change] || "changed cycle tracking"),   // #183
   upload: d => d.source === "smart-health-link" ? `imported a SMART Health Link from ${d.host}` : `uploaded ${d.files} file${d.files === 1 ? "" : "s"} to import`,
   outside: d => `had Sanguity contact ${d.host} (${d.purpose})`,
   discard: () => "cancelled an import at its preview",
@@ -63,7 +63,9 @@ const WHAT = {
     "photo.delete": `took off the photo of an insurance card's ${d.side === "back" ? "back" : "front"}`,
     read: "read an insurance card's photo by text recognition"}[d.change] || "changed an insurance plan"),
   source: d => d.named ? `renamed the import “${d.label}”` : `went back to calling an import “${d.label}”`,   // #38
-  settings: d => d.section ? `reset the ${d.label || d.section} settings to their defaults`
+  settings: d => d.kind === "cycle" || (d.change && !d.setting && !d.section) ? ({on: "turned cycle tracking on", off: "turned cycle tracking off, deleting what was kept",   // #183; a setting (#1546),
+      delete: "deleted the cycle records kept"}[d.change] || "changed cycle tracking")   // or an older version's {"change"} alone (schema 62): a setting's own has "setting"
+    : d.section ? `reset the ${d.label || d.section} settings to their defaults`
     : d.reset ? `reset “${d.label || d.setting}” to its default` : `changed the setting “${d.label || d.setting}”`,
   "watch.secret": d => d.ended ? `took away the watch receiver secret ${d.maker || "someone"} made, as they can no longer change this profile (their phone can't upload)`   // (#929)
     : d.rotated ? "made a new watch receiver secret (the old one stopped working)" : "made the watch receiver secret",
@@ -71,7 +73,9 @@ const WHAT = {
   "settings.install": d => d.taken ? `took these settings from the environment, once, into the settings: ${d.changes.map(c => `“${c.label}”`).join(", ")} (from now on they're changed here)`   // (#1158)
     : d.section ? `reset the server's ${d.label || d.section} settings` + (d.changes?.length ? ` (${d.changes.map(c => `“${c.label}” from ${setVal(c.from)} to ${setVal(c.to)}`).join("; ")})` : "")
     : `${d.reset ? "put" : "changed"} the server setting “${d.label || d.setting}”${d.reset ? " back to its default" : ""}` + ("to" in d ? ` (from ${setVal(d.from)} to ${setVal(d.to)})` : ""),   // (#1006: its values)
-  "outside.cleared": d => `cleared the history of outside contacts (${d.contacts} ${d.contacts === 1 ? "contact" : "contacts"})`,   // (#1167)
+  "outside.cleared": (d, e) => e.profile_id   // (#1167) the install's; (#1556) a profile's own entries that went with it
+    ? `cleared the history of outside contacts, which took this profile's ${d.contacts} ${d.contacts === 1 ? "entry" : "entries"} of them`
+    : `cleared the history of outside contacts (${d.contacts} ${d.contacts === 1 ? "contact" : "contacts"})`,
   "server.restart": d => (d.fell_back ? "started with the settings before: the new ones didn't run healthy" : "restarted the server")   // (#1121)
     + (d.changes?.length ? ` (${d.changes.map(c => `“${c.label}” from ${setVal(c.from)} to ${setVal(c.to)}`).join("; ")})` : ""),
   calendar: d => ({create: `made a calendar feed (${d.details === "full" ? "full" : "minimal"} details)`, rotate: "gave their calendar feed a new address",
@@ -119,6 +123,7 @@ const WHAT = {
   "backup.check": d => `checked the backup ${d.name}: ${d.ok ? "good" : "not good"}`,
   "backup.fail": d => `couldn't make a backup (${d.error})`,
   "backup.schedule": d => d.schedule === "off" ? "turned off scheduled backups" : `scheduled backups ${d.schedule}, keeping the newest ${d.keep}`,
+  "backup.restore": d => `restored the backup ${d.name}`,   // by the command line (#1522)
   "backup.replaced": d => `deleted ${/^watch-restored-/.test(d.name) ? "the phone and watch data a restore left to move in" : "what a restore replaced"}, ${d.name}` + (d.days != null ? `, ${d.days} day${d.days === 1 ? "" : "s"} after the restore` : ""),   // (#603)
   // the provider directory's lists read by the server (#992): each list's count, or why it wasn't read
   "directory.update": d => {

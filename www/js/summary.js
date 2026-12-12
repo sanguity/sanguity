@@ -109,7 +109,7 @@ async function summaryLoad() {
 }
 
 /* ---------------------------------------------------------------- preview */
-const cell = (text, cls) => el("td", {class: cls}, ...keepDates(text ?? ""));   // each date kept whole as the cells wrap in the pane (#288)
+const cell = (text, cls, ...more) => el("td", {class: cls}, ...keepDates(text ?? ""), ...more);   // each date kept whole as the cells wrap in the pane (#288); more: after it
 /* a trend's value and its day, "14.3 · Aug 18, 2026"; in the narrow pane the day goes under the value, without the dot
    (#492: "14.3 ·" was left over its date) */
 const atCell = (value, day, cls) => el("td", {class: cls}, value,
@@ -118,9 +118,11 @@ const atCell = (value, day, cls) => el("td", {class: cls}, value,
    against where that isn't the row's (the server's own: #717, "4 ▼ Low" sat beside the row's only range, the report's
    3–17; #752, "1.6 ▼ Low" beside 1.5–2.5 from settings, its report's 1.7–2.4 said nowhere), under it in the pane as its
    day is, its numbers kept whole: "(report range 1.7–2.4)", "(settings range 5–20)", "(no range given)" */
-const flagCell = x => atCell([x.flag ? `${x.value} ${flagWord(x.flag)}` : x.value,
+const flagCell = x => atCell([x.flag ? `${x.value} ${flagWord(x.flag)}` : x.value, sumReported(x),
   x.own ? el("span", {class: "sum-at"}, ` (${x.own[0]}`, x.own[1] ? [" ", el("span", {class: "nw", text: x.own[1]})] : null, ")") : null],
   x.date, x.flag ? "flag" : null);
+/* (#1540) what was reported, beside a result shown in its test's first series' unit: " (reported 131 g/L)" */
+const sumReported = x => x.reported ? el("span", {class: "sum-at muted"}, " (reported ", el("span", {class: "nw", text: x.reported}), ")") : null;
 /* a range kept whole, never broken at its dash (#514: "13.5– / 17.5" in the pane; summary.css makes room for it) */
 const rangeCell = t => el("td", {}, el("span", {class: "nw", text: t || ""}));
 function table(heads, rows, cls = "") {   // a region that can be scrolled from the keyboard on a narrow screen (#225's wider tables)
@@ -134,8 +136,11 @@ const spark = pts => ckSpark(pts.map(([d, v, f, lo, hi, , , e]) => ckPt(zParse(d
    or more. A result's range from settings (its report gave none, #44) is said so (#649): the band's end "from
    settings", a mark flagged against it and the chart's name, as the table says "(settings)". Each mark's title says
    its value as given, as the table does ("<5", not 5: #718) */
+/* a trend's name in its table, its unit after it kept whole: not "(K/" over "µL)" (#1313); once, where the name ends
+   with it already ("Band neutrophils (%)", util.js unitAfter, #1695) */
+const sumLabCell = r => el("td", {}, r.label, unitAfter(r.label, r.unit) ? [" ", el("span", {class: "nw", text: `(${r.unit})`})] : null);
 function sumChart(r) {
-  const pts = r.spark.map(([d, v, f, lo, hi, rs, t, e]) => Object.assign(ckPt(zParse(d), v, lo, hi, f, e), {d, rs: rs || undefined, t})), name = r.label + (r.unit ? ` (${r.unit})` : "");
+  const pts = r.spark.map(([d, v, f, lo, hi, rs, t, e]) => Object.assign(ckPt(zParse(d), v, lo, hi, f, e), {d, rs: rs || undefined, t})), name = r.label + unitAfter(r.label, r.unit);   // (#1695: once)
   const out = pts.filter(p => p[4]), set = out.filter(p => p.rs).length;
   return el("figure", {class: "sum-chart"}, el("figcaption", {text: name}), ckSolo(pts, {h: 64,
     label: `${name}: a chart of ${pts.length} results, ${fmtDay(pts[0].d)} to ${fmtDay(pts.at(-1).d)}${out.length ? `, ${out.length} ${flaggedWords(out.map(p => p[4]))}` +
@@ -164,10 +169,15 @@ function trendCell(r) {
 const nOf = (n, one, many = one + "s") => `${n ? n.toLocaleString("en-US") : "no"} ${n === 1 ? one : many}`;
 const andList = xs => xs.length < 2 ? (xs[0] || "") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
 const midLabel = t => /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+/* (#1567) with no lab results since the "since" day, and a results section ticked, the summary says so first, as the
+   PDF does (server/summary.py no_results): not "nothing is outside its range", which reads like a clean result */
+const sumNone = (s, since) => s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
+  ? (s.results.all ? `No results since ${since}` : "No results in the records yet") : "";
 function sumFind(s, since, labels) {
-  const oor = s.out_of_range;
+  const oor = s.out_of_range, none = sumNone(s, since);
   let find;
-  if (!oor) find = [`A summary since ${since}`];
+  if (none) find = [none];
+  else if (!oor) find = [`A summary since ${since}`];
   else if (!oor.length) find = [`Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
   else {
     const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = oor.map(r => r.flag);
@@ -177,7 +187,7 @@ function sumFind(s, since, labels) {
   }
   const has = [];
   for (const id of s.sections) {
-    if (id === "out_of_range") continue;
+    if (id === "out_of_range" || (id === "trends" && none && !s.trends.length)) continue;   // (#1567) not shown then
     const n = id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(s.medications.length, "current medication")
       : id === "family" ? (s.family.length ? `family history of ${nOf(s.family.length, "relative")}` : "no family history") : id === "appointments" ? nOf(s.appointments.length, "upcoming appointment")
       : id === "questions" ? nOf(s.questions.length, "question") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
@@ -205,15 +215,16 @@ function renderPreview(s) {
   // under a table and the charts, what their flags are judged against, as the PDF says it (the server's notes, #752)
   const said = k => s.notes?.[k] ? el("p", {class: "hint sum-said", text: s.notes[k]}) : null;
   for (const id of s.sections) {
+    if ((id === "out_of_range" || id === "trends") && sumNone(s, since) && !s[id].length) continue;   // said first (#1567), as the PDF leaves them out
     if (id === "out_of_range") {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(s.out_of_range.map(r => r.flag), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
-        cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim()), cell(r.flag, "flag"),
+        cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
         rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none("No results since then are outside the reference range on their own report."), said("out_of_range"));
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
       parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "Since", "", "Now's range"], s.trends.map(r => el("tr", {},
-        el("td", {}, r.label, r.unit ? [" ", el("span", {class: "nw", text: `(${r.unit})`})] : null),   // its unit kept whole: not "(K/" over "µL)" (#1313)
+        sumLabCell(r),
         r.then ? flagCell(r.then) : cell("none before"),   // flagged as on its chart (#649)
         r.now ? flagCell(r.now) : cell("no new result"),
         cell(r.change || ""), cell(String(r.since)), trendCell(r), rangeCell(r.now && r.now.range)))) : none("None of the key labs has results."), said("trends"));

@@ -102,6 +102,8 @@ def _when(t):
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         return None
+    if not 1 < dt.year < 9999:   # (#1486) with an offset, past the calendar's edge in UTC: no time
+        return None
     only_date = dt.tzinfo is None and (dt.hour, dt.minute, dt.second) in ((0, 0, 0), (12, 0, 0))
     return s[:10], dt, only_date
 

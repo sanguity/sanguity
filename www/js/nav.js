@@ -27,6 +27,20 @@
    m is {btn, list, wrap?, onOpen?, text?}; menuWire(m) gives it open() and close(), and returns it (SgNav.menu). With
    text, the list is words rather than items (Labs' Legend and ⓘ, #279): the button opens and closes it as any button
    does, and focus stays on it. */
+/* (#1405) what a bug report needs, one line, built when asked for and sent nowhere: the version, the browser and the
+   system, the screen and window, light or dark, and the text size as a percent of the browser's 16 px */
+function bugDetails(label, stage) {
+  const ua = navigator.userAgent, brands = navigator.userAgentData?.brands?.filter(b => !/not.?a.?brand/i.test(b.brand)) || [];
+  const found = [[/Edg\/([\d.]+)/, "Edge"], [/OPR\/([\d.]+)/, "Opera"], [/Firefox\/([\d.]+)/, "Firefox"], [/(?:Chrome|CriOS)\/([\d.]+)/, "Chrome"], [/Version\/([\d.]+).*Safari/, "Safari"]]
+    .map(([re, name]) => ua.match(re) && `${name} ${ua.match(re)[1]}`).find(Boolean);
+  const browser = found || (brands.length ? `${brands.at(-1).brand} ${brands.at(-1).version}` : "an unknown browser");
+  const os = [[/Windows/, "Windows"], [/Android/, "Android"], [/iPhone|iPad|iPod/, "iOS"], [/Mac OS X|Macintosh/, "macOS"], [/CrOS/, "ChromeOS"], [/Linux/, "Linux"]]
+    .find(([re]) => re.test(ua))?.[1] || "an unknown system";
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const text = Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 * 100);
+  return [`Sanguity ${label}${stage ? " " + stage : ""}`, `${browser} on ${os}`, `screen ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
+    dark ? "dark" : "light", `text ${text}%`].join(" · ");
+}
 function menuWire(m) {
   const {btn, list} = m, its = () => [...list.querySelectorAll("[role^=menuitem]")].filter(x => !x.hidden);
   list.removeAttribute("hidden");
@@ -318,17 +332,50 @@ const SgNav = (() => {
     a.setAttribute("href", `${file}?${q}${hash !== undefined ? "#" + hash : ""}`);
   }
   /* fill the menu with the profiles shared with you and choose one: want, else the address's, else this browser's
-     last, else the first. Returns the profile's id (null when there are none). */
+     last, else the first. Returns the profile's id (null when there are none). On a page that shows a profile, an
+     address naming one that isn't among them, as the page is opened, opens none (app test a3): missing() says so */
+  let opened = false, lost = false;
   function profiles(list, want) {
     known = list || [];
+    const first = !opened && known.length > 0;
+    if (first) opened = true;
+    let named = null;
+    try { named = new URLSearchParams(location.search).get("profile"); } catch (e) {}
     if (!known.some(p => p.id === want)) {
-      try { want = +(new URLSearchParams(location.search).get("profile") || localStorage.getItem("ht-profile")); } catch (e) {}
+      if (lost || (first && showsProfile && named && !known.some(p => String(p.id) === named))) return missing();   // (asked again, as the menu's names change: still none)
+      try { want = +(named || localStorage.getItem("ht-profile")); } catch (e) {}
     }
     const p = known.find(x => x.id === want) || known[0];
     pick.replaceChildren(...known.map(x => el("option", {value: x.id, text: `${x.name} (${ROLE[x.role] || x.role})`})));
     if (p) { pick.value = p.id; remember(p.id); }
     draw();
     return p ? p.id : null;
+  }
+  /* (app test a3) the address names a profile that isn't one of yours: one that doesn't exist, or one not shared with
+     you, said in the same words (which it is isn't told). Nothing of another profile is opened in its place, nor is the
+     address or this browser's last changed: the page's own parts are put away, the profiles you can open offered,
+     each a link to this page for it. -> null, as with no profile */
+  const showsProfile = onRecords || ["sources.html", "sharing.html", "guide.html"].includes(page);
+  function missing() {
+    lost = true;
+    pick.replaceChildren(...known.map(x => el("option", {value: x.id, text: `${x.name} (${ROLE[x.role] || x.role})`})));
+    pick.value = "";
+    draw();
+    const main = document.querySelector("main"), say = "This profile doesn't exist or isn't shared with you";
+    if (!main || document.getElementById("profileMissing")) return null;
+    for (const c of main.children) if (c.id !== "insecure") c.hidden = true;   // (the plain-HTTP warning stays, when it's shown)
+    const to = id => {
+      const q = new URLSearchParams(location.search);
+      q.set("profile", id);
+      return `${page}?${q}${location.hash}`;
+    };
+    const h1 = el("h1", {id: "profileMissingHd", tabindex: "-1", text: say});
+    main.append(el("section", {class: "card", id: "profileMissing", "aria-labelledby": "profileMissingHd"}, h1,
+      el("p", {text: "The link you followed names a profile you can't open here. Pick one of yours:"}),
+      el("ul", {class: "profile-missing-list"}, ...known.map(x => el("li", {}, el("a", {href: to(x.id), text: x.name}))))));
+    document.title = `${say} · ${document.title.split(" · ").pop() || "Sanguity"}`;
+    h1.focus({preventScroll: true});
+    return null;
   }
   /* which is chosen, and whether another can be: as the menu opens too (the select disabled since, or put back by its
      page) */
@@ -474,8 +521,24 @@ const SgNav = (() => {
     sep(),
     action("logout", "logout", "Log out"),
   ]);
-  // its name starts with what it shows, "demo, your menu" (#400: speech input says what it sees, WCAG 2.5.3)
-  user.btn.replaceChildren(who, el("span", {class: "vh", text: ", your menu"}), caret());
+  /* its foot (#1405): the version this server runs, to anyone signed in (from /api/me, below), and the details a bug report
+     needs, put together on the click and copied: nothing is sent anywhere */
+  const verText = el("div", {class: "menu-ver"});
+  const verBox = el("div", {role: "group", "aria-label": "This version", hidden: true}, sep(), verText,
+    el("div", {class: "menu-ver"}, copyBtn(() => bugDetails(verBox.dataset.label, verBox.dataset.stage), {what: "details for a bug report"})));
+  const copy = verBox.querySelector(".copy-btn");
+  const wording = () => { copy.textContent = "Copy details for a bug report"; copy.removeAttribute("aria-label"); };   // (its name is what it shows)   // (copyBtn goes back to "Copy" after its own 2 seconds)
+  wording();
+  user.onOpen = wording;
+  copy.setAttribute("role", "menuitem");
+  copy.tabIndex = -1;
+  user.list.append(verBox);
+  // its name starts with what it shows, "demo, your menu" (#400: speech input says what it sees, WCAG 2.5.3), as one text
+  // run: a hidden span after the name was read after a space ("alex , your menu", #1424); kept as the page sets the name
+  const named = () => user.btn.setAttribute("aria-label", `${who.textContent.trim()}, your menu`);
+  user.btn.replaceChildren(who, caret());
+  named();
+  new MutationObserver(named).observe(who, {childList: true, characterData: true, subtree: true});
   add.btn.append(caret());
   // the spacer before the records page's Install app button, so it sits with the menus
   const inst = document.getElementById("installBtn");
@@ -712,10 +775,16 @@ const SgNav = (() => {
         c.removeAttribute("data-none");
         for (const e of document.querySelectorAll("[data-cs]")) e.hidden = false;
       }
+      if (me?.user) {   // your menu's foot (#1405): the version, whoever's signed in
+        verBox.dataset.label = me.label || "";
+        verBox.dataset.stage = me.stage || "";
+        verText.replaceChildren(...present("Sanguity " + (me.label || "").trim(), me.stage ? " " + me.stage : null));
+        verBox.hidden = !me.label;
+      }
       // the records page's foot: the version this server runs, a link to General's About for an admin, else its words
       const fv = document.getElementById("footVer");
       if (fv && me?.user) {
-        const v = "Sanguity" + (me.version ? " " + me.version : "");
+        const v = "Sanguity" + (me.label ? " " + me.label : me.version ? " " + me.version : "");   // (#1405: a checkout says so)
         fv.replaceChildren(...present(me.user.is_admin ? el("a", {href: "settings.html#install-about", text: v}) : v, stageTag(me.stage)));
       }
       if (me && (!own || me.profiles?.length === 0) && !locked) profiles(me.profiles);
@@ -725,8 +794,31 @@ const SgNav = (() => {
       }
       if (me && me.user && me.user.is_admin && me.backups_late && !locked)
         document.getElementById("settingsLink").append(" ", el("span", {class: "badge bk-late"}, icon("triangle-alert"), " backups late"));
+      if (me?.updated && !locked) updated(me.updated);
     }).catch(() => meSaid(null));
   });
+  /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" over the page, with its release notes, until
+     an admin dismisses it (the server keeps that) */
+  function updated(u) {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("updatedNotice")) return;
+    const msg = el("span", {class: "msg"});
+    const close = el("button", {type: "button", class: "btn small", text: "Dismiss", "aria-label": `Dismiss: updated to ${u.version}`, onclick: async () => {
+      let why = null;
+      try {
+        const r = await api("settings/install/updates/seen", {method: "POST"});
+        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+      } catch (e) { why = "the server couldn't be reached"; }
+      if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
+      const back = b.contains(document.activeElement);
+      b.remove();
+      if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
+    }});
+    const b = el("div", {class: "card sg-updated", id: "updatedNotice"},
+      el("p", {role: "status"}, el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
+        el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})), close, msg);
+    main.before(b);
+  }
   /* nothing to go to but Log out (a password to change or a second factor to set up first, account.js) */
   function lock() {
     locked = true;

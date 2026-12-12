@@ -123,6 +123,15 @@ class Rule(unittest.TestCase):
         self.assertTrue(self.m(a, P("2025-03-04", 12.1), b, P("2025-03-04T18:10:00", 12.1)))
         self.assertFalse(self.m(a, P("2025-03-04T12:00:00", 12.1), b, P("2025-03-05T09:45:00", 12.1)), "another day")
 
+    def test_a_time_at_the_calendars_edge_is_no_time(self):
+        """(#1486) a time in year 1 or 9999 with an offset is past the calendar's edge in UTC: comparing it raised
+        OverflowError. It reads as no time, so it's never the same time as anything, itself included."""
+        for t in ("9999-12-31T23:00:00-10:00", "0001-01-01T00:00:00+05:00", "9999-12-31T23:00:00", "0001-01-01T01:00:00Z"):
+            for other in (t, "2025-03-04T09:45:00-06:00", "2025-03-04"):
+                self.assertFalse(cm.same_time(t, other), (t, other))
+                self.assertFalse(cm.same_time(other, t), (other, t))
+        self.assertTrue(cm.same_time("9998-12-31T13:00:00-10:00", "9998-12-31T23:00:00Z"), "a year before it: as ever")
+
     def test_test_identity(self):
         t = "2025-03-04T09:45:00"
         self.assertFalse(self.m(S("Hemoglobin", "g/dL", "718-7"), P(t, 12.1), S("Hemoglobin", "g/dL", "20509-6", imp=2), P(t, 12.1)),

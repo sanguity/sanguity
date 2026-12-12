@@ -94,6 +94,7 @@ python tests/test_anonymise.py         # tools/anonymise.py: every fixture's cop
 python tests/test_css_tokens.py        # no new raw colours, px font sizes, radii, shadows or script styles (#252)
 python tests/test_palette.py           # the kinds' colours: eight at most, through the palette checks in light and dark (#301)
 python tests/test_drawer_guard.py      # the drawer closes or draws anew only through its guard: words typed asked about first (#771, #1354)
+python tests/test_firm_rules.py        # firm rules: no markup from strings in www/js, XML and pickles only through the hardened readers (#1341)
 python tests/test_qr.py                # the QR encoder (www/js/qr.js, in node) against known vectors, read back (#284)
 python tests/test_cardcrop.py          # an insurance card found and straightened in fixture photos (www/js/cardcrop.js, in node, #1168)
 python tests/test_browser_parts.py     # each part of the browser check imports what it uses, so it runs alone
@@ -240,7 +241,8 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   reason: importers in particular should use the standard library.
 - **Strict Content Security Policy: no inline script.** Pages load scripts only from `www/js/` (`script-src
   'self'`): no `<script>` blocks, no `onclick="..."` attributes, no `eval`. Build markup with the `el()` helper
-  and `textContent`, never by putting record text into `innerHTML`. The browser check fails on any CSP violation.
+  and `textContent`, never from a string (`innerHTML` and the like: `tests/test_firm_rules.py` fails on them). The
+  browser check fails on any CSP violation.
   The policy is in `nginx.conf` and `server/main.py` (`PAGE_CSP`); a test keeps the two the same.
 - **Encrypt anything health-related.** Records, document names, settings, uploaded files and secrets are stored
   encrypted with the data key (`crypto.enc`, AES-256-GCM), in the database and on disk. A new column or file that
@@ -251,7 +253,14 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
 - **Every route says who may call it.** A new API route needs its session dependency (`user`, `admin`, ...) and, on a
   profile, a `need()` with the least role; `tests/test_security_refresh.py` lists every route and fails until the
   new one is added there and to [docs/security-review.md](docs/security-review.md#who-can-reach-what).
-- **No outside requests.** Sanguity makes none and has no telemetry; a feature that needs one is opt-in.
+- **No outside requests.** Sanguity makes none and has no telemetry; a feature that needs one is opt-in, and goes
+  through `server/net.py`: in the tests that guard the network (`tests/netguard.py`), a connection the app's code
+  makes around it is refused, even to a test server.
+- **XML, pickles and code from strings only where they're safe.** XML is parsed only by the importers' hardened
+  readers (C-CDA's `load_bytes`, Apple Health's), a pickle read only by `server/sandbox.py`'s restricted unpickler,
+  and nothing runs a shell (`shell=True`, `os.system`), `eval`, `exec` or YAML. `tests/test_firm_rules.py` holds these
+  and the scripts' no markup from strings, each exception listed there with its reason. **When a review finds the same
+  kind of bug twice, its pattern is added to that test.**
 - **Not medical advice.** Sanguity shows what the records say. It doesn't diagnose, interpret or recommend, and
   its wording shouldn't either.
 
@@ -262,6 +271,8 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   pull request into `main`.
 - **`dev`** is where the next release is built: every pull request targets it, the nightly check runs on it, and
   Dependabot's updates go to it.
+  A pull request's "Closes #N" (or Fixes, Resolves) closes those issues when it merges into `dev`
+  (`.github/workflows/close-on-dev.yml`; GitHub itself only does it for the default branch).
 - **A hotfix:** branch `hotfix/...` from `main`, pull request into `main`, tag the patch release, then merge `main`
   back into `dev`.
 
@@ -269,7 +280,9 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
 
 On `dev`: CHANGELOG.md's section and the templates' version as below; then a pull request from `dev` into `main`,
 merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`. [`.github/workflows/release.yml`](.github/workflows/release.yml) says how, at its top: CHANGELOG.md's section, the
-TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag.
+TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag. The release's own
+commit also sets the link references at the foot of CHANGELOG.md, by hand: `[X.Y.Z]: …/compare/vPREVIOUS...vX.Y.Z`,
+and `[Unreleased]: …/compare/vX.Y.Z...dev`.
 - **The image's package must be public before a release** (#1195): GHCR makes `ghcr.io/sanguity/sanguity` private
   when it is first pushed, and then no install can pull it. A repository owner changes it under the organisation's
   Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it.

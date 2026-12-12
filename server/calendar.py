@@ -16,11 +16,12 @@ What a feed holds:
                  RHYTHM_SPREAD of each other): the next draw one usual gap after the last, as a tentative all-day
                  event, "expected, not scheduled". Never a time of day: the records don't know one.
   follow-ups (#1138, followups.py)  the person's own, not done, on the day they noted, all day: "Sanguity follow-up"
-                 and nothing more unless they chose to show that one's words, whatever the feed's detail setting
+                 and nothing more unless they chose to show that one's words and the feed's detail is full
   records requests (#1133, rec_requests.py)  waiting or extended, on the response date of the rule picked, all day:
-                 "Sanguity records request" unless the person chose to show that one's words
+                 "Sanguity records request" unless the person chose to show that one's words, in a full feed
                  Show is each person's own choice for their own feed (#1194, words_for): theirs alone shows the
-                 words; every other member's, a Minimal one included, says only the generic words
+                 words, and only while it's full (#1570); every other member's, and a minimal one, says only the
+                 generic words
   medication reminders (#162, med_reminders.py)  each time of day of each schedule line with Remind me on (#1094),
                  with its amounts in the full wording, as a recurring event (RRULE) in the line's own time zone (TZID, with a VTIMEZONE), ending on its until day or the day
                  the records say the medication stopped; listed while the feed's "meds" is on (the default)
@@ -541,9 +542,10 @@ def build(db, feed, base_url, now=None):
 
     # (#1138) follow-ups not done, on their day: "Sanguity follow-up" unless the person chose to show that one's words;
     # (#1133) records requests waiting, on the day the rule picked gives for a response, worded the same way; the words
-    # only in the feed of the person who chose them (#1194, words_for)
+    # only in the feed of the person who chose them (#1194, words_for), and only while it's full (#1570: a minimal one
+    # may sync to a phone vendor's cloud, and says only the generic words)
     from . import followups, rec_requests
-    whose = feed["user_id"] if "user_id" in feed.keys() else None   # (a feed of no one's: no one's words, feed_events)
+    whose = feed["user_id"] if full and "user_id" in feed.keys() else None   # (None: no one's words, feed_events)
     # (#1217) one on the calendar's last day, kept before such dates were refused, has no next day to end on: left out
     for e in followups.feed_events(db, pid, whose):
         if e["day"] >= date.max:

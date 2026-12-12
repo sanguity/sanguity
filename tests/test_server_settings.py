@@ -80,6 +80,13 @@ def make_certificate(name, days=90, names=("health.example.test",)):
     return f"tls/{name}.pem", f"tls/{name}-key.pem"
 
 
+def free_port():
+    import socket
+    with contextlib.closing(socket.socket()) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def restart(**kw):
     """The start-up path, as python -m server runs it: what this process uses from the file."""
     return ss.start(say=QUIET, **kw)
@@ -242,6 +249,13 @@ class RestartSettings(unittest.TestCase):
         self.assertEqual(ss.clean({"HASH_PARALLEL": 64, "TZ": "Mars/Olympus_Mons", "SHL_TIMEOUT": 30}), {"SHL_TIMEOUT": 30},
                          "a value no longer taken, read from the file, is left at its default")
 
+    def test_d_a_number_that_is_not_finite_is_refused_not_a_500(self):   # #1579
+        for word in ("NaN", "Infinity", "-Infinity"):
+            r = self.c.put("/api/settings/install/restart/values", content=b'{"values": {"HASH_PARALLEL": %s}, "confirm": null}' % word.encode(),
+                           headers={**H, "Content-Type": "application/json"})
+            self.assertEqual(r.status_code, 400, (word, r.text))
+            self.assertIn("must be a whole number from", r.json()["detail"])
+
     def test_e_a_pending_value_that_fails_falls_back(self):
         """Tried at start, a value that never runs healthy (the server stopped before PROMOTE_SECONDS, a crash) is
         dropped at the next start, the good ones used, and why said on General and in the install log."""
@@ -295,8 +309,8 @@ class RestartSettings(unittest.TestCase):
         self.assertIsNone(ss.watch(lambda: True), "nothing to watch while nothing is tried")
 
     def test_g_the_file(self):
-        """Mode 0600, written whole; one that can't be read leaves the defaults in force, and says so, and a start
-        that can't write its marker doesn't try pending values (it could never fall back from them)."""
+        """Mode 0600, written whole; one that can't be read keeps the values in force (#1713), and says so, and a
+        start that can't write its marker doesn't try pending values (it could never fall back from them)."""
         self.put({"SHL_MAX_FILES": 20})
         self.assertEqual(stat.S_IMODE(os.stat(ss.path()).st_mode), 0o600)
         self.assertEqual([n for n in os.listdir(TMP) if n.startswith(".server-settings")], [], "no temporary file left")
@@ -305,13 +319,72 @@ class RestartSettings(unittest.TestCase):
         with open(ss.path(), "w") as f:
             f.write("{not json")
         restart()
-        self.assertEqual(ss.lookup("SHL_MAX_FILES"), ("default", 50))
-        self.assertIn("couldn't be read", self.state()["unreadable"])
+        self.assertEqual(ss.lookup("SHL_MAX_FILES"), ("file", 20))
+        self.assertIn("can't be read", self.state()["unreadable"])
         os.unlink(ss.path())
         self.put({"SHL_MAX_FILES": 30})
         with mock.patch.object(ss, "write_doc", side_effect=PermissionError("read-only")):
             self.assertEqual(restart(), {})
         self.assertFalse(ss.read_doc()[0].get("trying"))
+
+    def test_g_an_unreadable_file_never_loosens_them(self):   # #1713
+        """A settings file that can't be read after a good one keeps the last good values in force (the outbound
+        proxy, the lower upload limits, the receiver's copy), through a start in the same process and a fresh lookup;
+        a change or Restart now is refused meanwhile, so nothing replaces the file with the defaults. And a server
+        starting with no good copy refuses to start, in a plain sentence saying why and what to do."""
+        kept = {"OUTBOUND_PROXY": "http://proxy.lan:3128", "UPLOAD_MAX_FILE_MB": 100, "UPLOAD_MAX_FILES": 50,
+                "RECEIVER_TRUSTED_PROXIES": "172.18.0.2"}
+        self.assertEqual(self.put(kept, CHANGE_IT).status_code, 200)
+        restart()
+        ss.promote(say=QUIET)
+        with open(ss.receiver_path()) as f:
+            receiver = json.load(f)
+        self.assertEqual(receiver.get("RECEIVER_TRUSTED_PROXIES"), "172.18.0.2")
+        for damage in (b"{not json", b"[]", b"\xff\xfe not text"):
+            with self.subTest(damage):
+                with open(ss.path(), "wb") as f:
+                    f.write(damage)
+                said = []
+                ss.start(say=said.append)   # a start in this process, after a good one
+                self.assertEqual({n: ss.lookup(n) for n in kept}, {n: ("file", v) for n, v in kept.items()})
+                self.assertTrue(any("can't be read" in x and "kept" in x for x in said), said)
+                ss.forget()   # read again at the next lookup: still the last good ones
+                self.assertEqual({n: config.setting(n) if n in config.VARS else ss.value(n) for n in kept}, kept)
+                with open(ss.receiver_path()) as f:
+                    self.assertEqual(json.load(f), receiver, "the receiver's copy left as it was")
+                r = self.put({"SHL_MAX_FILES": 30})
+                self.assertEqual(r.status_code, 400, r.text)
+                self.assertIn("can't be read", r.json()["detail"])
+                with mock.patch.object(ss, "stop_soon") as stop:   # weakened: Restart now's stop, which would end the test process
+                    r = self.c.post("/api/settings/install/restart", headers=H)
+                    self.assertEqual(r.status_code, 409, r.text)
+                    self.assertFalse(stop.called)
+                with self.assertRaises(SystemExit) as no, contextlib.redirect_stdout(io.StringIO()):
+                    manage.run(["config", "reset", "SHL_MAX_FILES"])   # one name's reset would drop the others too
+                self.assertIn("Not reset", str(no.exception.code))
+                with open(ss.path(), "rb") as f:
+                    self.assertEqual(f.read(), damage, "never replaced by the defaults")
+                self.assertIn("can't be read", self.state()["unreadable"])
+        # a server starting with no good copy of them: refused, in a sentence; nothing is served
+        import subprocess
+        env = {**os.environ, "HOST": "127.0.0.1", "PORT": str(free_port()), "PYTHONPATH": ROOT}
+        p = subprocess.run([sys.executable, "-m", "server"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn(f"{ss.path()} can't be read", p.stderr)
+        self.assertIn("so the server won't start", p.stderr)
+        self.assertIn("outbound proxy", p.stderr)
+        self.assertIn("move it aside", p.stderr)
+        self.assertIn("chown it to the PUID:PGID the app runs as", p.stderr, "the permission fix")
+        way_out = "docker compose run --rm app python -m server.manage config reset --all"
+        self.assertIn(way_out, p.stderr, "the Docker way out, named")
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertNotIn("proxy.lan", p.stdout + p.stderr)
+        # the way out it names works while the server refuses: the command line doesn't need the file
+        q = subprocess.run([sys.executable, "-m", "server.manage", *way_out.split()[-3:]], cwd=ROOT, env=env,
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(q.returncode, 0, q.stdout + q.stderr)
+        self.assertEqual(ss.read_doc()[1], None, "readable again: the next start starts")
+        self.assertEqual(ss.read_doc()[0].get("good"), {}, "with the defaults")
 
     def test_h_restart_now(self):
         """Restart now: the fresh check (403 reauth_required), logged with what the next start tries, the receiver's
@@ -624,6 +697,46 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         for bad in ("/api", "/a b", "/../x", "x" * 101):
             self.assertEqual(self.put({"URL_BASE": bad}).status_code, 400, bad)
 
+    def test_b1_nginx_is_given_the_url_base_alone_in_a_folder_of_its_own(self):
+        """(#1548) The web container (nginx, docker/web.py) mounts only data/web, never the rest of the data folder: each
+        start writes there the URL base it runs with (the one tried, the good one after a fall back) and nothing else
+        of the settings, as server.manage config reset does, and docker/web.py reads it from there. Without the folder
+        (docker/setup.py makes it) none is made."""
+        spec = importlib.util.spec_from_file_location("sanguity_web", os.path.join(ROOT, "docker", "web.py"))
+        web = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(web)
+        folder = os.path.dirname(ss.web_path())
+        self.assertEqual(os.path.relpath(web.FILE, web.DATA), os.path.relpath(ss.web_path(), config.DATA_DIR),
+                         "the file the app writes is the one nginx reads")
+        self.assertEqual(os.path.relpath(folder, config.DATA_DIR), "web")
+        shutil.rmtree(folder, ignore_errors=True)
+        restart()
+        self.assertFalse(os.path.exists(folder), "no folder: none made")
+        os.makedirs(folder)
+        try:
+            restart()
+            self.assertEqual(web.read_base(), "")
+            r = self.put({"URL_BASE": "/sanguity", "HASH_PARALLEL": 4, "OUTBOUND_PROXY_USER": "fictional"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(web.read_base(), "", "saved, not yet in force")
+            restart()   # tried
+            self.assertEqual(web.read_base(), "/sanguity")
+            with open(ss.web_path(), encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"URL_BASE": "/sanguity"}, "the URL base alone")
+            self.assertEqual(stat.S_IMODE(os.stat(ss.web_path()).st_mode), 0o600)
+            restart()   # it stopped before it ran healthy: the good one again
+            self.assertEqual(web.read_base(), "")
+            self.put({"URL_BASE": "/sanguity"})
+            restart()
+            ss.promote(say=QUIET)
+            restart()
+            self.assertEqual(web.read_base(), "/sanguity", "kept once good")
+            ss.reset(["URL_BASE"])   # server.manage config reset, the way back in
+            self.assertEqual(web.read_base(), "")
+        finally:
+            ss.reset(["URL_BASE"])
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_b2_the_https_listener_believes_no_forwarded_header_and_keeps_nginxs_limits(self):
         """(#1159's review) Built-in HTTPS is reached by clients directly: a forwarded address is never believed (the
         peer is), and nginx.conf's caps apply: a body past a location's most refused before it's read, a method a
@@ -790,6 +903,345 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             ss.reset()
             restart()
 
+    def test_b5_the_https_listener_drops_forwarded_headers(self):
+        """(#1518) Built-in HTTPS believes no forwarded header: an X-Forwarded-Host a client sends straight to it changes
+        neither the cross-site check (its Origin isn't taken as this site's) nor an address the app gives out where no
+        public address is set (the sign-in provider's return)."""
+        from server import https_guard
+        c = TestClient(https_guard.https_app(main.app), base_url="https://health.example.test")
+        self.assertEqual(c.post("/api/login", json={"username": "ada", "password": PW}, headers=H).status_code, 200)
+        evil = {"X-Forwarded-Host": "evil.example", "X-Forwarded-Proto": "http", "X-Forwarded-For": "203.0.113.9"}
+        r = c.get("/api/settings/install/oidc", headers=evil)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["redirect_uri"], "https://health.example.test/login.html", "the address it was reached at")
+        r = c.post("/api/logout", headers={**H, **evil, "Origin": "https://evil.example"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Request refused (cross-site check)."))
+        self.assertEqual(c.get("/api/me").status_code, 200, "still signed in")
+        seen = []
+
+        async def probe(scope, receive, send):
+            seen.append({k for k, _ in scope["headers"]})
+            await send({"type": "http.response.start", "status": 204, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+        TestClient(https_guard.https_app(probe), base_url="https://health.example.test").get("/api/x", headers=evil)
+        self.assertFalse(seen[0] & {b"x-forwarded-host", b"x-forwarded-proto", b"x-forwarded-for"}, seen)
+
+    def test_b6_every_https_answer_has_nginxs_headers(self):
+        """(#1587) Every built-in HTTPS answer carries the headers nginx.conf sets on the whole server: the pages' and
+        an address with nothing there, and the refusals (the host guard's 400, the cross-site 403, a method's 405);
+        an answer that sets its own (a font's cache, a document's framing) keeps it."""
+        from server import https_guard, settings
+        with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+            conf = f.read()
+        server_level = conf[conf.index("server {"):re.search(r"^\s*location ", conf, re.M).start()]
+        nginx = {k.lower(): v for k, v in re.findall(r'add_header (\S+) "([^"]*)" always;', server_level)}
+        self.assertEqual(set(nginx), {"cache-control", "x-robots-tag", "x-content-type-options", "referrer-policy",
+                                      "x-frame-options", "content-security-policy"})
+        c = TestClient(https_guard.https_app(main.app), base_url="https://health.example.test")
+        has = lambda r: {k: r.headers.get(k) for k in nginx}   # noqa: E731
+        # a real page, served without a header of its own (this process doesn't mount www/): nginx.conf's all the same
+        from starlette.responses import FileResponse
+        page = lambda scope, receive, send: FileResponse(os.path.join(ROOT, "www", "index.html"), media_type="text/html")(scope, receive, send)   # noqa: E731
+        r = TestClient(https_guard.https_app(page), base_url="https://health.example.test").get("/index.html")
+        self.assertEqual((r.status_code, r.headers.get("content-type", "").split(";")[0], has(r)), (200, "text/html", nginx), "a page")
+        self.assertIn(b"<html", r.content)
+        for what, r in (("a 404: a page's address this process doesn't serve", c.get("/index.html")), ("a 404: nothing there", c.get("/nowhere")),
+                        ("cross-site", c.post("/api/logout", headers={**H, "Origin": "https://evil.example"})),
+                        ("a method", c.post("/index.html", content=b"", headers=H))):
+            self.assertEqual(has(r), nginx, (what, r.status_code))
+        with contextlib.closing(dbm.connect()) as db:
+            settings.put(db, "host.publicOrigins", ["https://health.example.test"])
+        settings.forget_saved()
+        try:
+            r = c.get("/index.html", headers={"Host": "rebind.example.net"})
+            self.assertEqual((r.status_code, has(r)), (400, nginx), "the host guard's refusal")
+        finally:
+            with contextlib.closing(dbm.connect()) as db:
+                settings.clear(db, ["host.publicOrigins"], "install")
+            settings.forget_saved()
+        own = [(b"cache-control", b"public, max-age=31536000, immutable"), (b"x-frame-options", b"SAMEORIGIN"),
+               (b"content-security-policy", b"default-src 'none'; frame-ancestors 'self'")]
+
+        async def doc(scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": own})
+            await send({"type": "http.response.body", "body": b""})
+        r = TestClient(https_guard.https_app(doc), base_url="https://health.example.test").get("/fonts/x.woff2")
+        self.assertEqual([r.headers.get_list(k.decode()) for k, _ in own], [[v.decode()] for _, v in own], "its own kept, once")
+        self.assertEqual(r.headers.get("x-content-type-options"), "nosniff")
+
+    def test_b7_built_in_https_listens_only_once_start_up_is_done(self):
+        """(#1576) python -m server with built-in HTTPS on: its port doesn't listen while the app's start-up (schema
+        upgrade, key and pepper, re-encryption) is still running, here held at its database step, and answers once
+        it's done. Run as the image runs it, in a process of its own."""
+        import signal, socket, ssl, subprocess, time
+        data = tempfile.mkdtemp(prefix="sanguity-https-start-")
+        self.addCleanup(shutil.rmtree, data, True)
+        for d in ("records", "keys", "build", "tls"):
+            os.makedirs(os.path.join(data, d))
+        cert, key = make_certificate("start")
+        shutil.copy(os.path.join(TMP, cert), os.path.join(data, "tls", "cert.pem"))
+        shutil.copy(os.path.join(TMP, key), os.path.join(data, "tls", "key.pem"))
+        port, tls_port = free_port(), free_port()
+        env = {**os.environ, "SANGUITY_DATA": data, "SANGUITY_RECORDS": os.path.join(data, "records"),
+               "SANGUITY_BUILD": os.path.join(data, "build"), "SANGUITY_KEY_FILE": os.path.join(data, "keys", "data_key"),
+               "SANGUITY_LEGACY_WWW": os.path.join(data, "www"), "SANGUITY_WATCH_FILE": os.path.join(data, "watch", "daily.json"),
+               "SANGUITY_WATCH_KEYS": os.path.join(data, "watch-keys", "keys.json"), "HOST": "127.0.0.1", "PORT": str(port),
+               "HTTPS_CERT": "tls/cert.pem", "HTTPS_KEY": "tls/key.pem", "HTTPS_PORT": str(tls_port)}
+        flag = os.path.join(data, "start-up")
+        script = (   # the start-up's database step held until the test says go
+            "import os, runpy, sys, time\n"
+            "from server import db\n"
+            "init, flag = db.init, sys.argv[1]\n"
+            "def held():\n"
+            "    open(flag + '.reached', 'w').close()\n"
+            "    while not os.path.exists(flag + '.go'):\n"
+            "        time.sleep(0.05)\n"
+            "    init()\n"
+            "db.init = held\n"
+            "runpy.run_module('server', run_name='__main__', alter_sys=True)\n")
+        proc = subprocess.Popen([sys.executable, "-c", script, flag], cwd=ROOT, env=env, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+
+        def stop():
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGTERM)
+                try:
+                    proc.wait(20)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+        self.addCleanup(stop)
+
+        def listening():
+            with contextlib.closing(socket.socket()) as s:
+                s.settimeout(1)
+                return s.connect_ex(("127.0.0.1", tls_port)) == 0
+        until = time.monotonic() + 90
+        while not os.path.exists(flag + ".reached"):
+            self.assertIsNone(proc.poll(), "the server stopped before its start-up")
+            self.assertLess(time.monotonic(), until, "the start-up's database step never reached")
+            time.sleep(0.1)
+        for _ in range(15):   # held there: nothing on the HTTPS port
+            self.assertFalse(listening(), "the HTTPS port listens while the start-up is still running")
+            time.sleep(0.1)
+        open(flag + ".go", "w").close()
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        until = time.monotonic() + 90
+        while True:
+            self.assertIsNone(proc.poll(), "the server stopped")
+            try:
+                with socket.create_connection(("127.0.0.1", tls_port), timeout=5) as raw, ctx.wrap_socket(raw) as s:
+                    s.sendall(b"GET /api/healthz HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+                    got = s.recv(64)
+                    self.assertTrue(got.startswith(b"HTTP/1.1 204"), got)
+                    break
+            except OSError:
+                self.assertLess(time.monotonic(), until, "the HTTPS port never answered once the start-up was done")
+                time.sleep(0.2)
+        from server import __main__ as entry
+        ran, stopped = [], mock.Mock(started=False, should_exit=True)
+        entry.serve_once_started(stopped, mock.Mock(run=lambda: ran.append(1)), poll=0.01).join(5)
+        self.assertEqual(ran, [], "a server stopped before it started: never served over HTTPS")
+
+    def test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections(self):
+        """(#1519) The built-in HTTPS listener, as python -m server builds it, closes a connection whose request head
+        hasn't all arrived within a minute (nginx's client_header_timeout; a second here), the first request's or a
+        later one's on a kept-alive connection, and caps its connections at nginx's worker_connections. A head that
+        arrives in parts in time is answered, and so is a request its app takes longer than that to answer."""
+        import asyncio, socket, ssl, threading, time
+        from server import __main__ as entry
+
+        async def app(scope, receive, send):
+            if scope["type"] != "http":
+                return
+            if scope["path"] == "/slow":
+                await asyncio.sleep(1.5)
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"2")]})
+            await send({"type": "http.response.body", "body": b"ok"})
+        cert, key = make_certificate("head")
+        port = free_port()
+        https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+        with mock.patch.object(entry, "HEAD_SECONDS", 1, create=True):   # weakened: a 1 s head timeout instead of 60 s so the test runs fast; the timer logic is what is tested
+            t = threading.Thread(target=https.run, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+                self.addCleanup(s.close)
+                return s
+
+            def closed_after(s, began):   # seconds from began until the server closed it (TimeoutError if it never does)
+                try:
+                    while s.recv(1024):
+                        pass
+                except (ConnectionError, ssl.SSLError):
+                    pass
+                return time.monotonic() - began
+
+            def answer(s):
+                got = b""
+                while b"ok" not in got:
+                    chunk = s.recv(1024)
+                    self.assertTrue(chunk, got)
+                    got += chunk
+                return got
+            began = time.monotonic()   # before the connection: its timer starts as it's made
+            s = connect()
+            s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n")   # no blank line: never finished
+            took = closed_after(s, began)
+            self.assertTrue(0.9 <= took < 3, f"an unfinished head closed after the timeout, not before ({took:.2f} s)")
+            s = connect()
+            began, gone = time.monotonic(), None
+            try:   # a line now and then doesn't keep it open: the whole head in time, as nginx
+                for part in [b"GET / HTTP/1.1\r\n", b"Host: health.example.test\r\n"] + [b"X-Pad: a\r\n"] * 10:
+                    s.sendall(part)
+                    time.sleep(0.3)
+            except (ConnectionError, ssl.SSLError):
+                gone = time.monotonic() - began
+            self.assertLess(gone or 99, 2.2, "a head trickled in closed after the timeout")
+            s = connect()
+            time.sleep(0.8)   # a first head late in its time, so the connection's first timer would fire during the next
+            s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"))
+            began = time.monotonic()
+            s.sendall(b"GET / HTTP/1.1\r\n")   # kept alive, then a second head that never finishes
+            took = closed_after(s, began)
+            self.assertTrue(0.9 <= took < 3, f"a later head on a kept-alive connection: timed afresh ({took:.2f} s)")
+            s = connect()
+            s.sendall(b"GET / HTTP/1.1\r\n")
+            time.sleep(0.4)
+            s.sendall(b"Host: health.example.test\r\n\r\n")
+            self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"), "a head in parts, all in time")
+            s = connect()
+            s.sendall(b"GET /slow HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"), "the head arrived: the app may take its time")
+        self.assertEqual(entry.HEAD_SECONDS, 60, "nginx's client_header_timeout")
+        self.assertEqual(entry.MOST_CONNECTIONS, 1024, "docker/nginx-main.conf's worker_connections")
+        with open(os.path.join(ROOT, "docker", "nginx-main.conf"), encoding="utf-8") as f:
+            self.assertIn("worker_connections 1024;", f.read())
+
+    def test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap(self):
+        """(#1640) A request body that stops arriving for a minute (nginx's client_body_timeout; a second here) is
+        closed, each part that arrives restarting the wait, as nginx's, but not while the app hasn't read what came (the
+        wait is then its own); and a connection past the cap (two here) is closed at once without an answer, rather
+        than held for uvicorn's own 503 that carries none of the app's headers, while the connections within it are
+        answered."""
+        import asyncio, socket, ssl, threading, time
+        from server import __main__ as entry
+
+        async def app(scope, receive, send):
+            if scope["type"] != "http":
+                return
+            if scope["path"] == "/later":   # the app takes its time before reading: reading paused, the wait is ours
+                await asyncio.sleep(1.5)
+            got = b""
+            while True:   # the whole body read before answering, as the app's routes do
+                message = await receive()
+                got += message.get("body", b"")
+                if not message.get("more_body"):
+                    break
+            body = b"%d" % len(got)
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"%d" % len(body))]})
+            await send({"type": "http.response.body", "body": body})
+        cert, key = make_certificate("body")
+        port = free_port()
+        # weakened: a 1 s body timeout instead of 60 s and a cap of 2 instead of 1024 so the test runs fast; the timer
+        # and the count are what is tested
+        with (mock.patch.object(entry, "BODY_SECONDS", 1),   # weakened: 1 s so the test reaches it quickly; server code unmocked
+              mock.patch.object(entry, "MOST_CONNECTIONS", 2)):   # weakened: a cap of 2 so the test reaches it quickly
+            https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+            t = threading.Thread(target=https.run, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+                self.addCleanup(s.close)
+                return s
+
+            def rest(s):   # what the server sends until it closes (TimeoutError if it never does)
+                got = b""
+                try:
+                    while (chunk := s.recv(1024)):
+                        got += chunk
+                except (ConnectionError, ssl.SSLError):
+                    pass
+                return got
+
+            def answer(s):
+                got = b""
+                while not re.search(rb"\r\n\r\n\d+$", got):
+                    chunk = s.recv(1024)
+                    self.assertTrue(chunk, got)
+                    got += chunk
+                return got
+            head = b"POST /upload HTTP/1.1\r\nHost: health.example.test\r\nContent-Length: 1000\r\n\r\n"
+            s = connect()
+            s.sendall(head + b"x" * 10)   # then the rest never comes
+            began = time.monotonic()
+            got = rest(s)
+            took = time.monotonic() - began
+            self.assertEqual(got, b"", "closed without an answer")
+            self.assertTrue(0.9 <= took < 3, f"a body that stopped arriving closed after the timeout, not before ({took:.2f} s)")
+            s = connect()
+            s.sendall(head)
+            for _ in range(10):   # 100 bytes each 0.4 s: longer than the timeout in all, each part within it
+                time.sleep(0.4)
+                s.sendall(b"x" * 100)
+            got = answer(s)
+            self.assertTrue(got.startswith(b"HTTP/1.1 200") and got.endswith(b"\r\n\r\n1000"), got)
+            s.close()
+            s = connect()   # more than uvicorn buffers before pausing its reading, sent at once
+            s.sendall(b"POST /later HTTP/1.1\r\nHost: health.example.test\r\nContent-Length: 200000\r\n\r\n" + b"x" * 200000)
+            got = answer(s)
+            self.assertTrue(got.startswith(b"HTTP/1.1 200") and got.endswith(b"\r\n\r\n200000"), got[:200])
+            s.close()
+            time.sleep(0.3)   # the server sees it gone
+            first, second = connect(), connect()
+            third = connect()   # past the cap: closed at once, its request never answered
+            began = time.monotonic()
+            try:
+                third.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            except (ConnectionError, ssl.SSLError):
+                pass
+            self.assertEqual(rest(third), b"", "past the cap: no answer, uvicorn's 503 included")
+            self.assertLess(time.monotonic() - began, 0.9, "closed at once, not after a timeout")
+            for s in (first, second):   # the two within the cap are answered, not given uvicorn's 503
+                s.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+                self.assertTrue(answer(s).startswith(b"HTTP/1.1 200"), "a connection within the cap")
+            first.close()
+            time.sleep(0.3)
+            again = connect()   # one closed: room for one more
+            again.sendall(b"GET / HTTP/1.1\r\nHost: health.example.test\r\n\r\n")
+            self.assertTrue(answer(again).startswith(b"HTTP/1.1 200"), "a connection once one has closed")
+            self.assertEqual(https.config.limit_concurrency, entry.MOST_CONNECTIONS + 1,
+                             "uvicorn's own 503 only past the cap, for requests still running after their connections closed")
+        self.assertEqual(entry.BODY_SECONDS, 60, "nginx's client_body_timeout")
+
+    def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
+        from server import server_settings as ss
+        h = ss.DEFS["LOG_LEVEL"].help
+        self.assertIn("username", h)
+        self.assertNotRegex(h, r"a name, a value typed in")
+
     def test_c_no_record_text_at_trace(self):
         """At the log level Trace, the app's log has each request's route and status, but never a record's text, a
         profile's name, a value typed in or a password."""
@@ -821,6 +1273,23 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         for word in ("Marmalade", "elbow", "Quillfeather", "Wren", "wrong passphrase"):
             self.assertNotIn(word, text)
 
+    def test_c2_a_query_field_name_cant_forge_a_log_line(self):
+        """(#1578) At Trace, each query field's name is written escaped: one holding a line break (any caller can send
+        one, signed in or not) stays on its request's line and can't start a line of its own."""
+        out = io.StringIO()
+        h = logging.StreamHandler(out)
+        lg = logging.getLogger("sanguity")
+        lg.addHandler(h)
+        main.set_log_level("trace")
+        try:
+            TestClient(main.app).get("/api/healthz", params={"a\r\nsecurity {\"event\":\"forged\"}": "1", " b": "2"})
+        finally:
+            main.set_log_level("info")
+            lg.removeHandler(h)
+        lines = [ln for ln in out.getvalue().splitlines() if "/api/healthz" in ln or "forged" in ln]
+        self.assertEqual(len(lines), 1, out.getvalue())
+        self.assertIn("fields=a\\r\\nsecurity {\"event\":\"forged\"},\\u2028b", lines[0])
+
     def test_d_the_proxy_password_is_write_only_and_kept_for_its_proxy(self):
         from server import outside
         self.assertEqual(self.c.put("/api/outside/proxy-password", json={"value": "lantern"}, headers=H).status_code, 409,
@@ -843,6 +1312,143 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         restart()
         self.assertEqual(outside.proxy().password, "", "never sent to another proxy")
         ss.reset()
+
+    def test_d_the_environments_proxy_password_goes_to_the_first_proxy_alone(self):   # #1553
+        """OUTBOUND_PROXY_PASSWORD is kept for the proxy it was first sent to: another proxy gets none, said on the page,
+        until the environment's password is changed, when the next proxy it goes to is the one it's kept for."""
+        from server import outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            ss.promote(say=QUIET)
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "from the environment"}):
+                self.assertEqual(outside.proxy().password, "from the environment")
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
+                pw = self.c.get("/api/settings/install/restart").json()["proxy_password"]
+                self.assertEqual((pw["source"], pw["elsewhere"]), ("environment", True), "said before the restart")
+                restart()
+                ss.promote(say=QUIET)
+                self.assertEqual(outside.proxy().password, "", "never sent to another proxy")
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080"}).status_code, 200)
+                restart()
+                ss.promote(say=QUIET)
+                self.assertEqual(outside.proxy().password, "from the environment", "its own proxy again")
+                self.assertFalse(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
+                restart()
+                ss.promote(say=QUIET)
+                self.assertEqual(outside.proxy().password, "")
+            # the binding follows the proxy, not the value (the lead's ruling): a changed password isn't sent to the
+            # proxy an admin set either, until the server's command line binds it again to the one in force
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "a new one"}):   # changed there after the move
+                self.assertEqual(outside.proxy().password, "", "a new password: still bound to the first proxy")
+                from server import manage
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    manage.run(["secrets-rebind"])
+                self.assertIn("OUTBOUND_PROXY_PASSWORD", out.getvalue())
+                self.assertIn("socks5://proxy.lan:1080", out.getvalue(), "says what it cleared")
+                self.assertEqual(outside.proxy().password, "a new one", "bound to the one in force")
+                self.assertFalse(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
+            db.close()
+            ss.reset()
+
+    def test_d_the_environments_proxy_password_is_kept_for_the_proxy_in_force_when_its_changed(self):   # #1553
+        """Changing the proxy before the environment's password was ever sent (an install just upgraded): it's kept for
+        the proxy in force then, not for the one an admin points it at."""
+        from server import outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            ss.promote(say=QUIET)
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "never sent yet"}):
+                self.assertEqual(self.put({"OUTBOUND_PROXY": "http://other.lan:3128"}).status_code, 200)
+                self.assertTrue(self.c.get("/api/settings/install/restart").json()["proxy_password"]["elsewhere"])
+                restart()
+                ss.promote(say=QUIET)
+                self.assertEqual(outside.proxy().password, "", "not for the new proxy")
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
+            db.close()
+            ss.reset()
+
+    def test_d_the_environments_proxy_password_first_bound_beside_a_write_and_unreadable(self):   # #1553
+        """Its first use from an outbound connection made while another connection holds the write lock doesn't wait
+        on it or fail ("database is locked"); a binding the keys can't open is said once in the log and the password
+        sent nowhere, the binding left as it is."""
+        import base64, time as tm
+        from server import crypto, outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            ss.promote(say=QUIET)
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "from the environment"}):
+                holder = dbm.connect()
+                try:
+                    with dbm.transaction(holder):
+                        t = tm.monotonic()
+                        self.assertEqual(outside.proxy().password, "from the environment")
+                        self.assertLess(tm.monotonic() - t, 3, "didn't wait on the other connection's write")
+                finally:
+                    holder.close()
+                bad = crypto.FIELD + base64.b64encode(b"\0\0\0\0" + b"x" * 40).decode()
+                dbm.meta_set(db, "outside.proxy_password_env", bad)
+                with self.assertLogs("sanguity.outside", "WARNING") as logs:
+                    self.assertEqual(outside.proxy().password, "")
+                    self.assertEqual(outside.proxy().password, "")
+                self.assertEqual(len(logs.output), 1, "said once")
+                self.assertNotIn("from the environment", logs.output[0])
+                self.assertEqual(dbm.meta_get(db, "outside.proxy_password_env"), bad, "not bound again unasked")
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
+            db.close()
+            ss.reset()
+
+    def test_d_an_admins_proxy_change_is_refused_when_the_binding_cant_be_written(self):   # #1553
+        """keep_env_password, on the admin's own request, binds the proxy in force before the change; a write it can't
+        make (the database locked) refuses the change, never skipped: else the next proxy would be the first it went to."""
+        import sqlite3
+        from server import outside
+        db = dbm.connect()
+        dbm.meta_set(db, "outside.proxy_password_env", None)
+        try:
+            self.assertEqual(self.put({"OUTBOUND_PROXY": "socks5://proxy.lan:1080", "OUTBOUND_PROXY_USER": "sg"}).status_code, 200)
+            restart()
+            ss.promote(say=QUIET)
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_PASSWORD": "from the environment"}):
+                holder, mine = dbm.connect(), dbm.connect()
+                try:
+                    mine.execute("PRAGMA busy_timeout=0")
+                    with dbm.transaction(holder):
+                        with self.assertRaises(sqlite3.OperationalError):
+                            outside.keep_env_password(mine)
+                finally:
+                    holder.close()
+                    mine.close()
+                self.assertIsNone(dbm.meta_get(db, "outside.proxy_password_env"))
+                real = dbm.meta_set
+
+                def locked(con, k, v):
+                    if k == "outside.proxy_password_env":
+                        raise sqlite3.OperationalError("database is locked")
+                    return real(con, k, v)
+
+                with mock.patch.object(outside.dbm, "meta_set", locked), self.assertRaises(sqlite3.OperationalError):
+                    self.put({"OUTBOUND_PROXY": "http://other.lan:3128"})
+                self.assertEqual(ss.next_values().get("OUTBOUND_PROXY"), "socks5://proxy.lan:1080", "nothing saved")
+                self.assertIsNone(dbm.meta_get(db, "outside.proxy_password_env"))
+                self.assertEqual(outside.proxy().password, "from the environment", "bound to the one in force at its use")
+        finally:
+            dbm.meta_set(db, "outside.proxy_password_env", None)
+            db.close()
+            ss.reset()
 
     def test_e_the_proxy_password_through_a_key_rotation(self):
         """(#1177) A key rotation reseals the proxy's password with the new key, so it's read once the old one is
