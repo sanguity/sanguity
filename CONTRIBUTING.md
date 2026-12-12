@@ -9,7 +9,9 @@ open-source practice. Questions are welcome as issues.
   issue or pull request.**
 - **A security problem?** Don't open an issue: see [SECURITY.md](SECURITY.md).
 - **A bug or an idea?** Use the [bug report](https://github.com/sanguity/sanguity/issues/new?template=bug-report.yml)
-  or [feature request](https://github.com/sanguity/sanguity/issues/new?template=feature-request.yml) form.
+  or [feature request](https://github.com/sanguity/sanguity/issues/new?template=feature-request.yml) form. For a bug,
+  attach the diagnostic report from **Settings → You → Report a problem**; its Open an issue on GitHub fills in the
+  version.
 - **Want to send code?** [Importers](#writing-an-importer),
   [condition presets](#adding-a-condition-to-the-dashboard-presets),
   [lab names and spellings](#adding-a-lab-a-spelling-or-a-code-to-lab-aliasesjson) and

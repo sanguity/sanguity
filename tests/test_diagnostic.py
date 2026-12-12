@@ -529,6 +529,33 @@ class IssueForm(unittest.TestCase):
             self.assertIn("Settings → You → Report a problem", " ".join(ids[k]["attributes"]["description"].split()), k)
 
 
+def flat(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return " ".join(f.read().split())
+
+
+class Words(unittest.TestCase):
+    """(#1118) where people are told about the report: the README (what beta means, privacy), CONTRIBUTING's bug line
+    and the guide's end. Which places exist is tests/test_doc_places.py's; this says these name it."""
+
+    PLACE = "Settings → You → Report a problem"
+
+    def test_readme_and_contributing_name_it(self):
+        readme = flat("README.md")
+        beta = readme[readme.index("## What beta means"):readme.index("## What you get")]
+        privacy = readme[readme.index("## Privacy and security"):readme.index("### Passkeys")]
+        for where, text in (("What beta means", beta), ("Privacy and security", privacy), ("CONTRIBUTING", flat("CONTRIBUTING.md"))):
+            self.assertIn(self.PLACE, text.replace("**", ""), where)
+        self.assertIn("never a message", privacy)        # the error ring as the code keeps it (Ruling 4 of slice 3)
+        self.assertIn("nothing is sent from the server", privacy)
+
+    def test_the_guide_s_end_links_to_it(self):
+        html = flat("www/guide.html")
+        done = html[html.index('id="step-done"'):html.index('id="step-view"')]
+        self.assertIn('<a href="settings.html#report">Report a problem</a>', done)
+        self.assertNotIn("settings.html#report", html[html.index('id="step-view"'):])   # Ruling 5: the end step only
+
+
 class Route(People):
     """GET /api/diagnostic: anyone signed in with nothing left to set up (main.user), logged without its content."""
     @classmethod
