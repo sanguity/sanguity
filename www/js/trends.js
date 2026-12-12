@@ -55,7 +55,7 @@ function renderSeriesList() {
       wrap.append(el("div", {class: "grp-other-w"}, el("label", {class: "grp-all-o"}, panelAll(panel, labs, wrap)), box));   // its checkbox beside the summary, not in it (a control in a control)
     } else wrap.append(el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l"}, panelAll(panel, labs, wrap), el("span", {text: panel}))));   // the panels as headings, under the list's h2 (#441), each with its checkbox for all its labs (#1696)
     for (const s of labs) {
-      const L = latest(s), tq = testLink(s.name, true), fl = FLAG_OF(L?.[4]), lv = L ? `${L[5] || fmtNum(L[1])} ${s.unit}` : "";   // #163
+      const L = latest(s), tq = explainButton(s.name, true), fl = FLAG_OF(L?.[4]), lv = L ? `${L[5] || fmtNum(L[1])} ${s.unit}` : "";   // #163
       const base = "s_" + s.name.replace(/\W/g, "_");   // a lab's second unit: s_Hemoglobin_2 (#438)
       let id = base;
       for (let k = 2; ids.has(id); k++) id = base + "_" + k;
@@ -229,7 +229,7 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   // those have nothing to focus
   const rec = !s.watch && renamedOf("lab", s.name) ? renamedTitle("lab", s.name) : null;
   const hint = el("span", {class: "hd-sub hint"}, el("span", {class: "unit"}, s.unit, rec ? el("span", {class: "rec", text: " · " + rec.replace(/^In/, "in")}) : null, `${s.uc ? ` (converted from ${s.uc.from})` : ""}${s.watch ? (s.key === "weight" ? " · scale + clinic visits" : s.panel.startsWith("Body") ? " · smart scale" : " · watch, daily") : ""} · ${pts.length} ${s.watch ? "day" : "result"}${pts.length === 1 ? "" : "s"}${nAbn ? ` · ${nAbn} ${flaggedWords(pts.map(p => p[4]))}` : ""}${pts.some(p => p.rs === "settings") ? " · " + RANGE_FROM_SETTINGS + " for results without one" : ""}`),
-    testLink(s.name), legend);   // "What is this test?" (#163, test-pages.js)
+    explainButton(s.name), legend);   // "What is this test?" (#163, #1520, explain.js)
   const acts = [viewSeg(s.name, nice(s.name), renderCharts),   // Chart | Table (#60)
     el("button", {class: "btn quiet small", type: "button", "data-tip": `Remove ${nice(s.name)}`, "aria-label": `Remove ${nice(s.name)}`, onclick: () => {
       // focus to the next chart's ×, else to this lab's box in the list (or Other, closed, it's in), else to the

@@ -305,7 +305,7 @@ async function settingsLoad() {
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off
-    testPagesLoad();   // "What is this test?" links (test-pages.js, #163), alongside the records
+    explainLoad();   // a lab's explanation and its page (explain.js, #163, #1520), alongside the records
     const r = await api(`profiles/${PROFILE.id}/data`);
     if (r.status === 401) { location.replace("login.html"); return; }
     if (r.status >= 500) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || r.status + " " + r.statusText); }
@@ -377,7 +377,7 @@ async function recordsDraw(data) {
   const drug = medCostsArrive(arrived?.[0] === "costs");   // (a drug's claims opened in a new tab, #452, #1524)
   if (!state.sel.size) state.sel = startLabs();   // the default saved view, else trends.defaultLabs (trends.js)
   if (state.preset !== "custom" || !(state.to > state.from)) setPeriod(state.preset);
-  await testPagesLoad();   // before the first draw, so the links are there (#163)
+  await explainLoad();   // before the first draw, so the ?s are there (#163, #1520)
   switchTab(state.tab);
   if (drug) medCostsShow();   // the drug's claims in sight, focus in their search, as a click on the link (#456)
   booted = true;

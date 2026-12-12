@@ -3351,6 +3351,16 @@ svg text.growth-pct{font-size:var(--fs-1)}
 .test-page:hover{color:var(--ink)}
 .test-page.tq{justify-content:center;min-width:24px;vertical-align:middle;text-decoration:none}
 .test-page.tq .icon{font-size:var(--fs-5)}   /* Lucide's circle-question-mark: a 15 px circle, as the bordered "?" was (#257) */
+/* a lab's ? with an explanation (#1520, explain.js): a button looking as the link does; its words in one popover for the
+   page, placed beside the ? from the script (placeAt: --ex-top, --ex-left, --ex-room), with an ⓘ's looks */
+button.test-page{background:none;border:0;padding:0;font:inherit;font-size:var(--fs-2);cursor:pointer}
+.explain-pop{position:fixed;inset:auto;top:var(--ex-top,auto);left:var(--ex-left,auto);margin:0;width:auto;height:auto;max-width:min(360px,calc(100vw - 16px));
+  max-height:var(--ex-room,none);overflow:auto;background:var(--raised);color:var(--ink2);border:1px solid var(--ring);border-radius:var(--r-md);
+  box-shadow:var(--shadow-2);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-2)}
+.explain-pop:popover-open{display:flex;flex-direction:column;gap:var(--sp-2)}
+.explain-pop :is(.ex-title,.ex-k){font-weight:var(--fw-semibold);color:var(--ink)}
+.explain-pop .ex-k{margin-bottom:calc(-1 * var(--sp-1))}
+.explain-pop .ex-more{display:inline-flex;align-items:center;gap:var(--sp-1);color:var(--accent);min-height:24px}
 .srow.has-tq{grid-template-columns:18px minmax(0,1fr) auto auto}
 .srow .test-page.tq{margin:-5px 0}   /* a 24 px target, the row as before */
 /* the drawer's results (#355): 24 px lines, the ✎ and ? filling theirs, in line with the text and clear of the name above;
