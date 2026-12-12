@@ -9,7 +9,7 @@ numbered names and the writer lease. Fictional data and fictional keys only.
 
   python3 tests/test_offsite.py
 """
-import base64, hashlib, json, os, re, stat, sys, tempfile, time, unittest
+import base64, datetime, hashlib, json, os, re, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 from cryptography.exceptions import InvalidTag
@@ -941,6 +941,42 @@ class Keys(unittest.TestCase):
             offsite.remember_keys(self.db, {offsite.outer_key_id(old)})
             offsite.envelope_keys([crypto.keyring.load()[0]], [old], {offsite.outer_key_id(old)})
             offsite.remember_keys(self.db, set())
+
+
+class Retention(unittest.TestCase):
+    TODAY = datetime.date(2026, 12, 12)
+    WANT = {f"sanguity-backup-{s}.tar.gz" for s in (
+        "20251115-030000", "20260131-030000", "20260228-030000", "20260331-030000", "20260430-030000",
+        "20260531-030000", "20260630-030000", "20260731-030000", "20260831-030000", "20260930-030000",
+        "20261031-030000", "20261122-030000", "20261129-030000", "20261130-030000", "20261206-030000",
+        "20261207-030000", "20261208-030000", "20261209-030000", "20261210-030000", "20261211-235959",
+        "20261212-150000", "20261213-010000")}
+    PROTECT = {"sanguity-backup-20251115-030000.tar.gz"}
+
+    def setUp(self):
+        day, end = datetime.date(2025, 11, 1), datetime.date(2026, 12, 12)
+        self.names = []
+        while day <= end:
+            self.names.append(f"sanguity-backup-{day:%Y%m%d}-030000.tar.gz")
+            day += datetime.timedelta(days=1)
+        self.names += [f"sanguity-backup-{s}.tar.gz" for s in ("20261212-150000", "20261211-235959", "20261213-010000")]
+
+    def test_gfs(self):
+        got = offsite.keep(self.names, self.TODAY, protect=self.PROTECT)
+        self.assertEqual((len(self.names), got), (410, self.WANT))
+
+    def test_today_from_clock(self):
+        with mock.patch.object(offsite.clock, "today", return_value=self.TODAY):
+            self.assertEqual(offsite.keep(self.names, protect=self.PROTECT), self.WANT)
+
+    def test_never_empty_and_never_unknown(self):
+        one = "sanguity-backup-20200101-000000.tar.gz"
+        self.assertEqual(offsite.keep([one], self.TODAY, 0, 0, 0), {one})
+        for bad in ("sanguity-keys.sge", "sanguity-backup-20261211-030000.tar.gz.sge",
+                    "../sanguity-backup-20261211-030000.tar.gz"):
+            with self.assertRaises(ValueError):
+                offsite.keep(self.names + [bad], self.TODAY)
+        self.assertEqual(offsite.keep([], self.TODAY), set())
 
 
 if __name__ == "__main__":
