@@ -643,7 +643,12 @@ class QuietLogs(unittest.TestCase):
             self.assertIn("PRIVATE", crypto.dec(j["message"]))   # the person is told, encrypted at rest
         finally:
             db.close()
-        text = out.getvalue()
+        # the worker records the state first and logs after (jobs.run), so the state alone doesn't mean the line is there
+        for _ in range(200):
+            text = out.getvalue()
+            if f"import job {jid}" in text:
+                break
+            time.sleep(0.05)
         self.assertIn(f"import job {jid}", text)
         self.assertNotIn("PRIVATE", text)
 
