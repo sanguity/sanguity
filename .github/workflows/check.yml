@@ -341,6 +341,14 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_store_span.py
 
+      - name: "Scanned lab reports compile (#1672; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_scan_labs.py server/ocr_lines.py
+
+      - name: "Scanned lab reports, slice 1 (#1672: words read with their places made lines the PDF lab layouts read; turned pages; crafted TSV; PNM pages as PNG; ocr.layout's caps)"
+        if: matrix.shard == 3
+        run: python tests/test_scan_labs.py
+
       - name: Out-of-pocket costs (sources, receipts, HSA/FSA, matched to claims, counted once; marks, roles, encrypted)
         if: matrix.shard == 3
         run: python tests/test_costs.py
