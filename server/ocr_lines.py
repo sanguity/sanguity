@@ -111,7 +111,7 @@ def _chunk(kind, body):
 def png(pnm):
     """A PNG for the PNM page `ocr._PDF_READER` writes (P4 bits, P5 grey, P6 RGB; exactly those headers), or None when the
     header is anything else or the bytes after it are fewer than the size says. The size is checked against what is
-    there before anything is allocated; rows are compressed one at a time, so a large page is never held twice."""
+    there before anything is allocated; rows are compressed in blocks of about 64 KB, so a large page is never held twice."""
     if not isinstance(pnm, (bytes, bytearray, memoryview)):
         return None
     pnm = bytes(pnm)    # (the whole PNG is built here, before picture()'s cap applies; the input is the bound)
