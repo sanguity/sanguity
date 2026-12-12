@@ -299,6 +299,74 @@ class Unreadable(People):
         self.assertEqual(diagnostic.FIELDS["profile"]["readable"], diagnostic.BOOL)
 
 
+JS = os.path.join(ROOT, "www", "js", "report.js")
+
+
+def node(expr, data):
+    """expr's value, run in node against report.js's pure half, with DATA the JSON of data."""
+    js = ("const vm = require('vm'), fs = require('fs'); const ctx = vm.createContext({});"
+          "vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx, {filename: 'report.js'});"
+          "ctx.DATA = JSON.parse(fs.readFileSync(0, 'utf8'));"
+          "console.log(JSON.stringify(vm.runInContext(process.argv[2], ctx)));")
+    r = subprocess.run(["node", "-e", js, JS, expr], input=json.dumps(data), capture_output=True, text=True, timeout=120)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+F = json.loads(json.dumps(diagnostic.public_fields()))
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+class Page(unittest.TestCase):
+    """www/js/report.js's pure half: the types as the server's, and the browser part from fixed lists, never the user
+    agent or anything else a browser could say about the person."""
+    def test_types_match_the_server_s(self):   # (no x.0 floats: JSON can't tell 2.0 from 2)
+        cases = [("bool", True), ("bool", 1), ("int", 0), ("int", -1), ("int", True), ("int", 1.5), ("version", "0.4.0-rc.1"),
+                 ("version", "checkout"), ("version", "0.4 x"), ("version", "٠.٤"), ("day", "2026-02-30"), ("day", "2026-12-12"),
+                 ("size", "320x568"), ("size", "5x568"), ("size", "320 x 568"), ("quarter", 2.75), ("quarter", 2.6),
+                 ("quarter", 0), ("quarter", 17), ("quarter", True), (["light", "dark"], "dark"), (["light", "dark"], "Dark")]
+        got = node("DATA.map(([k, v]) => diagOk(k, v))", cases)
+        self.assertEqual(got, [diagnostic._ok(tuple(k) if isinstance(k, list) else k, v) for k, v in cases])
+
+    def test_browsers(self):
+        UA = {"ff-win": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
+              "safari-iphone": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+              "ipad-desktop": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+              "samsung": "Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36",
+              "opera": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36 OPR/120.0.0.0",
+              "crios": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.119 Mobile/15E148 Safari/604.1",
+              "cros": "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
+              "empty": ""}
+        envs = {k: {"ua": ua, "brands": None, "platform": None, "touchPoints": 5 if k == "ipad-desktop" else 0} for k, ua in UA.items()}
+        envs["edge-brands"] = {"ua": UA["opera"], "brands": [{"brand": "Not)A;Brand", "version": "8"}, {"brand": "Chromium", "version": "138"},
+                               {"brand": "Microsoft Edge", "version": "138"}], "platform": "Windows", "touchPoints": 0}
+        envs["brave-brands"] = {**envs["edge-brands"], "brands": [{"brand": "Chromium", "version": "138"}, {"brand": "Brave", "version": "138"}], "platform": "Linux"}
+        want = {"ff-win": ("Firefox", 140, "Windows"), "safari-iphone": ("Safari", 18, "iOS"), "ipad-desktop": ("Safari", 18, "iPadOS"),
+                "samsung": ("Samsung Internet", 28, "Android"), "opera": ("other", None, "Windows"), "crios": ("Chrome", 138, "iOS"),
+                "cros": ("Chrome", 138, "ChromeOS"), "empty": ("other", None, "other"), "edge-brands": ("Edge", 138, "Windows"),
+                "brave-brands": ("other", None, "Linux")}
+        got = node("Object.fromEntries(Object.entries(DATA.envs).map(([k, e]) => { const b = diagBrowser(e, DATA.F.browser);"
+                   " return [k, [b.browser, b.browser_major ?? null, b.os]]; }))", {"envs": envs, "F": F})
+        self.assertEqual({k: tuple(v) for k, v in got.items()}, want)
+
+    def test_the_rest_and_what_fails_is_left_out(self):
+        e = {"ua": "", "brands": None, "platform": None, "touchPoints": 0, "viewport": [320, 568], "screen": [5, 900], "dpr": 2.6,
+             "touch": True, "scheme": "dark", "theme": None, "reducedMotion": False, "forcedColors": True, "contrast": "more",
+             "standalone": False, "serviceWorker": True, "cookies": True, "offlineRecords": False}
+        b = node("diagBrowser(DATA.e, DATA.F.browser)", {"e": e, "F": F})
+        self.assertEqual((b["viewport"], b["pixel_ratio"], b["theme"], b["color_scheme"], b["contrast"]), ("320x568", 2.5, "system", "dark", "more"))
+        self.assertNotIn("screen", b)   # 5 px wide fails its type: left out (Ruling 4)
+        diagnostic.check({"browser": b})
+
+    def test_a_user_agent_never_reaches_it(self):
+        e = {"ua": "Zq7Canary/1.0 (canary@example.org; 203.0.113.77)", "brands": [{"brand": "Zq7Canary", "version": "9"}],
+             "platform": "Zq7Canary OS", "touchPoints": 0}
+        b = node("diagBrowser(DATA.e, DATA.F.browser)", {"e": e, "F": F})
+        self.assertNotIn("zq7canary", json.dumps(b).lower())
+        self.assertEqual((b["browser"], b["os"]), ("other", "other"))
+
+
 class Route(People):
     """GET /api/diagnostic: anyone signed in with nothing left to set up (main.user), logged without its content."""
     @classmethod

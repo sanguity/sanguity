@@ -1,0 +1,93 @@
+/* Sanguity · Settings → You → Report a problem (#1118): the diagnostic report, made when the person presses "Make the
+   report" (never when Settings loads: making it reads every profile's records and is an activity entry), shown whole,
+   then downloaded or copied, with a link that opens GitHub's bug form with the version and browser filled in.
+
+   The rule: the report is only typed fields (server/diagnostic.py). The server's part comes from GET /api/diagnostic,
+   already checked there; the browser part ("This browser") is made here, from fixed lists and numbers, never the user
+   agent, a language, a time zone or fonts, and it is sent nowhere: no request carries it. Only the fields the route's
+   `fields` names are shown, in its order; an unknown key in the answer never is. The text shown in the box, the one
+   copied and the bytes downloaded are one string, made once per report.
+
+   The top half is pure (no DOM, only ECMAScript globals), so tests/test_diagnostic.py runs it in node:
+   diagOk(kind, value) the server's _ok; diagBrowser(env, kinds) the browser part. Plain script; all files share one
+   scope, so every top-level name starts with diag or report. */
+"use strict";
+
+const DIAG_VERSION = /^[0-9]+\.[0-9]+(\.[0-9]+)?(-rc\.[0-9]+)?$/, DIAG_DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/,
+  DIAG_SIZE = /^[0-9]{2,5}x[0-9]{2,5}$/;
+
+/* whether value is of kind ("bool", "int", "version", "day", "size", "quarter", or a list of words), as diagnostic._ok */
+function diagOk(kind, v) {
+  if (Array.isArray(kind)) return typeof v === "string" && kind.includes(v);
+  switch (kind) {
+    case "bool": return typeof v === "boolean";
+    case "int": return Number.isInteger(v) && v >= 0;
+    case "version": return typeof v === "string" && (v === "checkout" || v === "unknown" || DIAG_VERSION.test(v));
+    case "day": {
+      const m = typeof v === "string" && v.match(DIAG_DAY);
+      if (!m) return false;
+      const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])], t = new Date(0);
+      t.setUTCFullYear(y, mo - 1, d);   // (not Date.UTC: it reads years 0-99 as 1900-1999)
+      return y >= 1 && t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+    }
+    case "size": return typeof v === "string" && DIAG_SIZE.test(v);
+    case "quarter": return typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 16 && v * 4 === Math.trunc(v * 4);
+    default: return false;
+  }
+}
+
+// the browsers and systems the report names; any other is "other" (a Chromium-only brand, Brave, Opera too)
+const DIAG_BRANDS = {"Microsoft Edge": "Edge", "Google Chrome": "Chrome", "Samsung Internet": "Samsung Internet"};
+const DIAG_UA_BROWSERS = [[/SamsungBrowser\/([0-9]+)/, "Samsung Internet"], [/Edg(?:e|A|iOS)?\/([0-9]+)/, "Edge"],
+  [/OPR\/|Opera/, "other"], [/(?:Firefox|FxiOS)\/([0-9]+)/, "Firefox"], [/(?:Chrome|CriOS)\/([0-9]+)/, "Chrome"],
+  [/Version\/([0-9]+).*Safari/, "Safari"]];
+const DIAG_PLATFORMS = {"Windows": "Windows", "macOS": "macOS", "Linux": "Linux", "Android": "Android", "iOS": "iOS",
+  "Chrome OS": "ChromeOS", "ChromeOS": "ChromeOS"};
+
+function diagBrowserOf(env) {
+  const brands = Array.isArray(env.brands) && env.brands.length ? env.brands : null;
+  if (brands) {
+    const b = brands.find(x => x && Object.hasOwn(DIAG_BRANDS, x.brand));
+    if (!b) return {browser: "other"};
+    const m = String(b.version).match(/^[0-9]+/);
+    return {browser: DIAG_BRANDS[b.brand], major: m ? Number(m[0]) : null};
+  }
+  const ua = typeof env.ua === "string" ? env.ua : "";
+  for (const [re, name] of DIAG_UA_BROWSERS) {
+    const m = ua.match(re);
+    if (m) return name === "other" ? {browser: "other"} : {browser: name, major: Number(m[1])};
+  }
+  return {browser: "other"};
+}
+
+function diagOsOf(env) {
+  if (typeof env.platform === "string" && env.platform)
+    return Object.hasOwn(DIAG_PLATFORMS, env.platform) ? DIAG_PLATFORMS[env.platform] : "other";
+  const ua = typeof env.ua === "string" ? env.ua : "";
+  if (/Windows/.test(ua)) return "Windows";
+  if (/Android/.test(ua)) return "Android";
+  if (/iPad/.test(ua)) return "iPadOS";
+  if (/iPhone|iPod/.test(ua)) return "iOS";
+  if (/Macintosh/.test(ua) && env.touchPoints > 1) return "iPadOS";   // an iPad asking for the desktop site
+  if (/Mac OS X|Macintosh/.test(ua)) return "macOS";
+  if (/CrOS/.test(ua)) return "ChromeOS";
+  if (/Linux/.test(ua)) return "Linux";
+  return "other";
+}
+
+const diagSize = s => Array.isArray(s) ? `${s[0]}x${s[1]}` : undefined;
+
+/* env (diagEnv's plain object) -> {field: value} of the fields kinds (the route's fields.browser) names, each only
+   when it passes its type: an odd browser leaves a field out rather than stopping the report */
+function diagBrowser(env, kinds) {
+  const b = diagBrowserOf(env);
+  const got = {browser: b.browser, browser_major: b.browser === "other" ? undefined : b.major, os: diagOsOf(env),
+    viewport: diagSize(env.viewport), screen: diagSize(env.screen), pixel_ratio: Math.round(env.dpr * 4) / 4,
+    touch: env.touch, color_scheme: env.scheme, theme: env.theme || "system", reduced_motion: env.reducedMotion,
+    forced_colors: env.forcedColors, contrast: env.contrast, standalone: env.standalone,
+    service_worker: env.serviceWorker, cookies: env.cookies, offline_records: env.offlineRecords};
+  const out = {};
+  for (const [field, kind] of Object.entries(kinds || {}))
+    if (Object.hasOwn(got, field) && diagOk(kind, got[field])) out[field] = got[field];
+  return out;
+}
