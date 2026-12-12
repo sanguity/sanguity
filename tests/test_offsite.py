@@ -428,6 +428,35 @@ class Sealing(unittest.TestCase):
             offsite.check_name("sanguity-backup-20261211-030000.tar.gz", {"created": "2026-12-11T03:00:00"})
         time.tzset()
 
+    def test_part_removed_even_if_close_raises(self):
+        src = self.out("c.sge")
+        offsite.seal_file(self.backup, src)
+        real = os.fdopen
+
+        class Breaks:                                # a file whose close fails, as on a full disk
+            def __init__(self, f):
+                self.f = f
+
+            def write(self, b):
+                return self.f.write(b)
+
+            def close(self):
+                self.f.close()
+                raise OSError(28, "No space left on device")
+
+        for fault, want in ((ValueError("Zq7"), offsite.Refused), (KeyboardInterrupt(), KeyboardInterrupt)):
+            dest = self.out(f"c-{type(fault).__name__}.tar.gz")
+
+            def chunks(f, keys=None, fault=fault):
+                yield b"x"
+                raise fault
+            with self.subTest(fault=fault), \
+                    mock.patch.object(offsite.os, "fdopen", lambda fd, mode: Breaks(real(fd, mode))), \
+                    mock.patch.object(offsite.crypto, "_stream_chunks", chunks), \
+                    self.assertRaises((want, OSError)):
+                offsite.unseal_file(src, dest)
+            self.assertNothingLeft(dest)
+
     def test_a_real_backup_round_trips_and_verifies(self):
         dbm.init()                                  # a tiny fictional install
         path = backup.create(dest=FOLDER)
