@@ -38,6 +38,7 @@ from server.importers.pdf_layouts import quest   # noqa: E402
 S, CW = 200 / 72, 5.0   # pixels a point at 200 dpi; one character's width, in points
 HEAD = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"
 QUEST_PDF = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest", "quest-report.pdf")
+QUEST_PAGES = pdf_labs._pages("quest-report.pdf", QUEST_PDF)
 TRUTH = pdf_labs._read_report("quest-report.pdf", pdf_labs._pages("quest-report.pdf", QUEST_PDF), quest)
 PAGE1 = {r[0] for r in generate.QUEST_ROWS[:generate.QUEST_ROWS.index("PAGE")] if r[1] is not None}
 
@@ -59,6 +60,31 @@ def placed(page, turn=0.0):
                             "width": round(width), "height": round(height), "conf": 95})
             at += len(w) + 1
     return out
+
+
+def scanned(change=None, page=0):
+    """generate.quest()'s page as recognised words (placed), changed by `change(words)`, then read by scan_read as a
+    recognised page."""
+    ws = placed(generate.quest()[page])
+    if change:
+        change(ws)
+    ls = ocr_lines.lines(ws)
+    return scan_read.read([[l["text"] for l in ls]], ["ocr"], [[[[*w["at"], w["conf"]] for w in l["words"]] for l in ls]], quest)
+
+
+def word(ws, text, row):   # the word `text` on the line of TRUTH row `row`'s name
+    y = next(w["top"] for w in ws if w["text"] == row.split()[0])
+    return next(w for w in ws if w["text"] == text and abs(w["top"] - y) < 10)
+
+
+def codes(got, name):
+    return [c["code"] for r in got["rows"] if r["name"] == name for c in r["checks"]]
+
+
+def glue_hemoglobin(ws):   # HEMOGLOBIN's "11.4 L" recognised as one word "1.4L": a missed digit and a glued flag
+    v, f = word(ws, "11.4", "HEMOGLOBIN"), word(ws, "L", "HEMOGLOBIN")
+    v.update(text="1.4L", width=f["left"] + f["width"] - v["left"])
+    ws.remove(f)
 
 
 def tsv(words):
@@ -522,6 +548,126 @@ class Tolerant(unittest.TestCase):
             self.assertEqual(removed, [";"], line)
             self.assertEqual("".join(line[i] for i in keep), text, line)
             self.assertEqual(text.split(), [t for t in line.split() if t != ";"], line)
+
+
+class Marks(unittest.TestCase):
+    def test_a_clean_page_has_no_marks_and_nothing_unread(self):
+        got = scanned()
+        self.assertEqual([r for r in got["rows"] if r["checks"]], [])
+        self.assertEqual(got["unread"], [])
+        self.assertEqual(got["results"], [r for r in TRUTH[0] if r["name"] in PAGE1])
+
+    def test_the_text_pdf_has_none_either(self):
+        got = scan_read.read([pdf_labs._lines(t) for t in QUEST_PAGES], ["layer", "layer"], [None, None], quest)
+        self.assertEqual((got["results"], got["unread"], [r for r in got["rows"] if r["checks"]]), (TRUTH[0], [], []))
+
+    def test_a_lost_decimal_point_is_marked_and_kept_as_read(self):
+        got = scanned(lambda ws: word(ws, "4.3", "POTASSIUM").update(text="43"))
+        row = next(r for r in got["rows"] if r["name"] == "POTASSIUM")
+        self.assertEqual((row["value"], [c["code"] for c in row["checks"]]), ("43", ["tenfold", "decimals", "flag"]))
+        self.assertEqual(row["checks"][0]["words"],
+                         'Read as "43", about ten times the printed range (3.5-5.3). A lost decimal point reads this way.')
+
+    def test_a_glued_flag_and_a_missed_digit(self):
+        def glue(ws):
+            v, f = word(ws, "11.4", "HEMOGLOBIN"), word(ws, "L", "HEMOGLOBIN")
+            v.update(text="1.4L", width=f["left"] + f["width"] - v["left"])
+            ws.remove(f)
+        got = scanned(glue)
+        row = next(r for r in got["rows"] if r["name"] == "HEMOGLOBIN")
+        self.assertEqual((row["value"], row["flag"]), ("1.4", "L"))
+        self.assertEqual(codes(got, "HEMOGLOBIN"), ["tenfold", "glued"])   # 1.4 is under 11.7-15.5, as "L" says: no flag mark
+
+    def test_specks_mark_the_line_and_change_nothing(self):
+        def speck(ws):
+            v = word(ws, "88", "GLUCOSE")
+            ws.append({**v, "text": ";", "left": v["left"] + v["width"] + 8, "width": 4, "conf": 30})
+            h = next(w for w in ws if w["text"] == "Test")
+            ws.append({**h, "text": "‘", "left": h["left"] + 200, "width": 4, "conf": 20})
+        got = scanned(speck)
+        self.assertEqual(len(got["results"]), 20)
+        self.assertEqual(codes(got, "GLUCOSE"), ["stray"])
+        self.assertEqual(next(r["value"] for r in got["rows"] if r["name"] == "GLUCOSE"), "88")
+
+    def test_low_confidence_is_marked(self):
+        got = scanned(lambda ws: word(ws, "22", "AST").update(conf=61))
+        self.assertEqual(codes(got, "AST"), ["unsure"])
+        self.assertEqual(next(r for r in got["rows"] if r["name"] == "AST")["checks"][0]["words"],
+                         'Text recognition was unsure of "22" on this line.')
+
+    def test_lines_not_read_are_listed(self):
+        def hurt(ws):
+            word(ws, "4.3", "ALBUMIN").update(text="4:3")
+            word(ws, "88", "GLUCOSE").update(text="l")
+        got = scanned(hurt)
+        self.assertEqual([(u["why"]["code"], u["text"].split()[0]) for u in got["unread"]],
+                         [("not_number", "GLUCOSE"), ("not_result", "ALBUMIN")])
+        self.assertNotIn("GLUCOSE", [r["name"] for r in got["rows"]])
+        self.assertEqual(got["unread"][0]["why"]["words"], 'Its value was read as "l", which isn\'t a number as printed.')
+
+    def test_a_later_page_without_its_headings_is_listed_whole(self):
+        p2 = [[l["text"] for l in ocr_lines.lines(placed(generate.quest()[1]))]]
+        p2[0] = [t.replace("Test Name", "Tost Name") for t in p2[0]]
+        p1 = [l["text"] for l in ocr_lines.lines(placed(generate.quest()[0]))]
+        got = scan_read.read([p1, p2[0]], ["ocr", "ocr"], [None, None], quest)
+        self.assertEqual({u["why"]["code"] for u in got["unread"] if u["page"] == 2}, {"no_table"})
+        self.assertEqual(len([u for u in got["unread"] if u["page"] == 2]), len(p2[0]))
+
+    def test_each_rows_place_and_value_span(self):
+        ws = placed(generate.quest()[0])
+        ls = ocr_lines.lines(ws)
+        got = scanned()
+        for r in got["rows"]:
+            text = ls[r["line"] - 1]["text"]
+            self.assertTrue(text.strip().startswith(r["name"]))
+            self.assertEqual(text[r["span"][0]:r["span"][1]].split()[0], r["value"])
+
+    def test_a_glued_flag_never_reaches_a_saved_row(self):
+        got = scanned(glue_hemoglobin)
+        self.assertEqual([r for r in got["results"] if "_glued" in r], [])
+        hemo = next(r for r in got["results"] if r["name"] == "HEMOGLOBIN")
+        self.assertEqual(set(hemo), {"name", "value", "flag", "unit", "range", "t", "panel"})
+        self.assertEqual(next(c["words"] for r in got["rows"] if r["name"] == "HEMOGLOBIN" for c in r["checks"] if c["code"] == "glued"),
+                         'The value and its flag were read run together ("1.4L").')
+        data = pdf_labs._build([{"rel": "scan", "layout": quest, "results": got["results"], "meta": got["meta"], "digest": "0" * 16}], [])
+        self.assertNotIn("_glued", json.dumps(data))
+        self.assertIn(["HEMOGLOBIN", "1.4", "g/dL", "11.7-15.5", "L"], [row for d in data["details"].values() for row in d.get("rows", [])])
+
+    def test_a_text_layer_row_carries_only_the_glued_mark(self):
+        pages = [pdf_labs._lines(t) for t in QUEST_PAGES]
+        line = next(i for i, t in enumerate(pages[0]) if t.strip().startswith("HEMOGLOBIN") and "11.4 L" in t)
+        pages[0][line] = pages[0][line].replace("11.4 L", "1.4L  ")
+        got = scan_read.read(pages, ["layer", "layer"], [None, None], quest)
+        self.assertEqual(codes(got, "HEMOGLOBIN"), ["glued"])
+        self.assertEqual([r for r in got["rows"] if r["checks"] and r["name"] != "HEMOGLOBIN"], [])
+        self.assertEqual(got["unread"], [])
+        self.assertEqual([r for r in got["results"] if "_glued" in r], [])
+
+    def test_a_crafted_page_moves_no_line_and_reads_no_bad_mark(self):   # the author of an imported file
+        ls = ocr_lines.lines(placed(generate.quest()[0]))
+        texts = [l["text"] for l in ls]
+        g = next(i for i, t in enumerate(texts) if t.strip().startswith("GLUCOSE"))
+        texts[g] = texts[g].replace("GLUCOSE", "GLU\nCO\rSE")
+        bad = [None] * len(texts)
+        bad[g] = [[0, "x", 1], [True, 2, 3], [0, 1, float("nan")], [5, 10 ** 6, 1], [3, 1, 1], "x", [0, 3, "1"]]
+        got = scan_read.read([texts], ["ocr"], [bad], quest)
+        self.assertEqual(len(got["results"]), 20)
+        for r in got["rows"]:
+            self.assertEqual(texts[r["line"] - 1].replace("\n", " ").replace("\r", " ")[r["span"][0]:r["span"][1]], r["value"])
+        self.assertEqual([r for r in got["rows"] if r["checks"]], [])
+        self.assertEqual(scan_read.read("x", None, "junk", quest)["rows"], [])
+        v = texts[g].index("88")
+        bad[g] = [[0, 1, float("nan")], [v, v + 2, 30]]   # a NaN first hides no low confidence
+        self.assertEqual(codes(scan_read.read([texts], ["ocr"], [bad], quest), "GLU CO SE"), ["unsure"])
+
+    def test_a_line_of_many_specks_says_a_few(self):
+        ws = placed(generate.quest()[0])
+        v = word(ws, "88", "GLUCOSE")
+        ws += [{**v, "text": ";", "left": v["left"] + v["width"] + 8 + 20 * k, "width": 4, "conf": 30} for k in range(9)]
+        ls = ocr_lines.lines(ws)
+        got = scan_read.read([[l["text"] for l in ls]], ["ocr"], [None], quest)
+        self.assertEqual(next(c["words"] for r in got["rows"] if r["name"] == "GLUCOSE" for c in r["checks"]),
+                         'Stray marks were read on this line (";", ";", ";", ";", ";" and 4 more). Specks on a page can hide a decimal point.')
 
 
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran

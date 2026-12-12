@@ -3,9 +3,14 @@
 A recognised scanned page may carry lone specks between words and a flag glued to its value. `unstray` removes whole
 stray tokens (each is reported, so it can be marked) and `tolerant` wraps a layout so a glued flag is split into its
 own cell. Neither changes a character that was read: a stray token is removed whole and a split inserts one space.
+`read` reads a document's pages through both and gives each result its marks (unsure, tenfold, decimals, flag,
+glued, stray, in plain words) and every table line it didn't read as a result, so a misread value is never saved
+unseen.
 Pure: no I/O, no clock; standard library only, so the sandbox child and the tests can both import it.
 """
 import re
+
+from . import common, pdf_labs, pdf_layouts
 
 STRAY_CHARS = ".,:;'\"`|!_~‘’“”·•"
 STRAY = re.compile(r"(?<!\S)[" + re.escape(STRAY_CHARS) + r"]{1,2}(?!\S)")
@@ -88,3 +93,169 @@ class _Tolerant:
 
 def tolerant(lay):
     return _Tolerant(lay)
+
+
+# ------------------------------------------------------------------ reading a document's pages, with marks
+CODES = ("unsure", "tenfold", "decimals", "flag", "glued", "stray")
+WHY = ("not_result", "not_number", "no_table")
+_STRAY_TOKEN = re.compile("[" + re.escape(STRAY_CHARS) + "]{1,2}")
+_LETTERS = re.compile(r"[A-Za-z]{1,2}")
+_TIMES = {10: "ten times", 100: "a hundred times"}
+_PART = {10: "a tenth", 100: "a hundredth"}
+_UNREAD = {"not_result": "This line is in the results table, but it couldn't be read as a result.",
+           "no_table": "The results table's headings weren't read on this page, so this line wasn't read as a result."}
+
+
+def _flat(line):
+    """A line as one line of text: a line break inside it (never one the recognition gives) is a space, so the line
+    count never changes; every other character is kept, at its place."""
+    return line.replace("\r", " ").replace("\n", " ") if isinstance(line, str) else ""
+
+
+def _decimals(printed, mark):
+    """Decimal places of a number as printed (a bound and an exponent aside), its decimal mark as its layout says
+    (None, not said: the last point or comma)."""
+    t = re.split(r"[eE]", printed.strip(), maxsplit=1)[0]
+    m = mark or max(".", ",", key=t.rfind)
+    at = t.rfind(m)
+    return 0 if at < 0 else sum(1 for c in t[at + 1:] if c.isdigit())
+
+
+def _not_number(value, lay):
+    """slice 2's doubtful values: printed as a number that can't be read ("1,2.3"), or one or two letters alone."""
+    v = str(value)
+    return bool(pdf_layouts.is_number(v) and common.value_number(v, getattr(lay, "DECIMAL_COMMA", None)) is None
+                or _LETTERS.fullmatch(v.strip()))
+
+
+def _checks(r, lay, removed, confs, line):
+    """The reading checks of one recognised row (addendum §2), in CODES order. confs: [(start, end, conf)] of the
+    line's words, or None when not known."""
+    out, mark = [], getattr(lay, "DECIMAL_COMMA", None)
+    value, rng, flag = r["value"], r["range"], r["flag"]
+    say = lambda code, words: out.append({"code": code, "words": words})   # noqa: E731
+    words = [(c, line[s:e]) for s, e, c in (confs or []) if not _STRAY_TOKEN.fullmatch(line[s:e])]
+    if words:
+        c, w = min(words, key=lambda x: x[0])
+        if c < UNSURE_BELOW:
+            say("unsure", f'Text recognition was unsure of "{w}" on this line.')
+    cmp = common.comparator(value)
+    x = common.value_number(value, mark)
+    lo, hi, edge = common.range_text(rng, mark, whole=True)
+    if x is not None and not cmp and lo is not None and hi is not None and lo < hi and not lo <= x <= hi:
+        inside = lambda y: lo <= y <= hi   # noqa: E731
+        big = next((f for f in (10, 100) if inside(x / f)), None)
+        small = next((f for f in (10, 100) if inside(x * f)), None)
+        if big:
+            say("tenfold", f'Read as "{value}", about {_TIMES[big]} the printed range ({rng}). A lost decimal point reads this way.')
+        elif small:
+            say("tenfold", f'Read as "{value}", about {_PART[small]} of the printed range ({rng}). '
+                           "A missed digit or a misplaced decimal point reads this way.")
+    if x is not None and (lo is not None or hi is not None):
+        want = max((_decimals(m.group(), mark) for m in re.finditer(common.NUMBER, rng)), default=0)
+        got = _decimals(value[len(re.match(rf"\s*(?:{common.BOUNDS})?\s*", value).group()):], mark)
+        if want >= 1 and got == 0 or got >= want + 2:
+            say("decimals", f'Read as "{value}" with {"no" if got == 0 else got} decimal places, where the printed range ({rng}) has {want}.')
+    if x is not None and (lo is not None or hi is not None):
+        printed = common._FLAG_WAY.get(common.flag_word(flag)) if flag else None
+        way = common.range_flag(x, lo, hi, cmp, edge)
+        if printed in ("H", "L") and printed != way:
+            say("flag", f'Read with the flag "{flag}", which doesn\'t fit "{value}" against the printed range ({rng}).')
+        elif not flag and way in ("H", "L"):
+            say("flag", f'Read with no flag, though "{value}" is outside the printed range ({rng}).')
+    if r.get("_glued"):
+        say("glued", f'The value and its flag were read run together ("{r["_glued"]}").')
+    if removed:
+        shown = ", ".join(f'"{t}"' for t in removed[:5]) + (f" and {len(removed) - 5} more" if len(removed) > 5 else "")
+        say("stray", f"Stray marks were read on this line ({shown}). Specks on a page can hide a decimal point.")
+    return out
+
+
+def _confs(marks, p, i, length):
+    """[(start, end, conf)] of line i of page p from the worker's marks, each a span inside the line; None when the
+    page has none. A malformed entry is left out."""
+    page = marks[p] if isinstance(marks, (list, tuple)) and p < len(marks) else None
+    if not isinstance(page, (list, tuple)):
+        return None
+    line = page[i] if i < len(page) else None
+    if not isinstance(line, (list, tuple)):
+        return []
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)   # noqa: E731
+    return [(s, e, c) for s, e, c in (w for w in line if isinstance(w, (list, tuple)) and len(w) == 3)
+            if isinstance(s, int) and isinstance(e, int) and not isinstance(s, bool) and not isinstance(e, bool)
+            and 0 <= s < e <= length and num(c) and c == c]
+
+
+def _value_span(text, value, keep):
+    """The value's characters in the original line, [start, end), from the cleaned line `text` (cells split at gaps
+    of two or more spaces, as pdf_labs splits them): the first cell after the name that starts with the value."""
+    lead = len(text) - len(text.lstrip())
+    cells = [(m.start() + lead, m.end() + lead) for m in re.finditer(r"\S+(?:\s\S+)*", text.strip())]
+    for s, e in cells[1:] or cells:
+        if text[s:e].startswith(value):
+            return [keep[s], keep[s + len(value) - 1] + 1] if value else [keep[s], keep[s]]
+    s, e = cells[1] if len(cells) > 1 else (cells[0] if cells else (0, 0))
+    return [keep[s], keep[e - 1] + 1] if e > s else [0, 0]
+
+
+def read(pages, sources, marks, lay):
+    """The results read from a document's pages with their marks, and the table lines not read (addendum §2-4).
+
+    pages: each page's lines [str] (or []); sources: each page's "ocr" | "layer" | None; marks: per page, per line,
+    [[start, end, conf], ...] (None for a page without them). Lines of a recognised ("ocr") page have their stray
+    tokens removed (unstray), and the report is read through tolerant(lay); no character read is changed.
+
+    -> {"results", "meta", "problems"} as pdf_labs._read_report gives them (a glued flag's note taken off, the values
+    that aren't numbers as printed left out), "rows": one per result, {"ref", "page", "line", "name", "value", "flag",
+    "unit", "range", "panel", "source", "checks": [{"code", "words"}], "span"}, and "unread": [{"ref", "page", "line",
+    "text", "why": {"code", "words"}}] in page and line order. line is 1-based in the page's lines; span is the
+    value's characters in the line as given."""
+    sources = list(sources or [])
+    clean, texts = [], []   # per page: [(text, removed, keep)] per line; the text read, its non-blank lines
+    for p, lines in enumerate(pages or []):
+        ocr = p < len(sources) and sources[p] == "ocr"
+        got = []
+        for line in lines if isinstance(lines, (list, tuple)) else []:
+            line = _flat(line)
+            got.append(unstray(line) if ocr else (line, [], list(range(len(line)))))
+        clean.append(got)
+        texts.append([i for i, (t, _, _) in enumerate(got) if t.strip()])
+    at = []
+    results, meta, problems = pdf_labs._read_report("scan", ["\n".join(clean[p][i][0] for i in texts[p]) for p in range(len(clean))],
+                                                    tolerant(lay), at=at)
+    original = lambda p, i: _flat(pages[p][i])   # noqa: E731
+    unread = []
+    for p, n, _ in problems["unmatched"]:
+        if sources[p - 1:p] == ["ocr"]:
+            i = texts[p - 1][n - 1]
+            unread.append((p, i + 1, original(p - 1, i).strip(), "not_result", _UNREAD["not_result"]))
+    problems = {**problems, "unmatched": [(p, texts[p - 1][n - 1] + 1, original(p - 1, texts[p - 1][n - 1]).strip())
+                                          for p, n, _ in problems["unmatched"]]}
+    for p in range(1, len(clean)):
+        if sources[p:p + 1] == ["ocr"] and not any(lay.HEADER.match(clean[p][i][0].rstrip()) for i in texts[p]):
+            for i in range(len(clean[p])):
+                if original(p, i).strip():
+                    unread.append((p + 1, i + 1, original(p, i).strip(), "no_table", _UNREAD["no_table"]))
+    kept, rows = [], []
+    for r, (p, n) in zip(results, at):
+        glued = r.pop("_glued", None)
+        i = texts[p - 1][n - 1]
+        text, removed, keep = clean[p - 1][i]
+        source = sources[p - 1] if p - 1 < len(sources) else None
+        if source == "ocr" and _not_number(r["value"], lay):
+            unread.append((p, i + 1, original(p - 1, i).strip(), "not_number",
+                           f'Its value was read as "{r["value"]}", which isn\'t a number as printed.'))
+            continue
+        kept.append(r)
+        if source == "ocr":
+            checks = _checks({**r, "_glued": glued}, lay, removed, _confs(marks, p - 1, i, len(original(p - 1, i))), original(p - 1, i))
+        else:
+            checks = _checks({**r, "_glued": glued}, lay, [], None, text)
+            checks = [c for c in checks if c["code"] == "glued"]
+        rows.append({"ref": f"r{len(rows) + 1}", "page": p, "line": i + 1, "name": r["name"], "value": r["value"],
+                     "flag": r["flag"], "unit": r["unit"], "range": r["range"], "panel": r["panel"], "source": source,
+                     "checks": checks, "span": _value_span(text, r["value"], keep)})
+    unread.sort(key=lambda u: (u[0], u[1]))
+    return {"results": kept, "meta": meta, "problems": problems, "rows": rows,
+            "unread": [{"ref": f"u{k}", "page": p, "line": n, "text": t, "why": {"code": c, "words": w}}
+                       for k, (p, n, t, c, w) in enumerate(unread, 1)]}
