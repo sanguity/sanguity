@@ -109,6 +109,7 @@ python tests/test_condition_presets.py # dashboard presets by condition: the def
 python tests/test_lab_test_pages.py    # "What is this test?" links: the table's addresses and hosts, coverage, the route (#163)
 python tests/test_explanations.py      # what records mean: the file, its wording lint, the route (#1520)
 python tests/test_backups.py           # backups in Admin: schedule, pruning, late warning, restore check
+python tests/test_offsite.py           # off-site backups (#156): sealing core, phrase, envelope, retention
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
 python tests/test_sharing_port.py      # the sharing port (#1339): only share links and calendar feeds answer there
 python tests/test_demo_mode.py         # public demo mode (#1176): route verdicts, refusals, a database that can't be written, the visitor, the start checks, no outside contact

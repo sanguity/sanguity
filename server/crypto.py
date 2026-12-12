@@ -27,6 +27,10 @@ Formats (all carry the id of the key that wrote them, so the right line is used)
          read a chunk at a time (StreamWriter, iter_file) instead of whole.
 Anything without the marker is plaintext from before encryption and is read as such, then encrypted by the
 start-up migration.
+
+Callers with a key of their own (off-site copies, the key envelope, server/offsite.py) pass key= to seal and keys=
+({key id: key}) to open, explicitly: the formats are the same, the key file isn't read, plaintext without a marker is
+refused instead of passed through, and such keys are never cached.
 """
 import base64, contextlib, hashlib, os, secrets, threading
 
@@ -45,6 +49,17 @@ class KeyError_(Exception):
 
 def _key_id(key):
     return hashlib.sha256(key).digest()[:4]
+
+
+def key_id(key):
+    """The 4-byte id a sealed file, field or stream carries for the key that wrote it."""
+    return _key_id(key)
+
+
+def _check_key(key):
+    """An explicit key must be 32 bytes (AES-256); the message never holds the key."""
+    if not isinstance(key, (bytes, bytearray)) or len(key) != 32:
+        raise ValueError("an AES-256 key is 32 bytes")
 
 
 class Keyring:
@@ -134,40 +149,64 @@ def encrypted(data):
     return data[:4] == MAGIC
 
 
-_ciphers = {}   # key -> AESGCM: made once per key, as a database row is encrypted or decrypted one field at a time
+_ciphers = {}   # key -> AESGCM: made once per keyring key, as a database row is encrypted or decrypted one field at a time
 
 
-def _cipher(key):
+def _cipher(key, cache=True):
+    """An AESGCM for key: kept in _ciphers for the keyring's keys; a key passed explicitly (cache=False) gets a new one
+    each time, so derived keys and the phrase key aren't left in a module dict."""
+    if not cache:
+        _check_key(key)
+        return AESGCM(bytes(key))
     c = _ciphers.get(key)
     if c is None:
         c = _ciphers[key] = AESGCM(key)
     return c
 
 
-def _seal(data):
-    key, _ = keyring.load()
-    nonce = secrets.token_bytes(12)
-    return _key_id(key) + nonce + _cipher(key).encrypt(nonce, data, None)   # ciphertext, then the 16-byte tag
-
-
-def _open(blob):
-    _, keys = keyring.load()
-    key = keys.get(blob[:4])
+def _lookup(keys, kid):
+    """The key for id kid: from keys when given ({id: key}), else from the key file. Returns (key, cache)."""
+    if keys is None:
+        key, cache = keyring.load()[1].get(kid), True
+        where = "isn't in the key file"
+    else:
+        key, cache = keys.get(kid), False
+        where = "isn't among the keys given"
     if key is None:
-        raise KeyError_("This was encrypted with a key that isn't in the key file.")
+        raise KeyError_(f"This was encrypted with a key that {where}.")
+    return key, cache
+
+
+def _seal(data, key=None):
+    if key is None:
+        key, cache = keyring.load()[0], True
+    else:
+        cache = False
+    cipher = _cipher(key, cache)
+    nonce = secrets.token_bytes(12)
+    return _key_id(key) + nonce + cipher.encrypt(nonce, data, None)   # ciphertext, then the 16-byte tag
+
+
+def _open(blob, keys=None):
+    key, cache = _lookup(keys, blob[:4])
+    cipher = _cipher(key, cache)
     try:
-        return _cipher(key).decrypt(blob[4:16], blob[16:], None)
+        return cipher.decrypt(blob[4:16], blob[16:], None)
     except (InvalidTag, ValueError):
         raise KeyError_("Encrypted data failed its integrity check (damaged, or not made with this key).") from None
 
 
-def seal(data):
-    return MAGIC + _seal(data)
+def seal(data, key=None):
+    return MAGIC + _seal(data, key)
 
 
-def unseal(data):
-    """Plaintext of a sealed blob; anything without the marker is returned as it is."""
-    return _open(data[4:]) if encrypted(data) else data
+def unseal(data, keys=None):
+    """Plaintext of a sealed blob; anything without the marker is returned as it is, unless keys are given."""
+    if encrypted(data):
+        return _open(data[4:], keys)
+    if keys is not None:
+        raise KeyError_("Not an encrypted file.")
+    return data
 
 
 def current_key_id():
@@ -276,10 +315,13 @@ class StreamWriter:
     """Write a file sealed as a stream, atomically (mode 600): to path + ".tmp", which replaces path on close().
     As a context manager, an exception leaves nothing behind. size: plaintext bytes written so far."""
 
-    def __init__(self, path, chunk=CHUNK):
-        key, _ = keyring.load()
+    def __init__(self, path, chunk=CHUNK, key=None):
+        if key is None:
+            key, cache = keyring.load()[0], True
+        else:
+            cache = False
         self.path, self.chunk, self.size, self._n, self._buf = path, chunk, 0, 0, bytearray()
-        self._cipher, self._prefix = _cipher(key), secrets.token_bytes(7)
+        self._cipher, self._prefix = _cipher(key, cache), secrets.token_bytes(7)
         self._head = STREAM + _key_id(key) + self._prefix + chunk.to_bytes(4, "big")
         fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         self._f = os.fdopen(fd, "wb")
@@ -319,15 +361,12 @@ class StreamWriter:
         self.abort() if kind else self.close()
 
 
-def _stream_chunks(f):
+def _stream_chunks(f, keys=None):
     head = f.read(19)
     if len(head) < 19 or head[:4] != STREAM:
         raise KeyError_("Not an encrypted stream.")
-    _, keys = keyring.load()
-    key = keys.get(head[4:8])
-    if key is None:
-        raise KeyError_("This was encrypted with a key that isn't in the key file.")
-    cipher, prefix, size = _cipher(key), head[8:15], int.from_bytes(head[15:19], "big") + 16
+    key, cache = _lookup(keys, head[4:8])
+    cipher, prefix, size = _cipher(key, cache), head[8:15], int.from_bytes(head[15:19], "big") + 16
     n, block = 0, f.read(size)
     while True:
         after = f.read(size) if len(block) == size else b""
@@ -342,16 +381,19 @@ def _stream_chunks(f):
         block, n = after, n + 1
 
 
-def iter_file(path, size=CHUNK):
+def iter_file(path, size=CHUNK, keys=None):
     """A file's plaintext, a piece at a time: a stream chunk by chunk, a whole-sealed file in one piece, and
-    plaintext (from before encryption) as it is."""
+    plaintext (from before encryption) as it is. With keys ({id: key}), those instead of the key file, and
+    plaintext is refused."""
     with open(path, "rb") as f:
         magic = f.read(4)
         f.seek(0)
         if magic == STREAM:
-            yield from _stream_chunks(f)
+            yield from _stream_chunks(f, keys)
         elif magic == MAGIC:
-            yield unseal(f.read())
+            yield unseal(f.read(), keys)
+        elif keys is not None:
+            raise KeyError_("Not an encrypted file.")
         else:
             while piece := f.read(size):
                 yield piece
