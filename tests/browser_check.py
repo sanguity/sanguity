@@ -36353,20 +36353,28 @@ def main():
             # stayed on its close button)
             held1541, hold1541 = [], [True]
             page.route("**/api/profiles/**", lambda r: held1541.append(r) if hold1541[0] and r.request.method == "GET" else r.continue_())
+            # where focus goes on its way, and whether the drawer said its details were loading then (flake: focus put on
+            # the title while they loaded went to Close as they were drawn, and back; the wait below took the first visit)
+            js("window.moves1541 = []; document.addEventListener('focusin', ev => moves1541.push([ev.target.id || ev.target.className, "
+               "!!document.querySelector('#dbody .details-wait')]), true)")
             page.click("#dbody .same-line.possible:has-text('Hemoglobin') button:has-text('Not the same')")
             page.wait_for_timeout(1500)
             hold1541[0] = False
             for r in held1541:
                 r.continue_()
             page.wait_for_function("document.getElementById('sgStatus').textContent.includes('Kept apart.')", timeout=20000)
-            try:
-                page.wait_for_function("(a => a && (a.matches('.same .sect') || a.id === 'dtitle'))(document.activeElement)", timeout=10000)
+            try:   # (once the drawer is drawn with its details)
+                page.wait_for_function("(a => a && (a.matches('.same .sect') || a.id === 'dtitle') && !document.querySelector('#dbody .details-wait'))"
+                                       "(document.activeElement)", timeout=10000)
             except Exception:
                 pass   # (said below, where it is)
             page.unroute("**/api/profiles/**")
             apart1541 = js("(a => [a.id, a.matches('.same .sect'), !!a.closest('.same-line.possible')])(document.activeElement)")
             check("…(#1541) after Not the same, focus is on the section's heading (or the drawer's title), not on another pair's button, and “Kept apart.” is said",
                   (apart1541[1] or apart1541[0] == "dtitle") and not apart1541[2], apart1541)
+            moves1541 = js("moves1541")
+            check("…(#1541) and it goes there once the drawer is drawn with its details, not while it says they're loading (it went on to Close, then back)",
+                  not any(loading and (to == "dtitle" or to == "sect") for to, loading in moves1541), moves1541)
             js("Promise.all((DATA.same || []).map(x => api(`profiles/${PROFILE.id}/same/${x.id}`, {method: 'DELETE'})))")   # (decided again as it was)
             page.wait_for_timeout(500)
             page.set_viewport_size({"width": 1400, "height": 900})

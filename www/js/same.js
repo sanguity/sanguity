@@ -57,10 +57,13 @@ function pointSources(s, p) {
 }
 const sameValue = x => `${x.value} ${x.unit || ""}`.trim();
 const sameWhen = t => /^\d{4}-\d{2}-\d{2}$/.test(t) || /T(00:00|12:00):00$/.test(t) ? fmtD(t) : fmtDT(t);
-// after Not the same: the drawer's "From more than one source" heading if it's still there (another pair left), else its title
+// after Not the same: the drawer's "From more than one source" heading if it's still there (another pair left), else its title.
+// Not before it's drawn again, nor while it says its details are loading: drawn with them, it puts focus on its close
+// button (showDrawer), so focus put on its title meanwhile went to Close and back again (#1541)
 const apartFocus = old => () => {
   const now = document.getElementById("dbody").firstElementChild;
-  return !now || now === old ? null : document.querySelector("#dbody .same .sect") || document.getElementById("dtitle");   // (not before it's drawn again)
+  return !now || now === old || document.querySelector("#dbody .details-wait") ? null
+    : document.querySelector("#dbody .same .sect") || document.getElementById("dtitle");
 };
 async function sendSame(path, opts, msg, reopen) {
   const at = drawerNow();
