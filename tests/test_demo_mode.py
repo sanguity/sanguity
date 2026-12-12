@@ -62,7 +62,7 @@ P = "/api/profiles/{pid}"
 EXPECTED_ALLOW = {("GET", p) for p in (
     "/api/me", "/api/healthz", "/api/lab-names", "/api/lab-test-pages", "/api/settings/user", "/api/settings/user/sections",
     "/api/diagnostic", "/api/explanations",
-    *(P + x for x in ("/data", "/details", "/visit-workouts", "/watch", "/watch/ecg/{name}", "/documents/{doc}",
+    *(P + x for x in ("/data", "/details", "/visit-workouts", "/watch", "/watch/ecg/{name}", "/documents", "/documents/{doc}",
                       "/documents/{doc}/{part:path}", "/document-text/{doc}", "/imports", "/labmaps", "/settings",
                       "/settings/sections", "/calendar", "/journal", "/journal/photos/{photo_id}", "/summary", "/emergency",
                       "/costs/tax-report", "/person", "/medications/reminders", "/medications/doses",
@@ -128,11 +128,11 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 269)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520)
+        self.assertEqual(len(rp.DEMO), 270)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), and the Documents tab's list (documents 1)
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
-        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 37
+        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 38
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 19
         self.assertEqual(len(by(rp.HIDDEN)), 206)

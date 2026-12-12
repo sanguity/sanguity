@@ -60,7 +60,7 @@ check changes without updating the list, and it exercises this table against a l
 
 | What | Viewer | Editor | Owner | Admin (not a member) | Share-link holder | Calendar feed |
 |---|---|---|---|---|---|---|
-| A profile's records: Overview, Timeline, Labs, Body and activity, Costs, Medications, documents; a record's details by `GET /api/profiles/{pid}/details?ids=` when it's opened (#217); the visits the workout rules count, matched on the server, by `GET /api/profiles/{pid}/visit-workouts` (#1468) | Read | Read | Read | No (404) | Only the sections, labs and dates the link was made with; no documents, report text or settings | Upcoming appointments and expected lab draws, minimal by default |
+| A profile's records: Overview, Timeline, Labs, Body and activity, Costs, Medications, documents and their list (`GET /api/profiles/{pid}/documents`, the Documents tab, #1399: from the records, the documents rows and their text's state; no file read, not logged); a record's details by `GET /api/profiles/{pid}/details?ids=` when it's opened (#217); the visits the workout rules count, matched on the server, by `GET /api/profiles/{pid}/visit-workouts` (#1468) | Read | Read | Read | No (404) | Only the sections, labs and dates the link was made with; no documents, report text or settings | Upcoming appointments and expected lab draws, minimal by default |
 | A watch's ECG recordings and irregular rhythm notifications (#182): the events with the records, a recording's samples by `GET /api/profiles/{pid}/watch/ecg/{name}` when its drawer opens | Read | Read | Read | No (404) | Only if its owner ticks "ECGs and irregular rhythm notifications" (#225, unticked by default): the date and what the device said, never the samples | No |
 | The journal | Read | Add, change, delete | Add, change, delete | No | If the link includes it (without who wrote what) | No |
 | The journal's photos (#161): `GET /api/profiles/{pid}/journal/photos/{id}`, sent first by `PUT …/journal/photos` | Read | Send, attach, remove | Send, attach, remove | No (404) | Only if its owner ticks "Photos in the journal" too (unticked by default; offered only when there are some), each fetched with the token like the view | No |
@@ -999,7 +999,8 @@ plain on purpose (`AtRest`).
   `test_h_large_pdfs_are_capped_by_pages_and_time`, `test_lc_a_pictures_size_is_the_one_tesseracts_libraries_decode`,
   `test_ld_every_frame_of_a_gif_is_measured`, `test_lb_a_crafted_pnm_header_is_measured_in_linear_time`,
   `test_la_a_document_read_by_its_text_is_logged_as_opened`, `test_m_importing_a_language_file_is_checked`,
-  `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`.
+  `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`;
+  the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`.
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of

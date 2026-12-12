@@ -117,6 +117,7 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/details"): ALLOW,
     ("GET", "/api/profiles/{pid}/visit-workouts"): ALLOW,
     ("GET", "/api/profiles/{pid}/watch/ecg/{name}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/documents"): ALLOW,   # the Documents tab's list (documents 1)
     ("GET", "/api/profiles/{pid}/documents/{doc}"): ALLOW,
     ("HEAD", "/api/profiles/{pid}/documents/{doc}"): ALLOW,
     ("GET", "/api/profiles/{pid}/documents/{doc}/{part:path}"): ALLOW,
