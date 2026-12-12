@@ -997,7 +997,10 @@ plain on purpose (`AtRest`).
   picture at most 60 million pixels; a TIFF directory at most 1,000 entries; text kept at most 200,000 characters; a
   language file at most 64 MB (65 MB at nginx); a document whose reading was begun twice is marked failed.
   A page's TSV at most 8 MB and 20,000 words (more: the page isn't read); one such read at a time; its page pictures
-  held in memory only, PNG or JPEG by their own bytes, 25 MB each and 100 MB a document.
+  held in memory only, PNG or JPEG by their own bytes, 25 MB each and 100 MB a document. A page's lines at most
+  200,000 characters, each gap or indent at most 200 spaces (more: the page isn't read, `none` "words"), and so is a
+  text page's layout text over that; the TSV is held whole (bounded by the pixel cap and the run's 120 seconds)
+  before the 8 MB check.
 - **At rest:** `document_text` encrypted; nothing decrypted is written to disk; a document read by its text is logged
   as opened.
 - **Review:** met (5.3.8, 6.1.1, 12.1.1, 12.2.1, 12.3.3). 5.3.8 corrected below: the app runs Tesseract and its own
