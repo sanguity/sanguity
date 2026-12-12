@@ -803,6 +803,18 @@ class ActivityWords(unittest.TestCase):
                                                 "marked an out-of-pocket payment as a payment of its own",
                                                 "marked an out-of-pocket payment to be checked for duplicates again"])
 
+    def test_a_payments_files_choice_and_its_wait_in_the_log(self):   # #1164
+        import subprocess
+        js = ("const vm = require('vm'), fs = require('fs'), ctx = vm.createContext({});"
+              "vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);"
+              "console.log(JSON.stringify(vm.runInContext("
+              "'[WHAT.import({action: \"choose\", importer: \"payments-firefly\", read: 9, kept: 4}), WHAT.discard({waited: 7}), WHAT.discard({})]', ctx)))")
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "activity.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["read a payments file again with a choice of what counts as care, keeping 4 of 9",
+                                                "discarded an import left waiting 7 days, with its file",
+                                                "cancelled an import at its preview"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
