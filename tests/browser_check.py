@@ -222,6 +222,10 @@ def add_med_records(build):
     for t, title in (("2025-02-05T17:00:00", "EXAMPLOCIN 5MG TAB"), ("2025-03-07T17:00:00", "EXAMPLOCIN 5MG TAB"), ("2025-05-14T17:00:00", "EXAMPLOCIN 10MG TAB")):
         data["events"].append({"id": i, "t": t, "k": "rx", "title": title, "sub": "Pharmacy fill · 30-day supply"})
         i += 1
+    data["events"].append({"id": i, "t": "2025-06-14T17:00:00", "k": "rx", "title": "EXAMPLOCIN 10MG TAB",
+                           "sub": "Pharmacy fill · Corner Pharmacy · denied", "abn": 1})
+    data["details"][str(i)] = {"type": "claim", "kind": "Pharmacy", "provider": "Corner Pharmacy", "status": "Denied",
+                               "billed": 0.0, "paid": 0.0, "owe": 0.0, "daysSupply": "30"}   # (refill 1) denied: void
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f)
 
@@ -15520,9 +15524,11 @@ def main():
             js("setRange(dayTs('2025-01-01'), dayTs('2025-12-31'))")
             settle()
             med = js("""(() => { const m = MEDS.find(m => m.key === 'examplocin'); return m && {i: m.i, spans: m.spans.length, changes: m.changes.length,
-                fills: m.fills.length, stop: m.stop, open: m.spans.map(s => s.open)}; })()""")
-            check("the records' medication is laid out as spans: a dose change, a stop, three fills",
-                  med and med["spans"] == 2 and med["changes"] == 1 and med["fills"] == 3 and med["stop"] == "2025-09-30" and med["open"] == [False, False], med)
+                fills: m.fills.length, stop: m.stop, open: m.spans.map(s => s.open), kept: medKept(m).length, last: medLastFill(m)?.t,
+                void: m.fills.filter(f => f.void).map(f => f.void)}; })()""")
+            check("the records' medication is laid out as spans: a dose change, a stop, three fills and a denied claim",
+                  med and med["spans"] == 2 and med["changes"] == 1 and med["fills"] == 4 and med["kept"] == 3 and med["last"] == "2025-05-14"
+                  and med["void"] == ["denied"] and med["stop"] == "2025-09-30" and med["open"] == [False, False], med)
             drawn = js(f"""({{bars: document.querySelectorAll('#tl .medbar[data-med="{med["i"]}"]').length,
                 change: document.querySelectorAll('#tl .medchange').length, stop: document.querySelectorAll('#tl .medstop').length,
                 fills: document.querySelectorAll('#tl .medfill[data-med="{med["i"]}"]').length,
@@ -15530,7 +15536,7 @@ def main():
                 dots: [...document.querySelectorAll('#tl circle[data-id]')].filter(c => ['med', 'rx'].includes(byId.get(+c.dataset.id)?.k)).length,
                 demoOpen: MEDS.filter(m => m.spans.some(s => s.open)).length}})""") if med else {}
             check("…drawn in the Medications lane: two bars, a change tick, a stop cap and a fill mark each, no dots",
-                  drawn.get("bars") == 2 and drawn.get("change", 0) >= 1 and drawn.get("stop", 0) >= 1 and drawn.get("fills") == 3 and drawn.get("name") and drawn.get("dots") == 0, drawn)
+                  drawn.get("bars") == 2 and drawn.get("change", 0) >= 1 and drawn.get("stop", 0) >= 1 and drawn.get("fills") == 4 and drawn.get("name") and drawn.get("dots") == 0, drawn)
             check("…the demo's medications, listed with no end, run on as open spans", drawn.get("demoOpen", 0) >= 3, drawn)
             if med:
                 bar = page.locator(f'#tl .medbar[data-med="{med["i"]}"][data-span="0"]')
@@ -15543,8 +15549,17 @@ def main():
                 body = page.inner_text("#dbody")
                 check("clicking a span opens the medication's history: its listings, the change and the fills",
                       js("document.getElementById('dtitle').textContent").startswith("Examplocin") and page.locator("#dbody ul.medspans > li").count() == 2
-                      and page.locator("#dbody .medchanges li").count() == 1 and page.locator("#dbody ul.medfills > li").count() == 3
+                      and page.locator("#dbody .medchanges li").count() == 1 and page.locator("#dbody ul.medfills > li").count() == 4
                       and "Discontinued" in body and "9990001" in body and js("fmtD(dayTs('2025-09-30'))") in body, body[:400])
+                led = js("[...document.querySelectorAll('#dbody ul.medfills > li')].map(li => li.textContent)")
+                check("…(refill 1) the denied claim stays in the history, said as one, and isn't its last fill or a days' supply",
+                      sum("Claim denied" in t for t in led) == 1 and page.locator("#dbody svg.med-one .medsupply").count() == 3
+                      and "the last on " + js("fmtD(dayTs('2025-05-14'))") in page.inner_text("#dbody"), led)
+                pure = js("""(() => { const v = {fills: [{t: '2025-06-14', ts: dayTs('2025-06-14'), void: 'denied', supply: 30}], spans: []},
+                    old = {fills: [{t: '2025-02-05', ts: dayTs('2025-02-05'), supply: 30}], spans: []};   // an offline copy's: no void key
+                  return [medLastFill(v), medPastWhen(v).join(''), medTo(v) === dayTs('2025-06-14'), medLastFill(old)?.t]; })()""")
+                check("…(refill 1) a medication with only a denied claim has no last fill and says so; one from before still counts",
+                      pure == [None, "no pharmacy fill in the records", True, "2025-02-05"], pure)
                 facts406 = js("""(() => { const b = document.getElementById('dbody'), head = document.getElementById('dsub').textContent.toLowerCase();
                     return {kv: !!b.querySelector(':scope > dl.kv'), facts: [...b.querySelectorAll(':scope > dl.facts > div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
                             said: [...b.querySelectorAll(':scope > dl.facts dd')].some(d => head.split(' · ').flatMap(x => x.split(' – ')).includes(d.textContent.toLowerCase()))}; })()""")
@@ -16269,6 +16284,9 @@ def main():
                       len(row275) == 4 and row275[1].startswith("As listed: ") and row275[2].startswith("Since ") and re.search(r" · (last fill|no fill)", row275[2])
                       and row275[3].startswith("Schedule: 8:00\xa0AM and 8:00\xa0PM on weekdays")
                       and med275["sched"].get(cur["key"], "").startswith("8:00\xa0AM and 8:00\xa0PM on weekdays"), [row275, med275["sched"]])   # (#517: each time with its AM or PM)
+                past1 = next((r for r in med275["past"] if r[0].startswith("Examplocin")), [])
+                check("…(refill 1) a Past row counts fills, not the denied claim, and names the last filled",
+                      len(past1) >= 3 and "3 pharmacy fills" in past1[2] and js("fmtD(dayTs('2025-05-14'))") in past1[2], past1)
                 check("…never saying a dose was due or a medication should be taken", not re.search(r"(?i)\b(due|should|missed|overdue|adherence)\b", med275["text"]),
                       med275["text"][:300])
                 # a row opens the medication's drawer; Escape takes focus back to it

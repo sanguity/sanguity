@@ -32,7 +32,10 @@ function medsLoad() {
 /* where a span ends on screen: its last day, or today when the records give no end */
 const medEnd = s => s.te ?? Math.max(s.ts, Date.now());
 const medFrom = m => Math.min(...m.spans.map(s => s.ts), ...m.fills.map(f => f.ts));
-const medTo = m => Math.max(...m.spans.map(medEnd), ...m.fills.map(f => f.ts + (f.supply || 0) * DAY));
+/* (refill 1) its fills but a pharmacy claim the insurer denied or replaced (void, medications.history): never its last
+   fill, its count or a days' supply; its tick still drawn, and its history still lists it. A copy from before has no void */
+const medKept = m => m.fills.filter(f => !f.void);
+const medTo = m => Math.max(...m.spans.map(medEnd), ...m.fills.map(f => f.ts), ...medKept(m).map(f => f.ts + (f.supply || 0) * DAY));
 /* q: the Timeline's search; the Labs charts show every medication, whatever was searched there (#192) */
 const medsShown = (a, b, q = state.q) => MEDS.filter(m => (m.spans.length || m.fills.length) && medTo(m) >= a && medFrom(m) <= b && (!q || m._q.includes(q)));
 /* "5 Jan 2026 – 3 Mar 2026", "5 Jan 2026 – no end in the records", "stopped 5 Jan 2026 (no start or end date)" */
@@ -54,7 +57,7 @@ function medRow(g, m, x, y, L, R, opts = {}) {
     spans: m.spans.map((s, n) => ({ts: s.ts, te: medEnd(s), alt: n % 2 === 1, change: n > 0 && m.changes.some(c => c.t === s.from), stop: s.stopped, open: s.open,
       cls: st, attrs: {"data-med": m.i, "data-span": n}})),
     doses: opts.selectable ? medLaneDoses(m) : [],
-    fills: m.fills.map(f => ({ts: f.ts, te: f.supply ? f.ts + f.supply * DAY : null, cls: (opts.selectable ? "ev" : "") + (state.selEv === f.id ? " sel" : ""),
+    fills: m.fills.map(f => ({ts: f.ts, te: f.supply && !f.void ? f.ts + f.supply * DAY : null, cls: (opts.selectable ? "ev" : "") + (state.selEv === f.id ? " sel" : ""),
       attrs: {"data-id": opts.selectable ? f.id : null, "data-med": m.i, "data-fill": f.id}}))}], x, {L, R});
 }
 /* a medication's name whole (#643: cut to "Acyclo…" with larger text, its title no help on a touch screen): broken
@@ -160,13 +163,13 @@ CHART_LAYERS.push({
    the medication over its own dates (medChart), then its listings, changes and fills as dated ledger rows (medDayRows).
    Its head says only what it is (Medication history, Your own entry), so the dates are said once */
 function medFind(m) {
-  const n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`, s0 = m.spans[0], last = m.spans.at(-1), f = medLastFill(m), k = m.fills.length;
+  const n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`, s0 = m.spans[0], last = m.spans.at(-1), f = medLastFill(m), kept = medKept(m), k = kept.length;
   const out = [!m.spans.length ? "No listing in the records"
     : last.open ? `${m.own ? "From" : "Listed since"} ${fmtD(s0.ts)} with no end ${m.own ? "date" : "in the records"}`
     : m.stop ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)}; stopped ${fmtD(dayTs(m.stop))}`
     : last.te != null ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)} to ${fmtD(last.te)}` : `Listed since ${fmtD(s0.ts)}`];
   if (m.changes.length) out.push(n(m.changes.length, "dose change"));
-  if (k) out.push(k === 1 ? `1 pharmacy fill, on ${fmtD(f.ts)}` : `${n(k, "pharmacy fill")}, ${m.spans.length ? "" : `the first on ${fmtD(m.fills[0].ts)}, `}the last on ${fmtD(f.ts)}`);
+  if (k) out.push(k === 1 ? `1 pharmacy fill, on ${fmtD(f.ts)}` : `${n(k, "pharmacy fill")}, ${m.spans.length ? "" : `the first on ${fmtD(kept[0].ts)}, `}the last on ${fmtD(f.ts)}`);
   else if (!m.own) out.push("no pharmacy fill in the records");
   return out.join("; ") + ".";
 }
@@ -231,7 +234,9 @@ function openMedication(m) {
   if (m.fills.length) {
     // the drug's name only on a fill that names it otherwise (each fill on its own, so the others don't repeat it);
     // the pharmacy only where it's given
-    const other = f => f.title && f.title.toLowerCase() !== m.name.toLowerCase(), days = f => f.supply ? `${f.supply} days’ supply` : "";
+    // (refill 1) a claim the insurer denied or replaced said as one, with no days' supply
+    const other = f => f.title && f.title.toLowerCase() !== m.name.toLowerCase(),
+      days = f => f.void === "denied" ? "Claim denied" : f.void === "replaced" ? "Claim replaced" : f.supply ? `${f.supply} days’ supply` : "";
     body.append(el("div", {class: "sect", text: "Pharmacy fills"}), medDayRows("medfills", "Pharmacy fills", m.fills.map(f => ({ts: f.ts,
       say: other(f) ? f.title : days(f) || "Filled", r: [fmtD(f.ts), other(f) && days(f)].filter(Boolean).join(" · "), s: f.pharmacy || "", open: opens(f.id)}))));
   }
