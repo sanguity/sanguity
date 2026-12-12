@@ -213,6 +213,34 @@ class Pictures(unittest.TestCase):
         with mock.patch.object(ocr_lines, "PICTURE_BYTES", 10):
             self.assertIsNone(ocr_lines.picture("jpg", jpg))
 
+    def test_a_tall_narrow_page_is_cheap(self):
+        import tracemalloc
+        data = b"P5\n1 2000000\n255\n" + bytes(i % 251 for i in range(2000000))
+        tracemalloc.start()
+        t0 = time.monotonic()
+        out = ocr_lines.png(data)
+        took, peak = time.monotonic() - t0, tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        got = unpng(out)
+        self.assertEqual((got[0], got[1], got[2:4], b"".join(got[4])), (1, 2000000, (8, 0), data[len(b"P5\n1 2000000\n255\n"):]))
+        self.assertLess(peak, 64 * 1024 * 1024)
+        self.assertLess(took, 20)
+
+    def test_more_hostile_headers_and_sizes(self):
+        for bad in (b"P5\n-1 2\n255\n\0\0", b"P5\n2 0\n255\n", b"P4\n9 3\n" + b"\0" * 5, b"P5\r\n1 1\r\n255\r\n\0",
+                    b"P5\n1 1 \n255\n\0", b"P5\n1 1\n255 \n\0", memoryview(b"P5\n1 1\n255\n\0")[:5]):
+            self.assertIsNone(ocr_lines.png(bad), bad[:20])
+        self.assertIsNotNone(ocr_lines.png(memoryview(b"P5\n1 1\n255\n\0")))
+        pnm = b"P5\n1 1\n255\n\x80"
+        for kind in ("jpg", "tif", "png", "gif"):
+            self.assertIsNone(ocr_lines.picture(kind, pnm), kind)
+        self.assertIsNone(ocr_lines.picture("pgm", memoryview(pnm)), "picture takes bytes only, as png does")
+
+    def test_a_png_over_the_cap_is_not_kept(self):
+        with mock.patch.object(ocr_lines, "PICTURE_BYTES", 100):
+            self.assertIsNone(ocr_lines.picture("pgm", b"P5\n8 8\n255\n" + bytes(range(64))))
+            self.assertIsNotNone(ocr_lines.picture("pgm", b"P5\n1 1\n255\n\0"))
+
 
 if __name__ == "__main__":
     unittest.main()
