@@ -17,7 +17,10 @@ groups both by medication and lays each one out as what the records say, in orde
               "sources": [where it came from], "ids": [its event ids], "rxnorm"}],
    "changes": [{"t": YYYY-MM-DD, "from": the listing before, "to": the listing after (each its title and
                 instructions), "id": the event that says so}],
-   "fills": [{"t", "id", "title", "pharmacy", "supply": days' supply when the claim gives it}],
+   "fills": [{"t", "id", "title", "pharmacy", "supply": days' supply when the claim gives it,
+              "quantity": the record's own text for how much was filled ("60 TAB"), or null,
+              "void": "denied" or "replaced" for a pharmacy claim the insurer denied or replaced (kept, never the last
+                      fill), else null}],
    "start": the first span's from (or the first fill's day), "stop": the last span's to when it was stopped}
 
 How listings become spans, as plainly as the records allow:
@@ -145,6 +148,23 @@ def _supply(d, e):
     return int(m.group(1)) if m else None
 
 
+# (refill 1) a pharmacy claim's status that says it wasn't paid: the CSV importer's words (claims_csv.py), which BCBS's
+# and UHC's own status texts ("PROVIDER_DENIED", "DENIED - NOT COVERED") and the FHIR importer's "Denied" also match
+VOID_STATUS = re.compile(r"denied|rejected|not covered", re.I)
+
+
+def _void(d):
+    """A fill's claim as void: "replaced" (a later claim replaced it), "denied" (its status says it wasn't paid), else
+    None. Only a claim's detail: a dispense or a typed fill is never void, and a claim's "denied" reasons list is set
+    on a paid claim too, so its status decides."""
+    if d.get("type") != "claim":
+        return None
+    status = _text(d.get("status"))
+    if d.get("replacedBy") or "replaced" in status.lower():
+        return "replaced"
+    return "denied" if VOID_STATUS.search(status) else None
+
+
 def history(data, keyed=None):
     """The profile's medications as spans, changes and fills (see above), sorted by name. data: the assembled records."""
     details, groups = data.get("details") or {}, {}
@@ -159,7 +179,8 @@ def history(data, keyed=None):
         g = groups.setdefault((keyed or med_key)(title), {"listings": [], "fills": []})
         if e["k"] == "rx":
             g["fills"].append({"t": day, "id": e.get("id"), "title": title,
-                               "pharmacy": _text(d.get("provider") or d.get("pharmacy")) or None, "supply": _supply(d, e)})
+                               "pharmacy": _text(d.get("provider") or d.get("pharmacy")) or None, "supply": _supply(d, e),
+                               "quantity": _text(d.get("quantity"))[:40] or None, "void": _void(d)})
             continue
         g["listings"].append({"t": day, "id": e.get("id"), "title": title, "dose": _text(d.get("instructions")),
                               "status": _text(d.get("status")), "end": _day(d.get("end") or d.get("stop") or e.get("end")),

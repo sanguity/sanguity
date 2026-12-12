@@ -389,7 +389,7 @@ class PortalEverything(Shape, unittest.TestCase):
         from server import medications   # #50: the fill sits under its prescription's medication, with its pharmacy and supply
         (m,) = medications.history(json.loads(json.dumps(self.data)))   # as the app has them: detail ids as text
         self.assertEqual(m["fills"], [{"t": "2025-09-01", "id": fill["id"], "title": "Atorvastatin 20 mg tablet",
-                                       "pharmacy": "Harbor View Pharmacy", "supply": 30}])
+                                       "pharmacy": "Harbor View Pharmacy", "supply": 30, "quantity": "30 tablet", "void": None}])
 
     def test_appointments(self):
         self.assertEqual(self.data["upcoming"], [{"t": "2027-02-12T09:30:00-06:00", "title": "Annual physical", "who": "Dr. Priya Lindqvist",
