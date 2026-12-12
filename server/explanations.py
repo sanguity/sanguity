@@ -77,7 +77,11 @@ NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "
                 "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "hundreds", "thousand",
                 "thousands", "million", "millions", "billion", "half", "twice", "double", "triple", "dozen",
                 "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "once",
-                "thrice", "percent", "per cent")
+                "thrice", "percent", "per cent",
+                "quarter", "quarters", "halves", "halved", "halving", "doubled", "doubles", "doubling", "tripled",
+                "triples", "tripling", "quadruple", "tens", "dozens", "teens", "twenties", "thirties", "forties", "fifties",
+                "sixties", "seventies", "eighties", "nineties", "eleventh", "twelfth", "twentieth", "thirtieth",
+                "fortieth", "fiftieth", "hundredth", "thousandth")
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
 # a word shaped like a lab's name token: a capital letter, or two letters or more, then at most two digits, then
 # letters if any (B12, A1c, CD4, T3, HbA1c); a lone lower-case letter before a digit ("x5") isn't one
@@ -87,11 +91,12 @@ _NAME = re.compile(r"\b(?:[A-Z]|[A-Za-z]{2,})\d{1,2}[A-Za-z]*\b")
 # reviewer adds a token here, by a reviewed code change, as with REFUSED.
 NAME_TOKENS = ("A1c", "A1C", "HbA1c", "HgbA1c", "ABL1", "B1", "B6", "B9", "B12", "B2M", "C3", "C4", "CD4", "CD8", "CO2",
                "D2", "D3", "E2", "FT3", "FT4", "PR3", "T3", "T4")
-# other ways to write a number: a Roman numeral II to XX as a word of its own, in capitals (never the pronoun I; an
-# X-ray's X is joined to its word), anything -fold, and a percent sign
-_ROMAN = ("II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII",
-          "XVIII", "XIX", "XX")
-_OTHER_NUMBERS = re.compile(r"(?<![\w-])(?:" + "|".join(sorted(_ROMAN, key=len, reverse=True)) + r")(?![\w-])"
+# other ways to write a number: a Roman numeral to XXXIX as a word of its own, in capitals (never the pronoun I; an
+# X-ray's X is joined to its word) or in lower case if two letters or more (iii, xiv), anything -fold, and a percent
+# sign. Case-sensitive, so "Mix" and "Vi" aren't numerals.
+_ROMAN = r"X{0,3}(?:IX|IV|V?I{0,3})"
+_OTHER_NUMBERS = re.compile(r"(?<![\w-])(?=[IVX])(?!I(?![\w-]))" + _ROMAN + r"(?![\w-])"
+                            r"|(?<![\w-])(?=[ivx]{2})" + _ROMAN.lower() + r"(?![\w-])"
                             r"|\b\w+-?fold\b|%")
 # The words FLAG_SAYS (www/js/ranges.js) shows for a flag ("▲ High", "▼ Low", "Above range", "Below range"): a results
 # term may say the one its own name shows, and no other word.
