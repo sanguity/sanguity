@@ -4,14 +4,16 @@ the choice and its check, the filter's helpers, keys, text cleaning, the care wo
 
   python3 tests/test_importer_payments.py
 """
-import collections, os, re, sys, unittest
+import collections, os, re, sys, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from server import importers as reg, sandbox   # noqa: E402
 from server.importers import _payments as pay   # noqa: E402
+import job_fakes   # noqa: E402
 
 OFFERED = pay.choices(9, ["2026-03-01", "2026-03-22", "not a day"],
                       lists=[pay.offer("categories", "Categories", collections.Counter({"Medical": 2, "Dental": 1, "Groceries": 1})),
@@ -117,6 +119,61 @@ class Shared(unittest.TestCase):
         with open(os.path.join(ROOT, "server", "importers", "_payments.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertEqual(re.findall(r"^(?:import|from)\s+(?!(?:collections|hashlib|math|re|unicodedata)\b|\.)(\S+)", src, re.M), [])
+
+
+CSV = os.path.join(ROOT, "tests", "fixtures", "payments-choose", "actual-budget.csv")
+OTHERS = ("Harbor Market", "Maple Court", "Example Employer", "Transfer from", "Transfer to", "1450", "86.2", "2300")
+
+
+class Registry(unittest.TestCase):
+    def setUp(self):
+        for p in (mock.patch.object(reg, "importers", job_fakes.importers),
+                  mock.patch.object(sandbox, "PRELOAD", [(os.path.dirname(os.path.abspath(__file__)), "job_fakes")])):
+            p.start()
+            self.addCleanup(p.stop)
+        self.files = {"actual-budget.csv": CSV}
+
+    def read(self, choose=None, hints=()):
+        return reg.in_child("server.importers:read", None, self.files, False, None, None, choose, list(hints))
+
+    def test_the_stand_in_is_picked_above_the_payments_spreadsheet(self):
+        self.assertEqual(reg.match(self.files)["importer"].NAME, "choosing-test")
+        self.assertEqual(reg.get("payments-csv").detect(self.files), 0.85)
+
+    def test_a_first_read_offers_choices_and_holds_no_payments(self):
+        out = self.read(hints=["lakeside"])
+        self.assertEqual((out["importer"], out["problems"], out["data"]["outOfPocket"]["payments"], out["choice"]), ("choosing-test", [], [], None))
+        ch = out["choices"]
+        self.assertEqual((ch["total"], ch["from"], ch["to"]), (9, "2026-03-01", "2026-03-22"))
+        self.assertEqual([(x["key"], [(i["name"], i["n"]) for i in x["items"]]) for x in ch["lists"]],
+                         [("categories", [("Medical", 2), ("Dental", 1), ("Groceries", 1), ("Income", 1), ("Pharmacy", 1), ("Rent", 1)]),
+                          ("accounts", [("Checking", 7), ("HSA card", 1), ("Savings", 1)])])
+        self.assertEqual([(w["word"], w["n"]) for w in ch["words"]["suggested"]], [("clinic", 2), ("lakeside", 2), ("dental", 1), ("pharmacy", 1)])
+
+    def test_with_a_choice_only_the_chosen_rows_leave_the_child(self):
+        mine = {"categories": ["Dental", "Medical", "Pharmacy"], "accounts": [], "deposits": True, "words": []}
+        out = self.read({"actual": mine})
+        self.assertEqual(sorted((p["payee"], p["amount"]) for p in out["data"]["outOfPocket"]["payments"]),
+                         [("Corner Pharmacy (fictional)", 12.5), ("Lakeside Clinic (fictional)", -15.0),
+                          ("Lakeside Clinic (fictional)", 40.0), ("Northfield Dental (fictional)", 95.0)])
+        self.assertEqual(out["choice"], {"applied": mine, "read": 9, "kept": 4, "left_out": [{"n": 2, "what": "transfers"}]})
+        said = repr({k: v for k, v in out.items() if k != "choices"})   # (the names offered are the review's to show)
+        self.assertEqual([x for x in OTHERS if x in said], [])
+        self.assertEqual(len(self.read({"actual": {**mine, "deposits": False}})["data"]["outOfPocket"]["payments"]), 3)
+        self.assertEqual(len(self.read({"actual": {"accounts": ["HSA card"]}})["data"]["outOfPocket"]["payments"]), 1)
+        self.assertEqual(len(self.read({"actual": {"words": ["clinic"]}})["data"]["outOfPocket"]["payments"]), 2)
+
+    def test_another_formats_choice_is_a_first_read(self):
+        out = self.read({"firefly": {"categories": ["Medical"]}})
+        self.assertEqual((out["data"]["outOfPocket"]["payments"], out["choice"]), ([], None))
+
+    def test_payments_before_a_choice_are_a_problem(self):
+        leak = {"events": [], "details": {}, "labs": [], "costs": [],
+                "outOfPocket": {"payments": [{"d": "2026-03-06", "payee": "Harbor Market (fictional)", "amount": 86.2}]}}
+        leaky = types.SimpleNamespace(NAME="leaky-test", LABEL="Leaky test format", CHOOSES="actual", detect=lambda files: 1.0,
+                                      parse=lambda files, choose=None, hints=(): {"data": leak, "warnings": [], "choices": {}})
+        with mock.patch.object(reg, "importers", lambda: reg.accept([leaky])):
+            self.assertEqual(reg.read(lambda name: None, None, self.files, False), {"importer": "leaky-test", "problems": [reg.CHOSE_NOTHING]})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+Account,Date,Payee,Notes,Category,Amount,Cleared,Reconciled
+Checking,2026-03-02,Lakeside Clinic (fictional),Copay,Medical,-40.00,true,false
+HSA card,2026-03-05,Corner Pharmacy (fictional),Prescription,Pharmacy,-12.50,true,false
+Checking,2026-03-06,Harbor Market (fictional),Weekly shop,Groceries,-86.20,true,false
+Checking,2026-03-01,Maple Court Rentals (fictional),March rent,Rent,-1450.00,true,true
+Checking,2026-03-15,Example Employer (fictional),Salary,Income,2300.00,true,false
+Checking,2026-03-20,Lakeside Clinic (fictional),Refund of overpayment,Medical,15.00,true,false
+Checking,2026-03-21,Northfield Dental (fictional),Cleaning,Dental,-95.00,false,false
+Savings,2026-03-22,Transfer from Checking,,,200.00,true,false
+Checking,2026-03-22,Transfer to Savings,,,-200.00,true,false
