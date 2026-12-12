@@ -133,12 +133,34 @@ class Doses(unittest.TestCase):
         got, _ = household.today_doses({"a": M("A")}, [L("a", ["21:00"], tz="Europe/Paris")], [], DAY)
         self.assertEqual([d["at"] for d in got], ["21:00"])
 
+    def test_what_was_logged_says_its_amount(self):   # (household 3) the row reads as Today's: "Taken · 8:12 AM · 1 tablet"
+        doses = [dose(7, "a", "2026-12-11T08:12", "08:00", amount=1, unit="tablet"),
+                 dose(None, "a", "2026-12-11T20:05", app="Apple Health", dose="5 mg"), dose(None, "b", "2026-12-11T08:01", app="Apple Health", dose="")]
+        got, _ = household.today_doses({"a": M("A"), "b": M("B")}, [L("a", ["08:00", "20:00"]), L("b", ["08:00"])], doses, DAY)
+        self.assertEqual([d["logged"] for d in got], [
+            {"id": 7, "status": "taken", "t": "2026-12-11T08:12", "amount": 1, "unit": "tablet"},
+            {"id": None, "status": "taken", "t": "2026-12-11T08:01", "app": "Apple Health"},
+            {"id": None, "status": "taken", "t": "2026-12-11T20:05", "app": "Apple Health", "dose": "5 mg"}])
+
+    def test_as_needed_lists_what_was_logged_that_day(self):
+        doses = [dose(5, "o", "2026-12-10T22:00", asneeded=True), dose(6, "o", "2026-12-11T13:10", asneeded=True, status="skipped"),
+                 dose(7, "o", "2026-12-11T06:40", asneeded=True, amount=4, unit="mg"),
+                 dose(8, "o", "2026-12-11T08:02", "08:00")]   # the scheduled 08:00's: not an As needed one
+        lines = [L("o", ["08:00"]), L("o", [], asneeded=True, dose={"amount": 4, "unit": "mg"})]
+        got, need = household.today_doses({"o": M("Ondamplex 4 mg tablet")}, lines, doses, DAY)
+        self.assertEqual(got[0]["logged"]["id"], 8)
+        self.assertEqual(need[0]["logged"], [{"id": 7, "status": "taken", "t": "2026-12-11T06:40", "amount": 4, "unit": "mg"},
+                                             {"id": 6, "status": "skipped", "t": "2026-12-11T13:10"}])
+        _, need = household.today_doses({"o": M("O")}, [L("o", [], asneeded=True)], doses[:1], DAY)   # only yesterday's
+        self.assertEqual(need[0]["logged"], [])
+
     def test_as_needed(self):
         _, need = household.today_doses({"o": M("Ondamplex 4 mg tablet")}, [L("o", [], asneeded=True, dose={"amount": 4, "unit": "mg"})], [], DAY)
-        self.assertEqual(need, [{"med": "o", "name": "Ondamplex 4 mg tablet", "amount": 4, "unit": "mg"}])
+        self.assertEqual(need, [{"med": "o", "name": "Ondamplex 4 mg tablet", "amount": 4, "unit": "mg", "logged": []}])
         _, need = household.today_doses({"o": M("O"), "b": M("b")}, [L("o", [], asneeded=True), L("b", [], asneeded=True),
                                                                       L("o", [], asneeded=True, until="2026-12-10")], [], DAY)
-        self.assertEqual(need, [{"med": "b", "name": "b", "amount": None, "unit": ""}, {"med": "o", "name": "O", "amount": None, "unit": ""}])
+        self.assertEqual(need, [{"med": "b", "name": "b", "amount": None, "unit": "", "logged": []},
+                                {"med": "o", "name": "O", "amount": None, "unit": "", "logged": []}])
         _, need = household.today_doses({"o": M("O")}, [L("o", [], asneeded=True, **{"from": "2026-12-12"})], [], DAY)
         self.assertEqual(need, [])
 
@@ -428,8 +450,14 @@ class Answer(unittest.TestCase):
         pid = self.own()
         watch_summary(pid, [["2026-12-11T13:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]])
         got = self.part("robin", pid)
-        self.assertEqual(got["doses"][0]["logged"], {"id": None, "status": "taken", "t": "2026-12-11T08:05", "app": "Apple Health"})
+        self.assertEqual(got["doses"][0]["logged"], {"id": None, "status": "taken", "t": "2026-12-11T08:05", "app": "Apple Health", "dose": "1 tablet"})
         self.assertIsNone(got["doses"][1]["logged"])
+
+    def test_a_typed_dose_keeps_its_amount(self):
+        pid = self.own()
+        log_dose(self.c["robin"], pid, "2026-12-11T08:12", slot="08:00", amount=1, unit="tablet")
+        lg = self.part("robin", pid)["doses"][0]["logged"]
+        self.assertEqual(lg, {"id": lg["id"], "status": "taken", "t": "2026-12-11T08:12", "amount": 1, "unit": "tablet"})
 
     def test_a_dose_logged_elsewhere_shows_next_time(self):
         pid = self.own()
