@@ -18,7 +18,7 @@ made in memory and streamed: nothing is written to disk, and it isn't cached (no
 day's PDF is the same records too (viewers make it as well), made in memory the same way, and logged as "summary"
 with "kind": "lab-day" (the day, how many results and charts and the span: never a lab's name or a value).
 """
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -38,9 +38,11 @@ class Draft(BaseModel):
 class Options(BaseModel):
     appointment: Optional[int] = None
     since: Optional[str] = Field(None, max_length=10)
-    sections: List[str] = Field(default_factory=list, max_length=20)
+    sections: List[str] = Field(default_factory=list, max_length=30)
     labs: List[str] = Field(default_factory=list, max_length=summary.MAX_PICKED)
     questions: str = Field("", max_length=summary.MAX_QUESTION_TEXT)
+    # (#1373) conditions to leave out of this summary, by name: never kept
+    leave_out: List[Annotated[str, Field(max_length=summary.MAX_LEAVE_OUT_NAME)]] = Field(default_factory=list, max_length=summary.MAX_LEAVE_OUT)
 
 
 class LabDay(BaseModel):
