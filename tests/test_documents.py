@@ -219,6 +219,50 @@ class Listing(unittest.TestCase):
         self.assertEqual(self.c["kim"].get(f"/api/profiles/{self.pid}/documents").status_code, 200)
         self.assertEqual(self.opened(), before, "listing documents opens none")
 
+    def download(self, who, doc, pid=None):
+        return self.c[who].get(f"/api/profiles/{pid or self.pid}/documents/{doc}?download=1")
+
+    def test_download_is_named(self):
+        r = self.download("kim", self.docs["letter.pdf"])
+        self.assertEqual(r.headers["content-disposition"],
+                         "attachment; filename=\"2026-10-26 Letter from Dr. Lin.pdf\"; filename*=UTF-8''2026-10-26%20Letter%20from%20Dr.%20Lin.pdf")
+        self.assertEqual(r.content, LETTER_BYTES)
+        self.assertEqual(r.headers["content-type"], "application/pdf")
+        inline = self.c["kim"].get(f"/api/profiles/{self.pid}/documents/{self.docs['letter.pdf']}")
+        self.assertTrue(inline.headers["content-disposition"].startswith("inline;"))        # unchanged
+
+    def test_hostile_titles_make_a_safe_header(self):
+        titles = ['Q "x"\r\nSet-Cookie: a=b', "../../etc/passwd", ".htaccess", "x" * 2000, "\u202egpj.exe"]
+        db = self.db
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = prof.create_profile(db, "Hostile titles (fictional)", owner_id=uid)
+        folder = os.path.join(TMP, "hostile")
+        dataset(folder, {f"h{i}.pdf": LETTER_BYTES + bytes([i]) for i in range(len(titles))},
+                [(i + 1, "2026-01-02T09:00:00", "document", t, f"h{i}.pdf") for i, t in enumerate(titles)])
+        prof.import_dataset(db, pid, folder)
+        got = {os.path.basename(crypto.dec(r["path"])): r["id"] for r in db.execute("SELECT id, path FROM documents WHERE profile_id=?", (pid,))}
+        for i, t in enumerate(titles):
+            r = self.download("robin", got[f"h{i}.pdf"], pid)
+            self.assertEqual(r.status_code, 200, t)
+            h = r.headers["content-disposition"]
+            want = documents.file_name(t, "2026-01-02", "pdf")
+            self.assertEqual(h, documents.disposition(want), t)
+            self.assertNotRegex(h, r"[\r\n]")
+            self.assertEqual(h.count("filename="), 1)
+            self.assertNotRegex(want, r"[/\\]")
+            self.assertNotIn("set-cookie", {k.lower() for k in r.headers})
+
+    def test_a_rename_renames_the_download(self):
+        ren = self.edit(event=self.ids["Letter from Dr. Lin"], action="rename", title="Crown letter")
+        try:
+            self.assertIn('filename="2026-10-26 Crown letter.pdf"', self.download("kim", self.docs["letter.pdf"]).headers["content-disposition"])
+        finally:
+            self.unedit(ren)
+
+    def test_download_of_another_profile_is_404(self):
+        self.assertEqual(self.download("lee", self.docs["letter.pdf"]).status_code, 404)
+        self.assertEqual(TestClient(main.app).get(f"/api/profiles/{self.pid}/documents/{self.docs['letter.pdf']}?download=1").status_code, 401)
+
     def test_plain_size(self):
         for n in (0, 1, 999, 1000, 1001, 5000):
             p = os.path.join(TMP, f"s{n}")
