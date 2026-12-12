@@ -123,7 +123,7 @@ times with why (as `cost_bills`'). The body (`server/appeals.py`, `check(fields)
 | `amount` | the amount in question (default: the claim's share, or the bill's amount) | `costplan.amount` |
 | `ref` | the plan's or provider's reference for the appeal | ≤ 100 |
 | `note` | the person's own words | ≤ 2000 |
-| `docs` | `[document event key]`, the letters linked | ≤ 50 |
+| `docs` | (owner 2026-12-12: replaced by Documents' linked records, documents design 5.9: each letter is linked to the appeal, reference `{type: "appeal", id}`; this field is dropped) | |
 | `show` | `{user id: true}` whose calendar feed shows its words (as #1194) | |
 
 At most 500 appeals a profile. The claim and bill are links, not copies: what Costs shows of them is read from the

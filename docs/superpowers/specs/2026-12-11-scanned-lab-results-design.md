@@ -303,3 +303,9 @@ review's counts. A viewer's drawer has no Read lab results.
    - Pick: fix it, marked.
 
 Everything else marked "(designer's call)" above is decided here.
+
+## Linked records (owner, 2026-12-12)
+
+The results saved from a document's read are linked to that document through Documents' linked records (documents
+design 5.9): the lab draw event gets a link `From the import` to its document, so the document's drawer lists the draw
+and the draw's drawer lists the document; either can be unlinked like any import link.
