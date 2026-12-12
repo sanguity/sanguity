@@ -489,6 +489,14 @@ def build(db, pid, uid, profile_name, opts):
     visits, upcoming = _visits(data, now), _upcoming(data, now)
     asked = set(opts.get("sections") or [])   # (#1373) in the order sections() gives them, Allergies and Conditions first
     wanted = [s for s, _ in sections() if s in asked]
+    # (#1373) a condition left out appears nowhere in this summary: filtered here, before the preview, the PDF and the log;
+    # with every one the records list left out, the section is left out too, as if unticked (never "No conditions in the
+    # records.", which would be untrue), the count kept for the log
+    drop = {" ".join(n.split()).casefold() for n in opts.get("leave_out") or [] if isinstance(n, str)}
+    every = problems.conditions(data) if "conditions" in wanted else []
+    kept = [c for c in every if c["name"].casefold() not in drop]
+    if every and not kept:
+        wanted.remove("conditions")
     if not wanted:
         raise SummaryError("Pick at least one section.")
 
@@ -516,15 +524,12 @@ def build(db, pid, uid, profile_name, opts):
            "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE,
            # (#1567) how many lab results since then, and in all: with none since, both files say so first
            "results": {"since": sum(p["d"] > since for s in each(series) for p in s["pts"]), "all": sum(len(s["pts"]) for s in each(series))}}
-    # (#1373) a condition left out appears nowhere in this summary: filtered here, before the preview, the PDF and the log
-    drop = {" ".join(n.split()).casefold() for n in opts.get("leave_out") or [] if isinstance(n, str)}
+    out["left_out_conditions"] = len(every) - len(kept)   # (#1373) how many, never which: the log's
     if "allergies" in wanted:
         rows, nka, nka_src = problems.allergies(data)
         a = {"rows": [{**r, "level": allergy_level(r)} for r in rows], "nka": nka, "nka_src": nka_src}
         out["allergies"] = {**a, "empty": allergy_none(a)}
     if "conditions" in wanted:
-        every = problems.conditions(data)
-        kept = [c for c in every if c["name"].casefold() not in drop]
         other = [c for c in kept if not c["active"]]
         out["conditions"] = {"current": [c for c in kept if c["active"]], "other": other[:MAX_OTHER_CONDITIONS],
                              "more": max(0, len(other) - MAX_OTHER_CONDITIONS), "unticked": len(every) - len(kept)}
@@ -1049,25 +1054,33 @@ def _render(s, charts):
                 n = len(c["current"]) + len(c["other"]) + c["more"]
                 lay.heading("Conditions", n)
                 if not n:
-                    lay.note("No conditions in the records.")
+                    lay.note("No conditions in the records.", 9, INK)   # as the allergies' none line
                     continue
                 # SOURCE left 170 pt wide, so two sources ("Maple Street Clinic, Riverside Oncology") fit on a line
                 cols = [("CONDITION", 190), ("STATUS", 90), ("SINCE", 70), ("SOURCE", None)]
                 cells = lambda r: [r["name"], r["status"] or "not given", _when(r["since"]), r["source"]]   # noqa: E731
-                if c["current"]:
-                    lay.table(sid, cols, c["current"], cells)
-                if c["other"]:
-                    try:
+                # out of room: every row not drawn is counted, current, not active and "more" alike, and none drawn
+                # (only the "and N more" line or the note cut: the "more" alone, or none)
+                part = "current"
+                try:
+                    if c["current"]:
+                        lay.table(sid, cols, c["current"], cells)   # (sets left_out to its rows not drawn, when cut)
+                    part = "other"
+                    if c["other"]:
                         lay.need(40)   # the sub-heading with a row under it
-                    except _Full:
-                        lay.left_out[sid] = len(c["other"]) + c["more"]
-                        raise
-                    lay.page.text(MARGIN, lay.y, "Not active, as recorded", 10, True, INK)
-                    lay.y -= 14
-                    lay.table(sid, cols, c["other"], cells)
-                if c["more"]:
-                    lay.note(f"and {c['more']} more in the records", 8.5)
-                lay.note(said["conditions"], 7.5)
+                        lay.page.text(MARGIN, lay.y, "Not active, as recorded", 10, True, INK)
+                        lay.y -= 14
+                        lay.table(sid, cols, c["other"], cells)
+                    part = "more"
+                    if c["more"]:
+                        lay.note(f"and {c['more']} more in the records", 8.5)
+                    part = "note"
+                    lay.note(said["conditions"], 7.5)
+                except _Full:
+                    lay.left_out[sid] = {"current": lay.left_out.get(sid, len(c["current"])) + len(c["other"]) + c["more"],
+                                         "other": lay.left_out.get(sid, len(c["other"])) + c["more"],
+                                         "more": c["more"], "note": 0}[part]
+                    raise
             elif sid == "out_of_range":
                 rows = s["out_of_range"]
                 flagged = ranges.flagged_words([r["flag"] for r in rows], "short")   # "Out of range or flagged" with a ◆ (#819)
@@ -1209,7 +1222,7 @@ def _count(s, sid):
         return len((s.get("allergies") or {}).get("rows") or [])
     if sid == "conditions":
         c = s.get("conditions") or {}
-        return len(c.get("current") or []) + len(c.get("other") or [])
+        return len(c.get("current") or []) + len(c.get("other") or []) + (c.get("more") or 0)
     if sid in ("out_of_range", "trends", "medications", "family", "appointments", "questions"):
         return len(s.get(sid) or [])
     if sid in measures.IDS:

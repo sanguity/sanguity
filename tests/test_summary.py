@@ -1114,6 +1114,59 @@ class Summary(unittest.TestCase):
         self.assertEqual([e["detail"]["left_out_conditions"] for e in log[:2]], [2, 0], "newest first; unticked Conditions counts none")
         self.assertFalse(re.search(r"(?i)psoriasis|hypothyroid|not here", json.dumps(log)), "never a name")
 
+    def test_every_condition_left_out_leaves_the_section_out(self):   # #1373 fix round: never "No conditions in the records."
+        pid = self.problems_profile("All left out (fictional)", PROBLEMS["problems"])
+        every = ["Hypothyroidism", "psoriasis", "HODGKIN LYMPHOMA"]
+        s = self.preview_of(pid, sections=["allergies", "conditions"], leave_out=every)
+        self.assertEqual(s["sections"], ["allergies"], "as if its box were unticked")
+        self.assertNotIn("conditions", s)
+        self.assertNotIn("conditions", s["notes"])
+        self.assertNotIn("No conditions in the records.", json.dumps(s))
+        url = f"/api/profiles/{pid}/summary/pdf"
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=["allergies", "conditions"], leave_out=every), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        text = text_of(r.content)[1]
+        self.assertIn("Allergies (1)", text)
+        for gone in ("Conditions", "No conditions in the records.", "Hypothyroidism", "Psoriasis", "odgkin"):
+            self.assertNotIn(gone, text)
+        e = self.c["robin"].get(f"/api/profiles/{pid}/activity?action=summary").json()[0]["detail"]
+        self.assertEqual((e["sections"], e["left_out_conditions"]), (["allergies"], 3), "the count only")
+        self.assertEqual(self.c["robin"].post(url, json=self.opts(appointment=None, sections=["conditions"], leave_out=every), headers=H).status_code, 400,
+                         "nothing else ticked: as with no section ticked")
+        # a profile that really has none still says so
+        self.assertIn("No conditions in the records.", text_of(self.c["robin"].post(
+            f"/api/profiles/{self.problems_profile('Really none (fictional)', [])}/summary/pdf",
+            json=self.opts(appointment=None, sections=["conditions"]), headers=H).content)[1])
+
+    def test_a_left_out_name_with_a_comma(self):   # #1373 fix round
+        rows = PROBLEMS["problems"] + [{**COND, "name": "Asthma, mild intermittent", "status": "Active", "src": "Maple Street Clinic"}]
+        s = self.preview_of(self.problems_profile("Comma (fictional)", rows), sections=["conditions"], leave_out=["  asthma,  MILD intermittent "])
+        self.assertEqual((s["conditions"]["unticked"], [x["name"] for x in s["conditions"]["current"]]), (1, ["Hypothyroidism", "Psoriasis"]))
+        self.assertNotIn("sthma", json.dumps(s))
+
+    def test_conditions_left_out_counted_whole(self):   # #1373 fix round: current, not active and "more" alike
+        cond = lambda name, active: {"name": name, "status": "Active" if active else "Resolved", "since": "", "source": "Maple Street Clinic", "active": active}   # noqa: E731
+        s = self.preview_of(self.problems_profile("Counted (fictional)", []), sections=["conditions", "medications"])
+        big = {**s, "conditions": {"current": [cond(f"Fictional current {i:03d}", True) for i in range(200)],
+                                   "other": [cond(f"Fictional other {i:02d}", False) for i in range(15)], "more": 5, "unticked": 0}}
+        pdf, fit = summary.render(big)
+        text = text_of(pdf)[1]
+        drawn = sum(f"Fictional current {i:03d}" in text for i in range(200))
+        self.assertTrue(0 < drawn < 200, drawn)
+        self.assertEqual(fit["left_out"]["conditions"], 200 - drawn + 15 + 5, "every row not drawn")
+        # with every row drawn and only the "and N more" line or the note out of room: the rows drawn aren't counted
+        small = {"current": [cond(f"Fictional current {i}", True) for i in range(3)], "other": [], "more": 4, "unticked": 0}
+        meds = lambda n: [{"name": f"Fictional medication {i:03d}", "instructions": "Take 1 daily", "since": "", "source": "Maple Street Clinic"} for i in range(n)]   # noqa: E731
+        seen = set()
+        for n in range(0, 90):
+            pdf, fit = summary.render({**s, "sections": ["medications", "conditions"], "medications": meds(n), "conditions": small})
+            text = text_of(pdf)[1]
+            if "conditions" in fit["left_out"] and all(f"Fictional current {i}" in text for i in range(3)):
+                more = "and 4 more in the records" in text
+                self.assertEqual(fit["left_out"]["conditions"], 0 if more else 4, (n, more))
+                seen.add(more)
+        self.assertTrue(seen, "some length leaves only the line or the note out")
+
 
 class PreviewHeadline(unittest.TestCase):
     """(#1567) The preview's headline (www/js/summary.js sumFind) with no results since the "since" day says so, as the

@@ -111,7 +111,7 @@ def make_pdf(pid: int, body: Options, request: Request, s=Depends(user), db=Depe
                                                  "for": (out["for"] or {}).get("date"), "pages": fit["pages"],
                                                  "questions": len(out.get("questions") or []),
                                                  # (#1373) how many conditions were left out, never which
-                                                 "left_out_conditions": (out.get("conditions") or {}).get("unticked", 0)},
+                                                 "left_out_conditions": out.get("left_out_conditions", 0)},
                          _client_ip(request))
     return _pdf(pdf, summary.filename(out["profile"], out["prepared"]))
 
