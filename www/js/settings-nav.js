@@ -138,7 +138,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     if (acctLock()) { locked = ready = true; nav.hide(); nav.follow(); return; }
     const first = setStart();   // this person's (settings.js)
     acctStart(first);           // You's (account.js)
-    reportStart();              // Report a problem's (report.js, #1118): made only when asked
+    reportStart(ME.user.is_admin && !ME.user.admin_needs_two_factor);   // Report a problem's (report.js, #1118): made only when asked; the errors tick for who main.admin allows
     adminStart(first);          // Install's, for admins (admin.js)
     await first;
     ready = true;
