@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, profiles as prof, records  # noqa: E402
+from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, problems, profiles as prof, records  # noqa: E402
 import test_qr   # noqa: E402  (its reader: the QR code read back)
 import logging   # noqa: E402
 
@@ -52,6 +52,7 @@ def day(n):
 
 
 ALLERGY = {"type": "Allergy", "status": "Active", "src": "Maple Street Clinic"}
+COND = {"type": "Diagnosis"}
 DATA = {
     "built": day(0), "source": "fictional", "costs": [], "upcoming": [],
     "events": [
@@ -132,15 +133,6 @@ class Rules(unittest.TestCase):
         got = emergency.blood_from_labs({"labs": [{"name": "ABO group", "loinc": "883-9", "txt": [["2026-03-04", "B"]]},
                                                   {"name": "Rh type", "loinc": "10331-7", "txt": [["2026-03-04", "POS, then NEG"]]}]})
         self.assertEqual((got["type"], got["said"]), (None, "B, Rh POS, then NEG (as reported)"), "Rh both ways: not guessed")
-
-    def test_allergies(self):
-        allergies, nka = emergency._allergies(DATA)
-        self.assertEqual([(a["name"], a["reactions"], a["severity"]) for a in allergies], [("Penicillin", ["Hives", "Wheezing"], "Severe")],
-                         "one per substance, its reactions together; a resolved one left out")
-        self.assertEqual(nka, "")
-        none = {"problems": [{**ALLERGY, "name": "Allergy: No known allergies", "substance": "No known allergies", "code": "716186003"}]}
-        self.assertEqual(emergency._allergies(none), ([], "No known allergies"), "a record that says so, in its words")
-        self.assertEqual(emergency._allergies({"problems": [{**ALLERGY, "name": "Allergy: NKDA", "substance": "NKDA"}]}), ([], "NKDA"))
 
     def test_card_checked(self):
         c = ecard.check({"name": "  Robin  Q. Example ", "order": ["medications", "alerts", "nope", "medications"],
@@ -490,6 +482,25 @@ def ec_canvas(view, width=900, height=1400):
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
+
+
+class Problems(unittest.TestCase):
+    def test_allergies(self):
+        allergies, nka, nka_src = problems.allergies(DATA)
+        self.assertEqual([(a["name"], a["reactions"], a["severity"]) for a in allergies], [("Penicillin", ["Hives", "Wheezing"], "Severe")],
+                         "one per substance, its reactions together; a resolved one left out")
+        self.assertEqual((nka, nka_src), ("", ""))
+        none = {"problems": [{**ALLERGY, "name": "Allergy: No known allergies", "substance": "No known allergies", "code": "716186003"}]}
+        self.assertEqual(problems.allergies(none), ([], "No known allergies", "Maple Street Clinic"), "a record that says so, in its words, and who")
+        self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: NKDA", "substance": "NKDA"}]}), ([], "NKDA", "Maple Street Clinic"))
+
+    def test_allergies_criticality_and_newest_source(self):
+        rows, _, _ = problems.allergies({"problems": [
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2016-01-01", "src": "Clinic A"},
+            {**ALLERGY, "name": "Allergy: peanut", "substance": "peanut", "date": "2021-05-05", "src": "Clinic B", "criticality": "High"},
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2019-01-01", "src": "Clinic C", "criticality": "Low"}]})
+        self.assertEqual([(r["name"], r["criticality"], r["src"], r["date"]) for r in rows], [("Peanut", "High", "Clinic B", "2021-05-05")],
+                         "merged; the first criticality given, as severity; the newest record's source")
 
 
 class Api(unittest.TestCase):

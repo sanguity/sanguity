@@ -33,11 +33,8 @@ The lock-screen image is drawn on the page (www/js/emergency.js) from the same v
 """
 import datetime, hashlib, re
 
-from . import ecard, insurance, keydocs, pdfdoc, person, records, settings, summary
+from . import ecard, insurance, keydocs, pdfdoc, person, problems, records, settings, summary
 
-NKA_CODES = {"716186003", "409137002", "429625007", "428607008"}   # SNOMED CT: no known allergy, drug, food, environmental
-_NKA = re.compile(r"^\s*(no known|nka\b|nkda\b|no allerg)", re.I)
-_ENDED = re.compile(r"^(resolved|inactive|refuted|entered in error)$", re.I)
 ABO_RH, ABO, RH = "882-1", "883-9", "10331-7"
 _ABO_RH_NAME = re.compile(r"^(abo\s*(/|and|&|\+)?\s*rh|blood (type|group)\b|abo[- ]rh)", re.I)
 _ABO_NAME = re.compile(r"^abo( group| type| grouping)?$", re.I)
@@ -116,28 +113,6 @@ def blood_from_labs(data):
     return {"type": typ, "said": said, "date": t[:10], "reported": words}
 
 
-def _allergies(data):
-    """(allergies [{name, reactions, severity, date}], the words of a record saying there are none, or "")."""
-    seen, nka = {}, ""
-    for p in (data or {}).get("problems") or []:
-        if not isinstance(p, dict) or p.get("type") != "Allergy" or _ENDED.match(_text(p.get("status"))):
-            continue
-        name = _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
-        if str(p.get("code") or "") in NKA_CODES or _NKA.match(name):
-            nka = nka or (name if _NKA.match(name) else "No known allergies")
-            continue
-        if not name:
-            continue
-        a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "date": ""})
-        for r in p.get("reactions") or []:
-            r = _text(r)
-            if r and r.lower() not in (x.lower() for x in a["reactions"]):
-                a["reactions"].append(r)
-        a["severity"] = a["severity"] or _text(p.get("severity"))
-        a["date"] = max(a["date"], str(p.get("date") or "")[:10])
-    return sorted(seen.values(), key=lambda a: a["name"].lower()), nka
-
-
 def _problems(data):
     seen = {}
     for p in (data or {}).get("problems") or []:
@@ -206,7 +181,7 @@ def suggestions(db, pid, uid):
     def add(section, text, why, field=None):
         out.append({"key": _key(section + (f".{field}" if field else ""), text), "section": section, "text": text,
                     "from": why, **({"field": field} if field else {})})
-    allergies, nka = _allergies(data)
+    allergies, nka, _ = problems.allergies(data)
     for a in allergies:
         add("allergies", allergy_line(a), "records")
     if nka and not allergies:
