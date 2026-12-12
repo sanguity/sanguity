@@ -483,6 +483,22 @@ def has(db, pid):
     return r is not None and any(p and os.path.isfile(p) for p in (r["watch_file"], side_path(pid)))
 
 
+def stamp(db, pid):
+    """(#1669) What says the profile's watch summary changed, without reading it: for its watch file and the import
+    kept beside it, (path, st_mtime_ns, st_size), or (path, None, None) when there's none; () for no such profile."""
+    r = db.execute("SELECT watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
+    if r is None:
+        return ()
+    out = ()
+    for p in (r["watch_file"], side_path(pid)):
+        try:
+            st = os.stat(p) if p else None
+        except OSError:
+            st = None
+        out += ((p, st.st_mtime_ns, st.st_size) if st else (p, None, None),)
+    return out
+
+
 def load(db, pid):
     """What the Health tab reads: the profile's watch file with any import kept beside it merged in (the watch
     file winning, but over a day typed in on Sources, #822), or None when there is neither."""

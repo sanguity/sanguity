@@ -8,8 +8,9 @@ activity as opened on Household, once a session. Fictional data only.
 
   python3 tests/test_household.py
 """
-import atexit, os, shutil, sys, tempfile, unittest
+import atexit, json, os, shutil, sys, tempfile, unittest
 from datetime import date
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-household-test-")
@@ -24,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, household, main, med_reminders   # noqa: E402
+from server import accounts, calendar, clock, crypto, db as dbm, household, main, med_reminders, profiles, records, watch_store   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -139,6 +140,151 @@ class Doses(unittest.TestCase):
         self.assertEqual(need, [{"med": "b", "name": "b", "amount": None, "unit": ""}, {"med": "o", "name": "O", "amount": None, "unit": ""}])
         _, need = household.today_doses({"o": M("O")}, [L("o", [], asneeded=True, **{"from": "2026-12-12"})], [], DAY)
         self.assertEqual(need, [])
+
+
+NOON = "2026-12-11T17:00:00+00:00"   # noon in New York, robin's zone
+MEDS = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional meds",
+        "events": [{"id": 1, "t": "2026-06-01", "k": "med", "title": "Fictionamide 10 mg tablet", "sub": ""},
+                   {"id": 2, "t": "2026-06-01", "k": "med", "title": "Examplol 5 mg tablet", "sub": ""},
+                   {"id": 3, "t": "2026-06-01", "k": "med", "title": "Ondamplex 4 mg tablet", "sub": ""}],
+        "details": {}, "labs": [], "costs": [],
+        "upcoming": [{"t": "2026-12-15T09:30:00", "title": "Oncology follow-up (fictional)", "where": "Maple Grove Clinic (fictional)",
+                      "who": "Dr. Example (fictional)"},
+                     {"t": "2026-12-12", "title": "Bloodwork (fictional)", "where": "Maple Grove Lab (fictional)"},
+                     {"t": "2027-01-20", "title": "Scan (fictional)"},
+                     {"t": "2026-12-10", "title": "Yesterday's visit (fictional)"}]}
+UPCOMING = {"events": [], "details": {}, "labs": [], "costs": [], "upcoming": MEDS["upcoming"]}
+EVERY = list(med_reminders.DAYS)
+
+
+def new_profile(name, owner, **others):
+    """A profile of owner's, the others members by their role (name=role); its id."""
+    db = dbm.connect()
+    try:
+        with dbm.transaction(db):
+            pid = profiles.create_profile(db, name, owner_id=UID[owner])
+            for who, role in others.items():
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (UID[who], pid, role))
+        return pid
+    finally:
+        db.close()
+
+
+def store(pid, data, origin="dataset"):
+    db = dbm.connect()
+    try:
+        with dbm.transaction(db):
+            return records.store(db, pid, data, origin)
+    finally:
+        db.close()
+
+
+def add_line(c, pid, med, times, **kw):
+    r = c.post(f"/api/profiles/{pid}/medications/reminders", headers=H,
+               json={"med": med, "times": times, "days": EVERY, "start": "2026-12-01", "tz": "America/New_York", **kw})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def log_dose(c, pid, t, med="fictionamide", **kw):
+    r = c.post(f"/api/profiles/{pid}/medications/doses", headers=H, json={"med": med, "t": t, "status": "taken", **kw})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def watch_summary(pid, rows):
+    """A sealed watch summary with these med_doses rows, as the profile's watch file."""
+    path = watch_store.own_path(pid)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    crypto.write_file(path, json.dumps({"tz": "America/New_York", "med_doses": rows}).encode())
+    db = dbm.connect()
+    try:
+        with dbm.transaction(db):
+            db.execute("UPDATE profiles SET watch_file=? WHERE id=?", (path, pid))
+    finally:
+        db.close()
+
+
+class Digest(unittest.TestCase):
+    """household.digest: each profile's inputs kept until its records, phone file or the day change."""
+
+    @classmethod
+    def setUpClass(cls):
+        clock.start(NOON)
+        cls.c = {"robin": login("robin")}
+        cls.c["robin"].put("/api/settings/user/dates.timeZone", json={"value": "America/New_York"}, headers=H)
+        cls.pid = new_profile("Digest (fictional)", "robin")
+        store(cls.pid, MEDS)
+        add_line(cls.c["robin"], cls.pid, "fictionamide", ["08:00", "20:00"])
+        cls.bare_pid = new_profile("Digest bare (fictional)", "robin")
+        store(cls.bare_pid, UPCOMING)
+        cls.db = dbm.connect()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        clock.start(None)
+
+    def test_kept_until_something_changes(self):
+        db = self.db
+        # weakened: assemble wrapped (still run) only to count the times the records are put together
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as built:
+            a = household.digest(db, self.pid)
+            b = household.digest(db, self.pid)
+            self.assertIs(a, b)
+            self.assertLessEqual(built.call_count, 1)
+            log_dose(self.c["robin"], self.pid, "2026-12-11T08:05")   # the revision moves
+            c = household.digest(db, self.pid)
+            self.assertIsNot(c, a)
+            self.assertIn("2026-12-11T08:05", [d["t"] for d in c["doses"]])
+
+    def test_what_it_holds(self):
+        got = household.digest(self.db, self.pid)
+        self.assertEqual(set(got["meds"]), {"fictionamide", "examplol", "ondamplex"})
+        self.assertEqual(got["meds"]["fictionamide"]["name"], "Fictionamide 10 mg tablet")
+        self.assertEqual([r["times"] for r in got["lines"]], [["08:00", "20:00"]])
+        self.assertIsNone(household.digest(self.db, 999_999))
+
+    def test_never_enters_the_records_cache(self):
+        records.forget()
+        household.digest(self.db, self.pid)
+        self.assertNotIn(self.pid, records._cache)
+
+    def test_a_profile_without_a_schedule_isnt_put_together(self):
+        # weakened: assemble replaced by a failure, to show a profile with no schedule line never puts its records together
+        with mock.patch.object(records, "assemble", side_effect=AssertionError("assembled")):
+            got = household.digest(self.db, self.bare_pid)
+        self.assertEqual((got["meds"], len(got["upcoming"])), ({}, 4))
+
+    def test_a_new_day_rebuilds(self):
+        a = household.digest(self.db, self.pid)
+        clock.start("2026-12-12T17:00:00+00:00")
+        try:
+            self.assertIsNot(household.digest(self.db, self.pid), a)
+        finally:
+            clock.start(NOON)
+
+    def test_a_new_watch_file_rebuilds(self):
+        pid = new_profile("Digest phone (fictional)", "robin")
+        store(pid, MEDS)
+        add_line(self.c["robin"], pid, "fictionamide", ["08:00"])
+        a = household.digest(self.db, pid)
+        self.assertEqual(a["phone"], [])
+        watch_summary(pid, [["2026-12-11T13:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"],
+                            ["2026-11-01T13:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]])
+        b = household.digest(self.db, pid)
+        self.assertIsNot(b, a)
+        self.assertEqual([r[0] for r in b["phone"]], ["2026-12-11T13:05:00Z"])   # weeks before: not kept
+
+    def test_forget(self):
+        household.digest(self.db, self.pid)
+        records.forget(self.pid)
+        self.assertNotIn(self.pid, household._digests)
+
+    def test_appointments_unchanged(self):
+        rows = calendar.upcoming_rows(self.db, self.pid)
+        self.assertEqual(calendar.pick(rows, date(2026, 12, 11)), calendar.appointments(self.db, self.pid, date(2026, 12, 11)))
+        self.assertEqual([a["day"].isoformat() for a in calendar.pick(rows, date(2026, 12, 11))], ["2026-12-12", "2026-12-15", "2027-01-20"])
 
 
 if __name__ == "__main__":

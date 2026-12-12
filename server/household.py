@@ -16,9 +16,10 @@ A schedule line's times are wall-clock times of its own (med_reminders): "08:00"
 It says what a schedule gives and what was logged; it never says a dose should be taken, or that one was missed.
 Each profile's inputs are kept in memory (digest), never written, and nothing of them goes to a log line.
 """
+import json, threading
 from datetime import date, timedelta
 
-from . import med_log
+from . import clock, med_log
 
 MOST_DOSES = 20        # a profile's scheduled doses listed; the rest counted (doses_more)
 HOUSEHOLD_MOST = 30    # profiles in one answer; the rest counted (more)
@@ -96,3 +97,84 @@ def today_doses(meds, lines, doses, day):
     got.sort(key=lambda d: (d["at"], d["name"].lower(), d["med"]))
     need.sort(key=lambda d: (d["name"].lower(), d["med"]))
     return got, need
+
+
+# ---------------------------------------------------------------- each profile's inputs, kept (the digest)
+# Putting a profile's medications together decrypts all its records: a household of five opened each morning would
+# do it five times a load. What a profile's part reads is kept here in memory, never written, per profile, until its
+# records change (records_rev moves on every dose, schedule line, follow-up and import), its phone file changes, or
+# the server's day turns (the doses kept are the days around it). Never in records' 4-profile cache: opening Household
+# mustn't push out the profile someone has open. Read only for a profile the caller is a member of (build()).
+_digests, _lock = {}, threading.Lock()
+
+
+def _key(db, pid):
+    from . import watch_store
+    r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+    if r is None:
+        return None
+    return r["records_rev"], r["created"], watch_store.stamp(db, pid), clock.today().isoformat()
+
+
+def _meds(db, pid, rev):
+    """{key: {"name", "spans", "start", "stop", "gaps"}} of the medications the records page lists (none hidden)."""
+    from . import medications, records
+    body = records.cached_body(pid, rev)
+    data = json.loads(body) if body else (records.assemble(db, pid) or {})
+    out = {}
+    for m in data.get("medications") or []:
+        if isinstance(m, dict) and m.get("key"):
+            out[m["key"]] = {"name": m.get("name") or "", "start": m.get("start"), "stop": m.get("stop"),
+                             "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open"))}
+                                       for x in m.get("spans") or [] if isinstance(x, dict)],
+                             "gaps": medications.gaps(m)}
+    return out
+
+
+def _read(db, pid, key):
+    from . import calendar, followups, med_reminders, watch_store
+    today = date.fromisoformat(key[3])
+    near = lambda n: ((today - timedelta(days=n)).isoformat(), (today + timedelta(days=n)).isoformat())   # noqa: E731
+    lines = med_reminders.listing(db, pid)
+    meds, phone = {}, []
+    if any(not r.get("paused") for r in lines):
+        meds = _meds(db, pid, key[:2])
+        lo, hi = near(DOSE_DAYS + 1)
+        rows = (watch_store.load(db, pid) or {}).get("med_doses") or []
+        phone = [r for r in rows if isinstance(r, list) and r and lo <= str(r[0])[:10] <= hi]
+    lo, hi = near(DOSE_DAYS)
+    doses = [{"id": d["id"], "med": d["med"], "t": d["t"], "status": d["status"], "slot": d["slot"], "asneeded": d["asneeded"]}
+             for d in med_log.listing(db, pid) if lo <= str(d["t"] or "")[:10] <= hi]
+    fus = [{"id": f["id"], "text": f.get("text") or "", "due": f["due"],
+            "about": {"id": f["about"].get("id"), "title": f["about"].get("title") or ""} if isinstance(f.get("about"), dict) else None}
+           for f in followups.listing(db, pid) if not f.get("done") and f.get("due")]
+    return {"meds": meds, "lines": lines, "doses": doses, "phone": phone, "followups": fus,
+            "upcoming": calendar.upcoming_rows(db, pid)}
+
+
+def digest(db, pid):
+    """The profile's inputs for today: {"meds", "lines", "doses", "phone", "followups", "upcoming"}, kept until its
+    records, its phone file or the server's day change; None for no such profile. The medications are put together
+    only for a profile with a schedule line not paused. The caller checks the membership first."""
+    from . import records
+    with records._snapshot(db):   # the key and what it keys read from one state of the database
+        key = _key(db, pid)
+        if key is None:
+            return None
+        with _lock:
+            hit = _digests.get(pid)
+            if hit and hit["key"] == key:
+                return hit["part"]
+        part = _read(db, pid, key)
+    with _lock:
+        _digests[pid] = {"key": key, "part": part}
+    return part
+
+
+def forget(pid=None):
+    """Drop what's kept for a profile (records.forget calls it), or for all."""
+    with _lock:
+        if pid is None:
+            _digests.clear()
+        else:
+            _digests.pop(pid, None)
