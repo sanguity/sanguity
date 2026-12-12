@@ -17,16 +17,17 @@ by a route that already exists, and is gone from the list once it is.
             tag) is no answer, so the payment stays listed.
   dates     a record or a day of lab results dated where no record can be: ahead of today (after today and a day's
             slack for a time zone ahead, as importers.ahead_of_today), before the person's birth date (a day's slack,
-            only with a birth date), or before 1900 (a placeholder like 0001-01-01). 1970-01-01 is never one: it's
-            the day a missing time reads as, and a real day too. One item per record and per (import, day) of lab
-            results, never per result; corrected with an edit (edits.py) or the import undone.
+            only with a birth date), or on or before 1900-01-01 (a placeholder like 0001-01-01 or 1900-01-01).
+            1970-01-01 is never one: it's the day a missing time reads as, and a real day too. One item per record and
+            per (import, day) of lab results, never per result; corrected with an edit (edits.py) or the import undone.
 
 Imports and portals are read each time: jobs and connections change without the records' revision. The other three
 are read from the records the page loads (records.page, cached per records revision), and what they find
 is kept per profile for (the records' revision, the birth date, today): the birth date is a setting, which doesn't
 move the revision, and "ahead of today" moves with the day.
 
-Each section lists at most LISTED items; its count is of them all (crossmatch lists its own pairs up to its LISTED).
+Each section lists at most LISTED items (results and payments LISTED each, so neither pushes the other off); its
+count is of them all (crossmatch lists its own pairs up to its LISTED).
 Each item's ref is a keyed hash (security.pepper_mac) of what identifies it, so it names the item across reads
 without saying what it is.
 """
@@ -105,13 +106,13 @@ def dates(data, birth, today):
     if _day(birth):
         try:
             before = (date.fromisoformat(birth) - timedelta(days=1)).isoformat()
-        except ValueError:
+        except (ValueError, OverflowError):   # a birth date of 0001-01-01 has no day before it
             before = None
 
     def why(d):
         if d == NEVER:
             return None
-        if d < TOO_EARLY:
+        if d <= TOO_EARLY:
             return "too_early"
         if before and d < before:
             return "before_birth"
@@ -165,9 +166,10 @@ def records_part(db, pid, uid):
             _cache[pid] = _cache.pop(pid)   # most recently used last
             return hit["part"]
     data = json.loads(got[0])
-    same = same_results(data) + same_payments(data, oop.marks(db, pid))
+    results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
     found = dates(data, birth, today)
-    part = {"rev": got[1], "same": same[:LISTED], "dates": found[:LISTED], "counts": {"same": len(same), "dates": len(found)}}
+    part = {"rev": got[1], "same": results[:LISTED] + pays[:LISTED], "dates": found[:LISTED],   # payments never pushed off by results
+            "counts": {"same": len(results) + len(pays), "dates": len(found)}}
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = {"key": key, "part": part}

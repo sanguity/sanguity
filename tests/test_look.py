@@ -2,7 +2,7 @@
 """Waiting for you (needs-a-look 1, server/look.py): what's listed and counted. Possibly the same result (crossmatch's
 own pairs, by their own ref, gone once decided); possibly the same payment (counted once on evidence, or twice with
 none, until a person says, an HSA tag not being an answer); dates that can't be right (ahead of today, before the
-birth date, before 1900; never 1970-01-01), one item per record and per import's lab day, never per result; a birth
+birth date, on or before 1900-01-01; never 1970-01-01), one item per record and per import's lab day, never per result; a birth
 date changed reaching a list kept; each section bounded, its count not. Imports left at their preview, not one with
 nothing in it (#534); portals that need you, only while connected sources are on; the count the list's. Fictional data
 only.
@@ -174,7 +174,7 @@ class Look(unittest.TestCase):
         data, today = self.data(), date(2026, 12, 12)
         got = look.dates(data, "1980-01-01", today)
         self.assertEqual([(x["t"], x["why"]) for x in got if x["kind"] != "lab"],
-                         [("0001-01-01", "too_early"), ("1900-01-01", "before_birth"), ("1979-12-30", "before_birth"),
+                         [("0001-01-01", "too_early"), ("1900-01-01", "too_early"), ("1979-12-30", "before_birth"),
                           ("2026-12-14", "ahead")])
         lab = [x for x in got if x["kind"] == "lab"]
         self.assertEqual([(x["t"], x["n"], x["why"], x["title"]) for x in lab], [("2028-03-04", 12, "ahead", "Lab results")])
@@ -185,9 +185,11 @@ class Look(unittest.TestCase):
         self.assertEqual(len({x["ref"] for x in got}), len(got))
         self.assertTrue(all(len(x["ref"]) == 32 for x in got))
         self.assertEqual([x["t"] for x in got], sorted(x["t"] for x in got), "oldest first")
-        # with no birth date: nothing before it, and 1900-01-01 itself isn't before 1900
+        # with no birth date: nothing before it; 1900-01-01, a placeholder, is too early all the same
         self.assertEqual([(x["t"], x["why"]) for x in look.dates(data, "", today) if x["kind"] != "lab"],
-                         [("0001-01-01", "too_early"), ("2026-12-14", "ahead")])
+                         [("0001-01-01", "too_early"), ("1900-01-01", "too_early"), ("2026-12-14", "ahead")])
+        # a birth date the calendar can't go a day before never fails the list
+        self.assertEqual([x["why"] for x in look.dates(data, "0001-01-01", today) if x["t"] == "0001-01-01"], ["too_early"])
         self.assertNotIn("1970-01-01", {x["t"] for x in look.dates(data, "1990-01-01", today)}, "never an item")
 
     def test_birth_date_change_reaches_a_cached_list(self):
@@ -204,6 +206,15 @@ class Look(unittest.TestCase):
         self.store({"events": [event(n, "0001-01-01", "Placeholder") for n in range(1, 601)], "labs": [], "costs": []})
         part = self.part()
         self.assertEqual((len(part["dates"]), part["counts"]["dates"]), (look.LISTED, 600))
+
+    def test_results_and_payments_listed_apart(self):
+        # results never push payments off the list: each cut to LISTED on its own, counted whole
+        self.results_pair()
+        self.store(payments_file(("2026-12-02", 25.0)), "Payments A")
+        self.store(payments_file(("2026-12-02", 25.0)), "Payments B")
+        with mock.patch.object(look, "LISTED", 1):
+            part = self.part()
+        self.assertEqual(([x["kind"] for x in part["same"]], part["counts"]["same"]), (["result", "payment"], 2))
 
     def test_no_records_nothing_listed(self):
         part = self.part()
