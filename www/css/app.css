@@ -3425,7 +3425,7 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
   body:has(>header.topbar){padding-left:calc(var(--side-w) + env(safe-area-inset-left,0px))}
   header.topbar{position:fixed;inset:0 auto 0 0;width:calc(var(--side-w) + env(safe-area-inset-left,0px));flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:var(--sp-1);
     padding:var(--sp-4) var(--sp-3) 0 calc(var(--sp-3) + env(safe-area-inset-left,0px));border:0;
-    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--side-line) transparent;scroll-padding-bottom:calc(var(--foot-h,120px) + var(--sp-2))}   /* (focus clear of its foot) */
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--side-line) transparent;scroll-padding-bottom:calc(var(--side-foot-h,120px) + var(--sp-2))}   /* (focus clear of its foot) */
   header.topbar .brand-name{padding:var(--sp-1) var(--sp-2) var(--sp-3)}
   /* the profile shown, a row on the current one's ground (above); its name cut short in it, its role and caret kept */
   header.topbar .profile-pick>.menu{flex:1 1 auto}
@@ -3494,7 +3494,7 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
   body:has(>header.topbar){padding-left:calc(var(--rail-w) + env(safe-area-inset-left,0px))}
   header.topbar{position:fixed;inset:0 auto 0 0;width:calc(var(--rail-w) + env(safe-area-inset-left,0px));flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:var(--sp-1);
     padding:var(--sp-3) var(--sp-1) 0 calc(var(--sp-1) + env(safe-area-inset-left,0px));border:0;
-    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--side-line) transparent;scroll-padding-bottom:calc(var(--foot-h,120px) + var(--sp-2))}   /* (focus clear of its foot; its scrollbar the sidebar's, thin, so a short window shows the column scrolls) */
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--side-line) transparent;scroll-padding-bottom:calc(var(--side-foot-h,120px) + var(--sp-2))}   /* (focus clear of its foot; its scrollbar the sidebar's, thin, so a short window shows the column scrolls) */
   header.topbar>:not(.spacer){flex-shrink:0}   /* (a short window scrolls the column, nothing in it squeezed) */
   header.topbar .brand-name{justify-content:center;padding:var(--sp-1) 0 var(--sp-2)}
   header.topbar :is(.brand-word,.profile-name,.profile-role,.menu-caret){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
