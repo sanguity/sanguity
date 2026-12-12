@@ -742,6 +742,12 @@ def _payee_words(db, pid):
     return [w for w, _ in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:30]]
 
 
+def _may_choose(name):
+    """(#1164) Whether the importer named, or any when none is (it's picked in the child), reads a file that's chosen
+    from: only then is the profile's claims' words worked out."""
+    return bool(getattr(registry.get(name), "CHOOSES", None)) if name else any(getattr(m, "CHOOSES", None) for m in registry.importers())
+
+
 def _read(db, jid, name, files, pid=None, options=None):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
     holding "signs", "choices" and "choice" where set (#1199, #1164). An importer
@@ -759,7 +765,8 @@ def _read(db, jid, name, files, pid=None, options=None):
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
     reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
     choose = (options or {}).get("choose") or _remembered(db, pid)   # (#1164) the review's reread, or what was chosen last
-    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose, _payee_words(db, pid),
+    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
+                            _payee_words(db, pid) if _may_choose(name) else [],
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
