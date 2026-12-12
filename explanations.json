@@ -1,0 +1,36 @@
+{
+ "_about": "What a lab, a panel, a unit or a word on the page is, in plain words (#1520). Read by server/explanations.py and shown beside the word it explains. An entry says what a test measures and why it is commonly done, or what a word on the page means. It never says anything about a person's own result.",
+ "_review": "Each entry is written or adapted by one contributor and checked by a second against the pages in its checked list, which are public-domain or government pages. reviewed stays false until a clinician has read the entry, and the app says Not reviewed by a clinician yet until then. tests/test_explanations.py runs the checks and the wording lint on every change; python3 -m server.explanations runs them on a draft.",
+ "_style": "Plain English and sentence case. Say what the test measures and why it is commonly done. Never say what a value, a flag or a change in a result means, never compare a result with anything, never give a number that reads as a range or a cut-off, and never address the reader with advice. Adapt public-domain text closely and credit it; never copy the A.D.A.M. encyclopedia, Lab Tests Online or testing.com, Mayo Clinic, Cleveland Clinic, UpToDate or Wikipedia.",
+ "sources": {
+  "medlineplus": {"credit": "Adapted from MedlinePlus, U.S. National Library of Medicine", "licence": "public domain (U.S. government work)"},
+  "nci": {"credit": "Adapted from the National Cancer Institute", "licence": "free of copyright unless noted"},
+  "cdc": {"credit": "Adapted from the U.S. Centers for Disease Control and Prevention", "licence": "public domain"},
+  "sanguity": {"credit": "Written for Sanguity", "licence": "AGPL-3.0, with the app"}
+ },
+ "labs": [
+  {"labs": ["718-7"],
+   "measures": "Hemoglobin is the protein in red blood cells that carries oxygen from the lungs to the rest of the body. This test measures how much of it is in the blood.",
+   "why": "It's part of a complete blood count, often done at a checkup and to follow a condition or treatment that affects blood cells.",
+   "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/hemoglobin-test/"], "reviewed": false},
+  {"labs": ["777-3"],
+   "measures": "Platelets are small cell fragments in the blood that help it clot and stop bleeding. This test counts how many platelets are in a sample of blood.",
+   "why": "It's part of a complete blood count, often done at a checkup, to look into bleeding or bruising, or to follow a treatment that affects the blood.",
+   "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/platelet-tests/"], "reviewed": false},
+  {"labs": ["2160-0"],
+   "measures": "Creatinine is a waste product made as muscles work. The kidneys filter it out of the blood, and this test measures how much of it is in the blood.",
+   "why": "It's often part of a metabolic panel, done to check how well the kidneys are working or to follow a condition or medicine that affects them.",
+   "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/creatinine-test/"], "reviewed": false},
+  {"labs": ["1742-6"],
+   "measures": "ALT (alanine aminotransferase) is an enzyme found mostly in the liver. This test measures how much of it is in the blood.",
+   "why": "It's often part of a liver or metabolic panel, done at a checkup or to follow a liver condition or a medicine that can affect the liver.",
+   "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/alt-blood-test/"], "reviewed": false},
+  {"labs": ["2951-2"],
+   "measures": "Sodium is a mineral, one of the electrolytes, that helps control the amount of water in and around cells and helps nerves and muscles work. This test measures how much of it is in the blood.",
+   "why": "It's part of a basic or comprehensive metabolic panel, often done at a checkup or to follow a condition or medicine that affects the body's fluids.",
+   "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/sodium-blood-test/"], "reviewed": false}
+ ],
+ "panels": [],
+ "units": [],
+ "terms": []
+}

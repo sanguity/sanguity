@@ -15,13 +15,13 @@ connection, #59); the checked addresses are for reviewers and never reach the pa
 check() on the file; python3 -m server.explanations [FILE] runs it on a draft. SANGUITY_EXPLANATIONS points elsewhere
 (tests only).
 """
-import json, os, re, sys, urllib.parse
+import functools, json, os, re, sys, urllib.parse
 
 from . import lab_keys, lab_pages, presets
 from .importers import common
 
-EXPLANATIONS_FILE = os.environ.get("SANGUITY_EXPLANATIONS") or os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), os.pardir, "explanations.json")
+EXPLANATIONS_FILE = os.environ.get("SANGUITY_EXPLANATIONS") or os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, "explanations.json"))
 
 # where an entry's words may come from: public-domain or government text, or Sanguity's own. Another source is a
 # reviewed decision (#1520): it joins here, with why, and in the file's sources with its credit and licence.
@@ -315,6 +315,50 @@ def check(doc, size=None):
     if size >= MAX_BYTES:
         bad.append(f"The file is {size} bytes: it must stay under {MAX_BYTES} bytes.")
     return bad
+
+
+@functools.lru_cache(maxsize=None)
+def load():
+    """The checked file (EXPLANATIONS_FILE, read at the call), or ExplanationsError saying what's wrong. A failure is
+    never kept: the cache holds only a file that passed, so a fixed file is read again at the next call."""
+    with open(EXPLANATIONS_FILE, encoding="utf-8") as f:
+        doc = json.load(f)
+    bad = check(doc, os.path.getsize(EXPLANATIONS_FILE))
+    if bad:
+        raise ExplanationsError("explanations.json: " + " ".join(bad))
+    return doc
+
+
+@functools.lru_cache(maxsize=None)
+def index():
+    """What the page reads (GET /api/explanations): each entry's text and credit, and the codes, spellings, panel
+    names, units and places that find it. Nothing else: no checked address, allow or house rules."""
+    doc = load()
+    credit = {k: v["credit"] for k, v in doc["sources"].items()}
+    labs, codes, names = [], {}, {}
+    for n, e in enumerate(doc["labs"]):
+        labs.append({"measures": e["measures"], "why": e["why"], "credit": credit[e["source"]], "reviewed": e["reviewed"]})
+        for lab in e["labs"]:
+            if presets.loinc_ok(lab):
+                codes[lab] = n
+            for sp in lab_keys.spellings(lab)[1]:
+                names[sp] = n
+        for a in e.get("aka", []):
+            names[a.lower()] = n
+    panels, panel_names = [], {}
+    for n, e in enumerate(doc["panels"]):
+        panels.append({"text": e["text"], "credit": credit[e["source"]], "reviewed": e["reviewed"], "page": e.get("page")})
+        for x in e["names"] + e.get("aka", []):
+            panel_names[common.panel_name(x).lower()] = n
+    units = {unit_key(u): {"says": e["says"], "text": e["text"]} for e in doc["units"] for u in e["units"]}
+    terms, places = {}, {}
+    for e in doc["terms"]:
+        terms[e["id"]] = {"group": e["group"], "term": e["term"], "text": e["text"], "credit": credit[e["source"]],
+                          "where": list(e["where"])}
+        for p in e["where"]:
+            places.setdefault(p, []).append(e["id"])
+    return {"labs": labs, "codes": codes, "names": names, "panels": panels, "panelNames": panel_names, "units": units,
+            "terms": terms, "places": places}
 
 
 def main(argv):

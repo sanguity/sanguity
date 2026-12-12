@@ -19,7 +19,10 @@ for d in ("records", "keys", "build", "config", "profiles"):
     os.makedirs(os.path.join(TMP, d), exist_ok=True)
 sys.path.insert(0, ROOT)
 
-from server import explanations, lab_keys, lab_pages   # noqa: E402
+from fastapi.testclient import TestClient   # noqa: E402
+
+from server import accounts, db as dbm, explanations, lab_keys, lab_pages, main, presets, profiles as prof, units as units_mod   # noqa: E402
+from server.importers import common   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -56,6 +59,184 @@ def bad(change, size=None):
 
 
 L0 = lambda d: d["labs"][0]   # noqa: E731
+
+
+def explained(name, code=None):
+    """The entry the page would show, as test-pages.js matches: by code, then by name."""
+    ix = explanations.index()
+    n = ix["codes"].get(code or "")
+    return n if n is not None else ix["names"].get(name.strip().lower())
+
+
+# lab keys (a code, else a lab-aliases.json name) with no entry and none planned, each with why: filled by the text
+# slices (3-6) as they meet them
+NO_EXPLANATION = {}
+# lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it
+KNOWN_MISSING = {
+    "10334-1",
+    "10835-7",
+    "11011-4",
+    "11253-2",
+    "13457-7",
+    "13954-3",
+    "13964-2",
+    "13965-9",
+    "13967-5",
+    "14334-7",
+    "1504-0",
+    "1518-0",
+    "1558-6",
+    "16128-1",
+    "1751-7",
+    "17849-1",
+    "17861-6",
+    "1798-8",
+    "1834-1",
+    "1884-6",
+    "19123-9",
+    "1920-8",
+    "1952-1",
+    "1975-2",
+    "1988-5",
+    "2028-9",
+    "2039-6",
+    "20447-9",
+    "20507-0",
+    "2075-0",
+    "2085-9",
+    "2093-3",
+    "21198-7",
+    "2132-9",
+    "2142-8",
+    "2147-7",
+    "2157-6",
+    "2162-6",
+    "2243-4",
+    "2276-4",
+    "2284-8",
+    "2324-2",
+    "2345-7",
+    "23905-3",
+    "24467-3",
+    "2458-8",
+    "2465-3",
+    "2498-4",
+    "2500-7",
+    "2502-3",
+    "2532-0",
+    "2571-8",
+    "26446-5",
+    "26507-4",
+    "26523-1",
+    "2701-1",
+    "2731-8",
+    "2777-1",
+    "2823-3",
+    "2828-2",
+    "2842-3",
+    "2857-1",
+    "2885-2",
+    "2889-4",
+    "2890-2",
+    "2915-7",
+    "29247-4",
+    "2955-3",
+    "2956-1",
+    "2986-8",
+    "3013-0",
+    "3016-3",
+    "3024-7",
+    "30341-2",
+    "30376-8",
+    "3040-3",
+    "30433-7",
+    "30446-9",
+    "3051-0",
+    "3053-6",
+    "30567-2",
+    "3084-1",
+    "3087-4",
+    "30934-4",
+    "3094-0",
+    "31017-7",
+    "3167-4",
+    "3173-2",
+    "32284-2",
+    "3255-7",
+    "33358-3",
+    "33762-6",
+    "33944-0",
+    "3432-2",
+    "3520-4",
+    "36916-5",
+    "38445-3",
+    "3948-7",
+    "3968-5",
+    "4086-5",
+    "42595-9",
+    "43396-1",
+    "4485-9",
+    "4498-2",
+    "4544-3",
+    "4548-4",
+    "4576-5",
+    "4625-0",
+    "48378-4",
+    "48495-6",
+    "5130-0",
+    "5196-1",
+    "53115-2",
+    "5385-0",
+    "56888-1",
+    "5905-5",
+    "62292-8",
+    "6301-6",
+    "6687-8",
+    "6690-2",
+    "6768-6",
+    "6874-2",
+    "69380-4",
+    "6948-4",
+    "6968-2",
+    "6969-0",
+    "704-7",
+    "706-2",
+    "711-2",
+    "713-8",
+    "71695-1",
+    "731-0",
+    "736-9",
+    "740-1",
+    "742-7",
+    "74661-0",
+    "749-2",
+    "751-8",
+    "764-1",
+    "769-0",
+    "770-8",
+    "771-6",
+    "785-6",
+    "786-4",
+    "787-2",
+    "789-8",
+    "8098-6",
+    "8099-4",
+    "8123-2",
+    "9318-7",
+    "98979-8",
+    "Antithrombin Activity",
+    "CMV PCR",
+    "CMV PCR (log)",
+    "D-Dimer",
+    "NRBC",
+    "Promyelocytes Relative",
+    "Squamous Epithelial Cells, UA",
+}
+KNOWN_MISSING_DEMO = {"Automated Abs Neutrophil Cnt", "Lymphocytes Absolute", "WBC", "AST", "Total Bilirubin",
+                      "Potassium, Blood", "Magnesium"}
+KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
+                        "Viral load", "Hepatitis", "Urine"}      # slice 8
+KNOWN_MISSING_UNITS = {"k/ul", "g/dl", "u/l", "mg/dl", "mmol/l", "umol/l", "g/l"}   # slice 7
 P0, U0, T0 = (lambda d: d["panels"][0]), (lambda d: d["units"][0]), (lambda d: d["terms"][0])   # noqa: E731
 
 
@@ -226,6 +407,94 @@ class Lint(unittest.TestCase):
             r = run(worse)
             self.assertEqual(r.returncode, 1)
             self.assertIn("“high”", r.stdout)
+
+
+class File(unittest.TestCase):
+    """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
+
+    def test_the_file_passes_and_loads(self):
+        doc = read(os.path.join(ROOT, "explanations.json"))
+        self.assertEqual(explanations.check(doc, os.path.getsize(os.path.join(ROOT, "explanations.json"))), [])
+        self.assertEqual(explanations.load()["labs"], doc["labs"])
+        self.assertEqual(set(doc["sources"]), set(explanations.SOURCES), "a new source is a reviewed decision (#1520 decision 5)")
+
+    def test_index_holds_the_text_and_nothing_else(self):
+        ix = explanations.index()
+        self.assertEqual(set(ix), {"labs", "codes", "names", "panels", "panelNames", "units", "terms", "places"})
+        self.assertTrue(all(set(x) == {"measures", "why", "credit", "reviewed"} for x in ix["labs"]))
+        self.assertNotIn("checked", json.dumps(ix))
+        self.assertNotIn("http", json.dumps(ix["labs"]))
+        h = explained("", "718-7")
+        self.assertEqual(ix["labs"][h]["credit"], "Adapted from MedlinePlus, U.S. National Library of Medicine")
+        self.assertFalse(ix["labs"][h]["reviewed"])
+        for s in ("Hemoglobin", "HGB", "hemoglobin"):
+            self.assertEqual(explained(s), h, s)
+        self.assertEqual(explained("Platelets"), explained("", "777-3"), "a display name's spelling")
+        self.assertIsNone(explained("Blood pressure, systolic", "8480-6"))
+
+    def test_index_of_panels_units_and_terms(self):   # the fictional GOOD file, through a copy on disk
+        with tempfile.TemporaryDirectory() as t:
+            path = os.path.join(t, "explanations.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({**GOOD, "terms": GOOD["terms"] + [{"id": "flag-high", "group": "results", "term": "▲ High",
+                                                             "where": ["lab-results", "latest"], "source": "sanguity",
+                                                             "text": "The report marked this result high."}]}, f)
+            was = explanations.EXPLANATIONS_FILE
+            try:
+                explanations.EXPLANATIONS_FILE = path
+                explanations.load.cache_clear(), explanations.index.cache_clear()
+                ix = explanations.index()
+            finally:
+                explanations.EXPLANATIONS_FILE = was
+                explanations.load.cache_clear(), explanations.index.cache_clear()
+        self.assertEqual(ix["panels"], [{"text": GOOD["panels"][0]["text"], "credit": GOOD["sources"]["medlineplus"]["credit"],
+                                         "reviewed": False, "page": GOOD["panels"][0]["page"]}])
+        self.assertEqual(ix["panelNames"], {"blood count": 0, "cbc w/ auto diff": 0})
+        self.assertEqual(ix["units"], {"g/dl": {"says": "grams per decilitre", "text": GOOD["units"][0]["text"]}})
+        self.assertEqual(ix["terms"]["plan-paid"], {"group": "costs", "term": "Plan paid", "text": GOOD["terms"][0]["text"],
+                                                    "credit": "Written for Sanguity", "where": ["claim", "costs-claims"]})
+        self.assertEqual(ix["places"], {"claim": ["plan-paid"], "costs-claims": ["plan-paid"], "lab-results": ["flag-high"],
+                                        "latest": ["flag-high"]})
+        self.assertNotIn("healthcare.gov", json.dumps(ix))
+
+    def test_every_entry_resolves_through_lab_keys(self):
+        for n, e in enumerate(explanations.load()["labs"]):
+            for lab in e["labs"]:
+                name, sp = lab_keys.spellings(lab)
+                self.assertTrue(all(explanations.index()["names"][s] == n for s in sp), lab)
+
+    def test_the_shipped_text_passes_the_lint_with_no_allow(self):   # slice 1's entries need no signed exception
+        self.assertTrue(all("allow" not in e for e in explanations.load()["labs"]))
+
+
+class Coverage(unittest.TestCase):
+    """What has an entry: equalities, not subsets, so a slice that writes an entry must take it off its list."""
+
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, "-I", os.path.join(ROOT, "demo", "generate.py"), d, "--end", "2026-11-15"],
+                           check=True, stdout=subprocess.DEVNULL)
+            cls.demo_labs = read(os.path.join(d, "data.json"))["labs"]
+
+    def test_coverage_of_lab_aliases_and_condition_presets(self):
+        keys = {d.get("loinc") or n for n, d in common.lab_defs().items()} | {c for cond in presets.load()["conditions"] for c in cond["labs"]}
+        self.assertEqual(len(keys), 163)
+        missing = {k for k in keys if explained(k if not presets.loinc_ok(k) else "", k if presets.loinc_ok(k) else None) is None}
+        self.assertEqual(missing, set(NO_EXPLANATION) | KNOWN_MISSING)
+        self.assertEqual(set(NO_EXPLANATION) & KNOWN_MISSING, set())
+        self.assertTrue(all(isinstance(v, str) and v for v in NO_EXPLANATION.values()), "each with why")
+
+    def test_coverage_of_the_demo(self):
+        self.assertTrue(self.demo_labs)
+        self.assertEqual({s["name"] for s in self.demo_labs if explained(s["name"], s.get("loinc")) is None}, KNOWN_MISSING_DEMO)
+
+    def test_coverage_of_panels_and_units(self):
+        panels = set(common._aliases_file()["panels"])
+        self.assertEqual({p for p in panels if p.lower() not in explanations.index()["panelNames"]}, KNOWN_MISSING_PANELS)
+        units = {explanations.unit_key(u) for t in units_mod.TESTS.values() for u in t[:2]} | \
+            {explanations.unit_key(s["unit"]) for s in self.demo_labs}
+        self.assertEqual(units - set(explanations.index()["units"]), KNOWN_MISSING_UNITS)
 
 
 if __name__ == "__main__":
