@@ -91,3 +91,72 @@ function diagBrowser(env, kinds) {
     if (Object.hasOwn(got, field) && diagOk(kind, got[field])) out[field] = got[field];
   return out;
 }
+
+/* the report as text: the person reads it, copies it and downloads it, the one string. answer is the route's
+   {fields, report, issue_template}; browser, diagBrowser's. Each section only when the report has it, each field in
+   fields' order, only those fields name and only a value of its type: an unknown key is never shown. */
+const DIAG_SECTIONS = [["sanguity", "Sanguity"], ["server", "This server"], ["accounts", "Accounts"], ["backups", "Backups"],
+  ["settings", "Settings that aren't secret"]];
+
+const diagWord = v => v === true ? "yes" : v === false ? "no" : String(v);
+
+function diagLines(kinds, values, skipZero) {
+  const out = [];
+  if (!values || typeof values !== "object" || Array.isArray(values)) return out;
+  for (const [field, kind] of Object.entries(kinds || {})) {
+    if (!Object.hasOwn(values, field) || !diagOk(kind, values[field])) continue;
+    if (skipZero && kind === "int" && values[field] === 0) continue;
+    out.push(`${field}: ${diagWord(values[field])}`);
+  }
+  return out;
+}
+
+/* 0 -> A, 25 -> Z, 26 -> AA, 27 -> AB: a profile's label, by its place in the order the server shuffled */
+function diagLetters(i) {
+  let s = "";
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+  return s;
+}
+
+function diagText(answer, browser) {
+  const fields = answer.fields || {}, report = answer.report || {};
+  const made = report.sanguity && diagOk("day", report.sanguity.made) ? report.sanguity.made : "today";
+  const lines = ["# Sanguity diagnostic report",
+    `Made ${made} by a signed-in person, for a GitHub issue. It holds no names, records, values, addresses or secrets: only versions, switches, numbers and counts. Read it before attaching it.`];
+  const section = (title, body) => { if (body.length) lines.push("", `## ${title}`, ...body); };
+  for (const [key, title] of DIAG_SECTIONS) {
+    let body = diagLines(fields[key], report[key]);
+    if (key === "settings") {
+      const dflt = report.settings_default || {};
+      body = body.map(l => dflt[l.slice(0, l.indexOf(": "))] === false ? `${l} (changed)` : l);
+    }
+    section(title, body);
+  }
+  if (Array.isArray(report.profiles)) {
+    const n = report.profiles.length;
+    lines.push("", "## What you can see", `profiles: ${n}`);
+    if (n) lines.push("Counts not listed are 0.");
+    report.profiles.forEach((p, i) => lines.push("", `### Profile ${diagLetters(i)}`, ...diagLines(fields.profile, p, true)));
+  }
+  section("This browser", diagLines(fields.browser, browser));
+  return lines.join("\n") + "\n";
+}
+
+/* the downloaded file's name, from two of the report's typed fields */
+function diagFileName(report) {
+  return `sanguity-diagnostic-${report.sanguity.version}-${report.sanguity.made}.txt`;
+}
+
+/* "Firefox 140 on Windows", "other browser on Linux", "Safari 18 on other system" */
+function diagBrowserWords(b) {
+  const name = !b.browser || b.browser === "other" ? "other browser"
+    : b.browser_major != null ? `${b.browser} ${b.browser_major}` : b.browser;
+  return `${name} on ${!b.os || b.os === "other" ? "other system" : b.os}`;
+}
+
+/* GitHub's bug form, with the version (the report's, never the footer's label) and the browser filled in; the person
+   opens it, nothing is sent from here */
+function diagIssueUrl(answer, browser) {
+  return "https://github.com/sanguity/sanguity/issues/new?template=" + encodeURIComponent(answer.issue_template) +
+    "&version=" + encodeURIComponent(answer.report.sanguity.version) + "&browser=" + encodeURIComponent(diagBrowserWords(browser));
+}
