@@ -38,10 +38,10 @@ def rx(i, t, supply=None, quantity=None, void=None, pharmacy=None):
     return {"t": t, "id": i, "title": "Fictorin 10 mg tablet", "pharmacy": pharmacy, "supply": supply, "quantity": quantity, "void": void}
 
 
-def line(times, amount, unit, frm, until=None, asneeded=False, paused=False, dose=None, changed=None):
-    """A schedule line as med_reminders.listing() gives it, every day."""
+def line(times, amount, unit, frm, until=None, asneeded=False, paused=False, dose=None, changed=None, days=None):
+    """A schedule line as med_reminders.listing() gives it, every day (or days)."""
     return {"id": 1, "med": "fictorin", "name": "Fictorin", "times": times, "amounts": [{"amount": amount, "unit": unit} for _ in times],
-            "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": frm, "until": until, "tz": "", "asneeded": asneeded, "dose": dose,
+            "days": days or ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": frm, "until": until, "tz": "", "asneeded": asneeded, "dose": dose,
             "on": False, "paused": paused, "by": "robin", "at": 0, "changed": changed, "changed_by": None}
 
 
@@ -252,6 +252,27 @@ class Count(unittest.TestCase):
     def test_the_shown_fill_is_the_one_the_balance_ends_on(self):   # two fills the same day, supplies apart
         e = supply.count(med([rx(1, "2026-11-20", 30, "30 TAB"), rx(2, "2026-11-20", 90, "60 TAB")]), self.TWICE, [], T)
         self.assertEqual((e["basis"], e["end"], e["fill"]["ids"]), ("units", "2027-01-04", [2]))
+
+    def test_units_a_count_the_same_day_as_a_fill_wins(self):   # the count is after the fill came
+        c = [{"day": "2026-12-05", "amount": 12, "unit": "tablets"}]
+        b = supply.units_basis(supply.merge_fills([rx(1, "2026-12-05", None, "60 TAB")]), self.TWICE, MED, [], T, counts=c)
+        self.assertEqual((b["end"], b["left"], b["from"]), ("2026-12-11", 2.0, {"t": "2026-12-05", "kind": "count"}))
+
+    def test_units_days_without_a_dose_are_walked_past(self):   # a Mondays-only line; today is a Thursday
+        self.assertEqual(self.units([rx(1, "2026-12-10", None, "2 TAB")], [line(["08:00"], 1, "tablets", "2026-11-01", days=["mo"])]),
+                         ("2026-12-28", 2.0, "tablet"))
+
+    def test_units_todays_logged_doses_count_ahead(self):
+        today = {"t": "2026-12-10T09:00", "status": "taken", "amount": 5, "unit": "tablets"}
+        self.assertEqual(self.units([rx(1, "2026-11-20", None, "60 TAB")], self.TWICE, [today]), ("2026-12-18", 20.0, "tablet"))
+
+    def test_notes_only_for_schedule_changes_by_today(self):
+        n = lambda *ls: [x for x in supply.count(med([rx(1, "2026-11-20", 30)]), list(ls), [], T)["notes"] if x["by"] == "schedule"]
+        self.assertEqual(n(line(["08:00"], 1, "tablets", "2026-12-10")), [{"code": "dose_changed", "t": "2026-12-10", "by": "schedule"}])
+        self.assertEqual(n(line(["08:00"], 1, "tablets", "2026-12-11")), [], "a line from tomorrow")
+        self.assertEqual(n(line(["08:00"], 1, "tablets", "2026-11-01", until="2026-12-09")),
+                         [{"code": "dose_changed", "t": "2026-12-10", "by": "schedule"}])
+        self.assertEqual(n(line(["08:00"], 1, "tablets", "2026-11-01", until="2026-12-10")), [], "ends today: the change is tomorrow")
 
     def test_no_words_of_advice(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
