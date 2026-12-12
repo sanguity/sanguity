@@ -451,15 +451,18 @@ const keepDates = s => String(s).split(/((?<!\p{L})as of(?!\p{L})|(?:(?<![\d.])\
 const chgWords = (d, m, u = "") => +String(m).replace(/[^\d.]/g, "") === 0 ? "no change" : `${d > 0 ? "↑" : "↓"} ${m}${u}`;
 /* every backend call: same-origin cookie, never cached, and the X-Sanguity header the API requires on changes; a
    change sent once at a time from where it was sent (#1206, sendingFrom), a create with its key (onceKey); each told
-   to apiHeard's listeners as it goes, with its answer to come (pwa.js SgIdle, #1202: idle sign-out on the page) */
+   to apiHeard's listeners as it goes, with its answer to come (pwa.js SgIdle, #1202: idle sign-out on the page).
+   reads: a POST that changes nothing, only asks in its body (a live preview, a search), sent by the page on its own
+   as often as not: it holds no button. (Flake 18: the visit summary's preview, sent from its timer just after a
+   click on Reset to defaults, held that button, and the next click on it did nothing till the preview's answer) */
 const apiHeard = [];
-const api = (path, opts = {}) => {
+const api = (path, {reads = false, ...opts} = {}) => {
   const change = !!opts.method && opts.method !== "GET" && opts.method !== "HEAD";
   const once = change ? onceKey(path, opts) : {}, mine = once["X-Sanguity-Once"] ? ONCE : null;
   const got = fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
     headers: {...(change ? {"X-Sanguity": "1", "Content-Type": "application/json", ...once} : {}), ...opts.headers}});
   if (mine) got.then(() => { if (ONCE === mine) ONCE = null; }, () => {});   // answered: the same again is a create of its own
-  if (change && !opts.headers?.["X-Sanguity-Background"]) sendingFrom(got);
+  if (change && !reads && !opts.headers?.["X-Sanguity-Background"]) sendingFrom(got);
   for (const f of apiHeard) f(path, opts, got);
   return got;
 };
@@ -517,7 +520,7 @@ const DOCS_FOUND = new Map();
 function docsFound(pid, q) {
   const k = pid + " " + q;
   if (!DOCS_FOUND.has(k)) {
-    DOCS_FOUND.set(k, api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify({q})})
+    DOCS_FOUND.set(k, api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify({q}), reads: true})
       .then(r => r.ok ? r.json() : Promise.reject()).then(j => new Set(j.events || []), () => { DOCS_FOUND.delete(k); return new Set(); }));
     if (DOCS_FOUND.size > 30) DOCS_FOUND.delete(DOCS_FOUND.keys().next().value);
   }

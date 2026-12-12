@@ -62,7 +62,7 @@ function ecChanged(redraw, focus) {
 }
 async function ecPreview() {
   const p = EC.p;
-  try { const v = await call(`profiles/${p.id}/emergency/preview`, "POST", {card: EC.card}); if (EC.p === p) { EC.view = v; ecShow(); } }
+  try { const v = await call(`profiles/${p.id}/emergency/preview`, "POST", {card: EC.card}, {reads: true}); if (EC.p === p) { EC.view = v; ecShow(); } }
   catch (e) { if (EC.p === p) sayIn($("#ecMsg"), e.message, true); }
 }
 

@@ -5521,14 +5521,43 @@ def milestones_reset_check(check, browser, base, cookies):
         page.reload()
         page.wait_for_selector("#sec-milestones", timeout=20000)
         page.click(".set-nav-list a[data-group=milestones]")
-        page.click("#setReset")
-        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        # (flake 18) the visit summary's live preview, sent by the page from its timer as Reset's question is open (as it
+        # was on a busy machine, the page just loaded) and held here unanswered: it changes nothing, so it holds no
+        # button (util.js api reads, #1206); it held Reset, and the click below on it did nothing, nothing was reset
+        # The preview must go out within a second of the click (sendingFrom's window), or the check couldn't tell the fix
+        # from its absence: the click's time and the preview's are taken in the page, and one that went out later is
+        # asked again (Cancel, Reset again), three times at most
+        page.wait_for_function("typeof previewSoon === 'function' && !!OPTS", timeout=20000)
+        js("""() => { window.sg1357 = {click: null, sent: null};
+          document.addEventListener('click', ev => { if (ev.target.closest?.('#setReset')) sg1357.click = performance.now(); }, true);
+          apiHeard.push(path => { if (/summary[/]preview$/.test(path)) sg1357.sent = performance.now(); }); }""")
+        held1357, gap1357 = [], None
+        page.route("**/summary/preview", lambda route: held1357.append(route))
+        for try1357 in range(3):
+            if try1357:
+                page.click("dialog.sg-ask[open] button:text-is('Cancel')")
+            had = len(held1357)
+            js("sg1357.click = sg1357.sent = null")
+            page.click("#setReset")
+            page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+            js("previewSoon(0)")
+            for _ in range(100):   # (the preview sent: up to 5 s)
+                if len(held1357) > had:
+                    break
+                page.wait_for_timeout(50)
+            gap1357 = js("sg1357.click != null && sg1357.sent != null ? sg1357.sent - sg1357.click : null")
+            if gap1357 is not None and gap1357 < 1000:
+                break
+        holds = js("[...document.querySelectorAll('#setReset, #sec-milestones .set-hd > .btn')].map(b => [b.dataset.sending || null, b.getAttribute('aria-disabled')])")
         said = js("document.querySelector('dialog.sg-ask[open]').innerText")
         page.click("dialog.sg-ask[open] button:text-is('Cancel')")
         kept = [m["label"] for m in js(now, "milestones") or []]
         check("Milestones' Reset to defaults asks first, naming the milestones it removes; Cancel keeps them (#1357)",
               "Milestones (2: Diagnosis 1357, Treatment start 1357)" in said and "Remove" in said
               and kept == ["Diagnosis 1357", "Treatment start 1357"], [said, kept])
+        check("…the visit summary's preview, sent by the page as the question was open and not answered yet, holds neither "
+              "Reset (util.js api reads; flake 18), the preview sent within a second of the click",
+              len(held1357) >= 1 and gap1357 is not None and gap1357 < 1000 and holds == [[None, None], [None, None]], [len(held1357), gap1357, holds])
         # (flake 18) the reset's own answer first, then the message it draws: the message alone, waited 10 s, timed out on
         # CI with nothing to say which of the two hadn't come (PR #1715)
         with page.expect_response(lambda r: r.url.endswith("/api/profiles/1/settings/reset") and r.request.method == "POST", timeout=20000) as reset1357:
@@ -5539,6 +5568,9 @@ def milestones_reset_check(check, browser, base, cookies):
             page.wait_for_function(said + ".includes('back to their defaults')", timeout=10000)
         left = js(now, "milestones")
         check("…and its danger button removes them (#1357)", asked and answer == 200 and left == [], [answer, js(said), left])
+        for r in held1357:   # (the preview answered now, then no longer held)
+            r.continue_()
+        page.unroute("**/summary/preview")
         js(put, ["labNicknames", {"Hemoglobin": "Hgb (1357)"}])
         page.reload()
         page.wait_for_selector("#sec-names", state="attached", timeout=20000)
