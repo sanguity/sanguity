@@ -131,6 +131,20 @@ def _not_number(value, lay):
                 or _LETTERS.fullmatch(v.strip()))
 
 
+def _holds_value(text, lay):
+    """Whether a heading line holds a value-looking number: a whitespace-separated token that is a number with a
+    decimal mark ("5.1", "<0.5") or a two-sided range ("136-145"). A whole number alone ("Lipid Panel 2") or digits
+    inside a word ("CMP14+eGFR") don't count, as headings print them."""
+    mark = getattr(lay, "DECIMAL_COMMA", None)
+    for tok in text.split():
+        if any(c in tok for c in ".,") and common.value_number(tok, mark) is not None:
+            return True
+        lo, hi, _ = common.range_text(tok, mark, whole=True)
+        if lo is not None and hi is not None:
+            return True
+    return False
+
+
 def _checks(r, lay, removed, confs, line):
     """The reading checks of one recognised row (addendum §2), in CODES order. confs: [(start, end, conf)] of the
     line's words, or None when not known."""
@@ -229,7 +243,7 @@ def read(pages, sources, marks, lay):
     at, seen = [], []
     results, meta, problems = pdf_labs._read_report("scan", ["\n".join(clean[p][i][0] for i in texts[p]) for p in range(len(clean))],
                                                     tolerant(lay), at=at, seen=seen,
-                                                    heading=lambda p, text: not (ocr(p) and any(c.isdigit() for c in text)))
+                                                    heading=lambda p, text: not (ocr(p) and _holds_value(text, lay)))
     original = lambda p, i: _flat(pages[p][i])   # noqa: E731
     unread = []
     line_of = lambda p, n: texts[p - 1][n - 1]   # noqa: E731  the page's line from _read_report's count of its non-blank lines

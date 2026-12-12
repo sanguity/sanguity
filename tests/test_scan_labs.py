@@ -725,6 +725,23 @@ class FixRound1(unittest.TestCase):
         layer = page1(edit, "layer")[0]   # a text layer as today: the line is the panel of the rows after it
         self.assertEqual((layer["unread"], next(r["panel"] for r in layer["results"] if r["name"] == "UREA NITROGEN (BUN)")), ([], probe))
 
+    def test_a_heading_with_digits_but_no_value_names_its_panel(self):   # fix round 2: only a decimal or a range is a value
+        for name in ("CMP14+eGFR", "Lipid Panel 2"):
+            def edit(lines):
+                lines[at(lines, "COMPREHENSIVE METABOLIC PANEL")] = name
+            got, _ = page1(edit)
+            self.assertEqual(got["unread"], [], name)
+            self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("GLUCOSE", "ALT")}, {name}, name)
+
+    def test_a_heading_holding_a_decimal_or_a_range_is_listed(self):
+        for probe in ("SODIUM 140 136-145 mmol/L AMD", "POTASSIUM 4.3", "GLUCOSE 65-99"):
+            def edit(lines):
+                lines.insert(at(lines, "GLUCOSE") + 1, probe)
+            got, _ = page1(edit)
+            self.assertEqual(why(got), [("panel_digits", probe)], probe)
+            self.assertEqual(next(r["panel"] for r in got["results"] if r["name"] == "UREA NITROGEN (BUN)"),
+                             "COMPREHENSIVE METABOLIC PANEL", probe)
+
     def test_a_heading_with_nothing_under_it_is_listed(self):
         def before_next(lines):
             lines.insert(at(lines, "CBC (INCLUDES"), "GLUCOSE")
