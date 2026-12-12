@@ -20,7 +20,9 @@
 "use strict";
 (function () {
   const STAGES = {queued: "Waiting for another import to finish…", detecting: "Recognising the files…",
-                  parsing: "Reading the records…", saving: "Saving the records…"};
+                  parsing: "Reading the records…", reading: "Reading the scanned page…", saving: "Saving the records…"};
+  const HOWTO = {"pdf-labs": "Experimental: check each value against the PDF before adding.",   // (#1122)
+                 "scan-labs": "Experimental: read by text recognition. Check each value against the report before adding."};   // (#1672)
   const STEPS = {send: "Sending", unpack: "Unpacking", find: "Recognising", review: "Review", saved: "Saved"};
   const KIND = {visit: ["visit", "visits"], lab: ["lab draw", "lab draws"], imaging: ["imaging study", "imaging studies"],
                 procedure: ["procedure", "procedures"], study: ["report", "reports"], message: ["message", "messages"],
@@ -711,7 +713,7 @@
           node("p", {class: "hint", text: j.new ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot.`
             : sgNothing(j) ? "Nothing in this upload is left to add to this profile. Cancel it to remove the upload."
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
-          j.importer === "pdf-labs" ? node("p", {class: "howto", text: "Experimental: check each value against the PDF before adding."}) : null,   // (#1122)
+          HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j),
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
