@@ -88,6 +88,7 @@ python tests/test_fhir_export.py       # Export as FHIR: read back into the same
 python tests/test_insurance.py         # insurance cards: plans, card photos, roles, share links only when ticked, export (#1137)
 python tests/test_med_log.py           # the medication log: doses logged, counted, kept, shared only when ticked (#235)
 python tests/test_supply.py           # refill running low: the count from fills, schedules and doses logged (#1667)
+python tests/test_household.py        # Household: today across the profiles you look after, only those (#1669)
 python tests/test_growth.py            # BMI (#195), and the growth charts' tables against published percentiles (#196)
 python tests/test_condition_presets.py # dashboard presets by condition: the definitions file, matching, children (#186)
 python tests/test_lab_test_pages.py    # "What is this test?" links: the table's addresses and hosts, coverage, the route (#163)
