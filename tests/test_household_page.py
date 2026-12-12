@@ -160,6 +160,30 @@ class HouseholdSection(unittest.TestCase):
           return [DRAWN, HH.answer.tag]; })()"""
         self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [["newer"], "newer"])
 
+    def test_a_stale_failure_draws_nothing_over_a_good_answer(self):
+        expr = "(async () => {" + BEN + """
+          const PEND = [], DRAWN = [], msg = el("p", {});
+          document.getElementById = () => msg;
+          api = () => new Promise(r => PEND.push(r));
+          hhDraw = a => DRAWN.push(a.tag);
+          const one = hhLoad(), two = hhLoad(), three = hhLoad(), four = hhLoad();
+          PEND[3]({ok: true, status: 200, json: async () => ({tag: "fresh"})}); await four; await tick();
+          const said = SAID.length;
+          PEND[0]({ok: false, status: 500, json: async () => ({})}); await one;                    // a refusal
+          PEND[1]({ok: true, status: 200, json: async () => { throw new Error("cut off"); }}); await two;   // a body that fails
+          PEND[2](Promise.reject(new Error("down"))); await three.catch(() => null); await tick();   // a request that fails
+          return [DRAWN, SAID.length - said, SAID.slice(said)]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [["fresh"], 0, []])
+
+    def test_no_profiles_says_so(self):
+        expr = "(() => {" + BEN + """
+          const box = el("div", {}), day = el("p", {});
+          box.replaceChildren = (...k) => { box.kids = k; };
+          document.getElementById = id => id === "hhList" ? box : day;
+          hhDraw({day: "2026-12-11", profiles: [], more: 0});
+          return text(box); })()"""
+        self.assertIn("there are none to show", page_js(expr, HH_FILES, HH_PAGE))
+
     def test_unreadable_empty_closed_and_more(self):
         expr = "(() => {" + BEN + """
           const empty = {...P, id: 6, name: "Sam", role: "owner", doses: [], asneeded: [], appointments: [], followups: []};
