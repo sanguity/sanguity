@@ -31,7 +31,7 @@ the fictional built-ins, which the check accepts. It also starts only where the 
 """
 import logging, os, re, secrets, shutil, subprocess, sys, threading
 
-from . import accounts, config, crypto, db as dbm, export, profiles as prof, records, settings, watch_store
+from . import accounts, clock, config, crypto, db as dbm, export, profiles as prof, records, settings, watch_store
 
 NAME = "Demo (fictional)"
 META = "demo_profile"
@@ -49,6 +49,7 @@ PAGES_SAID = ("Demo mode needs the app to serve its own pages: set SANGUITY_SERV
               "and publish the app's port, not nginx's.")
 STARTED_SAID = "Demo mode: read-only, fictional records only."
 VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
+BUILT_META = "demo_built"   # (#1176) the day demo mode's demo records end on (the generator's --end): YYYY-MM-DD
 
 
 class DemoBroken(RuntimeError):
@@ -72,10 +73,12 @@ def profile_id(db):
     return None
 
 
-def _generate(out):
+def _generate(out, end=None):
     """The demo, written by its generator into out (data.json, settings.json, files/), its watch summary into
-    out/watch/daily.json; each file sealed with the app's key, as the profile's folder keeps them."""
-    r = subprocess.run([sys.executable, "-I", GENERATOR, out, "--watch", os.path.join(out, "watch")],
+    out/watch/daily.json; each file sealed with the app's key, as the profile's folder keeps them. end (a date): its
+    records' last day (the generator's --end); without, the generator's own today."""
+    r = subprocess.run([sys.executable, "-I", GENERATOR, out, "--watch", os.path.join(out, "watch")]
+                       + (["--end", end.isoformat()] if end is not None else []),
                        capture_output=True, text=True, timeout=300)
     if r.returncode:
         raise DemoError("The demo couldn't be made: " + (r.stderr.strip().splitlines() or ["its generator failed"])[-1])
@@ -104,14 +107,23 @@ def _photo_reader(folder):
     return read
 
 
-def own_parts(db, pid, data, renew=False, folder=None):
+def _watch_summary(new):
+    """The watch summary the generator wrote into new (watch/daily.json), or None; new/watch removed after."""
+    watch_file = os.path.join(new, "watch", "daily.json")
+    summary = prof.read_json(watch_file) if os.path.isfile(watch_file) else None
+    shutil.rmtree(os.path.join(new, "watch"), ignore_errors=True)
+    return summary
+
+
+def own_parts(db, pid, data, renew=False, folder=None, written=None):
     """What the demo has of the profile's own (its data.json's parts besides the records, and its demo-profile.json)
     put back into profile pid as an export's are (export.restore): the profile's own, so undoing the import leaves
     them. Call inside the transaction that loads the records.
 
     Without renew (a new demo profile, or demo mode's reset after clearing it): every part data.json brings, the whole
     of it passed on, so a part export.PARTS gains later needs nothing here; the photos it names read from folder (the
-    generator's output, sealed), any written removed again if the transaction fails (export.photo_files); then each
+    generator's output, sealed), any written removed again if the transaction fails (export.photo_files; given written,
+    the caller's export.photo_files list, which removes them if anything up to its end fails); then each
     setting of folder's demo-profile.json stored as the profile's own. Only into a profile with no dose or schedule
     line yet: a demo added once.
 
@@ -125,12 +137,11 @@ def own_parts(db, pid, data, renew=False, folder=None):
         if db.execute("""SELECT 1 FROM med_doses WHERE profile_id=? UNION ALL SELECT 1 FROM med_reminders WHERE
                          profile_id=? LIMIT 1""", (pid, pid)).fetchone():
             return
-        with export.photo_files(pid) as written:
-            export.restore(db, pid, data, _photo_reader(folder), written)
-            path = os.path.join(folder, PROFILE_FILE) if folder else None
-            if path and os.path.isfile(path):
-                for key, value in settings.from_file(settings.read_file(path), where=PROFILE_FILE).items():
-                    settings.put(db, key, value, "profile", pid)
+        if written is not None:
+            _own_parts(db, pid, data, folder, written)
+        else:
+            with export.photo_files(pid) as written:
+                _own_parts(db, pid, data, folder, written)
         return
     if not (data.get("reminders") or data.get("doses")):
         return
@@ -144,8 +155,18 @@ def own_parts(db, pid, data, renew=False, folder=None):
     export.restore(db, pid, part, lambda name: None, [])
 
 
-def add(db, owner_id):
-    """Add the demo profile, owned by owner_id; returns its id (the one there already, if there is one)."""
+def _own_parts(db, pid, data, folder, written):
+    export.restore(db, pid, data, _photo_reader(folder), written)
+    path = os.path.join(folder, PROFILE_FILE) if folder else None
+    if path and os.path.isfile(path):
+        for key, value in settings.from_file(settings.read_file(path), where=PROFILE_FILE).items():
+            settings.put(db, key, value, "profile", pid)
+
+
+def add(db, owner_id, end=None):
+    """Add the demo profile, owned by owner_id; returns its id (the one there already, if there is one). end (demo
+    mode's start only, #1176): its records' last day, kept in meta demo_built; without, the generator's own today and
+    no demo_built, as before."""
     if not available():
         raise DemoError("This install has no demo generator (demo/generate.py).")
     with _lock:
@@ -156,15 +177,15 @@ def add(db, owner_id):
         os.makedirs(base, mode=0o700, exist_ok=True)
         new = os.path.join(base, prof.UNPACKING + secrets.token_hex(4))
         try:
-            _generate(new)
-            watch_file = os.path.join(new, "watch", "daily.json")
-            summary = prof.read_json(watch_file) if os.path.isfile(watch_file) else None
-            shutil.rmtree(os.path.join(new, "watch"), ignore_errors=True)
+            _generate(new, end)
+            summary = _watch_summary(new)
 
             def then(db, data, folder):   # the watch summary, as the import's own (undoing the import takes it too); the profile's own parts
                 if summary:
                     watch_store.save_import(db, pid, summary, import_id=records.imports(db, pid)[-1])
                 own_parts(db, pid, data, folder=folder)
+                if end is not None:
+                    dbm.meta_set(db, BUILT_META, end.isoformat())
             prof.import_dataset(db, pid, new, then=then, unpacked=True)
             dbm.meta_set(db, META, str(pid))
         except BaseException:
@@ -260,7 +281,7 @@ def start(db):
             db.execute("UPDATE users SET disabled=1 WHERE id=?", (ids[OWNER_META],))
     pid = profile_id(db)
     if pid is None:
-        pid = add(db, ids[OWNER_META])
+        pid = add(db, ids[OWNER_META], end=clock.today())
     with dbm.transaction(db):
         db.execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
                    (ids[VISITOR_META], pid))
