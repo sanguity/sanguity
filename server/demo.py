@@ -349,7 +349,10 @@ def reset(db, end=None):
             except Exception:   # weakened: the reset's own error is the one raised; this one is logged
                 log.exception("demo: tidying the watch summaries after a failed reset")
             raise
-        _tidy_watch(db, pid)
+        try:   # the reset has committed: a failure here leaves a stale summary file, not a failed reset
+            _tidy_watch(db, pid)
+        except Exception:   # weakened: the reset worked; what tidying it hit is logged, without its words (#1065)
+            log.exception("demo: tidying the watch summaries after a reset")
     log.info("demo: reset, its records now end on %s", end.isoformat())
     return {"id": pid, "end": end.isoformat()}
 

@@ -284,6 +284,16 @@ class Nightly(unittest.TestCase):
         self.assertIn("boom", said.output[0])
         self.assertNotRegex("\n".join(said.output), r"\d+\.\d+\.\d+\.\d+")   # no address in a demo log line
 
+    def test_a_tidy_that_fails_after_the_commit_isnt_a_failed_reset(self):
+        # weakened: no real input fails dropping the old watch summaries on demand; the reset itself has committed then
+        with demo_on(), mock.patch.object(demo, "_tidy_watch", side_effect=OSError("disk full")), \
+                self.assertLogs("sanguity", "ERROR") as said:
+            self.assertEqual(demo_reset.tick(DB, datetime(2026, 11, 19, 0, 5)), "reset")
+        self.assertIsNone(demo_reset._failed_on)
+        self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), "2026-11-19")
+        self.assertIn("tidying", "\n".join(said.output))
+        self.assertNotIn("the nightly reset failed", "\n".join(said.output))
+
     def test_tick_outside_demo_does_nothing(self):
         hashes = table_hashes(DB)
         # weakened: config.DEMO is the switch under test, read at call time so tests set it
