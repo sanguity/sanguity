@@ -39855,7 +39855,12 @@ def main():
                 db = dbm.connect()
                 db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
                 db.close()
-                p1501.evaluate("location.replace('login.html')")   # (what a page does on a 401, util.js and the ~31 pages' own)
+                try:
+                    p1501.evaluate("location.replace('login.html')")   # (what a page does on a 401, util.js and the ~31 pages' own)
+                except Exception as e:   # (flake: a request of the page's own got its 401 first and is taking it there already,
+                    # its page gone under the evaluate: "Execution context was destroyed", which stopped pages-6)
+                    if "Execution context was destroyed" not in str(e):
+                        raise
                 for _ in range(100):   # (the page's own requests may send it there too: one of the two navigations is cut short)
                     if p1501.url.endswith("/login.html"):
                         break
