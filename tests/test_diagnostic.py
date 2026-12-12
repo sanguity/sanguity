@@ -6,7 +6,7 @@ section and field, never the value. Fictional data only.
 
   python3 tests/test_diagnostic.py
 """
-import base64, contextlib, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
+import base64, contextlib, glob, importlib.util, json, logging, os, re, shutil, subprocess, sys, tempfile, threading, time, traceback, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +39,27 @@ def tearDownModule():
 PEOPLE = {"ada": True, "bea": True, "vic": False}   # name: an admin
 PASSWORD, ADA_SECRET = "a fictional long passphrase", "JBSWY3DPEHPK3PXP"
 H = {"X-Sanguity": "1"}
+CANARY = "Zq7Canary"
+
+
+def boom(msg=CANARY):
+    """An error whose message is a record's text (here the canary). Its frame is outside server/: <library>."""
+    raise KeyError(msg)
+
+
+def logged(thread=None, logger="sanguity.jobs"):
+    """boom() logged as the app logs a failed job, the canary also as the log's argument; on a thread of that name."""
+    def run():
+        try:
+            boom()
+        except KeyError:
+            logging.getLogger(logger).exception("import job %s", CANARY)
+    if thread is None:
+        run()
+    else:
+        t = threading.Thread(target=run, name=thread)
+        t.start()
+        t.join()
 
 
 def client():
@@ -486,7 +507,113 @@ def client_as(c, **kw):
     return out
 
 
-CANARY = "Zq7Canary"
+class Ring(People):
+    """diagnostic.ERRORS: the last 20 errors logged, in memory only, as the log filter (main.QuietTracebacks) sees them:
+    the route's template or the thread, the exception's class and its server/ frames, never its message."""
+    def setUp(self):
+        diagnostic.ERRORS.clear()
+
+    def test_a_logged_error_is_noted_without_its_message(self):
+        logged(thread="sanguity-jobs")
+        e = list(diagnostic.ERRORS)[-1]
+        self.assertEqual((e["thread"], e["type"], e["frames"]), ("jobs", "KeyError", ["<library>"]))
+        self.assertNotIn("zq7canary", json.dumps(e).lower())
+        self.assertNotIn("route", e)
+
+    def test_a_route_error_has_its_template(self):   # logged as uvicorn logs it (h11_impl.py:415-416)
+        c = client_as(signed_in("vic"))
+        with mock.patch.object(diagnostic, "_sanguity", side_effect=KeyError(CANARY)):
+            try:
+                c.get("/api/diagnostic?zq7canary=1")
+            except KeyError as exc:
+                logging.getLogger("uvicorn.error").error("Exception in ASGI application\n", exc_info=exc)
+        e = list(diagnostic.ERRORS)[-1]
+        self.assertEqual((e["route"], e["thread"], e["type"]), ("GET /api/diagnostic", "request", "KeyError"))
+        self.assertTrue(any(f.startswith("server/routes_diagnostic.py:") and f.endswith(" in report") for f in e["frames"]))
+        self.assertTrue(any(f.startswith("server/diagnostic.py:") and f.endswith(" in build") for f in e["frames"]))
+        self.assertNotIn("zq7canary", json.dumps(e).lower())
+
+    def test_frames_outside_server_are_library(self):
+        d = tempfile.mkdtemp(prefix="zq7canary-home-")
+        os.makedirs(os.path.join(d, "server"))
+        p = os.path.join(d, "server", "main.py")   # named like ours, outside the package
+        with open(p, "w") as f:
+            f.write("def f():\n    raise ValueError('Zq7Canary')\n")
+        spec = importlib.util.spec_from_file_location("zq7canary_main", p)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        try:
+            m.f()
+        except ValueError:
+            logging.getLogger("sanguity").exception("x")
+        self.assertEqual(list(diagnostic.ERRORS)[-1]["frames"], ["<library>"])
+
+    def test_runs_of_library_collapse_and_twelve_are_kept(self):
+        def deep(n):
+            return diagnostic.check(None) if n == 0 else deep(n - 1)   # raises Invalid inside server/diagnostic.py
+        try:
+            deep(30)
+        except diagnostic.Invalid:
+            logging.getLogger("sanguity").exception("x")
+        e = list(diagnostic.ERRORS)[-1]
+        self.assertEqual((e["type"], e["frames"]), ("server.diagnostic.Invalid", ["<library>", e["frames"][-1]]))
+        self.assertRegex(e["frames"][-1], r"^server/diagnostic\.py:\d+ in check$")
+
+    def test_at_most_twelve_frames_the_innermost(self):
+        here = lambda n, i: traceback.FrameSummary(os.path.join(diagnostic.SERVER_DIR, n), i, "f")   # noqa: E731
+        lib = traceback.FrameSummary("/home/zq7canary/venv/site.py", 1, "g")
+        got = diagnostic._frames([lib, lib] + [here("records.py", i) for i in range(1, 21)] + [lib, here("importers/pdf_layouts/a.py", 7)])
+        self.assertEqual(len(got), diagnostic.MAX_FRAMES)
+        self.assertEqual(got[-3:], ["server/records.py:20 in f", "<library>", "server/importers/pdf_layouts/a.py:7 in f"])
+
+    def test_twenty_are_kept(self):
+        for _ in range(21):
+            logged()
+        self.assertEqual(len(diagnostic.ERRORS), 20)
+
+    def test_warnings_and_plain_errors_are_not_errors(self):
+        try:
+            boom()
+        except KeyError:
+            logging.getLogger("sanguity").warning("re-read", exc_info=True)
+        logging.getLogger("sanguity").error("no exception here")
+        self.assertEqual(len(diagnostic.ERRORS), 0)
+
+    def test_names(self):
+        import sqlite3
+        from fastapi.exceptions import FastAPIError
+
+        class Local(Exception):
+            pass
+        for e, want in ((KeyError(), "KeyError"), (sqlite3.OperationalError(), "sqlite3.OperationalError"),
+                        (crypto.KeyError_(), "server.crypto.KeyError_"), (Local(), "other"), (FastAPIError(), "other")):
+            self.assertEqual(diagnostic._exc_name(e), want)
+
+    def test_every_named_thread_is_classified(self):
+        names = set()
+        for path in glob.glob(os.path.join(ROOT, "server", "**", "*.py"), recursive=True):
+            with open(path, encoding="utf-8") as f:
+                names |= set(re.findall(r'threading\.Thread\((?:[^()]|\([^()]*\))*name="([^"]+)"', f.read()))   # args=(q,) too
+        self.assertTrue({"sanguity-jobs", "https", "settings-watch"} <= names)
+        self.assertLessEqual(names, set(diagnostic.THREAD_NAMES), "a new thread: name its kind in diagnostic.THREAD_NAMES")
+        self.assertLessEqual(set(diagnostic.THREAD_NAMES.values()), set(diagnostic.THREADS))
+
+    def test_a_failing_note_never_breaks_logging(self):
+        try:
+            boom()
+        except KeyError as exc:
+            r = logging.LogRecord("sanguity", logging.ERROR, __file__, 1, "x", None, (KeyError, exc, exc.__traceback__))
+        with mock.patch.object(diagnostic, "_frames", side_effect=RuntimeError):   # weakened: forces the one failure the filter must swallow
+            self.assertTrue(main.QuietTracebacks().filter(r))
+        self.assertIn("KeyError", r.exc_text)
+        self.assertEqual(len(diagnostic.ERRORS), 0)
+
+    def test_a_new_process_starts_empty(self):
+        out = subprocess.run([sys.executable, "-c", "from server import main, diagnostic; print(len(diagnostic.ERRORS))"],
+                             cwd=ROOT, env=os.environ, capture_output=True, text=True, timeout=120)
+        self.assertEqual(out.stdout.strip(), "0", out.stderr)
+
+
 # a fictional install filled with the canary in every free-text place there is (#1118, the issue's "done when")
 CANARY_DATA = {
     "built": "2026-11-01T00:00:00+00:00", "source": "fictional",

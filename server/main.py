@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, diagnostic, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -29,8 +29,14 @@ if not audit.handlers:
 
 class QuietTracebacks(logging.Filter):
     """Logs a record's exception with quiet_traceback instead of the full one (ASVS 7.1.2): on the "sanguity" loggers
-    (failed imports, pulls and backups) and on uvicorn's error log (an error in a request)."""
+    (failed imports, pulls and backups) and on uvicorn's error log (an error in a request). Before that, an error is
+    noted in the diagnostic report's recent errors (#1118, diagnostic.ERRORS, memory only): its class, route template
+    or thread and server/ frames, never its message."""
     def filter(self, record):
+        try:
+            diagnostic.note_error(record)
+        except Exception:   # weakened: by design (#1118): a filter that raises loses the log line it was handling; the error is only not noted
+            pass
         if record.exc_info and record.exc_info[1] is not None:
             record.exc_text, record.exc_info = quiet_traceback(record.exc_info[1]), None
         return True
@@ -380,14 +386,19 @@ async def guard(request: Request, call_next):
             _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
     began = time.monotonic()
-    if refused is not None:
-        resp = refused
-    elif request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
-        # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
-        token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
-        resp = await once.handle(request, call_next, token)
-    else:
-        resp = await call_next(request)
+    try:
+        if refused is not None:
+            resp = refused
+        elif request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
+            # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
+            token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
+            resp = await once.handle(request, call_next, token)
+        else:
+            resp = await call_next(request)
+    except Exception as e:   # (#1118) the route's template rides on the exception to the log filter (uvicorn logs it later)
+        if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
+            e.sanguity_route = f"{request.method} {template}"
+        raise
     if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value; at
         # Trace the query's field names, escaped (#1578: a line break in one can't start a line of its own)
         route = getattr(request.scope.get("route"), "path", None) or "(no route)"
