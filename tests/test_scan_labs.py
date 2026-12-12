@@ -750,11 +750,8 @@ class Job(unittest.TestCase):
         before = one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid)
         for data, patch, why in ((SCAN_PNG, mock.patch.object(ocr, "TESSERACT", "off"), "off"),
                                  (b"\x89PNG not a picture", mock.patch.object(ocr, "LAYER_CHARS", ocr.LAYER_CHARS), "unreadable")):
-            if why == "off":   # the job is started while text recognition is there, and runs without it
-                jid = start(self.pid, stored(self.pid, data, "png"), self.robin)
-            else:
-                jid = start(self.pid, stored(self.pid, data, "png"), self.robin)
-            with patch:
+            jid = start(self.pid, stored(self.pid, data, "png"), self.robin)   # started with text recognition there
+            with patch:   # run with it off (first) or with a file that isn't a picture (second: its patch changes nothing)
                 j = run(self.pid, jid)
             self.assertEqual((j["state"], j["message"]), ("failed", scan_labs.NOT_READ[why] + " Nothing was saved."), why)
         self.assertEqual(one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid), before, "a failed read's upload goes")
