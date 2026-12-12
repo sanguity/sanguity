@@ -546,6 +546,15 @@ class LintGaps2(unittest.TestCase):
         for text in ("Some seconds later.", "Tenderness here.", "Fortunately so."):   # a time unit, words that only begin so
             self.assertEqual(explanations.lint(text), [], text)
 
+    def test_derived_forms(self):   # a refused adjective's derived forms, and "toward" for "to", passed
+        for text in ("Normalized here.", "Abnormalities here.", "Highly so.", "Worsening here.", "Critically so.",
+                     "Pointing toward it.", "Points towards it.", "Typicality here.", "Dangerously so."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("A highlight.", "The lowlands.", "Badminton.", "Toward the liver."):
+            self.assertEqual(explanations.lint(text), [], text)
+        self.assertEqual(bad(lambda d: P0(d).update(text="Called high-density lipoprotein.",
+                                                    allow={"text": ["high-density"]})), "")
+
 
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
