@@ -74,11 +74,11 @@ def suggest(texts, hints=()):
         e = even(w)
         if e and e not in seen:
             seen.add(e)
-            words.append(w)
+            words.append((w, e))
     folded = [" " + even(t) for t in texts]
     found = []
-    for w in words:
-        n = sum(1 for t in folded if t.find(" " + even(w)) >= 0)
+    for w, e in words:
+        n = sum(1 for t in folded if t.find(" " + e) >= 0)
         if n:
             found.append({"word": w, "n": n})
     found.sort(key=lambda x: (-x["n"], x["word"]))
@@ -182,7 +182,7 @@ def picked(choice, values, text):
     """Whether a row is chosen: a value in a chosen list, or a chosen word starting a word of its text."""
     for key, v in values.items():
         chosen = choice.get(key)
-        if isinstance(chosen, list) and any(x in chosen for x in ([v] if isinstance(v, str) else v)):
+        if isinstance(chosen, list) and any(x in chosen for x in ([v] if isinstance(v, str) else v if isinstance(v, list) else [])):
             return True
     return any(hits(text, w) for w in choice.get("words") or [])
 
