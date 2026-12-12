@@ -71,6 +71,11 @@ def accept(mods):
     return sorted((m for m in ok if counts[m.NAME] == 1), key=lambda m: m.NAME)
 
 
+def chooses():
+    """(#1164) The NAMEs of the importers whose rows are chosen from (CHOOSES): their files aren't kept once saved."""
+    return tuple(m.NAME for m in importers() if getattr(m, "CHOOSES", None))
+
+
 def get(name):
     """The importer whose NAME is `name`, or None."""
     return next((m for m in importers() if m.NAME == name), None)

@@ -752,11 +752,15 @@ def orphaned(db, now=None):
     never saved, or an upload whose import was never started, whether or not its account is still there (#944). One
     put back from an export (put_back) is kept, as is a typed-in record's file once it's saved (its document)."""
     now = now or dbm.now()
+    from . import importers   # (#1164) a payments file chosen from isn't held by its saved import: its file is deleted at the save
+    choosing = importers.chooses()
     rows = db.execute("""SELECT u.id, u.profile_id FROM uploads u WHERE u.state='ready'
                          AND (EXISTS(SELECT 1 FROM jobs j WHERE j.upload_id=u.id)
                               OR u.put_back=0 AND u.created < ?)
                          AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.upload_id=u.id AND (j.state IN ('queued', 'running', 'preview')
-                                        OR j.state='done' AND j.import_id IS NOT NULL))""", (now - STALE,)).fetchall()
+                                        OR j.state='done' AND j.import_id IS NOT NULL
+                                           AND IFNULL(j.importer, '') NOT IN (%s)))""" % (",".join("?" * len(choosing)) or "''"),
+                        (now - STALE, *choosing)).fetchall()
     docs, out = {}, []
     for r in rows:
         if r["profile_id"] not in docs:
