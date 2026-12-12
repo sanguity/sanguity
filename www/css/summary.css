@@ -5,6 +5,10 @@
 .sum .form.inline select{max-width:100%}
 .sum .form.inline label{min-width:0;max-width:100%}
 .sum-sections{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);margin:var(--sp-2) 0 var(--sp-3)}
+/* (#1373) the conditions to include, under the sections: a name long or short wraps, never past a phone's width */
+.sum-conds{border:0;padding:0;margin:0 0 var(--sp-3);min-width:0}
+.sum-conds legend{padding:0;font-weight:var(--fw-semibold)}
+.sum-conds .check{display:flex;gap:var(--sp-1);overflow-wrap:anywhere}
 .sum-notice{margin:var(--sp-3) 0 0}
 /* the options and the preview (#288): side by side where there's room (#1275, below); dimmed while it's drawn again.
    The preview's cells wrap in its pane above a phone's width too (#523: at 768-1100 px, beside the sidebar, its tables ran past it) */

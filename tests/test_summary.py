@@ -1140,6 +1140,15 @@ class PreviewHeadline(unittest.TestCase):
         self.assertEqual(self.find({**s, "results": {"since": 2, "all": 4}}),
                          ["Nothing since Sep 11, 2026 is outside its reference range or flagged on its report.", "With no trends and no current medications."])
 
+    def test_allergies_and_conditions_counted(self):   # #1373
+        s = {"sections": ["allergies", "conditions", "medications"], "medications": [], "results": {"since": 2, "all": 4},
+             "allergies": {"rows": [{"name": "Penicillin"}], "nka": "", "nka_src": "", "empty": ""},
+             "conditions": {"current": [{"name": "A"}], "other": [{"name": "B"}, {"name": "C"}], "more": 4, "unticked": 0}}
+        self.assertEqual(self.find(s)[1], "With 1 allergy listed, 7 conditions and no current medications.")
+        s = {**s, "allergies": {"rows": [], "nka": "", "nka_src": "", "empty": "No allergies in the records."},
+             "conditions": {"current": [], "other": [], "more": 0, "unticked": 0}}
+        self.assertEqual(self.find(s)[1], "With no allergies listed, no conditions and no current medications.")
+
 
 class SharedDraftMoves(unittest.TestCase):
     """(#219) Schema step 31 moves each profile's shared draft (the settings key summary.questions) once: to whoever
