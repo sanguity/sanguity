@@ -92,5 +92,57 @@ class HouseholdModel(unittest.TestCase):
         self.assertEqual(re.findall(r"\b(PROFILE|MEDS|DOSES|DATA|state|canEdit|storePut|storeChanged|openMedication|drawer\w*|innerHTML|localStorage|sessionStorage)\b", code), [])
 
 
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+class HouseholdSection(unittest.TestCase):
+    def test_an_editors_section(self):
+        expr = "(() => {" + BEN + """
+          const s = hhSection(P, {day: "2026-12-11"}), h2 = find(s, x => x.tag === "h2");
+          return {id: s.attrs.id, head: text(h2), rows: (() => { const r = []; const go = x => { if (x && typeof x === "object") { if (x.attrs && x.attrs["data-dose-row"]) r.push(x.attrs["data-dose-row"]); (x.kids || []).forEach(go); } }; go(s); return r; })(),
+                  taken: !!named(s, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"),
+                  mark: !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben"),
+                  open: text(find(s, x => x.attrs && x.attrs.href === "./?profile=2")),
+                  med: (find(s, x => x.attrs && x.attrs.class === "cell-btn dose-med") || {}).attrs?.href,
+                  words: text(s)}; })()"""
+        got = page_js(expr, HH_FILES, HH_PAGE)
+        self.assertEqual((got["id"], got["head"]), ("hh-2", "Ben (you're an editor)"))
+        self.assertEqual(got["rows"], ["a 08:00", "b 08:00", "b 08:00 2", "a 20:00", "o "])
+        self.assertTrue(got["taken"] and got["mark"])
+        self.assertEqual((got["open"], got["med"]), ("Open Ben's profile", "./?profile=2#medications"))
+        for w in ("Today's medication doses", "Next appointments", "Oncology follow-up (fictional)", "Follow-ups you noted", "date passed", "From PET/CT (fictional)"):
+            self.assertIn(w, got["words"])
+        self.assertNotRegex(got["words"], r"(?i)\b(due|should|overdue|missed)\b")
+
+    def test_a_viewers_section_says_why_and_changes_nothing(self):
+        expr = "(() => {" + BEN + """
+          const s = hhSection({...P, role: "viewer"}, {day: "2026-12-11"});
+          return [text(s), !!named(s, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"), !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben"),
+                  !!named(s, "Log a dose: Ondamplex 4 mg tablet for Ben, as needed")]; })()"""
+        got = page_js(expr, HH_FILES, HH_PAGE)
+        self.assertIn("You can view Ben's profile only, so its owners and editors log its doses and mark its follow-ups done.", got[0])
+        self.assertIn("Ben (you can view)", got[0])
+        self.assertEqual(got[1:], [False, False, False])
+
+    def test_another_day_draws_no_buttons(self):   # the browser's day isn't the answer's: nothing logged on the wrong day
+        expr = "(() => {" + BEN + """
+          const s = hhSection(P, {day: "2026-12-10", write: false});
+          return [!!named(s, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"), !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben")]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [False, True])
+
+    def test_unreadable_empty_closed_and_more(self):
+        expr = "(() => {" + BEN + """
+          const empty = {...P, id: 6, name: "Sam", role: "owner", doses: [], asneeded: [], appointments: [], followups: []};
+          const shut = hhSection(P, {day: "2026-12-11", open: false}), btn = find(shut, x => x.attrs && x.attrs.class === "hh-toggle");
+          return {broken: text(hhSection({id: 5, name: "Mum", role: "viewer", demo: false, error: true}, {day: "2026-12-11"})),
+                  empty: text(hhSection(empty, {day: "2026-12-11"})),
+                  shut: [btn.attrs["aria-expanded"], find(shut, x => x.attrs && x.attrs.id === btn.attrs["aria-controls"]).attrs.hidden],
+                  more: text(hhSection({...P, doses_more: 3}, {day: "2026-12-11"}))}; })()"""
+        got = page_js(expr, HH_FILES, HH_PAGE)
+        self.assertIn("Couldn't be read just now.", got["broken"])
+        self.assertNotIn("Today's medication doses", got["broken"])
+        self.assertIn("Nothing scheduled today, no appointments ahead and no follow-ups with a date.", got["empty"])
+        self.assertEqual(got["shut"], ["false", ""])
+        self.assertIn("and 3 more on Medications", got["more"])
+
+
 if __name__ == "__main__":
     unittest.main()
