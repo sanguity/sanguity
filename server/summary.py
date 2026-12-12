@@ -497,6 +497,8 @@ def build(db, pid, uid, profile_name, opts):
     kept = [c for c in every if c["name"].casefold() not in drop]
     if every and not kept:
         wanted.remove("conditions")
+        if not wanted:   # (the Conditions box still ticked: say what's wrong, not "Pick at least one section.")
+            raise SummaryError("Every condition is unticked. Tick one, or pick another section.")
     if not wanted:
         raise SummaryError("Pick at least one section.")
 
