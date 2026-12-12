@@ -517,6 +517,16 @@ class LintGaps2(unittest.TestCase):
                      "A care team reads it.", "The test is called a panel."):
             self.assertEqual(explanations.lint(text), [], text)
 
+    def test_allow_never_signs_a_result(self):   # a result word or a linking verb made a "real" word round the verdict
+        for phrase, text in (("high result", "A high result here."), ("low result", "A low result here."),
+                             ("were low", "They were low here."), ("seems high", "It seems high here."),
+                             ("levels low", "Its levels low here."), ("the high value", "It is the high value here.")):
+            self.assertIn("names a result", bad(lambda d: P0(d).update(text=text, allow={"text": [phrase]})), phrase)
+        mcv = "Mean corpuscular volume is the average size of red blood cells."
+        self.assertEqual(bad(lambda d: P0(d).update(text=mcv, allow={"text": ["Mean corpuscular volume"]})), "")
+        self.assertEqual(bad(lambda d: P0(d).update(text="Called high-density lipoprotein.",
+                                                    allow={"text": ["high-density"]})), "")
+
 
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
