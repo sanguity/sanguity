@@ -53,7 +53,7 @@ const FILES = [
   "js/sidebar.js", "js/about.js",
   "js/journal-body.js",
 
-  "js/medlog.js", "js/medmine.js", "js/family.js", "js/medications.js", "js/followups.js", "js/requests.js",
+  "js/doserow.js", "js/medlog.js", "js/medmine.js", "js/family.js", "js/medications.js", "js/followups.js", "js/requests.js",
   "js/details.js",
   "js/test-pages.js",
   "js/lab-panel.js",

@@ -5968,17 +5968,19 @@ def dose_rows_check(check, browser, base, cookies):
         page.wait_for_function("k => DATA.doses.some(d => d.med === k && d.asneeded && d.amount === 4 && d.unit === 'mg')", arg=o, timeout=10000)
         check("…Log dose: logged as needed with 4 mg, the form gone", not js("document.querySelector('#dbody form.jform')"))
     finally:
-        try:
-            js("closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
-            for d in js(send, ["doses", "GET", None])["doses"]:
-                if d["med"] in keys:
-                    js(send, [f"doses/{d['id']}", "DELETE", None])
-            for r in made["rem"]:
-                js(send, [f"reminders/{r}", "DELETE", None])
-            for i in made["own"]:
-                js(send, [f"own/{i}", "DELETE", None])
-        except Exception:
-            pass
+        def tidy(what, f, *a):   # each step its own: one that fails is said and the rest still run
+            try:
+                return f(*a)
+            except Exception as e:
+                print(f"  dose_rows_check: couldn't {what}: {e}")
+        tidy("close the drawer", js, "closeDrawer({force: true})")   # (a reset: past the question, whatever a form in it holds)
+        for d in (tidy("list the doses", js, send, ["doses", "GET", None]) or {}).get("doses", []):
+            if d["med"] in keys:
+                tidy(f"remove dose {d['id']}", js, send, [f"doses/{d['id']}", "DELETE", None])
+        for r in made["rem"]:
+            tidy(f"remove schedule line {r}", js, send, [f"reminders/{r}", "DELETE", None])
+        for i in made["own"]:
+            tidy(f"remove medication {i}", js, send, [f"own/{i}", "DELETE", None])
         ctx.close()
     return errs
 

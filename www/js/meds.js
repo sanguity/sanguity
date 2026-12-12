@@ -12,6 +12,7 @@
    feed (Sharing → Calendar feed) as repeating events; the drawer says when one has ended.
    The medication log (#235, medlog.js) adds its doses to the drawer (medLogSection) and as marks on each span in the
    Timeline's lane (medLaneDoses).
+   Its formatters mrTime, mrAmt and mrNum are doserow.js's (household 2), loaded before it.
    Plain script, loaded in order by index.html after journal.js; all files share one global scope. */
 "use strict";
 let MEDS = [];   // the medications
@@ -324,11 +325,7 @@ const mrCurrent = m => !!m.spans.length && !!m.spans[m.spans.length - 1].open;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
 const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (x.open || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)
-/* "8:00 AM" in this person's language, for a wall-clock "HH:MM" (no zone: it is the line's own) */
-const mrTime = t => { const [h, n] = t.split(":").map(Number); return _fmt(Date.UTC(2000, 0, 1, h, n), {hour: "numeric", minute: "2-digit", timeZone: "UTC"}); };
 const mrAnd = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
-/* an amount as said: "2 tablets", "0.5 ml"; "" with none (server/med_reminders.said) */
-const mrAmt = a => a && a.amount != null ? `${String(+a.amount)} ${a.unit || ""}`.trim() : "";
 function mrDays(days) {
   const k = MR_DAYS.map(d => d[0]).filter(d => days.includes(d)).join(",");
   return k === "mo,tu,we,th,fr,sa,su" ? "every day" : k === "mo,tu,we,th,fr" ? "on weekdays" : k === "sa,su" ? "at weekends"
@@ -402,8 +399,6 @@ function medReminderSection(m) {
     el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "; nothing is sent unless you set up notifications to your own server."), msg);
   return out;
 }
-/* a typed amount: a number above 0 (a comma as the point too), null for none, or NaN */
-const mrNum = v => (v = v.trim()) ? ((n => n && n.x > 0 ? n.x : NaN)(numberRead(v))) : null;   // (read as every number is, ranges.js, #874: "1,5" one and a half)
 /* the add / edit form of a schedule line, in the drawer. r: the line (null: a new one) */
 function medReminderForm(m, r) {
   if (drawerHeld(medReminderForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)

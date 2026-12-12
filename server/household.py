@@ -5,12 +5,12 @@ for each (typed, and the phone's), the As needed medications, the next few appoi
 date has passed or is within FOLLOWUP_DAYS, and the account's role there. It reads only what each profile holds.
 
 The doses are worked out as the profile's own Today works them out on the page, so the two agree:
-  - which medications: meds.js:325 mrStarted (current, its latest span started by today);
-  - the doses a schedule gives on a day: meds.js:363-369 mrDoses (= med_log.scheduled: paused lines, gaps between the
+  - which medications: meds.js:327 mrStarted (current, its latest span started by today);
+  - the doses a schedule gives on a day: meds.js:361-367 mrDoses (= med_log.scheduled: paused lines, gaps between the
     times it was taken, its start and stop);
-  - its As needed line: meds.js:371 mrAsNeeded;
-  - each scheduled dose with the dose logged for it: medlog.js:97-104 doseMatchDays (the day before and after matched
-    together, #1581, = med_log.match), the phone's doses (medlog.js:20-29) among them.
+  - its As needed line: meds.js:369 mrAsNeeded;
+  - each scheduled dose with the dose logged for it: medlog.js:89-97 doseMatchDays (the day before and after matched
+    together, #1581, = med_log.match), the phone's doses (medlog.js:20-29 medLogLoad) among them.
 A schedule line's times are wall-clock times of its own (med_reminders): "08:00" is listed as 08:00 whatever the zone.
 
 It says what a schedule gives and what was logged; it never says a dose should be taken, or that one was missed.
@@ -31,7 +31,7 @@ log = logging.getLogger("sanguity.household")   # a profile that can't be read: 
 
 
 def started(m, day):
-    """meds.js:325 mrStarted: a current medication (its latest span open) one of whose spans has started by day
+    """meds.js:327 mrStarted: a current medication (its latest span open) one of whose spans has started by day
     ("YYYY-MM-DD") and hasn't ended before it."""
     spans = m.get("spans") or []
     if not spans or not spans[-1].get("open"):
@@ -44,7 +44,7 @@ def _off(m, iso):
 
 
 def _as_needed(m, mine, iso):
-    """meds.js:371 mrAsNeeded: its unpaused As needed line running on the day, or None."""
+    """meds.js:369 mrAsNeeded: its unpaused As needed line running on the day, or None."""
     if _off(m, iso) or (m.get("start") and m["start"] > iso):
         return None
     from . import med_reminders

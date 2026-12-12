@@ -7,7 +7,7 @@ phone's (Apple Health's Medications, through the watch receiver) beside the type
 
   python3 tests/test_med_log.py
 """
-import io, json, os, shutil, sys, tempfile, unittest, zipfile
+import io, json, os, re, shutil, sys, tempfile, unittest, zipfile
 from datetime import date, datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,7 +57,7 @@ def page_js(expr, files, pre=""):
     return json.loads(r.stdout)
 
 
-PAGE_FILES = ("dates.js", "meds.js", "medlog.js")   # the page's scripts these tests load, in its order
+PAGE_FILES = ("dates.js", "doserow.js", "meds.js", "medlog.js")   # the page's scripts these tests load, in its order
 GOLDEN = os.path.join(ROOT, "tests", "fixtures", "today_doses.json")   # todayDoses() as drawn before household 2 (#1669)
 # the page's globals todayDoses and its rows reach, stubbed: el() gives {tag, attrs, kids}; api answers at once
 PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)};"
@@ -248,17 +248,25 @@ class Log(unittest.TestCase):
         self.assertEqual(len(self.c["kim"].get(self.path()).json()["doses"]), before + 2)
 
     def test_todays_list_logs_the_taps_own_day_and_is_drawn_again_at_a_new_day(self):   # #1206
-        """www/js/medlog.js: the day is the tap's, its day and time from one instant, never the day the list was drawn
-        for (#1361: Taken on a scheduled dose keeps the dose's own time when that's earlier, the rest the tap's); a tap on a list whose day is over logs nothing and draws it again; the list is drawn
-        again when the person's day changes (a timer, and when the page is shown again)"""
-        src = open(os.path.join(ROOT, "www", "js", "medlog.js"), encoding="utf-8").read()
+        """www/js/doserow.js doseList (the rows, since household 2) and medlog.js todayDoses: the day is the tap's, its day
+        and time from one instant, never the day the list was drawn for (#1361: Taken on a scheduled dose keeps the
+        dose's own time when that's earlier, the rest the tap's); a tap on a list whose day is over logs nothing and
+        draws it again; the list is drawn again when the person's day changes (a timer, and when the page is shown again)"""
+        with open(os.path.join(ROOT, "www", "js", "doserow.js"), encoding="utf-8") as f:
+            rows = f.read()
+        rows = rows[rows.index("function doseList("):]
+        self.assertNotIn("`${day}T${doseHM", rows, "the time's day never the list's")
+        self.assertIn("now = doseHM({ts: at})", rows)
+        self.assertIn('hm = status === "taken" && s && s.at < now ? s.at : now', rows)   # (#1361) the dose's own time
+        self.assertIn("t = `${isoDay(at)}T${hm}`", rows)
+        self.assertIn("if (t.slice(0, 10) !== day) return newDay();", rows)
+        self.assertIn("med: m.key, t, day, status", rows)
+        with open(os.path.join(ROOT, "www", "js", "medlog.js"), encoding="utf-8") as f:
+            src = f.read()
         body = src[src.index("function todayDoses("):src.index("function todayDoses(") + 4000]
         self.assertNotIn("`${today}T${doseHM", body, "the time's day never the list's")
-        self.assertIn("now = doseHM({ts: at})", body)
-        self.assertIn('hm = status === "taken" && s && s.at < now ? s.at : now', body)   # (#1361) the dose's own time
-        self.assertIn("t = `${isoDay(at)}T${hm}`", body)
-        self.assertIn("if (t.slice(0, 10) !== today) return doseNewDay();", body)
         self.assertIn("day: today", body)
+        self.assertIn("newDay: doseNewDay", body)
         self.assertIn("DOSE_DAY = today;", body)
         self.assertRegex(src, r"setInterval\(doseDayCheck, \d+\)")
         self.assertIn('document.addEventListener("visibilitychange", () => { if (!document.hidden) doseDayCheck(); });', src)
@@ -551,7 +559,7 @@ class Log(unittest.TestCase):
             yesterday: today("2026-11-03T12:00", ["23:30"], "2026-11-03T00:10"), tomorrow: today("2026-11-03T23:55", ["00:30"], "2026-11-03T23:50")};
         })()"""
         pre = ("var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity)});"
-               "var canEdit = () => false, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY)
+               "var PROFILE = {id: 1, role: 'viewer'}, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY; a viewer's, as drawer.js canEdit reads PROFILE's role)
         got = page_js(expr, PAGE_FILES, pre)
         self.assertEqual(got["got"], [["00:30", False], ["22:30", True]], "tonight's 22:30, as the server's")
         self.assertIn(f"Also", got["yesterday"])
@@ -594,7 +602,7 @@ class Log(unittest.TestCase):
           return {out, today: text(todayDoses()), t: fmtTime(zParse("2026-11-03T23:50"))};
         })()"""
         pre = ("var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity)});"
-               "var canEdit = () => false, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY)
+               "var PROFILE = {id: 1, role: 'viewer'}, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY; a viewer's, as drawer.js canEdit reads PROFILE's role)
         got = page_js(expr, PAGE_FILES, pre)
         self.assertEqual(got["out"], [["11:00"], ["09:00"], ["11:00"], ["22:30"]], "as the server's")
         self.assertIn(f"Taken · yesterday {got['t']}", got["today"], "the 00:30 row, the morning after")
@@ -705,6 +713,116 @@ class TodayRows(unittest.TestCase):
                                          ["profiles/1/medications/doses/55", "DELETE", None], ["storePut", "doses"]])
         self.assertEqual(got["said"], "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00 PM.")
         self.assertEqual(got["sheet"], ["o", None, {"amount": 4, "unit": "mg", "asneeded": True}])
+
+    def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):
+        """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
+        expr = "(async () => {" + SCENE + """
+          let answer; api = (p, o) => (CALLS.push([p, o.method]), new Promise(r => { answer = r; }));
+          find(todayDoses(), x => x.attrs && x.attrs["aria-label"] === "Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0PM").attrs.onclick();
+          PROFILE.id = 2;
+          answer({ok: true, status: 201, json: async () => ({id: 55, doses: []})});
+          for (let i = 0; i < 9; i++) await null;
+          return CALLS;
+        })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [["profiles/1/medications/doses", "POST"]])
+
+
+ROW_FILES = ("dates.js", "ranges.js", "doserow.js")   # doserow.js alone, with what it needs: no profile's records
+# PAGE's stubs a row reaches, and api answering only when told (ANSWER(status, body)); no PROFILE, MEDS, DOSES, state,
+# canEdit, storePut or OFFLINE
+ROW_PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)};"
+            " Object.defineProperty(x, 'classList', {value: {add: c => { x.attrs.class = ((x.attrs.class || '') + ' ' + c).trim(); }}}); return x; };"
+            "var ckDose = () => null, icon = n => ({icon: n}), SgNav = {menu: x => x},"
+            " sayIn = (m, t, bad) => SAID.push([t, !!bad]), SAID = [], announce = () => {}, CSS = {escape: s => s},"
+            " toast = (t, o) => (TOAST = {t, o}, {close() {}}), TOAST = null, CALLS = [];"
+            "var api = (p, o) => (CALLS.push([p, o.method, o.body ? JSON.parse(o.body) : null]), new Promise(r => {"
+            " ANSWER = (status, body) => r({ok: status < 400, status, json: async () => body}); })), ANSWER = null, SAVED = [], SHEETS = [], NEWDAY = [];"
+            " document.activeElement = null; document.querySelector = () => null;")
+ROWS = """
+  useDates("America/New_York", "ymd");
+  Date.now = () => zParse("2026-12-11T09:00");
+  const find = (x, f) => !x || typeof x !== "object" ? null : f(x) ? x : (x.kids || []).reduce((a, k) => a || find(k, f), null);
+  const named = (x, l) => find(x, y => y.attrs && y.attrs["aria-label"] === l);
+  const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).filter(Boolean).join(" ");
+  const tick = async () => { for (let i = 0; i < 9; i++) await null; };
+  const med = {key: "a", name: "Fictionamide 10 mg tablet"}, s = {at: "08:00", amount: 1, unit: "tablet"};
+  const list = kw => doseList({pid: 2, role: "editor", day: "2026-12-11", open: m => el("button", {class: "cell-btn dose-med", text: m.name}),
+    sheet: (m, p) => SHEETS.push([m.key, p]), saved: j => SAVED.push(j), newDay: () => NEWDAY.push(1), ...kw});
+  const TAKEN = "Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0AM";
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class DoseRows(unittest.TestCase):
+    """doserow.js doseList (household 2, #1669): a row of today's doses for a profile given by its id, its role and the
+    day, loaded without any profile's records: it logs for that profile, hands the reply back, and says refusals in its
+    own line"""
+
+    def test_a_row_logs_for_the_profile_its_given(self):
+        expr = "(async () => {" + ROWS + """
+          const li = list().scheduled(med, s, null);
+          named(li, TAKEN).attrs.onclick(); ANSWER(201, {id: 55, doses: []}); await tick();
+          const said = TOAST.t, undone = TOAST.o.onAction(); ANSWER(200, {doses: []}); await undone;
+          return {row: li.attrs["data-dose-row"], calls: CALLS, saved: SAVED.length, said};
+        })()"""
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual(got["row"], "a 08:00")
+        self.assertEqual(got["calls"], [["profiles/2/medications/doses", "POST", {"med": "a", "t": "2026-12-11T08:00", "day": "2026-12-11", "status": "taken",
+                                          "slot": "08:00", "note": "", "amount": 1, "unit": "tablet"}], ["profiles/2/medications/doses/55", "DELETE", None]])
+        self.assertEqual((got["saved"], got["said"]), (2, "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\u00a0AM."))
+
+    def test_two_at_one_time_keep_rows_of_their_own(self):
+        expr = "(() => {" + ROWS + """
+          const li = list().scheduled(med, s, null, {n: 2, of: 2});
+          return [li.attrs["data-dose-row"], !!named(li, TAKEN + ", second of 2")]; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), ["a 08:00 2", True])
+
+    def test_who_may_log_and_what_was_logged(self):
+        expr = "(() => {" + ROWS + """
+          const phone = {status: "taken", ts: zParse("2026-12-11T08:12"), phone: true, app: "Apple Health", dose: "5 mg"};
+          const v = list({role: "viewer"}).scheduled(med, s, null), got = list({role: "viewer"}).scheduled(med, s, phone);
+          return {write: ["owner", "editor", "viewer"].map(role => list({role}).write), viewer: text(v), buttons: !!named(v, TAKEN),
+                  logged: [got.attrs.class, text(find(got, y => y.attrs && y.attrs.class === "dose-done"))]}; })()"""
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual(got["write"], [True, True, False])
+        self.assertIn("Nothing logged", got["viewer"]); self.assertFalse(got["buttons"])
+        self.assertEqual(got["logged"], ["dose-today logged", "Taken \u00b7 8:12\u00a0AM \u00b7 5 mg \u00b7 from Apple Health"])
+
+    def test_offline_rows_say_why_and_send_nothing(self):
+        expr = "(() => {" + ROWS + """
+          const L = list({away: true}), li = L.scheduled(med, s, null), n = L.asNeeded({key: "o", name: "Ondamplex 4 mg tablet"}, {amount: 4, unit: "mg"});
+          const b = named(li, TAKEN); b.attrs.onclick(); named(n, "Log a dose: Ondamplex 4 mg tablet, as needed").attrs.onclick();
+          return [b.attrs["aria-disabled"], b.attrs["data-tip"], CALLS.length, SHEETS.length]; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), ["true", "Needs the server: you're offline", 0, 0])
+
+    def test_a_list_for_a_day_thats_over_logs_nothing(self):   # #1206
+        expr = "(async () => {" + ROWS + """
+          named(list({day: "2026-12-10"}).scheduled(med, s, null), TAKEN).attrs.onclick();
+          const before = [CALLS.length, NEWDAY.length];
+          named(list().scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(409, {detail: "It's a new day."}); await tick();
+          return {before, after: NEWDAY.length, toast: TOAST, saved: SAVED.length}; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), {"before": [0, 1], "after": 2, "toast": None, "saved": 0})
+
+    def test_a_refusal_is_said_in_the_lists_line(self):
+        expr = "(async () => {" + ROWS + """
+          named(list().scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(403, {detail: "You can only view this profile."}); await tick();
+          return {said: SAID.at(-1), toast: TOAST, saved: SAVED.length}; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), {"said": ["You can only view this profile.", True], "toast": None, "saved": 0})
+
+    def test_as_needed_opens_the_sheet(self):
+        expr = "(() => {" + ROWS + """
+          const o = {key: "o", name: "Ondamplex 4 mg tablet"}, li = list().asNeeded(o, {amount: 4, unit: "mg"});
+          named(li, "Log a dose: Ondamplex 4 mg tablet, as needed").attrs.onclick();
+          return {row: li.attrs["data-dose-row"], slot: text(li.kids[0]), sheets: SHEETS, viewer: text(list({role: "viewer"}).asNeeded(o, null))}; })()"""
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual((got["row"], got["slot"], got["sheets"]), ("o ", "As needed 4 mg", [["o", {"amount": 4, "unit": "mg", "asneeded": True}]]))
+        self.assertIn("Nothing logged", got["viewer"])
+
+    def test_doserow_reads_nothing_of_one_profile(self):
+        with open(os.path.join(ROOT, "www", "js", "doserow.js"), encoding="utf-8") as f:
+            src = f.read()
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", src, flags=re.S)
+        self.assertEqual(re.findall(r"\b(PROFILE|MEDS|DOSES|DATA|state|canEdit|storePut|storeChanged|openMedication|OFFLINE|drawer\w*|innerHTML|localStorage)\b", code), [])
 
 
 if __name__ == "__main__":
