@@ -9,6 +9,8 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-12
+
 ### Added
 - Settings → Install → General → This server: with checking for new versions on, a newer release now comes with its
   Upgrade notes (read from the same check, shown as plain text), **Back up now** with when the last backup was taken,
