@@ -495,6 +495,15 @@ class LintGaps(unittest.TestCase):
                      "Hepatitis C."):
             self.assertEqual(explanations.lint(text), [], text)
 
+    def test_allow_needs_a_real_word(self):   # carry-over: "of low" passed as a signed phrase
+        for phrase, text in (("of low", "Made of low amounts."), ("the low", "It is the low one."),
+                             ("and the high", "This and the high one.")):
+            self.assertIn("passes no word besides",
+                          bad(lambda d: P0(d).update(text=text, allow={"text": [phrase]})), phrase)
+        for phrase, text in (("high-density", "Called high-density lipoprotein."),
+                             ("low-density", "Called low-density lipoprotein.")):
+            self.assertEqual(bad(lambda d: P0(d).update(text=text, allow={"text": [phrase]})), "", phrase)
+
 
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
