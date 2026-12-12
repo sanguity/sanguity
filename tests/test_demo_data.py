@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, demo, edits, export, insurance, journal_photos, profiles as prof, records, settings   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, demo, edits, export, insurance, journal_photos, problems, profiles as prof, records, settings   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -72,6 +72,13 @@ class Generator(unittest.TestCase):
         a, b = os.path.join(TMP, "g3a"), os.path.join(TMP, "g3b")
         generate(a, "2026-11-15"); generate(b, "2026-11-15")
         self.assertEqual(tree_hashes(a), tree_hashes(b))   # every file, PNGs and demo-profile.json included
+
+    def test_allergies_and_conditions_for_the_visit_summary(self):   # #1373
+        data = generate(os.path.join(TMP, "g-problems"), "2026-11-15")
+        rows, nka, _ = problems.allergies(data)
+        self.assertEqual([(r["name"], r["reactions"], r["severity"]) for r in rows], [("Penicillin", ["Rash"], "Mild")])
+        self.assertEqual(sorted((c["name"], c["active"]) for c in problems.conditions(data)),
+                         [("Anemia", False), ("Hodgkin lymphoma, in remission", True)])
 
     def test_parts_load_with_end_tomorrow(self):
         data = generate(os.path.join(TMP, "g4"), (date.today() + timedelta(days=1)).isoformat())

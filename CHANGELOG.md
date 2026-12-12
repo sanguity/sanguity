@@ -17,6 +17,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   settings in `demo-profile.json`: About this person, an emergency card, the end-of-treatment PET/CT report marked a
   key document, and a symptom group. The setup build's `settings.json` stays as it was. All fictional, and the same
   files byte for byte for the same `--end` (#1176).
+- Visit summary: Allergies and Conditions, first in What to include and ticked by default, as the records list them
+  (conditions not active under their own heading, with the status each record gives); any condition can be left out
+  of a summary, and that choice isn't saved (#1373).
 
 ### Changed
 - Emergency card: the conditions it suggests now include those the records call a recurrence or relapse, or give no status, and

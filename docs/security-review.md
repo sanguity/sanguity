@@ -1025,6 +1025,9 @@ plain on purpose (`AtRest`).
 ### The visit summary PDF (#48, #213)
 - Anyone who can view the profile; made in memory, never written to disk, `no-store`; every PDF logged without its
   questions or results. The questions draft is each person's own (#219) and encrypted (A4).
+- Allergies and conditions (#1373, `server/problems.py`): printed as recorded, ticked by default. A condition the
+  person leaves out is filtered in `build()` before the preview, the PDF and the log, and the log holds a count only.
+  `leave_out` is bounded (200 names, 300 characters). No new route or column.
 - The phone's and watch's measures, immunizations, ECGs and BMI (#225, `server/measures.py`) are sections of their own,
   offered only when the profile has some and unticked unless the person ticks them; the same for share links, built
   from named fields only (no samples, no raw summary). No new route or column.
