@@ -9,7 +9,7 @@ type it could pass as. A count that points at a condition is never made.
 
 A new field, or a new install or restart setting, is added here in the slice that brings it; check() refuses a field
 it doesn't know. An Invalid error names the section and field, never the value."""
-import datetime, logging, math, platform, random, re, sqlite3, sys
+import collections, datetime, logging, math, os, platform, random, re, sqlite3, sys, traceback
 
 from . import (accounts, backup_jobs, config, connections, db as dbm, demo, general, oidc, outside, records, server_settings,
                settings, share_links, watch_store)
@@ -29,6 +29,11 @@ EVENT_KINDS = ("lab", "labitem", "imaging", "study", "procedure", "immunization"
 IMPORT_ORIGINS = ("build", "dataset", "upload", "manual", "sync")
 # where a recent error happened: a request, or the thread it ran on (THREAD_NAMES); any other thread is "other"
 THREADS = ("request", "main", "jobs", "sync", "backups", "notify", "ocr", "uploads", "updates", "settings", "other")
+# every thread the server names (threading.Thread(name=...): tests/test_diagnostic.py keeps it so), and its kind
+THREAD_NAMES = {"MainThread": "main", "https": "main", "sanguity-jobs": "jobs", "sanguity-sync": "sync",
+                "sanguity-backups": "backups", "sanguity-notify": "notify", "sanguity-ocr": "ocr",
+                "sanguity-handing-on": "uploads", "sanguity-update-check": "updates", "settings-watch": "settings",
+                "sanguity-directory": "other"}
 MAX_FRAMES = 12
 # every importer's NAME, records.FORMAT and routes_manual.NAME (tests/test_diagnostic.py keeps it so)
 IMPORT_FORMATS = ("apple-health", "bcbs", "carespace", "ccda", "claims-csv", "csv", "epic-mychart", "fhir", "manual",
@@ -233,6 +238,67 @@ def check(report):
 def public_fields():
     """FIELDS for JSON: each fixed list as a list."""
     return {s: {f: list(k) if isinstance(k, tuple) else k for f, k in fields.items()} for s, fields in FIELDS.items()}
+
+
+# ---------------------------------------------------------------- recent errors (slice 3)
+# The last 20 errors the server logged since it started, in memory only (never written anywhere): main.QuietTracebacks,
+# the filter every logged exception passes, notes each one here. An entry is the time, the thread's kind, the route's
+# template (main.guard stamps it on an exception raised through a request), the exception's class and its server/
+# frames: never its message or arguments, the log line's text, a line of code, a path or the thread's own name.
+
+ERRORS = collections.deque(maxlen=20)   # {"created": real-clock seconds, "thread", "type", "frames"?, "route"?}, oldest first
+SERVER_DIR = os.path.dirname(os.path.realpath(__file__))
+
+
+def _frames(summary):
+    """Each frame as server/<path>.py:<line> in <function> when its file is in this package (never an absolute path),
+    else <library>; a run of <library> as one; the innermost MAX_FRAMES, outermost first."""
+    out = []
+    for fr in summary:
+        one = "<library>"
+        path = os.path.realpath(fr.filename or "")
+        if path.startswith(SERVER_DIR + os.sep):
+            here = "server/" + os.path.relpath(path, SERVER_DIR).replace(os.sep, "/") + f":{fr.lineno} in {fr.name}"
+            if _frame(here):
+                one = here
+        if not (one == "<library>" and out and out[-1] == "<library>"):
+            out.append(one)
+    return out[-MAX_FRAMES:]
+
+
+def _exc_name(e):
+    """The exception's class: its bare name for a builtin, module.qualname for this package's or the standard library's,
+    else "other" (a library's names could say what it was reading)."""
+    t = type(e)
+    mod, name = getattr(t, "__module__", None) or "", getattr(t, "__qualname__", None) or ""
+    first = mod.split(".")[0]
+    if mod == "builtins":
+        out = name
+    elif first == "server" or (first in sys.stdlib_module_names and not first.startswith("_")):
+        out = f"{mod}.{name}"
+    else:
+        return "other"
+    return out if _exception(out) else "other"
+
+
+def note_error(record):
+    """Note a log record at ERROR or above that carries an exception (an error, not a handled warning) in ERRORS."""
+    if record.levelno < logging.ERROR or not record.exc_info or not isinstance(record.exc_info, tuple):
+        return
+    exc = record.exc_info[1]
+    if not isinstance(exc, BaseException):
+        return
+    route = getattr(exc, "sanguity_route", None)
+    name = record.threadName
+    thread = ("request" if route is not None or name == "AnyIO worker thread"
+              else THREAD_NAMES.get(name, "other") if type(name) is str else "other")
+    entry = {"created": float(record.created), "thread": thread, "type": _exc_name(exc)}
+    frames = _frames(traceback.extract_tb(exc.__traceback__))
+    if frames:
+        entry["frames"] = frames
+    if _route(route):
+        entry["route"] = route
+    ERRORS.append(entry)
 
 
 # ---------------------------------------------------------------- the report (build)
