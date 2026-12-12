@@ -49,3 +49,135 @@ function hhSender(pid, {done}) {
     } finally { busy = false; }
   };
 }
+
+/* ---------------------------------------------------------------- a profile's section */
+const hhLink = (p, hash = "") => `./?profile=${p.id}${hash}`;
+
+/* one profile's section: its heading (a button opening and closing it), then, in order, a link to its own page, why
+   it's read-only for a viewer, today's scheduled doses and As needed ones as Today's rows, the next appointments and the
+   follow-ups with a date. write: false draws the doses read-only (the browser's day isn't the answer's); open: false
+   draws it closed; away: offline */
+function hhSection(p, {day, away = false, write = true, open = true}) {
+  const bodyId = `hh-body-${p.id}`, headId = `hh-head-${p.id}`;
+  const body = el("div", {class: "hh-body", id: bodyId, hidden: open ? null : ""});
+  const toggle = el("button", {class: "hh-toggle", type: "button", "aria-expanded": String(open), "aria-controls": bodyId,
+    text: `${p.name} (${hhRole(p.role)})`, onclick: () => {
+      const now = toggle.getAttribute("aria-expanded") !== "true";
+      toggle.setAttribute("aria-expanded", String(now));
+      body.hidden = !now;
+      if (now) HH.closed.delete(p.id); else HH.closed.add(p.id);
+    }});
+  const sec = el("section", {class: "card hh-sec", id: "hh-" + p.id, "aria-labelledby": headId}, el("h2", {id: headId}, toggle), body);
+  body.append(el("a", {class: "btn small", href: hhLink(p), text: `Open ${possessive(p.name)} profile`}));
+  if (p.error) { body.append(el("p", {class: "hint", text: "Couldn't be read just now."})); return sec; }
+  const edits = p.role === "owner" || p.role === "editor";
+  if (!edits) body.append(el("p", {class: "hint", text: `You can view ${possessive(p.name)} profile only, so its owners and editors log its doses and mark its follow-ups done.`}));
+  const L = doseList({pid: p.id, role: write ? p.role : "viewer", day, away, scope: () => document.getElementById("hh-" + p.id),
+    open: m => el("a", {class: "cell-btn dose-med", href: hhLink(p, "#medications"), text: m.shown}),
+    sheet: (m, preset) => hhSheet(p, m, preset), saved: () => hhLoad(), newDay: () => { toast(HH_NEW_DAY); hhLoad(); }});
+  const empty = !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
+  if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), L.msg); return sec; }
+  body.append(el("h3", {text: "Today's medication doses"}));
+  const rows = [...hhDoses(p).map(x => L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})),
+                ...hhAsNeeded(p).map(x => L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d))))];
+  body.append(rows.length ? el("ul", {class: "doselist today"}, ...rows) : el("p", {class: "hint", text: "None scheduled today."}));
+  if (p.doses_more > 0) body.append(el("p", {class: "hint"}, el("a", {href: hhLink(p, "#medications"), text: `and ${p.doses_more} more on Medications`})));
+  body.append(el("h3", {text: "Next appointments"}));
+  body.append(p.appointments.length ? el("div", {class: "hh-list"}, ...p.appointments.map(a =>
+    el("a", {class: "ov-row", href: hhLink(p, "#overview")}, el("span", {text: hhApptWhen(a)}), el("b", {text: a.title}),
+      el("span", {class: "hint", text: [a.who, a.where].filter(Boolean).join(" · ")})))) : el("p", {class: "hint", text: "None in the records."}));
+  body.append(el("h3", {text: "Follow-ups you noted"}));
+  body.append(p.followups.length ? el("div", {class: "hh-list"}, ...p.followups.map(f =>
+    el("div", {class: "ov-row still", "data-fu": f.id}, el("b", {text: f.text}), el("span", {class: "hint", text: hhFollowWhen(f)}),
+      f.about && f.about.title ? el("span", {class: "hint", text: `From ${f.about.title}`}) : null,
+      edits ? el("button", {class: "btn small needs-server", type: "button", text: "Mark done", "aria-label": `Mark done: ${f.text}, for ${p.name}`,
+        onclick: () => hhMark(p, f, L.msg)}) : null)))
+    : el("p", {class: "hint", text: "None with a date in the next 14 days."}));
+  body.append(L.msg);
+  return sec;
+}
+
+// a follow-up marked done: PATCH with done alone (no version, #1563); the answer drawn again without it
+async function hhMark(p, f, msg) {
+  sayIn(msg, "Saving…");
+  let r, j;
+  try { r = await api(`profiles/${p.id}/followups/${f.id}`, {method: "PATCH", body: JSON.stringify({done: true})}); j = await r.json().catch(() => ({})); }
+  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't mark it done (${r.status}).`, true); return; }
+  sayIn(msg, "");
+  announce("Marked done: " + f.text + ".");
+  hhLoad();
+}
+
+// the log form for As needed's Log a dose, in a dialog (nav.js phoneSheet's look); a second submit is held (hhSender)
+function hhSheet(p, med, preset) {
+  const d = el("dialog", {class: "sheet hh-dlg", "aria-labelledby": "hhDlgT"});
+  const close = () => d.close();
+  const sheet = doseSheet({med, preset, today: HH.answer.day, cancel: close,
+    send: hhSender(p.id, {done: () => { close(); announce("Dose logged."); hhLoad(); }})});
+  d.append(el("div", {class: "sheet-hd"}, el("h2", {id: "hhDlgT", text: "Log a dose"}),
+      el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: close})),
+    el("p", {class: "hint", text: `${med.shown} for ${p.name}`}), sheet.form);
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  openDialog(d, {as: PHONE.matches ? "sheet" : "center"});
+  sheet.first?.focus();
+}
+
+/* ---------------------------------------------------------------- the page */
+const HH_OFF_DAY = "This device's day isn't the one Household is drawn for, so doses are logged on each profile's own page for now. Your time zone is under Settings → You → Display.";
+const HH_MOST = 30;
+
+function hhDraw(answer) {
+  const list = document.getElementById("hhList"), was = document.activeElement;
+  // focus kept across the redraw: the element with the same name in the same section, else the row's medication, else the heading's button
+  const sec = was && was.closest ? was.closest("#hhList > section") : null;
+  const keep = sec ? {sec: sec.id, label: was.getAttribute("aria-label"), row: was.closest("[data-dose-row]")?.dataset.doseRow} : null;
+  document.getElementById("hhDay").textContent = _fmt(dayTs(answer.day), {weekday: "long", month: "long", day: "numeric"});
+  const same = answer.day === zToday(), profiles = answer.profiles || [];
+  const kids = [];
+  if (!same) kids.push(el("p", {class: "hint hh-offday", role: "status", text: HH_OFF_DAY}));
+  if (profiles.length === 1) kids.push(el("p", {class: "hint", text: "Household lists every profile you look after; you have one."}));
+  profiles.forEach((p, i) => kids.push(hhSection(p, {day: answer.day, away: OFFLINE.on, write: same, open: !HH.closed.has(p.id) && !(PHONE.matches && i >= 3)})));
+  if (answer.more > 0) kids.push(el("p", {class: "hint", text: `${answer.more} more profiles aren't shown: Household lists ${HH_MOST} at most.`}));
+  list.replaceChildren(...kids);
+  if (!keep) return;
+  const s = document.getElementById(keep.sec);
+  const to = s && ((keep.label && [...s.querySelectorAll("[aria-label]")].find(x => x.getAttribute("aria-label") === keep.label))
+    || (keep.row != null && [...s.querySelectorAll("[data-dose-row]")].find(x => x.dataset.doseRow === keep.row)?.querySelector(".dose-med"))
+    || s.querySelector(".hh-toggle"));
+  to?.focus({preventScroll: true});
+}
+
+async function hhLoad() {
+  const msg = document.getElementById("hhMsg");
+  let r;
+  try { r = await api("household"); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  if (r.status === 401) { location.replace("login.html"); return; }
+  if (!r.ok) { sayIn(msg, `Couldn't load Household (${r.status}).`, true); return; }
+  const answer = await r.json();
+  sayIn(msg, "");
+  HH.answer = answer;
+  HH.seen = zToday();
+  hhDraw(answer);
+}
+
+async function hhStart() {
+  document.getElementById("logout").onclick = logOut;   // asks first about what isn't saved (util.js)
+  let r;
+  try { r = await api("me"); } catch (e) { return; }
+  if (r.status === 401) { location.replace("login.html"); return; }
+  if (!r.ok) return;
+  const me = await r.json();
+  await datesReady();
+  if (me.user.must_change_pw) { location.replace("settings.html#password"); return; }
+  if (me.user.needs_two_factor) { location.replace("settings.html#twofa"); return; }
+  document.getElementById("who").textContent = me.user.username;
+  { const w = plainHttpWarning(); if (w) { const b = document.getElementById("insecure"); b.textContent = w; b.hidden = false; } }
+  SgNav.profiles(me.profiles);
+  const pick = document.getElementById("profile");
+  if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + pick.value; });
+  await hhLoad();
+  setInterval(() => { if (HH.seen && zToday() !== HH.seen) hhLoad(); }, 30000);
+}
+document.addEventListener("DOMContentLoaded", hhStart);

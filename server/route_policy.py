@@ -269,7 +269,7 @@ DEMO: dict[Route, Verdict] = {
 
 # the pages a visitor sees: the app's own, read-only; never setup, admin, import, sources, connect or a share link's
 DEMO_PAGES = frozenset({"index.html", "account.html", "settings.html", "summary.html", "guide.html", "providers.html",
-                        "sharing.html", "login.html", "manifest.webmanifest", "sw.js"})
+                        "sharing.html", "household.html", "login.html", "manifest.webmanifest", "sw.js"})
 DEMO_DIRS = ("css/", "js/", "fonts/", "icons/")
 
 
