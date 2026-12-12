@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
 """Off-site backups (#156), slice 1: the sealing core. So far: crypto's existing formats (SGE1, SGS1) with a key of
 the caller's own, as off-site copies and the key envelope use, pinned by vectors computed apart from this code; such
-keys are never cached, need no key file, and refuse plaintext. Fictional data and fictional keys only.
+keys are never cached, need no key file, and refuse plaintext; and offsite's outer key, seal_file and unseal_file
+(any change, cut, hostile header or wrong key refused, nothing left behind), object names and check_name. Fictional
+data and fictional keys only.
 
   python3 tests/test_offsite.py
 """
-import os, stat, sys, tempfile, unittest
+import hashlib, os, stat, sys, tempfile, time, unittest
 from unittest import mock
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-offsite-test-")
+FOLDER = os.path.join(TMP, "backups")
 os.environ.update(SANGUITY_DATA=os.path.join(TMP, "data"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
-                  SANGUITY_BACKUPS=os.path.join(TMP, "backups"))
+                  SANGUITY_BACKUPS=FOLDER)
 for d in ("data", "keys", "backups"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
-from server import config, crypto   # noqa: E402
+from server import backup, config, crypto, db as dbm, offsite   # noqa: E402
 from tests import netguard   # noqa: E402
 
 K = bytes(range(32))   # a fictional data key
@@ -28,11 +35,36 @@ V7_27 = ("53475331ac8a5c850000000000000000000010e380c0dfb7876bcb0578bc9e5c7c9d1a
 V7_0 = "53475331ac8a5c85000000000000000000001081f3fc6d6561837b4fd7e8aabc45f13f"
 V7_32 = ("53475331ac8a5c850000000000000000000010f8b0b6be90af49fe2d5693be711dbe3a1e1d2e857ec17c97f7740e40ae8e7e440165"
          "1729599f89191f3507c4e09912a69ac522f093bfd3a9f3df9f162d63249f")
+V1 = "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+V2 = KO.hex()
+V3 = "05840faadac20725a4ef8fad845ca46ac3be54db124351100c8cc58a21e13697"
+V4 = "dc4bd6f2f092212ef5ce83705d85d93ff172cd7e49e05993010e8634a260229e"
+V8 = ("53475331ac8a5c8500000000000000001000001b9e15f8efb78052b6aeaafd2f9541b3fb8da9d1512283ae9707be3790e5dd12fcfbfa9998"
+      "1a7769bcec78")
+V8_SHA = "ac2f73dfc8a56ce9013c47fa3c5f658d4f575985df48065bda76452c3cf9f55d"
 V9 = "53474531630dcd2900000000000000000000000054cd82fed345e0c961c7c754740cf7f0b72f3291ea1ceb1ccfd8111b3ac02960a9bc8e"
 
 
 def zeros(n):
     return bytes(n)
+
+
+def flip(b, i):
+    return b[:i] + bytes([b[i] ^ 0x01]) + b[i + 1:]
+
+
+def read(p):
+    with open(p, "rb") as f:
+        return f.read()
+
+
+def write(p, data):
+    with open(p, "wb") as f:
+        f.write(data)
+
+
+def sha256_of(p):
+    return hashlib.sha256(read(p)).hexdigest()
 
 
 def setUpModule():
@@ -122,6 +154,288 @@ class ExplicitKeys(unittest.TestCase):
         with open(p, "wb") as f:
             f.write(b"plain")
         self.assertEqual(b"".join(crypto.iter_file(p)), b"plain")
+
+
+class Sealing(unittest.TestCase):
+    """offsite: the outer key, seal_file and unseal_file (fail-closed), object names and check_name."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.backup = os.path.join(FOLDER, "sanguity-backup-20261211-030000.tar.gz")
+        fd = os.open(cls.backup, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(os.urandom(2 * crypto.CHUNK + 12345))
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(dir=TMP)
+
+    def out(self, name):
+        return os.path.join(self.dir, name)
+
+    def named(self, name, data):
+        d = tempfile.mkdtemp(dir=TMP)
+        write(os.path.join(d, name), data)
+        return os.path.join(d, name)
+
+    def sealed_bytes(self):
+        p = self.out(f"s{len(os.listdir(self.dir))}.sge")
+        offsite.seal_file(self.backup, p)
+        return read(p)
+
+    def assertNothingLeft(self, dest):
+        self.assertFalse(os.path.exists(dest))
+        self.assertFalse(os.path.exists(dest + ".part"))
+
+    def test_hkdf_primitive_and_outer_key_vectors(self):          # V1-V4
+        self.assertEqual(HKDF(hashes.SHA256(), 42, bytes.fromhex("000102030405060708090a0b0c"),
+                              bytes.fromhex("f0f1f2f3f4f5f6f7f8f9")).derive(b"\x0b" * 22).hex(), V1)
+        for dk, ko, kid in ((bytes(range(32)), V2, "ac8a5c85"), (bytes(range(32, 64)), V3, "5b635197"),
+                            (b"\xff" * 32, V4, "70507ba1")):
+            self.assertEqual((offsite.outer_key(dk).hex(), offsite.outer_key_id(dk)), (ko, kid))
+        self.assertNotEqual(offsite.outer_key_id(bytes(range(32))), crypto.key_id(bytes(range(32))).hex())
+        self.assertEqual(offsite.INFO, b"sanguity offsite v1")
+        for bad in (b"", bytes(16), bytes(33), "x" * 32):
+            with self.assertRaises(ValueError):
+                offsite.outer_key(bad)
+
+    def test_seal_vector(self):                                    # V8
+        src = self.named("sanguity-backup-20261211-030000.tar.gz", b"Zq7 fictional backup bytes!")
+        with mock.patch.object(crypto.secrets, "token_bytes", zeros):
+            got = offsite.seal_file(src, os.path.join(TMP, "v8.sge"), bytes(range(32)))
+        self.assertEqual(got, offsite.Sealed(62, V8_SHA, "ac8a5c85"))
+        self.assertEqual(read(os.path.join(TMP, "v8.sge")).hex(), V8)
+        self.assertEqual(offsite.unseal_file(os.path.join(TMP, "v8.sge"), self.out("v8.tar.gz"), [bytes(range(32))]),
+                         "ac8a5c85")
+        self.assertEqual(read(self.out("v8.tar.gz")), b"Zq7 fictional backup bytes!")
+
+    def test_round_trip_and_modes(self):
+        s = offsite.seal_file(self.backup, self.out("a.sge"))
+        self.assertEqual(s.sha256, sha256_of(self.out("a.sge")))
+        self.assertEqual(s.size, os.path.getsize(self.out("a.sge")))
+        self.assertEqual(s.key_id, offsite.outer_key_id(crypto.keyring.load()[0]))
+        kid = offsite.unseal_file(self.out("a.sge"), self.out("a.tar.gz"))
+        self.assertEqual((kid, read(self.out("a.tar.gz"))), (s.key_id, read(self.backup)))
+        for p in ("a.sge", "a.tar.gz"):
+            self.assertEqual(stat.S_IMODE(os.stat(self.out(p)).st_mode), 0o600)
+        self.assertEqual(sorted(os.listdir(self.dir)), ["a.sge", "a.tar.gz"])
+        self.assertNotIn(offsite.outer_key(crypto.keyring.load()[0]), crypto._ciphers)
+
+    def test_the_data_key_alone_cannot_open_a_copy(self):
+        offsite.seal_file(self.backup, self.out("a.sge"))
+        with self.assertRaises(crypto.KeyError_):
+            list(crypto.iter_file(self.out("a.sge")))
+
+    def test_every_tamper_fails_closed(self):
+        good = self.sealed_bytes()            # 3 chunks; L = len(good); C = crypto.CHUNK + 16
+        other = self.sealed_bytes()           # same key, other prefix
+        L, C, H = len(good), crypto.CHUNK + 16, 19
+        cases = {"magic": flip(good, 0), "key id": flip(good, 5), "prefix": flip(good, 9), "chunk size": flip(good, 18),
+                 "chunk 0 body": flip(good, H + 100), "chunk 1 tag": flip(good, H + 2 * C - 1), "last tag": flip(good, L - 1),
+                 "swap 0 and 1": good[:H] + good[H + C:H + 2 * C] + good[H:H + C] + good[H + 2 * C:],
+                 "splice from other": good[:H] + other[H:H + C] + good[H + C:],
+                 "head of other": other[:H] + good[H:],
+                 "append a byte": good + b"\x00", "append a chunk": good + good[H:H + C]}
+        for cut in (0, 3, 4, 18, H, H + 1, H + C, H + 2 * C, L - 16, L - 1):
+            cases[f"cut at {cut}"] = good[:cut]
+        for what, data in cases.items():
+            with self.subTest(what):
+                src = self.out("t.sge")
+                write(src, data)
+                dest = self.out("t.tar.gz")
+                with self.assertRaises(offsite.Refused):
+                    offsite.unseal_file(src, dest)
+                self.assertNothingLeft(dest)
+
+    def test_hostile_chunk_size(self):
+        good = self.sealed_bytes()
+        for size in (0xFFFFFFFF, 0, 16, crypto.CHUNK - 1, crypto.CHUNK + 1):
+            with self.subTest(size=size):
+                data = bytearray(good)
+                data[15:19] = size.to_bytes(4, "big")
+                src = self.out("h.sge")
+                write(src, bytes(data))
+                with mock.patch.object(crypto, "_stream_chunks", side_effect=AssertionError("read past the header")), \
+                        mock.patch.object(crypto, "iter_file", side_effect=AssertionError("read past the header")):
+                    with self.assertRaises(offsite.Refused) as e:
+                        offsite.unseal_file(src, self.out("h.tar.gz"))
+                self.assertEqual(str(e.exception), offsite.Refused.DAMAGED)
+                self.assertNothingLeft(self.out("h.tar.gz"))
+
+    def test_not_sealed(self):
+        for data in (b"", b"SGS", b"SGS1" + bytes(14), b"SGE1" + bytes(40), b"plain backup bytes, never sealed"):
+            with self.subTest(data=data):
+                write(self.out("p.sge"), data)
+                with self.assertRaises(offsite.Refused) as e:
+                    offsite.unseal_file(self.out("p.sge"), self.out("p.tar.gz"))
+                self.assertEqual(str(e.exception), offsite.Refused.NOT_SEALED)
+                self.assertNothingLeft(self.out("p.tar.gz"))
+
+    def test_wrong_key(self):
+        offsite.seal_file(self.backup, self.out("w.sge"), bytes(range(32, 64)))
+        with self.assertRaises(offsite.Refused) as e:
+            offsite.unseal_file(self.out("w.sge"), self.out("w.tar.gz"))
+        self.assertEqual(str(e.exception), offsite.Refused.NO_KEY)
+        self.assertNothingLeft(self.out("w.tar.gz"))
+        # a forged id that matches this install's key: GCM decides
+        data = bytearray(read(self.out("w.sge")))
+        data[4:8] = bytes.fromhex(offsite.outer_key_id(crypto.keyring.load()[0]))
+        write(self.out("w2.sge"), bytes(data))
+        with self.assertRaises(offsite.Refused) as e:
+            offsite.unseal_file(self.out("w2.sge"), self.out("w2.tar.gz"))
+        self.assertEqual(str(e.exception), offsite.Refused.DAMAGED)
+        self.assertNothingLeft(self.out("w2.tar.gz"))
+        # the data key that sealed it, given explicitly, opens it
+        self.assertEqual(offsite.unseal_file(self.out("w.sge"), self.out("w.tar.gz"), [bytes(range(32, 64))]), "5b635197")
+        self.assertEqual(read(self.out("w.tar.gz")), read(self.backup))
+
+    def test_no_key_file_is_no_key(self):
+        offsite.seal_file(self.backup, self.out("k.sge"))
+        with mock.patch.object(crypto.keyring, "load", side_effect=crypto.KeyError_("No encryption key at /x.")):
+            with self.assertRaises(offsite.Refused) as e:
+                offsite.unseal_file(self.out("k.sge"), self.out("k.tar.gz"))
+        self.assertEqual(str(e.exception), offsite.Refused.NO_KEY)
+        self.assertNothingLeft(self.out("k.tar.gz"))
+
+    def test_shared_outer_key_id_tries_each_candidate(self):
+        # Two data keys whose outer keys share an id (a 2^-32 chance, forced here): each is tried in its own call,
+        # with a keys dict of one key, and GCM decides; the failed try leaves no .part behind.
+        a, b = bytes(range(32)), bytes(range(32, 64))
+        offsite.seal_file(self.backup, self.out("c.sge"), b)
+        real, shared = crypto.key_id, crypto.key_id(offsite.outer_key(b))
+        forced = {offsite.outer_key(a), offsite.outer_key(b)}
+        stream, tried = crypto._stream_chunks, []
+
+        def chunks(f, keys=None):
+            tried.append(dict(keys))
+            return stream(f, keys)
+
+        for order, n in (([a, b], 2), ([b, a], 1), ([a, a, b, b], 2)):
+            with self.subTest(n=n, first=order[0][0]):
+                tried.clear()
+                dest = self.out(f"c{len(order)}{order[0][0]}.tar.gz")
+                with mock.patch.object(crypto, "key_id", lambda k: shared if bytes(k) in forced else real(k)), \
+                        mock.patch.object(crypto, "_stream_chunks", chunks):
+                    self.assertEqual(offsite.unseal_file(self.out("c.sge"), dest, order), shared.hex())
+                self.assertEqual(read(dest), read(self.backup))
+                self.assertFalse(os.path.exists(dest + ".part"))
+                self.assertEqual(tried[-1], {shared: offsite.outer_key(b)})
+                self.assertEqual(len(tried), n)
+                self.assertTrue(all(len(k) == 1 for k in tried))
+        with mock.patch.object(crypto, "key_id", lambda k: shared if bytes(k) in forced else real(k)):
+            with self.assertRaises(offsite.Refused) as e:   # only the wrong one of the pair: GCM refuses it
+                offsite.unseal_file(self.out("c.sge"), self.out("c-a.tar.gz"), [a])
+        self.assertEqual(str(e.exception), offsite.Refused.DAMAGED)
+        self.assertNothingLeft(self.out("c-a.tar.gz"))
+
+    def test_any_error_from_the_stream_is_refused(self):
+        # A wrong-length key raises ValueError from crypto._cipher, a bad tag InvalidTag, a failed chunk KeyError_:
+        # each becomes Refused, and nothing is left behind.
+        offsite.seal_file(self.backup, self.out("x.sge"))
+        for exc in (ValueError("an AES-256 key is 32 bytes"), InvalidTag(), crypto.KeyError_("integrity")):
+            with self.subTest(exc=type(exc).__name__):
+                with mock.patch.object(crypto, "_cipher", side_effect=exc):
+                    with self.assertRaises(offsite.Refused) as e:
+                        offsite.unseal_file(self.out("x.sge"), self.out("x.tar.gz"))
+                self.assertEqual(str(e.exception), offsite.Refused.DAMAGED)
+                self.assertIsNone(e.exception.__cause__)
+                self.assertTrue(e.exception.__suppress_context__)
+                self.assertNothingLeft(self.out("x.tar.gz"))
+
+        def late(path, size=crypto.CHUNK, keys=None):   # fails after a first chunk was written to .part
+            yield b"first chunk"
+            raise InvalidTag()
+        with mock.patch.object(crypto, "_stream_chunks", lambda f, keys=None: late(f)):
+            with self.assertRaises(offsite.Refused):
+                offsite.unseal_file(self.out("x.sge"), self.out("x.tar.gz"))
+        self.assertNothingLeft(self.out("x.tar.gz"))
+
+    def test_bad_data_keys_given_are_no_key(self):
+        offsite.seal_file(self.backup, self.out("b.sge"))
+        for keys in ([], [b""], [bytes(16)], [bytes(33)], ["x" * 32], [None]):
+            with self.subTest(keys=repr(keys)[:20]):
+                with self.assertRaises(offsite.Refused) as e:
+                    offsite.unseal_file(self.out("b.sge"), self.out("b.tar.gz"), keys)
+                self.assertEqual(str(e.exception), offsite.Refused.NO_KEY)
+                self.assertNothingLeft(self.out("b.tar.gz"))
+
+    def test_a_failed_unseal_keeps_nothing_on_a_write_error(self):
+        offsite.seal_file(self.backup, self.out("d.sge"))
+        with mock.patch.object(crypto, "replace_synced", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(OSError):
+                offsite.unseal_file(self.out("d.sge"), self.out("d.tar.gz"))
+        self.assertNothingLeft(self.out("d.tar.gz"))
+
+    def test_existing_dest_untouched(self):
+        offsite.seal_file(self.backup, self.out("e.sge"))
+        write(self.out("e.tar.gz"), b"keep me")
+        with self.assertRaises(FileExistsError):
+            offsite.unseal_file(self.out("e.sge"), self.out("e.tar.gz"))
+        self.assertEqual(read(self.out("e.tar.gz")), b"keep me")
+        # a .part that isn't this call's (another unseal, or one cut short) is neither used nor removed
+        write(self.out("f.tar.gz.part"), b"not mine")
+        with self.assertRaises(FileExistsError):
+            offsite.unseal_file(self.out("e.sge"), self.out("f.tar.gz"))
+        self.assertEqual(read(self.out("f.tar.gz.part")), b"not mine")
+        self.assertFalse(os.path.exists(self.out("f.tar.gz")))
+        # a dangling symlink counts as there
+        os.symlink(self.out("nowhere"), self.out("g.tar.gz"))
+        with self.assertRaises(FileExistsError):
+            offsite.unseal_file(self.out("e.sge"), self.out("g.tar.gz"))
+        self.assertFalse(os.path.exists(self.out("nowhere")))
+
+    def test_seal_leaves_nothing_on_failure(self):
+        with mock.patch.object(crypto, "replace_synced", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(OSError):
+                offsite.seal_file(self.backup, self.out("z.sge"))
+        self.assertEqual(os.listdir(self.dir), [])
+        before = read(self.backup)
+        with self.assertRaises(ValueError):   # never over the backup it seals
+            offsite.seal_file(self.backup, self.backup)
+        self.assertEqual(read(self.backup), before)
+        self.assertFalse(os.path.exists(self.backup + ".tmp"))
+
+    def test_names(self):
+        self.assertEqual(offsite.object_name("sanguity-backup-20261211-030000.tar.gz"),
+                         "sanguity-backup-20261211-030000.tar.gz.sge")
+        self.assertEqual(offsite.backup_name("sanguity-backup-20261211-030000.tar.gz.sge"),
+                         "sanguity-backup-20261211-030000.tar.gz")
+        for bad in ("../sanguity-backup-20261211-030000.tar.gz", "sanguity-backup-2026121-030000.tar.gz", "x.sge", "",
+                    "sanguity-backup-20261211-030000.tar.gz\n", "sanguity-backup-20261211-030000.tar.gz.sge", None):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                offsite.object_name(bad)
+        for bad in ("../sanguity-backup-20261211-030000.tar.gz.sge", "sanguity-backup-20261211-030000.tar.gz",
+                    "sanguity-backup-20261211-030000.tar.gz.sge\n", "x.sge", "", None):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                offsite.backup_name(bad)
+        with self.assertRaises(ValueError):
+            offsite.seal_file(self.named("notes.txt", b"x"), self.out("n.sge"))
+        self.assertFalse(os.path.exists(self.out("n.sge")))
+        self.assertEqual(offsite.NAME.pattern, backup.NAME.pattern[:-1] + r"\.sge$")
+        self.assertEqual(offsite.SUFFIX, ".sge")
+
+    def test_check_name(self):
+        offsite.check_name("sanguity-backup-20261211-030000.tar.gz.sge", {"created": "2026-12-11T03:00:00"})
+        for m in ({"created": "2026-12-10T03:00:00"}, {"created": "2026-12-11T03:00:01"}, {}, {"created": "Zq7"},
+                  {"created": 5}, {"created": None}, [], None, "2026-12-11T03:00:00"):
+            with self.subTest(m=m), self.assertRaises(offsite.Refused) as e:
+                offsite.check_name("sanguity-backup-20261211-030000.tar.gz", m)
+            self.assertEqual(str(e.exception), offsite.Refused.OTHER_BACKUP)
+        for bad in ("x.sge", "sanguity-backup-20261211-030000.tar.gz\n", None):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                offsite.check_name(bad, {"created": "2026-12-11T03:00:00"})
+        with mock.patch.dict(os.environ, TZ="Pacific/Kiritimati"):
+            time.tzset()
+            offsite.check_name("sanguity-backup-20261211-030000.tar.gz", {"created": "2026-12-11T03:00:00"})
+        time.tzset()
+
+    def test_a_real_backup_round_trips_and_verifies(self):
+        dbm.init()                                  # a tiny fictional install
+        path = backup.create(dest=FOLDER)
+        offsite.seal_file(path, self.out("r.sge"))
+        offsite.unseal_file(self.out("r.sge"), self.out(os.path.basename(path)))
+        m = backup.verify(self.out(os.path.basename(path)))
+        offsite.check_name(os.path.basename(path), m)
+        offsite.check_name(offsite.object_name(os.path.basename(path)), m)
 
 
 if __name__ == "__main__":
