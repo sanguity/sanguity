@@ -20,7 +20,15 @@ for d in ("records", "keys", "build", "config"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 
-from server import supply   # noqa: E402
+import logging   # noqa: E402
+
+from fastapi.testclient import TestClient   # noqa: E402
+
+from server import accounts, db as dbm, main, med_log, med_reminders, profiles as prof, records, supply   # noqa: E402
+
+logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+H = {"X-Sanguity": "1"}
+PW = {"robin": "harbour lantern pebble crow", "lee": "maple tunnel brisk saddle"}
 
 T = date(2026, 12, 10)
 
@@ -239,6 +247,97 @@ class Count(unittest.TestCase):
         with open(os.path.join(ROOT, "server", "supply.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertEqual([x for x in ("date.today(", "datetime.now(", "time.time(", "clock.now", "clock.today", "clock.time") if x in src], [])
+
+
+def ev(i, t, k, title):
+    return {"id": i, "t": t, "k": k, "title": title, "sub": "Pharmacy fill" if k == "rx" else ""}
+
+
+DATA = {"built": "2026-12-01T00:00:00+00:00", "source": "fictional meds",
+        "events": [ev(1, "2026-01-05", "med", "Fictorin 10 mg tablet"), ev(2, "2026-11-20", "rx", "FICTORIN 10MG TAB"),
+                   ev(3, "2026-11-21", "rx", "FICTORIN 10MG TAB"),
+                   ev(4, "2026-01-05", "med", "Examplomab 2 mg"), ev(5, "2026-05-01", "med", "Examplomab 2 mg"),
+                   ev(6, "2026-03-01", "rx", "EXAMPLOMAB 2MG"),
+                   ev(7, "2026-01-05", "med", "Sampladol 5 mg tablet"),
+                   ev(8, "2026-11-01", "rx", "OTHERIN 1MG TAB"),
+                   ev(9, "2026-01-05", "med", "Hidamol 1 mg tablet"), ev(10, "2026-11-25", "rx", "HIDAMOL 1MG TAB")],
+        "details": {"1": {"type": "med", "instructions": "One tablet by mouth, morning and evening"},
+                    "2": {"type": "med", "daysSupply": 45, "quantity": "60 TAB", "pharmacy": "Corner Pharmacy"},
+                    "3": {"type": "claim", "status": "Paid", "daysSupply": "45", "provider": "Corner Pharmacy"},
+                    "4": {"type": "med", "instructions": "One by mouth"},
+                    "5": {"type": "med", "instructions": "One by mouth", "status": "Discontinued", "end": "2026-06-01"},
+                    "6": {"type": "claim", "status": "Paid", "daysSupply": 30},
+                    "7": {"type": "med", "instructions": "One tablet when needed"},
+                    "8": {"type": "claim", "status": "Denied", "daysSupply": 30},
+                    "9": {"type": "med", "instructions": "One tablet daily"},
+                    "10": {"type": "claim", "status": "Paid", "daysSupply": 30}},
+        "labs": [], "costs": []}
+
+
+def client():
+    return TestClient(main.app, base_url="http://testserver")
+
+
+class Profile(unittest.TestCase):
+    """estimate(): each current medication of a profile, from its served records, schedule and doses logged."""
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        cls.uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
+        cls.pid = prof.create_profile(db, "Mira Example (fictional)", owner_id=cls.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (cls.uid["lee"], cls.pid))
+        with dbm.transaction(db):
+            records.store(db, cls.pid, DATA, "dataset")
+            med_reminders.add(db, cls.pid, {"id": cls.uid["robin"], "username": "robin"},
+                              {"med": "fictorin", "name": "Fictorin",
+                               **med_reminders.line(["08:00", "20:00"], [{"amount": 1, "unit": "tablets"}] * 2, list(med_reminders.DAYS),
+                                                    "2026-11-01", None), "tz": ""})
+        db.close()
+        cls.c = client()
+        assert cls.c.post("/api/login", json={"username": "lee", "password": PW["lee"]}, headers=H).status_code == 200
+        r = cls.c.put(f"/api/profiles/{cls.pid}/medications/hidden", json={"key": "hidamol", "hidden": True}, headers=H)
+        assert r.status_code == 200, r.text
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        db = dbm.connect()
+        with dbm.transaction(db):
+            db.execute("DELETE FROM med_doses")
+            records._bump(db, self.pid)   # the served records are kept by their revision
+        db.close()
+
+    def test_only_current_medications_counted(self):
+        db = dbm.connect()
+        got = supply.estimate(db, self.pid, T, phone_doses=[])
+        self.assertEqual(sorted(got), ["fictorin", "sampladol"], "stopped, hidden and a denied claim alone: none")
+        f = got["fictorin"]
+        self.assertEqual((f["basis"], f["end"], f["left"], f["fill"]["ids"].__len__(), f["other"]["end"]),
+                         ("units", "2026-12-20", 20.0, 2, "2027-01-04"))
+        self.assertEqual(got["sampladol"]["why_none"], "No fill in the records")
+
+    def test_doses_typed_and_from_the_phone(self):
+        db = dbm.connect()
+        with dbm.transaction(db):
+            med_log.add(db, self.pid, {"id": self.uid["lee"], "username": "lee"},
+                        {"med": "fictorin", "name": "Fictorin", "t": "2026-12-01T12:00", "status": "taken", "note": "", "slot": None,
+                         "amount": 3, "unit": "tablets"})
+        phone = [{"t": "2026-12-02T12:00", "name": "Fictorin 10 mg tablet", "status": "taken", "amount": 4, "unit": "tablet", "dose": "4 tablet", "app": "phone"}]
+        self.assertEqual(supply.estimate(db, self.pid, T, phone_doses=phone)["fictorin"]["left"], 17.0)
+        self.assertEqual(supply.estimate(db, self.pid, T)["fictorin"]["left"], 19.0, "no watch file: none from the phone")
+
+    def test_inside_a_transaction_it_reads_afresh(self):
+        db = dbm.connect()
+        with dbm.transaction(db):
+            self.assertIn("fictorin", supply.estimate(db, self.pid, T, phone_doses=[]))
+
+    def test_own_numbers_by_key(self):
+        db = dbm.connect()
+        got = supply.estimate(db, self.pid, T, phone_doses=[], own={"fictorin": {"off": True}})
+        self.assertEqual((got["fictorin"]["off"], got["fictorin"]["basis"], got["sampladol"]["off"]), (True, "none", False))
 
 
 if __name__ == "__main__":
