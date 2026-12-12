@@ -125,8 +125,15 @@ class Lines(unittest.TestCase):
     def test_a_lines_box_and_its_least_sure_word(self):
         ws = [{"text": "GLUCOSE", "left": 100, "top": 50, "width": 70, "height": 20, "conf": 96},
               {"text": "88", "left": 300, "top": 53, "width": 20, "height": 18, "conf": 61}]
-        self.assertEqual(ocr_lines.lines(ws), [{"text": "GLUCOSE" + " " * 13 + "88", "box": [100, 50, 220, 21], "conf": 61}])
+        self.assertEqual(ocr_lines.lines(ws), [{"text": "GLUCOSE" + " " * 13 + "88", "box": [100, 50, 220, 21], "conf": 61,
+                                               "words": [{"at": [0, 7], "conf": 96, "box": [100, 50, 70, 20]},
+                                                         {"at": [20, 22], "conf": 61, "box": [300, 53, 20, 18]}]}])
         self.assertEqual(ocr_lines.lines([]), [])
+
+    def test_each_words_span_is_its_text(self):
+        for p in generate.quest():
+            for l in ocr_lines.lines(placed(p, 1.5)):
+                self.assertEqual(" ".join(l["text"][a:b] for a, b in (w["at"] for w in l["words"])), " ".join(l["text"].split()))
 
     def test_lines_are_what_the_layouts_number(self):   # slice 2 finds a result's box by its (page, line)
         for p in generate.quest():
@@ -352,7 +359,7 @@ class Layout(unittest.TestCase):
         got = ocr.layout(QUEST_PDF, "pdf")
         self.assertEqual([(p["n"], p["source"], p["picture"], p["size"], p["none"]) for p in got["pages"]],
                          [(1, "layer", None, None, None), (2, "layer", None, None, None)])
-        self.assertTrue(all(l["box"] is None and l["conf"] is None for p in got["pages"] for l in p["lines"]))
+        self.assertTrue(all(l["box"] is None and l["conf"] is None and l["words"] is None for p in got["pages"] for l in p["lines"]))
         self.assertEqual(results([[l["text"] for l in p["lines"]] for p in got["pages"]])[:2], TRUTH[:2])
         self.assertEqual(runs(), [], "no recognition for a PDF's own text")
 

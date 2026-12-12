@@ -67,7 +67,8 @@ def _rows(items, key, h):
 
 
 def lines(words):
-    """Words as lines, top to bottom: [{"text", "box": [x, y, w, h], "conf"}]; [] for no words."""
+    """Words as lines, top to bottom: [{"text", "box": [x, y, w, h], "conf", "words": [{"at": [start, end], "conf",
+    "box": [x, y, w, h]}]}]; [] for no words. text[start:end] is each word's text, in the order written."""
     if not words:
         return []
     h = max(1, statistics.median(w["height"] for w in words))
@@ -88,15 +89,21 @@ def lines(words):
     for row in _rows(words, lambda w: pos[id(w)][1], h):
         row.sort(key=lambda w: pos[id(w)][0])
         first = row[0]
-        text = " " * min(MAX_SPACES, round((pos[id(first)][0] - page_x0) / cw)) + first["text"]
+        text = " " * min(MAX_SPACES, round((pos[id(first)][0] - page_x0) / cw))
+        spans = [[len(text), len(text) + len(first["text"])]]
+        text += first["text"]
         for a, b in zip(row, row[1:]):
             gap = pos[id(b)][0] - (pos[id(a)][0] + a["width"])
-            text += " " * min(MAX_SPACES, max(1, round(gap / cw))) + b["text"]
+            text += " " * min(MAX_SPACES, max(1, round(gap / cw)))
+            spans.append([len(text), len(text) + len(b["text"])])
+            text += b["text"]
         x0 = min(w["left"] for w in row)
         y0 = min(w["top"] for w in row)
         x1 = max(w["left"] + w["width"] for w in row)
         y1 = max(w["top"] + w["height"] for w in row)
-        out.append({"text": text, "box": [x0, y0, x1 - x0, y1 - y0], "conf": min(w["conf"] for w in row)})
+        out.append({"text": text, "box": [x0, y0, x1 - x0, y1 - y0], "conf": min(w["conf"] for w in row),
+                    "words": [{"at": at, "conf": w["conf"], "box": [w["left"], w["top"], w["width"], w["height"]]}
+                              for at, w in zip(spans, row)]})
     return out
 
 
