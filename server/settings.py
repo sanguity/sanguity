@@ -1026,6 +1026,34 @@ define("dates.format", "dates", "Date format", "", date_format, scope="user", pr
        help="How dates are written. Set from this browser's language the first time you sign in.")
 
 
+# ---------------------------------------------------------------- Household (#1669)
+
+def profile_ids(v, most=500):
+    """None (not chosen) stays None; else a list of at most `most` profile numbers (whole numbers, not on/off, from 1
+    to 2**53), each once, in their order. Ids of profiles one isn't on are kept here and ignored where read
+    (household.build): a check can't see memberships."""
+    if v is None:
+        return None
+    what = "Profiles left off Household are a list of profile numbers."
+    if not isinstance(v, list) or len(v) > most:
+        raise SettingError(what)
+    out = []
+    for x in v:
+        if isinstance(x, bool) or not isinstance(x, int) or not 1 <= x <= 2 ** 53:
+            raise SettingError(what)
+        if x not in out:
+            out.append(x)
+    return out
+
+
+section("household", "Household", "Today across every profile you look after.")
+# (#1669) each person's own; on Settings → You → Display from household 4
+define("household.left", "household", "Left off Household", None, profile_ids, scope="user", private=False, kind="profiles",
+       screen=False)
+define("household.start", "household", "Start on Household", False, yes_no("Start on Household"), scope="user",
+       private=False, kind="toggle", screen=False)
+
+
 # ---------------------------------------------------------------- saved Trends views (#37)
 
 def trend_views(most=30):
