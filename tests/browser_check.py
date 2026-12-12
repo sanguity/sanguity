@@ -14453,7 +14453,7 @@ def main():
                 if ev1399["only"]:
                     got1399 = js("id => api('profiles/1/edits', {method: 'POST', body: JSON.stringify({event: id, action: 'hide'})}).then(async r => [r.status, (await r.json()).id])", ev1399["id"])
                     edit1399 = got1399[1]
-                    page.goto(base + "/?profile=1#documents")
+                    page.goto(base + "/?profile=1&hid1399=1#documents")   # (a page loaded afresh, not only its # changed)
                     page.wait_for_function(f"typeof booted !== 'undefined' && booted && state.tab === 'documents' && {drawn1399}", timeout=20000)
                     try:   # (the page's records as the server has them now, should it show a kept copy first)
                         page.wait_for_function(f"d => !{row_docs1399}.includes(d)", arg=ev1399["doc"], timeout=10000)
@@ -14463,7 +14463,7 @@ def main():
                     check("…a record hidden (an edit), the page loaded again: its document's row is gone", got1399[0] == 201 and ev1399["doc"] not in hidden1399, [got1399, hidden1399])
                     js("id => api('profiles/1/edits/' + id, {method: 'DELETE'}).then(r => r.status)", edit1399)
                     edit1399 = None
-                    page.goto(base + "/?profile=1#documents")
+                    page.goto(base + "/?profile=1&back1399=1#documents")
                     page.wait_for_function(f"typeof booted !== 'undefined' && booted && {drawn1399}", timeout=20000)
                 # on a phone: Filters opens the sheet, focus in it, Escape gives it back; fits 320 and 412, and at 200% text
                 page.set_viewport_size({"width": 412, "height": 800})
@@ -28678,7 +28678,7 @@ def main():
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
             check("tabs: a hidden tab leaves the bar, the others in their new order",
-                  js(shown_tabs) == ["overview", "timeline", "health", "medications", "labs"], js(shown_tabs))
+                  js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "labs"], js(shown_tabs))
             check("…a saved view naming it opens the first shown tab", js("state.tab") == "overview" and js("!document.getElementById('view-overview').hidden"), js("state.tab"))
             # the tabs are links (#264): Tab goes from one to the next shown, the hidden one skipped, and Enter opens it
             page.focus("#tab-overview")
@@ -28690,8 +28690,8 @@ def main():
                   and js("[state.tab, location.hash, document.activeElement.id]") == ["timeline", "#timeline", "tab-timeline"],
                   [stop, js("[state.tab, location.hash, document.activeElement.id]")])
             page.goto(base + "/sources.html?profile=1")
-            page.wait_for_function("[...document.querySelectorAll('.tabs a[id^=tab-]')].filter(b => !b.hidden).length === 5", timeout=10000)
-            check("…the bar on the other pages has the profile's tabs too, each a link to it", js(shown_tabs) == ["overview", "timeline", "health", "medications", "labs"]
+            page.wait_for_function("[...document.querySelectorAll('.tabs a[id^=tab-]')].filter(b => !b.hidden).length === 6", timeout=10000)
+            check("…the bar on the other pages has the profile's tabs too, each a link to it", js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "labs"]
                   and js("document.getElementById('tab-labs').getAttribute('href')") == "./?profile=1#labs",
                   [js(shown_tabs), js("document.getElementById('tab-labs').getAttribute('href')")])
             page.goto(base + "/")
@@ -28712,7 +28712,7 @@ def main():
                       js("[state.tab, state.labsView]"))
             page.goto(base + "/sharing.html?profile=1#sec-tabs")
             page.wait_for_selector("#sec-tabs input[data-tab=costs]", timeout=10000)
-            for t in ("overview", "health", "medications", "labs"):
+            for t in ("overview", "health", "medications", "documents", "labs"):
                 page.uncheck(f"#sec-tabs input[data-tab={t}]")
             check("…and the last shown tab can't be hidden", js("document.querySelector('#sec-tabs input[data-tab=timeline]').disabled"))
             page.click("#sec-tabs button:text-is('Reset to defaults')")
