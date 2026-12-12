@@ -42,19 +42,52 @@ def client():
 
 def page_js(expr, files, pre=""):
     """expr evaluated in node with www/js's files loaded as the page loads them (one scope), the page's other globals
-    they need at load stubbed, as JSON; pre: code run before them (more of the page's globals, stubbed)."""
+    they need at load stubbed, as JSON once it settles; pre: code run before them (more of the page's globals, stubbed)."""
     import subprocess
     js = ("const vm = require('vm'), fs = require('fs');"
           "const ctx = vm.createContext({setInterval: () => 0, document: {addEventListener() {}}, CHART_LAYERS: [], TL_LANES: {},"
           " $: () => null, storeOn: () => {}, DATA: {}});"
           "vm.runInContext(process.env.PAGE_PRE || '', ctx);"
           "for (const f of process.argv.slice(1, -1)) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: f});"
-          "console.log(JSON.stringify(vm.runInContext(process.argv.at(-1), ctx)));")
+          "Promise.resolve(vm.runInContext(process.argv.at(-1), ctx)).then(v => console.log(JSON.stringify(v)));")
     r = subprocess.run(["node", "-e", js, *(os.path.join(ROOT, "www", "js", f) for f in files), expr], capture_output=True, text=True, timeout=60,
                        env={**os.environ, "PAGE_PRE": pre})
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
+
+
+PAGE_FILES = ("dates.js", "meds.js", "medlog.js")   # the page's scripts these tests load, in its order
+GOLDEN = os.path.join(ROOT, "tests", "fixtures", "today_doses.json")   # todayDoses() as drawn before household 2 (#1669)
+# the page's globals todayDoses and its rows reach, stubbed: el() gives {tag, attrs, kids}; api answers at once
+PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)};"
+        " Object.defineProperty(x, 'classList', {value: {add: c => { x.attrs.class = ((x.attrs.class || '') + ' ' + c).trim(); }}}); return x; };"
+        "var ckDose = () => null, aboutWords = (...k) => ({about: k}), DAY = 864e5, icon = n => ({icon: n}), SgNav = {menu: x => x},"
+        " sayIn = (m, t, bad) => SAID.push([t, !!bad]), SAID = [], announce = () => {}, drawerBusy = () => () => {}, drawerNow = () => 0,"
+        " drawerSaved = () => false, CSS = {escape: s => s}, storePut = (l, j) => CALLS.push(['storePut', l]),"
+        " toast = (t, o) => (TOAST = {t, o}, {close() {}}), TOAST = null, CALLS = [],"
+        " api = (p, o) => (CALLS.push([p, o.method, o.body ? JSON.parse(o.body) : null]),"
+        "   Promise.resolve({ok: true, status: o.method === 'POST' ? 201 : 200, json: async () => ({id: 55, doses: []})})),"
+        " state = {tab: 'overview'}, PROFILE = {id: 1, role: 'owner'}, canEdit = () => PROFILE.role !== 'viewer', OFFLINE = {on: false};"
+        " document.activeElement = null; document.querySelector = () => null;")
+# a day of New York's, 09:00: twice a day, two at 08:00, one at 00:30 taken the evening before (#1581), As needed with
+# a dose, a cream with no schedule (Any time), the phone's dose, a skipped one with no time (Also)
+SCENE = """
+  useDates("America/New_York", "ymd");
+  Date.now = () => zParse("2026-12-11T09:00");
+  const m = (key, name) => ({key, name, spans: [{from: "2026-10-01", open: true}], fills: [], stop: null, start: "2026-10-01"});
+  const line = (id, med, times, kw) => ({id, med, times, amounts: times.map(() => ({amount: 1, unit: "tablet"})),
+    days: ["mo", "tu", "we", "th", "fr", "sa", "su"], from: "2026-11-01", until: null, asneeded: false, on: true, paused: false, ...kw});
+  const dose = (id, key, name, t, kw) => ({id, key, name, t, ts: zParse(t), status: "taken", note: "", slot: null, phone: false, ...kw});
+  const find = (x, f) => !x || typeof x !== "object" ? null : f(x) ? x : (x.kids || []).reduce((a, k) => a || find(k, f), null);
+  MEDS = [m("a", "Fictionamide 10 mg tablet"), m("b", "Examplol 5 mg tablet"), m("c", "Calmora 1 mg tablet"), m("o", "Ondamplex 4 mg tablet"), m("z", "Zedocaine cream")];
+  DATA = {reminders: [line(1, "a", ["08:00", "20:00"]), line(2, "b", ["08:00", "08:00"]), line(3, "c", ["00:30", "13:00"]),
+                      line(4, "o", [], {asneeded: true, dose: {amount: 4, unit: "mg"}})]};
+  DOSES = [dose(7, "a", "Fictionamide 10 mg tablet", "2026-12-11T08:12"), dose(8, "c", "Calmora 1 mg tablet", "2026-12-10T23:50"),
+           dose(null, "b", "Examplol 5 mg tablet", "2026-12-11T08:03-05:00", {phone: true, app: "Apple Health", dose: "5 mg"}),
+           dose(9, "o", "Ondamplex 4 mg tablet", "2026-12-11T06:40", {asneeded: true, amount: 4, unit: "mg"}),
+           dose(10, "a", "Fictionamide 10 mg tablet", "2026-12-11T05:00", {status: "skipped"})];
+"""
 
 
 class Log(unittest.TestCase):
@@ -478,7 +511,7 @@ class Log(unittest.TestCase):
           };
           return [run("23:30", "2026-11-04T00:10"), run("00:30", "2026-11-03T23:50")];
         })()"""
-        got = page_js(expr, ("dates.js", "meds.js", "medlog.js"))
+        got = page_js(expr, PAGE_FILES)
         self.assertEqual(got, [{"scheduled": 7, "taken": 1, "late": 0, "skipped": 0, "other": 0}] * 2)
 
     def test_a_dose_goes_to_the_time_that_has_come(self):   # #1581, review
@@ -519,7 +552,7 @@ class Log(unittest.TestCase):
         })()"""
         pre = ("var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity)});"
                "var canEdit = () => false, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY)
-        got = page_js(expr, ("dates.js", "meds.js", "medlog.js"), pre)
+        got = page_js(expr, PAGE_FILES, pre)
         self.assertEqual(got["got"], [["00:30", False], ["22:30", True]], "tonight's 22:30, as the server's")
         self.assertIn(f"Also", got["yesterday"])
         self.assertIn(f"for yesterday's {got['t2330']}", got["yesterday"], "00:10's dose, yesterday's 23:30's, on Today")
@@ -562,7 +595,7 @@ class Log(unittest.TestCase):
         })()"""
         pre = ("var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity)});"
                "var canEdit = () => false, ckDose = () => null, aboutWords = () => null, DAY = 864e5;")   # (core.js's DAY)
-        got = page_js(expr, ("dates.js", "meds.js", "medlog.js"), pre)
+        got = page_js(expr, PAGE_FILES, pre)
         self.assertEqual(got["out"], [["11:00"], ["09:00"], ["11:00"], ["22:30"]], "as the server's")
         self.assertIn(f"Taken · yesterday {got['t']}", got["today"], "the 00:30 row, the morning after")
 
@@ -634,6 +667,44 @@ class Log(unittest.TestCase):
         tok = self.c["robin"].post(f"/api/profiles/{self.pid}/links", json={"sections": ["medlog"]}, headers=H).json()["path"].split("#")[1]
         view = client().post("/api/share/view", json={"token": tok}, headers=H).json()
         self.assertIn(NOTE, json.dumps(view))
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class TodayRows(unittest.TestCase):
+    """Today's doses on the Overview and the Medications tab (medlog.js todayDoses) as they were drawn before their rows
+    moved to doserow.js (household 2, #1669): the same rows, words, names and keys, and the same requests"""
+
+    def test_todays_rows_as_they_were(self):
+        expr = "(() => {" + SCENE + """
+          const draw = (role, opts, on) => { PROFILE.role = role; OFFLINE.on = !!on; return todayDoses(opts); };
+          return {tab: draw("owner", {id: "medToday", head: el("h3", {text: "Today"})}), overview: draw("editor", {few: 3}),
+                  viewer: draw("viewer", {}), away: draw("owner", {}, true), nothing: (DOSES = [], draw("viewer", {}))};
+        })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        if os.environ.get("SANGUITY_GOLDEN") == "write":   # (Task 1 of household 2 only: the snapshot of the code before it)
+            with open(GOLDEN, "w", encoding="utf-8") as f:
+                f.write(json.dumps(got, sort_keys=True, ensure_ascii=False) + "\n")
+        with open(GOLDEN, encoding="utf-8") as f:
+            self.assertEqual(got, json.load(f))
+
+    def test_todays_taps_as_they_were(self):
+        """Taken on the 20:00 dose at 09:00 logs it at the tap's time against its slot, for the profile shown; its toast's
+        Undo removes it; As needed's Log a dose opens the form with its usual amount"""
+        expr = "(async () => {" + SCENE + """
+          const card = todayDoses();
+          find(card, x => x.attrs && x.attrs["aria-label"] === "Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0PM").attrs.onclick();
+          for (let i = 0; i < 9; i++) await null;
+          const said = TOAST && TOAST.t; await TOAST.o.onAction();
+          let sheet = null; doseForm = (...a) => { sheet = a; };
+          find(card, x => x.attrs && x.attrs["aria-label"] === "Log a dose: Ondamplex 4 mg tablet, as needed").attrs.onclick();
+          return {calls: CALLS, said, sheet: [sheet[0].key, sheet[1], sheet[2]]};
+        })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        self.assertEqual(got["calls"], [["profiles/1/medications/doses", "POST", {"med": "a", "t": "2026-12-11T09:00", "day": "2026-12-11", "status": "taken",
+                                          "slot": "20:00", "note": "", "amount": 1, "unit": "tablet"}], ["storePut", "doses"],
+                                         ["profiles/1/medications/doses/55", "DELETE", None], ["storePut", "doses"]])
+        self.assertEqual(got["said"], "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00 PM.")
+        self.assertEqual(got["sheet"], ["o", None, {"amount": 4, "unit": "mg", "asneeded": True}])
 
 
 if __name__ == "__main__":
