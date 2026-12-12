@@ -308,6 +308,7 @@ class Route(People):
         self.assertEqual(json.loads(crypto.dec(row["detail"])), {"errors": False})
 
     def test_a_bad_value_is_a_500_without_it(self):
+        # weakened: _sanguity is replaced only to make build() return a value check() refuses; no real input can, which is the point of check
         with mock.patch.object(diagnostic, "_sanguity", lambda now: {"version": "Zq7Canary"}), \
                 self.assertLogs(level="ERROR") as logs:
             r = client_as(self.c["vic"], raise_server_exceptions=False).get("/api/diagnostic")
