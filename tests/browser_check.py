@@ -59,16 +59,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-browser-")
 USER, PW = "demo", "a long demo passphrase"
 USER2, PW2 = "pat", "another long demo passphrase"   # a second account, viewing profile 1 from another time zone (#42)
-# (#1751) the run's clock, the same whatever the real date: the demo's records end on DEMO_END (demo/generate.py --end),
-# and the server's clock (SANGUITY_TEST_NOW, server/clock.py) and every page's (page_clock) start at
-# CHECK_NOW as the run starts and run on from there. It's 26 days after the demo's end, a Friday at noon UTC (the 11th
-# in every zone from -11 to +11): after every day the checks type in or upload (2026-11-16 to -18, an appointment on
-# 2026-12-03), so none of them is ahead of today, and a weekday, as the checks were written on. On the real clock a
-# weekday-only schedule failed the #271 checks on the first Saturday after #1547. SANGUITY_TEST_NOW set before the run
-# (an instant with its offset, after 2026-12-03) runs it at that instant instead: a weekend's, say (box #90).
+# (#1751, box #90) the run's clock, the same whatever the real date: the demo's records end on DEMO_END (demo/generate.py
+# --end), and the server's clock (clock.start in start_app, in this process: server/clock.py) and every page's
+# (page_clock) start at CHECK_NOW as the run starts and run on from there. It's 26 days after the demo's end, a Friday at
+# noon UTC (the 11th in every zone from -11 to +11): after every day the checks type in or upload (2026-11-16 to -18, an
+# appointment on 2026-12-03), so none of them is ahead of today, and a weekday, as the checks were written on. On the
+# real clock a weekday-only schedule failed the #271 checks on the first Saturday after #1547. CHECK_NOW must never be
+# ahead of the real time: what the pages say "ago" of (a watch's last upload, a backup, a connection's last pull) is
+# stamped on the real clock, so on a page ahead of it one made just now would read as days ago (one behind reads "just
+# now", as the pages' ago() take a time ahead of theirs).
 DEMO_END = "2026-11-15"
-CHECK_NOW = (dt1751.datetime.fromisoformat(os.environ["SANGUITY_TEST_NOW"]) if os.environ.get("SANGUITY_TEST_NOW")
-             else dt1751.datetime.fromisoformat(DEMO_END + "T12:00:00+00:00") + dt1751.timedelta(days=26))
+CHECK_NOW = dt1751.datetime.fromisoformat(DEMO_END + "T12:00:00+00:00") + dt1751.timedelta(days=26)
 
 
 def check_now():
@@ -689,8 +690,7 @@ def start_app():
     os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_SERVE_STATIC="1",
                       SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                       SANGUITY_WATCH_KEYS=os.path.join(TMP, "watch-keys", "receiver-secrets.json"),
-                      SANGUITY_TESSERACT="off",   # (#1129) no text recognition of its own: the checks put in what it would find
-                      SANGUITY_TEST_NOW=CHECK_NOW.isoformat())   # (#1751) the server's clock starts at the run's
+                      SANGUITY_TESSERACT="off")   # (#1129) no text recognition of its own: the checks put in what it would find
     os.makedirs(os.path.join(TMP, "watch-keys"), exist_ok=True)
     subprocess.run([sys.executable, "-I", os.path.join(ROOT, "demo", "generate.py"), os.path.join(TMP, "build"), "--end", DEMO_END,
                     "--watch", os.path.join(TMP, "watch")], check=True, stdout=subprocess.DEVNULL)
@@ -703,6 +703,8 @@ def start_app():
     add_fitness_records(os.path.join(TMP, "build"), os.path.join(TMP, "watch"))   # #226
     add_workout_hr(os.path.join(TMP, "watch"))   # #197
     sys.path.insert(0, ROOT)
+    from server import clock
+    clock.start(CHECK_NOW)   # (#1751) the server's clock, this process's, from the run's instant (its imports' children too)
     import uvicorn
     from server import atrest, db as dbm, main, profiles, security
     dbm.init()
@@ -32269,7 +32271,7 @@ def main():
             page.reload()
             page.wait_for_selector("#watch #watchLast", timeout=10000)
             seen1619 = [js("!!document.getElementById('watchMismatch')")]
-            wrote1619 = int(time.time()) - 7200
+            wrote1619 = int(check_now().timestamp()) - 7200   # (#1751: two hours before the page's now)
 
             def split1619(route):
                 st = route.fetch().json()

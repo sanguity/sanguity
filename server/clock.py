@@ -1,43 +1,43 @@
 """The app's now and today, as its dates read them (#1751): the person's wall clock (settings.local_now), the summary's
 today, a date's "no later than today", an export's file name.
 
-Unset, this is the real clock. SANGUITY_TEST_NOW is for tests only: an ISO instant with its offset
-(2026-11-15T12:00:00+00:00) the clock starts at as the server starts, running on from there, so the browser check's
-"today" is its own fixed day after the demo's end whatever the real date (tests/browser_check.py sets it, and its pages'
-clocks to the same time; box #90, a #1751 follow-up). It's read from the environment alone, once, as this module is
-imported: never from the settings file or a page, and ignored in the image (SANGUITY_IMAGE_VERSION set), so a real
-install never has its dates moved by it. An instant without its offset is refused.
+It's the real clock, always, in every install: nothing here reads the environment, the settings file or a page, so no
+admin or person can move it. Only a test moves it, in its own process: start(instant) makes it begin at that instant
+and run on from there (tests/browser_check.py calls it before it starts the app, so the check's "today" is its own
+fixed day whatever the real date; box #90, a #1751 follow-up). A sandboxed import (server/sandbox.py) runs in a child
+process, which is handed OFFSET with its job and keeps it, so an import's "after today" is the same day as the app's.
 
-Only dates and wall-clock times read it: what times sessions, sign-ins, rate limits, second steps and jobs (time.time(),
-db.now()) keeps the real clock."""
+Only dates and wall-clock times that decide "today" read it. These keep the real clock: what times sessions, sign-ins,
+rate limits, second steps and jobs (time.time()); the database's audit times (db.now()) and what's judged against them
+(notify's due doses); a follow-up's done_at and a records request's received day (taken from those db.now() stamps);
+backups' file stamps; Apple Health's "updated"; the directory build."""
 import datetime as _dt
-import logging
-import os
 import time as _time
 
-VAR = "SANGUITY_TEST_NOW"
+OFFSET = 0   # seconds this clock is ahead of the real one: 0 except in a test that called start()
 
 
-def offset(environ, real=_time.time):
-    """Seconds this clock is ahead of the real one: 0 unless environ sets SANGUITY_TEST_NOW outside the image."""
-    v = (environ.get("SANGUITY_TEST_NOW") or "").strip()
-    if not v:
-        return 0
-    if (environ.get("SANGUITY_IMAGE_VERSION") or "").strip():
-        logging.getLogger("sanguity").warning("%s is for tests only: ignored in the image", VAR)
-        return 0
-    try:
-        at = _dt.datetime.fromisoformat(v)
-    except ValueError:
-        at = None
-    if at is None or at.tzinfo is None or len(v) <= 10:
-        raise ValueError(f"{VAR} must be an instant with its offset, like 2026-11-15T12:00:00+00:00")
-    logging.getLogger("sanguity").warning("%s is set (tests only): the app's clock starts at %s", VAR, at.isoformat())
+def offset(instant, real=_time.time):
+    """Seconds from the real clock to instant: an aware datetime, or an ISO instant with its offset
+    (2026-11-15T12:00:00+00:00). A day, or an instant without its offset, is refused (ValueError)."""
+    if isinstance(instant, str):
+        v = instant.strip()
+        try:
+            at = _dt.datetime.fromisoformat(v) if len(v) > 10 else None
+        except ValueError:
+            at = None
+    else:
+        at = instant if isinstance(instant, _dt.datetime) else None
+    if at is None or at.tzinfo is None or at.utcoffset() is None:
+        raise ValueError("the clock starts at an instant with its offset, like 2026-11-15T12:00:00+00:00")
     return at.timestamp() - real()
 
 
-OFFSET = offset({"SANGUITY_TEST_NOW": os.environ.get("SANGUITY_TEST_NOW"),
-                 "SANGUITY_IMAGE_VERSION": os.environ.get("SANGUITY_IMAGE_VERSION")})
+def start(instant):
+    """(tests only) This process's clock from instant on, running on in real time; start(None) is the real clock again."""
+    global OFFSET
+    OFFSET = 0 if instant is None else offset(instant)
+    return OFFSET
 
 
 def time():

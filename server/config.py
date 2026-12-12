@@ -114,8 +114,6 @@ CONTAINER = {
     "CONNECT_ALLOW_HTTP": "tests only: a plain-HTTP connected source on this machine, never a real vendor",
     "SANGUITY_DEMO": ("public demo mode (#1176): the app read-only on fictional records only; a page or the "
                       "settings file must never be able to turn it on"),
-    "SANGUITY_TEST_NOW": "tests only: the app's clock starts at this instant (the browser check's run day, "
-                         "server/clock.py); ignored in the image, so never a real install's",
     "HOST": _BIND, "PORT": _BIND,
     "RECEIVER_PORT": "the receiver's published port (compose's ports:), which the app can't see, given in the phone's "
                      "upload address: the port mapping is the container's",

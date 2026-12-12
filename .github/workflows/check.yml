@@ -395,7 +395,7 @@ jobs:
       - name: Every variable read is a page setting or the container's, with why (#1158)
         if: matrix.shard == 3
         run: python tests/test_env_audit.py
-      - name: The app's clock, real unless a test starts it at an instant, never in the image (#1751)
+      - name: The app's clock, real unless a test starts it in its own process, never by an environment variable (#1751)
         if: matrix.shard == 3
         run: python tests/test_clock.py
       - name: The places of the app the docs and templates name exist, as groups.js lists them (#1173)
