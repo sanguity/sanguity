@@ -26,7 +26,7 @@ FIXTURE = os.path.join(ROOT, "tests", "fixtures", "importers", "sanguity", "expo
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, db as dbm, importers as reg, jobs, look, main, records, settings, uploads   # noqa: E402
+from server import accounts, activity, backup_jobs, db as dbm, importers as reg, jobs, look, main, records, settings, uploads   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -938,6 +938,44 @@ class Jobs(unittest.TestCase):
         self.assertEqual((mine["files"], mine["file_count"]), (["budget-1164.csv"], 1), "the history names the file it came from")
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200, "undone with its file gone")
         self.remember(None)
+
+    def test_1164_left_waiting_7_days_is_discarded_with_its_file(self):
+        self.remember(None)
+        up = self.chooser()
+        jid = self.start(up)
+        self.wait(jid, confirm=False)
+        other = self.start(self.upload({"withdoc.txt": "x", "notes/visit.txt": "1164: waits too"}))
+        self.wait(other, confirm=False)
+        db = dbm.connect()
+        try:
+            self.assertEqual(jobs.sweep_waiting(db, now=dbm.now() + 6 * 86400), 0)
+            self.assertEqual(jobs.sweep_waiting(db, now=dbm.now() + 7 * 86400 + 60), 1, "only the file chosen from")
+            r = db.execute("SELECT state, message FROM jobs WHERE id=?", (jid,)).fetchone()
+            self.assertEqual((r["state"], crypto.dec(r["message"])), ("discarded", jobs.WAITED))
+            self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
+            a = db.execute("SELECT actor, detail FROM activity WHERE action='discard' ORDER BY id DESC LIMIT 1").fetchone()
+            self.assertEqual((a["actor"], json.loads(crypto.dec(a["detail"]))["waited"]), (activity.TIME_LIMIT, 7))
+            with mock.patch.object(jobs, "sweep_waiting", return_value=0) as swept:
+                backup_jobs._sweep_uploads(db)
+            swept.assert_called_once()
+        finally:
+            db.close()
+        self.discard(other)
+
+    def test_1164_export_everything_leaves_a_waiting_file_out(self):
+        self.remember(None)
+        up = self.chooser()
+        jid = self.start(up)
+        self.wait(jid, confirm=False)
+        z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{self.pid}/export").content))
+        self.assertNotIn(f"uploads/{up}/budget-1164.csv", z.namelist())
+        self.assertEqual([n for n in z.namelist() if "budget-1164" in n], [])
+        db = dbm.connect()
+        try:
+            self.assertIn(up, jobs.held_back(db, self.pid))
+        finally:
+            db.close()
+        self.discard(jid)
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
