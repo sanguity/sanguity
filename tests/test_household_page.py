@@ -200,5 +200,15 @@ class HouseholdSection(unittest.TestCase):
         self.assertIn("and 3 more on Medications", got["more"])
 
 
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+class HouseholdLeft(unittest.TestCase):
+    ME = ("var ME = {profiles: [{id: 1, name: 'My records', role: 'owner', demo: false}, {id: 2, name: 'Mum (fictional)', role: 'viewer', demo: false},"
+          " {id: 9, name: 'Demo (fictional)', role: 'owner', demo: true}]};")
+
+    def test_null_means_the_demo_left_off(self):
+        expr = "[sgHouseholdLeft(null, ME), sgHouseholdLeft(null, {...ME, demo: true}), sgHouseholdLeft([2, 77], ME), sgHouseholdLeft([], ME), sgHouseholdLeft(undefined, null)]"
+        self.assertEqual(page_js(expr, ("groups.js",), self.ME), [[9], [], [2, 77], [], []])
+
+
 if __name__ == "__main__":
     unittest.main()

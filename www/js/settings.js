@@ -491,8 +491,22 @@ function choiceEditor(value, changed, ro, st) {
     radioSeg(Object.entries(st.choices || {}).map(([v, l]) => el("label", {}, el("input", {type: "radio", name: st.key, id: `${st.key}-${v}`, value: v, checked: v === value, disabled: ro, onchange: changed}), l))));
   return {node: box, get: () => box.querySelector("input:checked")?.value || value};
 }
+function toggleEditor(value, changed, ro, setting) {   // a switch (#259), named by the setting's heading above it
+  const input = el("input", {type: "checkbox", role: "switch", id: setting.key, "aria-label": setting.label, checked: value ? "" : null, disabled: ro, onchange: changed});
+  return {node: el("label", {class: "check switch"}, input), get: () => input.checked};
+}
+/* (household 4, #1669) Profiles on Household: each of your profiles ticked when Household lists it; saves the ones unticked, only yours (an id of a profile you're no longer on goes at the next save); the stored value until a box is touched, so null (the demo left off) isn't a change */
+function profilesEditor(value, changed, ro, st) {
+  const left = sgHouseholdLeft(value, ME);
+  let touched = false;
+  const boxes = ME.profiles.map(p => el("label", {class: "check"},
+    el("input", {type: "checkbox", id: `household-left-${p.id}`, value: p.id, checked: left.includes(p.id) ? null : "", disabled: ro, onchange: () => { touched = true; changed(); }}), p.name));
+  const node = el("fieldset", {class: "set-profiles"}, el("legend", {class: "set-sr", text: st.label}),
+    ...(boxes.length ? boxes : [el("p", {class: "hint", text: "No profiles yet."})]));
+  return {node, get: () => touched ? ME.profiles.filter(p => !node.querySelector(`#household-left-${p.id}`).checked).map(p => p.id) : value};
+}
 const EDITORS = {labs: labsEditor, tiles: tilesEditor, names: namesEditor, rules: rulesEditor, tabs: tabsEditor, theme: themeEditor,
-  milestones: milestonesEditor, choices: choicesEditor, choice: choiceEditor};
+  milestones: milestonesEditor, choices: choicesEditor, choice: choiceEditor, toggle: toggleEditor, profiles: profilesEditor};
 
 /* ---------------------------------------------------------------- dates and times (#42): each person's own time
    zone and date format (dates.js uses them on every page) */
@@ -674,7 +688,7 @@ EDITORS.ranges = rangesEditor;
    default. A section of one setting named as it is (Tabs, Units, Milestones) has one heading, the section's (#398). */
 const FROM = {default: "default", install: "set for this server", profile: "set for this profile", user: "your own"};
 const SCOPE_TAG = {install: "for this server", profile: "for this profile", user: "just for you"};
-const INSTANT = new Set(["theme", "timezone", "dateformat", "units", "choices", "choice", "month"]);
+const INSTANT = new Set(["theme", "timezone", "dateformat", "units", "choices", "choice", "month", "toggle", "profiles"]);
 /* at its default: the server's, or for the time zone and date format (set from the browser at the first sign-in,
    dates.js) this browser's own */
 const atDefault = st => same(st.value, st.default) || (st.kind === "timezone" && st.value === browserZone()) || (st.kind === "dateformat" && st.value === browserFormat());
