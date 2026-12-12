@@ -2,6 +2,13 @@
 each kind found by a small reader of its own. Nothing here changes anything: each item is settled where it always was,
 by a route that already exists, and is gone from the list once it is.
 
+  imports   an import left at its preview, to save or cancel (jobs.recent, state "preview": every one, the latest read
+            again as GET .../jobs?state=preview does), not one with nothing in it, new or already here (nothing(), as
+            the page's sgNothing, #534), with the portal whose first pull it is while connected sources are on.
+            Saved or cancelled where it's reviewed (POST .../jobs/{id}/confirm, .../discard).
+  portals   a connected source that needs you (connections.for_profile): its access ended ("needs reconnect"), or it
+            warns (failing, stale). Only while connected sources are on (settings.connected_sources): off, none is
+            listed and the connections aren't read, whatever the table holds.
   result    possibly the same lab result from two imports: crossmatch's own pairs, the records' "possible" list, each
             by crossmatch's own ref (what POST /api/profiles/{pid}/same takes). Decided there, kept in same_results.
   payment   possibly the same payment from two imports (oop._same_payments): one counted once on evidence ("dup",
@@ -14,7 +21,8 @@ by a route that already exists, and is gone from the list once it is.
             the day a missing time reads as, and a real day too. One item per record and per (import, day) of lab
             results, never per result; corrected with an edit (edits.py) or the import undone.
 
-Those three are read from the records the page loads (records.page, cached per records revision), and what they find
+Imports and portals are read each time: jobs and connections change without the records' revision. The other three
+are read from the records the page loads (records.page, cached per records revision), and what they find
 is kept per profile for (the records' revision, the birth date, today): the birth date is a setting, which doesn't
 move the revision, and "ahead of today" moves with the day.
 
@@ -25,7 +33,7 @@ without saying what it is.
 import collections, json, re, threading
 from datetime import date, timedelta
 
-from . import edits, oop, person, records, security as sec, settings
+from . import connections, edits, jobs, oop, person, records, security as sec, settings
 
 LISTED = 500         # items listed per section, at most; the counts are of every one
 TOO_EARLY = "1900-01-01"
@@ -127,7 +135,7 @@ def dates(data, birth, today):
     for s in data.get("labs") or []:
         if not isinstance(s, dict):
             continue
-        for p in (s.get("pts") or []) + (s.get("txt") or []):
+        for p in (p for k in ("pts", "txt") if isinstance(s.get(k), list) for p in s[k]):
             if isinstance(p, list) and p and (d := _day(p[0])) and why(d):
                 results[(s.get("imp"), d)] += 1
     for (imp, d), n in results.items():
@@ -166,3 +174,66 @@ def records_part(db, pid, uid):
         while len(_cache) > records.CACHED_PROFILES:
             _cache.pop(next(iter(_cache)))
     return part
+
+
+# ---------------------------------------------------------------- imports and portals, read each time
+
+def nothing(job):
+    """A preview with nothing in it, new or already here (#534; nav.js sgNothing's rule): it isn't waiting for anyone."""
+    dup = job.get("duplicates") if isinstance(job.get("duplicates"), dict) else {}
+    watch = dup.get("watch") if isinstance(dup.get("watch"), dict) else {}
+    return (job.get("new") is False and not job.get("stale") and not job.get("possible")
+            and not any(dup.get(k) for k in ("events", "results", "other"))
+            and not any(isinstance(n, (int, float)) and n > 0 for n in watch.values()))
+
+
+def _connections(db, pid):
+    """The profile's connections, or [] while connected sources are off (then not read at all)."""
+    return connections.for_profile(db, pid) if settings.connected_sources() else []
+
+
+def imports(db, pid, conns=None):
+    """The imports left at their preview, newest first, not those with nothing in it: each job as GET .../jobs gives it,
+    with "question": "review" and "conn": {id, source} of the live connection whose first pull it is, or None.
+    conns: the profile's connections as _connections gives them (read here when not given)."""
+    live = [c for c in (_connections(db, pid) if conns is None else conns) if c["state"] != "disconnected"]
+    out = []
+    for job in jobs.recent(db, pid, state="preview"):
+        if nothing(job):
+            continue
+        c = next((c for c in live if c["first_job"] == job["id"]), None)
+        out.append({**job, "question": "review", "conn": {"id": c["id"], "source": c["source"]} if c else None})
+    return out
+
+
+def portals(db, pid, conns=None):
+    """The connected sources that need you: [{id, source, ended (its access ended), warning (what's wrong, or None)}];
+    [] while connected sources are off."""
+    if not settings.connected_sources():
+        return []
+    return [{"id": c["id"], "source": c["source"], "ended": c["state"] == "needs reconnect",
+             "warning": (c["warning"] or {}).get("text")}
+            for c in (connections.for_profile(db, pid) if conns is None else conns)
+            if c["state"] != "disconnected" and (c["state"] == "needs reconnect" or c["warning"])]
+
+
+# ---------------------------------------------------------------- the list and its count
+
+SECTIONS = ("imports", "portals", "same", "dates")
+
+
+def listing(db, pid, uid):
+    """What's waiting for you on profile pid: {"rev", "imports", "portals", "same", "dates", "counts": {each section,
+    "total"}} (GET /api/profiles/{pid}/look). The connections are read once, and only while connected sources are on."""
+    part = records_part(db, pid, uid)
+    conns = _connections(db, pid)
+    got = {"imports": imports(db, pid, conns), "portals": portals(db, pid, conns)}
+    counts = {"imports": len(got["imports"]), "portals": len(got["portals"]), **part["counts"]}
+    counts["total"] = sum(counts[k] for k in SECTIONS)
+    return {"rev": part["rev"], **got, "same": part["same"], "dates": part["dates"], "counts": counts}
+
+
+def count(db, pid, uid):
+    """How many are waiting: {"total", "by": {each section}}, listing()'s own counts (Add's badge; Household's, F3)."""
+    counts = listing(db, pid, uid)["counts"]
+    return {"total": counts["total"], "by": {k: counts[k] for k in SECTIONS}}

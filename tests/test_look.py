@@ -3,12 +3,15 @@
 own pairs, by their own ref, gone once decided); possibly the same payment (counted once on evidence, or twice with
 none, until a person says, an HSA tag not being an answer); dates that can't be right (ahead of today, before the
 birth date, before 1900; never 1970-01-01), one item per record and per import's lab day, never per result; a birth
-date changed reaching a list kept; each section bounded, its count not. Fictional data only.
+date changed reaching a list kept; each section bounded, its count not. Imports left at their preview, not one with
+nothing in it (#534); portals that need you, only while connected sources are on; the count the list's. Fictional data
+only.
 
   python3 tests/test_look.py
 """
 import json, os, shutil, sys, tempfile, unittest
 from datetime import date
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-look-test-")
@@ -22,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, look, main, oop, profiles, records   # noqa: E402
+from server import accounts, connections, crypto, db as dbm, jobs, look, main, oop, profiles, records, settings   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -205,6 +208,91 @@ class Look(unittest.TestCase):
     def test_no_records_nothing_listed(self):
         part = self.part()
         self.assertEqual((part["same"], part["dates"], part["counts"]), ([], [], {"same": 0, "dates": 0}))
+
+    # ---------------------------------------------------------------- imports and portals, the list and its count
+
+    def test_nothing_is_sgNothing(self):   # nav.js sgNothing (#534)
+        self.assertTrue(look.nothing({"new": False, "stale": False, "possible": [], "duplicates": {"watch": {"steps": 0}}}))
+        self.assertTrue(look.nothing({"new": False}))
+        self.assertFalse(look.nothing({"new": None}))
+        self.assertFalse(look.nothing({"new": False, "stale": True}))
+        self.assertFalse(look.nothing({"new": False, "possible": [{"ref": "x"}]}))
+        self.assertFalse(look.nothing({"new": False, "duplicates": {"results": 2}}))
+        self.assertFalse(look.nothing({"new": False, "duplicates": {"watch": {"steps": 3}}}))
+
+    def previews(self):
+        """Two imports left at their preview, as an upload's (one with nothing in it, new or already here); the other's id."""
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (self.pid,)).lastrowid
+                stamp = jobs._stamp(db, self.pid)
+                ids = [db.execute("INSERT INTO jobs(profile_id, upload_id, state, summary, created) VALUES(?, ?, 'preview', ?, 0)",
+                                  (self.pid, up, crypto.enc(json.dumps(summary)), )).lastrowid
+                       for summary in ({"new": {"events": 2}, "counts": {"events": 2}, "stamp": stamp}, {"new": False, "stamp": stamp})]
+            return ids[0]
+        finally:
+            db.close()
+
+    def connection(self, state, first_job=None):
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                return db.execute("""INSERT INTO connections(profile_id, source, issuer, fhir_base, state, first_job, last_sync, created)
+                                     VALUES(?, 'Lakeside Portal (fictional)', 'https://portal.example', 'https://portal.example/fhir',
+                                            ?, ?, ?, ?)""", (self.pid, state, first_job, dbm.now(), dbm.now())).lastrowid
+        finally:
+            db.close()
+
+    def listing(self):
+        db = dbm.connect()
+        try:
+            return look.listing(db, self.pid, self.uid), look.count(db, self.pid, self.uid)
+        finally:
+            db.close()
+
+    def test_previews_listed_and_counted(self):
+        open_job = self.previews()
+        got, n = self.listing()
+        self.assertEqual([j["id"] for j in got["imports"]], [open_job], "not the one with nothing in it")
+        self.assertEqual((got["imports"][0]["question"], got["imports"][0]["conn"]), ("review", None))
+        self.assertEqual((got["counts"]["imports"], n["by"]["imports"]), (1, 1))
+
+    def test_portals_only_while_connected_sources_are_on(self):
+        open_job = self.previews()
+        ended = self.connection("needs reconnect")
+        first = self.connection("active", first_job=open_job)   # its first pull, waiting at its preview
+        self.connection("disconnected")
+        with mock.patch.object(settings, "connected_sources", return_value=False), \
+                mock.patch.object(connections, "for_profile", side_effect=AssertionError("not asked while off")):
+            got, n = self.listing()
+        self.assertEqual((got["portals"], got["counts"]["portals"], n["by"]["portals"]), ([], 0, 0))
+        self.assertIsNone(got["imports"][0]["conn"], "no connection named while off")
+        with mock.patch.object(settings, "connected_sources", return_value=True):
+            got, n = self.listing()
+        self.assertEqual([(p["id"], p["ended"]) for p in got["portals"]], [(ended, True)])
+        self.assertIn("access ended", got["portals"][0]["warning"])
+        self.assertEqual(got["portals"][0]["source"], "Lakeside Portal (fictional)")
+        self.assertEqual(got["imports"][0]["conn"], {"id": first, "source": "Lakeside Portal (fictional)"})
+        self.assertEqual((got["counts"]["portals"], n["by"]["portals"], n["total"]), (1, 1, 2))
+        with mock.patch.object(settings, "connected_sources", return_value=True), \
+                mock.patch.object(connections, "for_profile", wraps=connections.for_profile) as asked:
+            self.listing()
+        self.assertEqual(asked.call_count, 2, "once per listing (the list, then the count)")
+
+    def test_count_agrees_with_the_list(self):
+        self.results_pair()
+        self.dated()
+        self.previews()
+        self.connection("needs reconnect")
+        with mock.patch.object(settings, "connected_sources", return_value=True):
+            got, n = self.listing()
+        self.assertEqual(n["by"], {k: got["counts"][k] for k in ("imports", "portals", "same", "dates")})
+        self.assertEqual(n["total"], sum(n["by"].values()))
+        self.assertEqual(got["counts"]["total"], n["total"])
+        self.assertEqual(n["by"], {"imports": 1, "portals": 1, "same": 1, "dates": len(got["dates"])})
+        self.assertGreater(n["by"]["dates"], 0)
+        self.assertEqual(got["rev"], self.part()["rev"])
 
 
 if __name__ == "__main__":
