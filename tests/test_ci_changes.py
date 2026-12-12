@@ -3,7 +3,7 @@ changelog check (and the templates job for the docs deploy/check.py reads, #1195
 the templates job, tests alone only the tests, and anything else, or any change to CI itself, everything that can be
 affected. And a release's notes (.github/scripts/changelog.py, #1179): the overview and Upgrade notes, within GitHub's
 125,000 characters, ready before the version's heading is cut."""
-import contextlib, io, os, re, sys, tempfile, unittest
+import contextlib, datetime, io, os, re, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
@@ -65,6 +65,12 @@ class Changes(unittest.TestCase):
         self.assertEqual(run("README.md", everything=True), ALL)
         self.assertEqual(run(), ALL, "no list of changes: run everything")
 
+    def test_a_changelog_fragment_is_documentation(self):
+        """(suggestion box #77) A pull request whose only documentation is its changelog fragment runs just the changelog
+        check: deploy/check.py doesn't read the fragments, so not the templates job either."""
+        self.assertEqual(run("changelog.d/1234.fixed.md"), {"app": False, "image": False, "templates": False})
+        self.assertEqual(run("changelog.d/1234.fixed.md", "README.md")["templates"], True, "the README still runs it")
+
     def test_something_new_counts_as_code(self):
         self.assertEqual(run("brand-new-folder/thing.py"), {"app": True, "image": True, "templates": False})
 
@@ -73,34 +79,42 @@ class ReleaseNotes(unittest.TestCase):
     """(#1179) The GitHub release's notes: the overview, the Upgrade notes and a link to every change, at most 125,000
     characters; the repo's own changelog and overview pass as they are."""
 
-    def write(self, changelog_text, overviews=None):
+    def write(self, changelog_text, overviews=None, fragments=None):
+        """CHANGELOG.md, docs/release-notes/ and changelog.d/ (fragments: {name: text}) in a folder of their own."""
         d = tempfile.mkdtemp(prefix="sanguity-notes-")
+        self.dir = d
+        os.makedirs(os.path.join(d, "changelog.d"))
+        for name, text in (fragments or {}).items():
+            with open(os.path.join(d, "changelog.d", name), "w", encoding="utf-8") as f:
+                f.write(text)
         with open(os.path.join(d, "CHANGELOG.md"), "w", encoding="utf-8") as f:
             f.write(changelog_text)
         os.makedirs(os.path.join(d, "notes"))
         for v, text in (overviews or {}).items():
             with open(os.path.join(d, "notes", v + ".md"), "w", encoding="utf-8") as f:
                 f.write(text)
-        for name, value in (("PATH", os.path.join(d, "CHANGELOG.md")), ("OVERVIEWS", os.path.join(d, "notes"))):
+        for name, value in (("PATH", os.path.join(d, "CHANGELOG.md")), ("OVERVIEWS", os.path.join(d, "notes")),
+                            ("FRAGMENTS", os.path.join(d, "changelog.d"))):
             p = mock.patch.object(changelog, name, value)
             p.start()
             self.addCleanup(p.stop)
 
-    def check(self):
+    def check(self, *args):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            return changelog.check(), err.getvalue()
+            return changelog.check(*args), err.getvalue()
 
     def test_the_repos_own(self):
         self.assertEqual(self.check(), (0, ""), "CHANGELOG.md and docs/release-notes/ as they are")
 
     def test_the_overview_and_upgrade_notes_and_a_link(self):
         big = "- a change\n" * 20000   # about 240,000 characters: more than a release takes
-        self.write("# Changelog\n\n## [Unreleased]\n\n### Added\n" + big + "\n### Upgrade notes\n\nSee [it](README.md#up).\n\n"
+        self.write("# Changelog\n\n## [Unreleased]\n\n"
                    "## [1.2.0] - 2026-01-02\n\n### Added\n- a thing\n\n### Upgrade notes\n\nNothing to do.\n\n"
                    "[Unreleased]: https://example.invalid\n",
-                   {"1.3.0": "# Sanguity 1.3.0\n\nWhat it is. The [templates](/deploy/), [here](#install), [out](https://example.org/x).\n"})
-        self.assertEqual(self.check(), (0, ""), "1.3.0's overview checked with [Unreleased] as its section")
+                   {"1.3.0": "# Sanguity 1.3.0\n\nWhat it is. The [templates](/deploy/), [here](#install), [out](https://example.org/x).\n"},
+                   {"1.added.md": big, "2.upgrade.md": "See [it](README.md#up).\n"})
+        self.assertEqual(self.check(), (0, ""), "1.3.0's overview checked with the fragments' section as its section")
         text, errors = changelog.release_notes("1.3.0", tag="v1.3.0", unreleased=True)
         self.assertEqual(errors, [])
         self.assertLess(len(text), 125_000)
@@ -130,11 +144,11 @@ class ReleaseNotes(unittest.TestCase):
         status, err = self.check()
         self.assertEqual(status, 1)
         self.assertIn("more than a GitHub release takes", err)
-        self.write("## [Unreleased]\n\n- y\n\n### Upgrade notes\n\nNothing.\n", {"1.3.0": "# x\n" * 70000})
+        self.write("## [Unreleased]\n", {"1.3.0": "# x\n" * 70000}, {"1.fixed.md": "- y\n"})
         self.assertIn("shorten docs/release-notes/1.3.0.md", self.check()[1])
-        self.write("## [Unreleased]\n\n- y\n", {"1.3.0": "# x\n"})
+        self.write("## [Unreleased]\n\n## [1.3.0] - 2026-02-01\n\n- y\n", {"1.3.0": "# x\n"})
         self.assertIn("has no ### Upgrade notes", self.check()[1])
-        self.write("## [Unreleased]\n\n- y\n\n### Upgrade notes\n\nNothing.\n", {"next": "# x\n"})
+        self.write("## [Unreleased]\n", {"next": "# x\n"}, {"1.fixed.md": "- y\n"})
         self.assertIn("isn't named for a version", self.check()[1])
 
     def test_a_blank_line_inside_a_list_fails(self):
@@ -146,6 +160,112 @@ class ReleaseNotes(unittest.TestCase):
         self.assertIn("line 8: a blank line between two items of a list", err)
         self.write("## [Unreleased]\n\n## [1.2.0] - 2026-01-02\n\n### Added\n- one\n\n### Fixed\n- two\n- three\n" + tail)
         self.assertEqual(self.check(), (0, ""), "a blank line before a heading is not inside a list")
+
+
+class Fragments(unittest.TestCase):
+    """(suggestion box #77) Each pull request adds its changelog entry as a file of its own, changelog.d/<n>.<section>.md,
+    so no two pull requests edit the same lines of CHANGELOG.md; the release folds them in (changelog.py fold)."""
+    write, check = ReleaseNotes.write, ReleaseNotes.check
+    RELEASED = ("## [Unreleased]\n\n## [1.2.0] - 2026-01-02\n\n### Added\n- a thing\n\n### Upgrade notes\nNothing to do.\n\n"
+                "[Unreleased]: https://github.com/sanguity/sanguity/compare/v1.2.0...dev\n"
+                "[1.2.0]: https://github.com/sanguity/sanguity/compare/v1.1.0...v1.2.0\n")
+
+    def changelog_text(self):
+        with open(changelog.PATH, encoding="utf-8") as f:
+            return f.read()
+
+    def main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = changelog.main(list(args))
+        return status, out.getvalue(), err.getvalue()
+
+    def test_a_good_set_passes(self):
+        self.write(self.RELEASED, fragments={
+            "12.fixed.md": "- Sources → Phone and watch: a fix wrapped\n  onto a second line (#12).\n",
+            "12-2.fixed.md": "- Another fix of the same issue (#12).\n",
+            "3.added.md": "- Something new (#3).\n",
+            "5.upgrade.md": "Take a backup first.\n\n- one step\n- another\n",
+            "README.md": "# How to add one\n\nNot a fragment.\n"})
+        self.assertEqual(self.check(), (0, ""))
+
+    def test_each_mistake_fails_with_its_message(self):
+        for name, text, said in (
+                ("1234.md", "- x\n", "changelog.d/1234.md isn't named <number>.<section>.md"),
+                ("fix-the-thing.fixed.md", "- x\n", "changelog.d/fix-the-thing.fixed.md isn't named <number>.<section>.md"),
+                ("12.typo.md", "- x\n", "changelog.d/12.typo.md: \"typo\" isn't a section"),
+                ("12.fixed.md", " \n\n", "changelog.d/12.fixed.md is empty"),
+                ("12.fixed.md", "### Fixed\n- x\n", "changelog.d/12.fixed.md: line 1 is a heading"),
+                ("12.fixed.md", "- one\n\n- two\n", "changelog.d/12.fixed.md: line 2: a blank line between two items of a list")):
+            self.write(self.RELEASED, fragments={name: text})
+            status, err = self.check()
+            self.assertEqual(status, 1, name)
+            self.assertIn(said, err, name)
+        self.write(self.RELEASED.replace("## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n- a line of the old way\n"))
+        status, err = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("lines under ## [Unreleased]: add a fragment in changelog.d/ instead", err)
+
+    def test_unreleased_orders_by_section_then_number(self):
+        self.write(self.RELEASED, fragments={
+            "20.fixed.md": "- twenty\n", "3-2.fixed.md": "- three again\n", "3-10.fixed.md": "- three, tenth\n",
+            "3.fixed.md": "- three\n", "10.added.md": "- ten\n", "7.upgrade.md": "Do seven.\n", "1.security.md": "- one\n",
+            "2.changed.md": "- two\n", "4.removed.md": "- four\n"})
+        want = ("### Added\n- ten\n\n### Changed\n- two\n\n### Removed\n- four\n\n"
+                "### Fixed\n- three\n- three again\n- three, tenth\n- twenty\n\n### Security\n- one\n\n### Upgrade notes\nDo seven.")
+        self.assertEqual(changelog.unreleased(), want)
+        self.assertEqual(self.main("unreleased"), (0, want + "\n", ""))
+
+    def test_fold_cuts_the_release(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five (#5).\n", "2.added.md": "- two (#2).\n",
+                                             "README.md": "# How to add one\n"})
+        self.assertEqual(self.main("fold", "1.3.0", "--date", "2026-03-04"), (0, "", ""))
+        text = self.changelog_text()
+        self.assertTrue(text.startswith("## [Unreleased]\n\n## [1.3.0] - 2026-03-04\n\n### Added\n- two (#2).\n\n"
+                                        "### Fixed\n- five (#5).\n\n### Upgrade notes\nNothing to do.\n\n## [1.2.0] - 2026-01-02\n"), text)
+        self.assertTrue(text.endswith("\n\n[Unreleased]: https://github.com/sanguity/sanguity/compare/v1.3.0...dev\n"
+                                      "[1.3.0]: https://github.com/sanguity/sanguity/compare/v1.2.0...v1.3.0\n"
+                                      "[1.2.0]: https://github.com/sanguity/sanguity/compare/v1.1.0...v1.2.0\n"), text)
+        self.assertEqual(os.listdir(os.path.join(self.dir, "changelog.d")), ["README.md"], "the fragments are gone")
+        self.assertEqual(self.check("--release"), (0, ""))
+        notes, errors = changelog.release_notes("1.3.0")
+        self.assertEqual(errors, [])
+        self.assertTrue(notes.startswith("### Added\n- two (#2).\n\n### Fixed\n- five (#5).\n\n### Upgrade notes\nNothing to do.\n"))
+        # a version already there is refused, and nothing changes
+        with open(os.path.join(self.dir, "changelog.d", "6.fixed.md"), "w", encoding="utf-8") as f:
+            f.write("- six\n")
+        status, out, err = self.main("fold", "1.3.0")
+        self.assertEqual(status, 1)
+        self.assertIn("1.3.0 is already in CHANGELOG.md", err)
+        self.assertEqual(self.changelog_text(), text)
+        self.assertIn("6.fixed.md", os.listdir(os.path.join(self.dir, "changelog.d")))
+
+    def test_fold_takes_the_upgrade_fragment_and_todays_date(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five\n", "9.upgrade.md": "- **Back up** first (#9).\n"})
+        self.assertEqual(self.main("fold", "1.3.0")[0], 0)
+        today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        self.assertIn(f"## [1.3.0] - {today}\n\n### Fixed\n- five\n\n### Upgrade notes\n- **Back up** first (#9).\n\n## [1.2.0]",
+                      self.changelog_text())
+
+    def test_fold_refuses_without_fragments_or_with_bad_ones(self):
+        self.write(self.RELEASED)
+        status, _, err = self.main("fold", "1.3.0")
+        self.assertEqual(status, 1)
+        self.assertIn("no fragments in changelog.d/", err)
+        self.write(self.RELEASED, fragments={"5.typo.md": "- five\n"})
+        self.assertEqual(self.main("fold", "1.3.0")[0], 1)
+        self.assertEqual(self.changelog_text(), self.RELEASED)
+
+    def test_the_release_check_fails_while_a_fragment_is_left(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five\n"})
+        self.assertEqual(self.check(), (0, ""), "between releases, fragments are how it should be")
+        status, err = self.check("--release")
+        self.assertEqual(status, 1)
+        self.assertIn("changelog.d/ still has 1 fragment", err)
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+            self.assertIn("python3 -I .github/scripts/changelog.py check --release", f.read(), "the tag's check")
+        job = workflow()["jobs"]["changelog"]
+        self.assertIn("changelog.py check", " ".join(s.get("run", "") for s in job["steps"]))
 
 
 class Stage(unittest.TestCase):

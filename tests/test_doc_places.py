@@ -11,16 +11,22 @@ change who can reach what" names a test file that exists, and each test it names
 
   python3 tests/test_doc_places.py
 """
-import glob, os, re, unittest
+import glob, os, re, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def read(p):
     with open(os.path.join(ROOT, p), encoding="utf-8") as f:
         return f.read()
-def changelog_upgrade_notes():
-    """CHANGELOG.md's "### Upgrade notes" sections (they go out on the release page, #1222): what each release's entries
-    said about places in their day isn't checked, these are."""
-    return "\n".join(re.findall(r"^### Upgrade notes\n(.*?)(?=^## |\Z)", read("CHANGELOG.md"), re.M | re.S))
+def changelog_upgrade_notes(root=ROOT):
+    """CHANGELOG.md's "### Upgrade notes" sections (they go out on the release page, #1222), and the next release's not
+    folded in yet, changelog.d/<n>.upgrade.md (suggestion box #77): what each release's entries said about places in
+    their day isn't checked, these are."""
+    with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
+        notes = re.findall(r"^### Upgrade notes\n(.*?)(?=^## |\Z)", f.read(), re.M | re.S)
+    for p in sorted(glob.glob("changelog.d/*.upgrade.md", root_dir=root)):
+        with open(os.path.join(root, p), encoding="utf-8") as f:
+            notes.append(f.read())
+    return "\n".join(notes)
 DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", ".env.example", "compose.yaml", "compose.release.yaml",
         "docker/allinone.py",
         # (designs and plans under docs/superpowers/ name the places they propose, which don't exist yet)
@@ -112,6 +118,24 @@ class DocPlaces(unittest.TestCase):
             bad += wrong(P, path, flat)
         self.maxDiff = None
         self.assertEqual(bad, [], "places the docs name that don't exist (www/js/groups.js)")
+
+    def test_an_upgrade_fragment_is_read_too(self):   # suggestion box #77
+        """Upgrade notes not yet folded into CHANGELOG.md are changelog.d/<n>.upgrade.md fragments: their places are
+        checked as the changelog's are, and the other sections' fragments, like its other sections, aren't."""
+        d = tempfile.mkdtemp(prefix="sanguity-places-")
+        os.makedirs(os.path.join(d, "changelog.d"))
+        for name, text in (("CHANGELOG.md", "## [Unreleased]\n\n## [1.0.0] - 2026-01-01\n\n### Upgrade notes\nSee Settings → Install → General.\n"),
+                           ("changelog.d/7.upgrade.md", "Then open Settings → Install → No such\n  group at all.\n"),
+                           ("changelog.d/8.fixed.md", "- Settings → Gone → Too (#8).\n")):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        text = changelog_upgrade_notes(d)
+        self.assertIn("See Settings → Install → General.", text)
+        self.assertIn("Settings → Install → No such", text)
+        self.assertNotIn("Gone", text)
+        flat = re.sub(r"\s*\n[ \t]*(?:#|\{#|//)?[ \t]*", " ", text)
+        self.assertEqual(wrong(places(), "CHANGELOG.md (Upgrade notes)", flat),
+                         ["CHANGELOG.md (Upgrade notes): Settings → Install → No such group at all"])
 
     def test_connected_sources_documented_for_developers_only(self):   # #1442
         """Connected sources are hidden while off (#1442): the README and .env.example name none of them (whatever the line breaks), and
