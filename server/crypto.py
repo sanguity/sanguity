@@ -246,6 +246,26 @@ def file_is_current(head):
     return head[:4] in (MAGIC, STREAM) and head[4:8] == current_key_id()
 
 
+def plain_size(path):
+    """A sealed file's plaintext size, from its size and its first 19 bytes (documents 1: the Documents list says
+    each one's size without reading 1,000 files): SGE1 is the plaintext and 36 bytes (marker, key id, nonce, tag);
+    SGS1 a 19-byte head, then chunks of its chunk size, each with a 16-byte tag, the last one shorter (or empty).
+    A file from before encryption is its own size; None when it can't be read."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(19)
+            size = os.fstat(f.fileno()).st_size
+    except OSError:
+        return None
+    if head[:4] == MAGIC:
+        return max(0, size - 36)
+    if head[:4] == STREAM and len(head) == 19:
+        body, chunk = size - 19, int.from_bytes(head[15:19], "big")
+        n = max(1, -(-body // (chunk + 16)))
+        return max(0, body - 16 * n)
+    return size
+
+
 # ---------------------------------------------------------------- streams (large files, a chunk at a time)
 
 def _nonce(prefix, n, last):

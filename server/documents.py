@@ -113,3 +113,35 @@ def disposition(name):
     plain = "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in name)   # file_name makes none of
     # the quote, backslash or control characters, but a header can't be split by a name made some other way
     return 'attachment; filename="' + plain + "\"; filename*=UTF-8''" + urllib.parse.quote(name, safe="")
+
+
+def listing(db, pid):
+    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size"}]}, newest
+    first (then by id): GET /api/profiles/{pid}/documents. One query for the rows and their text's state, and a file's
+    first 19 bytes for its size: no file is read (1,000 documents answer at once). A document the records link to that
+    has no row (removed by hand) isn't listed; a row whose file is gone is, with no size (its download is a 404)."""
+    from . import crypto, ocr, records
+    got = records.document_list(db, pid)
+    if got is None:
+        return {"rev": None, "docs": []}
+    rev, doc_list = got
+    rows = {}
+    if doc_list:
+        for r in db.execute("""SELECT d.id, d.ext, d.path, t.state, t.tries, t.pages FROM documents d
+                               LEFT JOIN document_text t ON t.doc_id = d.id WHERE d.profile_id=?""", (pid,)):
+            rows[r["id"]] = r
+    out = []
+    for doc, x in doc_list.items():
+        r = rows.get(doc)
+        if r is None:
+            continue
+        path = crypto.dec(r["path"])
+        text = ocr.text_state(r["ext"], r["state"], r["tries"])
+        out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "ext": r["ext"],
+                    "pages": r["pages"], "text": text,
+                    "size": crypto.plain_size(path) if path else None, "_t": x["t"] or ""})
+    out.sort(key=lambda d: d["doc"])
+    out.sort(key=lambda d: d["_t"], reverse=True)
+    for d in out:
+        del d["_t"]
+    return {"rev": rev, "docs": out}

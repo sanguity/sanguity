@@ -8,7 +8,8 @@ Fictional data only.
 
   python3 tests/test_documents.py
 """
-import datetime, os, sys, tempfile, unittest
+import contextlib, io, json, os, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-documents-test-")
@@ -22,7 +23,39 @@ for d in ("records", "keys", "bin", "tessdata", "backups"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 
-from server import documents  # noqa: E402
+from fastapi.testclient import TestClient   # noqa: E402
+
+from server import accounts, crypto, db as dbm, documents, main, ocr, pdfdoc, profiles as prof, records  # noqa: E402
+import logging   # noqa: E402
+
+logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+H = {"X-Sanguity": "1"}
+PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle"}
+WORD = "zinnwaldite"
+
+
+def letter_pdf():
+    doc = pdfdoc.Document(title="A typed letter")
+    page = doc.page()
+    page.text(50, 740, "A typed letter about a crown, with text of its own", size=12)
+    return doc.output()
+
+
+LETTER_BYTES = letter_pdf()
+with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png"), "rb") as f:
+    SCAN_BYTES = f.read()
+
+
+def dataset(folder, files, events):
+    """A records folder: files {name: bytes}; events [(id, t, k, title, the file it links to)]."""
+    os.makedirs(folder)
+    for name, data in files.items():
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(data)
+    with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+        json.dump({"events": [{"id": i, "t": t, "k": k, "title": title} for i, t, k, title, _ in events],
+                   "details": {str(i): {"type": "file", "url": name} for i, _, _, _, name in events},
+                   "labs": [], "costs": []}, f)
 
 
 class Pure(unittest.TestCase):
@@ -78,6 +111,115 @@ class Pure(unittest.TestCase):
         self.assertEqual(h, "attachment; filename=\"2026-10-26 Caf_ visit.pdf\"; filename*=UTF-8''2026-10-26%20Caf%C3%A9%20visit.pdf")
         self.assertNotRegex(h, r"[\r\n]")
         self.assertNotRegex(documents.disposition('a"b\r\nc\\d'), r'[\r\n\\]|filename="a"')
+
+
+class Listing(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(ocr, "start"):   # the tests read, not the thread
+            cls.ctx = TestClient(main.app).__enter__()
+        db = dbm.connect()
+        uid = {n: accounts.create(db, n, password=PW[n])[0] for n in PW}
+        cls.pid = prof.create_profile(db, "Robin (fictional)", owner_id=uid["robin"])
+        cls.other = prof.create_profile(db, "Sam (fictional)", owner_id=uid["lee"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uid["kim"], cls.pid))
+        dataset(os.path.join(TMP, "set"),
+                {"letter.pdf": LETTER_BYTES, "scan.png": SCAN_BYTES, "notes.txt": b"plain text, never read",
+                 "gone.pdf": LETTER_BYTES},
+                [(1, "2026-10-26T09:00:00", "letter", "Letter from Dr. Lin", "letter.pdf"),
+                 (2, "2026-10-26T10:00:00", "visit", "Office visit", "letter.pdf"),
+                 (3, "2026-03-03T09:00:00", "document", "Discharge instructions", "scan.png"),
+                 (4, "2026-02-01T09:00:00", "document", "A text file", "notes.txt"),
+                 (5, "2025-05-05T09:00:00", "document", "Old report", "gone.pdf")])
+        prof.import_dataset(db, cls.pid, os.path.join(TMP, "set"))
+        cls.docs, cls.paths = {}, {}
+        for r in db.execute("SELECT id, path FROM documents WHERE profile_id=?", (cls.pid,)):
+            name = os.path.basename(crypto.dec(r["path"]))
+            cls.docs[name], cls.paths[name] = r["id"], crypto.dec(r["path"])
+        db.execute("""INSERT INTO document_text(doc_id, state, source, pages, read, tries, at, body)
+                      VALUES(?, 'found', 'ocr', 1, 1, 1, 0, ?)""",
+                   (cls.docs["scan.png"], crypto.enc("FICTIONAL CLINIC crown appointment " + WORD)))
+        cls.ids = {e["title"]: e["id"] for e in json.loads(records.page(db, cls.pid)[0])["events"]}
+        db.close()
+        cls.c = {}
+        for n in PW:
+            cls.c[n] = TestClient(main.app)
+            assert cls.c[n].post("/api/login", json={"username": n, "password": PW[n]}, headers=H).status_code == 200
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        self.db = dbm.connect()
+
+    def tearDown(self):
+        self.db.close()
+
+    def edit(self, **body):
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", json=body, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def unedit(self, edit_id):
+        self.assertEqual(self.c["robin"].delete(f"/api/profiles/{self.pid}/edits/{edit_id}", headers=H).status_code, 200)
+
+    def test_one_file_two_records_is_one_row(self):
+        got = {d["doc"]: d for d in documents.listing(self.db, self.pid)["docs"]}
+        letter = got[self.docs["letter.pdf"]]
+        self.assertEqual((len(letter["events"]), letter["kind"], letter["ext"]), (2, "letter", "pdf"))
+        self.assertEqual(letter["size"], len(LETTER_BYTES))
+        self.assertEqual((got[self.docs["scan.png"]]["text"], got[self.docs["scan.png"]]["pages"]), ("found", 1))
+        self.assertEqual(got[self.docs["notes.txt"]]["text"], "not_read")
+        self.assertEqual(records.document_title(self.db, self.pid, self.docs["letter.pdf"]), "Letter from Dr. Lin")   # as before
+        self.assertEqual([d["doc"] for d in documents.listing(self.db, self.pid)["docs"]][:2],
+                         [self.docs["letter.pdf"], self.docs["scan.png"]], "newest first")
+
+    def test_hidden_and_renamed_follow_the_edits(self):
+        scan = self.docs["scan.png"]
+        hid = self.edit(event=self.ids["Discharge instructions"], action="hide")
+        try:
+            self.assertNotIn(scan, [d["doc"] for d in documents.listing(self.db, self.pid)["docs"]])
+        finally:
+            self.unedit(hid)
+        self.assertIn(scan, [d["doc"] for d in documents.listing(self.db, self.pid)["docs"]])
+        rev = documents.listing(self.db, self.pid)["rev"]
+        ren = self.edit(event=self.ids["Letter from Dr. Lin"], action="rename", title="Crown letter")
+        try:
+            self.assertNotEqual(documents.listing(self.db, self.pid)["rev"], rev)
+            self.assertEqual(records.document_title(self.db, self.pid, self.docs["letter.pdf"]), "Crown letter")
+        finally:
+            self.unedit(ren)
+
+    def test_listing_reads_no_file(self):
+        with mock.patch.object(crypto, "read_file", side_effect=AssertionError("read a file")), \
+                mock.patch.object(crypto, "iter_file", side_effect=AssertionError("read a file")):
+            self.assertTrue(documents.listing(self.db, self.pid)["docs"])
+
+    def test_a_missing_file_is_listed_without_a_size(self):
+        os.remove(self.paths["gone.pdf"])
+        got = {d["doc"]: d for d in documents.listing(self.db, self.pid)["docs"]}
+        self.assertIsNone(got[self.docs["gone.pdf"]]["size"])
+
+    def test_plain_size(self):
+        for n in (0, 1, 999, 1000, 1001, 5000):
+            p = os.path.join(TMP, f"s{n}")
+            crypto.write_file(p, b"x" * n)
+            self.assertEqual(crypto.plain_size(p), n)
+            with crypto.StreamWriter(p + "s", chunk=1000) as w:
+                w.write(b"y" * n)
+            self.assertEqual(crypto.plain_size(p + "s"), n)
+        with open(os.path.join(TMP, "plain"), "wb") as f:
+            f.write(b"z" * 7)
+        self.assertEqual(crypto.plain_size(os.path.join(TMP, "plain")), 7)
+        self.assertIsNone(crypto.plain_size(os.path.join(TMP, "nothing")))
+
+    def test_text_state(self):
+        self.assertEqual(ocr.text_state("txt", None, None), "not_read")
+        self.assertEqual(ocr.text_state("pdf", "reading", 1), "waiting" if ocr.available() else "off")
+        self.assertEqual(ocr.text_state("pdf", None, None), "waiting" if ocr.available() else "off")
+        self.assertEqual(ocr.text_state("pdf", "failed", 2), "failed")
+        self.assertEqual(ocr.text_state("pdf", "reading", ocr.TRIES), "failed")
 
 
 if __name__ == "__main__":

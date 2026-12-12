@@ -730,18 +730,28 @@ def search(db, pid, q):
     return records.document_events(db, pid, docs) if docs else []
 
 
+def text_state(ext, state, tries):
+    """What a document's text is, from its ext and its document_text row's state and tries (None, None: no row):
+    "not_read" (a type never read), "waiting" (not read yet, or being read) or "off" (no Tesseract to read it),
+    else the row's state ("found", "none", "failed"; one still "reading" after TRIES starts is "failed")."""
+    if ext not in TYPES:
+        return "not_read"
+    if state is None or (state == "reading" and (tries or 0) < TRIES):
+        return "waiting" if available() else "off"
+    return "failed" if state == "reading" else state
+
+
 def text_of(db, pid, doc):
     """{"state": "found" | "none" | "failed" | "waiting" | "off" | "not_read", ...} of one of pid's documents, or None
     when it isn't one: found with "source", "text", "pages", "read", "capped", "max_pages", "max_minutes"."""
     d = db.execute("SELECT ext FROM documents WHERE id=? AND profile_id=?", (doc, pid)).fetchone()
     if d is None:
         return None
-    if d["ext"] not in TYPES:
-        return {"state": "not_read"}
-    r = db.execute("SELECT * FROM document_text WHERE doc_id=?", (doc,)).fetchone()
-    if r is None or (r["state"] == "reading" and r["tries"] < TRIES):
-        return {"state": "waiting" if available() else "off"}
-    out = {"state": r["state"], "pages": r["pages"], "read": r["read"], "capped": r["capped"],
+    r = db.execute("SELECT * FROM document_text WHERE doc_id=?", (doc,)).fetchone() if d["ext"] in TYPES else None
+    state = text_state(d["ext"], r["state"] if r else None, r["tries"] if r else None)
+    if state in ("not_read", "waiting", "off"):
+        return {"state": state}
+    out = {"state": state, "pages": r["pages"], "read": r["read"], "capped": r["capped"],
            "max_pages": MAX_PAGES, "max_minutes": MAX_SECONDS // 60}
     if r["state"] == "found":
         out.update(source=r["source"], text=crypto.dec(r["body"]))

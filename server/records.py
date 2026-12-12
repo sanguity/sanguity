@@ -64,7 +64,7 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import costplan, crossmatch, crypto, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
+from . import costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
@@ -1108,14 +1108,17 @@ def _entry(db, pid):
                 _cache[pid] = _cache.pop(pid)   # most recently used last
                 return hit
         data = _assemble(db, pid)
-    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}}
+    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {},
+             "doc_list": {}}
     if data is not None:
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
         entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
         entry["details"] = {str(k): _dumps(v) for k, v in details.items() if v is not None}
-        entry["docs"] = _document_titles(data)
-        entry["doc_events"] = _document_events(data)
+        doc_list = documents.listed(data)   # one walk over the details for the titles, the events and the list
+        entry["doc_list"] = doc_list
+        entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
+        entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = entry
@@ -1124,28 +1127,12 @@ def _entry(db, pid):
     return entry
 
 
-_DOC_URL = re.compile(r"/documents/([^/#?]+)")
-
-
-def _document_titles(data):
-    """{document id: the title of the record that links to it, as the page shows it (its edits applied)}"""
-    titles = {str(e.get("id")): e.get("title") for e in data.get("events") or [] if isinstance(e, dict)}
-    out = {}
-    for k, d in (data.get("details") or {}).items():
-        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and isinstance(titles.get(str(k)), str):
-            if (m := _DOC_URL.search(d["url"])) and titles[str(k)].strip():
-                out.setdefault(m.group(1), titles[str(k)].strip())
-    return out
-
-
-def _document_events(data):
-    """{document id: the ids of the records that link to it} (#1129: a document found by its text finds them)"""
-    out = {}
-    for k, d in (data.get("details") or {}).items():
-        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and str(k).lstrip("-").isdigit():
-            if (m := _DOC_URL.search(d["url"])):
-                out.setdefault(m.group(1), []).append(int(k))
-    return out
+def document_list(db, pid):
+    """(the records' revision, {document id: {"events", "title", "t", "kind"}} as documents.listed gives it) of
+    profile pid, kept with its records (documents 1: what GET /api/profiles/{pid}/documents starts from); None when
+    there's no such profile, (rev, {}) when it has no records."""
+    e = _entry(db, pid)
+    return (e["rev"], e["doc_list"]) if e else None
 
 
 def document_events(db, pid, docs):
