@@ -381,6 +381,30 @@ class Layout(unittest.TestCase):
         ocr.layout(self.scanned_pdf(), "pdf")
         self.assertEqual(mine(), before)
 
+    def test_a_page_that_is_neither_text_nor_a_picture_says_why_and_keeps_its_place(self):
+        path = os.path.join(TMP, "empty.pdf")
+        generate.write(path, [[], [(72, 700, "Fictional page of text, long enough to be read from its own layer", 12, False)]])
+        got = ocr.layout(path, "pdf")
+        self.assertEqual([(p["n"], p["source"], p["lines"], p["picture"], p["size"]) for p in got["pages"]][0],
+                         (1, None, [], None, None))
+        self.assertEqual(got["pages"][0]["none"], "no picture")
+        self.assertEqual([p["n"] for p in got["pages"]], list(range(1, len(got["pages"]) + 1)))
+        self.assertEqual(got["count"], 2)
+
+    def test_a_tesseract_that_fails_leaves_the_page_unreadable(self):
+        broken = os.path.join(TMP, "lang")
+        os.makedirs(broken, exist_ok=True)
+        with open(os.path.join(broken, "xyz.traineddata"), "wb") as f:
+            f.write(struct.pack("<i", 1) + b"BROKEN")
+        with mock.patch.object(ocr, "LANG_DIR", broken):
+            page = ocr.layout(self.file("page.png", SCAN_PNG), "png", ("eng", "xyz"))["pages"][0]
+        self.assertEqual((page["lines"], page["none"], page["source"]), ([], "unreadable", "ocr"))
+
+    def test_a_text_page_cut_at_the_character_cap_is_not_read_short(self):
+        with mock.patch.object(ocr, "MAX_CHARS", 300):
+            got = ocr.layout(QUEST_PDF, "pdf")
+        self.assertEqual([(p["lines"], p["none"]) for p in got["pages"]], [([], "words")] * 2)
+
 
 if __name__ == "__main__":
     unittest.main()
