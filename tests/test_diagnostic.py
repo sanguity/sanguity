@@ -688,6 +688,16 @@ class Ring(People):
         self.assertIn("KeyError", r.exc_text)
         self.assertEqual(len(diagnostic.ERRORS), 0)
 
+    def test_noted_when_the_log_already_has_a_handler(self):   # (one set up before main, as a host's logging could)
+        code = ("import io, logging, sys\n"
+                "out = io.StringIO(); logging.getLogger('sanguity').addHandler(logging.StreamHandler(out))\n"
+                "from server import main, diagnostic\n"
+                "try:\n    raise KeyError('Zq7Canary')\n"
+                "except KeyError:\n    logging.getLogger('sanguity.jobs').exception('x')\n"
+                "print(len(diagnostic.ERRORS), [e['thread'] for e in diagnostic.ERRORS], 'Zq7Canary' in out.getvalue())")
+        out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=os.environ, capture_output=True, text=True, timeout=120)
+        self.assertEqual(out.stdout.strip().splitlines()[-1:], ["1 ['main'] False"], out.stderr)
+
     def test_a_new_process_starts_empty(self):
         out = subprocess.run([sys.executable, "-c", "from server import main, diagnostic; print(len(diagnostic.ERRORS))"],
                              cwd=ROOT, env=os.environ, capture_output=True, text=True, timeout=120)
