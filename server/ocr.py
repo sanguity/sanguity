@@ -730,6 +730,8 @@ def _recognised(image, folder, codes, deadline, dpi=None, page=None):
     if found is None:
         return [], "words"
     got = ocr_lines.lines(found)
+    if sum(len(l["text"]) + 1 for l in got) > MAX_CHARS:   # as a text page over the cap: not cut, not read
+        return [], "words"
     return (got, None) if got else ([], "no text")
 
 
