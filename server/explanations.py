@@ -143,16 +143,29 @@ _VERBS = {"should", "must", "ask", "consult", "need", "ought", "mean", "suggest"
 _ENDINGS = r"(?:s|es|ed|d|ing|n['’]?t|['’](?:s|d|ll|ve|re))?"
 # one syllable, ending consonant, vowel, consonant (get, drop): its last letter doubles before an ending (getting)
 _CVC = re.compile(r"[^aeiou]*[aeiou][^aeiouwxy]")
+# verdict adjectives matched with the words made from them too (highly, normalized, abnormalities, critically,
+# worsening), so a derived form can't get one past the lint
+_ADJECTIVES = {"normal", "abnormal", "high", "low", "critical", "typical", "atypical", "dangerous", "healthy",
+               "unhealthy", "worse", "bad"}
 # the irregular past forms of the verbs the lint matches
 _IRREGULAR = {"get": ("got", "gotten"), "seek": ("sought",), "see": ("saw", "seen"), "speak": ("spoke", "spoken"),
               "tell": ("told",), "go": ("went", "gone"), "fall": ("fell", "fallen"), "mean": ("meant",)}
 
 
 def _forms(verb):
-    """The regex alternatives for a refused verb: with _ENDINGS, and -ingly or -edly (exceedingly, pointedly); a verb
+    """The regex alternatives for a refused verb or adjective. An adjective (_ADJECTIVES): itself, with -ly, -ity,
+    -ities, -ness, -ize or -ise and their endings (normalized, normalisation), y as i before -ly or -ness (healthily),
+    and an e-ending one with -en and its endings (worsening). A verb: with _ENDINGS, and -ingly or -edly (exceedingly, pointedly); a verb
     ending in e without its e (reducing, reducedly); a one-syllable consonant-vowel-consonant verb with its last letter
     doubled (getting, dropped, dropper), -ly too (droppingly); an irregular past form (got, sought, saw)."""
     v = re.escape(verb)
+    if verb.lower() in _ADJECTIVES:
+        forms = [v + r"(?:ly|ity|ities|ness|i[sz](?:e|es|ed|ing|ation|ations))?"]
+        if verb.lower().endswith("y"):
+            forms.append(re.escape(verb[:-1]) + r"i(?:ly|ness)")
+        if verb.lower().endswith("e"):
+            forms.append(v + r"n(?:s|ed|ing)?")
+        return forms
     forms = [v + _ENDINGS, v + r"(?:ing|ed)ly"] + list(_IRREGULAR.get(verb.lower(), ()))
     if verb.lower().endswith("e") and not verb.lower().endswith("ee"):
         forms.append(re.escape(verb[:-1]) + r"(?:ing|ingly|ed|edly)")
@@ -163,10 +176,12 @@ def _forms(verb):
 
 @functools.lru_cache(maxsize=None)
 def _words(phrase):
-    """A phrase as whole words in any case, spaces or hyphens between its words ("out-of-range"), a verb in its forms
-    (_forms)."""
-    parts = ["(?:" + "|".join(_forms(w)) + ")" if w.lower() in _VERBS else re.escape(w)
-             for w in re.split(r"[\s-]+", phrase.strip())]
+    """A phrase as whole words in any case, spaces or hyphens between its words ("out-of-range"), a verb or a verdict
+    adjective in its forms (_forms), and "to" after a verb as toward or towards too (pointing toward)."""
+    words = re.split(r"[\s-]+", phrase.strip())
+    parts = ["(?:" + "|".join(_forms(w)) + ")" if w.lower() in _VERBS | _ADJECTIVES
+             else r"(?:to|towards?)" if w.lower() == "to" and i and words[i - 1].lower() in _VERBS
+             else re.escape(w) for i, w in enumerate(words)]
     return re.compile(r"\b" + r"(?:\s*-\s*|\s+)".join(parts) + r"\b", re.I)
 
 
@@ -181,7 +196,7 @@ _ADVICE_PHRASE = re.compile(
     r"\b(?:" + "|".join(f for v in _ADVICE_VERBS for f in _forms(v)) + r")(?:[\s-]+[\w'’]+){0,2}?[\s-]+(?:"
     + "|".join(_ADVICE_TO) + r")\b"
     r"|\b(?:" + "|".join(f for v in ("ought", "speak", "talk") for f in _forms(v)) + r")(?:[\s-]+[\w'’]+){0,2}?"
-    r"[\s-]+to\b", re.I)
+    r"[\s-]+(?:to|towards?)\b", re.I)
 
 
 # the -ingly and -edly adverb of a refused verb that's only refused inside a phrase ("point to": pointedly), on its own;
