@@ -2,12 +2,13 @@
 """Off-site backups (#156), slice 1: the sealing core. So far: crypto's existing formats (SGE1, SGS1) with a key of
 the caller's own, as off-site copies and the key envelope use, pinned by vectors computed apart from this code; such
 keys are never cached, need no key file, and refuse plaintext; and offsite's outer key, seal_file and unseal_file
-(any change, cut, hostile header or wrong key refused, nothing left behind), object names and check_name. Fictional
+(any change, cut, hostile header or wrong key refused, nothing left behind), object names and check_name; and the
+recovery phrase, 128 random bits as 10 words of EFF's large wordlist, whose errors never echo a word. Fictional
 data and fictional keys only.
 
   python3 tests/test_offsite.py
 """
-import hashlib, os, stat, sys, tempfile, time, unittest
+import hashlib, os, re, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 from cryptography.exceptions import InvalidTag
@@ -465,6 +466,96 @@ class Sealing(unittest.TestCase):
         m = backup.verify(self.out(os.path.basename(path)))
         offsite.check_name(os.path.basename(path), m)
         offsite.check_name(offsite.object_name(os.path.basename(path)), m)
+
+
+class Phrase(unittest.TestCase):
+    """offsite: the wordlist (as EFF published it, its SHA-256 in its README) and the 10-word recovery phrase."""
+
+    # Every fixed message entropy_of can raise. Some list words ("word", "that", "cover", ...) are inside them, so a
+    # phrase drawn for the never-echo test leaves those words out; otherwise it would fail about 1 run in 130.
+    MESSAGES = ("A recovery phrase is 10 words; that was 9.", "A recovery phrase is 10 words; that was 11.",
+                "Word 4 isn't one of the recovery words.",
+                "Those words aren't a recovery phrase: check them against the sheet.")
+
+    def test_wordlist(self):
+        w = offsite.words()
+        self.assertEqual((len(w), len(set(w)), w[0], w[7775]), (7776, 7776, "abacus", "zoom"))
+        readme = open(os.path.join(ROOT, "server", "wordlist", "README.md"), encoding="utf-8").read()
+        want = re.search(r"\| SHA-256 \| `([0-9a-f]{64})`", readme).group(1)
+        self.assertEqual(sha256_of(os.path.join(ROOT, "server", "wordlist", "eff-large.txt")), want)
+        self.assertEqual((offsite.PHRASE_BYTES, offsite.PHRASE_WORDS, offsite.BASE), (16, 10, 7776))
+
+    def test_vectors(self):                                         # V11
+        w = offsite.words()
+        self.assertEqual(offsite.words_of(bytes(16)), ["abacus"] * 10)
+        self.assertEqual(offsite.words_of(bytes(range(16))),
+                         [w[i] for i in (0, 391, 3728, 6991, 3013, 2922, 4753, 3601, 1910, 2511)])
+        self.assertEqual(offsite.words_of(b"\xff" * 16),
+                         [w[i] for i in (3273, 5109, 431, 6685, 5116, 5135, 5715, 4535, 4924, 1407)])
+        with self.assertRaises(offsite.PhraseError):
+            offsite.entropy_of(["zoom"] * 10)
+        self.assertEqual(offsite.entropy_of(offsite.words_of(b"\xff" * 16)), b"\xff" * 16)
+        self.assertEqual(offsite.entropy_of(["abacus"] * 10), bytes(16))
+        for bad in (bytes(15), bytes(17), b"", "x" * 16, None):
+            with self.subTest(bad=bad), self.assertRaises((ValueError, TypeError)):
+                offsite.words_of(bad)
+
+    def test_round_trip_and_forgiving_input(self):
+        for _ in range(500):
+            e, ws = offsite.new_phrase()
+            self.assertEqual(offsite.entropy_of(ws), e)
+        e, ws = offsite.new_phrase()
+        sheet = "  ".join(f"{i}. {x.upper()}" for i, x in enumerate(ws, 1))
+        self.assertEqual(offsite.entropy_of(sheet), e)
+        self.assertEqual(offsite.entropy_of(",".join(ws) + "\n"), e)
+        self.assertEqual(offsite.entropy_of("\n".join(f"{i} {x.title()}," for i, x in enumerate(ws, 1))), e)
+        self.assertEqual(offsite.entropy_of(" ".join(offsite.words_of(bytes(range(16)))).replace(
+            offsite.words()[391], offsite.words()[391].upper())), bytes(range(16)))
+
+    def test_errors_never_echo_a_word(self):
+        while True:
+            e, ws = offsite.new_phrase()
+            if not any(x in m.lower() for x in ws for m in self.MESSAGES):
+                break
+        for bad in (ws[:9], ws + ws[:1], ws[:3] + ["zq7canary"] + ws[4:]):
+            with self.assertRaises(offsite.PhraseError) as c:
+                offsite.entropy_of(bad)
+            for x in ws + ["zq7canary"]:
+                self.assertNotIn(x, str(c.exception))
+        self.assertEqual(str(c.exception), "Word 4 isn't one of the recovery words.")
+        for bad, msg in ((ws[:9], self.MESSAGES[0]), (ws + ws[:1], self.MESSAGES[1]), (["zoom"] * 10, self.MESSAGES[3]),
+                         ("", "A recovery phrase is 10 words; that was 0."), (" ".join(ws[:9]) + " 10.", self.MESSAGES[0])):
+            with self.subTest(n=len(bad)), self.assertRaises(offsite.PhraseError) as c:
+                offsite.entropy_of(bad)
+            self.assertEqual(str(c.exception), msg)
+            self.assertIsNone(c.exception.__context__)
+        self.assertTrue(issubclass(offsite.PhraseError, ValueError))
+
+    def test_positions(self):
+        seen = {offsite.positions() for _ in range(300)}
+        self.assertTrue(all(1 <= a < b <= 10 for a, b in seen))
+        self.assertGreater(len(seen), 20)
+
+    def test_a_damaged_list_is_refused(self):
+        good = read(offsite._WORDLIST).decode("ascii").split("\n")[:-1]
+        swapped = good[:]
+        swapped[0], swapped[1] = swapped[1], swapped[0]
+        duplicated = good[:]
+        duplicated[1] = good[1].split("\t")[0] + "\t" + good[0].split("\t")[1]
+        for name, lines in (("short", good[:-1]), ("swapped", swapped), ("duplicated", duplicated),
+                            ("upper", [good[0].upper()] + good[1:]), ("blank", good[:1] + [""] + good[2:]),
+                            ("spaced", [good[0] + " "] + good[1:]), ("extra", good + ["66667\tzq7"])):
+            p = os.path.join(tempfile.mkdtemp(dir=TMP), "eff-large.txt")
+            write(p, ("\n".join(lines) + "\n").encode())
+            with self.subTest(name=name), mock.patch.object(offsite, "_WORDLIST", p):
+                offsite.words.cache_clear()
+                try:
+                    with self.assertRaises(RuntimeError) as c:
+                        offsite.words()
+                    self.assertEqual(str(c.exception), "the recovery wordlist is damaged")
+                finally:
+                    offsite.words.cache_clear()
+        self.assertEqual(len(offsite.words()), 7776)
 
 
 if __name__ == "__main__":

@@ -1295,6 +1295,9 @@ They're the Latin and Latin Extended files of Inter's variable font and the Lati
 [Fontsource](https://fontsource.org) publishes them (`@fontsource-variable/inter` 5.3.0, and
 `@fontsource-variable/source-serif-4` 5.3.1's file with the weight axis only, `wght`), unchanged.
 
+The recovery phrase's words in `server/wordlist/eff-large.txt` are the [Electronic Frontier
+Foundation](https://www.eff.org/dice)'s large wordlist, unchanged, under the Creative Commons Attribution 3.0 licence.
+
 The interface's icons in `www/icons/sprite.svg` are [Lucide](https://lucide.dev)'s (`lucide-static` 1.67.0), unchanged,
 under the ISC License, © 2026 Lucide Icons and Contributors; some of them derive from
 [Feather](https://feathericons.com), under the MIT License, © 2013 Cole Bemis. Both licences are in
