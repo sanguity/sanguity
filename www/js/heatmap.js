@@ -42,8 +42,9 @@ const hmDraw = (p, k) => EV.filter(e => e.k === "lab" && isoDay(e.ts) === k && e
   .sort((a, b) => Math.abs(a.ts - p.ts) - Math.abs(b.ts - p.ts))[0] || null;
 /* another of a day's results, in the tip of one (#471): "Also at 8:31 AM: 0.89 mg/dL · In range" */
 const hmAlso = (s, p) => `Also at ${fmtTime(p.ts)}: ${p[5] || fmtNum(p[1])} ${s.unit}${statusOf(p) ? " · " + statusOf(p).text : ""}`;
-/* the labs the heatmap has a row for: twenty results or more, with ranges */
-const hmLabs = () => SERIES.filter(s => !s.watch && s.n >= 20 && s.pts.some(p => p[2] != null || p[3] != null));
+/* the labs the heatmap has a row for: every lab with ranges, whatever its panel and however few its results (#1731: a
+   floor of twenty results left out the demo's Magnesium, and every lab of a profile from a FHIR export) */
+const hmLabs = () => SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null));
 /* the grid's name (#712): one picture, its cells hovered or pressed but no tab stop (#202); by keyboard and to a screen
    reader its table is how it's read, every result in it (Grid | Table, renderHeatmap), and its name says so */
 const hmSays = (n, m) => `Heatmap of lab values against reference ranges: ${n && m ? `${n} lab${n === 1 ? "" : "s"} on ${m} draw day${m === 1 ? "" : "s"}` : "none in these dates"}. `
@@ -257,7 +258,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
    a note in brackets cut inside them first (#1300: "Neutrophils (abs…)", not "Neutrophils (…"), then left off; kept by
    its room, for a drag's frames */
 function hmFit(nm, unit, w, cls = "") {
-  const key = nm + unit + "\n" + w + "\n" + cls;
+  const key = nm + unit + "\n" + w + "\n" + cls + "\n" + ckK();   // (and the text's size: a row with no ? has the same room at 200%, #1731)
   if (!hmCut.has(key)) {
     let t = nm + unit;
     const br = nm.match(/^(.+?) \((.+)\)$/);
