@@ -502,6 +502,11 @@ adds to the profile's records and never replaces them.
 
 - A `{"type": "file", "url": "<path in the upload>"}` link is indexed to the stored, sealed copy of that file in the
   upload's folder, so the document still opens after the temporary copies are deleted.
+- An importer with `READS_SCAN = True` (`scan_labs`, a stored document read again for its lab results, #1672) is
+  never picked by `detect()`; `jobs.read_results()` copies the document into an upload of its own and names it. Its job
+  first runs text recognition (`ocr.layout`) in the worker, shown as the stage "reading", and `importers.read` passes
+  `parse(files, scan=…)` the pages as strings and small numbers only (no pictures). Without a `scan`, `parse` reads a
+  PDF's own text and refuses a picture.
 - A `ValueError` from `parse()` is shown to the person as it is, so word it for them. Anything else they see as "the
   importer stopped with an error", and its traceback goes to the app's log.
 - A failure at any point rolls the transaction back. A failed import leaves no records and no documents behind, and

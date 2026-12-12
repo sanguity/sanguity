@@ -29,10 +29,17 @@ A document link in the importer's output names a file in the upload ({"type": "f
 indexed to the stored, sealed copy in profiles/<id>/uploads/<upload id>/ (uploads.stored_files), never to the
 decrypted temporary one. The stored copy has a random name, so the document's type comes from the path in the upload.
 
+A scanned lab report (#1672): read_results() copies a stored document into an upload of its own (sealed, as any
+upload) and submits a job for the importer scan-labs, which READS_SCAN. Its job shows one more stage, "reading" (its
+"detecting" until the child starts: the column's CHECK has no more values, and no schema step is spent on it). The
+worker runs ocr.layout (text recognition, here and never in the child) and hands the importer only strings and small
+numbers, the page pictures dropped; one such read of a document at a time (reading_job). Saved, it is an import like
+any other, with Undo, and never owns the document.
+
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, json, logging, os, posixpath, queue, re, threading
+import collections, contextlib, io, json, logging, os, posixpath, queue, re, threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -234,7 +241,11 @@ def _import(db, j, options=None):
             files = stack.enter_context(uploads.open_plain(db, pid, upload_id))
         except uploads.UploadError as e:   # not finished, or discarded since
             raise Failed(str(e)) from None
-        mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options)
+        scan = None
+        mod = registry.get(j["importer"]) if j["importer"] else None
+        if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
+            scan = _scan(mod, files)
+        mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan)
         names = sorted(files)
 
     for d in data["details"].values():   # stored under a random name, so the type comes from the path in the upload
@@ -717,6 +728,72 @@ def discard(db, pid, jid, who, ip=None):
         _refuse_not_preview(db, pid, jid)
 
 
+READING_ALREADY = "Its results are being read already: the import waits for you under Sources \u2192 Waiting for you."
+
+
+def reading_job(db, pid, doc):
+    """The id of a job of the profile reading this document's lab results (queued, running or in its review), else
+    None."""
+    for j in db.execute("SELECT id, upload_id FROM jobs WHERE profile_id=? AND importer='scan-labs' "
+                        "AND state IN ('queued', 'running', 'preview') ORDER BY id", (pid,)).fetchall():
+        try:
+            names = uploads.manifest(db, pid, j["upload_id"])
+        except uploads.UploadError:
+            continue
+        if any(n.rsplit(".", 1)[0] == doc for n in names):
+            return j["id"]
+    return None
+
+
+def _scan(mod, files):
+    """The document read again by text recognition, as strings and small numbers only (the sandbox child takes plain
+    values, and nothing new is kept: the page pictures are dropped here). Failed, in words, when it can't be read."""
+    from . import ocr
+    if len(files) != 1:
+        raise Failed(mod.not_read("unreadable"))
+    (rel, path), = files.items()
+    got = ocr.layout(path, rel.rsplit(".", 1)[-1].lower(), ocr.in_use())
+    if got["state"] != "read":
+        raise Failed(mod.not_read(got.get("why")))
+    pages = [{"source": p["source"], "lines": [l["text"] for l in p["lines"]], "none": p["none"]} for p in got["pages"]]
+    return {"pages": pages, "count": got["count"], "capped": got["capped"], "minutes": ocr.MAX_SECONDS // 60}
+
+
+def read_results(db, pid, doc, uid, ip=None):
+    """Start reading a stored document for lab results: its copy made into an upload, a job for scan-labs submitted;
+    the job's id. Refused (Refused) when there's no such document, it isn't a PDF or picture, text recognition is off
+    for a picture, it's too big, or one read of it is under way already."""
+    from . import ocr
+    row = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (str(doc)[:64], pid)).fetchone() \
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(doc)) else None
+    path = crypto.dec(row["path"]) if row else None
+    if not row or not path or not os.path.isfile(path):
+        raise Refused("Document not found.", 404)
+    ext = (row["ext"] or "").lower()
+    if ext not in ocr.TYPES:
+        raise Refused("Lab results are read from a PDF or a picture (PNG, JPEG, TIFF, GIF, WebP or BMP).", 400)
+    if ext != "pdf" and not ocr.available():
+        raise Refused("This server has no text recognition, so it can't read a scanned picture.", 409)
+    if os.path.getsize(path) > ocr.MAX_BYTES:
+        raise Refused(f"It is larger than {ocr.MAX_BYTES // config.MB} MB, which is more than is read.", 400)
+    if reading_job(db, pid, doc):
+        raise Refused(READING_ALREADY, 409)
+    up = uploads.create(db, pid, uid)
+    try:
+        uploads.add_file(db, pid, up, f"{doc}.{ext}", io.BytesIO(crypto.read_file(path)))
+        uploads.finish(db, pid, up, unzip=False)
+        with dbm.transaction(db):   # checked again where the job is made: two presses at once make one job
+            if reading_job(db, pid, doc):
+                raise Refused(READING_ALREADY, 409)
+            return submit(db, pid, up, uid, "scan-labs", ip)
+    except uploads.UploadError as e:
+        uploads.discard(db, pid, up)
+        raise Refused(str(e), e.status) from None
+    except BaseException:
+        uploads.discard(db, pid, up)
+        raise
+
+
 def _cancel(db, pid, jid, who, ip=None, state="preview", message=None, actor=None, waited=None):
     """discard's work, for a job in that state; who may be None (an account since removed). Also for one left with
     nothing (#539: once cycle tracking is turned off, by cycle_tracking.drop_imported; #542: holding nothing once
@@ -888,7 +965,7 @@ def _may_choose(name):
     return bool(getattr(registry.get(name), "CHOOSES", None)) if name else any(getattr(m, "CHOOSES", None) for m in registry.importers())
 
 
-def _read(db, jid, name, files, pid=None, options=None):
+def _read(db, jid, name, files, pid=None, options=None, scan=None):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
     holding "signs", "choices" and "choice" where set (#1199, #1164). An importer
     that can read menstrual cycle records (READS_CYCLE: Apple Health's, #223) is asked to only for a profile with cycle
@@ -906,7 +983,7 @@ def _read(db, jid, name, files, pid=None, options=None):
     reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
     choose = (options or {}).get("choose") or _remembered(db, pid)   # (#1164) the review's reread, or what was chosen last
     out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
-                            _payee_words(db, pid) if _may_choose(name) else [],
+                            _payee_words(db, pid) if _may_choose(name) else [], scan,
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
@@ -960,7 +1037,9 @@ def describe(r, stamp=None, uid=None):
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept
         summary = {"counts": summary.get("counts")}
-    out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"], "stage": r["stage"],
+    out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
+            # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
+            "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
             "importer": r["importer"], "label": mod.LABEL if mod else r["importer"],
             "counts": summary.get("counts"), "samples": summary.get("samples"), "range": summary.get("range"), "total": summary.get("total"),
             "duplicates": summary.get("duplicates"), "new": summary.get("new"), "skipped": summary.get("skipped"),
