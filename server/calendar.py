@@ -334,29 +334,41 @@ def day_zone(db, feed, zone=None):
     return zone
 
 
-def appointments(db, pid, today, zone=None):
-    """The profile's upcoming appointments from today on, each with the label of the import it came from. zone: the
-    one an appointment's day is taken in, for a time with Z or an offset (_day, #1280)."""
+def upcoming_rows(db, pid):
+    """[(the label of the import it came from, an upcoming item as imported)] for each import's upcoming items, imports
+    by id: what appointments() reads from the database (each import's meta decrypted), apart from what it picks, so a
+    caller can keep them (household.digest) and pick for another day or zone."""
     from . import records
-    out, seen = [], set()
+    out = []
     for r in db.execute("SELECT id, origin, format, meta FROM imports WHERE profile_id=? ORDER BY id", (pid,)):
         meta = records._dec(r["meta"]) or {}
         label = records.source_label(r["origin"], r["format"])
-        for u in meta.get("upcoming") or []:
-            if not isinstance(u, dict):
-                continue
-            d, dt = _when(u.get("t"), zone)
-            if d is None or d < today or d > today + timedelta(days=AHEAD_DAYS):
-                continue
-            ident = u.get("key") or f"{u.get('t')}|{u.get('title')}|{u.get('where')}"
-            if ident in seen:
-                continue
-            seen.add(ident)
-            out.append({"day": d, "at": dt, "title": str(u.get("title") or "").strip(), "where": str(u.get("where") or "").strip(),
-                        "who": str(u.get("who") or "").strip(), "source": label, "ident": "upcoming|" + ident})
+        out += [(label, u) for u in meta.get("upcoming") or [] if isinstance(u, dict)]
+    return out
+
+
+def pick(rows, today, zone=None):
+    """The appointments of upcoming_rows' rows from today to AHEAD_DAYS on, each once, by day and time."""
+    out, seen = [], set()
+    for label, u in rows:
+        d, dt = _when(u.get("t"), zone)
+        if d is None or d < today or d > today + timedelta(days=AHEAD_DAYS):
+            continue
+        ident = u.get("key") or f"{u.get('t')}|{u.get('title')}|{u.get('where')}"
+        if ident in seen:
+            continue
+        seen.add(ident)
+        out.append({"day": d, "at": dt, "title": str(u.get("title") or "").strip(), "where": str(u.get("where") or "").strip(),
+                    "who": str(u.get("who") or "").strip(), "source": label, "ident": "upcoming|" + ident})
     wall = lambda dt: dt.astimezone(zone or timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt   # (aware and naive don't compare)
     out.sort(key=lambda a: (a["day"], wall(a["at"]) if a["at"] else datetime.min))
     return out
+
+
+def appointments(db, pid, today, zone=None):
+    """The profile's upcoming appointments from today on, each with the label of the import it came from. zone: the
+    one an appointment's day is taken in, for a time with Z or an offset (_day, #1280)."""
+    return pick(upcoming_rows(db, pid), today, zone)
 
 
 def expected_labs(series, today):

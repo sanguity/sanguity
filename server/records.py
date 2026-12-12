@@ -1167,6 +1167,14 @@ def served(db, pid):
     return e and e["body"]
 
 
+def cached_body(pid, key):
+    """(#1669) served()'s body when it's kept for the profile with key ((records_rev, created)), else None: read without
+    putting anything together, and without making it the most recently used."""
+    with _cache_lock:
+        hit = _cache.get(pid)
+        return hit["body"] if hit and hit["key"] == key else None
+
+
 def _rev(key):
     return f"{key[0]}.{key[1]}"
 
@@ -1227,3 +1235,5 @@ def forget(pid=None):
             _cache.clear()
         else:
             _cache.pop(pid, None)
+    from . import household
+    household.forget(pid)   # (#1669) and what Household kept of it
