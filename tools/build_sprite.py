@@ -88,6 +88,7 @@ ICONS = [
     "bell",                  # Settings: Notifications (#1130)
     "inbox",                 # Sources' Waiting for you (needs-a-look)
     "bug",                   # Settings: Report a problem (#1118)
+    "files",                 # the Documents tab (documents 1)
 ]
 
 

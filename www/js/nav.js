@@ -394,7 +394,7 @@ const SgNav = (() => {
      one is in the bar, a column down the left (the sidebar, or its rail from 701 to 1099 px, #1272: before it, those
      that didn't fit a top bar went under More, #265, which at 800 px was all but the one shown). On a phone they're the
      bar at the screen's foot instead, five places, the rest under More, which ends with Edit tabs… (phoneBar, below). */
-  const TABS = [["overview", "Overview"], ["health", "Body and activity"], ["medications", "Medications"], ["timeline", "Timeline"], ["labs", "Labs"], ["costs", "Costs"]];
+  const TABS = [["overview", "Overview"], ["health", "Body and activity"], ["medications", "Medications"], ["timeline", "Timeline"], ["documents", "Documents"], ["labs", "Labs"], ["costs", "Costs"]];
   const TIPS = {health: "Watch, sleep and smart-scale data"};
   const tabEl = Object.fromEntries(TABS.map(([t, text]) => [t, el("a", {id: "tab-" + t, href: (onRecords ? "#" : "./#") + t, text, "data-tip": TIPS[t] || null})]));
   const editTabs = el("a", {class: "menu-item acct", role: "menuitem", id: "editTabs", href: "sharing.html#sec-tabs"}, icon(sgIcon("sharing/sec-tabs")), "Edit tabs…");
@@ -460,9 +460,10 @@ const SgNav = (() => {
     else if (C.top < H.top) header.scrollTop -= H.top - C.top + pad;
   }
   /* the profile's layout ({order, hidden}, as Settings saves it): every tab in order, a tab it doesn't name after the
-     rest, except Medications, after Body and activity (a layout from before it, kept offline: server/settings.py
-     tab_layout gives the server's so, #275), at least one shown. Returns {order, hidden} */
-  const NEW_TABS = {medications: "health"};
+     rest, except Medications, after Body and activity, and Documents, after the Timeline (a layout from before it,
+     kept offline: server/settings.py tab_layout gives the server's so, #275, documents 1), at least one shown.
+     Returns {order, hidden} */
+  const NEW_TABS = {medications: "health", documents: "timeline"};
   function layout(cfg) {
     const ids = TABS.map(([t]) => t), ok = x => Array.isArray(x) ? x.filter(t => ids.includes(t)) : [];
     order = [...new Set(ok(cfg && cfg.order))];
@@ -849,11 +850,17 @@ const SgNav = (() => {
      tab while there are five or fewer, else four and More, the tab shown among the four (phoneSlots). Under 500 px
      tall the tabs go back to a row in the top bar, which scrolls away with the page (#308). The top bar's menus are
      sheets there (menuSheet, above, #269). */
+  const SECOND = new Set(["documents"]);   // (documents 1) tabs that never take a bar place by #1103's move-up
   function phoneSlots(shown, cur) {
     if (shown.length <= (manageHere ? 4 : 5)) return shown;   // (#1273: on a Manage page More is one of the five)
     // (#1103) while the order is the usual one, a tab with nothing in it (Body and activity with no phone or watch
-    // data) gives its place to one with records: those after it move up, Labs first; an order the person set stays
-    if (!ordered && empty.size) shown = [...shown.filter(a => !empty.has(a.id.slice(4))), ...shown.filter(a => empty.has(a.id.slice(4)))];
+    // data) gives its place to one with records: those after it move up, Labs first; an order the person set stays.
+    // (documents 1) A SECOND tab (Documents) never moves up into the four: it's ranked after every other tab with
+    // something in it, before the empty ones; only the tab shown, or an order the person set, puts it in the bar
+    if (!ordered) {
+      const rank = a => empty.has(a.id.slice(4)) ? 2 : SECOND.has(a.id.slice(4)) ? 1 : 0;
+      shown = [0, 1, 2].flatMap(n => shown.filter(a => rank(a) === n));
+    }
     const vis = shown.slice(0, 4);
     if (cur && !vis.includes(cur)) vis[3] = cur;
     return vis;
