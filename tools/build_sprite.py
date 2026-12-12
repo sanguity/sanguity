@@ -86,6 +86,7 @@ ICONS = [
     "list-todo",             # Add's Follow-up (#1138)
     "wallet-cards",          # Settings: Insurance cards (#1137)
     "bell",                  # Settings: Notifications (#1130)
+    "inbox",                 # Sources' Waiting for you (needs-a-look)
 ]
 
 

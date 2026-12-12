@@ -1,0 +1,251 @@
+/* Sanguity · Sources → Waiting for you (needs-a-look 1; All sources' card before it, #283, #490): what Sanguity can't
+   settle on its own on the profile chosen, for its owners and editors, from one list the server keeps (server/look.py).
+   A card per section, its title saying how many, hidden while it has none; with none at all, "Nothing is waiting for
+   you." Each section the first 20 and then "Show N more" (#490's few, now 20 in a group of its own).
+   - Imports to review: each import left at its preview, a portal's first pull among them, each saying what it would
+     bring as the server reads it now, with Review (its preview, opened here: import-jobs.js) and Cancel import…. A
+     preview left open when a tab was closed is found again here.
+   - Portals: each that needs you (access ended, or stopped syncing), with the way to it.
+   - Possibly the same: a lab result from two imports (Same result, Not the same), a payment from two (Same payment,
+     Two payments), each with an Undo in its toast.
+   - Dates that can't be right: a record, or a day of an import's lab results, dated after today, before the birth date
+     or before 1900, with Open (the record on the records page, palette.js) when it has one to open.
+   After an action the list is read again, and focus goes to the same section's next item, else its title, else the
+   page's; a refusal (decided in another tab meanwhile) is said in the status line, and the item stays.
+   Read when the group is shown, when the profile changes, and once an import is saved or undone while it's shown
+   (#513, #521); Add's "Waiting for you" (nav.js) is told its count.
+     GET    api/profiles/{pid}/look                 what's waiting (look.listing)
+     POST   api/profiles/{pid}/jobs/{id}/discard    Cancel import…
+     POST   api/profiles/{pid}/same                 {ref, same}: Same result, Not the same; DELETE .../same/{id} undoes it
+     PUT    api/profiles/{pid}/costs/mark           {payment, same}: Same payment, Two payments; same "auto" undoes it */
+"use strict";   // $, el and api come from util.js
+(() => {
+  const wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview"), msg = $("#lookMsg");
+  const none = emptyState("Nothing is waiting for you.");
+  none.id = "lookNone";
+  none.hidden = true;
+  wait.append(none);
+  let seq = 0;
+
+  async function get(path) {
+    const r = await api(path);
+    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    return j;
+  }
+  /* how long ago, for a status line ("uploaded 2 h ago"); a date once it's a week or more (sources-overview.js's) */
+  function ago(s) {
+    const d = Date.now() / 1000 - s;
+    return d < 60 ? "just now" : d < 3600 ? `${Math.floor(d / 60)} min ago` : d < 86400 ? `${Math.floor(d / 3600)} h ago`
+      : d < 7 * 86400 ? `${Math.floor(d / 86400)} day${d < 2 * 86400 ? "" : "s"} ago` : fmtD(s * 1000);
+  }
+  const plural = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+  const money = v => (+v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"});   // "$22.06", as the app writes it (#543)
+  // a day as the person writes dates; one before the year 1000 (a placeholder such as 0001-01-01) as the record has it,
+  // which a Date can't hold as written (it reads years 0-99 as 1900-1999)
+  const day = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? (d < "1000" ? d : fmtD(dayTs(d))) : fmtD(d);
+  const detail = async (r, what) => { const e = await r.json().catch(() => ({})); return typeof e.detail === "string" ? e.detail : `${what} (${r.status}).`; };
+
+  /* ---------------------------------------------------------------- the sections */
+  const SECTIONS = {
+    imports: {box: $("#lookImports"), title: "Imports to review"},
+    portals: {box: $("#lookPortals"), title: "Portals"},
+    same: {box: $("#lookSame"), title: "Possibly the same"},
+    dates: {box: $("#lookDates"), title: "Dates that can't be right"},
+  };
+  for (const s of Object.values(SECTIONS)) { s.list = s.box.querySelector("ul"); s.h = s.box.querySelector("h2"); s.all = false; }
+
+  /* focus after an action in a section: on what's at the item's place now (the next item), else the section's title,
+     else the page's (cancel's rule, #490) */
+  function focusAfter(key, i) {
+    const s = SECTIONS[key], row = s.list.children[i];
+    const b = !s.box.hidden && row && row.querySelector("button, a");
+    if (b) return b.focus();
+    const h = !s.box.hidden ? s.h : $("#groupTitle");
+    h.tabIndex = -1;
+    h.focus();
+  }
+  const placeOf = (key, li) => [...SECTIONS[key].list.children].indexOf(li);
+
+  /* ---------------------------------------------------------------- imports to review */
+  /* an import's preview, opened here: the card it has already (a first pull's, connect.js, or one left open in Upload
+     files) brought here and drawn again as the server reads it now (#490: the same file may have been saved since), or
+     a new one following it, titled by its format as its row is; focus on it. Once it's saved or cancelled the list is
+     read again; the card stays, saying so, until another section is shown (sources-page.js) */
+  function open(job) {
+    let card = document.querySelector(`.import-job[data-job="${job.id}"]:not([data-settled])`);
+    if (card) { review.append(card.closest(".job") || card); window.sanguityImport.fresh(card); }   // its whole card (#281)
+    else {
+      window.sanguityImport.follow({profileId: SgSources.pid(), jobId: job.id, container: review, title: job.label || "An import",   // its format, as its row (#490)
+                                    text: "Opening its preview…"}).then(() => load());
+      card = review.lastElementChild.querySelector(".import-job");   // the job's own part of its card (#281)
+    }
+    card.tabIndex = -1;
+    card.focus();
+    load();
+  }
+  async function cancel(job, conn, li) {
+    if (!await ask({title: "Cancel this import?", danger: true, action: "Cancel import", cancel: "Keep it",
+                    message: conn ? `Nothing from ${conn.source}'s first pull is saved. You can pull again from Portals and health plans.`
+                                  : "Nothing from it is saved, and the files uploaded for it are removed. You can upload them again."})) return;
+    const at = placeOf("imports", li);
+    let r;
+    try { r = await api(`profiles/${SgSources.pid()}/jobs/${job.id}/discard`, {method: "POST"}); }
+    catch (e) { toast("Not cancelled: the server can't be reached."); return; }
+    if (!r.ok) { toast(`Not cancelled: ${await detail(r, "Not cancelled")}`); return; }
+    document.querySelector(`.job[data-job="${job.id}"]`)?.remove();   // its card elsewhere, with a Save that can't work now
+    toast("Cancelled: nothing from that import was saved.");
+    await load();
+    focusAfter("imports", at);   // the next thing waiting, else the heading
+  }
+  function importRow(job) {
+    const conn = job.conn, r = job.range;
+    const said = [job.new === false && !job.stale ? "All in the profile already" : "Ready to review",   // (stale: read before the profile changed, #490)
+      r ? (r.from === r.to ? `records from ${fmtD(dayTs(r.from))}` : `records from ${fmtD(dayTs(r.from))} to ${fmtD(dayTs(r.to))}`) : null,
+      `${conn ? "pulled" : "uploaded"} ${ago(job.created)}`].filter(Boolean).join(" · ");
+    const li = el("li", {class: "src-wait-row", "data-job": job.id}, icon(conn ? "plug" : "upload"),
+      el("div", {class: "src-wait-t"}, el("b", {text: conn ? `${conn.source}: its first pull` : job.label || "An import"}), el("p", {text: said})));
+    li.append(el("div", {class: "src-wait-acts"},
+      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "review" + job.id, onclick: () => open(job)}, "Review"),
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "cancel" + job.id, onclick: () => cancel(job, conn, li)}, "Cancel import…")));
+    return li;
+  }
+
+  /* ---------------------------------------------------------------- portals */
+  function portalRow(p) {
+    return el("li", {class: "src-wait-row bad", "data-key": "conn" + p.id}, icon("triangle-alert", {label: "Warning:"}),
+      el("div", {class: "src-wait-t"}, el("b", {text: p.ended ? `${p.source}: access ended` : p.source}),
+        el("p", {text: p.ended ? "Sign in again to keep it up to date." : p.warning || "It has stopped syncing."})),
+      el("div", {class: "src-wait-acts"}, el("a", {class: "btn small", href: "#conn-" + p.id, text: p.ended ? "Sign in again" : "Fix it"})));
+  }
+
+  /* ---------------------------------------------------------------- possibly the same */
+  /* an answer (send), then the list read again and focus where the item was; refused (decided in another tab, the
+     payment marked on Costs), the server's words in the status line and the item kept */
+  async function answer(li, send, said, undo) {
+    sayIn(msg, "");
+    const at = placeOf("same", li);
+    let r;
+    try { r = await send(); }
+    catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return; }
+    if (!r.ok) { sayIn(msg, await detail(r, "Not saved"), true); return; }
+    const j = await r.json().catch(() => ({}));
+    toast(said, {action: "Undo", onAction: async () => {
+      let u;
+      try { u = await undo(j); } catch (e) { toast("Not undone: the server can't be reached."); return; }
+      if (!u.ok) { toast(`Not undone: ${await detail(u, "Not undone")}`); return; }
+      await load();
+    }});
+    await load();
+    focusAfter("same", at);
+  }
+  function resultRow(x) {
+    const pid = SgSources.pid(), when = day(String(x.a.t || "").slice(0, 10)), name = x.name || "A result";
+    const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("test-tube-diagonal"),
+      el("div", {class: "src-wait-t"}, el("b", {text: `${name} ${x.a.value ?? ""} ${x.a.unit || ""}`.replace(/\s+/g, " ").trim() + `, ${when}`}),
+        el("p", {text: `from “${x.a.label || "an import"}” and from “${x.b.label || "an import"}”`})));
+    const go = same => answer(li,
+      () => api(`profiles/${pid}/same`, {method: "POST", body: JSON.stringify({ref: x.ref, same})}),
+      same ? "Linked: shown once now." : "Noted: not the same; not asked again.",
+      j => api(`profiles/${pid}/same/${j.id}`, {method: "DELETE"}));
+    li.append(el("div", {class: "src-wait-acts"},
+      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "same" + x.ref, "aria-label": `Same result: ${name}, ${when}`, onclick: () => go(true)}, "Same result"),
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "not" + x.ref, "aria-label": `Not the same: ${name}, ${when}`, onclick: () => go(false)}, "Not the same")));
+    return li;
+  }
+  function paymentRow(x) {
+    const pid = SgSources.pid(), when = day(x.d), payee = x.payee || "(no payee)";
+    const mark = same => api(`profiles/${pid}/costs/mark`, {method: "PUT", body: JSON.stringify({payment: x.key, same})});
+    const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("banknote"),
+      el("div", {class: "src-wait-t"}, el("b", {text: `Payment ${money(x.amount)} to ${payee}, ${when}`}),
+        el("p", {text: `${[x.a.src, x.b.src].filter(Boolean).join(" and ") || "Two imports"}${x.counted_once ? " (counted once)" : ""}`})));
+    const go = same => answer(li, () => mark(same),
+      same ? "Noted: the same payment, counted once." : "Noted: two payments, each counted.", () => mark("auto"));
+    const what = `${money(x.amount)} to ${payee}, ${when}`;
+    li.append(el("div", {class: "src-wait-acts"},
+      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "same" + x.ref, "aria-label": `Same payment: ${what}`, onclick: () => go(true)}, "Same payment"),
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "two" + x.ref, "aria-label": `Two payments: ${what}`, onclick: () => go(false)}, "Two payments")));
+    return li;
+  }
+
+  /* ---------------------------------------------------------------- dates that can't be right */
+  const WHY = {ahead: "after today", before_birth: "before the birth date", too_early: "before 1900"};
+  function dateRow(x) {
+    const when = day(x.t), title = x.title || "A record";
+    const said = [[x.kind === "lab" ? plural(x.n || 0, "result", "results") : null, x.imp && x.imp.label ? `from “${x.imp.label}”` : null]
+      .filter(Boolean).join(", "), WHY[x.why]].filter(Boolean).join(" · ");
+    return el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("calendar"),
+      el("div", {class: "src-wait-t"}, el("b", {text: `${title}, ${when}`}), el("p", {text: said})),
+      x.event != null ? el("div", {class: "src-wait-acts"},
+        el("button", {class: "btn small", type: "button", "data-key": "open" + x.ref, "aria-label": `Open: ${title}, ${when}`,
+                      onclick: () => SgPalette.openEvent(x.event)}, "Open")) : null);
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+  /* a section: its title with how many, its first FEW rows, then "Show N more" for the rest, which stay shown until the
+     profile changes (focus on the first of them) */
+  const FEW = 20;
+  function section(key, items, row, n) {
+    const s = SECTIONS[key];
+    const had = s.list.contains(document.activeElement) && document.activeElement.dataset.key;
+    const few = s.all || items.length <= FEW ? items : items.slice(0, FEW);
+    s.list.replaceChildren(...few.map(row));
+    if (few.length < items.length) {
+      s.list.append(el("li", {class: "src-wait-more"}, el("button", {class: "btn quiet small", type: "button", "data-key": "more", onclick: () => {
+        s.all = true;
+        section(key, items, row, n);
+        s.list.children[FEW]?.querySelector("button, a")?.focus();   // the first of the rest
+      }}, `Show ${(items.length - few.length).toLocaleString("en-US")} more`)));
+    }
+    s.h.textContent = `${s.title} (${n.toLocaleString("en-US")})`;
+    if (had) s.list.querySelector(`[data-key="${had}"]`)?.focus();
+    return items.length;
+  }
+  function draw(j) {
+    const c = j.counts || {};
+    // imports: not the one open below (its card says what it would bring)
+    const jobs = (j.imports || []).filter(x => !review.querySelector(`.import-job[data-job="${x.id}"]:not([data-settled])`));
+    section("imports", jobs, importRow, jobs.length);
+    if (!jobs.length && review.children.length) waitList.append(el("li", {class: "src-wait-none", text: "Nothing else is waiting for you."}));
+    SECTIONS.imports.box.hidden = !jobs.length && !review.children.length;
+    SECTIONS.portals.box.hidden = !section("portals", j.portals || [], portalRow, c.portals || 0);
+    SECTIONS.same.box.hidden = !section("same", j.same || [], x => x.kind === "payment" ? paymentRow(x) : resultRow(x), c.same || 0);
+    SECTIONS.dates.box.hidden = !section("dates", j.dates || [], dateRow, c.dates || 0);
+    none.hidden = Object.values(SECTIONS).some(s => !s.box.hidden);
+    wait.hidden = false;
+  }
+
+  async function load() {
+    const pid = SgSources.pid(), mine = ++seq;
+    if (!pid || !SgSources.canEdit()) { wait.hidden = true; return; }
+    let j;
+    try { j = await get(`profiles/${pid}/look`); }
+    catch (e) {
+      if (mine === seq) { sayIn(msg, "Couldn't read what's waiting for you: " + e.message, true); wait.hidden = false; }
+      return;
+    }
+    if (mine !== seq) return;   // another profile was chosen meanwhile
+    if (msg.classList.contains("bad") && /^Couldn't read/.test(msg.textContent)) sayIn(msg, "");
+    draw(j);
+    SgNav.waited(pid, (j.counts || {}).total || 0);   // Add's count (nav.js)
+  }
+  const shown = () => !wait.classList.contains("grp-off");
+
+  (async () => {
+    const me = await SgSources.ready;
+    if (!me) return;
+    $("#profile").addEventListener("change", () => {
+      review.replaceChildren();
+      for (const s of Object.values(SECTIONS)) s.all = false;
+      sayIn(msg, "");
+      if (shown()) load(); else wait.hidden = true;
+    });
+    document.addEventListener("sources:group", ev => { if (ev.detail === "waiting") load(); });
+    // an import of the profile saved or undone, wherever it was (import-jobs.js told, #513: a Review here added, a
+    // toast's Undo): what's waiting read again, if Waiting for you is shown (sidebar.js's grp-off); else when it's next
+    // shown, not refreshing every waiting preview meanwhile beside the one under review (#521)
+    document.addEventListener("sg:imports", ev => { if (ev.detail.pid === SgSources.pid() && shown()) ev.detail.wait(load()); });
+    if (shown()) load();   // the address named it: shown before this script listened
+  })();
+})();
