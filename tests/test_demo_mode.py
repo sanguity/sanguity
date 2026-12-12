@@ -598,6 +598,20 @@ class NoOutsideContact(unittest.TestCase):
         with demo_on(), no_network(), mock.patch.object(net, "PROXY", lambda: net.Proxy("http", "proxy.example.org", 3128)):
             self.assertIs(net.proxy_answers(), True)
 
+    def test_outside_demo_the_outbound_proxy_is_asked_as_before(self):
+        proxy = lambda: net.Proxy("http", "proxy.example.org", 3128)
+        # weakened: config.DEMO is the switch under test, read at call time so tests set it
+        with mock.patch.object(config, "DEMO", False):
+            # weakened: a fictional proxy, and no real connection: create_connection stands in for the proxy answering
+            with mock.patch.object(net, "PROXY", proxy), mock.patch.object(net.socket, "create_connection") as made:
+                self.assertIs(net.proxy_answers(), True)
+            made.assert_called_once_with(("proxy.example.org", 3128), 5)
+            # weakened: create_connection stands in for a proxy that doesn't answer (OSError), with no real network
+            with mock.patch.object(net, "PROXY", proxy), \
+                    mock.patch.object(net.socket, "create_connection", side_effect=ConnectionRefusedError()) as made:
+                self.assertIs(net.proxy_answers(), False)
+            made.assert_called_once_with(("proxy.example.org", 3128), 5)
+
     def test_outside_demo_the_gateway_connects_as_before(self):
         with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             with mock.patch.object(net, "PROXY", None), mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None), \
