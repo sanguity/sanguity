@@ -65,10 +65,11 @@ REFUSED = ("normal", "abnormal", "high", "low", "elevated", "raised", "decreased
            "dropping", "reduced", "reduce", "reduces", "risk", "exceed", "exceeds", "exceeding", "out of range", "within",
            "more than", "less than", "over", "under", "between", "outside", "too", "past", "fewer",
            "fine", "worrisome", "critical", "greater than", "exceeded", "go up", "go down", "went up", "went down",
-           "gone up", "gone down", "lowish", "highish", "normalish")
+           "gone up", "gone down", "lowish", "highish", "normalish", "excessive", "excessively")
 # Words that speak to the reader, or tell anyone what to do: entries are in the third person. Never passed by allow.
 ADVICE = ("you", "your", "yours", "yourself", "you're", "you've", "you'll", "you'd", "should", "ask", "asks",
-          "get care", "seek care", "call a doctor", "consult", "must", "need care", "ought to")
+          "get care", "seek care", "call a doctor", "consult", "must", "need care", "ought to",
+          "recommend", "recommendation", "recommendations", "advise", "advice", "advisable", "inadvisable")
 # Numbers: a value, a range or a cut-off is written with one. Never passed by allow. Digits count unless they sit in
 # a listed lab name token (NAME_TOKENS: B12, A1c, CD4, T3); units in words ("grams per decilitre") pass, but percent
 # never does.
@@ -117,7 +118,7 @@ _OTHER_NUMBERS = re.compile(r"\b\w+-?fold\b|%")
 # the word after it): two letters or more in any case (II, iii, Xiv, xl), or a lone V or X. Never the pronoun I, nor a
 # lone C or L (Hepatitis C, mmol/L). A numeral in capitals may carry a letter after it (IIA, IVa, IA, Factor Xa), or an
 # s when it has two letters or more (IIs); never after a lone C or L (Ca).
-_ROMAN = re.compile(r"C|(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
+_ROMAN = re.compile(r"C|(?:XC|XL|L?X{0,4})(?:IX|IV|V?I{0,3})")   # XXXX too, as some write forty
 _WORD = re.compile(r"(?<!\w)[A-Za-z]+(?![\w-])")
 
 
@@ -139,7 +140,7 @@ FLAG_WORDS = ("high", "low", "above", "below")
 # verbs matched in their forms too (shouldn't, asked, needs, goes, lowered, reducing, getting, exceedingly), so a
 # contraction, a tense or an adverb can't get a refused verb past the lint
 _VERBS = {"should", "must", "ask", "consult", "need", "ought", "mean", "suggest", "point", "indicate", "increase",
-          "decrease", "fall", "drop", "reduce", "exceed", "lower", "call", "get", "seek", "go"}
+          "decrease", "fall", "drop", "reduce", "exceed", "lower", "call", "get", "seek", "go", "recommend", "advise"}
 _ENDINGS = r"(?:s|es|ed|d|ing|n['’]?t|['’](?:s|d|ll|ve|re))?"
 # one syllable, ending consonant, vowel, consonant (get, drop): its last letter doubles before an ending (getting)
 _CVC = re.compile(r"[^aeiou]*[aeiou][^aeiouwxy]")
