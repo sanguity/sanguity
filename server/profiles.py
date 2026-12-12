@@ -377,7 +377,8 @@ def delete_profile(db, pid):
     change is committed, with anything written to the profile's folder meanwhile by what doesn't take the lock (a file
     being uploaded). A failure puts it back, beside anything written meanwhile, never onto it; what a stop part-way
     leaves is put back or removed at the next start (sweep).
-    Returns what was deleted: {"name", "members", "linked_build" (it had the setup build's records), "lab_matches"}."""
+    Returns what was deleted: {"name", "members", "linked_build" (it had the setup build's records), "lab_matches"}.
+    Its tables are profile_tables(): clear_profile empties the same ones and keeps the profile (demo mode's reset, #1176)."""
     from . import watch_keys
     folder, aside, moved = profile_dir(pid), _deleting_dir(pid), False
     try:
@@ -404,6 +405,46 @@ def delete_profile(db, pid):
     _failed.pop(pid, None)
     records.forget(pid)
     return {"name": p["name"], "members": members, "linked_build": built, "lab_matches": matches}
+
+
+def profile_tables(db):
+    """(#1176) The tables a profile's deletion empties: each with a foreign key profile_id → profiles (ON DELETE
+    CASCADE), read from the schema, so a table added later is among them. Sorted names."""
+    names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    return sorted(t for t in names if any(f["table"] == "profiles" and f["from"] == "profile_id"
+                                          for f in db.execute(f'PRAGMA foreign_key_list("{t}")')))
+
+
+def import_tables(db):
+    """(#1176) Those of profile_tables whose rows an import owns: a foreign key import_id → imports, ON DELETE CASCADE."""
+    return {t for t in profile_tables(db)
+            if any(f["table"] == "imports" and f["from"] == "import_id" and f["on_delete"] == "CASCADE"
+                   for f in db.execute(f'PRAGMA foreign_key_list("{t}")'))}
+
+
+def clear_profile(db, pid, keep=("memberships",)):
+    """(#1176, demo mode's reset) Empty profile pid of what its deletion takes (profile_tables) but the tables in keep,
+    keeping the profile's row; inside a transaction() only. The photo files of the journal photos and insurance plans
+    it deletes go once that commits (dbm.after_commit), never if it rolls back. The lab-name matches its reviews made
+    go as in delete_profile (labmap.forget_profile); the watch receiver's slot stays (never watch_keys.forget: the
+    profile isn't gone). Returns {table: rows deleted}."""
+    if dbm._after.get(id(db)) is None:
+        raise RuntimeError("clear_profile runs inside a transaction")
+    from . import insurance, journal_photos, labmap
+    tables = [t for t in profile_tables(db) if t not in keep]
+    files = []
+    if "journal_photos" in tables:
+        files += [(journal_photos._unlink, r[0]) for r in
+                  db.execute("SELECT file FROM journal_photos WHERE profile_id=?", (pid,)) if r[0]]
+    if "insurance_plans" in tables:
+        files += [(insurance._unlink, f) for r in
+                  db.execute("SELECT front, back FROM insurance_plans WHERE profile_id=?", (pid,)) for f in r if f]
+    if files:
+        dbm.after_commit(db, lambda: [unlink(pid, f) for unlink, f in files])
+    labmap.forget_profile(db, pid)
+    gone = {t: db.execute(f'DELETE FROM "{t}" WHERE profile_id=?', (pid,)).rowcount for t in tables}
+    records._bump(db, pid)
+    return gone
 
 
 def _numbered():
