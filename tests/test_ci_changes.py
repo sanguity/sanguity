@@ -40,7 +40,7 @@ class Changes(unittest.TestCase):
 
     def test_tests_and_tools_skip_the_image(self):
         self.assertEqual(run("tests/test_api.py", "tools/screenshots.py"), {"app": True, "image": False, "templates": False})
-        for p in ("tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/test_ocr.py", "tests/fixtures/ocr/scan.png"):   # (#1178)
+        for p in ("tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/scan.png"):   # (#1178)
             self.assertTrue(run(p)["image"], (p, "the image jobs run it"))
 
     def test_app_code_runs_tests_and_image(self):

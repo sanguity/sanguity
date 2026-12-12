@@ -985,7 +985,9 @@ plain on purpose (`AtRest`).
   from its own headers the way Tesseract's libraries decode it (a TIFF's first width and height, every frame of a GIF,
   #1477) before Tesseract runs on it, with no shell, the picture on its standard input, at a lower priority, one core
   (`server/ocr.py`). And an admin's language file (`PUT /api/settings/install/ocr/languages/{name}`): its name a
-  language code's, its structure checked, its own settings cut to recognition's, then a trial run.
+  language code's, its structure checked, its own settings cut to recognition's, then a trial run. And, for a person who asks
+  for a lab report's results (scanned-lab-results, #1672), the same document read again by `ocr.layout` with Tesseract's
+  TSV: parsed by fixed columns, a word's control and space characters removed and cut to 200 characters.
 - **Who:** a document's text and the search of documents' text, anyone the profile is shared with (the search a POST,
   so the words looked for are in no address); the Documents page's search also answers a 120-character snippet around
   the first match for each document found (asked with `snippets`), only to those who can open the document; a search
@@ -994,6 +996,8 @@ plain on purpose (`AtRest`).
 - **Limits:** a document at most 200 MB, 20 pages and 300 seconds; a run at most 120 seconds and 1.5 GB; a page's
   picture at most 60 million pixels; a TIFF directory at most 1,000 entries; text kept at most 200,000 characters; a
   language file at most 64 MB (65 MB at nginx); a document whose reading was begun twice is marked failed.
+  A page's TSV at most 8 MB and 20,000 words (more: the page isn't read); one such read at a time; its page pictures
+  held in memory only, PNG or JPEG by their own bytes, 25 MB each and 100 MB a document.
 - **At rest:** `document_text` encrypted; nothing decrypted is written to disk; a document read by its text is logged
   as opened.
 - **Review:** met (5.3.8, 6.1.1, 12.1.1, 12.2.1, 12.3.3). 5.3.8 corrected below: the app runs Tesseract and its own
@@ -1003,6 +1007,9 @@ plain on purpose (`AtRest`).
   `test_ld_every_frame_of_a_gif_is_measured`, `test_lb_a_crafted_pnm_header_is_measured_in_linear_time`,
   `test_la_a_document_read_by_its_text_is_logged_as_opened`, `test_m_importing_a_language_file_is_checked`,
   `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`;
+  `tests/test_scan_labs.py` `test_only_whole_word_rows_are_taken`, `test_a_words_text_is_cleaned_and_cut`,
+  `test_more_than_twenty_thousand_words_is_none`, `test_twenty_thousand_words_quickly`,
+  `test_which_pages_keep_a_picture`, `test_nothing_is_left_on_disk`;
   the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`,
   `test_search_snippets`.
 

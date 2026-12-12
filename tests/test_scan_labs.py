@@ -406,5 +406,31 @@ class Layout(unittest.TestCase):
         self.assertEqual([(p["lines"], p["none"]) for p in got["pages"]], [([], "words")] * 2)
 
 
+@unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
+class RealTesseract(unittest.TestCase):
+    """The fictional scanned Quest page read by a real Tesseract with the image's English: every result of page 1."""
+
+    def setUp(self):
+        for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),
+                  mock.patch.object(ocr, "TESSDATA", os.environ.get("SANGUITY_TEST_TESSDATA", "/usr/share/tessdata"))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_the_scanned_report(self):
+        want = [r for r in TRUTH[0] if r["name"] in PAGE1]
+        png_path = os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png")
+        with open(png_path, "rb") as f:
+            w, h, depth, ctype, rows = unpng(f.read())   # filter 0 throughout (make_quest_scan.py), so this reader decodes it
+        self.assertEqual((depth, ctype), (8, 0))
+        pdf = os.path.join(TMP, "quest-scan.pdf")
+        generate.write(pdf, [], image=(w, h, b"".join(rows)))   # the same page as a scanner's PDF keeps it
+        for path, ext in ((png_path, "png"), (pdf, "pdf")):
+            page = ocr.layout(path, ext)["pages"][0]
+            texts = [l["text"] for l in page["lines"]]
+            self.assertEqual(results([texts])[0], want, (ext, texts))
+            self.assertEqual((page["source"], page["picture"][0]), ("ocr", "image/png"), ext)
+            self.assertTrue(all(0 <= l["conf"] <= 100 and len(l["box"]) == 4 for l in page["lines"]), ext)
+
+
 if __name__ == "__main__":
     unittest.main()
