@@ -84,6 +84,29 @@ class Clock(unittest.TestCase):
         self.assertEqual(real, [datetime.date.today().isoformat(), False, True])
         self.assertEqual(started, ["2026-11-15", False, True])   # (its "after today" is the test's day, not the real one)
 
+    def test_a_stamp_a_page_compares_with_its_now_is_shown_on_its_clock(self):
+        stamp = int(time.time()) - 300   # (a sign-in's last use, five minutes ago on the real clock)
+        self.assertIs(clock.shown(stamp), stamp)   # (unstarted: the stamp itself, exactly)
+        clock.start(INSTANT)
+        self.assertLess(abs((clock.shown(stamp) - clock.time()) - (stamp - time.time())), 1)   # (as far from now on both)
+        self.assertEqual(datetime.datetime.fromtimestamp(clock.shown(stamp), UTC).date(), datetime.date(2026, 11, 15))
+
+    def test_latest_and_the_sign_ins_end_go_out_on_the_pages_clock(self):
+        import sqlite3
+        from server import latest_seen
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        db.executescript("""CREATE TABLE latest_seen(user_id, profile_id, import_id, at);
+                            CREATE TABLE imports(id, profile_id, created_by); CREATE TABLE results(import_id);""")
+        real = int(time.time())
+        db.execute("INSERT INTO latest_seen VALUES(1, 1, 0, ?)", (real,))
+        self.assertEqual(latest_seen.state(db, 1, 1)["seen"]["at"], real)
+        clock.start(INSTANT)
+        at = latest_seen.state(db, 1, 1)["seen"]["at"]
+        self.assertEqual(datetime.datetime.fromtimestamp(at, UTC).date(), datetime.date(2026, 11, 15))   # (looked at "today")
+        with open(os.path.join(ROOT, "server", "main.py")) as f:   # (the offline copy's end, www/js/offline.js)
+            self.assertIn('"session_ends": clock.shown(', f.read())
+
     def test_an_instant_without_its_offset_is_refused(self):
         for bad in ("2026-11-15T12:00:00", "2026-11-15", "next Sunday", datetime.datetime(2026, 11, 15, 12),
                     datetime.date(2026, 11, 15), 1797000000):

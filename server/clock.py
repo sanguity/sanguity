@@ -7,7 +7,8 @@ and run on from there (tests/browser_check.py calls it before it starts the app,
 fixed day whatever the real date; box #90, a #1751 follow-up). A sandboxed import (server/sandbox.py) runs in a child
 process, which is handed OFFSET with its job and keeps it, so an import's "after today" is the same day as the app's.
 
-Only dates and wall-clock times that decide "today" read it. These keep the real clock: what times sessions, sign-ins,
+Only dates and wall-clock times that decide "today" read it, and what a page compares with its own now goes out
+through shown(): a sign-in's end (main.me's session_ends, the offline copy's), when Latest was last looked at. These keep the real clock: what times sessions, sign-ins,
 rate limits, second steps and jobs (time.time()); the database's audit times (db.now()) and what's judged against them
 (notify's due doses); a follow-up's done_at and a records request's received day (taken from those db.now() stamps);
 backups' file stamps; Apple Health's "updated"; the directory build."""
@@ -38,6 +39,13 @@ def start(instant):
     global OFFSET
     OFFSET = 0 if instant is None else offset(instant)
     return OFFSET
+
+
+def shown(t):
+    """A real-clock stamp (epoch seconds: db.now(), a session's end) as a page on this clock reads it, for one it
+    compares with its own now or shows as a day: t moved by OFFSET, so its distance from now is the same on both
+    clocks. t itself, exactly, unless a test started the clock."""
+    return t + round(OFFSET) if OFFSET else t
 
 
 def time():
