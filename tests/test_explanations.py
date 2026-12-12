@@ -479,6 +479,13 @@ class LintGaps(unittest.TestCase):
                      "Vitamin D3.", "Complement C3 and C4.", "Carbon dioxide (CO2).", "PR3 antibodies."):
             self.assertEqual(explanations.lint(text), [], text)
 
+    def test_verb_forms(self):   # carry-over: Reducing, Getting care, Exceedingly passed
+        for text in ("Reducing it.", "Getting care.", "Exceedingly so.", "Seeking care.", "Lowering it.", "Pointedly so.",
+                     "Asking a doctor.", "Needing care.", "Decreasingly so.", "Increasingly so.", "Dropping it."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("Forget it.", "A target.", "The settings.", "A pointer here."):
+            self.assertEqual(explanations.lint(text), [], text)
+
 
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
