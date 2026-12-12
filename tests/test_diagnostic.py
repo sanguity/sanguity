@@ -491,6 +491,44 @@ class Page(unittest.TestCase):
         self.assertEqual(node("diagBrowserWords(DATA)", {"browser": "other", "os": "Linux"}), "other browser on Linux")
 
 
+FORM = os.path.join(ROOT, ".github", "ISSUE_TEMPLATE")
+
+
+def form():
+    try:
+        import yaml
+    except ImportError:
+        raise AssertionError("PyYAML is missing: install the dev requirements (uv pip install -r requirements-dev.txt)")
+    from server import routes_diagnostic
+    with open(os.path.join(FORM, routes_diagnostic.ISSUE_TEMPLATE), encoding="utf-8") as f:
+        return {b["id"]: b for b in yaml.safe_load(f)["body"] if "id" in b}
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as Page)
+class IssueForm(unittest.TestCase):
+    """(#1118) GitHub's bug form, as the page's Open an issue on GitHub opens it: what the link fills in is the form's
+    own inputs, and the form has a place for the report and says where it's made."""
+
+    def test_the_link_fills_the_form_s_inputs(self):
+        from urllib.parse import urlsplit, parse_qs
+        url = node("diagIssueUrl(DATA.a, DATA.b)", {"a": Page.ANSWER, "b": Page.BROWSER})
+        q = parse_qs(urlsplit(url).query)
+        self.assertEqual(q.pop("template"), ["bug-report.yml"])
+        ids = form()
+        self.assertEqual(set(q), {"version", "browser"})
+        for k in q:
+            self.assertEqual(ids[k]["type"], "input", k)   # GitHub fills inputs and textareas from the query, never a dropdown
+
+    def test_the_form_takes_the_report(self):
+        ids = form()
+        d = ids["diagnostic"]
+        self.assertEqual((d["type"], d["attributes"]["label"]), ("textarea", "Diagnostic report"))
+        self.assertFalse(d.get("validations", {}).get("required", False))
+        self.assertEqual(list(ids)[-1], "diagnostic")          # last: describe first, then drag the file in
+        for k in ("version", "diagnostic"):
+            self.assertIn("Settings → You → Report a problem", " ".join(ids[k]["attributes"]["description"].split()), k)
+
+
 class Route(People):
     """GET /api/diagnostic: anyone signed in with nothing left to set up (main.user), logged without its content."""
     @classmethod
