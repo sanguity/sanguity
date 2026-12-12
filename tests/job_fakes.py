@@ -9,7 +9,9 @@ _real_importers = reg.importers
 
 class _Gate:
     """Held shut until set: a file, since the importers run in a child process the test can't signal otherwise."""
-    path = os.path.join(os.environ["SANGUITY_DATA"], "gate-open")
+    @property
+    def path(self):   # at use, so a test file that runs in a process of its own data folder's finds it
+        return os.path.join(os.environ["SANGUITY_DATA"], "gate-open")
 
     def set(self):
         open(self.path, "w").close()
