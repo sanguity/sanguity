@@ -31,8 +31,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   card, follow-ups, records requests, the person's details, an emergency card and a key document (#1176).
 - Sources: Waiting for you is a group of its own, and lists results and payments that may be the same and dates that
   can't be right (after today, before the birth date, before 1900), each settled there; Add's count counts them too.
-- Medications: a pharmacy claim the insurer denied is kept in a medication's history, said as "Claim denied", but is no
-  longer taken as its last fill, counted among its fills or drawn with a days' supply (#1667).
+- Medications: a pharmacy claim the insurer denied or replaced is kept in a medication's history, said as "Claim denied"
+  or "Claim replaced", but is no longer taken as its last fill, counted among its fills or drawn with a days' supply
+  (#1667).
 
 ### Fixed
 - A button clicked just before the visit summary's or the emergency card's preview was drawn again (or a document
