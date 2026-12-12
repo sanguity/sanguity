@@ -27,7 +27,7 @@ with open(os.path.join(TMP, "bin", "tesseract"), "w") as f:   # the stand-in, as
     f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "{os.path.join(ROOT, "tests", "fake_tesseract.py")}" "{CONTROL}" "$@"\n')
 os.chmod(os.path.join(TMP, "bin", "tesseract"), 0o755)
 with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
-    f.write(b"\0" * 64)
+    f.write(struct.pack("<i", 1) + b"\0" * 60)   # the stand-in wants a small count first
 
 sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
 import generate   # noqa: E402
