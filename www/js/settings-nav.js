@@ -26,7 +26,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
   const GROUPS = SG_PAGES.settings.groups;   // groups.js: one list, which the command palette searches too (#273)
   /* whose settings each group holds: the registry's sections say it by their settings' scope (data-scope); a group
      missing here goes by that */
-  const WHO = {security: "you", device: "you", display: "you"};
+  const WHO = {security: "you", device: "you", display: "you", report: "you"};
   const SAY = {
     profile: ["This profile", ", for everyone it's shared with."],
     you: ["Just for you", ", on every profile you see."],
@@ -138,6 +138,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     if (acctLock()) { locked = ready = true; nav.hide(); nav.follow(); return; }
     const first = setStart();   // this person's (settings.js)
     acctStart(first);           // You's (account.js)
+    reportStart();              // Report a problem's (report.js, #1118): made only when asked
     adminStart(first);          // Install's, for admins (admin.js)
     await first;
     ready = true;

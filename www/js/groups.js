@@ -131,6 +131,9 @@ const SG_PAGES = {
         ["Units", "sec-units", "metric imperial mmol mg kg lb pounds kilograms weight temperature celsius fahrenheit height cm inches lab tests"],
         // (#1166) its rows' own, found here before what the profile's page holds of them (Lab name matches, a height)
         ["Units of lab tests", "sec-units", "lab results"], ["Units of height", "sec-units", "tall"]]},
+    // (#1118) the diagnostic report, to attach to an issue on GitHub (report.js)
+    {id: "report", title: "Report a problem", icon: "bug", part: "You", hint: "how this server and this browser are set up, to attach to an issue on GitHub. Nothing is sent from here.",
+     has: ["report"], words: "bug issue github diagnostic report problem error support version browser help"},
     // Install: the Admin page's groups (#167: admin.js, admin-sources.js, admin-backups.js, outside.js, activity.js),
     // admins only. General (#998) first: the server's own settings, each of its sections (#1000-#1005) a part in its has
     {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], place: "admin",

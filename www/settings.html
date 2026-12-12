@@ -133,6 +133,24 @@
   <section class="card" id="offlineRecords" hidden></section>
   <!-- Notifications (#1130, notify.js): this person's, per profile and kind; shown once the server has a notification server -->
   <section class="card" id="notify" hidden></section>
+  <!-- Report a problem (#1118, report.js): the diagnostic report, made when asked, shown whole, then downloaded or copied
+       as that same text, and GitHub's bug form opened with the version and browser filled in; nothing is sent from here -->
+  <section class="card" id="report" hidden>
+    <h2>Report a problem</h2>
+    <p class="hint">A diagnostic report tells whoever looks at your issue how this server is set up and how many records of each kind
+      you can see. It never holds what records say: no names, values, addresses, account names or secrets. Nothing is sent
+      from here: you download it and attach it yourself. Issues on GitHub are public.</p>
+    <div class="row"><button class="btn primary" id="reportMake" type="button">Make the report</button><span class="msg" id="reportMsg" role="status"></span></div>
+    <div id="reportOut" hidden>
+      <h3 id="reportHd">Diagnostic report (read it before you download it)</h3>
+      <div class="diag-box" id="reportBox" role="region" aria-labelledby="reportHd" tabindex="0"><pre class="diag-pre" id="reportText"></pre></div>
+      <p class="vh" id="reportLines"></p>
+      <div class="row" id="reportActs"><button class="btn" id="reportDl" type="button">Download the report</button><a class="btn" id="reportIssue"
+        target="_blank" rel="noopener noreferrer">Open an issue on GitHub <svg class="icon i-external-link" aria-hidden="true" focusable="false"><use
+        href="icons/sprite.svg#i-external-link"/></svg><span class="vh"> (opens in a new tab)</span></a></div>
+      <p class="hint">Then describe what happened, and drag the file into the issue.</p>
+    </div>
+  </section>
 
   <!-- Install (#991): the Admin page's groups, for admins only (admin.js and the scripts after it), hidden until they're
        drawn for an admin; each card in .conn and .adm, as Admin's main was -->
@@ -423,6 +441,7 @@
 <script src="js/gen-instance.js"></script>
 <script src="js/restart.js"></script>
 <script src="js/gen-ocr.js"></script>
+<script src="js/report.js"></script>
 <script src="js/settings-nav.js"></script>
 </body>
 </html>
