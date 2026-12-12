@@ -126,5 +126,65 @@ class Check(unittest.TestCase):
             self.assertIn("start with a capital and end with a full stop", m(v), v)
 
 
+class Lint(unittest.TestCase):
+    """The no-advice wording lint: no verdict word, range, cut-off, number with a unit or advice, whatever its case or
+    the punctuation round it; a reviewer may sign one verdict word in allow, never advice or a number."""
+
+    def test_each_refused_word_whole_and_in_any_case(self):
+        for w in explanations.REFUSED + explanations.ADVICE:
+            for text in (f"A {w} word.", f"A {w.upper()} word.", f"A ({w}) word.", f"Ends with {w}."):
+                self.assertTrue(explanations.lint(text), text)
+
+    def test_longer_words_pass(self):
+        for text in ("Doctors follow it over time.", "Platelets allow blood to clot.", "A highlight.", "Blood flowing.",
+                     "Mean corpuscular volume.", "The lungs."):
+            self.assertEqual(explanations.lint(text), [], text)
+
+    def test_numbers(self):
+        for text in ("From 3.5-5 here.", "From 3.5 to 5 here.", "From 3,5 - 5 here.", "Under <5 here.", "Over >60 here.",
+                     "About 12 g here.", "About 12g/dL here.", "About 7% here.", "About 90 mmHg here."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("Vitamin B12 and A1c.", "Over the past few months.", "Grams per decilitre.", "Part 2 of a panel."):
+            self.assertEqual(explanations.lint(text), [], text)
+
+    def test_allow_and_exempt(self):
+        self.assertEqual(explanations.lint("Called high-density lipoprotein.", allow=["high-density"]), [])
+        self.assertTrue(explanations.lint("High-density, and high.", allow=["high-density"]))   # only the phrase passes
+        self.assertEqual(explanations.lint("The report marked it high.", exempt=["high"]), [])
+        self.assertTrue(explanations.lint("Higher here.", allow=["high"]), "an allowed word never hides a longer one")
+        self.assertTrue(explanations.lint("Ask what you should do.", allow=["you should"]), "advice is never allowed")
+        self.assertTrue(explanations.lint("From 3.5 to 5 here.", allow=["3.5 to 5"]), "a number is never allowed")
+
+    def test_allow_in_the_file(self):
+        self.assertIn("isn't in its text", bad(lambda d: L0(d).update(allow=["high-density"])))
+        self.assertIn("passes no word the lint refuses", bad(lambda d: L0(d).update(allow=["red blood"])))
+        for phrase, field in (("you should", "Ask what you should do."), ("3.5 to 5", "From 3.5 to 5 here.")):
+            self.assertIn("can't pass", bad(lambda d: L0(d).update(why=field, allow=[phrase])), phrase)
+        self.assertEqual(bad(lambda d: L0(d).update(why="Also called high-density.", allow=["high-density"])), "")
+
+    def test_check_lints_every_text_field(self):
+        self.assertIn("“normal”", bad(lambda d: L0(d).update(measures="A normal amount of it.")))
+        self.assertIn("“means”", bad(lambda d: d["panels"][0].update(text="A count means a lot.")))
+        self.assertIn("“low”", bad(lambda d: d["units"][0].update(says="low grams")))
+        self.assertIn("“above”", bad(lambda d: d["terms"][0].update(text="Paid above the bill.")))
+        flag = {"id": "flag-high", "group": "results", "term": "▲ High", "where": ["lab-results"],
+                "text": "The report marked this result high.", "source": "sanguity"}
+        self.assertEqual(bad(lambda d: d["terms"].append(flag)), "")                                     # its own word
+        self.assertIn("“low”", bad(lambda d: d["terms"].append({**flag, "text": "The report marked it low."})))   # not its own
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as t:
+            good, worse = os.path.join(t, "good.json"), os.path.join(t, "bad.json")
+            for path, doc in ((good, GOOD), (worse, {**GOOD, "labs": [{**GOOD["labs"][0], "why": "A high value means trouble."}]})):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+            run = lambda f: subprocess.run([sys.executable, "-m", "server.explanations", f], cwd=ROOT, capture_output=True, text=True)   # noqa: E731
+            r = run(good)
+            self.assertEqual((r.returncode, "no problems" in r.stdout), (0, True), r.stdout + r.stderr)
+            r = run(worse)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("“high”", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
