@@ -191,13 +191,18 @@ def listing(db, pid):
 LABS_AS, CHARTED = "labsAs", "charted"
 
 
+def working(db, pid, now=None):
+    """How many of the profile's links open now."""
+    now = dbm.now() if now is None else now
+    return db.execute(f"SELECT COUNT(*) FROM share_links l WHERE l.profile_id=? AND {_working_sql()}", (pid, now)).fetchone()[0]
+
+
 def create(db, pid, who, label, scope, hours):
     """A new link (call inside a transaction); returns (its token, its id). who: the owner's session row."""
     scope = {**scope, LABS_AS: CHARTED}   # (#1695)
     _prune(db, pid)
     now = dbm.now()
-    n = db.execute(f"SELECT COUNT(*) FROM share_links l WHERE l.profile_id=? AND {_working_sql()}", (pid, now)).fetchone()[0]
-    if n >= MAX_ACTIVE:
+    if working(db, pid, now) >= MAX_ACTIVE:
         raise LinkError(f"This profile already has {MAX_ACTIVE} working links. Revoke one first.")
     token = sec.new_token()
     lid = db.execute("""INSERT INTO share_links(profile_id, created_by, created_name, token_hash, label, scope, created, expires)
