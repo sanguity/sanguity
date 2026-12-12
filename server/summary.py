@@ -487,7 +487,8 @@ def build(db, pid, uid, profile_name, opts):
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
     series = _series(data, ranges.config(cfg))   # the ranges set, with About this person's birth date and sex (#194)
     visits, upcoming = _visits(data, now), _upcoming(data, now)
-    wanted = [s for s in (opts.get("sections") or []) if s in {x for x, _ in sections()}]
+    asked = set(opts.get("sections") or [])   # (#1373) in the order sections() gives them, Allergies and Conditions first
+    wanted = [s for s, _ in sections() if s in asked]
     if not wanted:
         raise SummaryError("Pick at least one section.")
 
@@ -1033,8 +1034,40 @@ def _render(s, charts):
         if lead and sid in ("out_of_range", "trends") and not s[sid]:
             continue
         try:
-            if sid in ("allergies", "conditions"):   # (#1373) drawn in the PDF in the next step
-                continue
+            if sid == "allergies":   # (#1373) as recorded; with none listed, the record of none known or that there's none
+                a = s["allergies"]
+                lay.heading("Allergies", len(a["rows"]))
+                if not a["rows"]:
+                    lay.note(a["empty"], 9, INK)
+                    if said.get("allergies"):
+                        lay.note(said["allergies"], 7.5)
+                    continue
+                lay.table(sid, [("SUBSTANCE", 140), ("REACTIONS", 150), ("SEVERITY", 110), ("SOURCE", None)], a["rows"],
+                          lambda r: [r["name"], ", ".join(r["reactions"]), r["level"], r["src"]])
+            elif sid == "conditions":   # (#1373) current first, then those not active under their own heading
+                c = s["conditions"]
+                n = len(c["current"]) + len(c["other"]) + c["more"]
+                lay.heading("Conditions", n)
+                if not n:
+                    lay.note("No conditions in the records.")
+                    continue
+                # SOURCE left 170 pt wide, so two sources ("Maple Street Clinic, Riverside Oncology") fit on a line
+                cols = [("CONDITION", 190), ("STATUS", 90), ("SINCE", 70), ("SOURCE", None)]
+                cells = lambda r: [r["name"], r["status"] or "not given", _when(r["since"]), r["source"]]   # noqa: E731
+                if c["current"]:
+                    lay.table(sid, cols, c["current"], cells)
+                if c["other"]:
+                    try:
+                        lay.need(40)   # the sub-heading with a row under it
+                    except _Full:
+                        lay.left_out[sid] = len(c["other"]) + c["more"]
+                        raise
+                    lay.page.text(MARGIN, lay.y, "Not active, as recorded", 10, True, INK)
+                    lay.y -= 14
+                    lay.table(sid, cols, c["other"], cells)
+                if c["more"]:
+                    lay.note(f"and {c['more']} more in the records", 8.5)
+                lay.note(said["conditions"], 7.5)
             elif sid == "out_of_range":
                 rows = s["out_of_range"]
                 flagged = ranges.flagged_words([r["flag"] for r in rows], "short")   # "Out of range or flagged" with a ◆ (#819)
@@ -1172,6 +1205,11 @@ def footer(doc):
 
 
 def _count(s, sid):
+    if sid == "allergies":   # (#1373)
+        return len((s.get("allergies") or {}).get("rows") or [])
+    if sid == "conditions":
+        c = s.get("conditions") or {}
+        return len(c.get("current") or []) + len(c.get("other") or [])
     if sid in ("out_of_range", "trends", "medications", "family", "appointments", "questions"):
         return len(s.get(sid) or [])
     if sid in measures.IDS:

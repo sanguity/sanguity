@@ -1059,6 +1059,47 @@ class Summary(unittest.TestCase):
         self.assertEqual((len(c["other"]), c["more"], c["other"][-1]["name"]), (15, 1, "Fictional condition 15"))
 
 
+    def test_allergies_and_conditions_in_the_pdf(self):   # #1373
+        pid = self.problems_profile("Problems PDF (fictional)", PROBLEMS["problems"])
+        url = f"/api/profiles/{pid}/summary/pdf"
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=["out_of_range", "allergies", "conditions", "medications"]), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        text = text_of(r.content)[1]
+        for want in ("Allergies (1)", "Penicillin", "Hives", "Severe", "Criticality: High", "Conditions (3)", "Hypothyroidism",
+                     "not given", "Not active, as recorded", "In remission", "Riverside Oncology",
+                     "As the records list them, with the status each gives."):
+            self.assertIn(want, text)
+        self.assertLess(text.index("Allergies (1)"), text.index("Conditions (3)"))
+        self.assertLess(text.index("Conditions (3)"), text.index("Out of range since"), "the order the sections are given in: first by default")
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=ALL, leave_out=["Psoriasis"]), headers=H)
+        text = text_of(r.content)[1]
+        self.assertIn("Conditions (2)", text)
+        self.assertNotIn("Psoriasis", text)
+
+    def test_allergies_none_and_none_known_in_the_pdf(self):   # #1373
+        text = text_of(self.c["robin"].post(f"/api/profiles/{self.problems_profile('No problems PDF (fictional)', [])}/summary/pdf",
+                                            json=self.opts(appointment=None, sections=["allergies", "conditions"]), headers=H).content)[1]
+        for want in ("Allergies (0)", "No allergies in the records.", "As recorded; none listed doesn't mean none.",
+                     "Conditions (0)", "No conditions in the records."):
+            self.assertIn(want, text)
+        self.assertEqual(summary.allergy_none({"rows": [], "nka": "No known allergies", "nka_src": ""}), "No known allergies (as recorded)")
+        self.assertEqual([summary.allergy_level({"severity": s, "criticality": c}) for s, c in (("", ""), ("Mild", ""), ("", "High"))],
+                         ["", "Mild", "Criticality: High"], "never a dangling label")
+
+    def test_conditions_capped_and_never_dropped_silently(self):   # #1373
+        rows = [{**COND, "name": f"Fictional condition {i:02d}", "status": "Resolved", "src": "Maple Street Clinic"} for i in range(1, 17)]
+        pid = self.problems_profile("Many PDF (fictional)", rows)
+        self.assertIn("and 1 more in the records", text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf",
+                      json=self.opts(appointment=None, sections=["conditions"]), headers=H).content)[1])
+        s = self.preview_of(pid, sections=["allergies", "conditions", "medications"])
+        big = {**s, "conditions": {**s["conditions"], "current": [{"name": f"Fictional current {i}", "status": "Active", "since": "",
+                                                                    "source": "Maple Street Clinic", "active": True} for i in range(200)]}}
+        _, fit = summary.render(big)
+        self.assertFalse(fit["fits"])
+        self.assertGreater(fit["left_out"]["conditions"], 0)
+        self.assertEqual(fit["left_out"]["medications"], 0)
+        self.assertNotIn("allergies", fit["left_out"], "first, so never the one cut")
+
 
 class PreviewHeadline(unittest.TestCase):
     """(#1567) The preview's headline (www/js/summary.js sumFind) with no results since the "since" day says so, as the
