@@ -973,9 +973,14 @@ class Retention(unittest.TestCase):
         one = "sanguity-backup-20200101-000000.tar.gz"
         self.assertEqual(offsite.keep([one], self.TODAY, 0, 0, 0), {one})
         for bad in ("sanguity-keys.sge", "sanguity-backup-20261211-030000.tar.gz.sge",
-                    "../sanguity-backup-20261211-030000.tar.gz"):
+                    "../sanguity-backup-20261211-030000.tar.gz",
+                    "sanguity-backup-20261211-030000.tar.gz\n"):
             with self.assertRaises(ValueError):
                 offsite.keep(self.names + [bad], self.TODAY)
+
+    def test_protect_must_not_be_one_string(self):
+        with self.assertRaises(ValueError):
+            offsite.keep(self.names, self.TODAY, protect="sanguity-backup-20251115-030000.tar.gz")
         self.assertEqual(offsite.keep([], self.TODAY), set())
 
 
