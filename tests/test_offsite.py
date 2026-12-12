@@ -1057,6 +1057,101 @@ class NoLeaks(unittest.TestCase):
             self.assertNotIn(sec, joined)
         self.assertFalse(os.path.exists(self.out("w.sge")))
 
+    def chain(self, x):
+        """x and every exception behind it (__context__ and __cause__, recursively)."""
+        out, todo = [], [x]
+        while todo:
+            e = todo.pop()
+            if e is not None and all(e is not o for o in out):
+                out.append(e)
+                todo += [e.__context__, e.__cause__]
+        return out
+
+    def assertBare(self, x, secrets_):
+        """x has nothing behind it, and nothing in its chain holds a secret in its args, doc, msg or object."""
+        self.assertIsNone(x.__context__, repr(x))
+        self.assertIsNone(x.__cause__, repr(x))
+        for e in self.chain(x):
+            for v in list(e.args) + [getattr(e, a, None) for a in ("doc", "msg", "object")]:
+                text = v.hex() if isinstance(v, (bytes, bytearray)) else str(v)
+                raw = bytes(v) if isinstance(v, (bytes, bytearray)) else b""
+                for sec in secrets_:
+                    self.assertNotIn(sec.hex(), text)
+                    self.assertNotIn(base64.b64encode(sec).decode(), text)
+                    self.assertNotIn(sec, raw)
+
+    def test_refusals_carry_nothing_behind_them(self):
+        """A refusal raised for a decrypted body that isn't the right shape is raised after its except block, so no
+        exception holding that body (a JSONDecodeError's doc, a UnicodeDecodeError's object) rides along."""
+        dk = crypto.keyring.load()[0]; e, _ = offsite.new_phrase(); kp = offsite.phrase_key(e)
+        k1, k2 = os.urandom(32), os.urandom(32)
+        b1, b2 = base64.b64encode(k1).decode(), base64.b64encode(k2).decode()
+        secrets_ = [dk, kp, e, k1, k2]
+
+        def sealed_field(raw):   # what crypto.enc would make of raw bytes, utf-8 or not
+            return crypto.FIELD + base64.b64encode(crypto._seal(raw)).decode()
+
+        metas = [sealed_field(f'["{b1}","{b2}"'.encode()),           # JSON cut short: its doc is the whole body
+                 sealed_field(b"\xff" + k1 + k2),                    # not utf-8: its object is the whole body
+                 crypto.enc(json.dumps({"keys": [b1, b2]})),         # not a list
+                 crypto.enc(json.dumps([b1, b2[:-2] + "!="])),       # bad base64 in the list
+                 crypto.enc(json.dumps([b1, base64.b64encode(k2[:31]).decode()])),   # not 32 bytes
+                 crypto.enc(f'[{b1!r}]'),                            # quoted wrongly
+                 crypto.enc(f'["{b1}",NaN]'),                        # a constant JSON doesn't allow
+                 crypto.FIELD + "%%%not base64%%%"]
+        for v in metas:
+            with self.assertRaises(crypto.KeyError_) as cm:
+                offsite._remembered(v)
+            self.assertBare(cm.exception, secrets_)
+        with self.assertRaises(crypto.KeyError_) as cm:   # damaged: crypto's own refusal, passed on as itself
+            offsite._remembered(crypto.enc(f'["{b1}"]')[:-8] + "AAAAAAA=")
+        for x in self.chain(cm.exception):
+            self.assertIsInstance(x, (crypto.KeyError_, InvalidTag))   # nothing holding a body behind it
+        dbm.init(); db = dbm.connect()
+        try:
+            dbm.meta_set(db, offsite.KEYS_META, metas[0])
+            with self.assertRaises(crypto.KeyError_) as cm:
+                offsite.remember_keys(db, set())
+            self.assertBare(cm.exception, secrets_)
+        finally:
+            dbm.meta_set(db, offsite.KEYS_META, None); db.close()
+
+        def env(body):
+            return crypto.seal(body if isinstance(body, bytes) else json.dumps(body).encode(), key=kp)
+        good = {"format": 1, "keys": [b1, b2], "updated": 1, "writer": "u"}
+        bodies = [f'{{"format":1,"keys":["{b1}","{b2}"]'.encode(),           # cut short
+                  b"\xff" + k1 + k2,                                         # not utf-8
+                  {**good, "extra": b1},                                     # a field more
+                  {**good, "format": "1"}, {**good, "format": True},         # wrong types
+                  {**good, "keys": b1}, {**good, "updated": True}, {**good, "updated": -1}, {**good, "writer": ""},
+                  {**good, "keys": [b1, b2[:-2] + "!="]},                    # bad base64
+                  {**good, "keys": [b1, base64.b64encode(k2[:31]).decode()]},   # not 32 bytes
+                  {**good, "keys": [b1, b1]},                                # a key twice
+                  f'{{"format":1,"format":1,"keys":["{b1}"],"updated":1,"writer":"u"}}'.encode(),   # a field twice
+                  f'{{"format":1,"keys":["{b1}"],"updated":NaN,"writer":"u"}}'.encode(),
+                  ("[" * 50000).encode()]                                    # too deep
+        blobs = [env(b) for b in bodies] + [flip(env(good), 30), env(good)[:-1]]
+        for blob in blobs:
+            with self.assertRaises(offsite.Refused) as cm:
+                offsite.open_envelope(blob, e)
+            self.assertBare(cm.exception, secrets_)
+        for manifest in ({}, {"created": "not a time"}, {"created": 5}, None):
+            with self.assertRaises(offsite.Refused) as cm:
+                offsite.check_name("sanguity-backup-20261211-050000.tar.gz", manifest)
+            self.assertBare(cm.exception, secrets_)
+        with self.assertRaises(ValueError) as cm:
+            offsite.keep(["sanguity-backup-20261399-000000.tar.gz"], datetime.date(2026, 12, 12))
+        self.assertBare(cm.exception, secrets_)
+
+    def test_no_refusal_raised_inside_an_except_block(self):
+        """In offsite.py an except block only ever re-raises what it caught (a bare raise): any new exception raised
+        there would carry the one being handled, and whatever it holds, in its __context__."""
+        with open(os.path.join(ROOT, "server", "offsite.py"), encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        found = [f"line {n.lineno}: {ast.unparse(n)}" for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler)
+                 for n in ast.walk(h) if isinstance(n, ast.Raise) and n.exc is not None]
+        self.assertEqual(found, [])
+
     def test_no_logger_and_no_way_out(self):
         with open(os.path.join(ROOT, "server", "offsite.py"), encoding="utf-8") as f:
             src = f.read()

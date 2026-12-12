@@ -31,6 +31,10 @@ PhraseError names a word's position, never the word.
 Names: a copy of sanguity-backup-YYYYMMDD-HHMMSS.tar.gz is stored as the same name plus ".sge"; check_name binds that
 name to the backup's manifest, so a copy renamed or swapped at the provider is refused.
 
+Nothing behind a refusal: a refusal is never raised inside an except block. `from None` only hides the exception being
+handled from display; it stays in the new one's __context__, and a JSONDecodeError's doc or a UnicodeDecodeError's
+object is the whole decrypted body, keys included. So each failure is caught, and the refusal raised after the block.
+
 Unsealing fails closed: the plaintext goes to dest + ".part" (mode 600, made new), which becomes dest only after the
 last chunk authenticates; on any failure nothing is left behind and Refused is raised.
 """
@@ -123,10 +127,11 @@ def check_name(name, manifest):
     if not (_match(_BACKUP, name) or _match(NAME, name)):
         raise ValueError("That isn't a backup's or an off-site copy's name.") from None
     want = _STAMP.fullmatch(name).group(1)
+    got = None
     try:
         got = datetime.datetime.fromisoformat(manifest["created"]).strftime("%Y%m%d-%H%M%S")
     except (KeyError, TypeError, ValueError, IndexError):
-        raise Refused(Refused.OTHER_BACKUP) from None
+        pass   # (refused below, outside the except block)
     if got != want:
         raise Refused(Refused.OTHER_BACKUP) from None
 
@@ -239,10 +244,13 @@ class PhraseError(ValueError):
 @functools.cache
 def words():
     """The 7,776 recovery words, in the list's order (EFF's large wordlist, as published)."""
+    text = None
     try:
         with open(_WORDLIST, "rb") as f:
             text = f.read().decode("ascii")
     except (OSError, UnicodeDecodeError):
+        pass
+    if text is None:
         raise RuntimeError("the recovery wordlist is damaged") from None
     lines = text.split("\n")
     dice = ("".join(d) for d in itertools.product("123456", repeat=5))
@@ -385,11 +393,9 @@ def open_envelope(blob, entropy):
     kid = crypto.key_id(key)
     if bytes(blob[4:_SGE_HEAD]) != kid:
         raise WrongPhrase() from None
+    out = None   # every refusal below is raised after its except block (see the module's notes)
     try:
         body = crypto.unseal(bytes(blob), keys={kid: key})   # this key alone: never cached
-    except crypto.KeyError_:
-        raise Refused(Refused.ENVELOPE_DAMAGED) from None
-    try:
         d = json.loads(body.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_no_constant)
         if not isinstance(d, dict) or set(d) != {"format", "keys", "updated", "writer"}:
             raise ValueError("fields")
@@ -401,9 +407,12 @@ def open_envelope(blob, entropy):
         keys = [_key_of(t) for t in texts]
         if len(set(keys)) != len(keys) or not _check_writer(writer) or not _is_count(updated):
             raise ValueError("shape")
-    except (ValueError, UnicodeDecodeError, binascii.Error, RecursionError):
+        out = {"format": fmt, "keys": keys, "writer": writer, "updated": updated}
+    except (crypto.KeyError_, ValueError, UnicodeDecodeError, binascii.Error, RecursionError):
+        pass
+    if out is None:
         raise Refused(Refused.ENVELOPE_DAMAGED) from None
-    return {"format": fmt, "keys": keys, "writer": writer, "updated": updated}
+    return out
 
 
 def _envelope_number(name):
@@ -476,16 +485,16 @@ def _remembered(value):
         return []
     if not isinstance(value, str) or not value.startswith(crypto.FIELD):
         raise crypto.KeyError_(KEYS_UNREADABLE) from None
+    keys = None   # the refusal is raised after the except block (see the module's notes)
     try:
         text = crypto.dec(value)   # crypto.KeyError_ (a missing key, a failed check) propagates as itself
-    except (ValueError, binascii.Error):
-        raise crypto.KeyError_(KEYS_UNREADABLE) from None
-    try:
         texts = json.loads(text, object_pairs_hook=_unique, parse_constant=_no_constant)
         if not isinstance(texts, list):
             raise ValueError("not a list")
         keys = [_key_of(t) for t in texts]
-    except (ValueError, binascii.Error, RecursionError):
+    except (ValueError, binascii.Error, RecursionError):   # (crypto.KeyError_ isn't one: it propagates)
+        pass
+    if keys is None:
         raise crypto.KeyError_(KEYS_UNREADABLE) from None
     return keys
 
@@ -534,9 +543,12 @@ def keep(names, today=None, daily=7, weekly=4, monthly=12, protect=()):
         if not _match(_BACKUP, name):
             raise ValueError("Not a backup name.")
         stamp = _STAMP.match(name).group(1)
+        day = None
         try:
             day = datetime.datetime.strptime(stamp, "%Y%m%d-%H%M%S").date()
         except ValueError:
+            pass
+        if day is None:
             raise ValueError("Not a backup name.") from None
         stamped[name] = (stamp, day)
     kept = {n for n, (_, d) in stamped.items() if d > today}
