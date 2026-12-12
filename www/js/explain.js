@@ -52,22 +52,21 @@ function explainLab(name) {
 }
 const explainAny = name => !!(explainLab(name) || testPage(name));
 const testPageName = (name, p) => `What is this test? ${nice(name)}: “${p.title}” on ${p.site}, opens in a new tab`;
-/* a lab with a page and no entry: the link, or null. compact: a 24 px "?" in a circle (the list's rows, the tiles, the
-   drawer), else the words and an arrow out of a box, the link going to another site (with the "?", shown in place of
-   them in a lab chart's header on a phone, #621); icons (#257), the link named by its aria-label */
-function testLink(name, compact) {
-  const p = testPage(name); if (!p) return null;
-  const say = testPageName(name, p);
-  return el("a", {class: "test-page" + (compact ? " tq" : ""), href: p.url, target: "_blank", rel: "noopener noreferrer", "aria-label": say, "data-tip": say,   // a tip, not a title: a title beside the same name is its description too (#358)
-    onclick: ev => ev.stopPropagation()},   // a drawer row's or a list row's own click stays its own
-    compact ? icon("circle-question-mark") : [icon("circle-question-mark"), el("span", {text: EXPLAIN_SAYS.worded}), icon("external-link")]);
-}
 /* a lab's ?: with an entry, a button opening its explanation (compact: the "?" alone, named "What is Hemoglobin?";
    else the words "What is this test?" too, its name starting with them, as a name must hold the words it shows), the
    link's looks without the arrow out of a box (it stays here); with a page alone, the link; with neither, null. Its
    click is its own: no row's box ticks (a button in a label isn't the label's click), no row's chart opens */
 function explainButton(name, compact = false) {
-  if (!explainLab(name)) return testLink(name, compact);
+  if (!explainLab(name)) {
+    // a lab with a page and no entry: the link. compact: a 24 px "?" in a circle (the list's rows, the tiles, the drawer),
+    // else the words and an arrow out of a box, the link going to another site (with the "?", shown in place of them in a
+    // lab chart's header on a phone, #621); icons (#257), the link named by its aria-label
+    const p = testPage(name); if (!p) return null;
+    const say = testPageName(name, p);
+    return el("a", {class: "test-page" + (compact ? " tq" : ""), href: p.url, target: "_blank", rel: "noopener noreferrer", "aria-label": say, "data-tip": say,   // a tip, not a title: a title beside the same name is its description too (#358)
+      onclick: ev => ev.stopPropagation()},   // a drawer row's or a list row's own click stays its own
+      compact ? icon("circle-question-mark") : [icon("circle-question-mark"), el("span", {text: EXPLAIN_SAYS.worded}), icon("external-link")]);
+  }
   const say = compact ? `What is ${nice(name)}?` : `${EXPLAIN_SAYS.worded} ${nice(name)}`;
   const b = el("button", {type: "button", class: "test-page" + (compact ? " tq" : ""), "aria-controls": "explainPop", "aria-expanded": false, "aria-label": say, "data-tip": say,
     onclick: ev => { ev.preventDefault(); ev.stopPropagation(); explainOpen(name, b); }},
@@ -97,17 +96,20 @@ function explainPop() {
   if (p) return p;
   p = el("div", {id: "explainPop", class: "pop-text explain-pop", role: "group", popover: "auto"});
   const follow = ev => { if (ev.type === "resize" || ev.target !== p) explainPlace(); };   // (not its own scroll)
+  const redrawn = new MutationObserver(explainRetie);   // its ? drawn again while it's open (a list, a chart, the heatmap, the drawer)
   p.addEventListener("beforetoggle", ev => {
     if (ev.newState === "open") {
       addEventListener("scroll", follow, {capture: true, passive: true});
       addEventListener("resize", follow);
+      redrawn.observe(document.body, {childList: true, subtree: true});
       return;
     }
     removeEventListener("scroll", follow, {capture: true});
     removeEventListener("resize", follow);
+    redrawn.disconnect();
     const from = explainOpen.from;
     if (explainOpen.moving || !from) return;
-    from.setAttribute("aria-expanded", "false");
+    explainExpanded(from, false);
     const a = document.activeElement;
     if ((!a || a === document.body || p.contains(a)) && from.isConnected && typeof from.focus === "function") from.focus({preventScroll: true});
   });
@@ -125,16 +127,42 @@ function explainOpen(name, from) {
     host.append(p);
   }
   const was = explainOpen.from;
-  if (was && was !== from) was.setAttribute("aria-expanded", "false");
+  if (was && was !== from) explainExpanded(was, false);
   explainOpen.from = from;
+  explainOpen.at = {name, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
   p.setAttribute("aria-label", `What is ${nice(name)}?`);
   p.replaceChildren(...body);
-  from.setAttribute("aria-expanded", "true");
+  explainExpanded(from, true);
   if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);
   explainPlace();
 }
 explainOpen.from = null;
+explainOpen.at = null;   // what opened it, to find it again once drawn again: {name, label, near}
 explainOpen.moving = false;
+/* aria-expanded on a ? button (the heatmap's grid ? is part of a picture: none) */
+const explainExpanded = (x, on) => { if (x.hasAttribute("aria-controls")) x.setAttribute("aria-expanded", on ? "true" : "false"); };
+/* the ? that opened it was drawn again while it's open (renderLabs, the heatmap, the drawer): it follows the one drawn
+   in its place, the same lab's ? in the same part of the page, focus on to it where it was on the old one; with none
+   (or more than one) in its place, it closes, focus on the part of the page it was in where focus would be lost */
+function explainRetie() {
+  const p = document.getElementById("explainPop"), from = explainOpen.from, at = explainOpen.at;
+  if (!p || !from || from.isConnected || !at || !p.matches(":popover-open")) return;
+  const near = at.near?.isConnected ? at.near : document, svg = !(from instanceof HTMLElement);
+  const now = [...near.querySelectorAll(svg ? "g.hm-tq circle[data-ex]" : "[aria-controls=explainPop]")]
+    .filter(x => svg ? x.dataset.ex === at.name : x.getAttribute("aria-label") === at.label)
+    .map(x => svg ? x.closest("g") : x).filter(x => x && x.getClientRects().length);
+  const a = document.activeElement, lost = !a || a === document.body || !a.isConnected;
+  if (now.length === 1) {
+    explainOpen.from = now[0];
+    explainExpanded(now[0], true);
+    if (lost && !svg) now[0].focus({preventScroll: true});
+    explainPlace();
+    return;
+  }
+  explainOpen.from = null;
+  p.hidePopover();
+  if (lost && near !== document && near.matches?.("dialog, [tabindex]")) near.focus({preventScroll: true});
+}
 /* where it shows: under its opener (6 px from it), or over it when there's more room there, as tall as that room at
    most (8 px from the screen's edge), scrolling inside if it must; its left edge on the opener's, 8 px inside the
    screen. Measured as it opens, and again as the page scrolls or the window changes size while it's open (as nav.js

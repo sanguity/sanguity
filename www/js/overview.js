@@ -185,8 +185,8 @@ function labTile(s, since, lastDraw) {
     // would have to hold its visible text too, label-in-name, and lose the change's words; on a span it isn't allowed);
     // where the status says above or below, the range's figures only
     el("span", {class: "vh", text: [st ? c.posFigures : c.posWords, c.trendWords].filter(Boolean).join(", ")}));
-  // "What is this test?" (#163, test-pages.js): a link can't be inside the tile's button, so beside it in one card
-  const tq = testLink(n, true);
+  // "What is this test?" (#163, #1520, explain.js): a link or button can't be inside the tile's button, so beside it in one card
+  const tq = explainButton(n, true);
   return tq ? el("div", {class: "tile-tq"}, tile, tq) : tile;
 }
 /* Key labs: the header says the latest draw, the date the changes are from (once), and what's outside its range at its
