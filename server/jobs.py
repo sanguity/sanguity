@@ -715,10 +715,11 @@ WAITED = "Discarded after 7 days waiting to be saved; its file was deleted, and 
 
 def sweep_waiting(db, now=None):
     """(#1164) A payments file's import left waiting in review for WAIT_DAYS: discarded with its job, its file deleted
-    (the rest of the uploads wait as they did). Returns how many."""
+    (the rest of the uploads wait as they did). A job whose confirm was saving when the app stopped (recover put it back
+    in preview, confirmed_by set) isn't discarded. Returns how many."""
     cutoff = (now or dbm.now()) - WAIT_DAYS * 86400
     n = 0
-    for r in db.execute("SELECT id, profile_id, importer FROM jobs WHERE state='preview' AND created < ?", (cutoff,)).fetchall():
+    for r in db.execute("SELECT id, profile_id, importer FROM jobs WHERE state='preview' AND created < ? AND confirmed_by IS NULL", (cutoff,)).fetchall():
         mod = registry.get(r["importer"]) if r["importer"] else None
         if getattr(mod, "CHOOSES", None) and _cancel(db, r["profile_id"], r["id"], None, message=WAITED,
                                                      actor=activity.TIME_LIMIT, waited=WAIT_DAYS):

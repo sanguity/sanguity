@@ -962,6 +962,36 @@ class Jobs(unittest.TestCase):
             db.close()
         self.discard(other)
 
+    def test_1164_a_confirmed_job_put_back_by_a_restart_is_not_swept(self):
+        self.remember(None)
+        jid = self.start(self.chooser())
+        self.wait(jid, confirm=False)
+        db = dbm.connect()
+        try:
+            db.execute("UPDATE jobs SET created=?, confirmed_by=? WHERE id=?", (dbm.now() - 8 * 86400, 1, jid))
+            db.commit()
+            self.assertEqual(jobs.sweep_waiting(db), 0, "its confirm was saving when the app stopped")
+            self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0], "preview")
+            db.execute("UPDATE jobs SET confirmed_by=NULL WHERE id=?", (jid,))
+            db.commit()
+            self.assertEqual(jobs.sweep_waiting(db), 1, "unconfirmed, it still goes")
+        finally:
+            db.close()
+
+    def test_1164_one_failing_sweep_does_not_stop_the_other(self):
+        db = dbm.connect()
+        try:
+            with mock.patch.object(uploads, "sweep_stale", side_effect=RuntimeError("x")), \
+                    mock.patch.object(jobs, "sweep_waiting", return_value=0) as swept:
+                backup_jobs._sweep_uploads(db)
+            swept.assert_called_once()
+            with mock.patch.object(jobs, "sweep_waiting", side_effect=RuntimeError("x")), \
+                    mock.patch.object(uploads, "sweep_stale", return_value=0) as stale:
+                backup_jobs._sweep_uploads(db)
+            stale.assert_called_once()
+        finally:
+            db.close()
+
     def test_1164_export_everything_leaves_a_waiting_file_out(self):
         self.remember(None)
         up = self.chooser()
