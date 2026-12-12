@@ -199,8 +199,11 @@ async def lifespan(app):
                       "body temperature and other reproductive records where cycle tracking is off.", flush=True)
             if (stopped := jobs.recover(db)):
                 print(f"Marked {stopped} import(s) the last stop interrupted as failed; nothing of them was saved.", flush=True)
-            if (waited := jobs.sweep_waiting(db)):
-                print(f"Discarded {waited} payments file import(s) left waiting {jobs.WAIT_DAYS} days, with their files.", flush=True)
+            try:
+                if (waited := jobs.sweep_waiting(db)):
+                    print(f"Discarded {waited} payments file import(s) left waiting {jobs.WAIT_DAYS} days, with their files.", flush=True)
+            except Exception:   # weakened: a failed sweep is logged and start-up carries on; the next start tries again
+                log.exception("discarding payments file imports left waiting")
             from . import journal_photos   # photos sent for a journal entry never saved, a day on (#591)
             journal_photos.sweep_all(db)
             from . import insurance   # a card's photo no plan names (#1137): a stop between writing it and saving its row
