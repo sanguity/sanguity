@@ -331,7 +331,7 @@ function previewSoon(wait = 300) {
   clearTimeout(pvTimer);
   pvTimer = setTimeout(async () => {
     const pid = SUM_PID;
-    try { const s = await call(`profiles/${pid}/summary/preview`, "POST", chosen()); if (n === pvSeq && pid === SUM_PID) renderPreview(s); }
+    try { const s = await call(`profiles/${pid}/summary/preview`, "POST", chosen(), {reads: true}); if (n === pvSeq && pid === SUM_PID) renderPreview(s); }
     catch (e) { if (n === pvSeq && pid === SUM_PID) previewFailed(e); }
     finally { if (n === pvSeq) $("#preview").removeAttribute("aria-busy"); }
   }, wait);

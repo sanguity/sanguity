@@ -32,6 +32,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Sources: Waiting for you is a group of its own, and lists results and payments that may be the same and dates that
   can't be right (after today, before the birth date, before 1900), each settled there; Add's count counts them too.
 
+### Fixed
+- A button clicked just before the visit summary's or the emergency card's preview was drawn again (or a document
+  search was asked) no longer ignores the next click until that preview's answer is in: a preview or a search changes
+  nothing, so it holds no button (#1206). On a profile's page just opened, Reset to defaults asked, cancelled and
+  clicked again could do nothing.
+
 ## [0.3.7] - 2026-12-12
 
 ### Added
