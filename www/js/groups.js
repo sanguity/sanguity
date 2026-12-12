@@ -54,7 +54,7 @@ const SG_PAGES = {
     // (needs-a-look 1) a group of its own, second: the first is the page's default, and on a phone All sources is the
     // hub that leads to every group; no part, as All sources has none
     {id: "waiting", title: "Waiting for you", icon: "inbox", has: ["waiting"], needs: "editor",
-     words: "waiting for you review cancel import fix sign in again needs a look possibly the same duplicate result payment counted once dates can't be right"},
+     words: "waiting for you review cancel import fix sign in again needs a look possibly the same duplicate duplicates result payment counted once dates can't be right"},
     {id: "portals", title: "Portals and health plans", icon: "plug", part: "Connected", has: ["mine"], needs: "editor", cs: true,   // the ways in: owners' and editors' (#401)
      words: "connect portal patient health plan insurance fhir sync epic mychart oracle cerner find hospital clinic " +
        "sync now pull again sign in again reconnect disconnect what it pulls use server defaults fetch anyway name city state"},   // (#515: the vendors' and portals' names; #528: a connection's)

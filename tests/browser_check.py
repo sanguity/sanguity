@@ -25474,7 +25474,7 @@ def main():
                   few490 == [20, f"Show {n490 - 20} more"] and all490 == [n490, False, True], [n490, few490, all490])
             # (needs-a-look 1) Waiting for you as a group of its own, in a profile of its own (deleted after), its records
             # brought through the app: a lab spreadsheet with a Hemoglobin of 121 g/L on 4 March 2025 and a Glucose dated
-            # 2028, the same Hemoglobin typed in as 12.1 g/dL, and two payments spreadsheets: $40.00 to one payee two days
+            # two years ahead (from today, so always after it), the same Hemoglobin typed in as 12.1 g/dL, and two payments spreadsheets: $40.00 to one payee two days
             # apart (a twin: counted twice until someone says) and $25.00 the same day (counted once). Second in the
             # sidebar, after All sources; possibly the same and dates that can't be right; Same result by keyboard and its
             # Undo; a pair decided in another tab meanwhile, said in the status line, the row kept; the payments' words,
@@ -25492,7 +25492,9 @@ def main():
                 page.wait_for_function(f"/^Ready to import/.test({c}?.textContent)", timeout=30000)
                 js(f"{c}.querySelector('.imp-actions .primary').click()")
                 page.wait_for_function(f"/^Imported/.test({c}.textContent)", timeout=30000)
-            add_look("labs-look.csv", "Date,Test,Result,Units\n03/04/2025,Hemoglobin,121,g/L\n03/04/2028,Glucose,99,mg/dL\n")
+            from datetime import date as date_look
+            ahead_look = date_look.today().year + 2   # (a fixed year would stop being after today)
+            add_look("labs-look.csv", f"Date,Test,Result,Units\n03/04/2025,Hemoglobin,121,g/L\n03/04/{ahead_look},Glucose,99,mg/dL\n")
             add_look("payments-look-a.csv", "Date,Payee,Amount,Account,Memo\n12/02/2026,Maple Grove Clinic (fictional),40.00,Checking,Visit\n"
                                             "12/02/2026,Maple Grove Clinic (fictional),25.00,Checking,Copay\n")
             add_look("payments-look-b.csv", "Date,Payee,Amount,Account,Memo\n12/04/2026,Maple Grove Clinic (fictional),40.00,Checking,Visit\n"
@@ -25509,7 +25511,7 @@ def main():
                 document.querySelector('#srcNav [aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
                 [...document.querySelectorAll('#waiting > section:not([hidden]) h2')].map(h => h.textContent), {ROWS_LOOK}('#lookDates')]""")
             check("Waiting for you is a group of its own, second in Sources' sidebar after All sources, shown by its address, with "
-                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the 2028 day saying “1 result” and “after today” (needs-a-look 1)",
+                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the day two years ahead saying “1 result” and “after today” (needs-a-look 1)",
                   typed_look == 200 and first_look[:3] == [["overview", "waiting"], "waiting", "Waiting for you"]
                   and first_look[3] == ["Possibly the same (3)", "Dates that can't be right (1)"]
                   and len(first_look[4]) == 1 and "1 result" in first_look[4][0][1] and "after today" in first_look[4][0][1]
@@ -25535,6 +25537,7 @@ def main():
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             # a stale answer: the pair decided meanwhile (another tab), then Not the same pressed here: the server's words
             # in the status line, the row kept
+            seen_look = len(problems)
             decided_look = js(f"""fetch('api/profiles/{pidL}/same', {{method: 'POST', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}},
                 body: JSON.stringify({{ref: '{ref_look}', same: true}})}}).then(r => r.status)""")
             page.click(f"#lookSame li[data-ref='{ref_look}'] button:text-is('Not the same')")
@@ -25543,7 +25546,7 @@ def main():
                 !!document.querySelector('#lookSame li[data-ref="{ref_look}"]')]""")
             check("…a pair decided in another tab meanwhile, Not the same pressed: the status line says why and to reload the page, the row kept",
                   decided_look in (200, 201) and "Reload the page" in stale_look[0] and stale_look[1:] == [True, True], [decided_look, stale_look])
-            problems[:] = [x for x in problems if not (x == f"HTTP 409: {base}/api/profiles/{pidL}/same" or "status of 409" in x)]   # refused on purpose: that was the point
+            problems[seen_look:] = [x for x in problems[seen_look:] if not re.search(r"HTTP 409: \S+/api/profiles/%d/same$|status of 409 \(Conflict\)" % pidL, x)]   # refused on purpose: that was the point
             # the payments: one counted once on evidence (the same day), one twin counted twice until you say, with both days
             pays_look = js(f"{ROWS_LOOK}('#lookSame').filter(r => r[2][0] === 'Same payment')")
             twin_look = next((r for r in pays_look if r[1].endswith(" (counted twice for now)")), None)
@@ -25614,7 +25617,7 @@ def main():
             page.wait_for_function("!location.pathname.endsWith('/sources.html') && typeof drawer !== 'undefined' && drawer.classList.contains('open')", timeout=20000)
             open_look = js("(e => [location.hash, PROFILE.id, e?.t?.slice(0, 10), document.getElementById('dtitle').textContent])(DATA.events.find(e => e.id === state.selEv))")
             check("…Open on a date that can't be right opens the records page with that record in the drawer",
-                  open_look[:3] == ["#timeline", pidL, "2028-03-04"], open_look)
+                  open_look[:3] == ["#timeline", pidL, f"{ahead_look}-03-04"], open_look)
             drop_profile([page], pidL, pidE)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
