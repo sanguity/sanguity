@@ -7,6 +7,7 @@ section and field, never the value. Fictional data only.
   python3 tests/test_diagnostic.py
 """
 import json, os, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-diagnostic-test-")
@@ -18,7 +19,47 @@ for d in ("records", "keys"):
 sys.path.insert(0, ROOT)
 
 from server import main   # noqa: E402,F401  (first: the route modules import it)
-from server import diagnostic, general, server_settings, settings   # noqa: E402
+from server import accounts, crypto, db as dbm, diagnostic, general, server_settings, settings   # noqa: E402
+
+
+CTX = None
+
+
+def setUpModule():   # the app's start-up once (database, key, pepper), for every test here
+    global CTX
+    from fastapi.testclient import TestClient
+    CTX = TestClient(main.app, base_url="http://testserver").__enter__()
+
+
+def tearDownModule():
+    CTX.__exit__(None, None, None)
+
+
+PEOPLE = {"ada": True, "bea": True, "vic": False}   # name: an admin
+
+
+def people(db):
+    """ada (an admin with an authenticator app), bea (an admin without a second factor) and vic, made once: with two
+    admins the install has several accounts, so an admin needs a second factor of their own (main.admin)."""
+    for name, admin in PEOPLE.items():
+        if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+            accounts.create(db, name, password="a fictional long passphrase", is_admin=admin)
+    db.execute("UPDATE users SET totp_secret=? WHERE username='ada'", (crypto.enc("JBSWY3DPEHPK3PXP"),))
+
+
+class People(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.db = dbm.connect()
+        people(cls.db)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+
+    def session(self, name):
+        """The users row as main hands it to a route (the session's own columns: none from a provider's sign-in)."""
+        return {**dict(self.db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()), "sid": None, "idp_mfa": 0}
 
 
 class Check(unittest.TestCase):
@@ -88,6 +129,60 @@ class Settings(unittest.TestCase):
         self.assertIn("security.cookieSecure", diagnostic.SETTINGS_IN)
         for k in ("instance.name", "TZ", "OUTBOUND_PROXY_USER", "ocr.languages", "sync.attachTypes"):
             self.assertIn(k, diagnostic.SETTINGS_OUT)
+
+
+class Build(People):
+    def test_fresh_install_passes_check(self):
+        r = diagnostic.build(self.db, self.session("ada"))
+        self.assertEqual(r["server"]["role"], "admin")
+        self.assertNotIn("days_since_last", r["backups"]); self.assertNotIn("last_ok", r["backups"])
+        self.assertEqual(set(r["settings"]), diagnostic.SETTINGS_IN)
+
+    def test_non_admin_gets_the_short_report(self):
+        r = diagnostic.build(self.db, self.session("vic"))
+        self.assertEqual(r["server"], {"role": "not an admin"})
+        self.assertFalse({"accounts", "backups", "settings", "settings_default"} & set(r))
+        self.assertEqual(set(r["sanguity"]), set(diagnostic.FIELDS["sanguity"]))
+
+    def test_admin_needing_a_second_factor_gets_the_short_report(self):
+        r = diagnostic.build(self.db, self.session("bea"))
+        self.assertEqual(r["server"], {"role": "admin, second factor needed"})
+        self.assertNotIn("settings", r)
+
+    def test_versions(self):
+        for env, want in (("0.4.0-rc.1", "0.4.0-rc.1"), ("nightly", "unknown"), ("0.4.0 Zq7", "unknown")):
+            with mock.patch.dict(os.environ, SANGUITY_IMAGE_VERSION=env, SANGUITY_DEPLOYMENT="release"):
+                self.assertEqual(diagnostic.build(self.db, self.session("vic"))["sanguity"]["version"], want)
+
+    def test_settings_and_defaults(self):
+        settings.put(self.db, "security.sessionDays", 7)
+        try:
+            r = diagnostic.build(self.db, self.session("ada"))
+        finally:
+            settings.clear(self.db, ["security.sessionDays"], "install")
+        self.assertEqual((r["settings"]["security.sessionDays"], r["settings_default"]["security.sessionDays"]), (7, False))
+        self.assertTrue(r["settings_default"]["LOG_LEVEL"])
+
+    def test_derived_host_and_outside_facts(self):
+        real = server_settings.in_force
+        with mock.patch.object(server_settings, "in_force", lambda: {**real(), "FORWARDED_ALLOW_IPS": "*", "URL_BASE": "/sg",
+                                                                      "OUTBOUND_PROXY": "socks5://10.0.0.2:1080"}):
+            s = diagnostic.build(self.db, self.session("ada"))["server"]
+        self.assertEqual((s["trusted_proxies"], s["url_base_set"], s["proxy_set"], s["proxy_scheme"]), ("all", True, True, "socks5"))
+
+    def test_a_number_is_its_check_s_whole_number(self):   # a value read back as a float, or one a check now refuses
+        real = settings.install_values
+        for stored, want in ((7.0, 7), (7.5, None), ("7", None)):
+            with self.subTest(stored=stored), mock.patch.object(settings, "install_values",
+                                                                lambda db: {**real(db), "security.sessionDays": stored}):
+                r = diagnostic.build(self.db, self.session("ada"))
+            self.assertEqual(r["settings"].get("security.sessionDays"), want)
+            self.assertIs(type(r["settings"].get("security.sessionDays")), int if want else type(None))
+
+    def test_accounts_and_backups(self):
+        r = diagnostic.build(self.db, self.session("ada"))
+        self.assertEqual((r["accounts"]["accounts"], r["accounts"]["admins"], r["accounts"]["second_factor"]), (3, 2, 1))
+        self.assertIs(r["backups"]["encrypted"], True)
 
 
 if __name__ == "__main__":

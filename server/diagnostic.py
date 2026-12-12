@@ -7,9 +7,9 @@ type it could pass as. A count that points at a condition is never made.
 
 A new field, or a new install or restart setting, is added here in the slice that brings it; check() refuses a field
 it doesn't know. An Invalid error names the section and field, never the value."""
-import datetime, math, re
+import datetime, math, platform, re, sqlite3, sys
 
-from . import connections, general, server_settings, settings
+from . import accounts, backup_jobs, config, connections, db as dbm, demo, general, oidc, outside, server_settings, settings
 
 BOOL, INT, VERSION, DAY, SIZE, QUARTER = "bool", "int", "version", "day", "size", "quarter"   # an enum is a tuple of words
 
@@ -192,3 +192,116 @@ def check(report):
 def public_fields():
     """FIELDS for JSON: each fixed list as a list."""
     return {s: {f: list(k) if isinstance(k, tuple) else k for f, k in fields.items()} for s, fields in FIELDS.items()}
+
+
+# ---------------------------------------------------------------- the report (build)
+
+_ARCH_NAMES = {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64"}
+
+
+def _version_of(v):
+    return v if type(v) is str and _VERSION.fullmatch(v) else "unknown"
+
+
+def _sanguity(now):
+    v = general.version()
+    arch = platform.machine().lower()
+    arch = _ARCH_NAMES.get(arch, arch)
+    return {"version": "checkout" if v["checkout"] else _version_of(v["version"]),   # never the label: it has a commit
+            "stage": general.STAGE if general.STAGE in STAGES else "none", "schema": len(dbm.SCHEMA),
+            "deployment": general.deployment(), "python": "%d.%d" % sys.version_info[:2],
+            "sqlite": _version_of(sqlite3.sqlite_version), "arch": arch if arch in ARCHES else "other",
+            "made": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).date().isoformat(),
+            "connected_sources": settings.connected_sources()}
+
+
+def role_of(db, s):
+    """One of ROLES: an admin with access to the admin's pages right now (main.admin), one who still needs a second
+    factor for them, or anyone else."""
+    if not s["is_admin"]:
+        return "not an admin"
+    return "admin, second factor needed" if accounts.admin_needs_second_factor(db, s) else "admin"
+
+
+def _counts(rows, states):
+    """{state: n} for every state of the fixed list (0 when none); a state not in it isn't counted."""
+    out = dict.fromkeys(states, 0)
+    for state, n in rows:
+        if state in out:
+            out[state] = n
+    return out
+
+
+def _trusted(value):
+    items = [i.strip() for i in (value if isinstance(value, (list, tuple)) else str(value or "").split(","))]
+    items = [i for i in items if i]
+    return "none" if not items else "all" if "*" in items else "some"
+
+
+def _server(db):
+    origins = [o for o in (config.setting("PUBLIC_ORIGINS") or ()) if isinstance(o, str)]
+    proxy = server_settings.value("OUTBOUND_PROXY") or ""
+    scheme = proxy.split("://", 1)[0] if isinstance(proxy, str) and "://" in proxy else None
+    states = db.execute("SELECT state, COUNT(*) FROM connections GROUP BY state").fetchall()
+    out = {"https_builtin": server_settings.https_files() is not None,
+           "url_base_set": bool(server_settings.value("URL_BASE")),
+           "public_addresses": len(origins), "public_https": any(o.startswith("https://") for o in origins),
+           "trusted_proxies": _trusted(server_settings.value("FORWARDED_ALLOW_IPS")),
+           "proxy_set": bool(proxy), "blocked_hosts": len(outside.blocked()),
+           "sign_in_provider": oidc.configured(oidc.load(db)), "oidc_only": oidc.only(db),
+           "notification_server": bool(settings.install_value("notify.url")),
+           "ocr_languages": len(settings.install_value("ocr.languages") or []),
+           **{f"connections.{k}": n for k, n in _counts(states, connections.STATES).items()},
+           "demo_profile": demo.profile_id(db) is not None}
+    if scheme in FIELDS["server"]["proxy_scheme"]:
+        out["proxy_scheme"] = scheme
+    return out
+
+
+def _accounts(db):
+    users = db.execute("SELECT id, is_admin, totp_secret FROM users").fetchall()
+    return {"accounts": len(users), "admins": sum(1 for u in users if u["is_admin"]),
+            "second_factor": sum(1 for u in users if accounts.has_second_factor(db, u)),
+            "two_factor_required": accounts.two_factor_required(db)}
+
+
+def _backups(db, now):
+    sched, keep = backup_jobs.schedule(db)
+    out = {"scheduled": sched != "off", "keep": keep, "late": backup_jobs.late(db), "encrypted": True}
+    last = db.execute("""SELECT state FROM backup_runs WHERE kind='backup' AND state IN ('done', 'failed')
+                         ORDER BY id DESC LIMIT 1""").fetchone()
+    if last is not None:
+        out["last_ok"] = last["state"] == "done"
+    fs = backup_jobs.files()
+    if fs:
+        out["days_since_last"] = max(0, (now - fs[0]["at"]) // 86400)
+    return out
+
+
+def _settings(db):
+    """({key: value}, {key: whether it is the default}) of SETTINGS_IN, each value as its own check gives it today (a
+    number a whole number, never a float a stored or environment value could be); one its check refuses is left out."""
+    install = settings.install_values(db)
+    values, defaults = {}, {}
+    for k in sorted(SETTINGS_IN):
+        d = settings.SETTINGS[k] if k in settings.SETTINGS else server_settings.DEFS[k]
+        try:
+            v = d.check(install[k] if k in settings.SETTINGS else server_settings.value(k))
+        except (ValueError, TypeError):
+            continue
+        values[k], defaults[k] = v, v == d.default
+    return values, defaults
+
+
+def build(db, s, now=None):
+    """The report for session s: the Sanguity part, and the install's part to an admin with access to the admin's pages
+    (anyone else: their role alone); checked (Invalid naming the section and field, never the value)."""
+    now = dbm.now() if now is None else now
+    role = role_of(db, s)
+    report = {"sanguity": _sanguity(now), "server": {"role": role}}
+    if role == "admin":
+        report["server"].update(_server(db))
+        report["accounts"] = _accounts(db)
+        report["backups"] = _backups(db, now)
+        report["settings"], report["settings_default"] = _settings(db)
+    return check(report)
