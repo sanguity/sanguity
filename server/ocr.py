@@ -196,7 +196,7 @@ def _tesseract(image, folder, codes, deadline, dpi=None, page=None, tsv=False):
         raise _Unreadable() from None
     if p.returncode != 0:
         raise _Unreadable()
-    if tsv:
+    if tsv:   # (all of stdout is held before this check: bounded by the pixel cap and RUN_TIMEOUT)
         if len(p.stdout) > TSV_BYTES:
             raise _TooMuch()
         return p.stdout.decode("utf-8", "replace")
@@ -442,6 +442,9 @@ for i in range(min(n, max_pages)):
         except Exception:
             text = ""
         if len(re.findall(r"\w", text)) >= layer:
+            if layout and len(text) > max_chars:   # cut, its bottom rows would be lost without a word
+                say({"page": i, "none": "words"})
+                continue
             say({"page": i, "text": text[:max_chars]})
             continue
         got = picture(page)
