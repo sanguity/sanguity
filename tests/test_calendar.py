@@ -321,6 +321,7 @@ class Calendar(unittest.TestCase):
         rows = [("Upload", {"t": D(5), "title": "One (fictional)", "where": "A"}),
                 ("Upload", {"t": D(6), "title": "Two (fictional)", "where": "B", "key": "fhir:Appointment/fict-3"})]
         self.assertEqual(len(calendar.pick(rows, TODAY)), 2)
+        # weakened: ident replaced on purpose, to show pick() asks visitprep for each identity instead of a copy of the rule
         with mock.patch.object(visitprep, "ident", lambda u: "upcoming|fictional-same"):
             got = calendar.pick(rows, TODAY)
         self.assertEqual([(a["title"], a["ident"]) for a in got], [("One (fictional)", "upcoming|fictional-same")],
