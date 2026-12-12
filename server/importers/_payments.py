@@ -178,11 +178,16 @@ def _words_stored(x):
     return [w for w in (clean(w, MAX_WORD) for w in x) if w]
 
 
+def _as_list(v):
+    """A row's value as a list of names: a text is one, a list is itself, anything else (a missing column) none."""
+    return [v] if isinstance(v, str) else v if isinstance(v, list) else []
+
+
 def picked(choice, values, text):
     """Whether a row is chosen: a value in a chosen list, or a chosen word starting a word of its text."""
     for key, v in values.items():
         chosen = choice.get(key)
-        if isinstance(chosen, list) and any(x in chosen for x in ([v] if isinstance(v, str) else v if isinstance(v, list) else [])):
+        if isinstance(chosen, list) and any(x in chosen for x in _as_list(v)):
             return True
     return any(hits(text, w) for w in choice.get("words") or [])
 
