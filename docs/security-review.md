@@ -986,7 +986,9 @@ plain on purpose (`AtRest`).
   (`server/ocr.py`). And an admin's language file (`PUT /api/settings/install/ocr/languages/{name}`): its name a
   language code's, its structure checked, its own settings cut to recognition's, then a trial run.
 - **Who:** a document's text and the search of documents' text, anyone the profile is shared with (the search a POST,
-  so the words looked for are in no address); languages, admins, after the fresh check; a download only while an
+  so the words looked for are in no address); the Documents page's search also answers a 120-character snippet around
+  the first match for each document found (asked with `snippets`), only to those who can open the document; a search
+  isn't logged as an open, its snippet neither (documents design §5.3); languages, admins, after the fresh check; a download only while an
   admin has turned `ocr.downloads` on, through the gateway to the tesseract-ocr project's host alone.
 - **Limits:** a document at most 200 MB, 20 pages and 300 seconds; a run at most 120 seconds and 1.5 GB; a page's
   picture at most 60 million pixels; a TIFF directory at most 1,000 entries; text kept at most 200,000 characters; a
@@ -1000,7 +1002,8 @@ plain on purpose (`AtRest`).
   `test_ld_every_frame_of_a_gif_is_measured`, `test_lb_a_crafted_pnm_header_is_measured_in_linear_time`,
   `test_la_a_document_read_by_its_text_is_logged_as_opened`, `test_m_importing_a_language_file_is_checked`,
   `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`;
-  the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`.
+  the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`,
+  `test_search_snippets`.
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of

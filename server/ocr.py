@@ -718,16 +718,52 @@ def _flat(text):
     return " ".join(text.lower().split())
 
 
-def search(db, pid, q):
-    """The ids of profile pid's records whose document has q in its text (all of q, as the Timeline's search finds
+def found_texts(db, pid, q):
+    """[(document id, its text)] of profile pid's documents whose text has q (all of q, as the Timeline's search finds
     an event's words; spaces and line breaks count as one space)."""
     q = _flat(str(q or ""))[:200]
     if len(q) < MIN_QUERY:
         return []
-    docs = [r["doc_id"] for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
-                                                 WHERE d.profile_id=? AND t.state='found'""", (pid,))
-            if q in _flat(crypto.dec(r["body"]) or "")]
+    out = []
+    for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
+                           WHERE d.profile_id=? AND t.state='found'""", (pid,)):
+        text = crypto.dec(r["body"]) or ""
+        if q in _flat(text):
+            out.append((r["doc_id"], text))
+    return out
+
+
+def search(db, pid, q):
+    """The ids of profile pid's records whose document has q in its text (found_texts)."""
+    docs = [d for d, _ in found_texts(db, pid, q)]
     return records.document_events(db, pid, docs) if docs else []
+
+
+def snippet(text, q, width=120):
+    """The words around q's first match in text (documents 1, #1399: the Documents page's "in its text: “…”"):
+    whitespace folded, width characters centred on the match (starting at it when q is longer), "…" where it's cut."""
+    text, q = " ".join(str(text or "").split()), _flat(str(q or ""))[:200]
+    low = text.lower()
+    if len(low) != len(text):   # a letter whose lower case is longer (İ): cut the lower-cased text, so the match lines up
+        text = low
+    at = low.find(q) if q else -1
+    if at < 0:
+        start = 0
+    elif len(q) >= width:
+        start = at
+    else:
+        start = at - (width - len(q)) // 2
+    start = max(0, min(start, len(text) - width))
+    end = min(len(text), start + width)
+    return ("…" if start > 0 else "") + text[start:end] + ("…" if end < len(text) else "")
+
+
+def snippets(db, pid, q):
+    """{document id: snippet(its text, q)} of the documents found_texts finds that a record the page has links to (a
+    hidden record's document gives none). Never logged: a search isn't an open (documents design §5.3)."""
+    linked = records.document_list(db, pid)
+    linked = linked[1] if linked else {}
+    return {d: snippet(text, q) for d, text in found_texts(db, pid, q) if linked.get(d, {}).get("events")}
 
 
 def text_state(ext, state, tries):

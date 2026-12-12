@@ -263,6 +263,36 @@ class Listing(unittest.TestCase):
         self.assertEqual(self.download("lee", self.docs["letter.pdf"]).status_code, 404)
         self.assertEqual(TestClient(main.app).get(f"/api/profiles/{self.pid}/documents/{self.docs['letter.pdf']}?download=1").status_code, 401)
 
+    def test_snippet(self):
+        text = ("word " * 200) + "your crown will be ready on Friday " + ("tail " * 200)
+        s = ocr.snippet(text, "CROWN")
+        self.assertIn("crown", s.lower())
+        self.assertTrue(s.startswith("…") and s.endswith("…"))
+        self.assertLessEqual(len(s), 122)
+        self.assertEqual(ocr.snippet("Crown\n\n  appointment", "crown appointment"), "Crown appointment")
+        self.assertLessEqual(len(ocr.snippet("x" * 10_000 + " zinnwaldite", "zinnwaldite")), 122)
+        self.assertTrue(ocr.snippet("x" * 10_000 + " zinnwaldite", "zinnwaldite").endswith("zinnwaldite"))
+        self.assertEqual(ocr.snippet("zinnwaldite and more", "zinn"), "zinnwaldite and more")
+        long_q = "y" * 150
+        self.assertTrue(ocr.snippet("a " * 100 + long_q, long_q).startswith("…" + "y" * 120))
+
+    def test_search_snippets(self):
+        url = f"/api/profiles/{self.pid}/documents/search"
+        before = self.opened()
+        plain = self.c["kim"].post(url, json={"q": WORD}, headers=H).json()
+        self.assertEqual(set(plain), {"events"})                                   # as the palette and Timeline ask
+        self.assertEqual(plain["events"], [self.ids["Discharge instructions"]])
+        got = self.c["kim"].post(url, json={"q": WORD, "snippets": True}, headers=H).json()
+        self.assertEqual(list(got["snippets"]), [self.docs["scan.png"]])
+        self.assertIn(WORD, got["snippets"][self.docs["scan.png"]].lower())
+        self.assertEqual(self.opened(), before, "a search, and its snippets, open no document")
+        self.assertEqual(self.c["lee"].post(url, json={"q": WORD, "snippets": True}, headers=H).status_code, 404)
+        hid = self.edit(event=self.ids["Discharge instructions"], action="hide")
+        try:   # a hidden record's document gives no snippet
+            self.assertEqual(self.c["kim"].post(url, json={"q": WORD, "snippets": True}, headers=H).json()["snippets"], {})
+        finally:
+            self.unedit(hid)
+
     def test_plain_size(self):
         for n in (0, 1, 999, 1000, 1001, 5000):
             p = os.path.join(TMP, f"s{n}")
