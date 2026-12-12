@@ -6,8 +6,8 @@ pages (sources: MedlinePlus, the National Cancer Institute, the CDC, or Sanguity
 second contributor checked it against. A lab entry says what a test measures and why it's commonly done; a panel,
 unit or term entry says what a grouping, a unit or a word on the page is. An entry explains a test or a word, never a
 result: it never says what a value, a flag or a change means for anyone. check() holds that line mechanically too: the
-wording lint refuses verdict words, ranges, cut-offs and advice, and a verdict word passes only where a reviewer signs
-it in the entry's allow.
+wording lint refuses verdict and comparison words, numbers, and anything that speaks to the reader or tells them what
+to do; a verdict word passes only where a reviewer signs it, inside a phrase, for the one field it sits in (allow).
 
 Labs are keyed as "What is this test?" links are (lab_keys.py): a LOINC code, else a lab-aliases.json name, so a
 series finds both the same way. Nothing is looked up at run time: the server contacts nothing (no outside
@@ -44,23 +44,37 @@ _PLAIN = re.compile(r"[A-Za-z0-9 .,;:'()/%-]+")
 _MARKUP = re.compile(r"[<>&\"]|http|www\.", re.I)
 
 
-# The wording lint: words that can read as a verdict on a result (which way it went, or what it is worth). The
-# design's list, plus the same verdicts in their other forms. It is a floor, not a fence: a reviewer who meets another
-# verdict word adds it here. Matched as whole words in any case, so "follow" and "highlight" pass.
+# The wording lint. An entry says what a test, a unit or a word is, in the third person; the lint takes away the
+# surface a verdict or advice is written with, rather than guarding against each sentence. The lists are a floor, not
+# a fence: a reviewer who meets another such word adds it here. All are matched as whole words in any case, so "follow"
+# and "highlight" pass.
+#
+# Words that can read as a verdict on a result (which way it went, what it is worth, what it points to), or a
+# comparison with a value. A reviewer may sign one of these in an entry's allow, for the field it sits in, where it is
+# part of a name ("Mean corpuscular volume", "high-density lipoprotein").
 REFUSED = ("normal", "abnormal", "high", "low", "elevated", "raised", "decreased", "increased", "above", "below",
            "means", "indicates", "sign of", "risk of",
            "normally", "abnormally", "abnormality", "higher", "lower", "highest", "lowest", "increase", "increases",
            "decrease", "decreases", "rise", "rises", "rising", "falls", "indicate", "indicated", "healthy", "unhealthy",
-           "dangerous", "worrying", "concerning")
-# words that speak to the reader about their own results or care: never passed by allow
-ADVICE = ("you should", "your result", "your results", "if your", "you have", "you need", "you must", "your doctor",
-          "your provider")
-# numbers that read as a range or a cut-off, or a value with its unit: never passed by allow. Units in words ("grams
-# per decilitre") pass.
-_NUMBERS = ((re.compile(r"\d(?:[.,]\d+)?\s*(?:-|to)\s*\d", re.I), "has a number range or cut-off"),
-            (re.compile(r"[<>]\s*\d"), "has a number range or cut-off"),
-            (re.compile(r"\d\s*(?:%|[a-z]+/|(?:mg|g|kg|mcg|ug|ng|pg|mol|mmol|umol|nmol|pmol|meq|iu|u|l|dl|ml|ul|fl|mm|cm"
-                        r"|mmhg|bpm)\b)", re.I), "has a number with a unit"))
+           "dangerous", "worrying", "concerning",
+           "sign", "signs", "mean", "meaning", "meant", "suggest", "suggests", "suggested", "suggesting", "point to",
+           "points to", "pointing to", "good", "bad", "better", "worse", "best", "worst", "typical", "typically",
+           "atypical", "increasing", "decreasing", "falling", "fall", "fell", "fallen", "drop", "drops", "dropped",
+           "dropping", "reduced", "reduce", "reduces", "risk", "exceed", "exceeds", "exceeding", "out of range", "within",
+           "more than", "less than", "over", "under", "between", "outside", "too", "past", "fewer")
+# Words that speak to the reader, or tell anyone what to do: entries are in the third person. Never passed by allow.
+ADVICE = ("you", "your", "yours", "yourself", "you're", "you've", "you'll", "you'd", "should", "ask", "asks",
+          "get care", "seek care")
+# Numbers: a value, a range or a cut-off is written with one. Never passed by allow. Digits count unless a letter is
+# right before them, as in a lab's name (B12, A1c); units in words ("grams per decilitre") pass.
+NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+                "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+                "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "hundreds", "thousand",
+                "thousands", "million", "millions", "billion", "half", "twice", "double", "triple", "dozen")
+_DIGITS = re.compile(r"(?<![A-Za-z0-9])\d[\d.,]*")
+# The words FLAG_SAYS (www/js/ranges.js) shows for a flag ("▲ High", "▼ Low", "Above range", "Below range"): a results
+# term may say the one its own name shows, and no other word.
+FLAG_WORDS = ("high", "low", "above", "below")
 
 
 def _words(phrase):
@@ -69,22 +83,24 @@ def _words(phrase):
 
 
 def lint(text, allow=(), exempt=()):
-    """What in a text can read as a verdict, a range, a cut-off or advice, each as the end of a sentence (empty:
-    nothing). allow phrases (whole words) are taken out before the verdict words are looked for; exempt words are
-    skipped. Advice and numbers are looked for in the whole text: no allow passes them."""
+    """What in a text can read as a verdict, a number or advice, each as the end of a sentence (empty: nothing).
+    Verdict words are looked for in the whole text; a match is passed only where it lies wholly inside a match of an
+    allow phrase, so an allowed phrase passes its own word and nothing round it. exempt words are skipped. No allow
+    passes advice or a number."""
     found = []
     for p in ADVICE:
         if _words(p).search(text):
-            found.append(f"says “{p}”, which speaks to the reader with advice.")
-    for rx, what in _NUMBERS:
-        for m in rx.finditer(text):
-            found.append(f"{what} (“{m.group(0)}”).")
-    rest = text
-    for p in allow:
-        rest = _words(p).sub(" ", rest)
+            found.append(f"says “{p}”, which speaks to the reader or tells them what to do.")
+    for m in _DIGITS.finditer(text):
+        found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
+    for w in NUMBER_WORDS:
+        if _words(w).search(text):
+            found.append(f"has a number (“{w}”), which can read as a value or a cut-off.")
+    spans = [m.span() for p in allow for m in _words(p).finditer(text)]
     skip = {w.lower() for w in exempt}
     for w in REFUSED:
-        if w not in skip and _words(w).search(rest):
+        if w not in skip and any(not any(a <= m.start() and m.end() <= b for a, b in spans)
+                                 for m in _words(w).finditer(text)):
             found.append(f"says “{w}”, which can read as a verdict on a result.")
     return found
 
@@ -92,7 +108,7 @@ def lint(text, allow=(), exempt=()):
 def _signs(phrase):
     """Why an allow phrase isn't one a reviewer may sign, or None: it must hold one refused verdict word, and no advice
     or number."""
-    if any(_words(p).search(phrase) for p in ADVICE) or re.search(r"\d", phrase):
+    if any(_words(p).search(phrase) for p in ADVICE + NUMBER_WORDS) or re.search(r"\d", phrase):
         return "can't pass advice or a number."
     verdicts = sum(1 for w in REFUSED if _words(w).search(phrase))
     if not verdicts:
@@ -179,25 +195,33 @@ def check(doc, size=None):
         if not isinstance(e.get("source"), str) or e["source"] not in sources:
             bad.append(f"{where}: source must name one of sources ({', '.join(sources) or 'none given'}).")
 
+    def signed(e, field):
+        """The allow phrases signed for this field (a malformed allow is reported by allowed())."""
+        allow = e.get("allow", {})
+        got = allow.get(field, []) if isinstance(allow, dict) else []
+        return [p for p in got if isinstance(p, str)] if isinstance(got, list) else []
+
     def text(e, where, field, most_sentences, most_chars, exempt=(), **kw):
         v = e.get(field)
         fault = _text_fault(v, most_sentences, most_chars, **kw)
         if fault:
             bad.append(f"{where}: {field} {fault}")
         if isinstance(v, str):
-            allow = e.get("allow") if isinstance(e.get("allow"), list) else []
-            bad.extend(f"{where}: {field} {x}" for x in lint(v, [p for p in allow if isinstance(p, str)], exempt))
+            bad.extend(f"{where}: {field} {x}" for x in lint(v, signed(e, field), exempt))
 
     def allowed(e, where, fields):
-        allow = e.get("allow", [])
-        if not isinstance(allow, list) or not all(lab_pages._text(p) for p in allow):
-            bad.append(f"{where}: allow must be a list of phrases.")
+        """allow: {field: [phrases]}, each phrase signed for the one field it sits in."""
+        allow = e.get("allow", {})
+        if not isinstance(allow, dict) or set(allow) - set(fields) or not all(
+                isinstance(v, list) and v and all(lab_pages._text(p) for p in v) for v in allow.values()):
+            bad.append(f"{where}: allow must map a field ({', '.join(fields)}) to the phrases signed for it.")
             return
-        said = " ".join(e[f] for f in fields if isinstance(e.get(f), str))
-        for p in allow:
-            fault = _signs(p) or (None if _words(p).search(said) else "isn't in its text.")
-            if fault:
-                bad.append(f"{where}: allow “{p}” {fault}")
+        for field, phrases in allow.items():
+            said = e.get(field) if isinstance(e.get(field), str) else ""
+            for p in phrases:
+                fault = _signs(p) or (None if _words(p).search(said) else f"isn't in its {field}.")
+                if fault:
+                    bad.append(f"{where}: allow “{p}” {fault}")
 
     keys = lab_keys.Keys()
     for i, e in enumerate(labs):
@@ -285,8 +309,7 @@ def check(doc, size=None):
             bad.append(f"{where}: says is how the unit is read aloud: plain lower-case words, no full stop, at most 60 "
                        f"characters.")
         if isinstance(says, str):
-            allow = [p for p in e.get("allow", []) if isinstance(p, str)] if isinstance(e.get("allow"), list) else []
-            bad.extend(f"{where}: says {x}" for x in lint(says, allow))
+            bad.extend(f"{where}: says {x}" for x in lint(says, signed(e, "says")))
         text(e, where, "text", 1, 160)
         allowed(e, where, ("text", "says"))
         source(e, where)
@@ -308,9 +331,11 @@ def check(doc, size=None):
         if not isinstance(places, list) or not places or not all(isinstance(p, str) and p in PLACES for p in places) \
                 or len(set(places)) != len(places):
             bad.append(f"{where}: where must name places from {', '.join(PLACES)}, each once.")
-        own = [w for w in REFUSED if _words(w).search(term)] if e.get("group") == "results" else []
+        # a results term (a flag) may say the FLAG_SAYS word its own name shows, and no other
+        own = [w for w in FLAG_WORDS if _words(w).search(term)] if e.get("group") == "results" else []
+        bad.extend(f"{where}: term {x}" for x in lint(term, signed(e, "term"), own))
         text(e, where, "text", 3, 350, exempt=own)
-        allowed(e, where, ("text",))
+        allowed(e, where, ("term", "text"))
         source(e, where)
         bad += _checked(e, where, need=False)
 

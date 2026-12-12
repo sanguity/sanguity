@@ -356,20 +356,21 @@ class Lint(unittest.TestCase):
     the punctuation round it; a reviewer may sign one verdict word in allow, never advice or a number."""
 
     def test_each_refused_word_whole_and_in_any_case(self):
-        for w in explanations.REFUSED + explanations.ADVICE:
+        for w in explanations.REFUSED + explanations.ADVICE + explanations.NUMBER_WORDS:
             for text in (f"A {w} word.", f"A {w.upper()} word.", f"A ({w}) word.", f"Ends with {w}."):
                 self.assertTrue(explanations.lint(text), text)
 
     def test_longer_words_pass(self):
-        for text in ("Doctors follow it over time.", "Platelets allow blood to clot.", "A highlight.", "Blood flowing.",
-                     "Mean corpuscular volume.", "The lungs."):
+        for text in ("Doctors follow it.", "Platelets allow blood to clot.", "A highlight.", "Blood flowing.",
+                     "The lungs.", "An overall count.", "A signal.", "A toolkit.", "Someone.", "Youth."):
             self.assertEqual(explanations.lint(text), [], text)
 
     def test_numbers(self):
         for text in ("From 3.5-5 here.", "From 3.5 to 5 here.", "From 3,5 - 5 here.", "Under <5 here.", "Over >60 here.",
-                     "About 12 g here.", "About 12g/dL here.", "About 7% here.", "About 90 mmHg here."):
+                     "About 12 g here.", "About 12g/dL here.", "About 7% here.", "About 90 mmHg here.", "Part 2 of a panel.",
+                     "A level of .5 here.", "Seven of them.", "Twice a year."):
             self.assertTrue(explanations.lint(text), text)
-        for text in ("Vitamin B12 and A1c.", "Over the past few months.", "Grams per decilitre.", "Part 2 of a panel."):
+        for text in ("Vitamin B12 and A1c.", "Grams per decilitre.", "CD4 cells."):
             self.assertEqual(explanations.lint(text), [], text)
 
     def test_allow_and_exempt(self):
@@ -379,15 +380,40 @@ class Lint(unittest.TestCase):
         self.assertTrue(explanations.lint("Higher here.", allow=["high"]), "an allowed word never hides a longer one")
         self.assertTrue(explanations.lint("Ask what you should do.", allow=["you should"]), "advice is never allowed")
         self.assertTrue(explanations.lint("From 3.5 to 5 here.", allow=["3.5 to 5"]), "a number is never allowed")
+        said = " ".join(explanations.lint("High risk of stroke here.", allow=["High risk"]))
+        self.assertIn("“risk of”", said, "an allowed phrase passes only what lies wholly inside it")
+        self.assertEqual(explanations.lint("Mean corpuscular volume.", allow=["Mean corpuscular volume"]), [])
+        self.assertTrue(explanations.lint("Mean corpuscular volume.", allow=["corpuscular volume"]))
+
+    def test_advice_and_verdict_sentences(self):   # what the code review found the first lint let through
+        for text in ("A result over 200 can point to kidney trouble.", "An A1c of 6.5 or more is diabetes.",
+                     "Values between 4 and 10 are typical.", "Seven percent or more is diabetes.", "Your level is good.",
+                     "You may want to repeat the test.", "Ask a doctor about it.", "Signs of anemia show here.",
+                     "Fewer cells mean an infection.", "An increasing value is bad.", "It should be repeated soon.",
+                     "If the result is out of range, get care."):
+            self.assertTrue(explanations.lint(text), text)
 
     def test_allow_in_the_file(self):
-        self.assertIn("isn't in its text", bad(lambda d: L0(d).update(allow=["high-density"])))
-        self.assertIn("passes no word the lint refuses", bad(lambda d: L0(d).update(allow=["red blood"])))
-        for phrase, field in (("you should", "Ask what you should do."), ("3.5 to 5", "From 3.5 to 5 here.")):
-            self.assertIn("can't pass", bad(lambda d: L0(d).update(why=field, allow=[phrase])), phrase)
-        self.assertEqual(bad(lambda d: L0(d).update(why="Also called high-density.", allow=["high-density"])), "")
+        self.assertIn("isn't in its measures", bad(lambda d: L0(d).update(allow={"measures": ["high-density"]})))
+        self.assertIn("passes no word the lint refuses", bad(lambda d: L0(d).update(allow={"measures": ["red blood"]})))
+        for phrase, field in (("you should", "Ask what you should do."), ("3.5 to 5", "From 3.5 to 5 here."),
+                              ("seven high", "Seven high.")):
+            self.assertIn("can't pass", bad(lambda d: L0(d).update(why=field, allow={"why": [phrase]})), phrase)
+        self.assertEqual(bad(lambda d: L0(d).update(why="Also called high-density.", allow={"why": ["high-density"]})), "")
         self.assertIn("passes more than one verdict word", bad(lambda d: L0(d).update(
-            why="A high count means it.", allow=["high count means"])))
+            why="A high count means it.", allow={"why": ["high count means"]})))
+        self.assertIn("passes more than one verdict word", bad(lambda d: L0(d).update(
+            why="High risk of it.", allow={"why": ["High risk"]})))
+        mcv = "Mean corpuscular volume is the average size of red blood cells."
+        self.assertEqual(bad(lambda d: L0(d).update(measures=mcv, allow={"measures": ["Mean corpuscular volume"]})), "")
+        for allow in (["high-density"], {"notes": ["high-density"]}, {"why": []}, {"why": "high-density"}):
+            self.assertIn("allow must map a field", bad(lambda d: L0(d).update(allow=allow)), allow)
+
+    def test_allow_is_for_its_own_field(self):
+        said = bad(lambda d: L0(d).update(measures="Called high-density lipoprotein.", why="A high one.",
+                                          allow={"measures": ["high-density"]}))
+        self.assertIn("why says “high”", said, "signed for measures, it passes nothing in why")
+        self.assertNotIn("measures says", said)
 
     def test_check_lints_every_text_field(self):
         self.assertIn("“normal”", bad(lambda d: L0(d).update(measures="A normal amount of it.")))
@@ -398,6 +424,13 @@ class Lint(unittest.TestCase):
                 "text": "The report marked this result high.", "source": "sanguity"}
         self.assertEqual(bad(lambda d: d["terms"].append(flag)), "")                                     # its own word
         self.assertIn("“low”", bad(lambda d: d["terms"].append({**flag, "text": "The report marked it low."})))   # not its own
+        for term in ("Abnormal", "▲ High risk"):   # a word in the name passes only if it is a flag word FLAG_SAYS shows
+            said = bad(lambda d: d["terms"].append({**flag, "term": term, "text": "The report marked it abnormal or risk."}))
+            self.assertIn("text says “abnormal”", said, term)
+            self.assertIn("text says “risk”", said, term)
+        self.assertIn("term says “normal”", bad(lambda d: T0(d).update(term="Normal range")))   # the page's words too
+        self.assertIn("term says “you”", bad(lambda d: T0(d).update(term="You owe")))
+        self.assertIn("term says “risk”", bad(lambda d: d["terms"].append({**flag, "term": "▲ High risk"})))
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as t:
