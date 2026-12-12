@@ -70,7 +70,8 @@ REFUSED = ("normal", "abnormal", "high", "low", "elevated", "raised", "decreased
 ADVICE = ("you", "your", "yours", "yourself", "you're", "you've", "you'll", "you'd", "should", "ask", "asks",
           "get care", "seek care", "call a doctor", "consult", "must", "need care", "ought to")
 # Numbers: a value, a range or a cut-off is written with one. Never passed by allow. Digits count unless they sit in
-# a lab's name token (_NAME: B12, A1c, CD4, T3); units in words ("grams per decilitre") pass, but percent never does.
+# a listed lab name token (NAME_TOKENS: B12, A1c, CD4, T3); units in words ("grams per decilitre") pass, but percent
+# never does.
 NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
                 "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
                 "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "hundreds", "thousand",
@@ -78,9 +79,14 @@ NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "
                 "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "once",
                 "thrice", "percent", "per cent")
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
-# a lab's name token: a capital letter, or two letters or more, then at most two digits, then letters if any (B12,
-# A1c, CD4, T3, HbA1c); a lone lower-case letter before a digit ("x5") isn't one
+# a word shaped like a lab's name token: a capital letter, or two letters or more, then at most two digits, then
+# letters if any (B12, A1c, CD4, T3, HbA1c); a lone lower-case letter before a digit ("x5") isn't one
 _NAME = re.compile(r"\b(?:[A-Z]|[A-Za-z]{2,})\d{1,2}[A-Za-z]*\b")
+# The lab name tokens whose digits pass, matched whole and case-sensitively: the shape alone passed pH7 and AB99. They
+# are the tokens lab-aliases.json, condition-presets.json and lab-test-pages.json use, plus B6, B9, D2, D3 and CD8. A
+# reviewer adds a token here, by a reviewed code change, as with REFUSED.
+NAME_TOKENS = ("A1c", "A1C", "HbA1c", "HgbA1c", "ABL1", "B1", "B6", "B9", "B12", "B2M", "C3", "C4", "CD4", "CD8", "CO2",
+               "D2", "D3", "E2", "FT3", "FT4", "PR3", "T3", "T4")
 # other ways to write a number: a Roman numeral II to XX as a word of its own, in capitals (never the pronoun I; an
 # X-ray's X is joined to its word), anything -fold, and a percent sign
 _ROMAN = ("II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII",
@@ -115,7 +121,7 @@ def lint(text, allow=(), exempt=()):
     for p in ADVICE:
         if _words(p).search(text):
             found.append(f"says “{p}”, which speaks to the reader or tells them what to do.")
-    names = [m.span() for m in _NAME.finditer(text)]
+    names = [m.span() for m in _NAME.finditer(text) if m.group(0) in NAME_TOKENS]
     for m in _DIGITS.finditer(text):
         if not any(a <= m.start() and m.end() <= b for a, b in names):
             found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
