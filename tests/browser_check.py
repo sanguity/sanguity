@@ -28255,14 +28255,18 @@ def main():
             # #1730: the same, but the lb save slow to reach the server (held before it's looked at, as on a slow
             # network): ft/in, sent as the page is left (saveLeft), is there first, and is saved with lb in it; lb, coming
             # after, is refused as changed since, and doesn't put the height back. lb is held until ft/in has been looked
-            # at (10 s at most): held a fixed 1.5 s, a browser slow to click ft/in and leave under load let lb in first
+            # at (10 s at most): held a fixed 1.5 s, a browser slow to click ft/in and leave under load let lb in first.
+            # The lb PUT is told by its body, not by coming first: ft/in, sent on its own connection as the page is
+            # left, can reach the server before lb, and was held in its place (a CI flake, #1730)
             page.reload()   # (the units as they were put back)
             page.wait_for_selector("#sec-units input[name=units-height][value=ftin]", timeout=10000)
             lv_def, lv_held, lv_seen = lv_settings.get_def, [], []
             lv_ok = lv_routes._unchanged
 
-            def lv_hold(key, *a, **k):   # (the first units PUT held before it's looked at, till another one has been)
-                if key == "units" and not lv_held:
+            def lv_hold(key, *a, **k):   # (the lb units PUT held before it's looked at, till another one has been)
+                caller = sys._getframe(1)   # (the units PUT route, its body: lb without ft/in; not a read of the def)
+                body = caller.f_locals.get("body") if caller.f_code.co_name == "change_user_value" else None
+                if key == "units" and not lv_held and body is not None and body.value.get("height") != lv_to["height"]:
                     lv_held.append(1)
                     for _ in range(200):
                         if lv_seen:
