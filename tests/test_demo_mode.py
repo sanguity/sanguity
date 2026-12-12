@@ -48,7 +48,7 @@ sys.path.insert(0, ROOT)
 from fastapi import Depends, HTTPException, Request, Response                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, alerts, config, db as dbm, demo, main, records, route_policy as rp, security as sec, server_settings  # noqa: E402
+from server import accounts, alerts, config, db as dbm, demo, main, net, records, route_policy as rp, security as sec, server_settings  # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -557,6 +557,54 @@ class SecurityLog(unittest.TestCase):
         with mock.patch.object(config, "DEMO", False), mock.patch.object(main.alerts, "record") as kept:   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             main._audit("login.fail", fake_request(), step="password")
         kept.assert_called_once_with("203.0.113.7", None, "password")
+
+
+@contextlib.contextmanager
+def no_network():
+    """Any name lookup or connection from net fails the test."""
+    with mock.patch.object(net.socket, "getaddrinfo", side_effect=AssertionError("looked a name up")), \
+            mock.patch.object(net.socket, "create_connection", side_effect=AssertionError("connected")):
+        yield
+
+
+class NoOutsideContact(unittest.TestCase):
+    HOST = "records.example.org"   # fictional
+
+    def test_no_outside_contact(self):   # every door, with a permit naming the host and every switch on
+        recorded = []
+        permit = net.Permit("Testing", {self.HOST}, record=lambda host, purpose: recorded.append(host))
+        url = f"https://{self.HOST}/"
+        doors = {"connection": lambda: net.connection(permit, url), "resolve": lambda: net.resolve(permit, url),
+                 "probe": lambda: net.probe(permit, url), "open_socket": lambda: net.open_socket(self.HOST, 443),
+                 "open_socket at an address": lambda: net.open_socket(self.HOST, 443, ip="198.51.100.7")}
+        with demo_on(), no_network(), mock.patch.object(net, "POLICY", lambda purpose, host: None), \
+                mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None):
+            for name, door in doors.items():
+                with self.assertRaises(net.Refused, msg=name) as refused:
+                    door()
+                self.assertEqual(str(refused.exception), net.DEMO_SAID, name)
+        self.assertEqual(recorded, [])   # nothing in the outside log either
+
+    def test_an_outbound_proxy_is_not_asked(self):
+        with demo_on(), no_network(), mock.patch.object(net, "PROXY", lambda: net.Proxy("http", "proxy.example.org", 3128)):
+            self.assertIs(net.proxy_answers(), True)
+
+    def test_outside_demo_the_gateway_connects_as_before(self):
+        with mock.patch.object(config, "DEMO", False), mock.patch.object(net, "PROXY", None), \
+                mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None), \
+                mock.patch.object(net.socket, "create_connection", return_value="a socket") as made:   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            self.assertEqual(net.open_socket(self.HOST, 443, ip="198.51.100.7"), "a socket")
+        made.assert_called_once_with(("198.51.100.7", 443), 20)
+
+    def test_outside_demo_a_permit_is_checked_and_recorded_as_before(self):
+        recorded = []
+        permit = net.Permit("Testing", {self.HOST}, record=lambda host, purpose: recorded.append(host))
+        with mock.patch.object(config, "DEMO", False), mock.patch.object(net, "POLICY", lambda purpose, host: None):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            net.connection(permit, f"https://{self.HOST}/")   # not yet connected: nothing is sent
+            with self.assertRaises(net.Refused) as refused:
+                net.connection(permit, "https://other.example.org/")
+        self.assertEqual(recorded, [self.HOST])
+        self.assertNotEqual(str(refused.exception), net.DEMO_SAID)
 
 
 if __name__ == "__main__":
