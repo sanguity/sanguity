@@ -7,7 +7,7 @@ Fictional data only.
   python3 tests/test_supply.py
 """
 import json, os, re, shutil, sys, tempfile, unittest
-from datetime import date
+from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-supply-test-")
@@ -38,6 +38,14 @@ def line(times, amount, unit, frm, until=None, asneeded=False, paused=False, dos
 
 
 MED = {"stop": None, "start": None, "spans": [], "changes": []}
+
+
+def med(fills, changes=()):
+    """A current medication as medications.history() gives it."""
+    return {"key": "fictorin", "name": "Fictorin 10 mg tablet", "fills": fills, "changes": list(changes),
+            "spans": [{"from": "2026-01-01", "to": None, "open": True, "stopped": False, "dose": "", "title": "Fictorin 10 mg tablet",
+                       "status": "active", "prescriber": None, "sources": [], "ids": [1], "rxnorm": None}],
+            "stop": None, "start": "2026-01-01"}
 
 
 class Count(unittest.TestCase):
@@ -162,6 +170,66 @@ class Count(unittest.TestCase):
         self.assertIsNone(self.units([rx(1, "2024-08-01", None, "60 TAB")], [line(["08:00"], 1, "tablets", "2024-08-01", paused=True)]))
         self.assertEqual(self.units([rx(1, "2024-10-01", None, "60 TAB")], [line(["08:00"], 1, "tablets", "2024-08-01", paused=True)]),
                          (None, 60.0, "tablet"))
+
+    def test_the_earlier_end_shown_and_the_other_kept(self):
+        e = supply.count(med([rx(1, "2026-11-20", 45, "60 TAB")]), self.TWICE, [], T)
+        self.assertEqual((e["basis"], e["end"], e["days_left"], e["left"], e["unit"], e["other"]["basis"], e["other"]["end"]),
+                         ("units", "2026-12-20", 10, 20.0, "tablet", "days", "2027-01-04"))
+
+    def test_the_estimates_keys(self):
+        e = supply.count(med([rx(1, "2026-11-20", 45, "60 TAB", pharmacy="Corner Pharmacy")]), self.TWICE, [], T)
+        self.assertEqual(sorted(e), sorted(["key", "name", "basis", "end", "days_left", "left", "unit", "fill", "low", "ended", "lead",
+                                            "other", "notes", "why_none", "remind", "off"]))
+        self.assertEqual((e["key"], e["name"], e["lead"], e["fill"], e["other"]),
+                         ("fictorin", "Fictorin 10 mg tablet", 7,
+                          {"t": "2026-11-20", "supply": 45, "quantity": "60 TAB", "ids": [1], "pharmacies": ["Corner Pharmacy"]},
+                          {"basis": "days", "end": "2027-01-04", "left": None, "unit": None}))
+
+    def test_a_tie_goes_to_the_days_basis(self):   # Ruling 11
+        e = supply.count(med([rx(1, "2026-11-20", 30, "60 TAB")]), self.TWICE, [], T)
+        self.assertEqual((e["basis"], e["end"], e["left"], e["other"]["basis"]), ("days", "2026-12-20", 20.0, "units"))
+
+    def test_low_at_exactly_the_lead(self):
+        self.assertTrue(supply.count(med([rx(1, "2026-11-17", 30)]), [], [], T)["low"], "7 days left, lead 7")
+        self.assertFalse(supply.count(med([rx(1, "2026-11-18", 30)]), [], [], T)["low"], "8 days left")
+        self.assertFalse(supply.count(med([rx(1, "2026-11-17", 30)]), [], [], T, own={"lead": 3})["low"])
+
+    def test_ended_after_thirty_days(self):
+        e30, e31 = (supply.count(med([rx(1, t, 30)]), [], [], T) for t in ("2026-10-11", "2026-10-10"))
+        self.assertEqual([(e["days_left"], e["ended"], e["low"]) for e in (e30, e31)], [(-30, False, True), (-31, True, False)])
+
+    def test_why_none(self):
+        self.assertEqual(supply.count(med([]), [], [], T)["why_none"], "No fill in the records")
+        self.assertEqual(supply.count(med([rx(1, "2026-11-20", 30, void="denied")]), [], [], T)["why_none"], "No fill in the records")
+        e = supply.count(med([rx(1, "2026-11-20")]), [], [], T)
+        self.assertEqual((e["basis"], e["end"], e["why_none"]), ("none", None, "The fills don't give a days' supply or quantity"))
+
+    def test_notes_for_a_dose_change_after_the_fill(self):
+        e = supply.count(med([rx(1, "2026-11-16", 30)], changes=[{"t": "2026-12-02", "from": "a", "to": "b", "id": 9}]), [], [], T)
+        self.assertEqual(e["notes"], [{"code": "dose_changed", "t": "2026-12-02", "by": "records"}])
+        lines = [line(["08:00"], 1, "tablets", "2026-11-01", until="2026-11-30"), line(["08:00", "20:00"], 1, "tablets", "2026-12-01")]
+        self.assertIn({"code": "dose_changed", "t": "2026-12-01", "by": "schedule"}, supply.count(med([rx(1, "2026-11-20", 30)]), lines, [], T)["notes"])
+
+    def test_notes_a_schedule_line_changed_after_the_fill_and_another_unit(self):
+        changed = datetime(2026, 12, 3, 12, 0).timestamp()
+        e = supply.count(med([rx(1, "2026-11-20", 30, "60 TAB")]), [line(["08:00", "20:00"], 1, "tablets", "2026-11-01", changed=changed)],
+                         [{"t": "2026-12-01T12:00", "status": "taken", "amount": 1, "unit": "count"}], T)
+        self.assertEqual(e["notes"], [{"code": "dose_changed", "t": "2026-12-03", "by": "schedule"}, {"code": "units_other"}])
+        before = supply.count(med([rx(1, "2026-11-20", 30)], changes=[{"t": "2026-11-20", "from": "a", "to": "b", "id": 9}]),
+                              [line(["08:00"], 1, "tablets", "2026-11-01", changed=datetime(2026, 11, 19, 12, 0).timestamp())], [], T)
+        self.assertEqual(before["notes"], [], "changes on or before the fill's day")
+
+    def test_own_numbers_and_off(self):
+        e = supply.count(med([rx(1, "2026-11-16")]), [], [], T, own={"usual_days": 30, "remind": True})
+        self.assertEqual((e["basis"], e["end"], e["remind"]), ("days", "2026-12-16", True))
+        off = supply.count(med([rx(1, "2026-11-16", 30)]), [], [], T, own={"off": True})
+        self.assertEqual((off["off"], off["basis"], off["end"], off["low"]), (True, "none", None, False))
+
+    def test_a_count_is_said_as_the_basis(self):
+        c = [{"day": "2026-12-05", "amount": 12, "unit": "tablets"}]
+        e = supply.count(med([rx(1, "2026-11-20", 30, "60 TAB")]), self.TWICE, [], T, own={"counts": c})
+        self.assertEqual((e["basis"], e["end"]), ("count", "2026-12-11"))
+        self.assertEqual(e["fill"]["t"], "2026-11-20", "the latest fill before the count")
 
     def test_no_words_of_advice(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
