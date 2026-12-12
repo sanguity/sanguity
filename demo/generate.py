@@ -677,11 +677,11 @@ walk = pt_start + timedelta(days=24)
 last_ct = END - timedelta(days=150)   # the story's last CT (always there: END - 200 days is long after TX_END)
 JOURNAL = [
     mine(cyc[0] + timedelta(days=1), 21, 20, id=1, kind="side_effect", t=f"{cyc[0] + timedelta(days=1)}T21:15", title="Nausea",
-         severity=6, note="The day after the first infusion. The tablet helped within the hour.", med="Ondansetron 8 mg tablet"),
+         severity=6, note="The day after the first infusion. Took a tablet in the evening.", med="Ondansetron 8 mg tablet"),
     mine(cyc[1] + timedelta(days=3), 15, 45, id=2, kind="side_effect", t=f"{cyc[1] + timedelta(days=3)}T15:40", title="Fatigue",
          severity=7, note="Slept most of the afternoon.", med=None),
     mine(cyc[2] + timedelta(days=6), 19, 5, id=3, kind="side_effect", t=f"{cyc[2] + timedelta(days=6)}T19:00", title="Mouth sores",
-         severity=4, note="Salt-water rinses, as the nurse suggested.", med=None, where=["head"], group="Chemo week"),
+         severity=4, note="Sore on the inside of the cheek. Mentioned it at the next visit.", med=None, where=["head"], group="Chemo week"),
     mine(cyc[5] + timedelta(days=4), 20, 35, id=4, kind="symptom", t=f"{cyc[5] + timedelta(days=4)}T20:30", title="Rash",
          severity=3, note="Itchy patches on the right forearm. Showed the nurse at the next visit.", med=None,
          where=["r-forearm"], photos=[{"id": 1, "alt": "Red patches on the right forearm", "type": "png", "file": "journal/photos/1.png"}]),
