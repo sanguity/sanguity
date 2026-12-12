@@ -420,6 +420,21 @@ def _migrate_profile(db, pid):
     return True
 
 
+def drop_gone(db, pid, undoing=False):
+    """Remove the summaries of profile pid's imports that no longer exist (one whose saving failed after its file was
+    written; demo mode's reset, #1176, each day's replaced import), and with undoing what an undo set aside (UNDOING:
+    only when no undo can be running, at start-up). Returns whether it removed any; the caller rebuilds then."""
+    d = imports_dir(pid)
+    if not os.path.isdir(d):
+        return False
+    live, gone = set(layers(db, pid)), False
+    for name in os.listdir(d):
+        if (undoing and name.startswith(UNDOING)) or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live):
+            _remove(os.path.join(d, name))
+            gone = True
+    return gone
+
+
 def migrate(db):
     """At start-up: move each profile's imported watch file from before #24 into its legacy layer, and drop the
     summaries of imports that no longer exist (one whose saving failed after its file was written, an undo stopped
@@ -433,12 +448,8 @@ def migrate(db):
         d = imports_dir(pid)
         if not os.path.isdir(d):
             continue
-        live, stale = set(layers(db, pid)), False
-        for name in os.listdir(d):
-            if name.startswith(UNDOING) or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live):
-                _remove(os.path.join(d, name))
-                stale = True
-        if stale or (mark and live & typed_imports(db, pid)):
+        stale = drop_gone(db, pid, undoing=True)
+        if stale or (mark and set(layers(db, pid)) & typed_imports(db, pid)):
             rebuild(db, pid)
     if mark:
         dbm.meta_set(db, TYPED_MARKED, "1")

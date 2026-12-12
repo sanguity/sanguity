@@ -8,6 +8,7 @@ demo whole; it runs only in demo mode. Fictional data only.
   python3 tests/test_demo_reset.py
 """
 import atexit, hashlib, os, shutil, sys, tempfile, unittest
+from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-demo-reset-")
@@ -20,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import atrest, config, db as dbm, demo, insurance, journal_photos, profiles as prof   # noqa: E402
+from server import atrest, config, db as dbm, demo, export, insurance, journal_photos, profiles as prof, records, watch_store   # noqa: E402
 
 DB = PID = OWNER = VISITOR = None
 
@@ -126,6 +127,43 @@ class ClearProfile(unittest.TestCase):
     def test_clear_outside_a_transaction_refuses(self):
         with self.assertRaises(RuntimeError):
             prof.clear_profile(DB, prof.create_profile(DB, "clear5", owner_id=OWNER))
+
+
+class Pieces(unittest.TestCase):
+    def test_generate_ends_on_the_day_given(self):
+        out = os.path.join(TMP, "gen"); demo._generate(out, date(2026, 11, 15))
+        self.assertEqual(prof.read_json(os.path.join(out, "data.json"))["built"], "2026-11-15T06:00:00")
+
+    def test_before_runs_first_in_the_import_transaction(self):
+        pid, seen = prof.create_profile(DB, "before1", owner_id=OWNER), []
+        out = os.path.join(TMP, "before1"); demo._generate(out)
+        prof.import_dataset(DB, pid, out, before=lambda db: seen.append((db.in_transaction, len(records.imports(db, pid)))))
+        self.assertEqual(seen, [(True, 0)])
+
+    def test_a_failing_before_saves_nothing(self):
+        pid = prof.create_profile(DB, "before2", owner_id=OWNER)
+        out = os.path.join(TMP, "before2"); demo._generate(out)
+        with self.assertRaises(ValueError):
+            prof.import_dataset(DB, pid, out, before=lambda db: (_ for _ in ()).throw(ValueError("no")))
+        self.assertEqual(records.imports(DB, pid), [])
+
+    def test_own_parts_adds_its_photos_to_the_callers_list(self):   # so a caller's rollback takes them back
+        pid = prof.create_profile(DB, "written1", owner_id=OWNER)
+        out = os.path.join(TMP, "written1"); demo._generate(out); data = prof.read_json(os.path.join(out, "data.json"))
+        with self.assertRaises(ValueError), export.photo_files(pid) as written, dbm.transaction(DB):
+            demo.own_parts(DB, pid, data, folder=out, written=written)
+            self.assertEqual(len(written), 4)   # 2 journal photos, 2 card sides ("insurance/…")
+            raise ValueError("after own_parts")
+        self.assertEqual([n for _, _, fs in os.walk(prof.profile_dir(pid)) for n in fs], [])
+
+    def test_drop_gone_takes_only_layers_of_gone_imports(self):
+        pid = scratch_profile("layers1"); d = watch_store.imports_dir(pid); os.makedirs(d, exist_ok=True)
+        live = set(os.listdir(d))
+        for n in ("999999.json", watch_store.UNDOING + "5-ab"):
+            open(os.path.join(d, n), "w").close()
+        self.assertTrue(watch_store.drop_gone(DB, pid))
+        self.assertEqual(set(os.listdir(d)), live | {watch_store.UNDOING + "5-ab"})
+        self.assertFalse(watch_store.drop_gone(DB, pid))
 
 
 if __name__ == "__main__":

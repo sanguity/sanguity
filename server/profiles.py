@@ -91,14 +91,16 @@ def _check(data):
         raise ValueError("it isn't a Sanguity data file (expected an object with an \"events\" list)")
 
 
-def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin="dataset", then=None, unpacked=False):
+def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin="dataset", then=None, unpacked=False,
+                   before=None):
     """Load src_dir/data.json (and settings.json, when there is one) into profile pid as one import. It replaces
     the profile's records, or with origin "build" only what the setup build brought before. A settings.json
     replaces the profile's settings (an export loaded back in); with mirror_settings (the setup build) it only
     seeds them the first time, see settings.from_build. then(db, data, folder): more to load from data.json in the
     same transaction (an export's corrections, journal and medication log, export.restore, #589), folder where
     src_dir's files are now. unpacked: src_dir is an export unpacked for this import in imported/ (export.import_archive),
-    which becomes the import's own folder, imported/<import id>/ (#945).
+    which becomes the import's own folder, imported/<import id>/ (#945). before(db): what to do first in the same
+    transaction (demo mode's reset clears the profile's own, #1176).
 
     A dataset import replaces every import, so what an earlier one was loaded from in imported/ goes once it's saved
     (left_behind). Document ids stay the same across re-imports for the same file, so links people saved keep
@@ -112,6 +114,8 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
     folder, gone = src_dir, []
     try:
         with dbm.transaction(db):
+            if before:
+                before(db)
             old = records.imports(db, pid, "build" if origin == "build" else None)
             before = [records._dec(r["body"]) for r in db.execute(
                 "SELECT body FROM events WHERE profile_id=? AND import_id IN (SELECT value FROM json_each(?))",

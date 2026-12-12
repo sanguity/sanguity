@@ -51,7 +51,7 @@ sys.path.insert(0, ROOT)
 from fastapi import Depends, HTTPException, Request, Response                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, alerts, config, db as dbm, demo, main, net, records, route_policy as rp, security as sec, server_settings  # noqa: E402
+from server import accounts, alerts, clock, config, db as dbm, demo, main, net, records, route_policy as rp, security as sec, server_settings  # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -207,6 +207,7 @@ class Start(unittest.TestCase):
         role = lambda uid: [tuple(r) for r in db.execute("SELECT profile_id, role FROM memberships WHERE user_id=?", (uid,))]
         self.assertEqual(role(VISITOR), [(PID, "viewer")])
         self.assertEqual(role(o["id"]), [(PID, "owner")])
+        self.assertEqual(dbm.meta_get(db, "demo_built"), clock.today().isoformat())   # start makes it for the app's today
 
     def test_start_again_adds_nothing(self):
         db = dbm.connect()

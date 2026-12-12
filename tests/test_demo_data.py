@@ -133,6 +133,9 @@ class DemoProfile(unittest.TestCase):
         served = json.loads(records.served(DB, PID))
         self.assertEqual([e["title"] for e in served["events"] if e.get("keyDoc")], ["PET/CT end of treatment (PDF)"])
 
+    def test_add_outside_demo_keeps_no_built_day(self):   # add without end: as before #1176's reset
+        self.assertIsNone(dbm.meta_get(DB, demo.BUILT_META))
+
     def test_photo_reader_stays_in_its_folder(self):
         folder = os.path.join(TMP, "reader"); os.makedirs(os.path.join(folder, "journal", "photos"))
         with open(os.path.join(TMP, "outside.png"), "wb") as f:
