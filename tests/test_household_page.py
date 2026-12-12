@@ -50,7 +50,7 @@ class HouseholdModel(unittest.TestCase):
           const L = list(), x = hhDoses(P);
           const li = L.scheduled(x[3].med, x[3].s, null);
           return [text(L.logged(x[0].d)), text(L.logged(x[2].d)), hhLogged(null), !!named(li, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM")]; })()"""
-        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), ["Taken · 8:12 AM · 1 tablet", "Taken · 8:03 AM · 5 mg · from Apple Health", None, True])
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), ["Taken · 8:12\u00a0AM · 1 tablet", "Taken · 8:03\u00a0AM · 5 mg · from Apple Health", None, True])
 
     def test_as_needed_says_what_was_logged(self):
         expr = "(() => {" + BEN + """
@@ -58,7 +58,7 @@ class HouseholdModel(unittest.TestCase):
           return [x.med.name, x.dose, text(li), !!named(li, "Log a dose: Ondamplex 4 mg tablet for Ben, as needed")]; })()"""
         got = page_js(expr, HH_FILES, HH_PAGE)
         self.assertEqual(got[:2], ["Ondamplex 4 mg tablet for Ben", {"amount": 4, "unit": "mg"}])
-        self.assertIn("Taken · 6:40 AM · 4 mg", got[2])
+        self.assertIn("Taken · 6:40\u00a0AM · 4 mg", got[2])
         self.assertTrue(got[3])
 
     def test_words(self):
