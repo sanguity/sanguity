@@ -12,6 +12,11 @@
 - The second wall: in demo mode a request's database connection can't write (query_only), so a write that gets past
   the table answers "read-only" and is logged; the reads and previews a visitor makes write nothing (activity, session
   use, a summary's questions), and signing out does nothing. Outside demo a write is saved as before.
+- Start: demo mode starts only on an install that holds nothing but the demo; it makes the built-ins and the demo
+  profile once.
+- Visitor: every demo request is the built-in viewer, cookie or none, and a broken demo is a 500.
+- Outside demo: no cookie is no one, and the built-ins never sign in.
+- Security log: no address in demo.
 
 Fictional data only.
 
@@ -528,6 +533,29 @@ class Wall(unittest.TestCase):
             VERA.post("/api/logout", headers=H)
             self.assertEqual(VERA.get("/api/me").status_code, 200)   # logout did nothing: still signed in
         self.assertEqual(table_hashes(db), before)
+
+
+class SecurityLog(unittest.TestCase):
+    def refused_line(self, client):   # a preview sent without X-Sanguity: refused as cross-site, and logged
+        with self.assertLogs("sanguity.security", "WARNING") as got:
+            client.post(f"/api/profiles/{PID}/summary/preview", json=ASK)
+        return json.loads(got.records[-1].getMessage().split("security ", 1)[1])
+
+    def test_security_log_has_no_address(self):
+        with demo_on():
+            line = self.refused_line(NOBODY)
+        self.assertEqual(line["event"], "csrf.refused")
+        self.assertNotIn("ip", line)
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            self.assertIn("ip", self.refused_line(VERA))
+
+    def test_no_failed_sign_in_is_kept_in_demo(self):
+        with demo_on(), mock.patch.object(main.alerts, "record") as kept:
+            main._audit("login.fail", fake_request(), step="password")
+        kept.assert_not_called()
+        with mock.patch.object(config, "DEMO", False), mock.patch.object(main.alerts, "record") as kept:   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            main._audit("login.fail", fake_request(), step="password")
+        kept.assert_called_once_with("203.0.113.7", None, "password")
 
 
 if __name__ == "__main__":
