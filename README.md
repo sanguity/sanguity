@@ -16,8 +16,9 @@
 - The sample anonymiser (`tools/anonymise.py`) is a first pass, not a guarantee: read its copy through before you
   post it anywhere.
 - Take a backup before upgrading; things may change between versions.
-- Found a problem? Report it on [GitHub Issues](https://github.com/sanguity/sanguity/issues); a security problem, as
-  [SECURITY.md](SECURITY.md) says.
+- Found a problem? Report it on [GitHub Issues](https://github.com/sanguity/sanguity/issues), and attach a diagnostic
+  report from **Settings → You → Report a problem**: it says how your server and browser are set up, never what your
+  records say. A security problem, as [SECURITY.md](SECURITY.md) says.
 
 Sanguity brings together what your patient portals, insurers, phone and watch know about you: lab trends, visits,
 hospital stays, medications, documents and what your care actually cost. Upload the exports you can download, type
@@ -748,6 +749,16 @@ too. With none set, every name works, as before.
   two-factor sign-in or making someone an admin also asks the admin to confirm it's them (password, code or passkey)
   unless they did so, or signed in, within the last 5 minutes (`REAUTH_MINUTES`). The command line
   (`server.manage`) needs neither, so it stays the way back in, for example after an admin loses their phone.
+- **The diagnostic report** (**Settings → You → Report a problem**, #1118): anyone signed in can make one to attach to
+  an issue on GitHub. It holds only versions, switches, numbers and counts: the version, schema and kind of install;
+  this browser's family, system, screen size and display preferences (never its user agent, language or time zone);
+  for an admin, the install's switches and the settings that aren't secret; and counts of records by kind only for
+  the profiles you're on, each unnamed (an admin's report too). Never names, record text, values, addresses, account
+  names, secrets or IP addresses, and nothing about cycle tracking, condition presets or key labs. An admin can tick
+  **Include recent errors**: the last 20 errors the server logged since it started, kept in memory only, each where in
+  Sanguity's code it happened, never a message. The report is shown whole before you download or copy it, and nothing
+  is sent from the server: you attach it yourself. Its **Open an issue on GitHub** fills in only the version and the
+  browser.
 - **Export everything:** owners and editors can download a profile as one zip (records as imported with the
   corrections made to them, the journal and its photos, the medication log and reminders, documents, settings, watch
   data and uploaded files; the activity log only in an owner's, #589) under **Profile → Sharing → Export everything**, and load
