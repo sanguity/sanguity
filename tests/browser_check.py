@@ -5593,12 +5593,13 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"WBC\"]')", timeout=10000)
         wbc = js("""(() => { const r = document.querySelector('#seriesRows label[for=s_WBC] .test-page'), h = document.querySelector('#charts .chart[data-lab="WBC"] .hd .test-page'), u = testPage('WBC')?.url;
           return [explainLab('WBC') === null, r?.tagName, r?.getAttribute('href') === u, h?.tagName, h?.getAttribute('href') === u, !!h?.querySelector('.i-external-link')]; })()""")
-        # (Labs charts no watch series, even ticked, trends.js: its chart's card, as chartCard draws it, is asked directly)
+        # (Labs lists and charts no watch series, trends.js: no row in its list, so none can hold a ?; its chart's card, as
+        # chartCard draws it, is asked directly)
         wt = js("""n => { const c = chartCard(SERIES.find(s => s.name === n && s.watch)), i = [...document.querySelectorAll('#seriesRows input[data-lab]')].find(x => x.dataset.lab === n);
-          return [!!c.querySelector('.hd'), !!c.querySelector('.test-page'), !!(i && i.closest('label').querySelector('.test-page')), explainButton(n, true) === null, explainButton(n) === null, explainAny(n)]; }""", watch)
+          return [!!c.querySelector('.hd'), !!c.querySelector('.test-page'), i ? 'a row in the list' : null, explainButton(n, true) === null, explainButton(n) === null, explainAny(n)]; }""", watch)
         js("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
         check("…a lab with a page and no entry (WBC) has its link; a watch series has neither",
-              wbc == [True, "A", True, "A", True, True] and watch and wt == [True, False, False, True, True, False], [wbc, watch, wt])
+              wbc == [True, "A", True, "A", True, True] and watch and wt == [True, False, None, True, True, False], [wbc, watch, wt])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -5634,14 +5635,14 @@ def explain_check(check, browser, base, cookies):
         seen["Overview"] = j2(COUNT)
         j2("(() => { const p = SERIES.find(s => s.name === 'Hemoglobin').pts.at(-1); return openEvent(EV.find(e => e.k === 'lab' && e.res?.some(([, q]) => q === p))); })()")
         pg.wait_for_function("!!document.querySelector('#dbody table.data')", timeout=10000)
-        seen["drawer"] = j2("document.querySelectorAll('#dbody button.test-page').length")
+        seen["drawer"] = j2("[document.querySelectorAll('#dbody button.test-page').length, document.querySelectorAll('#dbody a.test-page').length]")
         state2 = j2("[EXPLAIN === null, !!TEST_PAGES, !!document.getElementById('explainPop'), document.querySelectorAll('#sgToasts > *').length]")
         j2("closeDrawer()")
         other = [c for c in cons2 if "/api/explanations" not in c[1]]
         failed_load = [c for c in cons2 if "/api/explanations" in c[1]]
         check("…with GET explanations failing, Labs, the heatmap, the Overview and the drawer draw today's links and no ? button, with no script error and no message shown",
               all(v[0] == 0 and v[1] >= 5 and v[2] == 0 for v in (seen["Labs"], seen["heatmap"])) and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1
-              and seen["drawer"] == 0 and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
+              and seen["drawer"][0] == 0 and seen["drawer"][1] >= 1 and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
               [seen, state2, toasts, errs2, other, failed_load])
     except Exception as e:
         check("Explanations (#1520) with GET explanations failing ran", False, stopped(e))
