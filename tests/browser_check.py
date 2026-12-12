@@ -6538,7 +6538,7 @@ def main():
                 strict.wait_for_selector(sel, state="attached", timeout=10000)
             groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
             check("under the CSP: Install's scripts run on Settings, its sidebar in two parts, You and Install (#266, #991; This person the profile's page's, #1166)", groups ==
-                  ["§You", "Sign-in and security", "This device", "Display",
+                  ["§You", "Sign-in and security", "This device", "Display", "Report a problem",   # (#1118)
                    "§Install", "General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)",
                    "Outside connections", "About"], groups)   # (#1114: Lab name matches, the profile's card alone; #1153: Install in order)
             check("…and your menu offers Settings, opening You, and no Account, Display or Admin (#991)",
@@ -31555,8 +31555,8 @@ def main():
             sdb.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=1", (uid2,))
             zb.goto(base + "/settings.html")
             zb.wait_for_selector("#sec-dates select", state="attached", timeout=10000)
-            check("no profile: Settings shows You's groups alone (their own: Sign-in and security first, #991; Display), says how to get a profile, and no profile choice",
-                  zb.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.dataset.group).join()") == "security,device,display"
+            check("no profile: Settings shows You's groups alone (their own: Sign-in and security first, #991; Display; Report a problem, #1118), says how to get a profile, and no profile choice",
+                  zb.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.dataset.group).join()") == "security,device,display,report"
                   and zb.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()") == "sec-appearance,sec-dates,sec-units"
                   and zb.is_visible("#noProfiles") and zb.locator("#noProfiles a[href='guide.html?new']").count() == 1
                   and zb.is_hidden("#profile") and zb.evaluate("document.getElementById('groupTitle').textContent") == "Sign-in and security",
