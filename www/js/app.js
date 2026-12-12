@@ -78,7 +78,7 @@ function switchTab(t, view, push) {
   { const b = $("#tab-" + t); $("#tabTitle").textContent = b.textContent; viewTitle([b.textContent, PROFILE && PROFILE.name].filter(Boolean).join(" · "), changed && booted && b.textContent); }   // "Labs · Ben · Sanguity"; said once opened (#209), from the tab bar too: its links' aria-current isn't reliably said (#1075)
   // the records bar: its period, on every tab with time (#171); each tab's own filters are in the tab (the Timeline's
   // kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192)
-  $(".filters").style.display = t === "overview" ? "none" : "";
+  $(".filters").style.display = t === "overview" || t === "documents" ? "none" : "";   // (Documents: a Year facet instead, documents.js)
   renderAll();
   if (changed) window.scrollTo({top: 0, left: 0, behavior: "instant"});   // each tab starts at the top
   tabAddress(push && !over);   // #208: a new entry when the tab or its view changed (#442)
@@ -163,6 +163,7 @@ function renderAll() {
   else if (state.tab === "costs") renderCosts();
   else if (state.tab === "health") renderHealth();
   else if (state.tab === "medications") renderMedications();   // medications.js (#275)
+  else if (state.tab === "documents") renderDocuments();   // documents.js (documents 1, #1399)
   else renderOverview();
   phoneBar();   // on a phone, Body's and Labs' period beside Show (core.js, #615)
   labAgain();   // a lab's panel in the drawer, for the period now shown (lab-panel.js, #296)
@@ -171,7 +172,7 @@ function renderAll() {
 /* the parts of the records each tab shows (store.js, #271): when one changes (a dose logged, an entry or an edit
    saved), the tab shown is drawn again in place, its scroll and focus kept; the others are drawn when they're opened */
 const TAB_SHOWS = {overview: ["events", "labs", "medications"], health: ["events"], medications: ["events", "medications"],
-  timeline: ["events", "medications", "journal"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
+  timeline: ["events", "medications", "journal"], documents: ["events"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
 storeOn(STORE_PARTS, parts => {
   if (parts.has("medications")) doseOffer();
   if (booted && TAB_SHOWS[state.tab].some(p => parts.has(p))) keepFocus(renderAll);

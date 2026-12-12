@@ -3786,6 +3786,40 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 /* on a phone the ranges on a line of their own, at the card's edge: after the rule above, whose margin pushed them 8 px in,
    so a line that fit in base.css's fallback by a pixel went onto two in Inter and Body's workouts card moved (#1316) */
 @media (max-width:640px){ .ov-cal-key .hint{margin:0;flex-basis:100%} }
+
+/* the Documents tab (documents 1, #1399; documents.js): its search, sort and Filters on one row; the facets beside the
+   list, a sheet on a phone (Filters); each row a button: the record's kind icon, its title, "date · Kind · Source"
+   ("date · Kind" on a phone), and the words around a match in its text */
+.doc-tools{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-3)}
+.doc-tools>.search-box{flex:1 1 16em;max-width:32em}
+.doc-tools>.search-box>input{width:100%}
+.doc-body{display:grid;grid-template-columns:minmax(10em,14em) minmax(0,1fr);gap:var(--sp-4);align-items:start}
+.doc-body>.doc-main:only-child{grid-column:1/-1}
+#docFacets{display:grid;gap:var(--sp-3);min-width:0}
+#docFacets:empty{display:none}
+.doc-facet{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
+.doc-facet>legend{font-weight:var(--fw-semibold);font-size:var(--fs-3);padding:0;margin-bottom:var(--sp-1)}
+.doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
+.doc-check>input{flex:none}
+.doc-check .muted{color:var(--muted)}
+.doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
+.doc-list{list-style:none;margin:0;padding:0;display:grid}
+.doc-list>li+li{border-top:1px solid var(--grid)}
+.doc-row{display:flex;gap:var(--sp-3);align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:var(--r-sm);
+  padding:var(--sp-2);color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.doc-row:hover{background:var(--hover)}
+.doc-row>.doc-ico{flex:none;margin-top:2px;color:var(--muted)}
+.doc-txt{display:grid;gap:2px;min-width:0}
+.doc-t{color:var(--ink);font-weight:var(--fw-medium);overflow-wrap:anywhere}
+.doc-m{color:var(--muted);font-size:var(--fs-2)}
+.doc-snip{color:var(--ink2);font-size:var(--fs-2);overflow-wrap:anywhere}
+.doc-more{margin-top:var(--sp-3)}
+.doc-more:empty,.doc-empty:empty{display:none}
+.doc-sheet>#docFacets{display:grid}
+@media (max-width:700px){
+  .doc-body{grid-template-columns:minmax(0,1fr)}
+  .doc-src{display:none}
+}
 }   /* end of @layer pages */
 
 @layer utilities {
