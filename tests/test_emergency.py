@@ -3,7 +3,7 @@
 
 - Nothing on it by itself: a card never saved is empty whatever the records hold; the records only suggest (allergies
   with their reactions, "No known allergies" only when a record says so, the blood type from a lab result and the one
-  typed, the contacts, the current medications with their dose from Sanguity's own list, the active problems, the
+  typed, the contacts, the current medications with their dose from Sanguity's own list, the current conditions, the
   care team from the visits, insurance plans, key documents on file, the birth date and the latest weight), and a
   suggestion on the card (added from it, or in its words) isn't offered again.
 - The "changed since" note: a suggestion there wasn't when the card was saved is new, counted, and the card unchanged.
@@ -528,6 +528,15 @@ class Problems(unittest.TestCase):
                          "a tie goes to the current status; a dated record beats an undated one; a source once, case aside")
         self.assertEqual(problems.conditions(None), [])
         self.assertEqual(problems.conditions({"problems": None}), [])
+
+    def test_card_suggests_the_current_conditions(self):
+        data = {"problems": [{**COND, "name": "Hodgkin lymphoma", "status": "Relapse", "date": "2024-02-01"},
+                             {**COND, "name": "Hypothyroidism", "status": ""},
+                             {**COND, "name": "Asthma", "status": "Active", "date": "2010-06-01"},
+                             {**COND, "name": "Asthma", "status": "Resolved", "date": "2022-03-01"}]}
+        self.assertEqual(emergency.condition_lines(data), ["Hodgkin lymphoma", "Hypothyroidism"],
+                         "relapse and no status are current; asthma resolved since")
+        self.assertEqual(emergency.condition_lines(DATA), ["Asthma"], "the card's fixture as before")
 
 
 class Api(unittest.TestCase):
