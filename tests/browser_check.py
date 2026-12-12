@@ -31229,6 +31229,30 @@ def main():
             check("…with no clipboard for the page (plain HTTP), Copy details copies them anyway, or shows them selected in a field that says to press "
                   "Ctrl+C, and Escape closes it, focus back on the menu's button (#1733: nothing selected, “Selected” said)",
                   "stopped" not in got1733 and (copied1733 or (shown1733 and got1733["after"] == [0, "userMenuBtn"])), got1733)
+            # (#1733's review) its dialog only shows: a "Confirm it's you" waiting on Settings (an admin's reset in Accounts,
+            # admin.js REAUTH) is still waiting after Copy details opens it, and after it's closed; another action cancels it
+            nr = zctx[USER2].new_page()
+            nr.add_init_script("delete Navigator.prototype.clipboard;")
+            got1733r = {}
+            try:
+                nr.goto(base + "/settings.html?profile=1#you")
+                nr.wait_for_function("typeof cancelReauth === 'function' && !navigator.clipboard && !!document.querySelector('#userMenuList .copy-btn')", timeout=20000)
+                nr.evaluate("REAUTH = {cancel: () => { window.sgReauthCancelled = true; }}; window.sgSeq = REAUTH_SEQ;")
+                nr.click("#userMenuBtn")
+                nr.wait_for_selector("#userMenuList .copy-btn", state="visible", timeout=5000)
+                nr.click("#userMenuList .copy-btn")
+                nr.wait_for_selector("dialog.sg-ask[open] textarea", timeout=5000)
+                nr.keyboard.press("Escape")
+                nr.wait_for_timeout(200)
+                got1733r = nr.evaluate("({waiting: !!REAUTH && !window.sgReauthCancelled, seq: REAUTH_SEQ === window.sgSeq, open: document.querySelectorAll('dialog[open]').length})")
+                nr.evaluate("cancelReauth()")
+                got1733r["other"] = nr.evaluate("!!window.sgReauthCancelled")
+            except Exception as e:
+                got1733r["stopped"] = stopped(e)
+            finally:
+                nr.close()
+            check("…and its dialog leaves a pending “Confirm it's you” waiting, as only another action cancels it (#1733's review, #1583)",
+                  got1733r == {"waiting": True, "seq": True, "open": 0, "other": True}, got1733r)
             lp = zctx[USER2].new_page()
             lp.goto(base + "/login.html")
             lp_text = lp.evaluate("document.body.textContent")
