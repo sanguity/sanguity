@@ -45,7 +45,7 @@ class SettingError(ValueError):
 
 class Setting:
     def __init__(self, key, section, label, default, check, scope="profile", private=True, kind=None, help="",
-                 merge=False, reread=False, screen=True, env=None, confirm=None, records=False):
+                 merge=False, reread=False, screen=True, env=None, confirm=None, records=False, readers=None):
         self.key, self.section, self.label, self.default, self.check = key, section, label, default, check
         # (#998) an install setting whose change is confirmed first: confirm(db, before, after, request, session) ->
         # None when there's nothing to ask, else {"count", "message", "type", "title", "action"}; the change is made
@@ -56,6 +56,7 @@ class Setting:
         self.reread = reread   # a stored value is checked again when read: its check gives older values in today's terms
         # (or this function does it, when given one)
         self.screen = screen   # shown on the Settings screen (False: kept for a page of its own, like the guide's, #199)
+        self.readers = readers   # "editor": left out of what a viewer is given (merged, role="viewer"): owners and editors read it
         self.records = records   # the records carry it (#1135: keyDocs): a change moves the profile's records' revision
 
     def clean(self, value):
@@ -1220,6 +1221,7 @@ LEGACY = {"ranges.birthDate": "person.birthDate", "ranges.sex": "person.sex"}   
 # Not on the Settings screen: the journal's card on the Timeline tab changes them (journal.js). Sealed: symptom names
 # are health information.
 from . import journal as _journal
+from .importers import _payments   # (#1164) the choice a payments file is read with
 
 
 def _groups_check(v):
@@ -1233,6 +1235,22 @@ section("costs", "Costs", "The month a tax year starts in, for Costs' tax-year r
 # (#1165) on Settings → Dashboard too, as Costs' own (taxreport.py, #1136)
 define("costs.taxStart", "costs", "Tax year starts in", 1, whole(1, 12, "The tax year's first month"), kind="month",
        private=False, help="The tax-year report on Costs sums the payments from this month. January is the calendar year.")
+
+
+def payment_choices(v):
+    """(#1164) What counts as care in each kind of payments file, as the last import of it chose."""
+    if not isinstance(v, dict) or not set(v) <= set(_payments.FORMATS):
+        raise SettingError("Payments files' choices are one per kind of file: firefly, actual, ofx or qif.")
+    try:
+        return {k: _payments.clean_choice(x) for k, x in v.items()}
+    except ValueError as e:
+        raise SettingError(str(e)) from None
+
+
+define("costs.paymentChoices", "costs", "Payments files: what counts as care", {}, payment_choices,
+       kind="paymentChoices", screen=False, readers="editor",
+       help="What counts as care in each kind of payments file, remembered from the last import of it: only those "
+            "payments are kept.")
 section("journal", "Journal", "Symptom groups: your own named sets of symptoms, logged in one go.")
 define("journal.groups", "journal", "Symptom groups", [], _groups_check, kind="groups", screen=False,
        help="Named sets of symptoms, such as “Migraine day”: headache, nausea, light sensitivity. Each is logged with "
@@ -1669,10 +1687,11 @@ def shown_to(key, is_admin):
     return is_admin or d.scope != "install" or d.section in MEMBER_SECTIONS
 
 
-def merged(db, pid, uid, is_admin=True):
+def merged(db, pid, uid, is_admin=True, role=None):
     """What GET /api/profiles/{pid}/settings returns: the object settings.json used to be, every key filled in (for
-    someone who isn't an admin, the install's only where shown_to)."""
-    return carried(db, pid, nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)}))
+    someone who isn't an admin, the install's only where shown_to; for a viewer, not what's read by editors only)."""
+    return carried(db, pid, nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)
+                                  and not (role == "viewer" and SETTINGS[k].readers == "editor")}))
 
 
 def _lab_lists(cfg):
