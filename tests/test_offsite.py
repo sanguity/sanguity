@@ -3,17 +3,19 @@
 the caller's own, as off-site copies and the key envelope use, pinned by vectors computed apart from this code; such
 keys are never cached, need no key file, and refuse plaintext; and offsite's outer key, seal_file and unseal_file
 (any change, cut, hostile header or wrong key refused, nothing left behind), object names and check_name; and the
-recovery phrase, 128 random bits as 10 words of EFF's large wordlist, whose errors never echo a word. Fictional
-data and fictional keys only.
+recovery phrase, 128 random bits as 10 words of EFF's large wordlist, whose errors never echo a word; and the key
+envelope under the phrase's scrypt key (wrong phrase known before decrypting, any change or odd shape refused), its
+numbered names and the writer lease. Fictional data and fictional keys only.
 
   python3 tests/test_offsite.py
 """
-import hashlib, os, re, stat, sys, tempfile, time, unittest
+import base64, hashlib, json, os, re, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-offsite-test-")
@@ -44,6 +46,14 @@ V8 = ("53475331ac8a5c8500000000000000001000001b9e15f8efb78052b6aeaafd2f9541b3fb8
       "1a7769bcec78")
 V8_SHA = "ac2f73dfc8a56ce9013c47fa3c5f658d4f575985df48065bda76452c3cf9f55d"
 V9 = "53474531630dcd2900000000000000000000000054cd82fed345e0c961c7c754740cf7f0b72f3291ea1ceb1ccfd8111b3ac02960a9bc8e"
+
+V5 = ("7023bdcb3afd7348461c06cd81fd38ebfda8fbba904f8e3ea9b543f6545da1f2d5432955613f0fcf62d49705242a9af9e61e85dc0d651e40"
+      "dfcf017b45575887")
+V6 = "499ee1637dd8aff7affea14bacb5d57f75f0e616f737dcac6ea4a32f4e49272b"
+V10 = ("53474531a09f2727000000000000000000000000eda35135ad9fcab4d746ba42016654d0b48f01fe818fc19890fc50bdc2abfc8f"
+       "4e99089ce9d0ef41f060738c6da1edc34dd17517dbb6937a2f6dda511400c3e56f49984c6d37c1658b940b049466c39a4b80d277"
+       "7e372cbf4a52df2e7ef7c7190b512f0d2c337dfadc2c177593cfccfe16846a11794675871b3e2ba1786f447400")
+V10_SHA = "bd657773ccb05fa07eb2610ea2d3b192f3d768776107659547e078c3e7632332"
 
 
 def zeros(n):
@@ -556,6 +566,168 @@ class Phrase(unittest.TestCase):
                 finally:
                     offsite.words.cache_clear()
         self.assertEqual(len(offsite.words()), 7776)
+
+
+class Envelope(unittest.TestCase):
+    """offsite: the phrase's scrypt key, the key envelope (the data keys sealed under it), its names, the lease."""
+    E = bytes(range(16))
+    DK = bytes(range(32))
+
+    def test_scrypt_primitive_and_phrase_key(self):                       # V5, V6
+        rfc = Scrypt(salt=b"SodiumChloride", length=64, n=16384, r=8, p=1)
+        self.assertEqual(rfc.derive(b"pleaseletmein").hex(), V5)
+        k = offsite.phrase_key(self.E)
+        self.assertEqual((k.hex(), crypto.key_id(k).hex()), (V6, "a09f2727"))
+        self.assertEqual((offsite.PHRASE_SALT, offsite.SCRYPT), (b"sanguity recovery v1", {"n": 2**15, "r": 8, "p": 1}))
+
+    def test_phrase_key_takes_16_bytes_only(self):
+        for bad in (bytes(15), bytes(17), b"", "x" * 16, None, list(range(16))):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as c:
+                offsite.phrase_key(bad)
+            self.assertEqual(str(c.exception), "A recovery phrase is made from 16 bytes.")
+        self.assertEqual(offsite.phrase_key(bytearray(self.E)).hex(), V6)
+
+    def test_envelope_vector_and_round_trip(self):                         # V10
+        with mock.patch.object(crypto.secrets, "token_bytes", zeros):
+            blob = offsite.seal_envelope(self.E, [self.DK], "zq7-test-uid", 1765497600)
+        self.assertEqual((blob.hex(), hashlib.sha256(blob).hexdigest()), (V10, V10_SHA))
+        self.assertEqual(offsite.open_envelope(blob, self.E),
+                         {"format": 1, "keys": [self.DK], "writer": "zq7-test-uid", "updated": 1765497600})
+
+    def test_order_kept_and_limits_reached(self):
+        keys = [bytes([i]) * 32 for i in range(offsite.MOST_KEYS)]
+        env = offsite.open_envelope(offsite.seal_envelope(self.E, keys, "x" * 64, 0), self.E)
+        self.assertEqual((env["keys"], env["writer"], env["updated"]), (keys, "x" * 64, 0))
+        self.assertTrue(all(type(k) is bytes for k in env["keys"]))
+
+    def test_wrong_phrase_refused_before_decrypting(self):
+        blob = offsite.seal_envelope(self.E, [self.DK], "u", 1)
+        with mock.patch.object(crypto, "_open", side_effect=AssertionError("decrypted")), \
+                mock.patch.object(crypto, "_cipher", side_effect=AssertionError("decrypted")), \
+                self.assertRaises(offsite.WrongPhrase) as c:
+            offsite.open_envelope(blob, bytes(16))
+        self.assertEqual(str(c.exception), "Those words don't open the key envelope at this target.")
+        self.assertIsInstance(c.exception, offsite.Refused)
+
+    def test_tampered_or_cut_envelope(self):
+        blob = offsite.seal_envelope(self.E, [self.DK, bytes(range(32, 64))], "u", 1)
+        for bad in [flip(blob, i) for i in (0, 9, 20, len(blob) - 1)] \
+                + [blob[:n] for n in (0, 7, 8, 20, len(blob) - 1)] + [blob + b"\x00"]:
+            with self.subTest(n=len(bad)), self.assertRaises(offsite.Refused) as c:
+                offsite.open_envelope(bad, self.E)
+            self.assertEqual(str(c.exception), offsite.Refused.ENVELOPE_DAMAGED)
+
+    def test_not_bytes_or_too_big_is_damaged(self):
+        k = offsite.phrase_key(self.E)
+        big = crypto.MAGIC + crypto.key_id(k) + bytes(offsite._ENVELOPE_MOST)   # the right id, but far past 64 keys
+        for bad in (None, "SGE1", 5, big):
+            with self.subTest(bad=type(bad)), \
+                    mock.patch.object(crypto, "_open", side_effect=AssertionError("decrypted")), \
+                    self.assertRaises(offsite.Refused) as c:
+                offsite.open_envelope(bad, self.E)
+            self.assertEqual(str(c.exception), offsite.Refused.ENVELOPE_DAMAGED)
+        with self.assertRaises(ValueError):
+            offsite.open_envelope(offsite.seal_envelope(self.E, [self.DK], "u", 1), bytes(15))
+
+    def test_shape_checked_both_ways(self):
+        DK = self.DK
+        for keys, writer, updated in (([], "u", 1), ([bytes(31)], "u", 1), ([DK, DK], "u", 1), ([DK] * 65, "u", 1),
+                                      ([DK], "", 1), ([DK], "x" * 65, 1), ([DK], "u", -1), ([DK], "u", True)):
+            with self.subTest(writer=writer, updated=updated), self.assertRaises(ValueError):
+                offsite.seal_envelope(self.E, keys, writer, updated)
+        k = offsite.phrase_key(self.E)
+        for body in (b"{}", b"[]", b'{"format":2,"keys":["AA=="],"updated":1,"writer":"u"}', b"not json",
+                     json.dumps({"format": 1, "keys": [base64.b64encode(DK).decode()], "updated": 1, "writer": "u",
+                                 "extra": 1}).encode()):
+            with self.subTest(body=body), self.assertRaises(offsite.Refused):
+                offsite.open_envelope(crypto.seal(body, key=k), self.E)
+
+    def test_more_shapes_refused_on_seal(self):
+        DK = self.DK
+        for keys, writer, updated in ((DK, "u", 1), ("k", "u", 1), (None, "u", 1), ([DK.hex()], "u", 1),
+                                      ([None], "u", 1), ([DK], None, 1), ([DK], b"u", 1), ([DK], "u", 1.0),
+                                      ([DK], "u", "1"), ([DK], "u", None), ([DK], "u", False)):
+            with self.subTest(keys=type(keys), writer=writer, updated=updated), self.assertRaises(ValueError) as c:
+                offsite.seal_envelope(self.E, keys, writer, updated)
+            self.assertNotIn(DK.hex(), str(c.exception))
+            self.assertNotIn(base64.b64encode(DK).decode(), str(c.exception))
+        with self.assertRaises(ValueError):
+            offsite.seal_envelope(bytes(15), [DK], "u", 1)
+
+    def test_more_shapes_refused_on_open(self):
+        k = offsite.phrase_key(self.E)
+        b64 = base64.b64encode(self.DK).decode()
+
+        def body(**over):
+            d = {"format": 1, "keys": [b64], "updated": 1, "writer": "u", **over}
+            return json.dumps(d, separators=(",", ":"), sort_keys=True).encode()
+        bad = [body(format=True), body(format=1.0), body(format="1"), body(keys=[]), body(keys=b64),
+               body(keys=[b64, b64]), body(keys=[b64] * 65), body(keys=[None]), body(keys=[b64.rstrip("=")]),
+               body(keys=[b64[:-2] + "\n="]), body(keys=[b64[:-2] + "9="]),   # "9": the same bytes, not as written
+               body(keys=[base64.urlsafe_b64encode(b"\xff" * 32).decode()]),
+               body(keys=[base64.b64encode(bytes(31)).decode()]), body(writer=""), body(writer="x" * 65),
+               body(writer=5), body(updated=-1), body(updated=True), body(updated=1.5), body(updated="1"),
+               body(updated=None),
+               b'{"format":1,"keys":["' + b64.encode() + b'"],"updated":1,"writer":"u","writer":"v"}',
+               b'{"format":1,"keys":["' + b64.encode() + b'"],"updated":NaN,"writer":"u"}',
+               b'{"format":1,"keys":["' + b64.encode() + b'"],"updated":' + b"9" * 5000 + b',"writer":"u"}',
+               b"\xff\xfe", b"null", b'"x"']
+        for blob in bad:
+            with self.subTest(body=blob[:80]), self.assertRaises(offsite.Refused) as c:
+                offsite.open_envelope(crypto.seal(blob, key=k), self.E)
+            self.assertEqual(str(c.exception), offsite.Refused.ENVELOPE_DAMAGED)
+        self.assertEqual(offsite.open_envelope(crypto.seal(body(), key=k), self.E)["keys"], [self.DK])
+
+    def test_phrase_key_and_keys_not_cached(self):
+        crypto.keyring.reset()
+        before = dict(crypto._ciphers)
+        blob = offsite.seal_envelope(self.E, [self.DK], "u", 1)
+        offsite.open_envelope(blob, self.E)
+        with self.assertRaises(offsite.WrongPhrase):
+            offsite.open_envelope(blob, bytes(16))
+        self.assertEqual(crypto._ciphers, before)
+
+    def test_a_new_phrase_retires_the_old(self):
+        e2, _ = offsite.new_phrase()
+        with self.assertRaises(offsite.WrongPhrase):
+            offsite.open_envelope(offsite.seal_envelope(e2, [self.DK], "u", 1), self.E)
+
+    def test_numbered_names(self):
+        names = ["sanguity-keys.sge", "sanguity-keys-2.sge", "sanguity-keys-10.sge", "sanguity-keys-0.sge",
+                 "x/sanguity-keys-3.sge", "sanguity-backup-20261211-030000.tar.gz.sge"]
+        self.assertEqual(offsite.envelope_names(names),
+                         ["sanguity-keys-10.sge", "sanguity-keys-2.sge", "sanguity-keys.sge"])
+        self.assertEqual(offsite.next_envelope_name(names), "sanguity-keys-11.sge")
+        self.assertEqual(offsite.next_envelope_name([]), "sanguity-keys-1.sge")
+
+    def test_more_names(self):
+        odd = ["sanguity-keys-02.sge", "sanguity-keys-1.sge\n", "Sanguity-keys-4.sge", "sanguity-keys-1234567890.sge",
+               "sanguity-keys-.sge", "sanguity-keys-5.sge.part", None, 7, b"sanguity-keys-6.sge"]
+        self.assertEqual(offsite.envelope_names(odd), [])
+        self.assertEqual(offsite.next_envelope_name(odd), "sanguity-keys-1.sge")
+        self.assertEqual(offsite.next_envelope_name(["sanguity-keys.sge"]), "sanguity-keys-1.sge")
+        self.assertEqual(offsite.envelope_names(iter(["sanguity-keys-3.sge", "sanguity-keys-3.sge"])),
+                         ["sanguity-keys-3.sge"])
+        self.assertEqual(offsite.next_envelope_name(["sanguity-keys-999999998.sge"]), "sanguity-keys-999999999.sge")
+        with self.assertRaises(ValueError):           # a 10-digit name wouldn't be found again
+            offsite.next_envelope_name(["sanguity-keys-999999999.sge"])
+        for name in ("sanguity-keys.sge", "sanguity-keys-1.sge", "sanguity-keys-999999999.sge"):
+            self.assertTrue(offsite.ENVELOPE.fullmatch(name))
+        self.assertIsNone(offsite.ENVELOPE.fullmatch("sanguity-backup-20261211-030000.tar.gz.sge"))
+
+    def test_lease(self):
+        env = {"writer": "other", "updated": 1_000_000}
+        self.assertEqual(offsite.LEASE, 7 * 86400)
+        self.assertTrue(offsite.other_writer(env, "me", 1_000_000 + offsite.LEASE - 1))
+        self.assertFalse(offsite.other_writer(env, "me", 1_000_000 + offsite.LEASE))
+        self.assertFalse(offsite.other_writer({**env, "writer": "me"}, "me", 1_000_001))
+        self.assertTrue(offsite.other_writer(env, "me", 999_000))             # written "in the future": no deletes
+
+    def test_constants(self):
+        self.assertEqual((offsite.ENVELOPE_FORMAT, offsite.MOST_KEYS), (1, 64))
+        self.assertEqual(offsite.ENVELOPE.pattern, r"^sanguity-keys(?:-([1-9]\d{0,8}))?\.sge$")
+        self.assertEqual(offsite.Refused.ENVELOPE_DAMAGED,
+                         "The key envelope at this target failed its integrity check.")
 
 
 if __name__ == "__main__":
