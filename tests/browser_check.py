@@ -37350,6 +37350,8 @@ def main():
                 page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
                 for t in ("overview", "health", "medications", "timeline", "documents", "heatmap", "labs", "costs"):
                     open_tab(t)
+                    if t == "documents":   # its list loads after the tab: sweep the rows, not the loading state
+                        page.wait_for_selector("#docList .doc-row", timeout=10000)
                     settle(300)
                     axe_at(page, f"{theme} {t}", outline=True)
                     if theme == "light":   # (#1061) and at 360 px, with the line a source that stopped syncing shows (app.js syncWarning) shown
