@@ -43,7 +43,7 @@ GOOD = {"_about": "What a lab is, in plain words.", "_review": "A second contrib
                     "checked": ["https://medlineplus.gov/lab-tests/complete-blood-count-cbc/"],
                     "page": "https://medlineplus.gov/lab-tests/complete-blood-count-cbc/", "reviewed": False}],
         "units": [{"units": ["g/dL"], "says": "grams per decilitre",
-                   "text": "Grams in each decilitre, a tenth of a litre, of the fluid tested.", "source": "sanguity"}],
+                   "text": "Grams in each decilitre of the fluid tested.", "source": "sanguity"}],
         "terms": [{"id": "plan-paid", "group": "costs", "term": "Plan paid", "where": ["claim", "costs-claims"],
                    "text": "What the insurance plan paid the provider for this claim, as the claims file says.",
                    "source": "sanguity", "checked": ["https://www.healthcare.gov/glossary/"]}]}
@@ -408,6 +408,29 @@ class Lint(unittest.TestCase):
         self.assertEqual(bad(lambda d: L0(d).update(measures=mcv, allow={"measures": ["Mean corpuscular volume"]})), "")
         for allow in (["high-density"], {"notes": ["high-density"]}, {"why": []}, {"why": "high-density"}):
             self.assertIn("allow must map a field", bad(lambda d: L0(d).update(allow=allow)), allow)
+
+    def test_round_2_bypasses(self):   # each probed by the re-review
+        for term in ("H\u0456gh", "Hi\u00adgh", "\u00be range"):   # a Cyrillic i, a soft hyphen, a vulgar fraction
+            self.assertIn("term must be the words the page shows", bad(lambda d: T0(d).update(term=term)), term)
+        for text in ("Value B12345 here.", "Value x5 here.", "Value B12.5 here.", "It shouldn't be.", "It Shouldn\u2019t be.",
+                     "It shouldnt be.", "Results lowered here.", "Doctors asked."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("Vitamin B12 here.", "HbA1c here.", "CD4 cells.", "T3 and T4.", "An X-ray.", "I think so."):
+            self.assertEqual(explanations.lint(text), [], text)
+        self.assertIn("passes no word besides", bad(lambda d: P0(d).update(text="Results are low here.", allow={"text": ["low"]})))
+        self.assertIn("passes no word besides", bad(lambda d: P0(d).update(text="Results are low here.", allow={"text": ["low."]})))
+        self.assertEqual(bad(lambda d: P0(d).update(text="Called high-density lipoprotein.", allow={"text": ["high-density"]})), "")
+
+    def test_round_2_lists(self):
+        numbers = ("Part II of it.", "Stage XIV here.", "The first test.", "The tenth test.", "Done once.", "Done thrice.",
+                   "A fourfold change.", "A 2-fold change.", "Some % here.", "Ten per cent.", "Some percent.", "A third look.")
+        verdicts = ("It is fine.", "It is worrisome.", "It is critical.", "Greater than that.", "It exceeded it.",
+                    "It exceeds it.", "It can go up.", "It went down.", "It goes up.", "It goes down.", "It is lowish.",
+                    "It is highish.", "It is out-of-range.", "Out - of - range here.", "Out of\nrange.")
+        advice = ("Call a doctor.", "Consult a doctor.", "It must be done.", "It needs care.", "Someone ought to look.",
+                  "Called a doctor.", "Consulted a nurse.")
+        for text in numbers + verdicts + advice:
+            self.assertTrue(explanations.lint(text), text)
 
     def test_allow_is_for_its_own_field(self):
         said = bad(lambda d: L0(d).update(measures="Called high-density lipoprotein.", why="A high one.",
