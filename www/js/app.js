@@ -287,6 +287,8 @@ async function settingsLoad() {
     ME = await m.json();
     if (ME.user.must_change_pw) { location.replace("settings.html#password"); return; }
     if (ME.user.needs_two_factor) { location.replace("settings.html#twofa"); return; }
+    // (household 4, #1669) Start on Household: the app's root, with no profile named (sign-in lands here), opens Household; an address naming a profile or a tab opens it
+    if (ME.household_start && !location.search && !location.hash) { location.replace("household.html"); return; }
     $("#who").textContent = ME.user.username;
     doseOffer();   // none until the records are here (#401)
     // the first-run guide and the empty states (#199): with no profile, make one (guide.html?new)
