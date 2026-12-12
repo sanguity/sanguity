@@ -258,12 +258,13 @@ def check(out, files=None):
 CHOSE_NOTHING = "it returned payments before anything was chosen"
 
 
-def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None):
+def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
     labmap.as_reported, #1337; choose, {format key: choice}, what a CHOOSES importer is given for its format, None
-    for a first read, and hints, the profile's own care words, #1164) and check(), as plain values: {"importer", "problems"} with problems, else
+    for a first read, and hints, the profile's own care words, #1164; scan, a scanned document's pages as plain
+    values, only to an importer that READS_SCAN, #1672) and check(), as plain values: {"importer", "problems"} with problems, else
     {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
     "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
     importer's, dicts, else None)}; None when no importer recognises the
@@ -283,7 +284,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
     from .common import as_reported
     with as_reported((reported or {}).get(mod.NAME)):
-        kw = {"cycle": True} if reads else {"money_out": money} if money else {}
+        kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
+              else {"money_out": money} if money else {})
         chooses = getattr(mod, "CHOOSES", None)
         if chooses:
             kw.update(choose=(choose or {}).get(chooses), hints=list(hints or []))

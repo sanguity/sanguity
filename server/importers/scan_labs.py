@@ -1,0 +1,114 @@
+"""Lab results read from one document's pages: a scanned report (or a PDF) read again for a Quest or Labcorp results
+table (#1672, design 5.3 "The importer").
+
+It is never picked by `detect` (0.0): the job names it, once an owner or editor asks for a document's results to be
+read, and gives it the scan the job made (`ocr.layout`'s pages, as plain strings, `jobs._scan`). Without a scan it
+reads a PDF's text as the PDF importer does and refuses a picture. It reads the results with `pdf_labs`'s own reader,
+so the records carry the same `pdf-labs:` keys: a report read twice, or once from its PDF and once from its scan, is
+a duplicate. There is no `document` event (the document is already stored); each lab detail carries
+`"scan": {"doc": <the document's id>}` instead, the id being the file's name without its extension.
+
+Never a guessed value: on a page read by text recognition, a result whose value is printed as a number that can't be
+read, or as one or two letters alone, is left out with a warning naming its page and line. A text-layer page reads
+exactly as the PDF importer reads it.
+
+Standard library only, like every importer.
+"""
+import re
+
+from . import pdf_labs, pdf_layouts
+from .common import value_number
+
+NAME = "scan-labs"
+LABEL = "Lab results read from a scanned report"
+READS_SCAN = True
+REL = "The report"   # what its warnings call the document
+FILE = re.compile(r"^([A-Za-z0-9_-]{1,64})\.(pdf|png|jpg|jpeg|gif|tif|tiff|webp|bmp)$")
+
+NOT_READ = {"missing": "The document's file couldn't be opened, so nothing was read.",
+            "too_big": "The document is larger than text recognition reads, so it wasn't read.",
+            "unreadable": "The document isn't a PDF or picture that can be read: it may be damaged.",
+            "encrypted": "The PDF is password-protected, so it couldn't be read.",
+            "nopypdf": "Reading PDFs needs the pypdf package, which isn't installed on this server.",
+            "time": "Reading the document took longer than text recognition allows, so it was stopped.",
+            "off": "This server has no text recognition, so a scanned picture can't be read."}
+
+
+def not_read(why):
+    return NOT_READ.get(why, "The document couldn't be read.")
+
+
+def detect(files):
+    return 0.0
+
+
+def _none_warning(n, none):
+    if none == "no text":
+        return f"Page {n}: no words were found on it."
+    if none == "words":
+        return f"Page {n} holds more text than is read of one page, so it was left out."
+    if none == "off":
+        return f"Page {n} is a scanned picture, and this server has no text recognition to read it."
+    return f"Page {n} couldn't be read, so it was left out."
+
+
+def _doubtful(value, lay):
+    v = str(value)
+    return bool(pdf_layouts.is_number(v) and value_number(v, getattr(lay, "DECIMAL_COMMA", None)) is None
+                or re.fullmatch(r"[A-Za-z]{1,2}", v.strip()))
+
+
+def parse(files, scan=None):
+    found = [(rel, path) for rel, path in files.items() if FILE.match(rel)]
+    if len(files) != 1 or len(found) != 1:
+        raise ValueError("A document's results are read from that document alone.")
+    rel, path = found[0]
+    m = FILE.match(rel)
+    doc, ext = m.group(1), m.group(2).lower()
+    warnings, sources = [], []
+    if scan is None:
+        if ext != "pdf":
+            raise ValueError("A scanned picture is read by text recognition first.")
+        try:
+            pages = pdf_labs._pages(rel, path)
+        except ValueError as e:
+            raise ValueError(str(e)) from None
+        sources = ["layer"] * len(pages)
+    else:
+        pages = []
+        for n, p in enumerate(scan["pages"], 1):
+            sources.append(p.get("source"))
+            if p.get("none"):
+                warnings.append(_none_warning(n, p["none"]))
+                pages.append("")
+            else:
+                pages.append("\n".join(p["lines"]))
+        k = len(pages)
+        if scan.get("capped") == "pages":
+            warnings.append(f"Only the first {k} of its {scan['count']} pages were read." if scan.get("count") is not None
+                            else f"Only its first {k} pages were read.")
+        elif scan.get("capped") == "time":
+            warnings.append(f"Reading stopped after {scan.get('minutes')} minutes, with {k} of its pages read.")
+    if not any(pdf_labs._lines(t) for t in pages if t):
+        raise ValueError("No words were read from it, so it has no results to show.")
+    hits = pdf_labs._layout_for(pdf_labs._lines(pages[0] or ""))
+    if not hits:
+        raise ValueError(f"It isn't a lab report layout Sanguity knows. It can read reports from {pdf_labs._labels()}.")
+    if len(hits) != 1:
+        raise ValueError(f"It looks like more than one lab's layout ({', '.join(h.LABEL for h in hits)}), so it wasn't read.")
+    lay = hits[0]
+    at = []
+    results, meta, problems = pdf_labs._read_report(REL, pages, lay, at=at)
+    warnings += pdf_labs._report_warnings(REL, lay, problems, where="the document")
+    kept = []
+    for r, (p, n) in zip(results, at):
+        if sources[p - 1] == "ocr" and _doubtful(r["value"], lay):
+            warnings.append(f"Page {p} line {n}: the value {r['value']!r} of {r['name']} couldn't be read for certain, "
+                            "so it was left out. Check it in the document.")
+        else:
+            kept.append(r)
+    if not kept:
+        raise ValueError(f"It looks like a {lay.LABEL} report, but no results could be read from it.")
+    data = pdf_labs._build([{"rel": REL, "layout": lay, "results": kept, "meta": meta, "digest": pdf_labs._sha16(path)}],
+                           warnings, document=False, scan={"doc": doc})
+    return {"data": data, "warnings": warnings}
