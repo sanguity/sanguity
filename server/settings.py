@@ -1687,9 +1687,10 @@ def shown_to(key, is_admin):
     return is_admin or d.scope != "install" or d.section in MEMBER_SECTIONS
 
 
-def merged(db, pid, uid, is_admin=True, role=None):
+def merged(db, pid, uid, is_admin=True, role="viewer"):
     """What GET /api/profiles/{pid}/settings returns: the object settings.json used to be, every key filled in (for
-    someone who isn't an admin, the install's only where shown_to; for a viewer, not what's read by editors only)."""
+    someone who isn't an admin, the install's only where shown_to; for a viewer, which is the role when none is given,
+    not what's read by editors only)."""
     return carried(db, pid, nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)
                                   and not (role == "viewer" and SETTINGS[k].readers == "editor")}))
 
