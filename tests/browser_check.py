@@ -31521,7 +31521,11 @@ def main():
             got1733r = {}
             try:
                 nr.goto(base + "/settings.html?profile=1#you")
-                nr.wait_for_function("typeof cancelReauth === 'function' && !navigator.clipboard && !!document.querySelector('#userMenuList .copy-btn')", timeout=20000)
+                # and the page's start done to the group the address names (Sign-in and security): showing a group cancels
+                # what waits (settings-nav.js shown, #1583), so a "Confirm it's you" put in before it, as the page's own
+                # settings were still on their way under load, was cancelled by the page and not by Copy details
+                nr.wait_for_function("typeof cancelReauth === 'function' && !navigator.clipboard && !!document.querySelector('#userMenuList .copy-btn')"
+                                     " && SET_NAV?.current()?.id === 'security'", timeout=20000)
                 nr.evaluate("REAUTH = {cancel: () => { window.sgReauthCancelled = true; }}; window.sgSeq = REAUTH_SEQ;")
                 nr.click("#userMenuBtn")
                 nr.wait_for_selector("#userMenuList .copy-btn", state="visible", timeout=5000)
