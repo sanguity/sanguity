@@ -5362,6 +5362,107 @@ def explain_check(check, browser, base, cookies):
         check("…a renamed lab: the button and heading say the rename, the text is Hemoglobin's",
               nm == "What is Hgb (mine)?" and got4["label"] == "What is Hgb (mine)?" and got4["title"] == "Hgb (mine)"
               and hgb["measures"] in got4["text"] and hgb["why"] in got4["text"], [nm, got4])
+        # ---- the heatmap's grid and table, the Overview's tiles and the drawer's results (Task 2 of #1520)
+        texts = {"Labs row": hgb_text, "chart header": got3["text"]}
+        js("explainPop().hidePopover()")
+        # a redraw while it's open (#1520 review): Labs' list drawn again while Hemoglobin's ? holds it open, focus on
+        # that ?; the popover follows the ? drawn in its place (open, that one expanded and focused) or closes, focus
+        # never left on nothing
+        page.click("label[for=s_Hemoglobin] button.test-page")
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        js("renderLabs()")
+        page.wait_for_timeout(50)
+        re_l = js(f"""(() => {{ const p = document.getElementById('explainPop'), b = ({ROW_Q})('Hemoglobin'), a = document.activeElement;
+          return [p.matches(':popover-open'), explainOpen.from === b, b.getAttribute('aria-expanded'), a === b, a === document.body || !a]; }})()""")
+        check("…Labs drawn again while its ? holds the popover open: the popover follows the new ? (expanded, focused), focus not left on the page",
+              re_l == [True, True, "true", True, False], re_l)
+        page.keyboard.press("Escape")
+        esc_l = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === ({ROW_Q})('Hemoglobin')]")
+        check("…and Escape then gives focus back to the new ?", esc_l == [False, True], esc_l)
+        tab_click(page, "#tab-labs")
+        page.click("#labsView button[data-view=heatmap]")
+        page.wait_for_function("!!document.querySelector('#hm g.hm-tq')", timeout=10000)
+        js("window.__open = []; window.__realOpen = window.open; window.open = (...a) => { window.__open.push(a); return null; }; null")
+        try:
+            hit = js("""(() => { const c = document.querySelector('#hm g.hm-tq circle[data-ex="Hemoglobin"]'); if (!c) return null;
+              c.dispatchEvent(new MouseEvent('click', {bubbles: true})); return c.closest('g').querySelector('title').textContent; })()""")
+            got5 = js(POP)
+            grid = [hit, got5 and got5["open"], got5 and got5["label"], js("window.__open"), js("state.tab")]
+            if got5:
+                texts["heatmap grid"] = got5["text"]
+            js("explainPop().hidePopover()")
+            js("window.__open = []; document.querySelector('#hm g.hm-tq circle[data-tp]').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
+            tp1 = js("(() => { const c = document.querySelector('#hm g.hm-tq circle[data-tp]'); return [c.dataset.tp, c.closest('g').querySelector('title').textContent]; })()")
+            opened = js("window.__open")
+        finally:
+            js("window.open = window.__realOpen; null")
+        check("…the heatmap's grid: an explained lab's ? opens the popover (no new tab), a page-only lab's still opens its page alone",
+              grid == ["What is Hemoglobin?", True, "What is Hemoglobin?", [], "labs"] and tp1[1].startswith("What is this test? ")
+              and opened == [[tp1[0], "_blank", "noopener,noreferrer"]], [grid, tp1, opened])
+
+        # a redraw while it's open (#1520 review): the ? that opened it drawn again in its place; the popover follows the
+        # new one, or closes, and focus never ends up on nothing
+        js("""document.querySelector('#hm g.hm-tq circle[data-ex="Hemoglobin"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))""")
+        js("renderHeatmap()")
+        page.wait_for_timeout(50)
+        re_g = js("""(() => { const p = document.getElementById('explainPop'), f = explainOpen.from;
+          return [p.matches(':popover-open'), !!f && f.isConnected, !!f && !!f.querySelector?.('circle[data-ex="Hemoglobin"]')]; })()""")
+        check("…the heatmap drawn again while its ? holds the popover open: the popover follows the new ?", re_g == [True, True, True], re_g)
+        js("explainPop().hidePopover()")
+
+        js("state.tables.add('#hm'); renderHeatmap()")
+        page.wait_for_function("!!document.querySelector('#hmTable th')", timeout=10000)
+        try:
+            tbl = js("""(() => { const out = {a: 0, b: 0, bad: []};
+              for (const th of document.querySelectorAll('#hmTable tbody th')) {
+                const t = th.querySelector('.test-page'); if (!t) continue;
+                if (t.tagName === 'BUTTON') out.b++; else if (t.tagName === 'A') out.a++;
+              }
+              const rows = SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.pts.some(p => p[2] != null || p[3] != null));
+              out.wb = rows.filter(s => explainLab(s.name)).length; out.wa = rows.filter(s => !explainLab(s.name) && testPage(s.name)).length;
+              return out; })()""")
+            page.click('#hmTable th button.test-page[aria-label="What is Hemoglobin?"]')
+            page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+            got6 = js(POP)
+            texts["heatmap table"] = got6["text"]
+            js("explainPop().hidePopover()")
+        finally:
+            js("state.tables.delete('#hm'); renderHeatmap()")
+        check("…its table: a ? button per explained lab, a link per page-only lab",
+              tbl["b"] == tbl["wb"] > 0 and tbl["a"] == tbl["wa"] > 0 and got6["label"] == "What is Hemoglobin?", [tbl, got6["label"]])
+
+        tab_click(page, "#tab-overview")
+        page.wait_for_function("!!document.querySelector('#view-overview .tile-tq')", timeout=10000)
+        ov = js("""(() => { const b = [...document.querySelectorAll('#view-overview .tile-tq > button.test-page')].find(x => x.getAttribute('aria-label') === 'What is Hemoglobin?');
+          return b && [b.previousElementSibling?.classList.contains('tile'), !b.closest('.tile'), !document.querySelector('#view-overview .tile button.test-page, #view-overview .tile a.test-page')]; })()""")
+        page.click('#view-overview .tile-tq > button.test-page[aria-label="What is Hemoglobin?"]')
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        got7 = js(POP)
+        texts["Overview tile"] = got7["text"]
+        check("…the Overview: an explained key lab's ? is a button beside the tile, not in it; activating it stays on the Overview",
+              ov == [True, True, True] and got7["label"] == "What is Hemoglobin?" and js("state.tab") == "overview" and not js("!!document.querySelector('#drawer[open]')"),
+              [ov, got7["label"], js("state.tab")])
+        js("explainPop().hidePopover()")
+
+        js("(() => { const p = SERIES.find(s => s.name === 'Hemoglobin').pts.at(-1); return openEvent(EV.find(e => e.k === 'lab' && e.res?.some(([, q]) => q === p))); })()")   # its latest draw
+        page.wait_for_function("!!document.querySelector('#drawer button.test-page[aria-label=\"What is Hemoglobin?\"]')", timeout=10000)
+        title_was = js("document.getElementById('dtitle').textContent")
+        page.click('#drawer button.test-page[aria-label="What is Hemoglobin?"]')
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        got8 = js(POP)
+        texts["drawer row"] = got8["text"]
+        dr = [js("document.getElementById('drawer').open"), js("document.getElementById('dtitle').textContent") == title_was,
+              js("!!document.querySelector('#charts .chart') && state.tab === 'labs'"), js("document.getElementById('explainPop').parentElement.id")]
+        check("…the drawer's results: an explained row's ? opens the popover; the row's chart isn't opened and the drawer stays",
+              got8["label"] == "What is Hemoglobin?" and dr[:3] == [True, True, False] and dr[3] == "drawer", [got8["label"], dr])
+        js("explainPop().hidePopover()")
+        js("closeDrawer()")
+
+        mine = js("(() => { const s = SERIES.find(x => x.name === 'Hemoglobin'); return s.pts.flatMap(p => [String(p[5] || fmtNum(p[1])), fmtD(p[0])]).concat([s.unit]); })()")
+        alltext = set(texts.values())
+        leaks = sorted({w for w in mine + ["High", "Low", "Flagged", "Normal", "range"] for t in alltext if w and w in t})
+        check("…the popover's text is the same from all six places and holds none of each row's value, date, unit or flag word",
+              len(texts) == 6 and len(alltext) == 1 and not leaks, [sorted(texts), len(alltext), leaks])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -23175,27 +23276,37 @@ def main():
             check("…following the list's ? leaves its lab ticked or not as it was", went and js("document.getElementById('s_WBC').checked") == was, [went, was])
             open_tab("heatmap")
             settle(400)
-            hm_tp = js("[...document.querySelectorAll('#hm g.hm-tq')].map(g => [g.querySelector('circle').dataset.tp, g.querySelector('title').textContent])")
-            hm_want = js("SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.pts.some(p => p[2] != null || p[3] != null) && testPage(s.name)).length")
+            # (#1520) an explained lab's ? opens its explanation in the page (data-ex; explain_check); one with a page alone
+            # opens the page (data-tp)
+            hm_tp = js("[...document.querySelectorAll('#hm g.hm-tq')].map(g => { const c = g.querySelector('circle'); return [c.dataset.tp || 'ex:' + c.dataset.ex, g.querySelector('title').textContent]; })")
+            hm_rows_q = "SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.pts.some(p => p[2] != null || p[3] != null))"
+            hm_want = js(hm_rows_q + ".filter(s => explainAny(s.name)).length")
+            hm_ex = js(hm_rows_q + ".filter(s => explainLab(s.name)).map(s => 'ex:' + s.name)")
             js("window.__open = []; window.__realOpen = window.open; window.open = (...a) => { window.__open.push(a); return null; }; null")
-            js("document.querySelector('#hm g.hm-tq circle').dispatchEvent(new MouseEvent('click', {bubbles: true}))")   # under its icon (#257)
+            js("document.querySelector('#hm g.hm-tq circle[data-tp]').dispatchEvent(new MouseEvent('click', {bubbles: true}))")   # under its icon (#257)
             opened = js("window.__open")
             js("window.open = window.__realOpen; null")
-            check("…the heatmap's grid has a ? beside each such lab's name, opening its page alone in a new tab with no referrer",
-                  hm_tp and len(hm_tp) == hm_want and all(u in tp_urls and n.startswith("What is this test? ") for u, n in hm_tp)
-                  and opened == [[hm_tp[0][0], "_blank", "noopener,noreferrer"]] and js("state.tab") == "labs", [hm_tp[:2], hm_want, opened])
+            hm_page = [t for t in hm_tp if not t[0].startswith("ex:")]
+            check("…the heatmap's grid has a ? beside each such lab's name, a page-only lab's opening its page alone in a new tab with no referrer",
+                  hm_tp and len(hm_tp) == hm_want and hm_page and all(u in tp_urls and n.startswith("What is this test? ") for u, n in hm_page)
+                  and sorted(u for u, _ in hm_tp if u.startswith("ex:")) == sorted(hm_ex)
+                  and all(n == f"What is {js('n => nice(n)', u[3:])}?" for u, n in hm_tp if u.startswith("ex:"))
+                  and opened == [[hm_page[0][0], "_blank", "noopener,noreferrer"]] and js("state.tab") == "labs", [hm_tp[:2], hm_want, hm_ex, opened])
             js("state.tables.add('#hm'); renderHeatmap()")
             settle(300)
             hmt = js(TP_LINKS, "#hmTable th a.test-page")
-            check("…its table has the links themselves, for the keyboard (the grid is one picture)", len(hmt) == hm_want and not tp_bad(hmt, "heatmap table"),
-                  [len(hmt), hm_want, tp_bad(hmt, "heatmap table")[:3]])
+            hmb = js("document.querySelectorAll('#hmTable th button.test-page').length")
+            check("…its table has the links and buttons themselves, for the keyboard (the grid is one picture)",
+                  len(hmt) == hm_want - len(hm_ex) and hmb == len(hm_ex) and not tp_bad(hmt, "heatmap table"),
+                  [len(hmt), hmb, hm_want, len(hm_ex), tp_bad(hmt, "heatmap table")[:3]])
             js("state.tables.delete('#hm'); renderHeatmap()")
             open_tab("overview")
             settle(400)
-            ov_tp = js("""[...document.querySelectorAll('#view-overview .tiles .tile')].filter(t => t.dataset.lab).map(t => [t.dataset.lab,
-              t.parentElement.classList.contains('tile-tq') ? t.parentElement.querySelector('a.test-page').getAttribute('href') : null])""")
-            check("…each Overview lab tile with a page has a ? beside it, outside the tile's own button",
-                  ov_tp and all((u is not None) == js("n => !!testPage(n)", n) for n, u in ov_tp) and any(u for _, u in ov_tp)
+            # (#1520) the tile's partner: its page's href, or "button" for an explained lab's ?
+            ov_tp = js("""[...document.querySelectorAll('#view-overview .tiles .tile')].filter(t => t.dataset.lab).map(t => { const q = t.parentElement.classList.contains('tile-tq') && t.parentElement.querySelector('.test-page');
+              return [t.dataset.lab, !q ? null : q.tagName === 'BUTTON' ? 'button' : q.getAttribute('href')]; })""")
+            check("…each Overview lab tile with a page or an explanation has a ? beside it, outside the tile's own button",
+                  ov_tp and all(u == js("n => explainLab(n) ? 'button' : testPage(n)?.url ?? null", n) for n, u in ov_tp) and any(u and u != "button" for _, u in ov_tp)
                   and not js("document.querySelector('#view-overview .tile a, #view-overview button a')")
                   and not tp_bad(js(TP_LINKS, "#view-overview a.test-page"), "Overview"), ov_tp)
             went = js(follow, "#view-overview .tile-tq a.test-page")
@@ -23228,11 +23339,18 @@ def main():
             check("…with text at 150% and 200% at 360 and 412 px no key lab's name runs under its ? or out of its tile (#655)", not bad655, bad655)
             js("openEvent(EV.filter(e => e.k === 'lab' && DATA.details[e.id]).pop())")
             settle(400)
+            # (#1520) a component with an explanation has a ? button (explain_check), one with a page alone the link
             dr = js(TP_LINKS, "#dbody table.data a.test-page")
-            check("…the drawer's results have a ? beside each component with a page", dr and not tp_bad(dr, "drawer"), tp_bad(dr, "drawer")[:3] or dr)
-            went = js(follow, "#dbody table.data a.test-page")
-            check("…following it leaves the drawer open where it was (the row's Show trend isn't made)",
-                  went and js("document.getElementById('drawer').classList.contains('open')") and js("state.tab") == "overview")
+            drb = js("[...document.querySelectorAll('#dbody table.data button.test-page')].map(b => b.getAttribute('aria-label'))")
+            check("…the drawer's results have a ? beside each component with a page or an explanation",
+                  (dr or drb) and not tp_bad(dr, "drawer") and all(n.startswith("What is ") and n.endswith("?") for n in drb), tp_bad(dr, "drawer")[:3] or [dr, drb])
+            went = js(follow, "#dbody table.data a.test-page") if dr else True
+            if drb:
+                js("document.querySelector('#dbody table.data button.test-page').click()")
+                went = went and js("document.getElementById('explainPop').matches(':popover-open')")
+                js("explainPop().hidePopover()")
+            check("…following it (or opening its explanation) leaves the drawer open where it was (the row's Show trend isn't made)",
+                  went and js("document.getElementById('drawer').classList.contains('open')") and js("state.tab") == "overview", [went, dr[:1], drb[:2]])
             # #355, #373: each ? and ✎ in the drawer's results, and the ✎ beside a Labs chart's name, sits on a line of its
             # text, its middle within 1 px of that text's (one on a line of its own fails); in the drawer it overlaps neither
             # the name's button nor the other, and a name's cell is whole 24 px lines, as many as its text has (an icon makes

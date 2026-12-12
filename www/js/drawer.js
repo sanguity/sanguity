@@ -528,7 +528,7 @@ function resultTable(d, ev) {
       c?.val.querySelector("small")?.before(" ");   // "14.1 g/dL" to a screen reader too, not "14.1g/dL"
       return el("tr", {class: chart ? "link" : "", onclick: () => { if (chart) showSeries(sn); }},
         el("td", {}, chart ? el("button", {class: "cell-btn", type: "button", text: shown}) : shown, !looseSame(shown, n) ? el("small", {class: "muted", text: ` · ${n}`}) : null,   // #38
-          SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, testLink(sn, true)),
+          SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, explainButton(sn, true)),
         el("td", {class: out ? "abn" : ""}, c ? c.val : el("span", {class: "val", text: `${v ?? ""} ${u || ""}`.trim()}),   // a value kept with its unit (#270)
           ...rowOrig(rows[i], words && !copied ? p : null, c?.orig?.textContent)),
         el("td", {class: "rng"}, range ? el("span", {class: "rng-t", text: range}) : null,

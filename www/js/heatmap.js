@@ -155,11 +155,12 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
     // a lab kept in two units says which row is which, its unit kept whole (#438)
     const nm = nice(s.name), ry = yOf.get(s), unit = rows.some(o => o !== s && o.name === s.name) ? unitAfter(nm, s.unit) : "";   // (#1695: once)
     const edit = canRename();   // an editor renames a row by its name (#38, rename.js)
-    // "What is this test?" (#163, test-pages.js): a ? in a circle beside the name, clicked (on the circle under the icon,
-    // which takes no clicks itself, #257); by keyboard, the link in the table or a chart
-    const tp = testPage(s.name), nx = LW - (tp ? 24 * k : 8);
-    if (tp) g.push(el("svg:g", {class: "hm-tq"}, el("svg:title", {text: testPageName(s.name, tp)}),
-      el("svg:circle", {cx: LW - 14 * k, cy: ry + rowH / 2, r: 7 * k, "data-tp": tp.url}),
+    // "What is this test?" (#163, #1520, explain.js): a ? in a circle beside the name, clicked (on the circle under the
+    // icon, which takes no clicks itself, #257): a lab with an explanation opens it here (data-ex), one with a page alone
+    // its page (data-tp); by keyboard, the ? in the table or a chart
+    const ex = !!explainLab(s.name), tp = ex ? null : testPage(s.name), nx = LW - (ex || tp ? 24 * k : 8);
+    if (ex || tp) g.push(el("svg:g", {class: "hm-tq"}, el("svg:title", {text: ex ? `What is ${nm}?` : testPageName(s.name, tp)}),
+      el("svg:circle", {cx: LW - 14 * k, cy: ry + rowH / 2, r: 7 * k, ...(ex ? {"data-ex": s.name} : {"data-tp": tp.url})}),
       el("svg:use", {class: "icon", href: `${ICON_SPRITE}#i-circle-question-mark`, x: LW - 21 * k, y: ry + rowH / 2 - 7 * k, width: 14 * k, height: 14 * k})));
     g.push(el("svg:text", {class: "row " + lc + (edit ? " renamable" : ""), x: nx, y: baseY(ry), "text-anchor": "end",
       ...(edit ? {"data-rename": "lab", "data-key": s.name} : {})},   // clicked; by keyboard, the ✎ in the heatmap's table or a chart (#202: the grid is one picture)
@@ -248,6 +249,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   svg.onclick = ev => {
     const d = ev.target.dataset || {}, at = hmAt(ev);
     if (d.rename) { openRename(ev.target, "lab", d.key); return; }
+    if (d.ex) { explainOpen(d.ex, ev.target.closest("g")); return; }   // its explanation, in the page (explain.js, #1520)
     if (d.tp) { window.open(d.tp, "_blank", "noopener,noreferrer"); return; }   // the page's address alone (#163)
     const day = at?.k || (d.day && isoDay(+d.day)); if (!day) return;
     const p = at && cellPts[at.i]?.get(day)?.[at.j];   // the draw that holds the result (#471), not the day's first
@@ -276,7 +278,7 @@ function hmFit(nm, unit, w, cls = "") {
 /* the room the names' column takes for its longest name, its ? and the gaps (#1300), in px: at every width, as
    heatmap() caps it */
 const hmNameW = (rows, cls, k) => Math.max(0, ...rows.map(s => labelW(nice(s.name) + (rows.some(o => o !== s && o.name === s.name) ? unitAfter(nice(s.name), s.unit) : ""), cls)
-  + (testPage(s.name) ? 24 * k : 8) + 4));
+  + (explainAny(s.name) ? 24 * k : 8) + 4));
 /* a label in the names' column, ending 8 px from the grid, or where that's too narrow (#1071: 200% text on a phone)
    from the chart's left edge, cut to fit */
 function hmSide(text, LW, y) {
@@ -348,7 +350,7 @@ function hmTable(rows, cols, grp) {
     const differ = rowRanges(s), ranged = [...byDay.values()].flat().find(p => p[2] != null || p[3] != null);
     const about = [renamedOf("lab", s.name) ? renamedTitle("lab", s.name) : null,   // (the user's rename, not Sanguity's name: #1335)
       differ ? differ.trim() : ranged ? `ref ${rangeWords(ranged)}${s.unit ? " " + s.unit : ""}${ranged.rs === "settings" ? ` (${RANGE_FROM_SETTINGS})` : ""}` : null].filter(Boolean).join("; ");
-    const aboutId = about ? "hmAbout" + (++hmAbout) : null, edit = renameButton("lab", s.name), tq = testLink(s.name, true);   // #163
+    const aboutId = about ? "hmAbout" + (++hmAbout) : null, edit = renameButton("lab", s.name), tq = explainButton(s.name, true);   // #163, #1520
     const name = labOpener(s, "", nice(s.name) + unitAfter(nice(s.name), s.unit));   // its name opens its panel (lab-panel.js, #296)
     for (const b of [name, edit, tq]) if (b && aboutId) b.setAttribute("aria-describedby", aboutId);
     tb.append(el("tr", {}, el("th", {scope: "row", "data-tip": renamedTitle("lab", s.name) + differ}, name,
