@@ -11,7 +11,7 @@ A new field, or a new install or restart setting, is added here in the slice tha
 it doesn't know. An Invalid error names the section and field, never the value."""
 import collections, datetime, logging, math, os, platform, random, re, sqlite3, sys, traceback
 
-from . import (accounts, backup_jobs, config, connections, db as dbm, demo, general, oidc, outside, records, server_settings,
+from . import (accounts, backup_jobs, clock, config, connections, db as dbm, demo, general, oidc, outside, records, server_settings,
                settings, share_links, watch_store)
 
 log = logging.getLogger("sanguity")
@@ -318,7 +318,7 @@ def _sanguity(now):
             "stage": general.STAGE if general.STAGE in STAGES else "none", "schema": len(dbm.SCHEMA),
             "deployment": general.deployment(), "python": "%d.%d" % sys.version_info[:2],
             "sqlite": _version_of(sqlite3.sqlite_version), "arch": arch if arch in ARCHES else "other",
-            "made": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).date().isoformat(),
+            "made": datetime.datetime.fromtimestamp(clock.shown(now), datetime.timezone.utc).date().isoformat(),   # the app's day
             "connected_sources": settings.connected_sources()}
 
 
@@ -458,9 +458,24 @@ def _profiles(db, s):
     return out
 
 
-def build(db, s, now=None):
+def _errors():
+    """ERRORS for the report, newest first: each one's hour (UTC, on the app's clock), thread, class, frames and route."""
+    out = []
+    for e in reversed(list(ERRORS)):
+        hour = datetime.datetime.fromtimestamp(clock.shown(e["created"]), datetime.timezone.utc).strftime("%Y-%m-%dT%H")
+        one = {"hour_utc": hour, "thread": e["thread"], "type": e["type"]}
+        if "route" in e:
+            one["route"] = e["route"]
+        if "frames" in e:
+            one["frames"] = list(e["frames"])
+        out.append(one)
+    return out
+
+
+def build(db, s, now=None, errors=False):
     """The report for session s: the Sanguity part, and the install's part to an admin with access to the admin's pages
-    (anyone else: their role alone); checked (Invalid naming the section and field, never the value)."""
+    (anyone else: their role alone), with the recent errors when such an admin asks (errors); checked (Invalid naming
+    the section and field, never the value)."""
     now = dbm.now() if now is None else now
     role = role_of(db, s)
     report = {"sanguity": _sanguity(now), "server": {"role": role}}
@@ -469,5 +484,7 @@ def build(db, s, now=None):
         report["accounts"] = _accounts(db)
         report["backups"] = _backups(db, now)
         report["settings"], report["settings_default"] = _settings(db)
+        if errors:
+            report["errors"] = _errors()
     report["profiles"] = _profiles(db, s)
     return check(report)
