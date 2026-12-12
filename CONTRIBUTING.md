@@ -88,6 +88,7 @@ python tests/test_condition_presets.py # dashboard presets by condition: the def
 python tests/test_lab_test_pages.py    # "What is this test?" links: the table's addresses and hosts, coverage, the route (#163)
 python tests/test_backups.py           # backups in Admin: schedule, pruning, late warning, restore check
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
+python tests/test_demo_mode.py         # public demo mode (#1176): route verdicts, refusals, a database that can't be written
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
 python tests/test_anonymise.py         # tools/anonymise.py: every fixture's copy imports the same, nothing of it left
@@ -252,7 +253,9 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   plain on purpose.
 - **Every route says who may call it.** A new API route needs its session dependency (`user`, `admin`, ...) and, on a
   profile, a `need()` with the least role; `tests/test_security_refresh.py` lists every route and fails until the
-  new one is added there and to [docs/security-review.md](docs/security-review.md#who-can-reach-what).
+  new one is added there and to [docs/security-review.md](docs/security-review.md#who-can-reach-what), and its verdict
+  in demo mode (`server/route_policy.py` `DEMO`: a viewer's read is ALLOW, a write a viewer can make READ_ONLY, admin,
+  editor and owner routes HIDDEN); `tests/test_demo_mode.py` fails until it has one.
 - **No outside requests.** Sanguity makes none and has no telemetry; a feature that needs one is opt-in, and goes
   through `server/net.py`: in the tests that guard the network (`tests/netguard.py`), a connection the app's code
   makes around it is refused, even to a test server.
