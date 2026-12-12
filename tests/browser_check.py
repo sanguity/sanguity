@@ -968,7 +968,13 @@ def open_group(page, g, nav=".set-nav"):
     page.wait_for_selector("main[data-group]:not([data-group=''])", state="attached", timeout=10000)   # a group shown: the role known
     if page.evaluate("document.querySelector('main').dataset.group") != "overview":
         page.click(".src-back")
-    if g != "overview":
+    if g == "waiting":   # (needs-a-look 1) no card: the Overview's sentence links to it while something waits, else its address
+        page.wait_for_selector("#srcList .src-in", timeout=10000)   # (the sentence drawn with the cards)
+        if page.evaluate("!!document.querySelector(\".set-found a[href='#waiting']\")?.checkVisibility()"):
+            page.click(".set-found a[href='#waiting']")
+        else:
+            page.evaluate("location.hash = '#waiting'")
+    elif g != "overview":
         page.click(f"#srcList .src-in-n a[href='#{g}']")
 
 
@@ -23389,7 +23395,7 @@ def main():
             empty534 = [t534.evaluate(f"{last_card}.textContent")]
             t534.locator("a[href='#upload']:visible").first.click()   # (where a settled card goes)
             empty534.append(t534.evaluate("[...document.querySelectorAll('.import-job')].filter(c => c.querySelector('.imp-actions') && /cycle/i.test(c.textContent)).length"))
-            t534.locator("a[href='#overview']:visible").first.click()
+            t534.evaluate("SgSources.show('waiting')")   # (a group of its own, needs-a-look 1)
             empty534.append(t534.evaluate(f"api('profiles/{pid534}/jobs?state=preview').then(r => r.json()).then(j => j.length)"))
             t534.wait_for_timeout(1500)   # (Waiting for you drawn)
             waiting539 = "[...document.querySelectorAll('#waiting [data-job]')].map(r => r.dataset.job)"
@@ -23986,24 +23992,28 @@ def main():
             js(f"(j => fetch(`api/profiles/{epid504}/jobs/${{j}}/discard`, {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}))({b513}.dataset.job)")
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             # (#513) Sources' Overview: a CSV left at its review in Upload files, added from Waiting for you's Review, then
-            # undone from its toast: the hub's Import history card counts it in, then out, without the Overview shown again
+            # undone from its toast: the hub's Import history card counts it in, then out, once All sources is shown again
+            # (Waiting for you is a group of its own, needs-a-look 1)
             pick512("hub-513.csv", "Phosphorus,3.6,mg/dL,2.5 - 4.5")
             js("SgSources.show('overview')")
-            page.wait_for_selector("#srcWait button:text-is('Review')", timeout=10000)
             hub513 = "document.querySelector('[data-way=history] .src-in-st')?.textContent"
-            page.wait_for_function(f"!!{hub513}", timeout=10000)
+            n513 = js("api(`profiles/${SgSources.pid()}/imports`).then(r => r.json()).then(j => (j.imports || []).filter(e => e.state === 'active').length)")
+            page.wait_for_function(f"{hub513} === '{n513} import{'' if n513 == 1 else 's'}'", timeout=10000)   # (read again as it's shown: not the card drawn when last shown)
             hubs513 = [js(hub513)]
+            js("SgSources.show('waiting')")
+            page.wait_for_selector("#srcWait button:text-is('Review')", timeout=10000)
             page.click("#srcWait li:first-child button:text-is('Review')")
             page.wait_for_function("/^Ready to import/.test(document.querySelector('#srcReview .import-job')?.textContent)", timeout=30000)
             js("document.querySelector('#srcReview .import-job .imp-actions .primary').click()")
             page.wait_for_function("/^Imported/.test(document.querySelector('#srcReview .import-job').textContent)", timeout=30000)
+            js("SgSources.show('overview')")
             page.wait_for_function(f"{hub513} !== {json.dumps(hubs513[0])}", timeout=10000)
             hubs513.append(js(hub513))
             page.click("#sgToasts .sg-toast:last-child button:text-is('Undo…')")
             answer_ask(page)
+            js("SgSources.show('overview')")
             page.wait_for_function(f"{hub513} === {json.dumps(hubs513[0])}", timeout=10000)
             hubs513.append(js(hub513))
-            n513 = int(hubs513[0].split()[0])
             check("Sources' Overview counts an import added from Waiting for you, and no longer once it's undone (#513)",
                   hubs513 == [hubs513[0], f"{n513 + 1} imports", hubs513[0]], hubs513)
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
@@ -25402,10 +25412,13 @@ def main():
             item = js(waiting_item)
             page.click("#waitingLink")
             page.wait_for_function("location.pathname.endsWith('/sources.html') && location.hash === '#waiting' && document.activeElement?.textContent === 'Waiting for you'", timeout=10000)   # (no active element while the page loads)
+            page.wait_for_selector(f"#srcWait li[data-job='{left}']", timeout=10000)   # (its list read once the group is shown)
             rows = js("[...document.querySelectorAll('#srcWait > li[data-job]')].map(li => [li.dataset.job, li.querySelector('b').textContent, li.querySelector('p').textContent])")
             ids = [r[0] for r in rows]
-            check("a preview left open is waiting for you: under Add, first of its Records, with how many, opening Sources' Overview, focus on Waiting for you (#283)",
-                  item[1] == f"Waiting for you {len(rows)}" and item[2] == "sources.html?profile=2#waiting" and len(rows) >= 2, [item, rows])
+            look_n = lambda pid: js(f"fetch('api/profiles/{pid}/look/count', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.total)")   # (Add's count: every section's, needs-a-look 1)
+            n283 = look_n(2)
+            check("a preview left open is waiting for you: under Add, first of its Records, with how many, opening Sources' Waiting for you, focus on it (#283)",
+                  item[1] == f"Waiting for you {n283}" and item[2] == "sources.html?profile=2#waiting" and len(rows) >= 2 and n283 >= len(rows), [item, n283, rows])
             check("…which lists both imports left open, newest first, each with what it read, its records' dates and when it was uploaded",
                   left2 in ids and left in ids and ids.index(left2) < ids.index(left)
                   and all(r[1] == "Lab results spreadsheet (CSV)" and r[2].startswith("Ready to review · records from ") and "uploaded" in r[2]
@@ -25418,9 +25431,10 @@ def main():
             js(f"document.querySelector('#srcReview .import-job[data-job=\"{left}\"] .imp-actions .primary').click()")   # Save
             page.wait_for_function(f"/^Imported/.test(document.querySelector('#srcReview .import-job[data-job=\"{left}\"]').textContent)", timeout=30000)
             added489 = js(f"document.activeElement.parentElement === document.querySelector('#srcReview .import-job[data-job=\"{left}\"]') && document.activeElement.textContent.startsWith('Imported.')")
-            page.wait_for_function(f"!document.querySelector('#srcWait li[data-job=\"{left}\"]') && document.getElementById('waitingLink').textContent.trim() === 'Waiting for you {len(rows) - 1}'", timeout=10000)
-            check("…and saved from there, Add's count going down with it, focus then on the card's result (#489)",
-                  js(f"fetch('api/profiles/2/jobs/{left}', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.state)") == "done" and added489,
+            page.wait_for_function(f"!document.querySelector('#srcWait li[data-job=\"{left}\"]') && document.getElementById('waitingLink').textContent.trim() === 'Waiting for you {n283 - 1}'", timeout=10000)
+            check("…and saved from there, Add's count going down with it, as look/count says, focus then on the card's result (#489)",
+                  js(f"fetch('api/profiles/2/jobs/{left}', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.state)") == "done" and added489
+                  and look_n(2) == n283 - 1,
                   js("document.activeElement.outerHTML.slice(0, 120)"))
             iid508 = js(f"fetch('api/profiles/2/jobs/{left}', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.import_id)")
             try:
@@ -25440,24 +25454,168 @@ def main():
             page.wait_for_selector("#historyList li[data-import]", timeout=10000)
             check("…the finished card goes once another section is shown", js("document.querySelectorAll('.import-job[data-settled]').length") == 0,
                   js("document.querySelectorAll('.import-job').length"))
-            # (#490) many left open: the latest few, then "Show N more", which shows the rest, focus on the first of them
+            # (#490) many left open: the latest 20, then "Show N more", which shows the rest, focus on the first of them
             db = dbm.connect()
             up490 = db.execute("SELECT upload_id FROM jobs WHERE id=?", (left2,)).fetchone()[0]
             many490 = [db.execute("INSERT INTO jobs(profile_id, upload_id, state, importer, created) VALUES(2, ?, 'preview', 'csv', ?)",
-                                  (up490, int(time.time()) - n)).lastrowid for n in range(8)]
+                                  (up490, int(time.time()) - n)).lastrowid for n in range(22)]
             db.close()
-            page.click("#srcNav a[data-group=overview]")
+            page.click("#srcNav a[data-group=waiting]")
             page.wait_for_selector("#srcWait .src-wait-more button", timeout=10000)
-            n490 = js("fetch('api/profiles/2/jobs?state=preview', {cache: 'no-store'}).then(r => r.json()).then(l => l.length)")
+            n490 = js("fetch('api/profiles/2/look', {cache: 'no-store'}).then(r => r.json()).then(j => j.imports.length)")   # (the imports it lists, needs-a-look 1)
             few490 = js("[document.querySelectorAll('#srcWait > li[data-job]').length, document.querySelector('#srcWait .src-wait-more button').textContent]")
             page.click("#srcWait .src-wait-more button")
             all490 = js("[document.querySelectorAll('#srcWait > li[data-job]').length, !!document.querySelector('#srcWait .src-wait-more'), "
-                        "document.activeElement === document.querySelectorAll('#srcWait > li[data-job]')[5]?.querySelector('button')]")
+                        "document.activeElement === document.querySelectorAll('#srcWait > li[data-job]')[20]?.querySelector('button')]")
             db = dbm.connect()
             db.execute(f"DELETE FROM jobs WHERE id IN ({','.join('?' * len(many490))})", many490)
             db.close()
-            check("…with many left open, Waiting for you shows the latest 5 and “Show N more”, which shows the rest, focus on the first of them (#490)",
-                  few490 == [5, f"Show {n490 - 5} more"] and all490 == [n490, False, True], [n490, few490, all490])
+            check("…with many left open, Waiting for you shows the latest 20 and “Show N more”, which shows the rest, focus on the first of them (#490)",
+                  few490 == [20, f"Show {n490 - 20} more"] and all490 == [n490, False, True], [n490, few490, all490])
+            # (needs-a-look 1) Waiting for you as a group of its own, in a profile of its own (deleted after), its records
+            # brought through the app: a lab spreadsheet with a Hemoglobin of 121 g/L on 4 March 2025 and a Glucose dated
+            # 2028, the same Hemoglobin typed in as 12.1 g/dL, and two payments spreadsheets: $40.00 to one payee two days
+            # apart (a twin: counted twice until someone says) and $25.00 the same day (counted once). Second in the
+            # sidebar, after All sources; possibly the same and dates that can't be right; Same result by keyboard and its
+            # Undo; a pair decided in another tab meanwhile, said in the status line, the row kept; the payments' words,
+            # Same payment and Two payments and their Undo; Add's count as look/count says; All sources' sentence linking
+            # here; at 375 px and with axe; another profile chosen with nothing waiting; Open on the date
+            pidL = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Waiting look (fictional)'})}).then(r => r.json()).then(j => j.id)")
+            pidE = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Nothing waiting (fictional)'})}).then(r => r.json()).then(j => j.id)")
+            page.goto(base + f"/sources.html?profile={pidL}#upload")
+            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+
+            def add_look(name, body):
+                n = js("document.querySelectorAll('#importer .import-job').length")
+                page.set_input_files("#pickFiles", files=[{"name": name, "mimeType": "text/csv", "buffer": body.encode()}])
+                c = f"document.querySelectorAll('#importer .import-job')[{n}]"
+                page.wait_for_function(f"/^Ready to import/.test({c}?.textContent)", timeout=30000)
+                js(f"{c}.querySelector('.imp-actions .primary').click()")
+                page.wait_for_function(f"/^Imported/.test({c}.textContent)", timeout=30000)
+            add_look("labs-look.csv", "Date,Test,Result,Units\n03/04/2025,Hemoglobin,121,g/L\n03/04/2028,Glucose,99,mg/dL\n")
+            add_look("payments-look-a.csv", "Date,Payee,Amount,Account,Memo\n12/02/2026,Maple Grove Clinic (fictional),40.00,Checking,Visit\n"
+                                            "12/02/2026,Maple Grove Clinic (fictional),25.00,Checking,Copay\n")
+            add_look("payments-look-b.csv", "Date,Payee,Amount,Account,Memo\n12/04/2026,Maple Grove Clinic (fictional),40.00,Checking,Visit\n"
+                                            "12/02/2026,Maple Grove Clinic (fictional),25.00,HSA card,Copay\n")
+            typed_look = js(f"""fetch('api/profiles/{pidL}/manual', {{method: 'POST', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}},
+                body: JSON.stringify({{save: true, rows: [{{date: '2025-03-04', test: 'Hemoglobin', value: '12.1', unit: 'g/dL'}}]}})}}).then(r => r.status)""")
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidL}#waiting")
+            page.wait_for_function("!document.getElementById('lookSame').hidden && !document.getElementById('lookDates').hidden", timeout=15000)
+            ROWS_LOOK = """(sel => [...document.querySelectorAll(sel + ' li[data-ref]')].map(li => [li.querySelector('b').textContent, li.querySelector('p').textContent,
+                [...li.querySelectorAll('button')].map(b => b.textContent)]))"""
+            first_look = js(f"""[[...document.querySelectorAll('#srcNav a[data-group]')].slice(0, 2).map(a => a.dataset.group),
+                document.querySelector('#srcNav [aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
+                [...document.querySelectorAll('#waiting > section:not([hidden]) h2')].map(h => h.textContent), {ROWS_LOOK}('#lookDates')]""")
+            check("Waiting for you is a group of its own, second in Sources' sidebar after All sources, shown by its address, with "
+                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the 2028 day saying “1 result” and “after today” (needs-a-look 1)",
+                  typed_look == 200 and first_look[:3] == [["overview", "waiting"], "waiting", "Waiting for you"]
+                  and first_look[3] == ["Possibly the same (3)", "Dates that can't be right (1)"]
+                  and len(first_look[4]) == 1 and "1 result" in first_look[4][0][1] and "after today" in first_look[4][0][1]
+                  and first_look[4][0][2] == ["Open"], [typed_look, first_look])
+            # Same result, by keyboard: the row goes, the toast says it's linked, focus on the next item's first button
+            # (a payment's), then the toast's Undo brings the row back
+            result_li = "[...document.querySelectorAll('#lookSame li[data-ref]')].find(li => li.querySelector('button')?.textContent === 'Same result')"
+            ref_look = js(f"{result_li}?.dataset.ref")
+            row_look = js(f"(li => [li.querySelector('b').textContent, li.querySelector('p').textContent])({result_li})")
+            js(f"{result_li}.querySelector('button').focus()")
+            page.keyboard.press("Enter")
+            page.wait_for_function(f"!document.querySelector('#lookSame li[data-ref=\"{ref_look}\"]') && "
+                                   "[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent.startsWith('Linked'))", timeout=10000)
+            same_look = js("""[document.querySelector('#lookSame h2').textContent, document.activeElement === document.querySelector('#lookSame li[data-ref] button'),
+                document.activeElement.textContent, [...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()]""")
+            page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+            page.wait_for_function(f"!!document.querySelector('#lookSame li[data-ref=\"{ref_look}\"]')", timeout=10000)
+            undo_look = js("document.querySelector('#lookSame h2').textContent")
+            check("…Same result, by keyboard: the row goes, the toast says “Linked”, focus on the next item's first button; its Undo brings the row back",
+                  "Hemoglobin 121 g/L" in row_look[0] and "“Typed in”" in row_look[1]
+                  and same_look[:3] == ["Possibly the same (2)", True, "Same payment"] and same_look[3].startswith("Linked")
+                  and undo_look == "Possibly the same (3)", [row_look, same_look, undo_look])
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # a stale answer: the pair decided meanwhile (another tab), then Not the same pressed here: the server's words
+            # in the status line, the row kept
+            decided_look = js(f"""fetch('api/profiles/{pidL}/same', {{method: 'POST', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}},
+                body: JSON.stringify({{ref: '{ref_look}', same: true}})}}).then(r => r.status)""")
+            page.click(f"#lookSame li[data-ref='{ref_look}'] button:text-is('Not the same')")
+            page.wait_for_function("document.getElementById('lookMsg').textContent !== ''", timeout=10000)
+            stale_look = js(f"""[document.getElementById('lookMsg').textContent, document.getElementById('lookMsg').classList.contains('bad'),
+                !!document.querySelector('#lookSame li[data-ref="{ref_look}"]')]""")
+            check("…a pair decided in another tab meanwhile, Not the same pressed: the status line says why and to reload the page, the row kept",
+                  decided_look in (200, 201) and "Reload the page" in stale_look[0] and stale_look[1:] == [True, True], [decided_look, stale_look])
+            problems[:] = [x for x in problems if not (x == f"HTTP 409: {base}/api/profiles/{pidL}/same" or "status of 409" in x)]   # refused on purpose: that was the point
+            # the payments: one counted once on evidence (the same day), one twin counted twice until you say, with both days
+            pays_look = js(f"{ROWS_LOOK}('#lookSame').filter(r => r[2][0] === 'Same payment')")
+            twin_look = next((r for r in pays_look if r[1].endswith(" (counted twice for now)")), None)
+            dup_look = next((r for r in pays_look if r[1].endswith(" (counted once)")), None)
+            check("…possibly the same payments: one counted twice for now, its two days said, one counted once, each with Same payment and Two payments",
+                  len(pays_look) == 2 and twin_look and dup_look and "$40.00" in twin_look[0] and " and " in twin_look[0]
+                  and "$25.00" in dup_look[0] and " and " not in dup_look[0] and "Maple Grove Clinic (fictional)" in dup_look[0]
+                  and all(r[2] == ["Same payment", "Two payments"] for r in pays_look), pays_look)
+            acts_look = []
+            for kind_look, button_look, said_look in (("(counted twice for now)", "Same payment", "Noted: the same payment, counted once."),
+                                                      ("(counted once)", "Two payments", "Noted: two payments, each counted.")):
+                pref = js(f"[...document.querySelectorAll('#lookSame li[data-ref]')].find(li => li.querySelector('p').textContent.endsWith('{kind_look}'))?.dataset.ref")
+                page.click(f"#lookSame li[data-ref='{pref}'] button:text-is('{button_look}')")
+                page.wait_for_function(f"!document.querySelector('#lookSame li[data-ref=\"{pref}\"]')", timeout=10000)
+                got = [js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()"), js("document.querySelector('#lookSame h2').textContent")]
+                page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+                page.wait_for_function(f"!!document.querySelector('#lookSame li[data-ref=\"{pref}\"]')", timeout=10000)
+                acts_look.append(got + [js("document.querySelector('#lookSame h2').textContent"), said_look])
+                js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            check("…Same payment and Two payments each take the row away, their toast saying so, and their Undo brings it back",
+                  all(a[0] == a[3] and a[1] == "Possibly the same (1)" and a[2] == "Possibly the same (2)" for a in acts_look), acts_look)   # (the pair decided above gone)
+            # Add's count, as look/count says; All sources' sentence ends with the link here
+            total_look = look_n(pidL)
+            page.wait_for_function(f"document.getElementById('waitingLink').textContent.replace(/\\s+/g, ' ').trim() === 'Waiting for you {total_look}'", timeout=10000)
+            js("SgSources.show('overview')")
+            try:   # (read again as it's shown: not the sentence drawn when the page opened)
+                page.wait_for_function(f"document.querySelector(\".set-found a[href='#waiting']\")?.textContent === '{total_look} things are waiting for you.'", timeout=10000)
+            except PlaywrightTimeout:   # (said by the check below)
+                pass
+            said_look = js("(a => [a.textContent, a.checkVisibility()])(document.querySelector('.set-found a[href=\"#waiting\"]'))")
+            check("…Add's count is look/count's, and All sources' sentence ends with the link to Waiting for you, saying how many",
+                  total_look == 3 and said_look == ["3 things are waiting for you.", True], [total_look, said_look])
+            # at 375 px: it fits, each row's buttons under its words; axe in light and dark, at 1400 and 375 px
+            js("SgSources.show('waiting')")
+            page.wait_for_function("!document.getElementById('lookSame').hidden", timeout=10000)
+            theme_look = js("document.documentElement.dataset.theme || null")
+            bad_look, serious_look = [], []
+            for width in (1400, 375):
+                page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+                settle(300)
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    if width < 400:
+                        bad_look += phone_fits(page, f"Waiting for you ({theme})")
+                    serious_look += axe_check(page, f"Waiting for you at {width} px ({theme})")[0]
+                if width < 400:
+                    bad_look += js("""[...document.querySelectorAll('#waiting .src-wait-row')].filter(li => li.querySelector('.src-wait-acts'))
+                        .filter(li => li.querySelector('.src-wait-acts').getBoundingClientRect().top < li.querySelector('.src-wait-t').getBoundingClientRect().bottom - 1)
+                        .map(li => 'buttons beside the words: ' + li.querySelector('b').textContent)""")
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_look)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("…Waiting for you fits 375 px, each row's buttons under its words", not bad_look, bad_look[:6])
+            check("…and passes axe-core's WCAG A and AA rules at 1400 and 375 px, in light and dark", not serious_look, serious_look[:6])
+            # another profile chosen, with nothing waiting: the last one's rows gone, "Nothing is waiting for you.", and
+            # Add's Waiting for you hidden
+            page.click("#profileMenuBtn")
+            page.click("#profileMenuList [role=menuitemradio]:has-text('Nothing waiting (fictional)')")
+            page.wait_for_function("document.getElementById('lookNone')?.checkVisibility() && document.getElementById('waitingLink').hasAttribute('data-none')", timeout=10000)
+            none_look = js("""[document.getElementById('lookNone').textContent.trim(), document.querySelectorAll('#waiting li[data-ref], #waiting li[data-job]').length,
+                [...document.querySelectorAll('#waiting > section')].every(s => s.hidden), document.getElementById('profile').value]""")
+            check("…another profile chosen with nothing waiting: “Nothing is waiting for you.”, no rows of the last one's, and Add's link hidden",
+                  none_look == ["Nothing is waiting for you.", 0, True, str(pidE)], none_look)
+            # Open on the date: the records page, that record open in the drawer
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidL}#waiting")
+            page.wait_for_selector("#lookDates li[data-ref] button:text-is('Open')", timeout=15000)
+            page.click("#lookDates li[data-ref] button:text-is('Open')")
+            page.wait_for_function("!location.pathname.endsWith('/sources.html') && typeof drawer !== 'undefined' && drawer.classList.contains('open')", timeout=20000)
+            open_look = js("(e => [location.hash, PROFILE.id, e?.t?.slice(0, 10), document.getElementById('dtitle').textContent])(DATA.events.find(e => e.id === state.selEv))")
+            check("…Open on a date that can't be right opens the records page with that record in the drawer",
+                  open_look[:3] == ["#timeline", pidL, "2028-03-04"], open_look)
+            drop_profile([page], pidL, pidE)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one
@@ -25480,7 +25638,7 @@ def main():
             kept497 = js(f"(c => [c.querySelector('.imp-labs input[list]').value, c.querySelector('.imp-labs .why').textContent])({first497})")
             jid497 = js(f"{first497}.dataset.job")
             job497 = f"document.querySelector('.import-job[data-job=\"{jid497}\"]')"
-            js("SgSources.show('overview')")
+            js("SgSources.show('waiting')")
             page.wait_for_selector(f"#srcWait li[data-job='{jid497}'] button", timeout=10000)
             page.click(f"#srcWait li[data-job='{jid497}'] button:text-is('Review')")
             page.wait_for_function(f"!!document.querySelector('#srcReview .import-job[data-job=\"{jid497}\"] .imp-labs input[list]')", timeout=10000)
@@ -31717,6 +31875,17 @@ def main():
             zb.wait_for_selector("#historyList li[data-import]", timeout=10000)
             check("…and the import history, with no Undo", zb.evaluate("location.hash") == "#history"
                   and zb.evaluate("!document.querySelector('#historyList button.undo')"))
+            # (needs-a-look 1) Waiting for you is for owners and editors: a viewer's sidebar doesn't list it, an address
+            # naming it shows All sources, whose sentence has no link to it, and its list and count refuse a viewer (403)
+            zb.goto("about:blank")
+            zb.goto(base + "/sources.html?profile=1#waiting")
+            zb.wait_for_function("document.querySelector('#srcNav [aria-current=page]')?.dataset.group === 'overview'", timeout=10000)
+            zb.wait_for_selector("#srcList .src-in", timeout=10000)
+            viewer_look = zb.evaluate("""Promise.all(['look', 'look/count'].map(p => fetch(`api/profiles/1/${p}`, {cache: 'no-store'}).then(r => r.status)))
+                .then(st => [[...document.querySelectorAll('#srcNav a')].map(a => a.dataset.group), location.hash, document.getElementById('waiting').checkVisibility(),
+                             !!document.querySelector('.set-found a[href="#waiting"]'), st])""")
+            check("…Waiting for you isn't for a viewer: not in the sidebar, its address showing All sources with no link to it, its list and count refused (needs-a-look 1)",
+                  viewer_look == [["overview", "history"], "#overview", False, False, [403, 403]], viewer_look)
             # someone who isn't an admin (#167): no Admin in their menu, the Admin page (and its old addresses) says it isn't
             # for them, and the everyday pages name no server setting, file or command, only what they can do
             sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=1", (uid2,))   # sees the watch card
@@ -35623,16 +35792,16 @@ def main():
             page.wait_for_selector("#import-status button.primary", timeout=30000)   # the first pull's preview
             check("signing in connects the source, and its first pull is previewed like an upload",
                   "Ready to import" in page.inner_text("#import-status"), page.inner_text("#import-status")[:300])
-            # Sources' Overview as a hub (#283): the first pull is waiting for you there too, and its Review brings the
-            # preview there, the same card (not a second one following the same import), focus on it
-            page.click("#srcNav a[data-group=overview]")
+            # Sources' Waiting for you (#283; a group of its own, needs-a-look 1): the first pull is waiting for you there too,
+            # and its Review brings the preview there, the same card (not a second one following the same import), focus on it
+            page.click("#srcNav a[data-group=waiting]")
             page.wait_for_selector("#srcWait li[data-job] button", timeout=10000)
             pulls = js("[...document.querySelectorAll('#srcWait li[data-job]')].map(li => [li.dataset.job, li.querySelector('b').textContent]).filter(r => r[1].endsWith('first pull'))")
             page.click(f"#srcWait li[data-job='{pulls[0][0] if pulls else 0}'] button:text-is('Review')")
             page.wait_for_selector("#srcReview .import-job button.primary", timeout=10000)
             moved = js("[document.querySelectorAll('.import-job[data-job]').length, document.querySelector('#srcReview .import-job').dataset.job, "
                        "document.activeElement === document.querySelector('#srcReview .import-job'), document.querySelectorAll('#srcWait li[data-job]').length]")
-            check("…and it's waiting for you on Sources' Overview, where Review opens its preview, the same card, focus on it (#283)",
+            check("…and it's in Sources' Waiting for you, where Review opens its preview, the same card, focus on it (#283)",
                   len(pulls) == 1 and pulls[0][1] == "Fake Epic sandbox: its first pull" and moved[:3] == [1, pulls[0][0], True], [pulls, moved])
             js("location.hash = '#portals'")
             page.reload()   # back where it was, its preview under the connection as connect.js puts it
@@ -35814,20 +35983,24 @@ def main():
             page.wait_for_selector("#reconnect:not([hidden])", timeout=20000)
             check("when access ends, the page asks to sign in again", "access ended" in page.inner_text("#reconnect")
                   and page.get_by_role("button", name="Sign in again").count() == 1, page.inner_text("#connList")[:300])
-            page.click("#srcNav a[data-group=overview]")   # Sources' overview (#166, #283): the one that stopped is waiting for you
+            page.click("#srcNav a[data-group=waiting]")   # Sources' Waiting for you (#166, #283, needs-a-look 1): the one that stopped is waiting for you
             page.wait_for_selector("#waiting .src-wait-row.bad", timeout=10000)
+            waiting228 = page.inner_text("#waiting")
+            page.click("#srcNav a[data-group=overview]")   # and All sources' card for it
+            page.wait_for_selector("#srcList .src-in[data-state=bad]", timeout=10000)
             ov = page.inner_text("#srcOverview")
-            check("the Sources overview says under Waiting for you that the source's access ended, and its card says so with when it last brought records",
-                  "Fake Epic sandbox: access ended" in page.inner_text("#waiting") and "Fake Epic sandbox" in ov and "access ended" in ov
+            check("Sources' Waiting for you says the source's access ended, and its card in All sources says so with when it last brought records",
+                  "Fake Epic sandbox: access ended" in waiting228 and "Portals (1)" in waiting228 and "Fake Epic sandbox" in ov and "access ended" in ov
                   and page.locator("#srcList .src-in[data-state=bad] .src-in-r time").count() == 1   # when it last synced (#1306)
-                  and page.locator("#srcList .src-in[data-state=bad]", has_text="Fake Epic sandbox").count() == 1, ov[:500])
+                  and page.locator("#srcList .src-in[data-state=bad]", has_text="Fake Epic sandbox").count() == 1, [waiting228, ov[:500]])
+            page.click("#srcNav a[data-group=waiting]")
             page.click("#waiting .src-wait-row.bad a:text-is('Sign in again')")
             page.wait_for_function("location.hash.startsWith('#conn-') && getComputedStyle(document.getElementById('mine')).display !== 'none'", timeout=5000)
             check("…its link opens the connection under Portals and health plans",
                   js("document.querySelector('#srcNav a[aria-current=page]').dataset.group") == "portals")
             page.set_viewport_size({"width": 375, "height": 800})
-            page.click(".src-back")   # on a phone, the way back to the Overview's cards (#283)
-            page.wait_for_selector("#waiting .src-wait-row.bad", timeout=10000)
+            page.click(".src-back")   # on a phone, the way back to All sources' cards (#283)
+            page.wait_for_selector("#srcList .src-in[data-state=bad]", timeout=10000)
             settle(200)
             check("…and the overview fits 375 px", js("document.documentElement.scrollWidth") <= 375, js("document.documentElement.scrollWidth"))
             page.set_viewport_size({"width": 1400, "height": 900})
