@@ -12,10 +12,13 @@ caller.
 import math
 import re
 import statistics
+import struct
 import unicodedata
+import zlib
 
 MAX_WORDS = 20_000    # more words than a page of lab results has: the page is not read (None)
 WORD_CHARS = 200      # a word's text is cut to this
+PICTURE_BYTES = 25 * 1024 * 1024   # a kept page picture is at most this; over it, none
 SLOPE_MAX = 0.05      # about 3 degrees: a page turned more than this is taken as it is
 
 _NUM = re.compile(r"\d{1,6}")
@@ -94,3 +97,65 @@ def lines(words):
         y1 = max(w["top"] + w["height"] for w in row)
         out.append({"text": text, "box": [x0, y0, x1 - x0, y1 - y0], "conf": min(w["conf"] for w in row)})
     return out
+
+
+_PNM = re.compile(rb"P([456])\n(\d{1,9}) (\d{1,9})\n")
+_INVERT = bytes(255 - i for i in range(256))
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def _chunk(kind, body):
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+
+def png(pnm):
+    """A PNG for the PNM page `ocr._PDF_READER` writes (P4 bits, P5 grey, P6 RGB; exactly those headers), or None when the
+    header is anything else or the bytes after it are fewer than the size says. The size is checked against what is
+    there before anything is allocated; rows are compressed one at a time, so a large page is never held twice."""
+    if not isinstance(pnm, (bytes, bytearray, memoryview)):
+        return None
+    pnm = bytes(pnm)
+    m = _PNM.match(pnm[:40])
+    if not m:
+        return None
+    kind, w, h = m.group(1), int(m.group(2)), int(m.group(3))
+    start = m.end()
+    if w < 1 or h < 1:
+        return None
+    if kind != b"4":
+        if pnm[start:start + 4] != b"255\n":
+            return None
+        start += 4
+    depth, ctype, per = (1, 0, 0) if kind == b"4" else (8, 0, 1) if kind == b"5" else (8, 2, 3)
+    stride = (w + 7) // 8 if kind == b"4" else w * per
+    if len(pnm) - start < stride * h:
+        return None
+    comp = zlib.compressobj(6)
+    parts = []
+    for r in range(h):
+        row = pnm[start + r * stride:start + (r + 1) * stride]
+        if kind == b"4":
+            row = row.translate(_INVERT)    # PBM's 1 is black, PNG's 0
+        parts.append(comp.compress(b"\0" + row))
+    parts.append(comp.flush())
+    return (_PNG_SIGNATURE + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, 0))
+            + _chunk(b"IDAT", b"".join(parts)) + _chunk(b"IEND", b""))
+
+
+def picture(kind, data):
+    """`("image/png" | "image/jpeg", bytes)` for a page picture that is kept, else None. Decided by the bytes' own
+    signature (not the name or kind), so a mislabelled file is never served as an image. A PNM page goes through `png`;
+    a TIFF, GIF, WebP, BMP, fax page or anything over PICTURE_BYTES is not kept."""
+    if not isinstance(data, (bytes, bytearray)):
+        return None
+    data = bytes(data)
+    if data.startswith(_PNG_SIGNATURE):
+        out = ("image/png", data)
+    elif data.startswith(b"\xff\xd8"):
+        out = ("image/jpeg", data)
+    elif kind in ("pbm", "pgm", "ppm") and data[:1] == b"P":
+        made = png(data)
+        out = ("image/png", made) if made else None
+    else:
+        out = None
+    return out if out and len(out[1]) <= PICTURE_BYTES else None
