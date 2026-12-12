@@ -290,6 +290,42 @@ class Calendar(unittest.TestCase):
                          visitprep.ident({**u, "key": "fhir:Appointment/fict-2", "t": "2026-12-27", "where": "Riverside"}),
                          "keyed and moved: the same one")
 
+    def test_feed_uids_unchanged_by_the_shared_ident(self):   # no subscriber gets a second copy of each appointment
+        import hashlib, hmac
+        ups = [{"t": D(12) + "T10:30:00", "title": "Follow-up visit; bring list, please", "who": "Dr. Fictional Example",
+                "where": "Riverside Clinic, Suite 4", "dx": "", "procs": []},
+               {"t": D(20), "title": "Bloodwork (fictional)", "who": "", "where": "", "dx": "", "procs": [], "key": "fhir:Appointment/fict-1"},
+               {"t": D(30), "title": "Eye exam (fictional)", "dx": "", "procs": []}]
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Same UIDs (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {**DATA, "labs": [], "upcoming": ups}, "dataset")
+            records.store(db, pid, {**DATA, "labs": [], "upcoming": ups[1:]}, "dataset")   # two of them again, a second import
+        idents = [a["ident"] for a in calendar.appointments(db, pid, TODAY)]
+        secret = calendar._uid_secret(db)
+        db.close()
+        want = [f"upcoming|{D(12)}T10:30:00|Follow-up visit; bring list, please|Riverside Clinic, Suite 4",
+                "upcoming|fhir:Appointment/fict-1", f"upcoming|{D(30)}|Eye exam (fictional)|None"]
+        self.assertEqual(idents, want, "each once, by day, though two imports list two of them")
+        j = self.make(pid=pid)
+        try:
+            uids = {e["UID"][1] for e in parse(self.fetch(j["path"]).text)["events"]}
+        finally:
+            self.drop(pid=pid)
+        for ident in want:
+            self.assertIn(hmac.new(secret, f"{pid}|{ident}".encode("utf-8"), hashlib.sha256).hexdigest()[:32] + "@sanguity", uids, ident)
+
+    def test_calendar_uses_the_shared_ident(self):   # one rule, one place: pick() (appointments and Household) asks visitprep
+        from unittest import mock
+        from server import visitprep
+        rows = [("Upload", {"t": D(5), "title": "One (fictional)", "where": "A"}),
+                ("Upload", {"t": D(6), "title": "Two (fictional)", "where": "B", "key": "fhir:Appointment/fict-3"})]
+        self.assertEqual(len(calendar.pick(rows, TODAY)), 2)
+        with mock.patch.object(visitprep, "ident", lambda u: "upcoming|fictional-same"):
+            got = calendar.pick(rows, TODAY)
+        self.assertEqual([(a["title"], a["ident"]) for a in got], [("One (fictional)", "upcoming|fictional-same")],
+                         "the identity, and so which are the same appointment, come from visitprep.ident")
+
     # ---------------------------------------------------------------- the feed's format and contents
 
     def test_valid_ics_and_stable_uids(self):
