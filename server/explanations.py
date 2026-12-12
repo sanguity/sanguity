@@ -72,16 +72,36 @@ ADVICE = ("you", "your", "yours", "yourself", "you're", "you've", "you'll", "you
 # Numbers: a value, a range or a cut-off is written with one. Never passed by allow. Digits count unless they sit in
 # a listed lab name token (NAME_TOKENS: B12, A1c, CD4, T3); units in words ("grams per decilitre") pass, but percent
 # never does.
-NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-                "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
-                "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "hundreds", "thousand",
-                "thousands", "million", "millions", "billion", "half", "twice", "double", "triple", "dozen",
-                "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "once",
-                "thrice", "percent", "per cent",
-                "quarter", "quarters", "halves", "halved", "halving", "doubled", "doubles", "doubling", "tripled",
-                "triples", "tripling", "quadruple", "tens", "dozens", "teens", "twenties", "thirties", "forties",
-                "fifties", "sixties", "seventies", "eighties", "nineties", "eleventh", "twelfth", "twentieth",
-                "thirtieth", "fortieth", "fiftieth", "hundredth", "thousandth")
+_CARDINALS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+              "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty",
+              "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million", "billion",
+              "trillion")
+_TENS = _CARDINALS[20:28]
+_ORDINAL = {"one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth",
+            "twelve": "twelfth"}
+
+
+def _ordinal(w):
+    return _ORDINAL.get(w) or (w[:-1] + "ieth" if w.endswith("y") else w + "th")
+
+
+def _number_words():
+    """Every number word the lint refuses, generated from _CARDINALS: each cardinal, its ordinal and -ish form, the
+    plurals (hundreds, twenties, thirds; never seconds, a unit of time), the tens' -something form, multiples
+    (double, quadrupled), fractions, and the ways to write a share (percent, percentile)."""
+    ords = [_ordinal(w) for w in _CARDINALS[1:]]
+    words = list(_CARDINALS) + ords + [w + "ish" for w in _CARDINALS[1:]] + [w + "something" for w in _TENS]
+    words += [w + "s" for w in _CARDINALS[28:]] + [w[:-1] + "ies" for w in _TENS] + ["tens", "teens", "dozens"]
+    words += [w + "s" for w in ords if w not in ("first", "second")]
+    for m in ("double", "triple", "quadruple", "quintuple"):
+        words += [m, m + "d", m + "s", m[:-1] + "ing"]
+    words += ["half", "halves", "halved", "halving", "quarter", "quarters", "dozen", "once", "twice", "thrice"]
+    words += ["percent", "per cent", "percents", "percentage", "percentages", "percentile", "percentiles", "quartile",
+              "quartiles", "tertile", "tertiles", "quintile", "quintiles", "decile", "deciles"]
+    return tuple(dict.fromkeys(words))
+
+
+NUMBER_WORDS = _number_words()
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
 # a word shaped like a lab's name token: a capital letter, or two letters or more, then at most two digits, then
 # letters if any (B12, A1c, CD4, T3, HbA1c); a lone lower-case letter before a digit ("x5") isn't one
