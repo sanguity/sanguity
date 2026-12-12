@@ -599,10 +599,10 @@ class NoOutsideContact(unittest.TestCase):
             self.assertIs(net.proxy_answers(), True)
 
     def test_outside_demo_the_gateway_connects_as_before(self):
-        with mock.patch.object(config, "DEMO", False), mock.patch.object(net, "PROXY", None), \
-                mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None), \
-                mock.patch.object(net.socket, "create_connection", return_value="a socket") as made:   # weakened: config.DEMO is the switch under test, read at call time so tests set it
-            self.assertEqual(net.open_socket(self.HOST, 443, ip="198.51.100.7"), "a socket")
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            with mock.patch.object(net, "PROXY", None), mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None), \
+                    mock.patch.object(net.socket, "create_connection", return_value="a socket") as made:
+                self.assertEqual(net.open_socket(self.HOST, 443, ip="198.51.100.7"), "a socket")
         made.assert_called_once_with(("198.51.100.7", 443), 20)
 
     def test_outside_demo_a_permit_is_checked_and_recorded_as_before(self):
