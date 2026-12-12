@@ -45,6 +45,11 @@ VISITOR, OWNER = "demo", "demo-owner"   # the built-ins' usernames (#1176)
 VISITOR_META, OWNER_META = "demo_visitor", "demo_owner"   # the meta rows naming them, by account id
 NOT_DEMO_ONLY_SAID = "Demo mode runs only on an install with no records of its own. Start it on an empty data folder."
 STARTED_SAID = "Demo mode: read-only, fictional records only."
+VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
+
+
+class DemoBroken(RuntimeError):
+    """The demo install isn't as start made it: the request answers 500 (fail closed), never another account."""
 
 
 class DemoError(Exception):
@@ -237,6 +242,32 @@ def start(db):
         db.execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
                    (ids[VISITOR_META], pid))
     return ids[VISITOR_META]
+
+
+def visitor_session(db):
+    """Demo mode's session for every request: the built-in viewer, made up on each request, read only (no cookie, no
+    session row). Raises DemoBroken, logged, unless demo mode is on, meta demo_visitor names an enabled account that
+    isn't an admin, meta demo_profile names a profile, and the visitor's memberships are exactly that profile's, as
+    viewer."""
+    def broken(why):
+        log.error("demo: the visitor isn't as demo mode made it: %s", why)
+        raise DemoBroken(why)
+    if not config.DEMO:
+        broken("demo mode is off")
+    uid = _meta_id(db, VISITOR_META)
+    u = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid is not None else None
+    if u is None:
+        broken("no visitor account")
+    if u["disabled"] or u["is_admin"]:
+        broken("the visitor account is disabled or an admin")
+    pid = profile_id(db)
+    if pid is None:
+        broken("no demo profile")
+    if [tuple(r) for r in db.execute("SELECT profile_id, role FROM memberships WHERE user_id=?", (uid,))] != [(pid, "viewer")]:
+        broken("the visitor isn't only the demo profile's viewer")
+    now = dbm.now()
+    return {**dict(u), "sid": 0, "s_created": now, "last_seen": now, "expires": now + VISITOR_SECONDS, "verified_at": None,
+            "idp_mfa": 0, "stepped_at": None, "device_hash": None}
 
 
 def on_start(db):

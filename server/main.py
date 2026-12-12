@@ -478,6 +478,8 @@ BACKGROUND = "x-sanguity-background"   # (#1063) a request the page makes on its
 def _session(request, db):
     if route_policy.mode_of(request.scope) == route_policy.SHARING_MODE:   # (#1339) no sign-in on the sharing listener
         return None
+    if config.DEMO:
+        return demo.visitor_session(db)   # (#1176) every request is the built-in viewer; no cookie is read and nothing written
     token = request.cookies.get(config.session_cookie(_secure(request))[0])
     if not token or len(token) > 200:
         return None
@@ -487,14 +489,9 @@ def _session(request, db):
     now = dbm.now()
     if not s:
         return None
-    # (#1176) in demo mode a session is only read: an ended one isn't deleted and use isn't noted (slice 2's visitor
-    # replaces this path there)
     if _over(db, s, now):
-        if not config.DEMO:
-            db.execute("DELETE FROM sessions WHERE id=?", (s["sid"],))
+        db.execute("DELETE FROM sessions WHERE id=?", (s["sid"],))
         return None
-    if config.DEMO:
-        return s
     idle = config.setting("SESSION_IDLE_MINUTES") * 60
     # note use at most once a minute, or more often when the idle limit is short enough for that to matter; never for
     # what the page asks on its own (#1063: a poll, a background refresh, marked BACKGROUND by util.js background()),
@@ -1199,28 +1196,31 @@ def me(s=Depends(any_user), db=Depends(get_db)):
     required = accounts.two_factor_required(db)
     second = accounts.has_second_factor(db, s)
     needs_2fa = required and not accounts.signed_in_with_two(db, s)   # (#1109: this sign-in's provider's counts)
-    return {"user": {"id": s["id"], "username": s["username"], "is_admin": bool(s["is_admin"]),
-                     "must_change_pw": must_change(db, s), "two_factor": second,
-                     "needs_two_factor": needs_2fa, "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)},
-            "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
-            "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
-            "profiles": _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else [],
-            "password_min": _password_min(db, s), "session_ends": clock.shown((ends := _session_ends(db, s))[0]),   # (#1751: on the page's clock)
-            "session_left": ends[0] - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
-            "session_idle_end": ends[1],   # (#1593) whether it's idle sign-out's, which use moves: the page's warning says so
-            "connected_sources": settings.connected_sources(),   # (#1096) whether any page offers them: on or off, no more
-            "sign_in_provider": oidc.brief(db),   # (#1109) the provider's button name and whether it's the only way in, or None
-            "version": (ver := general.version())["version"],   # the records page's foot (None: a checkout or a build without one)
-            "label": ver["label"],   # (#1405) how it's named to anyone signed in: "0.3.0", or "0.3.0-dev (abc1234)"
-            "stage": general.STAGE or None,   # (#1196) beside it: "beta"
-            "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
-            "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
-            "updated": _updated_for(db, s),   # (#1597) admins: "Updated to X.Y.Z" once, after an update (nav.js)
-            "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
-            # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
-            "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
-            # backups late or failing (#200): the Admin menu item says so, for admins who may use it
-            "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa) and backup_jobs.late(db)}
+    out = {"user": {"id": s["id"], "username": s["username"], "is_admin": bool(s["is_admin"]),
+                    "must_change_pw": must_change(db, s), "two_factor": second,
+                    "needs_two_factor": needs_2fa, "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)},
+           "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
+           "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
+           "profiles": _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else [],
+           "password_min": _password_min(db, s), "session_ends": clock.shown((ends := _session_ends(db, s))[0]),   # (#1751: on the page's clock)
+           "session_left": ends[0] - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
+           "session_idle_end": ends[1],   # (#1593) whether it's idle sign-out's, which use moves: the page's warning says so
+           "connected_sources": settings.connected_sources(),   # (#1096) whether any page offers them: on or off, no more
+           "sign_in_provider": oidc.brief(db),   # (#1109) the provider's button name and whether it's the only way in, or None
+           "version": (ver := general.version())["version"],   # the records page's foot (None: a checkout or a build without one)
+           "label": ver["label"],   # (#1405) how it's named to anyone signed in: "0.3.0", or "0.3.0-dev (abc1234)"
+           "stage": general.STAGE or None,   # (#1196) beside it: "beta"
+           "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
+           "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
+           "updated": _updated_for(db, s),   # (#1597) admins: "Updated to X.Y.Z" once, after an update (nav.js)
+           "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
+           # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
+           "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
+           # backups late or failing (#200): the Admin menu item says so, for admins who may use it
+           "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa) and backup_jobs.late(db)}
+    if config.DEMO:
+        out["demo"] = True   # (#1176) the pages' banner and the You page read it (slice 6)
+    return out
 
 
 def _update_for(db, s):
@@ -1250,6 +1250,8 @@ def _session_ends(db, s):
     background request, #1063, isn't one), so a page asking on its own hears when the server will end it. With whether
     it's that idle end, which use moves, rather than the sign-in's own (#1593: the page's warning offers to stay signed
     in for that one only): (ends, idle_end)."""
+    if config.DEMO:
+        return s["expires"], False   # (#1176) the visitor's two hours; idle sign-out never ends it
     ends = min(s["expires"], s["s_created"] + _lifetime(db, s))
     if (idle := config.setting("SESSION_IDLE_MINUTES")):
         seen = db.execute("SELECT last_seen FROM sessions WHERE id=?", (s["sid"],)).fetchone()
@@ -1705,6 +1707,8 @@ def _profile_name(name):
 
 def may_create_profiles(db, s):
     """(#1001) Whether account s may create a profile: everyone signed in may, unless Accounts and sign-in → Sign-in rules says admins only."""
+    if config.DEMO:
+        return False   # (#1176) the visitor never may
     return accounts.is_admin(db, s) or settings.install_value("security.profiles") == "everyone"
 
 
