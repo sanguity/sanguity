@@ -33,3 +33,7 @@ dev-keys/
 !deploy/**
 # ...but not Python's bytecode from running deploy/check.py
 deploy/**/__pycache__/
+
+# Agent process files (designs, plans, briefs) are kept outside this public repository
+docs/superpowers/
+.superpowers/
