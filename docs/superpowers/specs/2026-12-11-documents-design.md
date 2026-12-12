@@ -158,6 +158,16 @@ add steps before them; the overview orders the 0.4.0 ones). A step is never a pl
       colour INTEGER NOT NULL,         -- an index into the palette's tag set (0-11), plain
       created INTEGER NOT NULL);
   CREATE INDEX doc_tags_profile ON doc_tags(profile_id);
+  CREATE TABLE doc_links(            -- (owner 2026-12-12) links between a document and other records, 5.9
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      doc_hash TEXT NOT NULL,          -- records.key_hashes of the document's event key
+      rec_hash TEXT NOT NULL,          -- keyed hash of the record's reference (5.9)
+      body TEXT NOT NULL,              -- encrypted JSON: {doc: key, rec: reference}
+      state TEXT NOT NULL CHECK(state IN ('linked','unlinked')),   -- 'unlinked' only hides a link the import made
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
+      UNIQUE(profile_id, doc_hash, rec_hash));
+  CREATE INDEX doc_links_rec ON doc_links(profile_id, rec_hash);
   ```
 
   The step also **moves Key documents**. SQL alone can't decrypt the setting, so the step inserts a one-off migration
@@ -168,7 +178,7 @@ add steps before them; the overview orders the 0.4.0 ones). A step is never a pl
   setting to `{}` (not deleted: an older export's `settings.json` still names it, and restore maps it, 5.6) and clears
   the marker, all in one transaction, idempotent (a row for a key already there is left as it is). A restored backup
   from before step DOC-2 runs the step, and so the move, again. `FIELDS` gains `doc_catalog.key`, `doc_catalog.body`,
-  `doc_tags.name`; `PLAIN` gains `key_hash` and `colour` with why.
+  `doc_tags.name`, `doc_links.body`; `PLAIN` gains `key_hash`, `colour`, `doc_hash`, `rec_hash` and `state` with why.
 - **DOC-3 (slice 4):** `doc_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id … ON DELETE CASCADE, position INTEGER
   NOT NULL, body TEXT NOT NULL /* encrypted: match, words, field, add tags, kind, from, on */, created_by, created,
   changed_by, changed)`. `FIELDS` gains `doc_rules.body`.
@@ -211,7 +221,9 @@ served records link to: `{doc, events: [ids], ext, pages, text: "found"|"none"|"
 size}` (`size` from the documents row's file, `os.path.getsize` of the sealed file less the stream overhead, as
 `HEAD` works it out; cached with the records' revision). The browser joins it with `DATA.events` for title, date, kind
 and source, and with the catalogue (slice 3, which the records carry as `doc` on each event, as `keyDoc` today). A
-document whose every event is hidden isn't listed (the Timeline doesn't show it either). Not logged (no document is
+document whose every event is hidden isn't listed (the Timeline doesn't show it either). (owner 2026-12-12, with 5.9:
+from slice 3 the list is of every stored document of the profile, so one whose links were all removed stays listed,
+said "Not linked to any record".) Not logged (no document is
 opened), like loading the Timeline.
 
 **What a person sees (1400 px):**
@@ -451,6 +463,43 @@ setting `documents.views` (`{profile uid: [{name, filters, q, sort}]}`, at most 
 (the Overview's card kit, `overview.js`). Deleting a profile leaves its entry unread; it's cleaned at the account's next
 settings write.
 
+### 5.9 Linked records (owner, 2026-12-12; slice 3b, in step DOC-2)
+
+A document links to any number of records, and a record to any number of documents.
+
+- **What can be linked:** any record a drawer opens: events (visits, stays, lab draws, procedures, claims, messages,
+  immunizations, letters), and the records Sanguity keeps itself: bills, plan years, appeals, follow-ups, records
+  requests, medications on the person's own list, conditions, journal entries. A record's **reference** is
+  `{type: "event", key: edits.key_of(...)}` for an event and `{type: "<kind>", id}` for the others (bill, appeal,
+  followup, request, med, journal); `rec_hash` is the same keyed hash as `key_hash` over its canonical JSON, so a
+  re-pull keeps an event's links as it keeps its catalogue.
+- **Links an import made** (the file a record came with, today's only link) are shown as "From the import". People can
+  **unlink** them: a `doc_links` row with `state = 'unlinked'` hides that link and survives re-imports; Undo deletes
+  the row. Links people make are rows with `state = 'linked'`; Unlink deletes them, with Undo.
+- **Never lost:** a document with no links left is still on the Documents page, said "Not linked to any record", and
+  can be linked again or deleted (5.4).
+- **A document's drawer:** "Linked records" under Details: each as its kind's icon, title and date, opening its drawer;
+  "From the import" marked; Unlink on each (owners and editors). **+ Link a record** opens a picker: a search over the
+  profile's records (title, provider, date, kind), the same day's and the same provider's offered first.
+- **A record's drawer:** "Documents": each linked document's title, Kind and date, opening it in the document drawer;
+  Unlink on each. **+ Attach a document**: pick one already here (the same search over documents, the record's day
+  first) or **Add a new one**: the Add documents flow (5.4), saved, linked to this record and put in the **Inbox** as
+  any hand-added document (owner's pick, 2026-12-12).
+- **Roles:** viewers see links; owners and editors make and remove them (`need(editor)`), each logged in the
+  activity log ("Linked <document> to <record>", "Unlinked …, from the import"), titles never in URLs or logs.
+- **Routes:** `POST /api/profiles/{pid}/documents/{doc}/links` `{rec}`, `DELETE …/links/{rec_hash}`; the listing
+  route and the records' `doc` field carry each document's links; a record's drawer reads them from the cache by
+  `rec_hash`. A link to a record that no longer exists (an import undone, a bill deleted) is kept but shown as
+  "A record that's no longer here", with Unlink.
+- **Other designs use these links** rather than their own: claim appeals' letters (its `docs` list becomes links from
+  each letter to the appeal) and scanned lab results (results read from a document are linked to it).
+- **Export, restore, deletion:** `doc_links` rows go into Export everything beside the catalogue and come back with
+  it; deleting a document or a record removes its rows; a profile's deletion cascades. Share links: unchanged (no
+  documents). Demo data: a few links (a visit's letter, a bill's statement).
+- **Tests:** link, unlink and Undo both ways; an import link unlinked stays unlinked after a re-pull; a document with
+  no links stays listed; a viewer gets 403 on both routes; another profile's record can't be linked (404); export →
+  import keeps links; an appeal's letters and a scan's results show as links; the picker at 375 px with axe.
+
 ## 6. Security and privacy review
 
 | Threat | Mitigation |
@@ -514,6 +563,8 @@ no checkboxes, no Edit. Failure cases: the Already here refusal is announced (`r
    documents moved, export and restore. *Done when* a re-pull keeps the catalogue, a viewer can't change it, the
    emergency card says the same as before the upgrade, export → import round-trips, and every new column is in
    `FIELDS` or `PLAIN`. A closing check (ACC, ENC, IN, OUT, DATA in depth, plus the app test) follows this slice.
+3b. **Linked records** (owner 2026-12-12; its table is in step DOC-2, so it lands with or right after slice 3): 5.9.
+   *Done when* 5.9's tests pass and every document stays listed after its links are removed.
 4. **Suggestions and rules** (#1402 part 1, step DOC-3). *Done when* 7's rule and suggestion tests pass.
 5. **Saved views and the Overview card** (#1402 part 2). *Done when* a saved view is one account's alone (another
    account on the profile doesn't see it) and the card lists the view's five newest.
