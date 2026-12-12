@@ -77,7 +77,7 @@ check changes without updating the list, and it exercises this table against a l
 | The phone's and watch's measures in a visit summary or a share link (#225): home blood pressure, glucose, temperature, blood oxygen, respiratory rate, VO2 max, immunizations, BMI and growth | Read (summary) | Read (summary) | Read (summary; ticks them for a link) | No | Only the measures its owner ticked (each unticked by default), in the link's dates; cycle tracking never | No |
 | About this person: birth date, sex used for reference ranges, height history (#194) | Read | Change; add and remove heights | Change; add and remove heights | No | Only if its owner ticks About this person (unticked by default) | No |
 | Import history | Read | Undo, rename | Undo, rename | No | No | No |
-| Upload files, import (preview, save, discard), type in records, corrections (with similar entries and category rules, #237), "same result", cost marks | No (403) | Yes | Yes | No | No | No |
+| Upload files, import (preview, save, discard), type in records, corrections (with similar entries and category rules, #237), "same result", cost marks, Waiting for you (`GET …/look`, `…/look/count`, #1648) | No (403) | Yes | Yes | No | No | No |
 | Export everything (zip): the activity log in it only for an owner (#589) | No | Yes (no activity log) | Yes | No | No | No |
 | Connected sources: see a profile's | Yes | Yes | Yes | No | No | No |
 | Connected sources: connect, sync now, choose what's pulled, fetch an attachment, disconnect | No | Yes | Yes | No | No | No |

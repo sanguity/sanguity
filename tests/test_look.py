@@ -305,6 +305,36 @@ class Look(unittest.TestCase):
         self.assertGreater(n["by"]["dates"], 0)
         self.assertEqual(got["rev"], self.part()["rev"])
 
+    def test_roles(self):
+        """Both routes are an owner's and an editor's, as jobs are: a viewer 403, a stranger 404, no session 401."""
+        for path in ("/look", "/look/count"):
+            url = f"/api/profiles/{self.pid}{path}"
+            self.assertEqual(self.robin.get(url).status_code, 200)
+            self.assertEqual(self.kim.get(url).status_code, 403)     # a viewer, as jobs
+            self.assertEqual(self.lee.get(url).status_code, 404)     # not told it exists
+            self.assertEqual(client().get(url).status_code, 401)
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uids["lee"], self.pid))
+        finally:
+            db.close()
+        for path in ("/look", "/look/count"):
+            r = self.lee.get(f"/api/profiles/{self.pid}{path}")
+            self.assertEqual(r.status_code, 200, f"an editor: {path}")
+            self.assertEqual(r.headers.get("cache-control"), "no-store", path)
+
+    def test_routes_serve_the_list_and_its_count(self):
+        self.results_pair()
+        self.dated()
+        got = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        n = self.robin.get(f"/api/profiles/{self.pid}/look/count").json()
+        want, want_n = self.listing()
+        self.assertEqual(got, json.loads(json.dumps(want)))
+        self.assertEqual(n, want_n)
+        self.assertEqual(n, {"total": got["counts"]["total"], "by": {k: got["counts"][k] for k in look.SECTIONS}})
+        self.assertGreater(n["total"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
