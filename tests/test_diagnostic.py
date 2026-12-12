@@ -381,6 +381,15 @@ class Page(unittest.TestCase):
         got = node("DATA.map(([k, v]) => diagOk(k, v))", cases)
         self.assertEqual(got, [diagnostic._ok(tuple(k) if isinstance(k, list) else k, v) for k, v in cases])
 
+    def test_error_kinds_match_the_server_s(self):
+        cases = [("hour", "2026-12-12T14"), ("hour", "2026-12-12T24"), ("hour", "2026-02-30T01"), ("hour", "2026-12-12 14"),
+                 ("route", "PUT /api/profiles/{pid}/costs/mark"), ("route", "GET /api/x?y=1"), ("route", "GET /api/" + "a" * 200),
+                 ("exception", "server.crypto.KeyError_"), ("exception", "KeyError: 'x'"), ("exception", "other"), ("exception", "x" * 121),
+                 ("frames", ["server/main.py:390 in guard", "<library>"]), ("frames", []), ("frames", ["<library>"] * 13),
+                 ("frames", ["/home/x/server/main.py:1 in f"]), ("frames", ["server/main.py:1 in <module>"]), ("frames", "<library>")]
+        got = node("DATA.map(([k, v]) => diagOk(k, v))", cases)
+        self.assertEqual(got, [diagnostic._ok(k, v) for k, v in cases])
+
     def test_browsers(self):
         UA = {"ff-win": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
               "safari-iphone": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
@@ -439,6 +448,22 @@ class Page(unittest.TestCase):
             self.assertIn(line, t)
         self.assertNotIn("events.lab", t); self.assertNotIn("Zq7Canary", t); self.assertNotIn("settings_default", t)
         self.assertLess(t.index("## Settings that aren't secret"), t.index("## What you can see"))
+
+    def test_the_errors_section(self):
+        e = {"hour_utc": "2026-12-12T14", "route": "GET /api/diagnostic", "thread": "request", "type": "KeyError",
+             "frames": ["server/routes_diagnostic.py:28 in report", "<library>"], "message": "Zq7Canary"}   # message: no field, never shown
+        a = {**self.ANSWER, "report": {**self.ANSWER["report"], "errors": [e, {**e, "thread": "jobs", "route": None}]}}
+        t = node("diagText(DATA, {})", a)
+        self.assertIn("\n\n## Recent errors\nerrors: 2\nNewest first, since the server last started. Each says where in Sanguity's code "
+                      "it happened, never what it was reading.\n\n### Error 1\nhour_utc: 2026-12-12T14\nroute: GET /api/diagnostic\n"
+                      "thread: request\ntype: KeyError\nframes:\n  server/routes_diagnostic.py:28 in report\n  <library>\n\n### Error 2\n", t)
+        self.assertNotIn("Zq7Canary", t)
+        self.assertNotIn("route: null", t)
+        self.assertLess(t.index("## Settings that aren't secret"), t.index("## Recent errors"))
+        self.assertLess(t.index("## Recent errors"), t.index("## What you can see"))
+        none = node("diagText(DATA, {})", {**a, "report": {**a["report"], "errors": []}})
+        self.assertIn("## Recent errors\nerrors: 0\nNone logged since the server last started.\n", none)
+        self.assertNotIn("Recent errors", node("diagText(DATA, {})", self.ANSWER))
 
     def test_letters_name_and_link(self):
         self.assertEqual(node("[0, 25, 26, 27].map(diagLetters)", None), ["A", "Z", "AA", "AB"])
@@ -762,6 +787,7 @@ class Canary(unittest.TestCase):
         self.clean(json.dumps(j["report"]))
         if shutil.which("node") or os.environ.get("CI"):
             self.clean(node("diagText(DATA, {})", j))
+            self.assertIn("## Recent errors\nerrors: 3\n", node("diagText(DATA, {})", j))
 
 
 if __name__ == "__main__":
