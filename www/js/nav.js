@@ -204,6 +204,11 @@ function menuSheet(m, title, ...extra) {
    to who may, "ask" (ask an admin) to who may not. The server refuses the rest (403). Only once /api/me says so: the
    profile menu's is hidden until then (#1050: it showed to a member while /api/me was slow) */
 const sgMayNew = me => me?.may_create_profiles === true;
+/* the way back to the records: this browser's last profile (ht-profile) named, so Start on Household doesn't send it to Household; ./ when none */
+const sgRecordsHref = () => {
+  let id = ""; try { id = localStorage.getItem("ht-profile") || ""; } catch (e) {}
+  return /^\d+$/.test(id) ? "./?profile=" + encodeURIComponent(id) : "./";
+};
 const SgNav = (() => {
   const header = document.querySelector("header.topbar");
   if (!header) return {sync() {}, lock() {}, profiles() { return null; }, profile() { return null; }, layout() { return {}; }, fit() {}, waited() {}, synced() {}, menu: menuWire, TABS: []};
@@ -212,7 +217,7 @@ const SgNav = (() => {
 
   /* the brand: a link back to the records, except on the records page itself */
   if (svgLogo && !onRecords) {
-    const a = el("a", {class: "brand-link", href: "./", "data-tip": "Back to your records"});
+    const a = el("a", {class: "brand-link", href: sgRecordsHref(), "data-tip": "Back to your records"});
     a.append(...svgLogo.childNodes);
     svgLogo.append(a);
   }
@@ -282,6 +287,7 @@ const SgNav = (() => {
      opened at / keeps its profile on a reload after another browser tab has switched) */
   function remember(id) {
     try { localStorage.setItem("ht-profile", String(id)); } catch (e) {}
+    const bl = document.querySelector("a.brand-link"); if (bl) bl.setAttribute("href", sgRecordsHref());
     const q = new URLSearchParams(location.search);
     if (q.get("profile") === String(id)) return;
     q.set("profile", id);
