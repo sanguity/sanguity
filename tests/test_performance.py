@@ -48,6 +48,8 @@ BUDGETS = {
     "records_cold_s": 2.5,              # .../data right after the records changed: put together from the database
     "records_s": 0.25,                  # .../data again, nothing changed (kept, records.served)
     "details_s": 0.25,                  # GET .../details?ids=: a lab day's results, as the drawer opens it (#217)
+    "documents_s": 0.25,                # GET .../documents: the Documents tab's list of 1,000 documents, nothing changed (documents 1)
+    "documents_cold_s": 2.5,            # the same right after the records changed: worked out with them, no file read
     "watch_bytes": 1_500_000,           # GET .../watch: ten years of daily watch data, and home readings (#180, #184)
     "watch_s": 0.5,
     "build_load_s": 5,                  # the big build loaded into a profile (the first start, `setup rebuild`)
@@ -321,6 +323,15 @@ class ServerBudgets(unittest.TestCase):
         self.assertTrue(all(x["type"] == "result" and x["rows"] for x in got.json()["details"].values()))
         self.assertBudget("details_s", median_time(lambda: CLIENT.get(url)))
         measure("details_lab_day_bytes", len(got.content))
+        # documents 1 (#1399): the Documents tab's list, from the records kept and the documents rows; no file is read
+        def docs_cold():
+            records.forget()
+            self.assertEqual(CLIENT.get("/api/profiles/1/documents").status_code, 200)
+        self.assertBudget("documents_cold_s", median_time(docs_cold))
+        listed = CLIENT.get("/api/profiles/1/documents")
+        self.assertGreaterEqual(len(listed.json()["docs"]), 1000)
+        self.assertBudget("documents_s", median_time(lambda: CLIENT.get("/api/profiles/1/documents")))
+        measure("documents_bytes", len(listed.content))
 
     def test_watch_api(self):
         body = CLIENT.get("/api/profiles/1/watch").content
@@ -422,9 +433,11 @@ READY_JS = "() => { const m = performance.getEntriesByName('sanguity:ready')[0];
 # the tab has then (each tab's own; tabs not shown keep theirs, as they were last drawn)
 DRAW_JS = """async t => { const [tab, view] = t.split("-");
   const s = performance.now(); switchTab(tab, view || "chart", true);
+  // (documents 1) the Documents tab asks for its list as it's first drawn: its draw is to its rows
+  if (tab === "documents") while (!document.querySelector("#docList .doc-row, #view-documents .empty-state")) await new Promise(r => setTimeout(r, 5));
   await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
   return [performance.now() - s, document.getElementById("view-" + tab).getElementsByTagName("*").length]; }"""
-TABS = ("overview", "health", "medications", "timeline", "labs", "labs-heatmap", "labs-latest", "costs")   # Medications since #275, Labs' Latest #993
+TABS = ("overview", "health", "medications", "timeline", "documents", "labs", "labs-heatmap", "labs-latest", "costs")   # Medications since #275, Labs' Latest #993, Documents (documents 1)
 # every card of Body and activity's with Chart | Table, shown as a table (#460): each its latest 200 rows, Show more for
 # the rest; {all: every card's choice is Table, more: the Show more buttons}
 H_TABLES = ["#h-body", "#h-heart", "#h-bp", "#h-glucose", "#h-temp", "#h-oxygen", "#h-resp", "#h-sleep", "#h-activity", "#h-zones", "#h-vo2", "#h-growth"]
