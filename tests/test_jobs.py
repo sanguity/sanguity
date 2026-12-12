@@ -977,6 +977,52 @@ class Jobs(unittest.TestCase):
             db.close()
         self.discard(jid)
 
+    def chosen_review(self, up, again=False):
+        if again:   # a second job on an upload (the route allows one: this is submit's, as a second reading of it would be)
+            db = dbm.connect()
+            try:
+                jid = jobs.submit(db, self.pid, up, db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0])
+            finally:
+                db.close()
+        else:
+            jid = self.start(up)
+        self.wait(jid, confirm=False)
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"categories": ["Medical", "Dental", "Pharmacy"]}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+        return jid
+
+    def test_1164_a_save_finding_everything_here_still_remembers_the_choice(self):
+        self.remember(None)
+        a, b = self.chosen_review(self.chooser()), self.chosen_review(self.chooser())
+        self.assertEqual(self.wait(a)["state"], "done")
+        self.remember(None)
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{b}/confirm", headers=H).status_code, 202)
+        self.until(b, ("discarded",))
+        db = dbm.connect()
+        try:
+            self.assertEqual(settings.stored(db, "profile", self.pid).get("costs.paymentChoices"), {"actual": self.MINE})
+        finally:
+            db.close()
+        self.remember(None)
+
+    def test_1164_two_reviews_of_one_upload_the_file_goes_with_the_last(self):
+        self.remember(None)
+        up = self.chooser()
+        a = self.chosen_review(up)
+        b = self.chosen_review(up, again=True)
+        j = self.wait(a)
+        self.assertEqual((j["state"], j["message"]), ("done", None))
+        self.discard(b)
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
+            self.assertEqual(uploads.orphaned(db), [], "nothing left for the sweep either")
+        finally:
+            db.close()
+        self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
+        self.remember(None)
+
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
         try:
