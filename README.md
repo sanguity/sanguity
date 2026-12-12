@@ -129,8 +129,9 @@ Switching the **profile** in its menu switches it on every page.
   be shared with several accounts (a caregiver), each as **owner**, **editor** or **viewer**.
 - **Share links**: a read-only, expiring link to chosen parts of a profile for a clinician or relative, revocable
   any time, every view logged ([Share links](#share-links)).
-- A printable **visit summary** (PDF) to bring to an appointment: what's out of range since the last visit, trends
-  with a chart each, current medications, upcoming appointments and your own questions.
+- A printable **visit summary** (PDF) to bring to an appointment: your allergies and conditions as the records list
+  them, what's out of range since the last visit, trends with a chart each, current medications, upcoming
+  appointments and your own questions.
 - A **PDF of one day's lab results** from that day's drawer, with history charts for the labs you choose.
 - **Calendar reminders**: upcoming appointments and expected lab draws in your own calendar app.
 - **Install as a phone app** from the browser, with offline reading if you turn it on.
@@ -829,6 +830,7 @@ too. With none set, every name works, as before.
   its text (#780). One rule works a flag out everywhere: the importers, Labs, the Overview, Compare, share links and
   the visit summary (#752).
 - **Visit summary:** one or two printable pages to bring to an appointment (**Profile → Sharing → Visit summary**, from the profile menu, top left):
+  allergies and conditions as recorded (each condition can be left out of a summary; nothing about that is kept),
   results out of range since the last visit, each against the range on its own report (or a range from settings
   when the report gives none), trends of the key labs and
   any others picked, current medications, upcoming appointments and your questions (kept as your own draft for the

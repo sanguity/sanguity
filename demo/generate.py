@@ -426,7 +426,11 @@ upcoming = [{"t": (END + timedelta(days=12)).isoformat(), "title": "Follow-up vi
             {"t": (END + timedelta(days=12)).isoformat(), "title": "Lab draw", "who": ONC, "where": CANCER, "dx": "", "procs": []},
             {"t": (END + timedelta(days=95)).isoformat(), "title": "CT chest abdomen pelvis", "who": ONC, "where": HOSPITAL, "dx": "", "procs": []}]
 problems = [{"name": "Hodgkin lymphoma, in remission", "type": "Diagnosis", "date": DX.isoformat(), "status": "Active", "src": CANCER},
-            {"name": "Anemia", "type": "Diagnosis", "date": (DX - timedelta(days=21)).isoformat(), "status": "Resolved", "src": CLINIC}]
+            {"name": "Anemia", "type": "Diagnosis", "date": (DX - timedelta(days=21)).isoformat(), "status": "Resolved", "src": CLINIC},
+            # (#1373) an allergy for the visit summary's Allergies, as the importers write one (common.allergy); the
+            # emergency card's typed "Penicillin: rash" says the same
+            {"name": "Allergy: Penicillin (Rash)", "type": "Allergy", "date": (DX - timedelta(days=900)).isoformat(), "status": "Active",
+             "src": CLINIC, "substance": "Penicillin", "reactions": ["Rash"], "severity": "Mild"}]
 # family history (#1134), as the clinic's records say it (importers/common.family_member's shape)
 family = [{"relation": "Mother", "code": "MTH", "conditions": [{"name": "Hypothyroidism", "onset": "45"}], "deceased": False,
            "src": CLINIC, "key": "demo:family:mother"},

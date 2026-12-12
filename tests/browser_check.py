@@ -13413,7 +13413,8 @@ def main():
             settle(300)
 
             # ---- immunizations and allergies (#179): the Overview lists the allergies with their reactions, severity and
-            # criticality as recorded (not the resolved one, and not again in the problem list) and the immunizations newest
+            # criticality as recorded (not the resolved one, and not again in the problem list; the demo's Penicillin first,
+            # in record order, #1373) and the immunizations newest
             # first; Enter on one opens it in the drawer with what the record says; a pharmacy fill (a FHIR
             # MedicationDispense's) shows its pharmacy and supply; the Timeline has the kind's lane and chip in its own
             # colour, 3:1 against the page in light and dark; at 1400 and 375 px in both themes it fits and axe finds nothing
@@ -13421,7 +13422,7 @@ def main():
             settle(300)
             al = js("[...document.querySelectorAll('#ovAllergies .ov-row')].map(r => [r.querySelector('.n').textContent, r.querySelector('.s').textContent])")
             check("immunizations (#179): the Overview lists allergies with their reactions, severity and criticality as recorded, not the resolved one",
-                  al == [["Penicillin G", "Reaction: Hives · Severity: Moderate · Criticality: High"], ["Peanuts", "Reaction: Anaphylaxis, Rash · Severity: Severe"]], al)
+                  al == [["Penicillin", "Reaction: Rash · Severity: Mild"], ["Penicillin G", "Reaction: Hives · Severity: Moderate · Criticality: High"], ["Peanuts", "Reaction: Anaphylaxis, Rash · Severity: Severe"]], al)
             check("…and not again in the problem list", not js("[...document.querySelectorAll('#view-overview .card')].some(c => c.id === 'ovProblems' && /Penicillin/.test(c.textContent))"))
             im = js("[...document.querySelectorAll('#ovImmunizations .ov-row')].map(r => [r.querySelector('.n').textContent, r.querySelector('.r').textContent, r.querySelector('.s').textContent])")
             check("…and the immunizations, newest first, with the dose and where", [[n, s] for n, _, s in im] ==
