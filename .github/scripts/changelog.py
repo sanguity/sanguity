@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-"""CHANGELOG.md (Keep a Changelog) and the GitHub release's notes, for the release workflow and CI.
+"""CHANGELOG.md (Keep a Changelog), its fragments in changelog.d/, and the GitHub release's notes, for the release
+workflow and CI.
 
-  python3 .github/scripts/changelog.py check          the format: [Unreleased] first, then releases newest
+  python3 .github/scripts/changelog.py check          the format: [Unreleased] first and empty, then releases newest
                                                       first, each "## [X.Y.Z] - YYYY-MM-DD" with Upgrade notes;
-                                                      and every release's notes (below) fit on its GitHub release
+                                                      every fragment (below); and every release's notes fit on its
+                                                      GitHub release
+  python3 .github/scripts/changelog.py check --release
+                                                      the same, and no fragment left: the tag's check (release.yml)
+  python3 .github/scripts/changelog.py unreleased     the next release's section, as the fragments make it
+  python3 .github/scripts/changelog.py fold 1.2.0 [--date YYYY-MM-DD]
+                                                      the release's step: the fragments become "## [1.2.0] - date"
+                                                      (today's UTC date by default) under an empty [Unreleased], the
+                                                      link references at the foot follow, and the fragments go
   python3 .github/scripts/changelog.py notes 1.2.0    that release's section of CHANGELOG.md
   python3 .github/scripts/changelog.py release 1.2.0 [--repo OWNER/NAME] [--tag v1.2.0]
                                                       the GitHub release's notes (#1179), which release.yml uses
@@ -16,15 +25,28 @@ CHANGELOG.md for every change; without one, its section as it is, then the link.
 release's body (125,000 characters) is checked, and the Upgrade notes must be there. Links relative to the repo
 (README.md#…, /deploy/) are made the tag's own, as a release page has no folder of its own to resolve them in. A
 prerelease (1.2.0-rc.1) without a section or an overview of its own uses its release's (1.2.0). An overview for a
-version not in the changelog yet is checked with [Unreleased] as its section, so it's ready before the heading's cut.
+version not in the changelog yet is checked with the fragments' section as its section, so it's ready before the cut.
+
+A fragment (suggestion box #77) is changelog.d/<n>.<section>.md: <n> the issue's or pull request's number (a second of
+the same section for the same number <n>-2), <section> one of added, changed, removed, fixed, security, upgrade, and
+its text exactly what goes under that heading: list items as CHANGELOG.md has them, an upgrade fragment the Upgrade
+notes' text. No heading, no blank line between two items of a list. Every pull request adds one, never a line under
+[Unreleased], so no two pull requests edit the same lines; changelog.d/README.md says so for contributors.
 
 Standard library only.
 """
-import os, re, sys
+import datetime, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir)
 PATH = os.path.join(ROOT, "CHANGELOG.md")
 OVERVIEWS = os.path.join(ROOT, "docs", "release-notes")
+FRAGMENTS = os.path.join(ROOT, "changelog.d")
+# a fragment's section, its heading in CHANGELOG.md, in the changelog's order
+KINDS = {"added": "Added", "changed": "Changed", "removed": "Removed", "fixed": "Fixed", "security": "Security",
+         "upgrade": "Upgrade notes"}
+FRAGMENT = re.compile(r"^(?P<n>\d+)(?:-(?P<nth>\d+))?\.(?P<kind>[^.]+)\.md$")
+FRAGMENT_SHAPE = re.compile(r"^\d+(?:-\d+)?\.[^.]+\.md$")
+NOTHING = "Nothing to do."
 HEADING = re.compile(r"^## \[(?P<v>[^\]]+)\](?: - (?P<date>\d{4}-\d{2}-\d{2}))?\s*$")
 VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 LIMIT = 125_000   # GitHub's most for a release's body, in characters
@@ -86,13 +108,77 @@ def overview(version):
 
 
 def section(version, unreleased=False):
-    """The version's section's body, or its release's for a prerelease without one (with unreleased: [Unreleased]'s
-    when neither is there yet); None without."""
-    s = {v: body for v, _, body in sections()}
-    for v in (version, version.split("-", 1)[0]) + (("Unreleased",) if unreleased else ()):
+    """The version's section's body, or its release's for a prerelease without one (with unreleased: the fragments'
+    section when neither is there yet); None without."""
+    s = {v: body for v, _, body in sections() if v != "Unreleased"}
+    for v in (version, version.split("-", 1)[0]):
         if s.get(v):
             return s[v]
-    return None
+    return (unreleased_body() or None) if unreleased else None
+
+
+def fragments():
+    """([(sort key, kind, name, text)] of the well-named fragments, [what's wrong]) of changelog.d/ (its README.md
+    aside)."""
+    found, errors = [], []
+    names = sorted(os.listdir(FRAGMENTS)) if os.path.isdir(FRAGMENTS) else []
+    for name in names:
+        if name == "README.md":
+            continue
+        where = f"changelog.d/{name}"
+        m = FRAGMENT.match(name)
+        if not m or not FRAGMENT_SHAPE.match(name):
+            errors.append(f"{where} isn't named <number>.<section>.md (a second one: <number>-2.<section>.md), "
+                          f"with a section of {', '.join(KINDS)}")
+            continue
+        if m.group("kind") not in KINDS:
+            errors.append(f"{where}: \"{m.group('kind')}\" isn't a section: one of {', '.join(KINDS)}")
+            continue
+        path = os.path.join(FRAGMENTS, name)
+        if not os.path.isfile(path):
+            errors.append(f"{where} isn't a file")
+            continue
+        with open(path, encoding="utf-8") as f:
+            text = f.read().strip("\n")
+        if not text.strip():
+            errors.append(f"{where} is empty: write the entry, as it goes under ### {KINDS[m.group('kind')]}")
+            continue
+        lines = text.splitlines()
+        heads = [i + 1 for i, line in enumerate(lines) if re.match(r"#{1,6}(\s|$)", line)]
+        if heads:
+            errors.append(f"{where}: line {heads[0]} is a heading: a fragment is only what goes under its section's "
+                          "heading, which the release writes")
+            continue
+        loose = loose_lists(lines)
+        if loose:
+            errors += [f"{where}: {e}" for e in loose]
+            continue
+        found.append(((int(m.group("n")), int(m.group("nth") or 1)), m.group("kind"), name, text.rstrip()))
+    return found, errors
+
+
+def unreleased_body():
+    """The next release's section as the fragments make it: the sections in the changelog's order, each one's entries
+    in number order, and "Nothing to do." as the Upgrade notes without an upgrade fragment; "" without fragments."""
+    found = fragments()[0]
+    if not found:
+        return ""
+    parts = []
+    for kind, heading in KINDS.items():
+        texts = [text for _, k, _, text in sorted(found) if k == kind]
+        if kind == "upgrade" and not texts:
+            texts = [NOTHING]
+        if texts:
+            body = texts[0]
+            for t in texts[1:]:   # list items follow on; a paragraph gets its blank line
+                body += ("\n" if t.startswith("- ") and body.splitlines()[-1].startswith(("- ", " ")) else "\n\n") + t
+            parts.append(f"### {heading}\n{body}")
+    return "\n\n".join(parts)
+
+
+def unreleased():
+    """The [Unreleased] section as the fragments make it (the `unreleased` command)."""
+    return unreleased_body()
 
 
 def release_notes(version, repo=REPO, tag=None, unreleased=False):
@@ -100,8 +186,8 @@ def release_notes(version, repo=REPO, tag=None, unreleased=False):
     tag = tag or "v" + version
     body = section(version, unreleased)
     if body is None:
-        return None, [f"CHANGELOG.md has no notes for {version}: add a \"## [{version}] - YYYY-MM-DD\" section (move "
-                      "what's under [Unreleased] into it) before tagging"]
+        return None, [f"CHANGELOG.md has no notes for {version}: fold the fragments into its section "
+                      f"(python3 .github/scripts/changelog.py fold {version}) before tagging"]
     notes = upgrade_notes(body)
     if not notes:
         return None, [f"{version}'s section has no {UPGRADE} (write \"Nothing to do.\" when there is nothing)"]
@@ -120,20 +206,33 @@ def release_notes(version, repo=REPO, tag=None, unreleased=False):
     return text, []
 
 
-def loose_lists():
+def loose_lists(lines=None):
     """A blank line between two items of one list makes the whole list loose: every item rendered as a spaced-out
-    paragraph, in the changelog and on a release page (#1204)."""
-    with open(PATH, encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    paragraph, in the changelog and on a release page (#1204). Of CHANGELOG.md, or of the lines given (a fragment's)."""
+    if lines is None:
+        with open(PATH, encoding="utf-8") as f:
+            lines = f.read().splitlines()
     return [f"line {i + 1}: a blank line between two items of a list spaces out the whole list; remove it"
             for i in range(1, len(lines) - 1)
             if not lines[i].strip() and re.match(r"(- |  +\S)", lines[i - 1]) and lines[i + 1].startswith("- ")]
 
 
-def check():
+def check(*args):
+    """The format (see the top); with --release (the tag's check), also that no fragment is left to fold."""
+    if any(a != "--release" for a in args):
+        sys.exit(__doc__)
     errors, s = [], sections()
     if not s or s[0][0] != "Unreleased":
         errors.append("the first section must be ## [Unreleased]")
+    elif s[0][2]:
+        errors.append("lines under ## [Unreleased]: add a fragment in changelog.d/ instead (changelog.d/README.md "
+                      "says how); [Unreleased] stays empty until a release folds the fragments in")
+    found, bad = fragments()
+    errors += bad
+    if "--release" in args and (found or bad):
+        n = len(found) + len(bad)
+        errors.append(f"changelog.d/ still has {n} fragment{'s' if n != 1 else ''}: fold them into the release's "
+                      "section (python3 .github/scripts/changelog.py fold X.Y.Z), or its notes would leave them out")
     released = s[1:] if s and s[0][0] == "Unreleased" else s
     for v, d, body in released:
         if not VERSION.match(v):
@@ -159,7 +258,7 @@ def check():
             errors += release_notes(v, unreleased=True)[1]
     errors += loose_lists()
     for e in errors:
-        print(f"CHANGELOG.md: {e}", file=sys.stderr)
+        print(e if e.startswith("changelog.d/") else f"CHANGELOG.md: {e}", file=sys.stderr)
     return 1 if errors else 0
 
 
@@ -170,9 +269,62 @@ def notes(version):
                 break
             print(body)
             return 0
-    print(f"CHANGELOG.md has no notes for {version}: add a \"## [{version}] - YYYY-MM-DD\" section (move what's under "
-          "[Unreleased] into it) before tagging", file=sys.stderr)
+    print(f"CHANGELOG.md has no notes for {version}: fold the fragments into its section (python3 "
+          f".github/scripts/changelog.py fold {version}) before tagging", file=sys.stderr)
     return 1
+
+
+def fold(args):
+    """The release's step: the fragments become "## [X.Y.Z] - date" under an empty [Unreleased], the link references
+    at the foot follow ([Unreleased] compares from the new tag to dev, the new version from the previous one), and the
+    fragments are deleted. Refuses, changing nothing, a version already there, no fragments, or a wrong one."""
+    def refuse(why):
+        print(f"changelog.py fold: {why}", file=sys.stderr)
+        return 1
+    if not args or (len(args) not in (1, 3)) or (len(args) == 3 and args[1] != "--date"):
+        sys.exit(__doc__)
+    version = args[0]
+    date = args[2] if len(args) == 3 else datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    if not VERSION.match(version) or "-" in version:
+        return refuse(f"{version} isn't a release's version (MAJOR.MINOR.PATCH; a prerelease is tagged on its "
+                      "release's section, without a fold of its own)")
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError:
+        return refuse(f"{date} isn't a date (YYYY-MM-DD)")
+    s = sections()
+    if not s or s[0][0] != "Unreleased":
+        return refuse("CHANGELOG.md's first section must be ## [Unreleased]")
+    if s[0][2]:
+        return refuse("there are lines under ## [Unreleased]: move them into fragments in changelog.d/ first")
+    released = [v for v, _, _ in s[1:] if VERSION.match(v)]
+    if version in released:
+        return refuse(f"{version} is already in CHANGELOG.md")
+    found, bad = fragments()
+    if bad:
+        for e in bad:
+            print(e, file=sys.stderr)
+        return refuse("fix the fragments above first")
+    if not found:
+        return refuse("no fragments in changelog.d/: nothing to release")
+    previous = max(released, key=key) if released else None
+    with open(PATH, encoding="utf-8") as f:
+        text = f.read()
+    text = re.sub(r"^## \[Unreleased\][ \t]*\n+", lambda m: f"## [Unreleased]\n\n## [{version}] - {date}\n\n"
+                  f"{unreleased_body()}\n\n", text, count=1, flags=re.M)
+    compare = f"https://github.com/{REPO}/compare/"
+    refs = f"[Unreleased]: {compare}v{version}...dev\n" + (
+        f"[{version}]: {compare}v{previous}...v{version}\n" if previous else
+        f"[{version}]: https://github.com/{REPO}/releases/tag/v{version}\n")
+    if re.search(r"^\[Unreleased\]: \S+\n?", text, re.M):
+        text = re.sub(r"^\[Unreleased\]: \S+\n?", lambda m: refs, text, count=1, flags=re.M)
+    else:
+        text = text.rstrip("\n") + "\n\n" + refs
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(text)
+    for _, _, name, _ in found:
+        os.remove(os.path.join(FRAGMENTS, name))
+    return 0
 
 
 def release(args):
@@ -195,14 +347,26 @@ def release(args):
     return 0
 
 
-if __name__ == "__main__":
-    if sys.argv[1:2] == ["check"]:
-        sys.exit(check())
-    if sys.argv[1:2] == ["notes"] and len(sys.argv) == 3:
-        sys.exit(notes(sys.argv[2]))
-    if sys.argv[1:2] == ["title"] and len(sys.argv) == 3:
-        print(title(sys.argv[2]))
-        sys.exit(0)
-    if sys.argv[1:2] == ["release"] and len(sys.argv) >= 3:
-        sys.exit(release(sys.argv[2:]))
+def main(argv):
+    cmd, rest = (argv[0] if argv else None), argv[1:]
+    if cmd == "check":
+        return check(*rest)
+    if cmd == "unreleased" and not rest:
+        body = unreleased()
+        if body:
+            print(body)
+        return 0
+    if cmd == "fold":
+        return fold(rest)
+    if cmd == "notes" and len(rest) == 1:
+        return notes(rest[0])
+    if cmd == "title" and len(rest) == 1:
+        print(title(rest[0]))
+        return 0
+    if cmd == "release" and rest:
+        return release(rest)
     sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -23,7 +23,7 @@ as code, so anything new is tested until a rule says otherwise.
 import ast, fnmatch, json, os, sys
 
 DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "LICENSE", "LICENSE.*",
-        "docs/*", ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", ".github/FUNDING.yml"]
+        "docs/*", "changelog.d/*", ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", ".github/FUNDING.yml"]
 CI = [".github/workflows/*", ".github/scripts/*", ".github/codeql/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files

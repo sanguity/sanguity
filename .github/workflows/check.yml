@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
-      - name: CHANGELOG.md is in the format the release workflow reads
+      - name: CHANGELOG.md and the fragments in changelog.d/ are in the format the release workflow reads
         run: python -I .github/scripts/changelog.py check
 
   tests:
