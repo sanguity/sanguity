@@ -137,3 +137,44 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
   };
   return {write, msg, log, quick, another, logged, none, scheduled, asNeeded};
 }
+
+/* the log / correct form (#235): what happened (taken, taken late, skipped: radios, arrow keys moving among them), the
+   date and time, the amount and unit, a note. med: the medication; d: the dose (null: a new one); preset: {status, slot,
+   amount, unit, asneeded}; today: the day ("YYYY-MM-DD"), the latest date and a new one's; send(out, msg): a valid
+   submit, out the dose as the server takes it; cancel(ev): Cancel. Drawn where the caller puts it (medlog.js doseForm:
+   the medication's drawer; Household: a dialog). -> {form, msg, first: the chosen radio, to focus} */
+function doseSheet({med, d = null, preset = {}, today = zToday(), send, cancel}) {
+  const uid = uidNext(), id = n => `dose-${n}-${uid}`;
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  let status = d ? d.status : preset.status || "taken";
+  const seg = el("div", {class: "seg wrap dose-st", role: "radiogroup", "aria-label": "What happened"});
+  const set = s => { status = s; for (const b of seg.children) { b.setAttribute("aria-checked", b.dataset.st === s); b.tabIndex = b.dataset.st === s ? 0 : -1; } };
+  seg.append(...DOSE_ST.map(([s, t]) => el("button", {type: "button", role: "radio", "data-st": s, text: t, onclick: () => set(s),
+    onkeydown: ev => { const i = DOSE_ST.findIndex(([x]) => x === status), k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[ev.key];
+      if (k) { ev.preventDefault(); const n = DOSE_ST[(i + k + DOSE_ST.length) % DOSE_ST.length][0]; set(n); seg.querySelector(`[data-st="${n}"]`).focus(); } }})));
+  set(status);
+  const now = zdate(Date.now()), hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const date = el("input", {type: "date", id: id("date"), required: true, max: today}), time = el("input", {type: "time", id: id("time"), required: true});
+  date.value = d ? d.t.slice(0, 10) : today; time.value = d ? d.t.slice(11, 16) : hhmm;
+  const note = el("textarea", {id: id("note"), rows: 3, maxlength: 1000}); note.value = d ? d.note || "" : "";
+  // how much (#1095): the scheduled time's or the usual As needed amount to start with, or the dose's own
+  const amt = el("input", {type: "text", id: id("amt"), inputmode: "decimal", size: 5, maxlength: 12, autocomplete: "off"}), unit = el("input", {type: "text", id: id("unit"), size: 9, maxlength: 40, autocomplete: "off"});
+  const was = d || preset;
+  amt.value = was.amount != null ? String(was.amount) : ""; unit.value = was.unit || "";
+  const row = (lbl, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: lbl}), input);
+  const form = el("form", {class: "jform", novalidate: true},
+    el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "What happened"}), seg),
+    el("div", {class: "jwhen"}, row("Date", date), row("Time", time)), el("div", {class: "jwhen"}, row("Amount (optional)", amt), row("Unit", unit)),
+    row("Note (optional)", note),
+    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: d ? "Save" : "Log dose"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => cancel(ev)})), msg);
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value) || !/^\d{2}:\d{2}/.test(time.value)) { sayIn(msg, "Give the date and time.", true); (date.value ? time : date).focus(); return; }
+    const n = mrNum(amt.value);
+    if (Number.isNaN(n)) { sayIn(msg, "The amount isn't a number above 0.", true); amt.setAttribute("aria-invalid", "true"); amt.addEventListener("input", () => amt.removeAttribute("aria-invalid"), {once: true}); amt.focus(); return; }
+    const out = {med: med.key, t: `${date.value}T${time.value.slice(0, 5)}`, status, note: note.value, slot: d ? d.slot : preset.slot || null, amount: n, unit: unit.value.trim(), asneeded: d ? !!d.asneeded : !!preset.asneeded};
+    send(out, msg);
+  };
+  return {form, msg, first: seg.querySelector("[aria-checked=true]")};
+}

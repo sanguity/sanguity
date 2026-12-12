@@ -188,46 +188,17 @@ function doseCal(ds, week) {
       el("div", {class: "ov-cal-key", "aria-hidden": "true"}, el("i", {class: "l0"}), "None taken · Taken", ...[1, 2, 3].map(i => el("i", {class: "l" + i})), "1, 2, 3+"))];
 }
 
-/* the log / correct form, in the drawer. d: the dose (null: a new one); preset: {status, slot, amount, unit, asneeded} */
+/* the log / correct form, in the drawer (doserow.js doseSheet). d: the dose (null: a new one); preset: {status, slot,
+   amount, unit, asneeded} */
 function doseForm(m, d, preset = {}) {
   if (drawerHeld(doseForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", d ? "Correct a dose" : "Log a dose", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // the medication's import undone: closed (app.js, #517)
-  const uid = uidNext(), id = n => `dose-${n}-${uid}`;
-  const msg = el("p", {class: "hint edit-msg", role: "status"});
-  let status = d ? d.status : preset.status || "taken";
-  const seg = el("div", {class: "seg wrap dose-st", role: "radiogroup", "aria-label": "What happened"});
-  const set = s => { status = s; for (const b of seg.children) { b.setAttribute("aria-checked", b.dataset.st === s); b.tabIndex = b.dataset.st === s ? 0 : -1; } };
-  seg.append(...DOSE_ST.map(([s, t]) => el("button", {type: "button", role: "radio", "data-st": s, text: t, onclick: () => set(s),
-    onkeydown: ev => { const i = DOSE_ST.findIndex(([x]) => x === status), k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[ev.key];
-      if (k) { ev.preventDefault(); const n = DOSE_ST[(i + k + DOSE_ST.length) % DOSE_ST.length][0]; set(n); seg.querySelector(`[data-st="${n}"]`).focus(); } }})));
-  set(status);
-  const now = zdate(Date.now()), hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const date = el("input", {type: "date", id: id("date"), required: true, max: zToday()}), time = el("input", {type: "time", id: id("time"), required: true});
-  date.value = d ? d.t.slice(0, 10) : zToday(); time.value = d ? d.t.slice(11, 16) : hhmm;
-  const note = el("textarea", {id: id("note"), rows: 3, maxlength: 1000}); note.value = d ? d.note || "" : "";
-  // how much (#1095): the scheduled time's or the usual As needed amount to start with, or the dose's own
-  const amt = el("input", {type: "text", id: id("amt"), inputmode: "decimal", size: 5, maxlength: 12, autocomplete: "off"}), unit = el("input", {type: "text", id: id("unit"), size: 9, maxlength: 40, autocomplete: "off"});
-  const was = d || preset;
-  amt.value = was.amount != null ? String(was.amount) : ""; unit.value = was.unit || "";
-  const row = (lbl, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: lbl}), input);
-  const form = el("form", {class: "jform", novalidate: true},
-    el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "What happened"}), seg),
-    el("div", {class: "jwhen"}, row("Date", date), row("Time", time)), el("div", {class: "jwhen"}, row("Amount (optional)", amt), row("Unit", unit)),
-    row("Note (optional)", note),
-    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: d ? "Save" : "Log dose"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
-  form.onsubmit = ev => {
-    ev.preventDefault();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value) || !/^\d{2}:\d{2}/.test(time.value)) { sayIn(msg, "Give the date and time.", true); (date.value ? time : date).focus(); return; }
-    const n = mrNum(amt.value);
-    if (Number.isNaN(n)) { sayIn(msg, "The amount isn't a number above 0.", true); amt.setAttribute("aria-invalid", "true"); amt.addEventListener("input", () => amt.removeAttribute("aria-invalid"), {once: true}); amt.focus(); return; }
-    const out = {med: m.key, t: `${date.value}T${time.value.slice(0, 5)}`, status, note: note.value, slot: d ? d.slot : preset.slot || null, amount: n, unit: unit.value.trim(), asneeded: d ? !!d.asneeded : !!preset.asneeded};
-    doseSend(d ? `/${d.id}` : "", {method: d ? "PUT" : "POST", body: JSON.stringify(out)}, msg, {med: m.key});
-  };
+  const {form, first} = doseSheet({med: m, d, preset, send: (out, msg) => doseSend(d ? `/${d.id}` : "", {method: d ? "PUT" : "POST", body: JSON.stringify(out)}, msg, {med: m.key}),
+    cancel: ev => { drawerForget(ev.target); openMedication(m); }});   // (Cancel: what's typed is given up, drawer.js)
   body.append(form);
   showDrawer();
-  seg.querySelector("[aria-checked=true]").focus({preventScroll: true});
+  first.focus({preventScroll: true});
 }
 /* every change from the drawer: the reply's dose put in the records in place (store.js, #271), which draws again what
    shows the doses (today's, the lanes, the charts), and the medication's drawer drawn again (after: {med}). Today's
@@ -288,8 +259,8 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   // the rows (doserow.js): logged for this profile; a reply put in the records only while it's still the one shown
   // (a profile switched while a dose was on its way: never another's doses in its page); focus back in the tab shown
   const open = m => el("button", {class: "cell-btn dose-med", type: "button", text: m.name, "data-tip": "Its details and log", onclick: () => openMedication(m)});
-  const pid = PROFILE.id, L = doseList({pid, role: PROFILE.role, day: today, away, scope: () => document.querySelector(`#view-${state.tab}`), open,
-    sheet: (m, preset) => doseForm(m, null, preset), saved: j => { if (PROFILE.id === pid) storePut("doses", j); }, newDay: doseNewDay});
+  const pid = PROFILE?.id, L = doseList({pid, role: PROFILE?.role, day: today, away, scope: () => document.querySelector(`#view-${state.tab}`), open,
+    sheet: (m, preset) => doseForm(m, null, preset), saved: j => { if (PROFILE && PROFILE.id === pid) storePut("doses", j); }, newDay: doseNewDay});
   const write = L.write, rows = [];   // [its time, its row]
   for (const m of cur) {
     // (#1581) yesterday's and tomorrow's matched too: a dose logged today for one of theirs is listed under Also, saying which

@@ -726,6 +726,13 @@ class TodayRows(unittest.TestCase):
         })()"""
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [["profiles/1/medications/doses", "POST"]])
 
+    def test_no_profile_draws_without_buttons(self):
+        """With no profile (PROFILE null, as drawer.js canEdit allows): no role, so no buttons, and drawing doesn't fail"""
+        expr = "(() => {" + SCENE + """
+          PROFILE = null; const card = todayDoses();
+          return [!!card, !!find(card, x => x.attrs && x.attrs.text === "Taken")]; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [True, False])
+
 
 ROW_FILES = ("dates.js", "ranges.js", "doserow.js")   # doserow.js alone, with what it needs: no profile's records
 # PAGE's stubs a row reaches, and api answering only when told (ANSWER(status, body)); no PROFILE, MEDS, DOSES, state,
@@ -738,6 +745,20 @@ ROW_PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs ||
             "var api = (p, o) => (CALLS.push([p, o.method, o.body ? JSON.parse(o.body) : null]), new Promise(r => {"
             " ANSWER = (status, body) => r({ok: status < 400, status, json: async () => body}); })), ANSWER = null, SAVED = [], SHEETS = [], NEWDAY = [];"
             " document.activeElement = null; document.querySelector = () => null;")
+# ROW_PAGE with an el() a form needs: each node's id, value, dataset (its data-* attrs), children (its elements), append,
+# setAttribute (as a string), removeAttribute, addEventListener, focus (FOCUS: the last focused) and querySelector for
+# the chosen radio; uidNext's ids "u1"
+SHEET_PAGE = ROW_PAGE + (
+    "el = (tag, attrs, ...kids) => { attrs = attrs || {}; const k = kids.flat(Infinity).filter(c => c != null && c !== false);"
+    " const x = {tag, attrs, kids: k, id: attrs.id, value: '', children: k.filter(c => typeof c === 'object'),"
+    "  dataset: Object.fromEntries(Object.entries(attrs).filter(([n]) => n.startsWith('data-')).map(([n, v]) => [n.slice(5), v])),"
+    "  append(...a) { for (const c of a.flat(Infinity)) { x.kids.push(c); if (typeof c === 'object') x.children.push(c); } },"
+    "  setAttribute(n, v) { x.attrs[n] = String(v); }, removeAttribute(n) { delete x.attrs[n]; }, addEventListener() {}, focus() { FOCUS = x; },"
+    "  querySelector(q) { if (q !== '[aria-checked=true]') return null;"
+    "   const go = y => !y || typeof y !== 'object' ? null : y.attrs && y.attrs['aria-checked'] === 'true' ? y : (y.kids || []).reduce((a, c) => a || go(c), null);"
+    "   return x.kids.reduce((a, c) => a || go(c), null); }};"
+    " Object.defineProperty(x, 'classList', {value: {add: c => { x.attrs.class = ((x.attrs.class || '') + ' ' + c).trim(); }}}); return x; };"
+    "var uidNext = () => 'u1', FOCUS = null, SENT = [];")
 ROWS = """
   useDates("America/New_York", "ymd");
   Date.now = () => zParse("2026-12-11T09:00");
@@ -817,6 +838,29 @@ class DoseRows(unittest.TestCase):
         got = page_js(expr, ROW_FILES, ROW_PAGE)
         self.assertEqual((got["row"], got["slot"], got["sheets"]), ("o ", "As needed 4 mg", [["o", {"amount": 4, "unit": "mg", "asneeded": True}]]))
         self.assertIn("Nothing logged", got["viewer"])
+
+    def test_the_sheet_logs_and_corrects_without_the_drawer(self):
+        expr = "(() => {" + ROWS + """
+          const byId = (f, n) => find(f, y => y.id === `dose-${n}-u1`), go = f => f.onsubmit({preventDefault() {}});
+          const fields = f => ["date", "time", "amt", "unit", "note"].map(n => byId(f, n).value);
+          const a = doseSheet({med: {key: "o", name: "Ondamplex 4 mg tablet"}, preset: {amount: 4, unit: "mg", asneeded: true}, today: "2026-12-11",
+                               send: out => SENT.push(out), cancel: () => SENT.push("cancel")});
+          const was = fields(a.form); go(a.form);
+          byId(a.form, "amt").value = "two"; go(a.form); const bad = SAID.at(-1);
+          find(a.form, y => y.attrs && y.attrs.text === "Cancel").attrs.onclick({target: null});
+          const fix = doseSheet({med, d: {id: 3, t: "2026-12-10T07:30", status: "late", note: "after breakfast (fictional)", slot: "07:00", amount: 1,
+                                 unit: "tablet", asneeded: false}, today: "2026-12-11", send: out => SENT.push(out), cancel: () => {}});
+          const fixed = fields(fix.form); go(fix.form);
+          return {was, bad, fixed, first: a.first.attrs["data-st"], sent: SENT}; })()"""
+        got = page_js(expr, ROW_FILES, SHEET_PAGE)
+        self.assertEqual(got["was"], ["2026-12-11", "09:00", "4", "mg", ""])
+        self.assertEqual(got["bad"], ["The amount isn't a number above 0.", True])
+        self.assertEqual(got["fixed"], ["2026-12-10", "07:30", "1", "tablet", "after breakfast (fictional)"])
+        self.assertEqual(got["first"], "taken")
+        self.assertEqual(got["sent"], [{"med": "o", "t": "2026-12-11T09:00", "status": "taken", "note": "", "slot": None, "amount": 4, "unit": "mg", "asneeded": True},
+                                       "cancel",
+                                       {"med": "a", "t": "2026-12-10T07:30", "status": "late", "note": "after breakfast (fictional)", "slot": "07:00",
+                                        "amount": 1, "unit": "tablet", "asneeded": False}])
 
     def test_doserow_reads_nothing_of_one_profile(self):
         with open(os.path.join(ROOT, "www", "js", "doserow.js"), encoding="utf-8") as f:
