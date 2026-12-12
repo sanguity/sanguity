@@ -45,7 +45,11 @@
   // a day as the person writes dates; one before the year 1000 (a placeholder such as 0001-01-01) as the record has it,
   // which a Date can't hold as written (it reads years 0-99 as 1900-1999)
   const day = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? (d < "1000" ? d : fmtD(dayTs(d))) : fmtD(d);
-  const detail = async (r, what) => { const e = await r.json().catch(() => ({})); return typeof e.detail === "string" ? e.detail : `${what} (${r.status}).`; };
+  /* a refusal in words: "<what>: <the server's>" ("<the server's>" alone with bare), else "<what> (500)." */
+  const detail = async (r, what, bare = false) => {
+    const e = await r.json().catch(() => ({}));
+    return typeof e.detail === "string" ? (bare ? e.detail : `${what}: ${e.detail}`) : `${what} (${r.status}).`;
+  };
 
   /* ---------------------------------------------------------------- the sections */
   const SECTIONS = {
@@ -93,7 +97,7 @@
     let r;
     try { r = await api(`profiles/${SgSources.pid()}/jobs/${job.id}/discard`, {method: "POST"}); }
     catch (e) { toast("Not cancelled: the server can't be reached."); return; }
-    if (!r.ok) { toast(`Not cancelled: ${await detail(r, "Not cancelled")}`); return; }
+    if (!r.ok) { toast(await detail(r, "Not cancelled")); return; }
     document.querySelector(`.job[data-job="${job.id}"]`)?.remove();   // its card elsewhere, with a Save that can't work now
     toast("Cancelled: nothing from that import was saved.");
     await load();
@@ -114,10 +118,10 @@
 
   /* ---------------------------------------------------------------- portals */
   function portalRow(p) {
-    return el("li", {class: "src-wait-row bad", "data-key": "conn" + p.id}, icon("triangle-alert", {label: "Warning:"}),
+    return el("li", {class: "src-wait-row bad"}, icon("triangle-alert", {label: "Warning:"}),
       el("div", {class: "src-wait-t"}, el("b", {text: p.ended ? `${p.source}: access ended` : p.source}),
         el("p", {text: p.ended ? "Sign in again to keep it up to date." : p.warning || "It has stopped syncing."})),
-      el("div", {class: "src-wait-acts"}, el("a", {class: "btn small", href: "#conn-" + p.id, text: p.ended ? "Sign in again" : "Fix it"})));
+      el("div", {class: "src-wait-acts"}, el("a", {class: "btn small", href: "#conn-" + p.id, "data-key": "fix" + p.id, text: p.ended ? "Sign in again" : "Fix it"})));
   }
 
   /* ---------------------------------------------------------------- possibly the same */
@@ -129,12 +133,12 @@
     let r;
     try { r = await send(); }
     catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return; }
-    if (!r.ok) { sayIn(msg, await detail(r, "Not saved"), true); return; }
+    if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return; }
     const j = await r.json().catch(() => ({}));
     toast(said, {action: "Undo", onAction: async () => {
       let u;
       try { u = await undo(j); } catch (e) { toast("Not undone: the server can't be reached."); return; }
-      if (!u.ok) { toast(`Not undone: ${await detail(u, "Not undone")}`); return; }
+      if (!u.ok) { toast(await detail(u, "Not undone")); return; }
       await load();
     }});
     await load();
@@ -155,11 +159,14 @@
     return li;
   }
   function paymentRow(x) {
-    const pid = SgSources.pid(), when = day(x.d), payee = x.payee || "(no payee)";
+    // (the owner's decision) both kinds said: one counted once on evidence, or a twin counted twice until you say; the
+    // other payment's day too when it's another ("Dec 2, 2026 and Dec 4, 2026")
+    const other = x.b && x.b.d && x.b.d !== x.d ? day(x.b.d) : null;
+    const pid = SgSources.pid(), when = other ? `${day(x.d)} and ${other}` : day(x.d), payee = x.payee || "(no payee)";
     const mark = same => api(`profiles/${pid}/costs/mark`, {method: "PUT", body: JSON.stringify({payment: x.key, same})});
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("banknote"),
       el("div", {class: "src-wait-t"}, el("b", {text: `Payment ${money(x.amount)} to ${payee}, ${when}`}),
-        el("p", {text: `${[x.a.src, x.b.src].filter(Boolean).join(" and ") || "Two imports"}${x.counted_once ? " (counted once)" : ""}`})));
+        el("p", {text: `${[x.a.src, x.b.src].filter(Boolean).join(" and ") || "Two imports"}${x.counted_once ? " (counted once)" : " (counted twice for now)"}`})));
     const go = same => answer(li, () => mark(same),
       same ? "Noted: the same payment, counted once." : "Noted: two payments, each counted.", () => mark("auto"));
     const what = `${money(x.amount)} to ${payee}, ${when}`;
@@ -216,13 +223,20 @@
     wait.hidden = false;
   }
 
+  /* nothing of a profile's list left: its sections and their rows, and the "nothing" line (another profile chosen, or a
+     read that failed: never the last profile's rows under this one's title) */
+  function clear() {
+    for (const s of Object.values(SECTIONS)) { s.list.replaceChildren(); s.box.hidden = true; s.all = false; }
+    none.hidden = true;
+  }
+
   async function load() {
     const pid = SgSources.pid(), mine = ++seq;
-    if (!pid || !SgSources.canEdit()) { wait.hidden = true; return; }
+    if (!pid || !SgSources.canEdit()) { clear(); wait.hidden = true; return; }
     let j;
     try { j = await get(`profiles/${pid}/look`); }
     catch (e) {
-      if (mine === seq) { sayIn(msg, "Couldn't read what's waiting for you: " + e.message, true); wait.hidden = false; }
+      if (mine === seq) { clear(); sayIn(msg, "Couldn't read what's waiting for you: " + e.message, true); wait.hidden = false; }
       return;
     }
     if (mine !== seq) return;   // another profile was chosen meanwhile
@@ -237,7 +251,7 @@
     if (!me) return;
     $("#profile").addEventListener("change", () => {
       review.replaceChildren();
-      for (const s of Object.values(SECTIONS)) s.all = false;
+      clear();
       sayIn(msg, "");
       if (shown()) load(); else wait.hidden = true;
     });

@@ -65,8 +65,8 @@ const SgSources = (() => {
     if (!p) return;
     main.dataset.role = canEdit() ? "editor" : "viewer";   // the sidebar lists its groups again (sidebar.js)
     // All sources says its state instead, in a sentence above (#1306: whose they are is the top bar's picker); so do
-    // Phone and watch and the portals (#1309)
-    $("#introHint").hidden = ["overview", "phone", "portals"].includes(g?.id);
+    // Phone and watch and the portals (#1309); Waiting for you has its own lead (needs-a-look 1)
+    $("#introHint").hidden = ["overview", "phone", "portals", "waiting"].includes(g?.id);
     $("#introHint").replaceChildren(el("strong", {text: p.name}), canEdit()
       ? ": what you add here goes into this profile, for everyone it's shared with."
       : ": you can view this profile, so you see what reaches it; its owners and editors add records.");
