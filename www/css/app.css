@@ -2741,7 +2741,7 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
    whole row answers a press); on a phone the rows are the way in, the sidebar put away, a link back over the other
    sections. The latest imports beside them where the page has room (#1306), else under them. Waiting for you (needs-a-look
    1), a group of its own: its lead and status line, then a card per section, a row each (.src-wait-row), its buttons
-   beside its words, under them where there's no room */
+   beside its words, under them where there's no room, and always on a phone (a lone Open fitted beside its words) */
 .src #waiting>.hint{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-3)}
 .src #lookMsg:empty{display:none}
 .src :is(.src-wait,.src-ways,.src-in-list,.src-latest){list-style:none;margin:0;padding:0}
@@ -2752,6 +2752,7 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src .src-wait-t{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .src .src-wait-t p,.src .src-wait-none{margin:2px 0 0;font-size:var(--fs-3);color:var(--ink2)}
 .src .src-wait-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+@media (max-width:640px){.src .src-wait-acts{flex-basis:100%}}
 .src .src-wait-more{padding-top:var(--sp-2);border-top:1px solid var(--grid)}
 .src #srcReview>.job{margin:var(--sp-3) 0 0;padding:var(--sp-3) 0 0;border:0;border-top:1px solid var(--grid);border-radius:0}   /* not a card in a card */
 .src .src-cols{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
