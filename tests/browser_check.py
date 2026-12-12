@@ -5503,6 +5503,24 @@ def explain_check(check, browser, base, cookies):
         finally:
             js("setWide(false); closeDrawer()")
 
+        # opened wide, the window then narrowed to a phone's, another ? pressed: the sheet, and the first ? no longer expanded
+        tab_click(page, "#tab-labs")
+        page.click("#labsView button[data-view=chart]")
+        page.wait_for_function(f"!!({ROW_Q})('Hemoglobin')", timeout=10000)
+        js(f"({ROW_Q})('Hemoglobin').click()")
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        page.set_viewport_size({"width": 390, "height": 844})
+        try:
+            page.wait_for_timeout(200)
+            js(f"({ROW_Q})('Creatinine').click()")
+            page.wait_for_function("aboutSheet.d && aboutSheet.d.open", timeout=5000)
+            narrowed = js(f"['Hemoglobin', 'Creatinine'].map(n => ({ROW_Q})(n)?.getAttribute('aria-expanded')).concat([document.getElementById('explainPop').matches(':popover-open')])")
+            js("aboutSheet.d.close()")
+        finally:
+            page.set_viewport_size({"width": 1400, "height": 900})
+        check("…opened wide, then narrowed to a phone's width, another ? opens the sheet and the first ? is no longer expanded",
+              narrowed == ["false", "true", False], narrowed)
+
         hgb_body = hgb_text.split("\n", 1)[1]   # (the popover's title line is the sheet's heading)
         SHEET = """() => { const d = aboutSheet.d, b = d && d.querySelector('.sheet-body');
           return d && {open: d.open, h: d.querySelector('.sheet-hd h2').textContent, text: [...b.children].map(c => c.textContent).join('\\n'), pop: document.getElementById('explainPop').matches(':popover-open')}; }"""

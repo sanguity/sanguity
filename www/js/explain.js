@@ -124,6 +124,7 @@ function explainOpen(name, from) {
   if (ABOUT_PHONE.matches) {
     const body = explainBody(name, {title: false}); if (!body.length) return;
     if (open) p.hidePopover();   // (opened wider, the window since narrowed)
+    if (explainOpen.from) explainExpanded(explainOpen.from, false);   // (closing did it already; said here too, whatever closed it)
     explainOpen.from = null;
     p.setAttribute("aria-label", `What is ${nice(name)}?`);
     p.replaceChildren(...body);
