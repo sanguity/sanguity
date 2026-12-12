@@ -58,7 +58,7 @@ def unstray(line):
                 removed.append(line[s:e])
                 pos = nxt
                 i += 1
-            out.append(" " * len(cur))
+            out.append("".join(line[j] for j in cur))   # the gap's own whitespace (a tab, a no-break space)
             keep.extend(cur)
     out.append(line[pos:])
     keep.extend(range(pos, len(line)))
