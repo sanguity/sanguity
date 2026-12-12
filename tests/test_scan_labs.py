@@ -193,6 +193,14 @@ class Pictures(unittest.TestCase):
         got = unpng(ocr_lines.png(pbm))
         self.assertEqual((got[0], got[1], b"".join(got[4])), (w, h, bits[:(w + 7) // 8 * h].translate(bytes(255 - i for i in range(256)))))
 
+    def test_wide_rows_are_decoded_pixel_for_pixel(self):   # stride 256 and over: the rows' own branch
+        for kind, w, h, per, ctype in ((b"P5", 300, 300, 1, 0), (b"P6", 200, 400, 3, 2)):   # the P6 spans several 64 KB blocks
+            px = bytes((i * 7 + i // 251) % 256 for i in range(w * h * per))
+            got = unpng(ocr_lines.png(kind + b"\n%d %d\n255\n" % (w, h) + px))
+            self.assertEqual(got[:4], (w, h, 8, ctype), kind)
+            self.assertEqual(b"".join(got[4]), px, kind)
+            self.assertTrue(all(len(r) == w * per for r in got[4]), kind)
+
     def test_anything_else_is_none(self):
         for bad in (b"P5\n3 2\n255\n" + b"\0" * 5, b"P5\n3 2\n15\n" + b"\0" * 6, b"P2\n1 1\n255\n0", b"P6 1 1 255\n\0\0\0",
                     b"\x89PNG", b"", b"P5\n0 2\n255\n", b"P4\n# x\n1 1\n\0", b"P4\n99999999 1\n\0",
