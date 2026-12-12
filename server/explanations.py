@@ -194,13 +194,21 @@ _FILLER = ("the", "and", "its", "for", "are", "was", "has", "had", "but", "not",
            "that", "with", "from", "into", "than", "then", "also", "very", "some", "such", "of", "a", "an", "to", "in",
            "on", "at", "by", "or", "is", "it", "as", "be", "so")
 
+# words that make a phrase about a result rather than a name ("high result", "were low", "seems high"): a phrase with
+# one is never signed, whatever else it holds
+_RESULT_WORDS = ("result", "results", "value", "values", "level", "levels", "reading", "readings", "number", "numbers",
+                 "score", "is", "are", "was", "were", "seems", "seem", "looks", "look", "appears")
+
 
 def _signs(phrase):
     """Why an allow phrase isn't one a reviewer may sign, or None: it must hold one refused verdict word, a word of
-    three letters or more besides it that isn't a filler (_FILLER), and no advice or number."""
+    three letters or more besides it that isn't a filler (_FILLER), and no advice, number, result word or linking verb
+    (_RESULT_WORDS)."""
     if any(_words(p).search(phrase) for p in ADVICE + NUMBER_WORDS) or _ADVICE_PHRASE.search(phrase) \
             or re.search(r"\d", phrase):
         return "can't pass advice or a number."
+    if any(w.lower() in _RESULT_WORDS for w in re.findall(r"[A-Za-z]+", phrase)):
+        return "names a result or says what one is (result, value, level, is, seems…): sign a name, not a sentence."
     hits = [w for w in REFUSED if _words(w).search(phrase)]
     if not hits:
         return "passes no word the lint refuses."
