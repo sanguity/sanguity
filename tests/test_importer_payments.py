@@ -4,14 +4,16 @@ the choice and its check, the filter's helpers, keys, text cleaning, the care wo
 
   python3 tests/test_importer_payments.py
 """
-import collections, os, re, sys, tempfile, types, unittest
+import atexit, collections, os, re, shutil, sys, tempfile, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-os.environ.setdefault("SANGUITY_DATA", tempfile.mkdtemp())   # job_fakes' gate file lives in it
+if "SANGUITY_DATA" not in os.environ:   # job_fakes' gate file lives in it; removed when this process ends
+    os.environ["SANGUITY_DATA"] = tempfile.mkdtemp(prefix="sanguity-payments-test-")
+    atexit.register(shutil.rmtree, os.environ["SANGUITY_DATA"], True)
 
 from server import importers as reg, sandbox   # noqa: E402
 from server.importers import _payments as pay   # noqa: E402
@@ -137,6 +139,10 @@ class Registry(unittest.TestCase):
 
     def read(self, choose=None, hints=()):
         return reg.in_child("server.importers:read", None, self.files, False, None, None, choose, list(hints))
+
+    def test_the_gate_follows_the_data_folder_at_use(self):
+        with mock.patch.dict(os.environ, {"SANGUITY_DATA": "/elsewhere"}):
+            self.assertEqual(job_fakes.GATE.path, os.path.join("/elsewhere", "gate-open"))
 
     def test_the_stand_in_is_picked_above_the_payments_spreadsheet(self):
         self.assertEqual(reg.match(self.files)["importer"].NAME, "choosing-test")
