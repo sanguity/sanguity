@@ -469,6 +469,17 @@ class Lint(unittest.TestCase):
             self.assertIn("“high”", r.stdout)
 
 
+class LintGaps(unittest.TestCase):
+    """The gaps slice 1's review left in the lint (#1520): each was a text the lint passed."""
+
+    def test_name_tokens_are_a_list(self):   # carry-over: pH7, AB99 passed as "name tokens"
+        for text in ("A pH7 sample.", "Code AB99 here.", "Hb12 here.", "Value ab12 here.", "Type Q10 here."):
+            self.assertTrue(explanations.lint(text), text)
+        for text in ("Vitamin B12 and A1c.", "HbA1c here.", "CD4 and CD8 cells.", "T3 and T4.", "Free T4 (FT4).",
+                     "Vitamin D3.", "Complement C3 and C4.", "Carbon dioxide (CO2).", "PR3 antibodies."):
+            self.assertEqual(explanations.lint(text), [], text)
+
+
 class File(unittest.TestCase):
     """The shipped explanations.json: it passes its checks, and the page is given its text and nothing else."""
 
