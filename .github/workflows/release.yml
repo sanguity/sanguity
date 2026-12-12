@@ -1,12 +1,14 @@
 # A release, from a version tag the maintainer pushes:
 #
-#   (move CHANGELOG.md's [Unreleased] notes under "## [1.2.0] - YYYY-MM-DD", set the TrueNAS and CasaOS templates'
-#   versions to 1.2.0 (deploy/check.py fails until they match), merge that to main, then)
+#   (on dev: python3 .github/scripts/changelog.py fold 1.2.0, which writes changelog.d/'s fragments as
+#   "## [1.2.0] - YYYY-MM-DD" in CHANGELOG.md, sets its link references and deletes the fragments; set the TrueNAS and
+#   CasaOS templates' versions to 1.2.0 (deploy/check.py fails until they match); merge that to main, then)
 #   git tag -a v1.2.0 -m "Sanguity 1.2.0" && git push origin v1.2.0
 #
-# 1. version: the tag is vMAJOR.MINOR.PATCH (or -PRERELEASE, e.g. v1.2.0-rc.1), and its release notes build and fit
-#             (.github/scripts/changelog.py release: docs/release-notes/X.Y.Z.md's overview and the section's Upgrade
-#             notes, or the section; at most 125,000 characters, GitHub's limit), and the TrueNAS and CasaOS
+# 1. version: the tag is vMAJOR.MINOR.PATCH (or -PRERELEASE, e.g. v1.2.0-rc.1), no changelog fragment is left
+#             (changelog.py check --release: one left would be missing from the notes), and its release notes build
+#             and fit (.github/scripts/changelog.py release: docs/release-notes/X.Y.Z.md's overview and the section's
+#             Upgrade notes, or the section; at most 125,000 characters, GitHub's limit), and the TrueNAS and CasaOS
 #             templates in deploy/ name this version as their image tag (deploy/check.py --version)
 # 2. check:   every check of check.yml, on the tagged commit, including the upgrade from the previous release
 # 3. draft:   the GitHub release, as a draft (nobody sees it, and releases/latest doesn't point at it), named after the
@@ -45,6 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: No changelog fragment is left (fold ran), as one would be missing from the release's notes
+        run: python3 -I .github/scripts/changelog.py check --release
+
       - name: The tag is a version, and its release notes build and fit on a GitHub release
         id: version
         env:
@@ -53,7 +58,6 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] \
             || { echo "::error::$TAG isn't a version tag: vMAJOR.MINOR.PATCH, or vMAJOR.MINOR.PATCH-PRERELEASE"; exit 1; }
           version="${TAG#v}"
-          python3 -I .github/scripts/changelog.py check
           python3 -I .github/scripts/changelog.py release "$version" --repo "$GITHUB_REPOSITORY" --tag "$TAG" > /dev/null
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ "$version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"

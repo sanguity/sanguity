@@ -40,9 +40,9 @@ demo records. `dev-data/` and `dev-keys/` are ignored by git. To try a branch be
 ## Run the tests
 
 CI ([`.github/workflows/check.yml`](.github/workflows/check.yml)) runs all of these on every pull request that can
-affect them: a pull request that changes only documentation runs just the changelog check, one that changes only
-the install templates (`deploy/`) just the templates job, and one that changes only tests or `tools/` skips the image
-jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main` and `dev`, releases and
+affect them: a pull request that changes only documentation (changelog fragments included) runs just the changelog
+check, one that changes only the install templates (`deploy/`) just the templates job, and one that changes only tests
+or `tools/` skips the image jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main` and `dev`, releases and
 changes to CI itself run every job.
 
 A pull request's browser check, and a push to `dev`'s or `main`'s, is its quick `smoke` part (under a minute: every tab and page
@@ -273,16 +273,39 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   Dependabot's updates go to it.
   A pull request's "Closes #N" (or Fixes, Resolves) closes those issues when it merges into `dev`
   (`.github/workflows/close-on-dev.yml`; GitHub itself only does it for the default branch).
-- **A hotfix:** branch `hotfix/...` from `main`, pull request into `main`, tag the patch release, then merge `main`
-  back into `dev`.
+- **A hotfix:** branch `hotfix/...` from `main`, pull request into `main` (with its changelog fragment, folded as
+  below before the tag), tag the patch release, then merge `main` back into `dev`.
+
+## Recording a change in the changelog
+
+Every change adds a fragment, never a line in CHANGELOG.md: a file of its own in [`changelog.d/`](changelog.d/README.md),
+named `<n>.<section>.md` after its issue (or pull request) and the section it goes under (`added`, `changed`,
+`removed`, `fixed`, `security`, `upgrade`). Its text is exactly what goes under that heading, wrapped as the
+changelog's entries are. For example, `changelog.d/1234.fixed.md`:
+
+```markdown
+- Sources → Phone and watch: the live check for an upload now runs every 5 seconds whenever the setup steps are
+  open (#1234).
+```
+
+A second entry of the same section for the same issue is `1234-2.fixed.md`; an `upgrade` fragment is what to do when
+upgrading, as the Upgrade notes say it. Because each pull request writes its own file, no two of them conflict over
+CHANGELOG.md, and an entry is changed later by editing its file. `## [Unreleased]` stays empty between releases: the
+changelog check (`python3 .github/scripts/changelog.py check`, in CI) fails on a line under it, and on a fragment that
+is misnamed, empty, holds a heading or a blank line inside a list. `python3 .github/scripts/changelog.py unreleased`
+prints the next release's section as the fragments make it: the sections in the changelog's order, each one's entries
+in number order.
 
 ## Making a release
 
-On `dev`: CHANGELOG.md's section and the templates' version as below; then a pull request from `dev` into `main`,
-merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`. [`.github/workflows/release.yml`](.github/workflows/release.yml) says how, at its top: CHANGELOG.md's section, the
-TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag. The release's own
-commit also sets the link references at the foot of CHANGELOG.md, by hand: `[X.Y.Z]: …/compare/vPREVIOUS...vX.Y.Z`,
-and `[Unreleased]: …/compare/vX.Y.Z...dev`.
+On `dev`: `python3 .github/scripts/changelog.py fold X.Y.Z` and the templates' version; then a pull request from `dev`
+into `main`, merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`.
+`fold` writes the fragments as `## [X.Y.Z] - YYYY-MM-DD` (today's UTC date, or `--date YYYY-MM-DD`) under an empty
+`## [Unreleased]`, with "Nothing to do." as its Upgrade notes when no fragment is an `upgrade` one, sets the link
+references at the foot of CHANGELOG.md, and deletes the fragments; it refuses a version that's already there.
+[`.github/workflows/release.yml`](.github/workflows/release.yml) says the same at its top: the fold, the TrueNAS and
+CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag. On the tag, the release fails
+while any fragment is left, as it would be missing from the release's notes.
 - **The image's package must be public before a release** (#1195): GHCR makes `ghcr.io/sanguity/sanguity` private
   when it is first pushed, and then no install can pull it. A repository owner changes it under the organisation's
   Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it.
@@ -296,7 +319,8 @@ and `[Unreleased]: …/compare/vX.Y.Z...dev`.
    `sanguity/sanguity`. Keep it to one change, say what it does and why, link the issue (`Closes #123`), and include
    a screenshot of the demo data for a visible change. Tick **Allow edits by maintainers**, so a small fix can be
    made on your branch rather than asked for.
-3. Update the README or the docs in the same pull request when behaviour changes.
+3. Update the README or the docs in the same pull request when behaviour changes, and add its changelog fragment
+   ([Recording a change in the changelog](#recording-a-change-in-the-changelog)).
 4. CI must pass. For an outside contributor's pull request, GitHub waits for a maintainer to approve its CI run
    before it starts; it then runs in full (it needs no secrets). A maintainer reviews the code, and for a front-end change also tries it at phone width (375 px)
    and in dark mode. The browser check opens every page at 375 px; for a control that only shows after a click,
