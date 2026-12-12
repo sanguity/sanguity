@@ -114,7 +114,7 @@ def png(pnm):
     there before anything is allocated; rows are compressed one at a time, so a large page is never held twice."""
     if not isinstance(pnm, (bytes, bytearray, memoryview)):
         return None
-    pnm = bytes(pnm)
+    pnm = bytes(pnm)    # (the whole PNG is built here, before picture()'s cap applies; the input is the bound)
     m = _PNM.match(pnm[:40])
     if not m:
         return None
@@ -132,11 +132,19 @@ def png(pnm):
         return None
     comp = zlib.compressobj(6)
     parts = []
-    for r in range(h):
-        row = pnm[start + r * stride:start + (r + 1) * stride]
+    step = max(1, 65536 // (stride + 1))     # rows per block: about 64 KB of input to each compress call
+    for r0 in range(0, h, step):
+        n = min(step, h - r0)
+        raw = pnm[start + r0 * stride:start + (r0 + n) * stride]
         if kind == b"4":
-            row = row.translate(_INVERT)    # PBM's 1 is black, PNG's 0
-        parts.append(comp.compress(b"\0" + row))
+            raw = raw.translate(_INVERT)    # PBM's 1 is black, PNG's 0
+        if stride < 256:    # narrow rows: place each column with one strided copy, no object per row
+            block = bytearray(n * (stride + 1))
+            for c in range(stride):
+                block[c + 1::stride + 1] = raw[c::stride]
+        else:               # wide rows: a few per block, so one object each is cheap
+            block = b"".join([b"\0" + raw[i * stride:(i + 1) * stride] for i in range(n)])
+        parts.append(comp.compress(block))
     parts.append(comp.flush())
     return (_PNG_SIGNATURE + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, 0))
             + _chunk(b"IDAT", b"".join(parts)) + _chunk(b"IEND", b""))
@@ -146,7 +154,7 @@ def picture(kind, data):
     """`("image/png" | "image/jpeg", bytes)` for a page picture that is kept, else None. Decided by the bytes' own
     signature (not the name or kind), so a mislabelled file is never served as an image. A PNM page goes through `png`;
     a TIFF, GIF, WebP, BMP, fax page or anything over PICTURE_BYTES is not kept."""
-    if not isinstance(data, (bytes, bytearray)):
+    if not isinstance(data, (bytes, bytearray, memoryview)):
         return None
     data = bytes(data)
     if data.startswith(_PNG_SIGNATURE):
