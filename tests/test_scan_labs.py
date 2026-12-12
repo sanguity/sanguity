@@ -725,13 +725,22 @@ class FixRound1(unittest.TestCase):
         layer = page1(edit, "layer")[0]   # a text layer as today: the line is the panel of the rows after it
         self.assertEqual((layer["unread"], next(r["panel"] for r in layer["results"] if r["name"] == "UREA NITROGEN (BUN)")), ([], probe))
 
-    def test_a_heading_with_digits_but_no_value_names_its_panel(self):   # fix round 2: only a decimal or a range is a value
-        for name in ("CMP14+eGFR", "Lipid Panel 2"):
+    def test_a_heading_with_digits_in_a_word_names_its_panel_unlisted(self):
+        def edit(lines):
+            lines[at(lines, "COMPREHENSIVE METABOLIC PANEL")] = "CMP14+eGFR"
+        got, _ = page1(edit)
+        self.assertEqual(got["unread"], [])
+        self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("GLUCOSE", "ALT")}, {"CMP14+eGFR"})
+
+    def test_a_heading_with_a_whole_number_is_listed_and_names_its_panel(self):   # fix round 3: either reading is offered
+        for name in ("GLUCOSE 88", "Lipid Panel 2"):
             def edit(lines):
                 lines[at(lines, "COMPREHENSIVE METABOLIC PANEL")] = name
-            got, _ = page1(edit)
-            self.assertEqual(got["unread"], [], name)
+            got, lines = page1(edit)
+            self.assertEqual(why(got), [("panel_digits", name)], name)
+            self.assertEqual(got["unread"][0]["line"], lines.index(name) + 1, name)
             self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("GLUCOSE", "ALT")}, {name}, name)
+            self.assertEqual(page1(edit, "layer")[0]["unread"], [], name)
 
     def test_a_heading_holding_a_decimal_or_a_range_is_listed(self):
         for probe in ("SODIUM 140 136-145 mmol/L AMD", "POTASSIUM 4.3", "GLUCOSE 65-99"):

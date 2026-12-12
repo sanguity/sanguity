@@ -132,17 +132,19 @@ def _not_number(value, lay):
 
 
 def _holds_value(text, lay):
-    """Whether a heading line holds a value-looking number: a whitespace-separated token that is a number with a
-    decimal mark ("5.1", "<0.5") or a two-sided range ("136-145"). A whole number alone ("Lipid Panel 2") or digits
-    inside a word ("CMP14+eGFR") don't count, as headings print them."""
-    mark = getattr(lay, "DECIMAL_COMMA", None)
+    """What number a heading line holds, by its whitespace-separated tokens: "value" for a number with a decimal mark
+    ("5.1", "<0.5") or a two-sided range ("136-145"), which no heading prints; "whole" for only whole numbers ("GLUCOSE
+    88", "Lipid Panel 2"), which may be either; "" for none (digits inside a word, "CMP14+eGFR", aren't one)."""
+    mark, whole = getattr(lay, "DECIMAL_COMMA", None), False
     for tok in text.split():
-        if any(c in tok for c in ".,") and common.value_number(tok, mark) is not None:
-            return True
         lo, hi, _ = common.range_text(tok, mark, whole=True)
         if lo is not None and hi is not None:
-            return True
-    return False
+            return "value"
+        if common.value_number(tok, mark) is not None:
+            if any(c in tok for c in ".,"):
+                return "value"
+            whole = True
+    return "whole" if whole else ""
 
 
 def _checks(r, lay, removed, confs, line):
@@ -243,7 +245,7 @@ def read(pages, sources, marks, lay):
     at, seen = [], []
     results, meta, problems = pdf_labs._read_report("scan", ["\n".join(clean[p][i][0] for i in texts[p]) for p in range(len(clean))],
                                                     tolerant(lay), at=at, seen=seen,
-                                                    heading=lambda p, text: not (ocr(p) and _holds_value(text, lay)))
+                                                    heading=lambda p, text: not (ocr(p) and _holds_value(text, lay) == "value"))
     original = lambda p, i: _flat(pages[p][i])   # noqa: E731
     unread = []
     line_of = lambda p, n: texts[p - 1][n - 1]   # noqa: E731  the page's line from _read_report's count of its non-blank lines
@@ -252,6 +254,8 @@ def read(pages, sources, marks, lay):
     for kind, p, n in seen:
         if not ocr(p):
             continue
+        if kind == "panel" and _holds_value(original(p - 1, line_of(p, n)), lay):
+            kind = "heading"   # a whole number: kept as the panel, and listed, as it may be a result
         if kind == "panel":
             nxt = min((m for q, m in heads if q == p and m > n), default=None)
             if any(q == p and m > n and (nxt is None or m < nxt) for q, m in under):
