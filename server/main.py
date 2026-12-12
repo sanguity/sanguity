@@ -340,14 +340,18 @@ async def unsavable_text(request: Request, exc: UnicodeEncodeError):
 def _policy(request: Request, mode: str) -> Optional[Response]:
     """(#1176) The refusal for this request in this mode (route_policy), or None to let it through. An API request gets
     its route's verdict (no route matched: HIDDEN), kept in the scope as "sanguity.verdict" for what runs after; any
-    other path is served only if the mode serves it. An unknown mode refuses everything."""
+    other path is served only if the mode serves it. An unknown mode refuses everything. (#1339) In sharing mode this
+    app serves no page (the sharing listener serves pages("sharing") itself), and every refusal is
+    route_policy.not_found's bare 404."""
     path = request.url.path
     known = route_policy.MODES.get(mode)
     if path.startswith("/api/"):
         v = route_policy.verdict(mode, request.method, (route_policy.route_of(request.scope) or (None, None))[1])
         request.scope["sanguity.verdict"] = v
-        return known.answer(v) if known else route_policy.demo_answer(route_policy.HIDDEN)
-    return None if route_policy.served(mode, path) else route_policy.demo_answer(route_policy.HIDDEN)
+        return known.answer(v) if known else route_policy.not_found(mode)
+    if mode != route_policy.SHARING_MODE and route_policy.served(mode, path):
+        return None
+    return route_policy.not_found(mode)
 
 
 @app.middleware("http")
@@ -355,7 +359,9 @@ async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
     without a CORS preflight, which this app never grants) and, when the browser says where they came from, come
     from this site. Session cookies are SameSite=Strict too. Before that, every request: sent to one of this server's
-    names (_foreign_host, #1064); the security log gets the name and path, nothing else the request carried."""
+    names (_foreign_host, #1064); the security log gets the name and path, nothing else the request carried. On the
+    sharing listener (#1339) only route_policy.SHARING answers, everything else is the share link's bare 404, logged
+    nowhere."""
     if (name := _foreign_host(request)):
         _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
         # (#1592) its public address not named: the refused name may be anyone's page
@@ -372,7 +378,8 @@ async def guard(request: Request, call_next):
     if refused is not None:
         resp = refused
     elif request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
-        token = request.cookies.get(config.session_cookie(_secure(request))[0])
+        # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
+        token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
         resp = await once.handle(request, call_next, token)
     else:
         resp = await call_next(request)
@@ -466,6 +473,8 @@ BACKGROUND = "x-sanguity-background"   # (#1063) a request the page makes on its
 
 
 def _session(request, db):
+    if route_policy.mode_of(request.scope) == route_policy.SHARING_MODE:   # (#1339) no sign-in on the sharing listener
+        return None
     token = request.cookies.get(config.session_cookie(_secure(request))[0])
     if not token or len(token) > 200:
         return None
