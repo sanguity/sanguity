@@ -7,14 +7,15 @@ blood-count dips, one hospital stay, recovery with physical therapy, insurance c
 watch + smart-scale data.
 
 Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
-        OUT_DIR defaults to www/ and receives data.json, settings.json, watch/daily.json and
-        files/demo-report.pdf (all git-ignored). --watch DIR writes daily.json there instead (the Docker
-        setup points it at the receiver's public folder). The same --end date always produces the same data.
+        OUT_DIR defaults to www/ and receives data.json, settings.json, payments.csv, watch/daily.json,
+        files/demo-report.pdf, and the profile's own parts' photos in journal/photos/ and insurance/ (all
+        git-ignored). --watch DIR writes daily.json there instead (the Docker setup points it at the receiver's
+        public folder). The same --end date always produces the same data, byte for byte.
         --big adds eight more years before the story (#201): about 5,000 lab results in 47 tests, 2,000 claims,
         1,000 small documents (files/big/) and ten years of daily watch data, for the performance budgets
         (docs/performance.md, tests/test_performance.py). Still fictional, still the same on every run.
 """
-import json, math, os, random, sys
+import json, math, os, random, struct, sys, zlib
 from datetime import date, datetime, timedelta
 
 argv = sys.argv[1:]
@@ -641,6 +642,102 @@ for i in range(28):
         doses.append({"med": "ondansetron", "name": "Ondansetron 8 mg tablet", "t": when.strftime("%Y-%m-%dT%H:%M"), "status": "taken",
                       "note": "", "slot": None, **TABLET, "asneeded": True, "by": DOSE_BY, "at": stamp(when)})
 
+# ------------------------------------------------------------------ the profile's own: what people write (#1176 F4)
+# The rest of an export's own parts (server/export.py PARTS, and "insurance"), so every page has something: a journal
+# with side effects in the first cycles, a rash with its photo, two notes (one with a photo of a walk) and a month of
+# moods; an over-the-counter medication of the person's own; two plan years and two bills on Costs; a family history
+# entry of their own; the insurance plan with photos of its card; two follow-ups and two records requests. In the
+# export's shapes (export.check_parts takes each), each photo named as an export names it and written beside data.json
+# below. Fixed values and days relative to the story, never drawn from R (nothing else moves), and the same with --big.
+# Every day is at least two days before END (a follow-up's and a bill's due day after it, and the plan year that
+# starts on January 1 of END's year), so --end tomorrow loads too.
+
+
+def own_at(d, h, m=0):   # when an own entry was written: its day's wall-clock time, as stamp() keeps it
+    return stamp(datetime(d.year, d.month, d.day, h, m))
+
+
+def mine(d, h, m=0, **body):   # an own entry as an export lists it: who wrote it (DOSE_BY) and when, never changed
+    return {**body, "by": DOSE_BY, "at": own_at(d, h, m), "changed": None, "changed_by": None}
+
+
+PHOTOS = {   # each photo's file, as an export names it: (width, height, bands (y0, y1, rgb), the first filling it)
+    "journal/photos/1.png": (160, 120, [(0, 120, (226, 189, 160)), (34, 52, (205, 112, 104)), (66, 80, (198, 98, 92))]),
+    "journal/photos/2.png": (160, 120, [(0, 120, (150, 196, 232)), (48, 70, (86, 150, 88)), (70, 92, (70, 120, 170)),
+                                        (92, 120, (184, 170, 140))]),
+    "insurance/1-front.png": (340, 214, [(0, 214, (246, 246, 242)), (0, 46, (34, 86, 150)), (80, 92, (120, 120, 120)),
+                                         (110, 122, (120, 120, 120)), (140, 152, (160, 160, 160))]),
+    "insurance/1-back.png": (340, 214, [(0, 214, (246, 246, 242)), (24, 62, (40, 40, 40)), (100, 110, (150, 150, 150)),
+                                        (130, 140, (150, 150, 150))]),
+}
+cyc = [TX + timedelta(days=k * CYCLE_DAYS) for k in range(CYCLES)]
+walk = pt_start + timedelta(days=24)
+last_ct = END - timedelta(days=150)   # the story's last CT (always there: END - 200 days is long after TX_END)
+JOURNAL = [
+    mine(cyc[0] + timedelta(days=1), 21, 20, id=1, kind="side_effect", t=f"{cyc[0] + timedelta(days=1)}T21:15", title="Nausea",
+         severity=6, note="The day after the first infusion. The tablet helped within the hour.", med="Ondansetron 8 mg tablet"),
+    mine(cyc[1] + timedelta(days=3), 15, 45, id=2, kind="side_effect", t=f"{cyc[1] + timedelta(days=3)}T15:40", title="Fatigue",
+         severity=7, note="Slept most of the afternoon.", med=None),
+    mine(cyc[2] + timedelta(days=6), 19, 5, id=3, kind="side_effect", t=f"{cyc[2] + timedelta(days=6)}T19:00", title="Mouth sores",
+         severity=4, note="Salt-water rinses, as the nurse suggested.", med=None, where=["head"], group="Chemo week"),
+    mine(cyc[5] + timedelta(days=4), 20, 35, id=4, kind="symptom", t=f"{cyc[5] + timedelta(days=4)}T20:30", title="Rash",
+         severity=3, note="Itchy patches on the right forearm. Showed the nurse at the next visit.", med=None,
+         where=["r-forearm"], photos=[{"id": 1, "alt": "Red patches on the right forearm", "type": "png", "file": "journal/photos/1.png"}]),
+    mine(TX_END + timedelta(days=22), 20, 40, id=5, kind="note", t=f"{TX_END + timedelta(days=22)}T20:30", title="PET results",
+         severity=None, note="The end-of-treatment scan shows no active disease. Dinner out to celebrate.", med=None),
+    mine(walk, 17, 50, id=6, kind="note", t=f"{walk}T17:30", title="First long walk", severity=None,
+         note="Walked the whole loop by the lake without stopping.", med=None,
+         photos=[{"id": 2, "alt": "Path by the lake", "type": "png", "file": "journal/photos/2.png"}]),
+] + [mine(END - timedelta(days=back), 21, 0, id=7 + i, kind="mood", t=(END - timedelta(days=back)).isoformat(), title="",
+          severity=None, note="", med=None, mood=mood, energy=energy)
+     for i, (back, mood, energy) in enumerate(((26, 6, 5), (19, 7, 6), (12, 5, 4), (5, 8, 7)))]
+OWN = {
+    "journal": JOURNAL,
+    "medEntries": [mine(TX_END + timedelta(days=60), 18, 10, id=1, key="own:de300001", own=True, name="Vitamin D3 1,000 IU capsule",
+                        dose="1 capsule daily", route="Oral", start=(TX_END + timedelta(days=60)).isoformat(), status="Active")],
+    "costPlans": [mine(END - timedelta(days=30), 19, 0, id=i + 1, start=f"{y}-01-01", deductible=1500.0, oop=4000.0)   # claim()'s
+                  for i, y in enumerate((END.year - 1, END.year))],
+    "costBills": [mine(stay_end + timedelta(days=20), 18, 30, id=1, service=stay_end.isoformat(), provider=HOSPITAL, amount=1240.0),
+                  mine(END - timedelta(days=30), 19, 5, id=2, service=(END - timedelta(days=40)).isoformat(), provider=CLINIC,
+                       amount=85.0, due=(END + timedelta(days=20)).isoformat())],
+    "familyEntries": [mine(DX + timedelta(days=9), 20, 0, id=1, key="own:de300002", own=True, relation="Sister",
+                           conditions=[{"name": "Asthma", "onset": "12"}], deceased=False)],
+    "insurance": [mine(START + timedelta(days=5), 19, 30, name=INSURER, member="EXH-204-118-337", group="DEMO-4410",
+                       phones=[{"label": "Member services", "number": "1-800-555-0199"},
+                               {"label": "Pharmacy help", "number": "1-800-555-0123"}],
+                       kind="medical", order="primary", holder="", relation="self", start="", end="", rxbin="", rxpcn="",
+                       rxgroup="", payer="", website="", years=[], payers=[INSURER], card=[],
+                       front="insurance/1-front.png", back="insurance/1-back.png")],
+    "followups": [mine(last_ct - timedelta(days=20), 17, 30, id=1, text="Book the follow-up CT",
+                       about={"title": "CT chest abdomen pelvis with contrast", "t": last_ct.isoformat()}, done=True,
+                       done_at=own_at(last_ct - timedelta(days=18), 9, 10)),
+                  mine(END - timedelta(days=40), 18, 0, id=2, text="Repeat blood count", due=(END + timedelta(days=30)).isoformat(),
+                       done=False)],
+    "requests": [mine(END - timedelta(days=200), 20, 15, id=1, to=CANCER, rule="hipaa", how="portal", format="pdf",
+                      sent=(END - timedelta(days=200)).isoformat(), status="received", extended=False, name="", kinds="",
+                      note="", received=(END - timedelta(days=178)).isoformat()),
+                 mine(END - timedelta(days=10), 19, 40, id=2, to=HOSPITAL, rule="hipaa", how="post", format="any",
+                      sent=(END - timedelta(days=10)).isoformat(), status="waiting", extended=False, name="", kinds="", note="")],
+}
+
+
+def png(path, w, h, bands):
+    """An RGB PNG of w x h, filled with the first band's colour, then each band (y0, y1, rgb) over its rows; written
+    then renamed, as write_json does."""
+    rows = [bands[0][2]] * h
+    for y0, y1, rgb in bands[1:]:
+        rows[y0:min(y1, h)] = [rgb] * (min(y1, h) - y0)
+    raw = b"".join(b"\x00" + bytes(rgb) * w for rgb in rows)   # filter byte 0 (none) before each row
+
+    def chunk(typ, body):
+        return struct.pack(">I", len(body)) + typ + body + struct.pack(">I", zlib.crc32(typ + body) & 0xffffffff)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+    os.replace(path + ".tmp", path)
+
+
 # ------------------------------------------------------------------ write
 events.sort(key=lambda e: e["t"])
 lab_series = [{"name": n, "unit": LABS[n][0], "panel": LABS[n][1], "n": len(p), "pts": sorted(p), "txt": []} for n, p in series.items()]
@@ -651,7 +748,7 @@ data = {"built": at(END, 6), "source": "Sanguity demo data (fictional)", "events
         "outOfPocket": {"payments": payments},   # (#1163) a payments file's: no account, transfers or balance
         "milestones": [{"date": DX.isoformat(), "label": "Diagnosis", "primary": True}, {"date": TX.isoformat(), "label": "Treatment start"},
                        {"date": TX_END.isoformat(), "label": "End of treatment"}],
-        "clinicWeights": sorted(clinic_weights), "reminders": reminders, "doses": doses}
+        "clinicWeights": sorted(clinic_weights), "reminders": reminders, "doses": doses, **OWN}
 WATCH_DIR = WATCH_DIR or os.path.join(OUT, "watch")
 os.makedirs(WATCH_DIR, exist_ok=True)
 os.makedirs(os.path.join(OUT, "files"), exist_ok=True)
@@ -672,9 +769,12 @@ pdf(os.path.join(OUT, "files", "demo-report.pdf"),
 for name, title, d in BIG_DOCS:   # --big's documents
     os.makedirs(os.path.join(OUT, "files", "big"), exist_ok=True)
     pdf(os.path.join(OUT, "files", "big", name), [[f"{title} - {d.isoformat()}", "", "FICTIONAL DEMO DOCUMENT - not a real patient"]])
+for name, (w, h, bands) in PHOTOS.items():   # the own parts' photos, where data.json names them (#1176)
+    png(os.path.join(OUT, *name.split("/")), w, h, bands)
 write_json(os.path.join(OUT, "data.json"), data, separators=(",", ":"))   # last: the app re-imports when it changes
 kinds = {}
 for e in events:
     kinds[e["k"]] = kinds.get(e["k"], 0) + 1
 print(f"wrote {OUT}: {len(events)} events {kinds}, {len(lab_series)} lab series, {len(costs)} claims, "
-      f"{len(payments)} payments, {len(exercise)} workouts, {sum(s['n'] for s in lab_series)} lab results, {FIRST} to {END}")
+      f"{len(payments)} payments, {len(exercise)} workouts, {sum(s['n'] for s in lab_series)} lab results, {FIRST} to {END}; "
+      f"own: {', '.join(f'{len(v)} {k}' for k, v in OWN.items())}, {len(PHOTOS)} photos")

@@ -73,6 +73,8 @@ def same_records(data):
     data.pop("oop", None)   # out-of-pocket costs worked out as they're served (#55, oop.py)
     data.pop("reminders", None)   # (#1286) the demo's schedule and logged doses: the profile's own, served from their
     data.pop("doses", None)       # tables in their own shape (records.SERVED; test_first_run checks the demo's)
+    for k in ("journal", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups", "requests"):
+        data.pop(k, None)   # (#1176) the demo's other own parts: the same, never stored from an import (test_demo_data)
     for x in data["events"] + data.get("labs", []):
         x.pop("imp", None)
         x.pop("conv", None)
