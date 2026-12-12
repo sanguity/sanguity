@@ -9,14 +9,14 @@ first, then by its name (www/js/test-pages.js). A lab with no page has no link.
 
 Nothing is looked up at run time: the server contacts nothing (no outside connection, #59). A link is the page's own
 address and nothing else, so no value, date or anything about the person can leave with it: check() refuses an
-address that isn't https on an allowed host (HOSTS), or carries a query, a fragment, a port or a user name. Pages
+address that isn't https on an allowed host (HOSTS), or carries a query, a fragment, a port or a user name; a lab is
+keyed, and each lab and spelling held to one page, by lab_keys.py, which explanations.py shares. Pages
 explain what a test measures and why it's done, never what a result means. tests/test_lab_test_pages.py runs check();
 CONTRIBUTING.md says how to add a page.
 """
 import functools, json, os, urllib.parse
 
-from . import presets
-from .importers import common
+from . import lab_keys, presets
 
 PAGES_FILE = os.environ.get("SANGUITY_LAB_TEST_PAGES") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), os.pardir, "lab-test-pages.json")
@@ -45,17 +45,6 @@ def url_ok(url):
             and not u.query and not u.fragment and "?" not in url and "#" not in url)
 
 
-def spellings(doc, lab):
-    """(the lab's name, its lower-case spellings) for a code or a lab-aliases.json name, or None if neither file knows it
-    (a code may be one neither file names: then only the code itself, and the page's aka, match)."""
-    if presets.loinc_ok(lab):
-        d = presets.lab(presets.load(), lab)
-        return (d["name"], d["spellings"]) if d else (None, set())
-    if lab in common.lab_defs():
-        return lab, {s.lower() for s in [lab, *common.lab_defs()[lab].get("aliases", [])]}
-    return None
-
-
 def check(doc):
     """What's wrong with a pages file, as a list of plain sentences (empty: nothing)."""
     bad = []
@@ -68,7 +57,7 @@ def check(doc):
     if not isinstance(sites, dict) or set(sites) - set(HOSTS) or not all(_text(v) for v in sites.values()):
         bad.append(f"sites must name each host a page is on, only from {list(HOSTS)}.")
         sites = {}
-    urls, codes, names = set(), {}, {}
+    urls, keys = set(), lab_keys.Keys()
     for i, p in enumerate(doc["pages"]):
         where = f"page {i + 1}"
         if not isinstance(p, dict):
@@ -91,26 +80,7 @@ def check(doc):
                 or not all(_text(a) for a in aka) or not (labs or aka):
             bad.append(f"{where}: labs must be a list of LOINC codes or lab-aliases.json's names, aka a list of names.")
             continue
-        mine = set()
-        for lab in labs:
-            sp = spellings(doc, lab)
-            if sp is None:
-                bad.append(f"{where}: {lab} isn't a LOINC code (its form or check digit) or a name in lab-aliases.json.")
-                continue
-            if not presets.loinc_ok(lab) and common.loinc_of(lab):
-                bad.append(f"{where}: list {lab} by its code, {common.loinc_of(lab)}.")
-            if lab in codes:
-                bad.append(f"{where}: {lab} is also on {codes[lab]}.")
-            codes[lab] = where
-            mine |= sp[1]
-        for a in aka:
-            other = common.canonical_lab(a)
-            if other and other not in {spellings(doc, x)[0] for x in labs if spellings(doc, x)}:
-                bad.append(f"{where}: “{a}” is {other} in lab-aliases.json, another test.")
-            mine.add(a.lower())
-        for s in mine:
-            if names.setdefault(s, where) != where:
-                bad.append(f"{where}: “{s}” also spells a lab on {names[s]}.")
+        bad += keys.add(where, labs, aka)
     return bad
 
 
@@ -132,7 +102,7 @@ def index():
     for n, p in enumerate(doc["pages"]):
         pages.append({"url": p["url"], "title": p["title"], "site": doc["sites"][urllib.parse.urlsplit(p["url"]).hostname]})
         for lab in p["labs"]:
-            name, sp = spellings(doc, lab)
+            name, sp = lab_keys.spellings(lab)
             if presets.loinc_ok(lab):
                 codes[lab] = n
             for s in sp:
