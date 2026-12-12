@@ -142,7 +142,8 @@ def _read(db, pid, key):
     if any(not r.get("paused") for r in lines):
         meds = _meds(db, pid, key[:2])
         lo, hi = near(DOSE_DAYS + 1)
-        rows = (watch_store.load(db, pid) or {}).get("med_doses") or []
+        rows = (watch_store.load(db, pid) or {}).get("med_doses")
+        rows = rows if isinstance(rows, list) else []   # the phone's file is the receiver's: whatever its shape
         phone = [r for r in rows if isinstance(r, list) and r and lo <= str(r[0])[:10] <= hi]
     lo, hi = near(DOSE_DAYS)
     doses = [{"id": d["id"], "med": d["med"], "t": d["t"], "status": d["status"], "slot": d["slot"], "asneeded": d["asneeded"]}
