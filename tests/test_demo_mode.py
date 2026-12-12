@@ -607,5 +607,17 @@ class NoOutsideContact(unittest.TestCase):
         self.assertNotEqual(str(refused.exception), net.DEMO_SAID)
 
 
+class Workers(unittest.TestCase):
+    def test_demo_runs_only_its_own_workers(self):   # nobody uploads; nothing syncs, notifies, backs up or downloads lists
+        with demo_on():
+            self.assertEqual([w.__name__ for w in main.background_workers()], ["server.jobs", "server.ocr"])
+
+    def test_outside_demo_every_worker_as_before(self):
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            self.assertEqual([w.__name__ for w in main.background_workers()],
+                             ["server.jobs", "server.sync", "server.backup_jobs", "server.notify", "server.directory.update",
+                              "server.ocr"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

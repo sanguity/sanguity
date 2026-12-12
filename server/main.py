@@ -101,6 +101,19 @@ def say_settings():
               "used instead.", flush=True)
 
 
+def background_workers() -> list:
+    """The worker modules the app runs (each with start() and stop()), in start order; stopped in reverse."""
+    if config.DEMO:   # (#1176) in demo mode only jobs and OCR: nothing there contacts anyone or keeps a schedule
+        return [jobs, ocr]
+    from .directory import update as directory_update
+    return [jobs,
+            sync,   # connected sources' scheduled pulls (#91)
+            backup_jobs,   # Back up now, scheduled backups and checks (#200)
+            notify,   # notifications to the install's own server, once one is set and someone turns them on (#1130)
+            directory_update,   # the provider directory's lists, when an admin asks and weekly if turned on (#992)
+            ocr]   # scanned documents' text, for finding them (#1129)
+
+
 @asynccontextmanager
 async def lifespan(app):
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
@@ -200,22 +213,14 @@ async def lifespan(app):
             restart_settings.log_start(db)   # (#1121) a start that fell back to the settings before, in the install log
         finally:
             db.close()
-        jobs.start()
-        sync.start()   # connected sources' scheduled pulls (#91)
-        backup_jobs.start()   # Back up now, scheduled backups and checks (#200)
-        notify.start()   # notifications to the install's own server, once one is set and someone turns them on (#1130)
-        from .directory import update as directory_update
-        directory_update.start()   # the provider directory's lists, when an admin asks and weekly if turned on (#992)
-        ocr.start()   # scanned documents' text, for finding them (#1129)
+        workers = background_workers()
+        for w in workers:
+            w.start()
         try:
             yield
         finally:
-            ocr.stop()
-            directory_update.stop()
-            notify.stop()
-            backup_jobs.stop()
-            sync.stop()
-            jobs.stop()
+            for w in reversed(workers):
+                w.stop()
 
 
 app = FastAPI(title="Sanguity", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
