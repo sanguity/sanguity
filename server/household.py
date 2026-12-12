@@ -224,6 +224,15 @@ def part(db, p, day, zone):
             "news": None, "look": None}   # (household 5) what's new and Waiting for you
 
 
+def opens_first(db, uid, profiles):
+    """(household 4) Whether the app opens on Household for this person (GET /api/me's household_start): their Start on
+    Household is on and they're on two or more profiles that aren't the demo. profiles: main._profiles_for's."""
+    from . import settings
+    if sum(1 for p in profiles if not p.get("demo")) < 2:
+        return False
+    return settings.effective(db, None, uid)["household.start"][0] is True
+
+
 def build(db, s, profiles, ip):
     """The answer for signed-in session s: profiles are main._profiles_for(db, s["id"]), the account's memberships read
     in this request, and nothing else is read: never a profile not among them, whoever s is (an admin's are their own

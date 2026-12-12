@@ -1047,12 +1047,15 @@ def profile_ids(v, most=500):
     return out
 
 
-section("household", "Household", "Today across every profile you look after.")
-# (#1669) each person's own; on Settings → You → Display from household 4
-define("household.left", "household", "Left off Household", None, profile_ids, scope="user", private=False, kind="profiles",
-       screen=False)
+section("household", "Household",
+        "Today across every profile you look after: which it lists, and whether Sanguity opens on it.")
+# (#1669) each person's own, on Settings → You → Display (household 4)
+define("household.left", "household", "Profiles on Household", None, profile_ids, scope="user", private=False, kind="profiles",
+       help="Those ticked are listed on Household. The demo profile isn't, unless you tick it.")
 define("household.start", "household", "Start on Household", False, yes_no("Start on Household"), scope="user",
-       private=False, kind="toggle", screen=False)
+       private=False, kind="toggle",
+       help="Open Household, not the last profile, when you sign in or open Sanguity, while you look after two or more "
+            "profiles (the demo profile doesn't count).")
 
 
 # ---------------------------------------------------------------- saved Trends views (#37)
