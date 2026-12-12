@@ -440,6 +440,16 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Settings → Display → Units: two units picked in a row (weight, then height) and the page left at once no longer lose
   the second on a slow network, where the one sent as the page is left could reach the server before the first and be
   refused as changed since; now whichever arrives first, both are saved (#1730).
+- Labs → Heatmap has a row for every lab with a range, however few its results: a lab with under 20 results was left
+  out, such as the demo's Magnesium, and a profile with few draws, one from a FHIR export, said “No lab draws in this
+  date range” (#1731).
+- Settings → Install → General no longer shows a stray “null” under Check for new versions when no newer release is
+  known, which a screen reader read out too (#1732).
+- Your menu's Copy details for a bug report works over plain HTTP, where the browser keeps the clipboard from the page:
+  the details show selected in a field to copy with Ctrl+C or ⌘C. It did nothing there, and said it had selected them
+  (#1733).
+- Labs' Legend has its gap between each shape and its word again in the Journal and Cycle tracking keys, which read
+  “▬note ★symptom” since 0.3.0 (#1734).
 
 ### Security
 
