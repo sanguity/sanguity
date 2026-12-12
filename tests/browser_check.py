@@ -29268,7 +29268,7 @@ def main():
             check("the old visit summary address opens Sharing → Visit summary, on that profile",
                   js("document.getElementById('profile').value") == "2" and js("document.querySelector('#setNav [aria-current=page]').textContent") == "Visit summary")
             check("the summary page offers every section", js("[...document.querySelectorAll('#sumSections input')].map(i => i.value)") ==
-                  ["out_of_range", "trends", "medications", "family", "appointments", "questions"])   # (family history, #1134)
+                  ["allergies", "conditions", "out_of_range", "trends", "medications", "family", "appointments", "questions"])   # (family history, #1134; allergies and conditions, #1373)
             check("…the last visit is the default since point", js("document.querySelector('#since option').textContent.startsWith('The last visit (')"))
             page.uncheck("#sumSections input[value=appointments]")
             page.fill("#labIn", "Ferritin")
@@ -29298,7 +29298,8 @@ def main():
                   and js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text').textContent") == "Saved your questions.", q_bar)
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)   # drawn as the choices change (#288)
             heads = js("[...document.querySelectorAll('#preview h3')].map(h => h.textContent.replace(/ \\(\\d+\\)$/, ''))")
-            check("…the preview shows the ticked sections", len(heads) == 5 and heads[0].startswith("Out of range since") and heads[-1] == "My questions", heads)
+            check("…the preview shows the ticked sections", len(heads) == 7 and heads[:2] == ["Allergies", "Conditions"] and heads[2].startswith("Out of range since")
+                  and heads[-1] == "My questions", heads)
             check("…with the questions and the notice", "Should the next draw be fasting?" in js("document.getElementById('preview').textContent")
                   and "isn't medical advice" in js("document.getElementById('preview').textContent"))
             check("…and Ferritin among the trends", "Ferritin" in js("document.getElementById('preview').textContent"))
@@ -29326,7 +29327,7 @@ def main():
             page.fill("#questions", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?\nA third question, typed?")
             page.wait_for_selector("#preview:not([aria-busy]) li:has-text('A third question, typed?')", timeout=10000)
             check("…an option changed draws the preview again by itself, marked busy meanwhile: a section unticked leaves it, a question typed is in it (#288)",
-                  busy288 == "true" and "Current medications" not in heads288 and len(heads288) == 4, [busy288, heads288])
+                  busy288 == "true" and "Current medications" not in heads288 and len(heads288) == 6, [busy288, heads288])
             page.check("#sumSections input[value=medications]")
             page.fill("#questions", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?")
             page.wait_for_selector("#preview:not([aria-busy]) h3:has-text('Current medications')", timeout=10000)
@@ -29481,6 +29482,53 @@ def main():
             # the 500s answered on purpose, and the browser's report of each
             problems[before:] = [x for x in problems[before:] if "/summary/preview" not in x and "status of 500" not in x]
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
+            # ---- conditions and allergies (#1373): first in What to include and ticked; each condition the records list
+            # ticked under them, one unticked leaves the preview and is sent as leave_out (never kept: a reload ticks it
+            # again); the list hides with Conditions unticked; at 1400 and 320 px, light and dark, it fits and axe is clean
+            was1373 = js("localStorage.getItem('ht-profile')")
+            page.goto(base + "/sharing.html?profile=1#summary")
+            page.wait_for_function("document.getElementById('profile').value === '1' && OPTS && OPTS.profile.id === 1 && "
+                                   "!document.getElementById('build').hidden", timeout=10000)
+            first = js("[...document.querySelectorAll('#sumSections input')].slice(0, 2).map(i => [i.value, i.checked])")
+            check("visit summary (#1373): Allergies and Conditions offered first, both ticked", first == [["allergies", True], ["conditions", True]], first)
+            conds = dict(js("[...document.querySelectorAll('#sumConds input')].map(i => [i.value, i.checked])"))
+            check("…each condition the records list ticked under them, in a fieldset named “Conditions to include”, with its hint",
+                  conds.get("Anemia") is True and conds.get("Hodgkin lymphoma, in remission") is True and all(conds.values())
+                  and js("document.querySelector('#sumConds legend')?.textContent") == "Conditions to include"
+                  and "Not saved." in js("document.getElementById('sumConds').textContent") and not js("document.getElementById('sumConds').hidden"), conds)
+            page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)
+            heads = js("[...document.querySelectorAll('#preview h3')].map(h => h.textContent)")
+            check("…the preview starts with them, the resolved one under “Not active, as recorded”",
+                  heads[0].startswith("Allergies (") and heads[1] == f"Conditions ({len(conds)})"
+                  and js("[...document.querySelectorAll('#preview h4')].some(h => h.textContent === 'Not active, as recorded')"), heads[:3])
+            page.uncheck("#sumConds input[value='Anemia']")
+            page.wait_for_function(f"!document.getElementById('preview').hasAttribute('aria-busy') && "
+                                   f"[...document.querySelectorAll('#preview h3')].some(h => h.textContent === 'Conditions ({len(conds) - 1})')", timeout=10000)
+            check("…a condition unticked leaves the preview", "Anemia" not in js("document.getElementById('preview').textContent"))
+            with page.expect_request(lambda q: q.method == "POST" and q.url.endswith("/summary/pdf"), timeout=20000) as rq1373, page.expect_download(timeout=20000):
+                page.click("#download")
+            sent1373 = rq1373.value.post_data_json
+            check("…and the PDF's request leaves it out by name", sent1373.get("leave_out") == ["Anemia"], sent1373.get("leave_out"))
+            page.uncheck("#sumSections input[value=conditions]")
+            check("…the list hides with Conditions unticked", js("document.getElementById('sumConds').hidden"))
+            page.check("#sumSections input[value=conditions]")
+            bad1373, axe1373 = [], []
+            for width in (1400, 320):
+                page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    settle(200)
+                    if width == 320:
+                        bad1373 += phone_fits(page, f"summary conditions list ({theme})")
+                        bad1373 += [] if js("document.documentElement.scrollWidth") <= 320 else [f"summary page {js('document.documentElement.scrollWidth')} px wide"]
+                    axe1373 += axe_check(page, f"summary conditions list, {width} px, {theme}")[0]
+            js("delete document.documentElement.dataset.theme")
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("…the list and its preview fit 320 px, and axe-core finds nothing serious, light and dark", not bad1373 and not axe1373, (bad1373 + axe1373)[:6])
+            page.reload()
+            page.wait_for_function("OPTS && OPTS.profile.id === 1 && document.querySelectorAll('#sumConds input').length > 1", timeout=10000)
+            check("…and a reload ticks every condition again: the choice isn't saved", js("[...document.querySelectorAll('#sumConds input')].every(i => i.checked)"))
+            js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was1373)
             # ---- the phone's and watch's measures in the visit summary, share links and Overview tiles (#225): on profile 1
             # (the readings browser_check folds in: home blood pressure, glucose, temperature, oxygen, respiratory rate,
             # VO2 max, ECGs, immunizations), each measure is a summary section of its own, offered unticked; ticked, the
