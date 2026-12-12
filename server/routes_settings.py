@@ -156,8 +156,8 @@ def sections(pid: int, s=Depends(user), db=Depends(get_db)):
     for sid, title, help in settings.SECTIONS:
         items = []
         for k, d in settings.SETTINGS.items():
-            if d.section != sid or not d.screen or not settings.shown_to(k, is_admin):   # not d.screen: a page's own
-                continue   # (the guide's, #199); not shown_to: an admin's alone (#998)
+            if d.section != sid or not d.screen or not settings.shown_to(k, is_admin) or (role == "viewer" and d.readers == "editor"):
+                continue   # not d.screen: a page's own (the guide's, #199); not shown_to: an admin's alone (#998); readers: not a viewer's
             v, src = eff[k]
             items.append({**d.public(), "value": v, "from": src, "can_change": settings.may_change(d.scope, role, is_admin)})
         if items:
