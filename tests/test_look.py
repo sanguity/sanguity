@@ -212,6 +212,7 @@ class Look(unittest.TestCase):
         self.results_pair()
         self.store(payments_file(("2026-12-02", 25.0)), "Payments A")
         self.store(payments_file(("2026-12-02", 25.0)), "Payments B")
+        # weakened: only the cap is lowered (to 1, not 500, to need two pairs, not a thousand); the listing code runs as is
         with mock.patch.object(look, "LISTED", 1):
             part = self.part()
         self.assertEqual(([x["kind"] for x in part["same"]], part["counts"]["same"]), (["result", "payment"], 2))
