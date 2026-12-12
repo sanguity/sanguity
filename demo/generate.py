@@ -7,7 +7,8 @@ blood-count dips, one hospital stay, recovery with physical therapy, insurance c
 watch + smart-scale data.
 
 Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
-        OUT_DIR defaults to www/ and receives data.json, settings.json, payments.csv, watch/daily.json,
+        OUT_DIR defaults to www/ and receives data.json, settings.json, demo-profile.json (the demo profile's own
+        settings: About this person, its emergency card, a key document, a symptom group), payments.csv, watch/daily.json,
         files/demo-report.pdf, and the profile's own parts' photos in journal/photos/ and insurance/ (all
         git-ignored). --watch DIR writes daily.json there instead (the Docker setup points it at the receiver's
         public folder). The same --end date always produces the same data, byte for byte.
@@ -48,6 +49,7 @@ HOSPITAL = "Northfield General Hospital"
 PT = "Stride Physical Therapy"
 INSURER = "Example Health Plan"
 ONC, PCP, THER = "Dr. Avery Lin", "Dr. Sam Okafor", "Jordan Reyes, PT"
+PET_DOC = "demo:doc:pet-ct-end"   # the end-of-treatment PET/CT report's key, which demo-profile.json marks a key document
 
 
 def at(d, h=9, m=0):
@@ -313,7 +315,7 @@ add(at(TX_END + timedelta(days=25), 15), "letter", "End of treatment letter", CA
     {"type": "letter", "html": "<p>Congratulations on completing treatment. Follow-up visits are every three months for the first year.</p>"
                                "<p><i>This letter is fictional demo content.</i></p>"})
 add(at(TX_END + timedelta(days=21), 16), "document", "PET/CT end of treatment (PDF)", HOSPITAL,
-    {"type": "file", "ext": "pdf", "url": "files/demo-report.pdf"})
+    {"type": "file", "ext": "pdf", "url": "files/demo-report.pdf"}, key=PET_DOC)   # a source key: the key document mark's
 # encounters that weren't visits, and a visit titled by its billing code, as portals send them (#236): the app shows
 # the first two as chart activity and gives the third a plain name. Last, and without drawing from R, so nothing else
 # in the demo moves.
@@ -720,6 +722,37 @@ OWN = {
                       sent=(END - timedelta(days=10)).isoformat(), status="waiting", extended=False, name="", kinds="", note="")],
 }
 
+# The profile's own settings (#1176 F4): About this person, the emergency card as the person made it (every line typed,
+# none from a suggestion), the PET/CT report marked a key document, and the journal's symptom group. Nested as a
+# settings.json is (server/settings.py from_file reads it), but a file of its own, demo-profile.json, which only the
+# demo profile reads: a setup build's settings.json is seeded into every profile linked to it, so the page settings
+# stay there (visitWorkouts) and the setup build is as it was.
+BIRTH = date(END.year - 43, 3, 14)
+CONTACTS = [{"name": "Jamie Rivera", "relationship": "Partner", "phone": "555-0142"},
+            {"name": "Morgan Lee", "relationship": "Sister", "phone": "555-0187"}]
+MEMBER = OWN["insurance"][0]["member"]
+
+
+def typed(*texts):   # a card section's lines, each typed in (from no suggestion)
+    return {"lines": [{"text": t, "from": ""} for t in texts]}
+
+
+PROFILE = {
+    "person": {"birthDate": BIRTH.isoformat(), "sex": "male",   # the story's reference ranges are a man's
+               "heights": [{"date": START.isoformat(), "cm": 178, "unit": "ftin"}], "bloodType": "O+", "contacts": CONTACTS},
+    "emergency": {"card": {
+        "name": "", "details": {"dob": BIRTH.isoformat(), "language": "", "hospital": HOSPITAL, "donor": "", "weight": ""},
+        "sections": {"alerts": typed("Treated for Hodgkin lymphoma with chemotherapy; in remission"),
+                     "allergies": typed("Penicillin: rash"), "blood": typed("O positive"),
+                     "contacts": typed(*(f"{x['name']} ({x['relationship']}): {x['phone']}" for x in CONTACTS)),
+                     "medications": typed("Vitamin D3 1,000 IU daily"), "conditions": typed("Hodgkin lymphoma, in remission"),
+                     "careteam": typed(f"{ONC}, {CANCER}", f"{PCP}, {CLINIC}"),
+                     "insurance": typed(f"{INSURER}, member ID {MEMBER}")},
+        "qr": {"on": True, "lock": False}, "saved": (END - timedelta(days=3)).isoformat()}},
+    "keyDocs": {PET_DOC: {"kind": "other", "kept": f"Copy with {ONC}'s office"}},
+    "journal": {"groups": [{"name": "Chemo week", "symptoms": ["Nausea", "Fatigue", "Mouth sores"]}]},
+}
+
 
 def png(path, w, h, bands):
     """An RGB PNG of w x h, filled with the first band's colour, then each band (y0, y1, rgb) over its rows; written
@@ -769,6 +802,7 @@ pdf(os.path.join(OUT, "files", "demo-report.pdf"),
 for name, title, d in BIG_DOCS:   # --big's documents
     os.makedirs(os.path.join(OUT, "files", "big"), exist_ok=True)
     pdf(os.path.join(OUT, "files", "big", name), [[f"{title} - {d.isoformat()}", "", "FICTIONAL DEMO DOCUMENT - not a real patient"]])
+write_json(os.path.join(OUT, "demo-profile.json"), PROFILE, indent=2)   # the demo profile's own settings (#1176)
 for name, (w, h, bands) in PHOTOS.items():   # the own parts' photos, where data.json names them (#1176)
     png(os.path.join(OUT, *name.split("/")), w, h, bands)
 write_json(os.path.join(OUT, "data.json"), data, separators=(",", ":"))   # last: the app re-imports when it changes
