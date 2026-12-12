@@ -25,14 +25,15 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, calendar, clock, config, crypto, db as dbm, demo, household, main, med_reminders, profiles, records, watch_store   # noqa: E402
+from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, main, med_reminders, profiles, records,   # noqa: E402
+                    route_policy, watch_store)
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
 # robin owns, kim views, pat edits, lee is a stranger to robin's profiles (and has one of his own)
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "pat": "granite willow saffron owl",
-      "lee": "copper meadow violin tide"}
+      "lee": "copper meadow violin tide", "ash": "lighthouse thistle amber fern"}   # ash: an admin on none of them
 UID = {}
 _ctx = []
 
@@ -52,7 +53,7 @@ def setUpModule():
     _ctx.append(client().__enter__())
     db = dbm.connect()
     try:
-        UID.update({n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()})
+        UID.update({n: accounts.create(db, n, is_admin=n == "ash", password=pw)[0] for n, pw in PW.items()})
     finally:
         db.close()
 
@@ -477,6 +478,78 @@ class Answer(unittest.TestCase):
     def test_no_date_from_the_real_clock(self):
         src = open(os.path.join(ROOT, "server", "household.py"), encoding="utf-8").read()
         self.assertFalse(re.search(r"date\.today\(|datetime\.now\(|time\.time\(", src))
+
+
+class Route(unittest.TestCase):
+    """GET /api/household: anyone signed in past the gates, their own profiles only, each look in the activity."""
+
+    @classmethod
+    def setUpClass(cls):
+        clock.start(NOON)
+        cls.c = {n: login(n) for n in PW}
+        cls.ben = new_profile("Ben route (fictional)", "robin", kim="viewer")
+        store(cls.ben, MEDS)
+        add_line(cls.c["robin"], cls.ben, "fictionamide", ["08:00"])
+        r = cls.c["robin"].post(f"/api/profiles/{cls.ben}/followups", headers=H, json={"text": "Repeat bloodwork (fictional)", "due": "2026-12-12"})
+        assert r.status_code == 201, r.text
+        cls.fid = r.json()["id"]
+        cls.ada = new_profile("Ada route (fictional)", "lee")
+
+    @classmethod
+    def tearDownClass(cls):
+        clock.start(None)
+
+    def test_roles_and_gates(self):
+        lee = self.c["lee"].get("/api/household").json()
+        self.assertIn("Ada route (fictional)", [p["name"] for p in lee["profiles"]])
+        self.assertNotIn("Ben route (fictional)", json.dumps(lee))
+        self.assertEqual(client().get("/api/household").status_code, 401)
+        self.assertEqual(client().get("/api/household?pid=%d" % self.ben).status_code, 401)
+        ash = self.c["ash"].get("/api/household")                               # an admin on none of them: none of them
+        self.assertEqual((ash.status_code, ash.json()["profiles"], ash.json()["left"]), (200, [], []))
+        self.assertNotIn("(fictional)", ash.text)
+        r = self.c["robin"].get("/api/household")
+        self.assertEqual((r.status_code, r.headers["cache-control"]), (200, "no-store"))
+        self.assertIn(self.ben, [p["id"] for p in r.json()["profiles"]])
+        self.assertNotIn("Ada route (fictional)", r.text)
+        sql("UPDATE users SET must_change_pw=1 WHERE id=?", UID["pat"])         # held at a password change
+        self.addCleanup(sql, "UPDATE users SET must_change_pw=0 WHERE id=?", UID["pat"])
+        r = self.c["pat"].get("/api/household")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("password_change_required", r.text)
+
+    def test_a_profile_id_given_changes_nothing(self):
+        a = self.c["kim"].get("/api/household").json()["profiles"]
+        b = self.c["kim"].get(f"/api/household?pid={self.ada}&profile={self.ada}").json()["profiles"]
+        self.assertEqual([p["id"] for p in a], [p["id"] for p in b])
+        self.assertNotIn(self.ada, [p["id"] for p in b])
+
+    def test_allowed_in_the_demo_never_on_the_sharing_port(self):
+        self.assertIs(route_policy.DEMO[("GET", "/api/household")], route_policy.ALLOW)
+        self.assertNotIn(("GET", "/api/household"), route_policy.SHARING)
+
+    def test_a_viewer_cant_write_through_it(self):
+        pid = self.ben
+        self.assertEqual(self.c["kim"].post(f"/api/profiles/{pid}/medications/doses", json={"med": "fictionamide", "t": "2026-12-11T08:01",
+                         "status": "taken", "slot": "08:00", "day": "2026-12-11"}, headers=H).status_code, 403)
+        self.assertEqual(self.c["kim"].patch(f"/api/profiles/{pid}/followups/{self.fid}", json={"done": True}, headers=H).status_code, 403)
+        self.assertEqual([p["role"] for p in self.c["kim"].get("/api/household").json()["profiles"] if p["id"] == pid], ["viewer"])
+
+    def test_each_look_is_logged_once_a_session(self):
+        db = dbm.connect()
+        try:
+            n = lambda: db.execute("SELECT COUNT(*) FROM activity WHERE action='view' AND item='household' AND profile_id=?",   # noqa: E731
+                                   (self.ben,)).fetchone()[0]
+            before, kim = n(), login("kim")                                    # a session of its own
+            kim.get("/api/household")
+            kim.get("/api/household")
+            self.assertEqual(n(), before + 1)
+            login("kim").get("/api/household")                                  # another session: once more
+            self.assertEqual(n(), before + 2)
+        finally:
+            db.close()
+        entries = self.c["robin"].get(f"/api/profiles/{self.ben}/activity?action=view").json()   # owner's log: a list
+        self.assertTrue(any(e["detail"] == {"on": "household"} and e["actor"] == "kim" for e in entries), entries)
 
 
 if __name__ == "__main__":

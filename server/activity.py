@@ -1,7 +1,8 @@
 """The activity log: who did what, and when, on each profile; and changes to accounts.
 
 Profile events (profile_id set), readable by the profile's owners:
-  view          opened the records (once per session)            document   opened a document (once per session each)
+  view          opened the records (once per session); {"on": "household"}: looked at on Household, item "household"
+                (once per session, #1669)                           document   opened a document (once per session each)
   create        created the profile                              rename     {"from", "to"}
   share         {"username", "role", "from"}: gave access or changed a role ("from" is the old role, if any)
   unshare       {"username"}: removed someone's access, or left (the actor is then that person)
