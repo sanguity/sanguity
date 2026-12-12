@@ -7,8 +7,8 @@ demo whole; it runs only in demo mode. Fictional data only.
   pip install -r requirements-dev.txt
   python3 tests/test_demo_reset.py
 """
-import atexit, hashlib, json, os, shutil, sys, tempfile, unittest
-from datetime import date
+import atexit, hashlib, json, os, shutil, sys, tempfile, threading, unittest
+from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-demo-reset-")
@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import atrest, config, db as dbm, demo, export, insurance, journal_photos, profiles as prof, records, settings, watch_store   # noqa: E402
+from server import atrest, config, db as dbm, demo, demo_reset, export, insurance, journal_photos, profiles as prof, records, settings, watch_store   # noqa: E402
 
 DB = PID = OWNER = VISITOR = None
 
@@ -224,6 +224,53 @@ class Reset(unittest.TestCase):
         with demo_on(), mock.patch.object(demo, "profile_id", return_value=None), self.assertRaises(demo.DemoError) as e:
             demo.reset(DB)
         self.assertEqual(str(e.exception), demo.NO_DEMO_SAID)
+
+
+class Nightly(unittest.TestCase):
+    def setUp(self):
+        demo_reset._failed_on = None
+
+    def test_due(self):
+        at = lambda hm: datetime(2026, 11, 15, *hm)
+        for now, built, failed, want in (
+                (at((0, 4)), "2026-11-14", None, False), (at((0, 5)), "2026-11-14", None, True),
+                (at((12, 0)), "2026-11-15", None, False), (at((12, 0)), None, None, True),   # an install from before this slice
+                (at((12, 0)), "2026-11-16", None, True),   # the clock moved back
+                (at((12, 0)), "2026-11-14", date(2026, 11, 15), False), (at((12, 0)), "2026-11-14", date(2026, 11, 14), True)):
+            self.assertIs(demo_reset.due(now, built, failed), want, (now, built, failed))
+
+    def test_tick_resets_once_a_day(self):
+        with demo_on():
+            self.assertEqual(demo_reset.tick(DB, datetime(2026, 11, 16, 0, 5)), "reset")
+            self.assertIsNone(demo_reset.tick(DB, datetime(2026, 11, 16, 9, 0)))
+        self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), "2026-11-16")
+
+    def test_a_failed_tick_waits_for_the_next_day(self):
+        boom = demo.DemoError("The demo couldn't be made: boom")
+        # weakened: the generator is made to fail; its own failure modes all raise DemoError
+        with demo_on(), mock.patch.object(demo, "_generate", side_effect=boom) as gen, self.assertLogs("sanguity.demo", "ERROR") as said:
+            self.assertEqual(demo_reset.tick(DB, datetime(2026, 11, 17, 0, 5)), "failed")
+            self.assertIsNone(demo_reset.tick(DB, datetime(2026, 11, 17, 0, 10)))
+            self.assertEqual(gen.call_count, 1)
+            self.assertEqual(demo_reset.tick(DB, datetime(2026, 11, 18, 0, 5)), "failed")
+        self.assertIn("boom", said.output[0])
+        self.assertNotRegex("\n".join(said.output), r"\d+\.\d+\.\d+\.\d+")   # no address in a demo log line
+
+    def test_tick_outside_demo_does_nothing(self):
+        hashes = table_hashes(DB)
+        # weakened: config.DEMO is the switch under test, read at call time so tests set it
+        with mock.patch.object(config, "DEMO", False):
+            self.assertIsNone(demo_reset.tick(DB, datetime(2026, 11, 20, 12, 0)))
+        self.assertEqual(table_hashes(DB), hashes)
+
+    def test_the_thread_starts_and_stops(self):
+        # weakened: the loop is under test, not what a tick does (tick's own tests above)
+        with mock.patch.object(demo_reset, "tick", return_value=None) as tick:
+            demo_reset.start()
+            self.assertIn("sanguity-demo-reset", [t.name for t in threading.enumerate()])
+            demo_reset.stop()
+        self.assertNotIn("sanguity-demo-reset", [t.name for t in threading.enumerate()])
+        self.assertGreaterEqual(tick.call_count, 1)   # its first check runs at once
 
 
 if __name__ == "__main__":
