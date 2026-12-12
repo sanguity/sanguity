@@ -155,9 +155,10 @@ _IRREGULAR = {"get": ("got", "gotten"), "seek": ("sought",), "see": ("saw", "see
 def _forms(verb):
     """The regex alternatives for a refused verb or adjective. An adjective (_ADJECTIVES): itself, with -ly, -ity,
     -ities, -ness, -ize or -ise and their endings (normalized, normalisation), y as i before -ly or -ness (healthily),
-    and an e-ending one with -en and its endings (worsening). A verb: with _ENDINGS, and -ingly or -edly (exceedingly, pointedly); a verb
-    ending in e without its e (reducing, reducedly); a one-syllable consonant-vowel-consonant verb with its last letter
-    doubled (getting, dropped, dropper), -ly too (droppingly); an irregular past form (got, sought, saw)."""
+    and an e-ending one with -en and its endings (worsening). A verb: with _ENDINGS, and -ingly or -edly
+    (exceedingly, pointedly); a verb ending in e without its e (reducing, reducedly); a one-syllable
+    consonant-vowel-consonant verb with its last letter doubled (getting, dropped, dropper), -ly too (droppingly); an
+    irregular past form (got, sought, saw)."""
     v = re.escape(verb)
     if verb.lower() in _ADJECTIVES:
         forms = [v + r"(?:ly|ity|ities|ness|i[sz](?:e|es|ed|ing|ation|ations))?"]
