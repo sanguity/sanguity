@@ -85,7 +85,8 @@ def parse(files, scan=None):
                 pages.append("\n".join(p["lines"]))
         k = len(pages)
         if scan.get("capped") == "pages":
-            warnings.append(f"Only the first {k} of its {scan['count']} pages were read." if scan.get("count") is not None
+            count = scan.get("count")
+            warnings.append(f"Only the first {k} of its {count} pages were read." if count is not None
                             else f"Only its first {k} pages were read.")
         elif scan.get("capped") == "time":
             warnings.append(f"Reading stopped after {scan.get('minutes')} minutes, with {k} of its pages read.")
@@ -95,7 +96,8 @@ def parse(files, scan=None):
     if not hits:
         raise ValueError(f"It isn't a lab report layout Sanguity knows. It can read reports from {pdf_labs._labels()}.")
     if len(hits) != 1:
-        raise ValueError(f"It looks like more than one lab's layout ({', '.join(h.LABEL for h in hits)}), so it wasn't read.")
+        labels = ", ".join(h.LABEL for h in hits)
+        raise ValueError(f"It looks like more than one lab's layout ({labels}), so it wasn't read.")
     lay = hits[0]
     at = []
     results, meta, problems = pdf_labs._read_report(REL, pages, lay, at=at)
@@ -109,6 +111,6 @@ def parse(files, scan=None):
             kept.append(r)
     if not kept:
         raise ValueError(f"It looks like a {lay.LABEL} report, but no results could be read from it.")
-    data = pdf_labs._build([{"rel": REL, "layout": lay, "results": kept, "meta": meta, "digest": pdf_labs._sha16(path)}],
-                           warnings, document=False, scan={"doc": doc})
+    report = {"rel": REL, "layout": lay, "results": kept, "meta": meta, "digest": pdf_labs._sha16(path)}
+    data = pdf_labs._build([report], warnings, document=False, scan={"doc": doc})
     return {"data": data, "warnings": warnings}

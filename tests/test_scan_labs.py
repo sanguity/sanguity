@@ -566,6 +566,12 @@ class Importer(unittest.TestCase):
             out = scan_labs.parse(self.png, scan=scan_of(pages))
             self.assertFalse([r for r in rows(out["data"]) if r[0] == "GLUCOSE"], value)
             self.assertTrue([w for w in out["warnings"] if f"age 1 line {i + 1}" in w], (value, out["warnings"]))
+            sentence = (f"Page 1 line {i + 1}: the value {value!r} of GLUCOSE couldn't be read for certain, so it was left out. "
+                        "Check it in the document.")
+            if value in ("1,2.3", "l", "SS"):   # Ruling 5's own sentence; "3l" and "O.5" are the layout's unmatched lines
+                self.assertIn(sentence, out["warnings"], value)
+            else:
+                self.assertNotIn(sentence, out["warnings"], value)
         out = scan_labs.parse(self.pdf, scan=scan_of(pages, source="layer"))   # a PDF's own text: read as pdf-labs reads it
         self.assertEqual([r[1] for r in rows(out["data"]) if r[0] == "GLUCOSE"], ["SS"])
         self.assertIn(["HEPATITIS C ANTIBODY", "NON-REACTIVE", "", "NON-REACTIVE", ""], rows(scan_labs.parse(self.png, scan=scan_of(SCANNED))["data"]))
