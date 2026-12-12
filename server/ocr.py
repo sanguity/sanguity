@@ -692,7 +692,7 @@ def layout(path, ext, codes=("eng",)):
     """One document read again for its lines and their places on the page, and its pages' pictures, kept nowhere:
     {"state": "failed", "why"} as read() says it (and "off": no text recognition for a picture), or {"state": "read",
     "why": None, "count", "capped", "pages": [{"n", "source": "ocr" | "layer" | None, "lines": [{"text", "box",
-    "conf"}], "size", "picture": (mime, bytes) | None, "none": why the page has no lines | None}]}, one entry for each
+    "conf", "words"}], "size", "picture": (mime, bytes) | None, "none": why the page has no lines | None}]}, one entry for each
     page reached, in order. A text PDF page is read from its own layout text; a picture is recognised (Tesseract's
     TSV, ocr_lines.lines). One document at a time; the time is counted from when it's this one's turn."""
     try:
@@ -779,7 +779,7 @@ def _layout_pdf(data, folder, codes, deadline):
             continue
         page = {"n": len(pages) + 1, "source": None, "lines": [], "size": None, "picture": None, "none": None}
         if "text" in h:
-            page.update(source="layer", lines=[{"text": t.rstrip(), "box": None, "conf": None}
+            page.update(source="layer", lines=[{"text": t.rstrip(), "box": None, "conf": None, "words": None}
                                                for t in h["text"].replace("\r", "").split("\n") if t.strip()])
         elif "image" in h:
             size = dimensions(payload)   # the picture's own header, not the size the PDF declared for it
