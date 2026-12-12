@@ -210,5 +210,50 @@ class HouseholdLeft(unittest.TestCase):
         self.assertEqual(page_js(expr, ("groups.js",), self.ME), [[9], [], [2, 77], [], []])
 
 
+CHOOSE_PAGE = HH_PAGE + "var saveWhole = (p, value, read) => api(p, {method: 'PUT', body: JSON.stringify({value, was: read})}), location = {replace() {}};"
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+class HouseholdChoose(unittest.TestCase):
+    def test_choices_and_value(self):
+        expr = "(() => {" + BEN + """
+          const me = [{id: 1, name: "My records", demo: false}, {id: 2, name: "Mum (fictional)", demo: false}, {id: 9, name: "Demo (fictional)", demo: true}];
+          return [hhChoices(me, sgHouseholdLeft(null, {profiles: me})), hhChoices(me, [2, 77]).map(x => x.on),
+                  hhChooseValue(me, new Set([1, 9])), hhChooseValue(me, new Set([1])), hhChooseValue(me, new Set([1, 2, 9]))]; })()"""
+        self.assertEqual(page_js(expr, ("groups.js",) + HH_FILES, CHOOSE_PAGE), [
+            [{"id": 1, "label": "My records", "on": True}, {"id": 2, "label": "Mum (fictional)", "on": True}, {"id": 9, "label": "Demo (fictional)", "on": False}],
+            [True, False, True], [2], [2, 9], []])
+
+    def test_the_left_sender_holds_a_second_submit(self):
+        expr = "(async () => {" + BEN + """
+          const done = [], again = [], msg = el("p", {}), send = hhLeftSender({done: v => done.push(v), again: () => again.push(1)});
+          send([2], null, msg); send([2], null, msg);
+          const held = CALLS.length;
+          ANSWER(200, {"household.left": [2]}); await tick();
+          send([], [2], msg); ANSWER(409, {detail: "\u201cProfiles on Household\u201d was changed since this page read it."}); await tick();
+          return {held, calls: CALLS.map(c => c.slice(0, 3)), done, again: again.length, said: SAID.at(-1)}; })()"""
+        got = page_js(expr, ("groups.js",) + HH_FILES, CHOOSE_PAGE)
+        self.assertEqual(got["held"], 1)
+        self.assertEqual(got["calls"], [["settings/user/household.left", "PUT", {"value": [2], "was": None}],
+                                        ["settings/user/household.left", "PUT", {"value": [], "was": [2]}]])
+        self.assertEqual((got["done"], got["again"]), ([[2]], 1))
+        self.assertEqual(got["said"], ["\u201cProfiles on Household\u201d was changed since this page read it.", True])
+
+    def test_what_is_left_off_is_said(self):
+        expr = "(() => {" + BEN + """
+          const box = el("div", {}), day = el("p", {});
+          box.replaceChildren = (...k) => { box.kids = k; };
+          document.getElementById = id => id === "hhList" ? box : day;
+          const said = a => { hhDraw({day: "2026-12-11", more: 0, left: [], ...a}); return text(box); };
+          return [said({profiles: [P], left: [{id: 5, name: "Mum (fictional)"}, {id: 9, name: "Demo (fictional)"}]}),
+                  said({profiles: [], left: [{id: 5, name: "Mum (fictional)"}]}), said({profiles: [P], more: 3})]; })()"""
+        got = page_js(expr, ("groups.js",) + HH_FILES, CHOOSE_PAGE)
+        self.assertIn("Left off Household: Mum (fictional) and Demo (fictional).", got[0])
+        self.assertIn("Every profile you look after is left off Household: choose profiles to add one back.", got[1])
+        self.assertNotIn("there are none to show", got[1])
+        self.assertIn("3 more profiles aren't shown: Household lists 30 at most. Choose profiles to pick which.", got[2])
+        self.assertNotIn("Left off", got[2])
+
+
 if __name__ == "__main__":
     unittest.main()

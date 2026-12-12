@@ -6898,6 +6898,74 @@ def household_settings_check(check, browser, base, cookies):
     return errs
 
 
+def household_choose_check(check, browser, base, cookies):
+    """(household 4, #1669) Household's Choose profiles…, as the owner whose cookies are given (two profiles): the dialog ticks each listed profile, focus on the first; one unticked and Save pressed twice saves once, the dialog closes, focus back on Choose profiles, its section gone and the page says it's left off, after a reload too; a refused save said in the dialog, which stays open; ticked again, it's back; axe on the dialog; at 390 px a sheet with no sideways scroll. Puts household.left back in finally. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        page.goto(base + "/household.html")
+        me = js("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => [p.id, p.name, p.demo]))")
+        own = [(i, n) for i, n, d in me if not d]
+        two = own[1][0]
+        puts = []
+        page.on("request", lambda r: puts.append(r.url) if r.method == "PUT" and r.url.endswith("/api/settings/user/household.left") else None)
+        page.wait_for_selector(f"#hh-{own[0][0]}", timeout=20000)
+        page.click("#hhChoose")
+        page.wait_for_selector("dialog[open].hh-choose input[type=checkbox]", timeout=10000)
+        got = js("""[[...document.querySelectorAll('dialog[open].hh-choose input[type=checkbox]')].map(i => [+i.value, i.checked]),
+                     document.activeElement.matches('dialog[open].hh-choose input[type=checkbox]:first-of-type'),
+                     document.querySelector('dialog[open].hh-choose a').getAttribute('href')]""")
+        check("Household 4: Choose profiles… ticks each profile Household lists, focus on the first, Settings a link away",
+              got[0] == [[i, True] for i, _ in own] + [[i, False] for i, _, d in me if d] and got[1] and got[2] == "settings.html#sec-household", got)
+        axe_check(page, "Household's Choose profiles, light")
+        page.uncheck(f"dialog[open].hh-choose input[value='{two}']")
+        page.dblclick("dialog[open].hh-choose button[type=submit]")
+        page.wait_for_selector("dialog.hh-choose", state="detached", timeout=10000)
+        page.wait_for_selector("#hhLeft", timeout=10000)
+        got = js("k => [!!document.getElementById('hh-' + k), document.getElementById('hhLeft').textContent, document.activeElement.id]", two)
+        check("…one unticked and Save pressed twice: saved once, its section gone, the page says it's left off, focus back on Choose profiles",
+              len(puts) == 1 and got[0] is False and got[1].startswith("Left off Household: ") and own[1][1] in got[1] and got[2] == "hhChoose", [puts, got])
+        page.reload()
+        page.wait_for_selector(f"#hh-{own[0][0]}", timeout=20000)
+        page.wait_for_selector("#hhLeft", timeout=10000)
+        check("…after a reload too", js(f"!document.getElementById('hh-{two}')"))
+        page.route("**/api/settings/user/household.left", lambda r: r.fulfill(status=403, content_type="application/json", body='{"detail": "Demo mode: read-only, fictional records only.", "code": "read_only"}') if r.request.method == "PUT" else r.continue_())
+        page.click("#hhChoose")
+        page.wait_for_selector("dialog[open].hh-choose input[type=checkbox]", timeout=10000)
+        page.check(f"dialog[open].hh-choose input[value='{two}']")
+        page.click("dialog[open].hh-choose button[type=submit]")
+        page.wait_for_function("(document.querySelector('dialog[open].hh-choose .msg')?.textContent || '').includes('read-only')", timeout=10000)
+        check("…a refused save is said in the dialog, which stays open", js("!!document.querySelector('dialog[open].hh-choose')"))
+        page.unroute("**/api/settings/user/household.left")
+        page.keyboard.press("Escape")
+        page.wait_for_selector("dialog.hh-choose", state="detached", timeout=10000)
+        check("…Escape closes it, focus on Choose profiles, the profile still off",
+              js("document.activeElement.id") == "hhChoose" and js(f"!document.getElementById('hh-{two}')"))
+        page.click("#hhChoose")
+        page.wait_for_selector("dialog[open].hh-choose input[type=checkbox]", timeout=10000)
+        page.check(f"dialog[open].hh-choose input[value='{two}']")
+        page.click("dialog[open].hh-choose button[type=submit]")
+        page.wait_for_selector(f"#hh-{two}", timeout=10000)
+        page.wait_for_function("!document.getElementById('hhLeft') || !document.getElementById('hhLeft').textContent.includes(%r)" % own[1][1], timeout=10000)
+        check("…ticked again, it's back", js(f"!!document.getElementById('hh-{two}')"))
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.click("#hhChoose")
+        page.wait_for_selector("dialog[open].hh-choose input[type=checkbox]", timeout=10000)
+        got = js("[document.documentElement.scrollWidth <= innerWidth, document.querySelector('dialog[open].hh-choose').classList.contains('sg-dlg-sheet')]")
+        check("…at 390 px a sheet with no sideways scroll", got == [True, True], got)
+    finally:
+        try:
+            js("""fetch('api/settings/user/household.left', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: null})})""")
+        except Exception as e:
+            print(f"  household_choose_check: couldn't put the setting back: {e}")
+        ctx.close()
+    return errs
+
+
 def key_documents_check(check, browser, base, cookies):
     """(#1135) Key documents, as the owner whose cookies are given, on profile 1: a document's drawer marks it as an
     advance directive with where it's kept (its ⋯ menu's Mark as a key document…), said in the drawer; the Overview's
@@ -38076,6 +38144,8 @@ def main():
             check("…and no script fails there (household 3's way in, #1669)", not errs1669m, errs1669m)
             errs1669s = household_settings_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 4's settings, #1669)", not errs1669s, errs1669s)
+            errs1669c = household_choose_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (household 4's Choose profiles, #1669)", not errs1669c, errs1669c)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
