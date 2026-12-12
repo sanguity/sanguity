@@ -90,6 +90,13 @@ class Lines(unittest.TestCase):
         for turn in (4.0, -4.0, 10.0):
             self.assertEqual([r for r in self.read(turn)[0] if r not in TRUTH[0]], [], turn)
 
+    def test_a_page_turned_3_5_degrees_may_lose_a_panel_but_no_name_value_or_unit(self):
+        key = lambda r: (r["name"], r["value"], r["unit"])
+        for turn in (3.5, -3.5):
+            got = self.read(turn)[0]
+            self.assertLessEqual(len(got), 27, turn)
+            self.assertEqual([r for r in got if key(r) not in {key(t) for t in TRUTH[0]}], [], turn)
+
     def test_a_speck_or_a_flag_set_apart_leaves_its_row_unread(self):
         def speck(pages):   # a mark after GLUCOSE's lab code
             g = next(w for w in pages[0] if w["text"] == "GLUCOSE")
