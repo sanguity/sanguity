@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Waiting for you (needs-a-look 1, server/look.py): what's listed and counted. Possibly the same result (crossmatch's
+own pairs, by their own ref, gone once decided); possibly the same payment (counted once on evidence, or twice with
+none, until a person says, an HSA tag not being an answer); dates that can't be right (ahead of today, before the
+birth date, before 1900; never 1970-01-01), one item per record and per import's lab day, never per result; a birth
+date changed reaching a list kept; each section bounded, its count not. Fictional data only.
+
+  python3 tests/test_look.py
+"""
+import json, os, shutil, sys, tempfile, unittest
+from datetime import date
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TMP = tempfile.mkdtemp(prefix="sanguity-look-test-")
+os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
+                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
+                  PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
+                  SANGUITY_CORRECTIONS=os.path.join(TMP, "none", "corrections.json"))
+for d in ("records", "keys"):
+    os.makedirs(os.path.join(TMP, d))
+sys.path.insert(0, ROOT)
+
+from fastapi.testclient import TestClient   # noqa: E402
+
+from server import accounts, db as dbm, look, main, oop, profiles, records   # noqa: E402
+from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
+import logging   # noqa: E402
+
+logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+H = {"X-Sanguity": "1"}
+PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "copper meadow violin tide"}
+
+
+def client():
+    return TestClient(main.app, base_url="http://testserver")
+
+
+def labs_file(unit, value, shown):
+    """One lab file: a Hemoglobin of 4 March 2025, 09:45, and its lab day."""
+    return {"events": [{"id": 1, "t": "2025-03-04T09:45:00", "k": "lab", "title": "Lab draw", "key": f"hgb:{unit}:day"}],
+            "labs": [{"name": "Hemoglobin", "unit": unit, "loinc": "718-7", "panel": "CBC", "key": f"hgb:{unit}", "n": 1,
+                      "pts": [["2025-03-04T09:45:00", value, None, None, "", shown]]}], "costs": []}
+
+
+def payments_file(*rows):
+    return {"events": [], "labs": [], "costs": [],
+            "outOfPocket": {"payments": [{"d": d, "payee": "Maple Grove", "group": "Medical bills", "amount": a,
+                                          "account": "Checking", "memo": "", "est": False} for d, a in rows]}}
+
+
+def event(n, t, title=None, k="visit"):
+    return {"id": n, "t": t, "k": k, "title": title or f"Visit {t}", "key": f"ev:{n}:{t}"}
+
+
+class Look(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        cls.uids = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
+        db.close()
+        cls.robin, cls.kim, cls.lee = (cls.login(n) for n in ("robin", "kim", "lee"))
+        cls.uid = cls.uids["robin"]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+        shutil.rmtree(TMP, True)
+
+    @staticmethod
+    def login(name):
+        c = client()
+        r = c.post("/api/login", json={"username": name, "password": PW[name]}, headers=H)
+        assert r.status_code == 200, r.text
+        return c
+
+    def setUp(self):   # each test its own profile: robin owns it, kim views it, lee is a stranger to it
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                self.pid = profiles.create_profile(db, f"Look {self.id().rsplit('.', 1)[-1]}", owner_id=self.uids["robin"])
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uids["kim"], self.pid))
+        finally:
+            db.close()
+
+    def store(self, data, name=None):
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                iid = records.store(db, self.pid, data, "dataset")
+                if name:
+                    records.rename_import(db, self.pid, iid, name)
+            return iid
+        finally:
+            db.close()
+
+    def data(self):
+        return whole(self.robin, self.pid)
+
+    def part(self):
+        db = dbm.connect()
+        try:
+            return look.records_part(db, self.pid, self.uid)
+        finally:
+            db.close()
+
+    # ---------------------------------------------------------------- possibly the same result
+
+    def results_pair(self):
+        self.store(labs_file("g/dL", 12.1, "12.1"), "Lab file A")
+        self.store(labs_file("g/L", 121, "121"), "Lab file B")
+
+    def test_a_possible_match_is_listed_by_its_own_ref(self):
+        self.results_pair()
+        data = self.data()
+        got = look.same_results(data)
+        self.assertEqual([x["ref"] for x in got], [p["ref"] for p in data["possible"]])
+        self.assertEqual(len(got), 1)
+        self.assertEqual((got[0]["kind"], got[0]["name"]), ("result", "Hemoglobin"))
+        self.assertEqual({got[0]["a"]["label"], got[0]["b"]["label"]}, {"Lab file A", "Lab file B"})
+        self.assertEqual({(x["value"], x["unit"]) for x in (got[0]["a"], got[0]["b"])}, {("12.1", "g/dL"), ("121", "g/L")})
+        self.assertEqual(self.part()["same"], got)
+
+    def test_a_decided_pair_is_gone(self):
+        self.results_pair()
+        ref = self.part()["same"][0]["ref"]
+        r = self.robin.post(f"/api/profiles/{self.pid}/same", json={"ref": ref, "same": False}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        part = self.part()
+        self.assertEqual((part["same"], part["counts"]["same"]), ([], 0))
+
+    # ---------------------------------------------------------------- possibly the same payment
+
+    def test_payments_twin_and_dup_listed_until_a_same_mark(self):
+        # twin: $40.00 two days apart, the same way (no evidence: counted twice); dup: $25.00 the same day (counted once)
+        self.store(payments_file(("2026-12-02", 40.0), ("2026-12-02", 25.0)), "Payments A")
+        self.store(payments_file(("2026-12-04", 40.0), ("2026-12-02", 25.0)), "Payments B")
+        data = self.data()
+        got = {x["amount"]: x for x in look.same_payments(data, {})}
+        self.assertEqual(sorted(got), [25.0, 40.0])
+        self.assertEqual((got[40.0]["counted_once"], got[25.0]["counted_once"]), (False, True))
+        twin = got[40.0]
+        self.assertEqual((twin["kind"], twin["payee"], twin["d"]), ("payment", "Maple Grove", "2026-12-04"))
+        self.assertEqual((twin["a"]["label"], twin["b"]["label"], twin["b"]["d"]), ("Payments B", "Payments A", "2026-12-02"))
+        self.assertEqual({twin["a"]["src"], twin["b"]["src"]}, {oop.SRC_LABELS["records"]})
+        self.assertRegex(twin["ref"], r"^[0-9a-f]{32}$")
+        # an HSA tag alone is a mark but not an answer: still listed
+        self.assertEqual(len(look.same_payments(data, {twin["key"]: {"hsa": "HSA"}})), 2)
+        self.assertEqual(len(look.same_payments(data, {twin["key"]: {"same": False}})), 1)
+        # marked on Costs: gone from the list kept as well
+        self.assertEqual(self.part()["counts"]["same"], 2)
+        r = self.robin.put(f"/api/profiles/{self.pid}/costs/mark", json={"payment": twin["key"], "same": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([x["amount"] for x in self.part()["same"]], [25.0])
+
+    # ---------------------------------------------------------------- dates that can't be right
+
+    def dated(self):
+        events = [event(1, "2026-12-13"), event(2, "2026-12-14T10:00:00"), event(3, "1900-01-01"), event(4, "0001-01-01"),
+                  event(5, "1970-01-01"), event(6, "1979-12-30"), event(7, "1979-12-31"), event(8, "not a date")]
+        self.store({"events": events, "labs": [], "costs": []}, "Visits file")
+        pts = [[f"2028-03-04T08:{n:02d}:00", 5 + n, None, None, "", str(5 + n)] for n in range(12)]
+        self.store({"events": [{"id": 1, "t": "2028-03-04T08:00:00", "k": "lab", "title": "Lab draw", "key": "lab:2028"},
+                               {"id": 2, "t": "2026-01-05T08:00:00", "k": "lab", "title": "Lab draw", "key": "lab:2026"}],
+                    "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "Chem", "key": "glu", "n": 12, "pts": pts},
+                             {"name": "Sodium", "unit": "mmol/L", "panel": "Chem", "key": "na", "n": 1,
+                              "pts": [["2026-01-05T08:00:00", 140, None, None, "", "140"]]}], "costs": []}, "Lab CSV")
+
+    def test_dates(self):
+        self.dated()
+        data, today = self.data(), date(2026, 12, 12)
+        got = look.dates(data, "1980-01-01", today)
+        self.assertEqual([(x["t"], x["why"]) for x in got if x["kind"] != "lab"],
+                         [("0001-01-01", "too_early"), ("1900-01-01", "before_birth"), ("1979-12-30", "before_birth"),
+                          ("2026-12-14", "ahead")])
+        lab = [x for x in got if x["kind"] == "lab"]
+        self.assertEqual([(x["t"], x["n"], x["why"], x["title"]) for x in lab], [("2028-03-04", 12, "ahead", "Lab results")])
+        lab_day = next(e for e in data["events"] if e.get("key") == "lab:2028")
+        self.assertEqual(lab[0]["event"], lab_day["id"])                               # its lab day, to open
+        self.assertEqual([x for x in got if x["event"] == lab[0]["event"]], lab, "the lab day isn't listed twice")
+        self.assertEqual({x["imp"]["label"] for x in got}, {"Visits file", "Lab CSV"})
+        self.assertEqual(len({x["ref"] for x in got}), len(got))
+        self.assertTrue(all(len(x["ref"]) == 32 for x in got))
+        self.assertEqual([x["t"] for x in got], sorted(x["t"] for x in got), "oldest first")
+        # with no birth date: nothing before it, and 1900-01-01 itself isn't before 1900
+        self.assertEqual([(x["t"], x["why"]) for x in look.dates(data, "", today) if x["kind"] != "lab"],
+                         [("0001-01-01", "too_early"), ("2026-12-14", "ahead")])
+        self.assertNotIn("1970-01-01", {x["t"] for x in look.dates(data, "1990-01-01", today)}, "never an item")
+
+    def test_birth_date_change_reaches_a_cached_list(self):
+        self.dated()
+        self.assertNotIn("1979-12-30", [x["t"] for x in self.part()["dates"]])
+        rev = self.part()["rev"]
+        r = self.robin.put(f"/api/profiles/{self.pid}/person", json={"birthDate": "1980-01-01"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        part = self.part()
+        self.assertEqual(part["rev"], rev, "the setting doesn't move the records' revision")
+        self.assertIn(("1979-12-30", "before_birth"), [(x["t"], x["why"]) for x in part["dates"]])
+
+    def test_sections_are_bounded_counts_are_not(self):
+        self.store({"events": [event(n, "0001-01-01", "Placeholder") for n in range(1, 601)], "labs": [], "costs": []})
+        part = self.part()
+        self.assertEqual((len(part["dates"]), part["counts"]["dates"]), (look.LISTED, 600))
+
+    def test_no_records_nothing_listed(self):
+        part = self.part()
+        self.assertEqual((part["same"], part["dates"], part["counts"]), ([], [], {"same": 0, "dates": 0}))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
