@@ -366,6 +366,35 @@ class Page(unittest.TestCase):
         self.assertNotIn("zq7canary", json.dumps(b).lower())
         self.assertEqual((b["browser"], b["os"]), ("other", "other"))
 
+    ANSWER = {"fields": F, "issue_template": "bug-report.yml",
+              "report": {"sanguity": {"version": "0.4.0", "stage": "beta", "made": "2026-12-12", "connected_sources": False},
+                         "server": {"role": "admin", "https_builtin": True, "nickname": "Zq7Canary"},   # nickname: not a field, never shown
+                         "settings": {"security.sessionDays": 7, "LOG_LEVEL": "info"},
+                         "settings_default": {"security.sessionDays": False, "LOG_LEVEL": True},
+                         "profiles": [{"role": "owner", "readable": True, "events.visit": 2, "events.lab": 0},
+                                      {"role": "viewer", "readable": False}]}}
+    BROWSER = {"browser": "Firefox", "browser_major": 140, "os": "Windows", "touch": False}
+
+    def test_the_text(self):
+        t = node("diagText(DATA.a, DATA.b)", {"a": self.ANSWER, "b": self.BROWSER})
+        self.assertTrue(t.startswith("# Sanguity diagnostic report\nMade 2026-12-12 by a signed-in person, for a GitHub issue."))
+        self.assertTrue(t.endswith("\n") and not t.endswith("\n\n"))
+        for line in ("## Sanguity\nversion: 0.4.0\nstage: beta\nmade: 2026-12-12\nconnected_sources: no\n",
+                     "## This server\nrole: admin\nhttps_builtin: yes\n",
+                     "security.sessionDays: 7 (changed)\n", "LOG_LEVEL: info\n",
+                     "## What you can see\nprofiles: 2\nCounts not listed are 0.\n\n### Profile A\nrole: owner\nreadable: yes\nevents.visit: 2\n",
+                     "### Profile B\nrole: viewer\nreadable: no\n", "## This browser\nbrowser: Firefox\nbrowser_major: 140\nos: Windows\ntouch: no\n"):
+            self.assertIn(line, t)
+        self.assertNotIn("events.lab", t); self.assertNotIn("Zq7Canary", t); self.assertNotIn("settings_default", t)
+        self.assertLess(t.index("## Settings that aren't secret"), t.index("## What you can see"))
+
+    def test_letters_name_and_link(self):
+        self.assertEqual(node("[0, 25, 26, 27].map(diagLetters)", None), ["A", "Z", "AA", "AB"])
+        self.assertEqual(node("diagFileName(DATA)", self.ANSWER["report"]), "sanguity-diagnostic-0.4.0-2026-12-12.txt")
+        self.assertEqual(node("diagIssueUrl(DATA.a, DATA.b)", {"a": self.ANSWER, "b": self.BROWSER}),
+                         "https://github.com/sanguity/sanguity/issues/new?template=bug-report.yml&version=0.4.0&browser=Firefox%20140%20on%20Windows")
+        self.assertEqual(node("diagBrowserWords(DATA)", {"browser": "other", "os": "Linux"}), "other browser on Linux")
+
 
 class Route(People):
     """GET /api/diagnostic: anyone signed in with nothing left to set up (main.user), logged without its content."""
@@ -513,16 +542,24 @@ class Canary(unittest.TestCase):
         self.assertEqual((p["events.visit"], p["events.claim"], p["lab_results"], p["payments"], p["journal"], p["documents"],
                           p["share_links"], p["shared_with"]), (1, 1, 1, 1, 1, 1, 1, 1))
 
+    def clean(self, text):
+        self.assertNotIn(CANARY.lower(), text.lower())
+        for bad in ("@", "://", "1913", "Chicago", "203.0.113", "Example"):
+            self.assertNotIn(bad, text)
+        self.assertNotRegex(text, r"\b\d{1,3}(\.\d{1,3}){3}\b")
+        self.assertNotRegex(text, r"[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,}")
+        self.assertEqual(set(re.findall(r"\d{4}-\d{2}-\d{2}", text)), {time.strftime("%Y-%m-%d", time.gmtime())})
+
     def test_nothing_identifying(self):
         for who in ("ada", "vic"):
-            text = json.dumps(self.c[who].get(BASE + "/api/diagnostic").json()["report"])
             with self.subTest(who=who):
-                self.assertNotIn(CANARY.lower(), text.lower())
-                for bad in ("@", "://", "1913", "Chicago", "203.0.113", "Example"):
-                    self.assertNotIn(bad, text)
-                self.assertNotRegex(text, r"\b\d{1,3}(\.\d{1,3}){3}\b")
-                self.assertNotRegex(text, r"[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,}")
-                self.assertEqual(set(re.findall(r"\d{4}-\d{2}-\d{2}", text)), {time.strftime("%Y-%m-%d", time.gmtime())})
+                self.clean(json.dumps(self.c[who].get(BASE + "/api/diagnostic").json()["report"]))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")
+    def test_the_rendered_text_too(self):
+        for who in ("ada", "vic"):
+            with self.subTest(who=who):
+                self.clean(node("diagText(DATA, {})", self.c[who].get(BASE + "/api/diagnostic").json()))
 
 
 if __name__ == "__main__":
