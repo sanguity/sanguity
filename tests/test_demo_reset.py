@@ -235,6 +235,21 @@ class Reset(Scratch):
         self.assertEqual(str(refused.exception), demo.NOT_DEMO_INSTALL_SAID)
         self.assertEqual((table_hashes(DB), profile_files(PID)), (hashes, files))
 
+    def test_a_profile_added_while_the_demo_is_made_stops_the_reset(self):   # the check again, in the transaction
+        self.reset("2026-11-14"); real = demo._generate
+
+        def made_then_added(out, end):   # the command line adds a profile during the minutes generation takes
+            real(out, end)
+            prof.create_profile(DB, "Robin (fictional)", owner_id=OWNER)
+
+        # weakened: the generator is wrapped so a profile appears between the first check and the clear
+        with demo_on(), mock.patch.object(demo, "_generate", side_effect=made_then_added):
+            with self.assertRaises(demo.DemoError) as refused:
+                demo.reset(DB, date(2026, 11, 15))
+        self.assertEqual(str(refused.exception), demo.NOT_DEMO_INSTALL_SAID)
+        self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), "2026-11-14")
+        self.assertTrue(DB.execute("SELECT 1 FROM documents WHERE profile_id=?", (PID,)).fetchone())   # not cleared
+
     def test_reset_refuses_a_demo_profile_demo_mode_doesnt_own(self):
         was = dbm.meta_get(DB, demo.OWNER_META)
         dbm.meta_set(DB, demo.OWNER_META, str(VISITOR))   # an account that isn't the demo profile's owner

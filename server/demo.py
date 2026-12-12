@@ -303,6 +303,14 @@ def start(db):
     return ids[VISITOR_META]
 
 
+def _only_the_demo(db, pid):
+    """Refuse (DemoError) unless this install holds only the demo and meta demo_owner owns the demo profile."""
+    owner = _meta_id(db, OWNER_META)
+    if found(db) or owner is None or not db.execute(
+            "SELECT 1 FROM memberships WHERE profile_id=? AND user_id=? AND role='owner'", (pid, owner)).fetchone():
+        raise DemoError(NOT_DEMO_INSTALL_SAID)
+
+
 def reset(db, end=None):
     """In demo mode only (#1176): make the demo profile again with its records ending on end (a date; default the
     app's today), in one transaction (profiles.import_dataset): the profile's own emptied first (clear_profile, its
@@ -322,10 +330,7 @@ def reset(db, end=None):
         pid = profile_id(db)
         if pid is None:
             raise DemoError(NO_DEMO_SAID)
-        owner = _meta_id(db, OWNER_META)
-        if found(db) or owner is None or not db.execute(
-                "SELECT 1 FROM memberships WHERE profile_id=? AND user_id=? AND role='owner'", (pid, owner)).fetchone():
-            raise DemoError(NOT_DEMO_INSTALL_SAID)
+        _only_the_demo(db, pid)
         base = prof.imported_dir(pid)
         os.makedirs(base, mode=0o700, exist_ok=True)
         new = os.path.join(base, prof.UNPACKING + secrets.token_hex(4))
@@ -334,6 +339,7 @@ def reset(db, end=None):
             summary = _watch_summary(new)
             with export.photo_files(pid) as written:
                 def clear(db):
+                    _only_the_demo(db, pid)   # again, in the transaction: generation took minutes
                     prof.clear_profile(db, pid, keep={"memberships", "imports"} | prof.import_tables(db))
 
                 def load(db, data, folder):   # as add's then, its photos in this call's list; then the day it's for
