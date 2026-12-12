@@ -9,14 +9,19 @@
    copied and the bytes downloaded are one string, made once per report.
 
    The top half is pure (no DOM, only ECMAScript globals), so tests/test_diagnostic.py runs it in node:
-   diagOk(kind, value) the server's _ok; diagBrowser(env, kinds) the browser part. Plain script; all files share one
+   diagOk(kind, value) the server's _ok, recent errors' kinds (hour, route, exception, frames) too; diagBrowser(env,
+   kinds) the browser part; diagText the report's text, an admin's recent errors as their own section. Plain script; all files share one
    scope, so every top-level name starts with diag or report. */
 "use strict";
 
 const DIAG_VERSION = /^[0-9]+\.[0-9]+(\.[0-9]+)?(-rc\.[0-9]+)?$/, DIAG_DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/,
-  DIAG_SIZE = /^[0-9]{2,5}x[0-9]{2,5}$/;
+  DIAG_SIZE = /^[0-9]{2,5}x[0-9]{2,5}$/, DIAG_HOUR = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2})$/,
+  DIAG_ROUTE = /^(GET|POST|PUT|PATCH|DELETE) \/api\/[A-Za-z0-9_{}/.:-]*$/,
+  DIAG_EXCEPTION = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/,
+  DIAG_FRAME = /^server\/[a-z0-9_]+(\/[a-z0-9_]+)*\.py:[0-9]+ in ([A-Za-z_][A-Za-z0-9_]*|<[a-z]+>)$/, DIAG_MAX_FRAMES = 12;
 
-/* whether value is of kind ("bool", "int", "version", "day", "size", "quarter", or a list of words), as diagnostic._ok */
+/* whether value is of kind ("bool", "int", "version", "day", "size", "quarter", "hour", "route", "exception", "frames",
+   or a list of words), as diagnostic._ok */
 function diagOk(kind, v) {
   if (Array.isArray(kind)) return typeof v === "string" && kind.includes(v);
   switch (kind) {
@@ -32,6 +37,14 @@ function diagOk(kind, v) {
     }
     case "size": return typeof v === "string" && DIAG_SIZE.test(v);
     case "quarter": return typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 16 && v * 4 === Math.trunc(v * 4);
+    case "hour": {
+      const m = typeof v === "string" && v.match(DIAG_HOUR);
+      return !!m && diagOk("day", m[1]) && Number(m[2]) < 24;
+    }
+    case "route": return typeof v === "string" && v.length <= 200 && DIAG_ROUTE.test(v);
+    case "exception": return typeof v === "string" && v.length <= 120 && (v === "other" || DIAG_EXCEPTION.test(v));
+    case "frames": return Array.isArray(v) && v.length >= 1 && v.length <= DIAG_MAX_FRAMES &&
+      v.every(f => typeof f === "string" && (f === "<library>" || DIAG_FRAME.test(f)));
     default: return false;
   }
 }
@@ -106,7 +119,8 @@ function diagLines(kinds, values, skipZero) {
   for (const [field, kind] of Object.entries(kinds || {})) {
     if (!Object.hasOwn(values, field) || !diagOk(kind, values[field])) continue;
     if (skipZero && kind === "int" && values[field] === 0) continue;
-    out.push(`${field}: ${diagWord(values[field])}`);
+    if (kind === "frames") out.push(`${field}:`, ...values[field].map(f => `  ${f}`));   // one frame a line
+    else out.push(`${field}: ${diagWord(values[field])}`);
   }
   return out;
 }
@@ -131,6 +145,12 @@ function diagText(answer, browser) {
       body = body.map(l => dflt[l.slice(0, l.indexOf(": "))] === false ? `${l} (changed)` : l);
     }
     section(title, body);
+  }
+  if (Array.isArray(report.errors)) {   // an admin's, when they asked (the server sends it to no one else)
+    const n = report.errors.length;
+    lines.push("", "## Recent errors", `errors: ${n}`, n ? "Newest first, since the server last started. Each says where in " +
+      "Sanguity's code it happened, never what it was reading." : "None logged since the server last started.");
+    report.errors.forEach((e, i) => lines.push("", `### Error ${i + 1}`, ...diagLines(fields.error, e)));
   }
   if (Array.isArray(report.profiles)) {
     const n = report.profiles.length;
