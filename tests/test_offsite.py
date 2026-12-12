@@ -454,7 +454,7 @@ class Sealing(unittest.TestCase):
             with self.subTest(fault=fault), \
                     mock.patch.object(offsite.os, "fdopen", lambda fd, mode: Breaks(real(fd, mode))), \
                     mock.patch.object(offsite.crypto, "_stream_chunks", chunks), \
-                    self.assertRaises((want, OSError)):
+                    self.assertRaises(want):           # the original, never close()'s OSError
                 offsite.unseal_file(src, dest)
             self.assertNothingLeft(dest)
 

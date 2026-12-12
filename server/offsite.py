@@ -24,7 +24,7 @@ name to the backup's manifest, so a copy renamed or swapped at the provider is r
 Unsealing fails closed: the plaintext goes to dest + ".part" (mode 600, made new), which becomes dest only after the
 last chunk authenticates; on any failure nothing is left behind and Refused is raised.
 """
-import datetime, functools, hashlib, itertools, os, re, secrets
+import contextlib, datetime, functools, hashlib, itertools, os, re, secrets
 from collections import namedtuple
 
 from cryptography.exceptions import InvalidTag
@@ -153,6 +153,16 @@ def _remove(path):
         pass
 
 
+def _discard(out, part):
+    """Close and remove a .part file after a failure. An OSError from close() (a full disk) is dropped, so it never
+    replaces the failure being handled, and a refused candidate key still lets the next one be tried."""
+    try:
+        with contextlib.suppress(OSError):
+            out.close()
+    finally:
+        _remove(part)
+
+
 def unseal_file(src, dest, data_keys=None):
     """Open the off-site copy src into dest, the local backup it holds (mode 600), and return the outer key id (hex).
     data_keys: the data keys to try (default: every key in the key file). FileExistsError if dest (or dest + ".part")
@@ -178,24 +188,15 @@ def unseal_file(src, dest, data_keys=None):
                 for piece in crypto._stream_chunks(f, keys={head[4:8]: key}):
                     out.write(piece)
             except (crypto.KeyError_, InvalidTag, ValueError):
-                try:
-                    out.close()
-                finally:
-                    _remove(part)
+                _discard(out, part)
                 continue
             except BaseException:
-                try:
-                    out.close()
-                finally:
-                    _remove(part)
+                _discard(out, part)
                 raise
             try:
                 crypto.replace_synced(out, part, dest)
             except BaseException:
-                try:
-                    out.close()
-                finally:
-                    _remove(part)
+                _discard(out, part)
                 raise
             return head[4:8].hex()
     raise Refused(Refused.DAMAGED) from None
