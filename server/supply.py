@@ -253,7 +253,7 @@ def units_basis(fills, lines, m, doses, today, usual_qty=None, counts=()):
     while at < today:
         while k < len(chain) and chain[k][0] <= at:
             day, _, kind, (n, _) = chain[k]
-            balance = n if kind == "count" or source is None else min(max(balance, 0), n) + n
+            balance = n if source is None else min(max(balance, 0), n) + n   # a count is only ever the chain's first
             source, end, k = {"t": day.isoformat(), "kind": kind}, None, k + 1
         if end is not None and k == len(chain):
             break   # ran out, and nothing after: what's left stays 0
@@ -267,7 +267,7 @@ def units_basis(fills, lines, m, doses, today, usual_qty=None, counts=()):
         at += timedelta(days=1)
     while k < len(chain):   # today's own fill or count
         day, _, kind, (n, _) = chain[k]
-        balance = n if kind == "count" or source is None else min(max(balance, 0), n) + n
+        balance = n if source is None else min(max(balance, 0), n) + n
         source, end, k = {"t": day.isoformat(), "kind": kind}, None, k + 1
     left = max(balance, 0)
     if end is None:
