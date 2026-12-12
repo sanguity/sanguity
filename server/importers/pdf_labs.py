@@ -202,8 +202,8 @@ def _when(m):
     return f"{y:04d}-{mo:02d}-{d:02d}T{h:02d}:{mi:02d}:00" + _TZ.get((m.groupdict().get("tz") or "").upper(), "")
 
 
-def _read_report(rel, pages, lay):
-    """(results, meta, problems) for one report. problems: {"unmatched": ["page 1 line 14", ...], "undated": n,
+def _read_report(rel, pages, lay, at=None):
+    """(results, meta, problems) for one report. With `at` a list, each result appended also appends its (page, line). problems: {"unmatched": ["page 1 line 14", ...], "undated": n,
     "unreadable_pages": [n, ...]}."""
     results, meta = [], {"provider": "", "specimen": ""}
     unmatched, undated, bad_pages = [], 0, []
@@ -242,6 +242,8 @@ def _read_report(rel, pages, lay):
                 if indent <= header_indent + 1:   # a lone test, printed at the panels' level: its own order
                     panel = ""
                 results.append({**r, "t": collected, "panel": panel})
+                if at is not None:
+                    at.append((p, n))
             elif len(cells) == 1 and indent <= header_indent + 1 and lay.PANEL.fullmatch(stripped):
                 panel = stripped
             else:
