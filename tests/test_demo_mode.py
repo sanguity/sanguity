@@ -586,8 +586,9 @@ class NoOutsideContact(unittest.TestCase):
         doors = {"connection": lambda: net.connection(permit, url), "resolve": lambda: net.resolve(permit, url),
                  "probe": lambda: net.probe(permit, url), "open_socket": lambda: net.open_socket(self.HOST, 443),
                  "open_socket at an address": lambda: net.open_socket(self.HOST, 443, ip="198.51.100.7")}
+        # weakened: POLICY and ADDRESS_POLICY are opened up so only demo mode's refusal can stop each door
         with demo_on(), no_network(), mock.patch.object(net, "POLICY", lambda purpose, host: None), \
-                mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None):
+                mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None):   # weakened: as above, opened so only demo refuses
             for name, door in doors.items():
                 with self.assertRaises(net.Refused, msg=name) as refused:
                     door()
@@ -595,6 +596,7 @@ class NoOutsideContact(unittest.TestCase):
         self.assertEqual(recorded, [])   # nothing in the outside log either
 
     def test_an_outbound_proxy_is_not_asked(self):
+        # weakened: a proxy is configured so the test shows demo mode never asks it (no_network() fails any contact)
         with demo_on(), no_network(), mock.patch.object(net, "PROXY", lambda: net.Proxy("http", "proxy.example.org", 3128)):
             self.assertIs(net.proxy_answers(), True)
 
@@ -614,6 +616,7 @@ class NoOutsideContact(unittest.TestCase):
 
     def test_outside_demo_the_gateway_connects_as_before(self):
         with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            # weakened: no proxy and an open address policy, so the outside-demo path reaches the (mocked) socket
             with mock.patch.object(net, "PROXY", None), mock.patch.object(net, "ADDRESS_POLICY", lambda ip: None), \
                     mock.patch.object(net.socket, "create_connection", return_value="a socket") as made:
                 self.assertEqual(net.open_socket(self.HOST, 443, ip="198.51.100.7"), "a socket")
@@ -650,7 +653,7 @@ class Serving(unittest.TestCase):
                     mock.patch.object(main.restart_settings, "https_files", return_value=https):
                 self.assertIs(main.serves_pages(), serves, (static, https))
         with mock.patch.dict(os.environ, {"SANGUITY_SERVE_STATIC": "1"}), \
-                mock.patch.object(main, "WWW", os.path.join(TMP, "no-www")):
+                mock.patch.object(main, "WWW", os.path.join(TMP, "no-www")):   # weakened: a missing www/ folder is the case under test
             self.assertIs(main.serves_pages(), False)   # no www/ to serve
         self.assertIs(main.SERVES_PAGES, True)   # this test's app serves them (data_env)
 
