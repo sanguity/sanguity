@@ -369,6 +369,9 @@ def _sweep_uploads(db=None):
         db = db or dbm.connect()
         if (gone := uploads.sweep_stale(db)):
             log.info("removed %d upload(s) left unfinished for over a day", gone)
+        from . import jobs
+        if (waited := jobs.sweep_waiting(db)):
+            log.info("discarded %d payments file import(s) left waiting %d days, with their files", waited, jobs.WAIT_DAYS)
     except Exception:   # weakened: the hourly sweep logs and carries on; a failed pass must not stop the backups thread
         log.exception("removing uploads left unfinished")
     finally:

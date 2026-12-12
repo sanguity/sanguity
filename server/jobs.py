@@ -683,27 +683,56 @@ def discard(db, pid, jid, who, ip=None):
         _refuse_not_preview(db, pid, jid)
 
 
-def _cancel(db, pid, jid, who, ip=None, state="preview", message=None):
+def _cancel(db, pid, jid, who, ip=None, state="preview", message=None, actor=None, waited=None):
     """discard's work, for a job in that state; who may be None (an account since removed). Also for one left with
     nothing (#539: once cycle tracking is turned off, by cycle_tracking.drop_imported; #542: holding nothing once
     read, by _import, as "running", saying why in message). Returns whether it was."""
     with dbm.transaction(db):
-        r = _cancelled(db, pid, jid, who, ip, state, message)
+        r = _cancelled(db, pid, jid, who, ip, state, message, actor, waited)
     if r:
         _cancel_files(db, pid, jid, r)
     return bool(r)
 
 
-def _cancelled(db, pid, jid, who, ip, state, message=None):
+def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=None):
     """_cancel's rows, in the caller's transaction: (the job's upload, whether another job uses it), or None."""
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r or r["state"] != state:
         return None
     db.execute("UPDATE jobs SET state='discarded', stage=NULL, finished=?, confirmed_by=?, message=?, summary=? WHERE id=?",
                (dbm.now(), who["id"] if who else None, crypto.enc(message) if message else None, counts_only(r["summary"]), jid))
-    activity.log(db, "discard", who, pid, {"importer": r["importer"], "job": jid, "upload": r["upload_id"]}, ip,
-                 actor=None if who else "removed account")
+    activity.log(db, "discard", who, pid, {"importer": r["importer"], "job": jid, "upload": r["upload_id"],
+                                           **({"waited": waited} if waited else {})}, ip,
+                 actor=actor or (None if who else "removed account"))
     return r["upload_id"], _used_elsewhere(db, r["upload_id"], jid)
+
+
+WAIT_DAYS = 7
+WAITED = "Discarded after 7 days waiting to be saved; its file was deleted, and nothing from it was saved."
+
+
+def sweep_waiting(db, now=None):
+    """(#1164) A payments file's import left waiting in review for WAIT_DAYS: discarded with its job, its file deleted
+    (the rest of the uploads wait as they did). Returns how many."""
+    cutoff = (now or dbm.now()) - WAIT_DAYS * 86400
+    n = 0
+    for r in db.execute("SELECT id, profile_id, importer FROM jobs WHERE state='preview' AND created < ?", (cutoff,)).fetchall():
+        mod = registry.get(r["importer"]) if r["importer"] else None
+        if getattr(mod, "CHOOSES", None) and _cancel(db, r["profile_id"], r["id"], None, message=WAITED,
+                                                     actor=activity.TIME_LIMIT, waited=WAIT_DAYS):
+            n += 1
+    return n
+
+
+def held_back(db, pid):
+    """(#1164) The uploads Export everything leaves out: a job still reading one, and a payments file waiting for its
+    choice (its rows aren't chosen yet, so the whole file would go out)."""
+    out = set()
+    for r in db.execute("SELECT upload_id, importer, state FROM jobs WHERE profile_id=? AND state IN ('queued','running','preview')", (pid,)):
+        mod = registry.get(r["importer"]) if r["importer"] else None
+        if r["state"] != "preview" or getattr(mod, "CHOOSES", None):
+            out.add(r["upload_id"])
+    return out
 
 
 FIRST_PULL_CANCELLED = "Its source was disconnected before this first pull was saved, so nothing from it was kept."
