@@ -9,12 +9,16 @@
 - Which pages and folders of www/ the demo serves, and none other.
 - The guard (main.guard) applies it: after the host check, before the cross-site check; a refusal carries the API's
   headers; the verdict of a request let through is kept in the scope; outside a mode nothing changes.
+- The second wall: in demo mode a request's database connection can't write (query_only), so a write that gets past
+  the table answers "read-only" and is logged; the reads and previews a visitor makes write nothing (activity, session
+  use, a summary's questions), and signing out does nothing. Outside demo a write is saved as before.
 
 Fictional data only.
 
   python3 tests/test_demo_mode.py
 """
-import contextlib, os, re, sys, tempfile, unittest
+import contextlib, hashlib, os, re, sys, tempfile, unittest
+from datetime import date
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,10 +33,10 @@ for d in ("records", "keys", "backups", "watch-keys"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 
-from fastapi import Request                                       # noqa: E402
+from fastapi import Depends, Request                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, config, db as dbm, demo, main, route_policy as rp, server_settings   # noqa: E402
+from server import accounts, config, db as dbm, demo, main, records, route_policy as rp, server_settings  # noqa: E402
 
 H = {"X-Sanguity": "1"}
 PW = {"ada": "harbour lantern pebble crow", "vera": "maple tunnel brisk saddle"}   # fictional
@@ -233,6 +237,73 @@ class Guard(unittest.TestCase):
             self.assertNotEqual((r.json() or {}).get("code"), "demo_read_only")
             r = VERA.put(f"/api/profiles/{PID}/latest/seen", json={})   # the cross-site check as before
             self.assertEqual(r.json(), {"detail": "Request refused (cross-site check)."})
+
+
+def table_hashes(db):
+    return {t: hashlib.sha256(repr(sorted(map(tuple, db.execute(f'SELECT * FROM "{t}"')))).encode()).hexdigest()
+            for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
+def latest_lab_day(db):
+    days = [e["t"][:10] for e in (records.assemble(db, PID) or {}).get("events", []) if e.get("k") == "lab"]
+    return max(days) if days else date.today().isoformat()   # any day: its 400 is fine
+
+
+ASK = {"sections": ["out_of_range", "trends", "medications", "questions"], "questions": "What should I ask about my results?"}
+
+
+class Wall(unittest.TestCase):
+    def write(self, db=Depends(main.get_db)):
+        dbm.meta_set(db, "demo_test_write", "1")
+        return {"ok": True}
+
+    def test_query_only_catches_a_write(self):
+        with demo_on(), extra_route("POST", "/api/test-only/write", self.write, rp.ALLOW), \
+                mock.patch.object(main.log, "error") as said:
+            r = VERA.post("/api/test-only/write", headers=H)
+        self.assertEqual((r.status_code, r.json()["code"]), (403, "demo_read_only"))
+        said.assert_called_once_with("demo: a write reached the database: %s %s", "POST", "/api/test-only/write")
+        self.assertIsNone(dbm.meta_get(dbm.connect(), "demo_test_write"))
+
+    def test_outside_demo_a_write_is_saved(self):
+        with mock.patch.object(config, "DEMO", False), extra_route("POST", "/api/test-only/write", self.write, rp.ALLOW):
+            self.assertEqual(VERA.post("/api/test-only/write", headers=H).status_code, 200)
+        db = dbm.connect(); self.assertEqual(dbm.meta_get(db, "demo_test_write"), "1"); dbm.meta_set(db, "demo_test_write", None)
+
+    def test_other_database_errors_are_not_read_only(self):   # the handler re-raises them: a 500, as before
+        def broken(db=Depends(main.get_db)):
+            db.execute("SELECT * FROM no_such_table")
+        with demo_on(), extra_route("GET", "/api/test-only/broken", broken, rp.ALLOW), mock.patch.object(main.log, "error") as said:
+            r = VERA.get("/api/test-only/broken", headers=H)
+        self.assertEqual(r.status_code, 500)
+        self.assertNotIn("demo_read_only", r.text)
+        said.assert_not_called()
+
+    def test_nothing_a_visitor_does_changes_the_database(self):
+        db = dbm.connect()
+        db.execute("UPDATE sessions SET last_seen=last_seen-3600")   # so _session would note use, outside demo
+        doc = db.execute("SELECT id FROM documents WHERE profile_id=?", (PID,)).fetchone()[0]
+        before = table_hashes(db)
+        year = date.today().year
+        bodies = {P + "/summary/preview": ASK, P + "/summary/pdf": ASK, P + "/summary/lab-day": {"day": latest_lab_day(db)},
+                  P + "/emergency/preview": {"card": {}}, P + "/emergency/pdf": {}, P + "/emergency/image": {},
+                  P + "/documents/search": {"q": "report"}}
+        queries = {P + "/details": ["?ids=1,2"], P + "/costs/tax-report": [f"?year={year}", f"?year={year}&preview=true"]}
+        with demo_on():
+            for (m, t), v in rp.DEMO.items():
+                if (m, t) == ("POST", "/api/logout"):
+                    continue
+                path = fill(t).replace("/profiles/1/", f"/profiles/{PID}/").replace("/documents/1", f"/documents/{doc}") \
+                              .replace("/document-text/1", f"/document-text/{doc}")
+                body = bodies.get(t, {}) if m not in ("GET", "HEAD") else None
+                for q in queries.get(t, [""]):
+                    r = VERA.request(m, path + q, headers=H, json=body)
+                    if v in (rp.ALLOW, rp.PREVIEW):
+                        self.assertNotEqual(r.status_code, 500, (m, t, q))
+                        self.assertFalse(r.status_code == 403 and "demo_read_only" in r.text, (m, t, q, r.text))
+            VERA.post("/api/logout", headers=H)
+            self.assertEqual(VERA.get("/api/me").status_code, 200)   # logout did nothing: still signed in
+        self.assertEqual(table_hashes(db), before)
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, cycle_tracking, db as dbm, labday, profiles as prof, summary
+from . import activity, config, cycle_tracking, db as dbm, labday, profiles as prof, summary
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -99,11 +99,12 @@ def make_pdf(pid: int, body: Options, request: Request, s=Depends(user), db=Depe
     need(db, s, pid, "viewer")
     out = _build(db, s, pid, body)
     pdf, fit = summary.render(out)
-    with dbm.transaction(db):
-        summary.save_questions(db, pid, s["id"], body.questions)
-        activity.log(db, "summary", s, pid, {"sections": out["sections"], "since": out["since"]["date"],
-                                             "for": (out["for"] or {}).get("date"), "pages": fit["pages"],
-                                             "questions": len(out.get("questions") or [])}, _client_ip(request))
+    if not config.DEMO:   # (#1176) in the demo the questions are in the PDF from the body; they aren't kept
+        with dbm.transaction(db):
+            summary.save_questions(db, pid, s["id"], body.questions)
+            activity.log(db, "summary", s, pid, {"sections": out["sections"], "since": out["since"]["date"],
+                                                 "for": (out["for"] or {}).get("date"), "pages": fit["pages"],
+                                                 "questions": len(out.get("questions") or [])}, _client_ip(request))
     return _pdf(pdf, summary.filename(out["profile"], out["prepared"]))
 
 
@@ -123,7 +124,8 @@ def lab_day_pdf(pid: int, body: LabDay, request: Request, s=Depends(user), db=De
     except labday.LabDayError as e:
         raise HTTPException(400, str(e)) from None
     pdf = labday.render(out)
-    with dbm.transaction(db):
-        activity.log(db, "summary", s, pid, {"kind": "lab-day", "day": out["day"], "results": len(out["results"]),
-                                             "charts": len(out["charts"]), "span": out["span"]["id"]}, _client_ip(request))
+    if not config.DEMO:   # (#1176) nothing is logged in the demo
+        with dbm.transaction(db):
+            activity.log(db, "summary", s, pid, {"kind": "lab-day", "day": out["day"], "results": len(out["results"]),
+                                                 "charts": len(out["charts"]), "span": out["span"]["id"]}, _client_ip(request))
     return _pdf(pdf, labday.filename(name, out["day"]))
