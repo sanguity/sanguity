@@ -132,6 +132,8 @@ function hhSheet(p, med, preset) {
 
 /* ---------------------------------------------------------------- Choose profiles (household 4) */
 // each of the account's profiles, in /api/me's order, ticked when Household lists it (not in left)
+// Choose profiles is offered with two or more profiles, or while some are left off (the page tells you to use it to add one back)
+const hhChooseShown = (profiles, answer) => profiles.length >= 2 || (answer.left || []).length > 0;
 const hhChoices = (profiles, left) => profiles.map(p => ({id: p.id, label: p.name, on: !left.includes(p.id)}));
 
 // the ids to store: the profiles not ticked, in their order, so an id of a profile no longer listed is never written
@@ -264,6 +266,8 @@ async function hhLoad() {
   HH.answer = answer;
   HH.seen = zToday();
   hhDraw(answer);
+  const choose = document.getElementById("hhChoose");
+  if (choose) choose.hidden = !hhChooseShown(HH.me ? HH.me.profiles : [], answer);
 }
 
 async function hhStart() {
@@ -281,7 +285,6 @@ async function hhStart() {
   SgNav.profiles(me.profiles);
   HH.me = me;
   const choose = document.getElementById("hhChoose");
-  choose.hidden = me.profiles.length < 2;
   choose.onclick = hhChoose;
   const pick = document.getElementById("profile");
   if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + encodeURIComponent(pick.value); });

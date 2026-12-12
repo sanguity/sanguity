@@ -6881,6 +6881,12 @@ def household_settings_check(check, browser, base, cookies):
         serious += axe_check(page, "Settings → Display with Household, dark")[0]
         js("delete document.documentElement.dataset.theme")
         check("…no serious accessibility finding there, light or dark", not serious, serious)
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.reload()
+        page.wait_for_selector("#sec-household [data-key='household.left'] input[type=checkbox]", timeout=20000)
+        got = js("[document.getElementById('sec-household').offsetParent !== null, document.documentElement.scrollWidth <= innerWidth]")
+        check("…at 390 px Household's card is there with no sideways scroll", got == [True, True], got)
+        page.set_viewport_size({"width": 1400, "height": 900})
         page.click("#sec-household button:text-is('Reset to defaults')")
         for _ in range(40):
             if js("fetch('api/settings/user').then(r => r.json()).then(j => j['household.left'] === null)"):
@@ -6921,7 +6927,11 @@ def household_choose_check(check, browser, base, cookies):
                      document.querySelector('dialog[open].hh-choose a').getAttribute('href')]""")
         check("Household 4: Choose profiles… ticks each profile Household lists, focus on the first, Settings a link away",
               got[0] == [[i, True] for i, _ in own] + [[i, False] for i, _, d in me if d] and got[1] and got[2] == "settings.html#sec-household", got)
-        axe_check(page, "Household's Choose profiles, light")
+        serious = axe_check(page, "Household's Choose profiles, light")[0]
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious += axe_check(page, "Household's Choose profiles, dark")[0]
+        js("delete document.documentElement.dataset.theme")
+        check("…no serious accessibility finding in the dialog, light or dark", not serious, serious)
         page.uncheck(f"dialog[open].hh-choose input[value='{two}']")
         page.dblclick("dialog[open].hh-choose button[type=submit]")
         page.wait_for_selector("dialog.hh-choose", state="detached", timeout=10000)
@@ -7019,6 +7029,13 @@ def household_start_check(check, browser, base, cookies):
         p2.goto(base + "/")
         p2.wait_for_url("**/household.html*", timeout=20000)
         check("…and so does the app's root", "/household.html" in p2.url, p2.url)
+        p2.goto(base + f"/?profile={ids[0]}")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.goto(base + "/household.html")
+        p2.wait_for_selector("#hhList > section", timeout=20000)
+        p2.click("a.brand-link")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        check("…the brand link on Household goes to the records, not back to Household", "/household.html" not in p2.url and "profile=" in p2.url, p2.url)
         p2.goto(base + f"/?profile={ids[0]}")
         p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
         check("…but an address naming a profile opens its records", "/household.html" not in p2.url and "profile=" in p2.url, p2.url)
@@ -33157,7 +33174,7 @@ def main():
             zb.wait_for_selector("#sec-dates select", state="attached", timeout=10000)
             check("no profile: Settings shows You's groups alone (their own: Sign-in and security first, #991; Display; Report a problem, #1118), says how to get a profile, and no profile choice",
                   zb.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.dataset.group).join()") == "security,device,display,report"
-                  and zb.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()") == "sec-appearance,sec-dates,sec-units"
+                  and zb.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).join()") == "sec-appearance,sec-dates,sec-household,sec-units"
                   and zb.is_visible("#noProfiles") and zb.locator("#noProfiles a[href='guide.html?new']").count() == 1
                   and zb.is_hidden("#profile") and zb.evaluate("document.getElementById('groupTitle').textContent") == "Sign-in and security",
                   zb.evaluate("[[...document.querySelectorAll('#setNav a')].map(a => a.dataset.group).join(), [...document.querySelectorAll('#sections > section')].map(s => s.id).join()]"))

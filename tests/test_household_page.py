@@ -45,6 +45,12 @@ class HouseholdModel(unittest.TestCase):
             ["b", "Examplol 5 mg tablet for Ben", "Examplol 5 mg tablet", "08:00", 1, 2, 2, "taken", True],
             ["a", "Fictionamide 10 mg tablet for Ben", "Fictionamide 10 mg tablet", "20:00", 1, 1, 1, None, None]])
 
+    def test_choose_profiles_shown_with_two_profiles_or_some_left_off(self):
+        expr = "(() => { const P = n => Array.from({length: n}, (_, i) => ({id: i + 1}));" + """
+          return [hhChooseShown(P(1), {left: []}), hhChooseShown(P(2), {left: []}), hhChooseShown(P(1), {left: [{id: 2, name: "Ben"}]}),
+                  hhChooseShown(P(0), {left: [{id: 2}]}), hhChooseShown(P(1), {})]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [False, True, True, True, False])
+
     def test_logged_reads_as_today_reads_it(self):
         expr = "(() => {" + BEN + """
           const L = list(), x = hhDoses(P);
