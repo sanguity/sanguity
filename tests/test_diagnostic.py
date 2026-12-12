@@ -19,7 +19,8 @@ for d in ("records", "keys"):
 sys.path.insert(0, ROOT)
 
 from server import main   # noqa: E402,F401  (first: the route modules import it)
-from server import accounts, crypto, db as dbm, diagnostic, general, server_settings, settings   # noqa: E402
+from server import (accounts, crypto, db as dbm, diagnostic, general, profiles as prof, records, server_settings,   # noqa: E402
+                    settings, share_links)
 
 
 CTX = None
@@ -183,6 +184,60 @@ class Build(People):
         r = diagnostic.build(self.db, self.session("ada"))
         self.assertEqual((r["accounts"]["accounts"], r["accounts"]["admins"], r["accounts"]["second_factor"]), (3, 2, 1))
         self.assertIs(r["backups"]["encrypted"], True)
+
+
+# a fictional person's records: a visit, a lab result's event, an event of a kind no importer makes, one lab of two results
+P1_DATA = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional",
+           "events": [{"id": 1, "t": "2026-10-01T09:00:00", "k": "visit", "title": "Annual physical Zq7Canary", "sub": ""},
+                      {"id": 2, "t": "2026-10-01T08:00:00", "k": "labitem", "title": "Hemoglobin", "sub": ""},
+                      {"id": 3, "t": "2026-10-02", "k": "zq7canary", "title": "Something else", "sub": ""}],
+           "labs": [{"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "n": 2, "txt": [],
+                     "pts": [["2026-10-01T08:00:00", 13.1, 12, 16, ""], ["2025-10-01T08:00:00", 13.5, 12, 16, ""]]}]}
+
+
+class Profiles(People):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        db = cls.db
+        uid = {r["username"]: r["id"] for r in db.execute("SELECT id, username FROM users")}
+        cls.p1 = prof.create_profile(db, "Zq7Canary Example (fictional)", owner_id=uid["vic"])
+        cls.p2 = prof.create_profile(db, "Pat Example (fictional)", owner_id=uid["bea"])
+        cls.p3 = prof.create_profile(db, "Sam Example (fictional)", owner_id=uid["bea"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uid["vic"], cls.p2))
+        with dbm.transaction(db):
+            records.store(db, cls.p1, P1_DATA, "dataset")
+            share_links.create(db, cls.p1, {"id": uid["vic"], "username": "vic"}, "Zq7Canary", {"sections": []}, 24)
+
+    def test_only_memberships_even_for_an_admin(self):
+        self.assertEqual(diagnostic.build(self.db, self.session("ada"))["profiles"], [])
+        got = diagnostic.build(self.db, self.session("vic"))["profiles"]
+        self.assertEqual(sorted(p["role"] for p in got), ["owner", "viewer"])
+
+    def test_counts(self):
+        p = next(p for p in diagnostic.build(self.db, self.session("vic"))["profiles"] if p["role"] == "owner")
+        self.assertEqual((p["events.visit"], p["events.labitem"], p["events.other"], p["events.claim"]), (1, 1, 1, 0))
+        self.assertEqual((p["lab_series"], p["lab_results"], p["share_links"], p["shared_with"]), (1, 2, 1, 0))
+        self.assertEqual((p["imports.origin.dataset"], p["imports.format.sanguity-data"]), (1, 1))
+        self.assertFalse(p["phone_watch"]); self.assertNotIn("phone_watch_days", p)
+
+    def test_no_field_names_a_profile(self):
+        for p in diagnostic.build(self.db, self.session("vic"))["profiles"]:
+            self.assertFalse({"id", "name", "uid", "pid"} & set(p))
+            self.assertLessEqual(set(p), set(diagnostic.FIELDS["profile"]))
+
+    def test_order_is_shuffled(self):
+        with mock.patch.object(diagnostic.random.SystemRandom, "shuffle", side_effect=lambda x: x.reverse()) as sh:
+            diagnostic.build(self.db, self.session("vic"))
+        sh.assert_called_once()
+
+    def test_an_empty_profile_and_the_viewer_s_count(self):   # nothing imported: every count 0, and the owner beside
+        p = next(p for p in diagnostic.build(self.db, self.session("vic"))["profiles"] if p["role"] == "viewer")
+        self.assertEqual((p["events.visit"], p["lab_series"], p["payments"], p["shared_with"], p["imports.format.other"]), (0, 0, 0, 1, 0))
+        self.assertNotIn("zq7canary", json.dumps(diagnostic.build(self.db, self.session("vic"))).lower())
+
+    def test_working_links(self):
+        self.assertEqual((share_links.working(self.db, self.p1), share_links.working(self.db, self.p3)), (1, 0))
 
 
 if __name__ == "__main__":

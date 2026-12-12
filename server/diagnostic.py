@@ -7,9 +7,10 @@ type it could pass as. A count that points at a condition is never made.
 
 A new field, or a new install or restart setting, is added here in the slice that brings it; check() refuses a field
 it doesn't know. An Invalid error names the section and field, never the value."""
-import datetime, math, platform, re, sqlite3, sys
+import datetime, math, platform, random, re, sqlite3, sys
 
-from . import accounts, backup_jobs, config, connections, db as dbm, demo, general, oidc, outside, server_settings, settings
+from . import (accounts, backup_jobs, config, connections, db as dbm, demo, general, oidc, outside, records, server_settings,
+               settings, share_links, watch_store)
 
 BOOL, INT, VERSION, DAY, SIZE, QUARTER = "bool", "int", "version", "day", "size", "quarter"   # an enum is a tuple of words
 
@@ -293,6 +294,55 @@ def _settings(db):
     return values, defaults
 
 
+# a profile's own rows, counted (each table has profile_id); never cycle records, condition presets or anything else
+# that points at a condition
+_ROWS = {"lab_series": "series", "lab_results": "results", "medications_own": "med_entries", "bills": "cost_bills",
+         "plan_years": "cost_plans", "journal": "journal", "followups": "followups", "records_requests": "records_requests",
+         "documents": "documents", "insurance_cards": "insurance_plans", "imports_undone": "import_undos"}
+
+
+def _keyed(values, fixed):
+    """{word: n} for every word of fixed and "other" (0 when none): a value not in fixed is counted as "other"."""
+    out = dict.fromkeys(fixed + ("other",), 0)
+    for v in values:
+        out[v if v in fixed else "other"] += 1
+    return out
+
+
+def _profile(db, pid, role):
+    """What a profile holds, as counts by kind: never its name, its id or anything typed in it."""
+    data = records.assemble(db, pid) or {}
+    events = [e.get("k") for e in data.get("events") or [] if isinstance(e, dict)]
+    payments = (data.get("outOfPocket") or {}).get("payments") or []
+    imports = db.execute("SELECT origin, format FROM imports WHERE profile_id=?", (pid,)).fetchall()
+    states = db.execute("SELECT state, COUNT(*) FROM connections WHERE profile_id=? GROUP BY state", (pid,)).fetchall()
+    out = {"role": role,
+           "shared_with": db.execute("SELECT COUNT(*) FROM memberships WHERE profile_id=?", (pid,)).fetchone()[0] - 1,
+           "share_links": share_links.working(db, pid),
+           **{f"events.{k}": n for k, n in _keyed(events, EVENT_KINDS).items()},
+           **{f: db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for f, t in _ROWS.items()},
+           "payments": len(payments),
+           **{f"imports.origin.{k}": n for k, n in _keyed([r["origin"] for r in imports], IMPORT_ORIGINS).items()},
+           **{f"imports.format.{k}": n for k, n in _keyed([r["format"] for r in imports], IMPORT_FORMATS).items()},
+           "phone_watch": watch_store.has(db, pid),
+           **{f"connections.{k}": n for k, n in _counts(states, connections.STATES).items()}}
+    if out["phone_watch"]:
+        watch = watch_store.load(db, pid) or {}
+        days = {str(p[0])[:10] for m in watch.get("metrics") or [] if isinstance(m, dict)
+                for p in m.get("pts") or [] if isinstance(p, (list, tuple)) and p}
+        if days:
+            out["phone_watch_days"] = len(days)
+    return out
+
+
+def _profiles(db, s):
+    """One per profile the person is on (an admin's too: no other), in a random order, so none can be told by its place."""
+    out = [_profile(db, r["profile_id"], r["role"])
+           for r in db.execute("SELECT profile_id, role FROM memberships WHERE user_id=?", (s["id"],)).fetchall()]
+    random.SystemRandom().shuffle(out)
+    return out
+
+
 def build(db, s, now=None):
     """The report for session s: the Sanguity part, and the install's part to an admin with access to the admin's pages
     (anyone else: their role alone); checked (Invalid naming the section and field, never the value)."""
@@ -304,4 +354,5 @@ def build(db, s, now=None):
         report["accounts"] = _accounts(db)
         report["backups"] = _backups(db, now)
         report["settings"], report["settings_default"] = _settings(db)
+    report["profiles"] = _profiles(db, s)
     return check(report)
