@@ -94,6 +94,8 @@ class Lines(unittest.TestCase):
         key = lambda r: (r["name"], r["value"], r["unit"])
         for turn in (3.5, -3.5):
             got = self.read(turn)[0]
+            if turn > 0:
+                self.assertGreater(len(got), 0, turn)   # it reads its 20 results at +3.5; at -3.5 the slope is just past the limit
             self.assertLessEqual(len(got), 27, turn)
             self.assertEqual([r for r in got if key(r) not in {key(t) for t in TRUTH[0]}], [], turn)
 
@@ -130,6 +132,16 @@ class Lines(unittest.TestCase):
         for p in generate.quest():
             got = [l["text"] for l in ocr_lines.lines(placed(p))]
             self.assertEqual(pdf_labs._lines("\n".join(got)), got)
+
+    def test_crafted_places_cannot_make_a_gigabyte_of_spaces(self):
+        ws = [{"text": "A", "left": left, "top": 30 * i, "width": 1, "height": 20, "conf": 90}
+              for i in range(1000) for left in (0, 999_998)]
+        t = time.perf_counter()
+        got = ocr_lines.lines(ws)
+        self.assertLess(time.perf_counter() - t, 2.0)
+        self.assertEqual(len(got), 1000)
+        self.assertLess(max(len(l["text"]) for l in got), 500)
+        self.assertLess(sum(len(l["text"]) for l in got), 500_000)
 
     def test_twenty_thousand_words_quickly(self):
         ws = [{"text": "WORD", "left": 60 * (i % 40), "top": 30 * (i // 40), "width": 40, "height": 20, "conf": 90} for i in range(20_000)]
@@ -380,6 +392,12 @@ class Layout(unittest.TestCase):
         ocr.layout(self.file("page.png", SCAN_PNG), "png")
         ocr.layout(self.scanned_pdf(), "pdf")
         self.assertEqual(mine(), before)
+
+    def test_a_page_whose_lines_are_over_the_character_cap_says_words(self):
+        path = self.file("page.png", SCAN_PNG)
+        with mock.patch.object(ocr, "MAX_CHARS", 300):
+            page = ocr.layout(path, "png")["pages"][0]
+        self.assertEqual((page["lines"], page["none"]), ([], "words"))
 
     def test_a_page_that_is_neither_text_nor_a_picture_says_why_and_keeps_its_place(self):
         path = os.path.join(TMP, "empty.pdf")
