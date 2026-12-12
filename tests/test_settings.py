@@ -156,6 +156,28 @@ class Settings(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
+    def test_payment_choices_remembered_for_owners_and_editors_only(self):   # #1164
+        d = settings.SETTINGS["costs.paymentChoices"]
+        self.assertEqual((d.scope, d.section, d.kind, d.default, d.private, d.screen, d.readers),
+                         ("profile", "costs", "paymentChoices", {}, True, False, "editor"))
+        v = {"actual": {"categories": ["Medical"], "deposits": True, "words": ["clinic"]}}
+        self.assertEqual(self.put("costs.paymentChoices", v, who="lee")["costs"]["paymentChoices"], v)
+        self.assertEqual(self.merged(1, "robin")["costs"]["paymentChoices"], v)
+        self.assertNotIn("paymentChoices", self.merged(1, "kim")["costs"], "a viewer never reads category names of spending")
+        r = self.c["kim"].delete("/api/profiles/1/settings/theme", headers=H)   # a viewer's own setting: the merged answer too
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("paymentChoices", r.json()["costs"])
+        self.put("costs.paymentChoices", v, who="kim", status=403)
+        for bad in ({"quicken": {}}, {"actual": {"categories": "Medical"}}, {"actual": {"words": ["x" * 41]}}, []):
+            self.put("costs.paymentChoices", bad, who="lee", status=400)
+        db = dbm.connect()
+        try:
+            row = db.execute("SELECT value, sealed FROM settings WHERE key='costs.paymentChoices' AND profile_id=1").fetchone()
+            self.assertEqual((row["value"], json.loads(crypto.dec(row["sealed"]))), (None, v), "sealed at rest")
+        finally:
+            db.close()
+        self.assertEqual(self.c["lee"].delete("/api/profiles/1/settings/costs.paymentChoices", headers=H).status_code, 200)
+
     def test_a_value_that_is_not_a_finite_number_is_refused_not_a_500(self):   # #1579
         for word in ("NaN", "Infinity", "-Infinity"):
             r = self.c["robin"].put("/api/profiles/1/settings/costs.taxStart", content=b'{"value": %s}' % word.encode(),
