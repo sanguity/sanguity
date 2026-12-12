@@ -39,6 +39,7 @@ const SG_ICON = {
   "settings/directory": "book-user",   // Install's Provider directory, in Connected sources since #1153
   "sharing/sec-tabs": "pencil",   // Edit tabs… (the profile menu, More) and the palette's Tabs
   "sharing/newProfile": "user-plus",   // New profile
+  household: "house",   // Household's page (household 3, #1669)
 };
 function sgIcon(key) {
   if (SG_ICON[key]) return SG_ICON[key];

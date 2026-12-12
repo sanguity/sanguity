@@ -257,9 +257,12 @@ const SgNav = (() => {
   const pageLink = link("sharing.html", "sharing", "Profile", {id: "sharingLink"});
   const pLinks = [pageLink, link("sharing.html#emergency", "sharing/emergency", "Emergency card", {id: "emergencyLink", "aria-current": null}),
     link("sources.html", "sources", "Sources", {id: "sourcesLink"})];
+  // (household 3, #1669) Household first, for an account on two or more profiles that aren't the demo (draw)
+  const hhLink = link("household.html", "household", "Household", {id: "householdLink"}), hhSep = sep();
+  hhLink.hidden = hhSep.hidden = true;
   const npSep = sep(), npLink = link("guide.html?new", "sharing/newProfile", "New profile", {id: "newProfileLink"});
   npSep.hidden = npLink.hidden = true;   // (until /api/me says this person may: sgMayNew)
-  prof.list.append(...pLinks, rSep, radios, npSep, npLink);
+  prof.list.append(hhLink, hhSep, ...pLinks, rSep, radios, npSep, npLink);
   for (const x of items(prof)) x.tabIndex = -1;
   const wrap = el("div", {class: "profile-pick", id: "profilePick", hidden: ""}, prof.wrap, pick);
   svgLogo.after(wrap);
@@ -297,6 +300,7 @@ const SgNav = (() => {
     sync();   // Add, by your role on it (#401)
     waitingFor(p);   // and what's waiting for you there (#283)
     canEditTabs(p);
+    hhLink.hidden = hhSep.hidden = known.filter(x => !x.demo).length < 2;
     if (!p) return;
     tabsOf(p.id);   // its tabs, whenever the profile changes (#415)
     empty = new Set(Array.isArray(p.empty) ? p.empty : []);   // (#1103) its tabs with nothing in them, as GET me says (phoneSlots)
