@@ -2108,6 +2108,7 @@ def payments_choose_check(browser, base, cookies, check, db_path):
     card = last_card
     upload = lambda: (pg.goto(base + "/import.html?profile=1"), pg.wait_for_selector("#importer", state="visible", timeout=10000),  # noqa: E731
                       pg.set_input_files("#pickFiles", files=[{"name": "budget-1164.csv", "mimeType": "text/csv", "buffer": body}]))
+    # weakened: the registry gets the test-only payments stand-in; the real importers come in finance 2-6
     with mock.patch.object(reg, "importers", job_fakes.importers), \
             mock.patch.object(sandbox, "PRELOAD", [(os.path.dirname(os.path.abspath(__file__)), "job_fakes")]):
         try:
