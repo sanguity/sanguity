@@ -21,7 +21,7 @@ import collections, importlib, logging, math, os, pkgutil, re, sys
 log = logging.getLogger("sanguity.importers")
 
 THRESHOLD = 0.2      # a best score below this means no importer matched
-NOT_IMPORTERS = {"common"}   # modules in this package that hold shared code, not a format
+NOT_IMPORTERS = {"common", "scan_read"}   # modules in this package that hold shared code, not a format
 
 REQUIRED_KEYS = {"events": list, "details": dict, "labs": list, "costs": list}
 OPTIONAL_KEYS = {"upcoming": list, "problems": list, "milestones": list, "clinicWeights": list, "outOfPocket": dict,

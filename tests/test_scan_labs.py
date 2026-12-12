@@ -32,7 +32,7 @@ with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
 sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
 import generate   # noqa: E402
 from server import ocr, ocr_lines   # noqa: E402
-from server.importers import pdf_labs   # noqa: E402
+from server.importers import pdf_labs, scan_read   # noqa: E402
 from server.importers.pdf_layouts import quest   # noqa: E402
 
 S, CW = 200 / 72, 5.0   # pixels a point at 200 dpi; one character's width, in points
@@ -463,6 +463,32 @@ class Layout(unittest.TestCase):
         with mock.patch.object(ocr, "MAX_CHARS", 300):
             got = ocr.layout(QUEST_PDF, "pdf")
         self.assertEqual([(p["lines"], p["none"]) for p in got["pages"]], [([], "words")] * 2)
+
+
+class Tolerant(unittest.TestCase):
+    def test_lone_marks_go_and_columns_stay(self):
+        self.assertEqual(scan_read.unstray("   ; GLUCOSE    ‘  88   65-99 mg/dL   AMD")[:2],
+                         ("     GLUCOSE   88   65-99 mg/dL   AMD", [";", "‘"]))
+        self.assertEqual(scan_read.unstray("   CREATININE   1.32 ; H   0.50-1.05 mg/dL   AMD")[0],
+                         "   CREATININE   1.32 H   0.50-1.05 mg/dL   AMD")
+        for keep in ("<100 mg/dL", "> OR = 60", "4.3", "43,", "4:3", "-", "1.32 H", "Page 1 of 2", "03/14/2026 / 08:32"):
+            self.assertEqual(scan_read.unstray(keep)[:2], (keep, []), keep)
+
+    def test_positions_map_back(self):
+        line = "  ; ALBUMIN   4.3 :   3.6-5.1 g/dL   AMD"
+        text, _, keep = scan_read.unstray(line)
+        self.assertEqual("".join(line[i] for i in keep), text)
+
+    def test_the_header_matches_through_specks(self):
+        self.assertTrue(quest.HEADER.match(scan_read.unstray("Test Name  ;  In Range   Out Of Range  | Reference Range   Lab")[0]))
+
+    def test_a_glued_flag_is_split_and_said(self):
+        t = scan_read.tolerant(quest)
+        self.assertEqual(t.row(["HEMOGLOBIN", "1.4L", "11.7-15.5 g/dL", "AMD"]),
+                         {"name": "HEMOGLOBIN", "value": "1.4", "flag": "L", "unit": "g/dL", "range": "11.7-15.5", "_glued": "1.4L"})
+        self.assertEqual(t.row(["GLUCOSE", "88", "65-99 mg/dL", "AMD"]), quest.row(["GLUCOSE", "88", "65-99 mg/dL", "AMD"]))
+        self.assertIsNone(t.row(["CALCIUM", "9.4X", "8.6-10.4 mg/dL", "AMD"]))
+        self.assertIs(t.HEADER, quest.HEADER)
 
 
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
