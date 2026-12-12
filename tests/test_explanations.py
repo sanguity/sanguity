@@ -386,6 +386,8 @@ class Lint(unittest.TestCase):
         for phrase, field in (("you should", "Ask what you should do."), ("3.5 to 5", "From 3.5 to 5 here.")):
             self.assertIn("can't pass", bad(lambda d: L0(d).update(why=field, allow=[phrase])), phrase)
         self.assertEqual(bad(lambda d: L0(d).update(why="Also called high-density.", allow=["high-density"])), "")
+        self.assertIn("passes more than one verdict word", bad(lambda d: L0(d).update(
+            why="A high count means it.", allow=["high count means"])))
 
     def test_check_lints_every_text_field(self):
         self.assertIn("“normal”", bad(lambda d: L0(d).update(measures="A normal amount of it.")))
