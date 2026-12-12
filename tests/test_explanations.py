@@ -18,11 +18,13 @@ os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records
 for d in ("records", "keys", "build", "config", "profiles"):
     os.makedirs(os.path.join(TMP, d), exist_ok=True)
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, db as dbm, explanations, lab_keys, lab_pages, main, presets, profiles as prof, units as units_mod   # noqa: E402
 from server.importers import common   # noqa: E402
+import netguard   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -495,6 +497,78 @@ class Coverage(unittest.TestCase):
         units = {explanations.unit_key(u) for t in units_mod.TESTS.values() for u in t[:2]} | \
             {explanations.unit_key(s["unit"]) for s in self.demo_labs}
         self.assertEqual(units - set(explanations.index()["units"]), KNOWN_MISSING_UNITS)
+
+
+class Route(unittest.TestCase):
+    """GET /api/explanations: anyone signed in, the same answer for every role, nothing of anyone's; never with only a
+    share link; a broken file answers 500 with nothing of it, and isn't kept."""
+
+    @classmethod
+    def setUpClass(cls):
+        dbm.init()
+        cls.ctx = TestClient(main.app, base_url="http://testserver").__enter__()
+        db = dbm.connect()
+        pw = {"olive": "harbour lantern pebble crow", "eddie": "seventeen quiet orange kites",
+              "vera": "maple tunnel brisk saddle", "ada": "copper meadow lively stone"}   # fictional
+        uid = {n: accounts.create(db, n, password=p, is_admin=(n == "ada"))[0] for n, p in pw.items()}
+        cls.pid = prof.create_profile(db, "Robin (fictional)", owner_id=uid["olive"])
+        for who, role in (("eddie", "editor"), ("vera", "viewer")):
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (uid[who], cls.pid, role))
+        db.close()
+        cls.c = {}
+        for n, p in pw.items():
+            c = TestClient(main.app, base_url="http://testserver")
+            assert c.post("/api/login", json={"username": n, "password": p}, headers=H).status_code == 200
+            cls.c[n] = c
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    def test_every_signed_in_role_gets_the_same_answer(self):
+        got = {n: c.get("/api/explanations") for n, c in self.c.items()}
+        self.assertEqual({n: r.status_code for n, r in got.items()}, {n: 200 for n in got})
+        self.assertEqual(len({r.text for r in got.values()}), 1, "the same for owner, editor, viewer and admin")
+        self.assertEqual(got["vera"].json(), json.loads(json.dumps(explanations.index())))
+        self.assertEqual(got["vera"].headers.get("cache-control"), "no-store")
+        self.assertNotIn("Robin", got["olive"].text)
+        self.assertFalse({"profile", "pid", "id"} & set(got["olive"].json()))
+
+    def test_no_session_and_a_share_link_get_401(self):
+        self.assertEqual(TestClient(main.app, base_url="http://testserver").get("/api/explanations").status_code, 401)
+        r = self.c["olive"].post(f"/api/profiles/{self.pid}/links", json={"sections": ["visits"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        holder = TestClient(main.app, base_url="http://testserver")
+        self.assertEqual(holder.post("/api/share/view", json={"token": r.json()["path"].split("#", 1)[1]}, headers=H).status_code, 200)
+        self.assertEqual(holder.get("/api/explanations").status_code, 401)
+
+    def test_it_contacts_nothing(self):
+        netguard.install()
+        try:
+            explanations.load.cache_clear(), explanations.index.cache_clear()
+            self.assertEqual(self.c["vera"].get("/api/explanations").status_code, 200)
+        finally:
+            netguard.uninstall()
+        self.assertEqual(netguard.take(), [])
+
+    def test_a_broken_file_answers_500_and_recovers(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump({**GOOD, "labs": [{**GOOD["labs"][0], "why": "A high value means trouble."}]}, f)
+        was = explanations.EXPLANATIONS_FILE
+        try:
+            explanations.EXPLANATIONS_FILE = f.name
+            explanations.load.cache_clear(), explanations.index.cache_clear()
+            c = TestClient(main.app, base_url="http://testserver", raise_server_exceptions=False)
+            c.cookies = self.c["vera"].cookies
+            r = c.get("/api/explanations")
+            self.assertEqual(r.status_code, 500)
+            self.assertNotIn("means trouble", r.text)
+            self.assertNotIn("high", r.text)
+        finally:
+            explanations.EXPLANATIONS_FILE = was
+            explanations.load.cache_clear(), explanations.index.cache_clear()
+            os.unlink(f.name)
+        self.assertEqual(self.c["vera"].get("/api/explanations").status_code, 200, "the failure wasn't kept")
 
 
 if __name__ == "__main__":

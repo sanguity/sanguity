@@ -88,6 +88,7 @@ ROUTES = {
     # anyone signed in: nothing of anyone's records
     ("POST", "/api/profiles"): (USER, None), ("GET", "/api/uploads/limits"): (USER, None), ("GET", "/api/lab-names"): (USER, None),
     ("GET", "/api/lab-test-pages"): (USER, None),                     # "What is this test?" pages: the app's own table (#163)
+    ("GET", "/api/explanations"): (USER, None),   # what records mean: the app's own text (#1520)
     ("GET", "/api/settings/user"): (USER, None), ("PUT", "/api/settings/user/{key}"): (USER, None),
     ("GET", "/api/settings/user/sections"): (USER, None), ("POST", "/api/settings/user/reset"): (USER, None),
     ("GET", "/api/directory"): (USER, None), ("GET", "/api/directory/entry"): (USER, None),
@@ -367,7 +368,7 @@ class Reach(unittest.TestCase):
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
                 "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory"]),
             (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user",
-                "/api/diagnostic"]),
+                "/api/diagnostic", "/api/explanations"]),
         ]
         for rule, paths in table:
             for path in paths:
@@ -446,7 +447,8 @@ class Reach(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(set(r.json()) - {"profile", "expires", "from", "to", "sections", "cut"}, {"visits"})   # cut: the long sections cut (#498)
         self.assertNotIn("set-cookie", r.headers)
-        for path in (f"/api/profiles/{self.pid}/data", f"/api/profiles/{self.pid}/details?ids=1", f"/api/profiles/{self.pid}/journal", "/api/me"):
+        for path in (f"/api/profiles/{self.pid}/data", f"/api/profiles/{self.pid}/details?ids=1", f"/api/profiles/{self.pid}/journal", "/api/me",
+                     "/api/explanations"):
             self.assertEqual(holder.get(path).status_code, 401)   # the link is no session
         self.assertEqual(holder.get(f"/api/profiles/{self.pid}/calendar.ics", params={"token": token}).status_code, 404)
         self.assertEqual(holder.post("/api/share/view", json={"token": feed}, headers=H).status_code, 404)
