@@ -2177,7 +2177,7 @@ def payments_choose_check(browser, base, cookies, check, db_path):
                   added[0].endswith("; new words are counted when read") and added[1] == 1 and removed == [0, True], [added, removed])
             # how it looks: 320 px and 1400 px, text at 200 %, light, dark and forced colours
             seen = []
-            for w, big, scheme, forced in ((320, False, "light", "none"), (320, True, "light", "none"), (1400, False, "dark", "none"),
+            for w, big, scheme, forced in ((320, False, "light", "none"), (320, True, "light", "none"), (320, True, "dark", "none"), (1400, False, "dark", "none"),
                                            (1400, False, "light", "active")):
                 pg.set_viewport_size({"width": w, "height": 900})
                 pg.emulate_media(color_scheme=scheme, forced_colors=forced)

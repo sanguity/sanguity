@@ -510,7 +510,7 @@
       const hide = made.length > 8 && !made.slice(8).some(([i]) => i.checked);
       const rest = made.slice(8).map(([, lab]) => lab);
       if (hide) rest.forEach(lab => { lab.hidden = true; });
-      const more = hide ? node("button", {class: "btn", type: "button", "aria-expanded": "false", text: `Show all ${made.length}`}) : null;
+      const more = hide ? node("button", {class: "btn", type: "button", text: `Show all ${made.length}`}) : null;
       if (more) more.addEventListener("click", () => { rest.forEach(lab => { lab.hidden = false; }); more.remove(); });
       parts.push(node("fieldset", {class: "imp-choose-list"}, node("legend", {text: l.label}), ...made.map(m => m[1]),
         more, l.more ? node("p", {class: "hint", text: `${l.more.toLocaleString("en-US")} more not listed`}) : null));
