@@ -6455,6 +6455,169 @@ def dose_rows_check(check, browser, base, cookies):
         ctx.close()
     return errs
 
+def household_check(check, browser, base, cookies):
+    """(household 3, #1669) Household, as the owner whose cookies are given: each profile a section with its heading, the
+    viewer's without Log or Mark done and saying why; Taken from it logged there and on the profile's Medications →
+    Today; As needed's Log a dose in a dialog, a double submit logging one; the doses it lists for profile 1 the same as
+    Today's (agreement); a follow-up marked done leaving it; the server refusing a dose (403) said in the section; a
+    list whose day ended logging nothing; opened offline, the banner; the keyboard and focus; axe in light and dark;
+    390 px. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.clock.install(time=check_now().replace(hour=12, minute=0, second=0, microsecond=0))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    made = {"own": [], "rem": [], "fu": [], "pid": None}
+    keys = []
+    send = """([path, method, body]) => fetch('api/profiles/1/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    sdb = None
+    try:
+        from server import db as dbm
+        page.goto(base + "/")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        tz = js("Intl.DateTimeFormat().resolvedOptions().timeZone")
+        own = js(send, ["medications/own", "POST", {"name": "Household 1669", "start": "2026-01-01", "dose": "1 tablet"}])
+        made["own"].append(own["id"]); a = own["key"]; keys.append(a)
+        own = js(send, ["medications/own", "POST", {"name": "Household as needed 1669", "start": "2026-01-01", "dose": "4 mg"}])
+        made["own"].append(own["id"]); o = own["key"]; keys.append(o)
+        every = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        made["rem"].append(js(send, ["medications/reminders", "POST", {"med": a, "times": ["00:00"], "amounts": [{"amount": 1, "unit": "tablet"}],
+                                                                      "days": every, "start": "2026-01-01", "on": False, "tz": tz}])["id"])
+        made["rem"].append(js(send, ["medications/reminders", "POST", {"med": o, "times": [], "asneeded": True, "dose": {"amount": 4, "unit": "mg"},
+                                                                      "days": every, "start": "2026-01-01", "on": False, "tz": tz}])["id"])
+        fu_text = "Household check 1669 (fictional)"
+        js(send, ["followups", "POST", {"text": fu_text, "due": check_today().isoformat()}])
+        made["fu"] = [f["id"] for f in js(send, ["data", "GET", None])["followups"] if f["text"] == fu_text]
+        vp = js("fetch('api/profiles', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Viewer check 1669'})}).then(r => r.json())")
+        made["pid"] = vp["id"]
+        sdb = dbm.connect()
+        sdb.execute("UPDATE memberships SET role='viewer' WHERE profile_id=?", (made["pid"],))
+        sdb.commit()
+        k0, ko = f"{a} 00:00", f"{o} "
+        # Today's rows first (both lists are read before any tap)
+        page.goto(base + "/?profile=1")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        js("switchTab('medications')")
+        page.wait_for_selector("#medToday li.dose-today", timeout=10000)
+        rows = """sel => [...document.querySelectorAll(sel + ' li.dose-today')].filter(li => !li.dataset.doseRow.endsWith(' '))
+            .map(li => [li.dataset.doseRow, li.querySelector('.dose-slot').textContent, li.querySelector('.dose-med').textContent,
+                        li.classList.contains('logged'), li.querySelector('.dose-got')?.textContent || '']).sort()"""
+        today = js(rows, "#medToday")
+        page.goto(base + "/household.html")
+        page.wait_for_selector("#hh-1 .doselist", timeout=20000)
+        secs = js("[...document.querySelectorAll('#hhList > section')].map(s => [s.id, s.querySelector('h2').textContent])")
+        check("Household (household 3): a section per profile, each headed by its name and your role",
+              any(i == "hh-1" and t.endswith("(you're an owner)") for i, t in secs) and any(t.startswith("Viewer check 1669 (you can view)") for _, t in secs), secs)
+        vid = next(i for i, t in secs if t.startswith("Viewer check 1669"))
+        v = js("id => { const s = document.getElementById(id); return [s.textContent, s.querySelectorAll('.dose-quick, button[aria-label^=\"Mark done\"]').length]; }", vid)
+        check("…the viewer's section: no Log or Mark done, and says why", "so its owners and editors log its doses" in v[0] and v[1] == 0, v)
+        hh = js(rows, "#hh-1")
+        check("…agreement: Household's doses for today are Today's", hh == today and len(hh) >= 1, [hh, today])
+        page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Taken')")
+        page.wait_for_selector(f"#hh-1 [data-dose-row='{k0}'].logged", timeout=10000)
+        got = js("k => ({focus: document.activeElement.matches(`#hh-1 [data-dose-row=\"${k}\"] .dose-med`), toast: [...document.querySelectorAll('.sg-toast')].map(t => t.textContent).join(' ')})", k0)
+        check("…Taken there: the row says so, focus on its medication, the toast naming whose dose it was",
+              got["focus"] and "Household 1669 for " in got["toast"], got)
+        page.goto(base + "/?profile=1")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        js("switchTab('medications')")
+        page.wait_for_selector(f"#medToday [data-dose-row='{k0}'].logged", timeout=10000)
+        check("…and Medications → Today shows it logged", True)
+        # As needed: Log a dose in a dialog, a double submit logging one
+        page.goto(base + "/household.html")
+        page.wait_for_selector("#hh-1 .doselist", timeout=20000)
+        page.click(f"#hh-1 [data-dose-row='{ko}'] button:text-is('Log a dose')")
+        page.wait_for_selector("dialog[open] form.jform", timeout=5000)
+        page.dblclick("dialog[open] form.jform button[type=submit]")
+        page.wait_for_selector("dialog[open]", state="detached", timeout=10000)
+        page.wait_for_selector(f"#hh-1 [data-dose-row='{ko}'] .dose-got", timeout=10000)
+        n = len([d for d in js(send, ["medications/doses", "GET", None])["doses"] if d["med"] == o])
+        said = js("k => document.querySelector(`#hh-1 [data-dose-row=\"${k}\"] .dose-got`).textContent", ko)
+        check("…a double submit logs one dose, and the row says what was logged", n == 1 and "4 mg" in said, [n, said])
+        # a follow-up marked done leaves Household, done on the profile
+        page.click(f"#hh-1 button[aria-label='Mark done: {fu_text}, for My records']")
+        page.wait_for_function("t => !document.getElementById('hh-1').textContent.includes(t)", arg=fu_text, timeout=10000)
+        fus = js(send, ["data", "GET", None])["followups"]
+        check("…marked done: it leaves Household, done on the profile", any(f["text"] == fu_text and f["done"] for f in fus), fus)
+        # a refusal said in its section
+        for d in js(send, ["medications/doses", "GET", None])["doses"]:
+            if d["med"] in keys:
+                js(send, [f"medications/doses/{d['id']}", "DELETE", None])
+        page.reload()
+        page.wait_for_selector("#hh-1 .doselist", timeout=20000)
+        page.route("**/api/profiles/1/medications/doses", lambda r: r.fulfill(status=403, content_type="application/json", body='{"detail": "You can only view this profile."}'))
+        page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Taken')")
+        page.wait_for_function("() => document.querySelector('#hh-1 .edit-msg').textContent.includes('You can only view this profile.')", timeout=10000)
+        check("…a refusal said in its section, the row not logged",
+              js("k => !document.querySelector(`#hh-1 [data-dose-row=\"${k}\"]`).classList.contains('logged')", k0))
+        page.unroute("**/api/profiles/1/medications/doses")
+        # a list whose day ended logs nothing
+        reqs = []
+        page.on("request", lambda r: reqs.append((r.method, r.url)) if "/api/" in r.url and r.method != "GET" else None)
+        js("hhDraw({...HH.answer, day: '2000-01-01'})")
+        off = js("[!!document.querySelector('.hh-offday'), !document.querySelector('#hh-1 .dose-quick')]")
+        js("""() => { const s = hhSection(HH.answer.profiles[0], {day: '2000-01-01'}); document.body.append(s);
+            s.querySelector('.dose-quick button').click(); }""")
+        page.wait_for_function("[...document.querySelectorAll('.sg-toast')].some(t => t.textContent.includes('It\\'s a new day'))", timeout=10000)
+        check("…a list whose day ended logs nothing, and Household is drawn again for today",
+              off == [True, True] and not reqs, [off, reqs])
+        js("document.querySelectorAll('body > section.hh-sec').forEach(s => s.remove())")
+        page.wait_for_function("!document.querySelector('.hh-offday')", timeout=10000)
+        # the keyboard
+        page.reload()
+        page.wait_for_selector("#hh-1 .doselist", timeout=20000)
+        js("document.getElementById('hh-1').querySelector('.hh-toggle').focus()")
+        page.keyboard.press("Enter")
+        closed = js("[document.querySelector('#hh-1 .hh-toggle').getAttribute('aria-expanded'), document.querySelector('#hh-1 .hh-body').hidden]")
+        page.keyboard.press("Enter")
+        reopened = js("[document.querySelector('#hh-1 .hh-toggle').getAttribute('aria-expanded'), document.querySelector('#hh-1 .hh-body').hidden]")
+        check("…the keyboard: Enter on a heading's button closes its section, and opens it", closed == ["false", True] and reopened == ["true", False], [closed, reopened])
+        serious, other = axe_check(page, "Household, light")
+        check("…axe, light: no serious finding", not serious, serious)
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious, other = axe_check(page, "Household, dark")
+        check("…axe, dark: no serious finding", not serious, serious)
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 390, "height": 844})
+        wide = js("document.documentElement.scrollWidth <= innerWidth")
+        check("…at 390 px nothing scrolls sideways", wide, js("[document.documentElement.scrollWidth, innerWidth]"))
+        page.set_viewport_size({"width": 1400, "height": 900})
+        # offline
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        c2.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+        p2 = c2.new_page()
+        p2.on("pageerror", lambda e: errs.append(str(e)))
+        p2.route("**/api/**", lambda r: r.abort("internetdisconnected"))
+        p2.goto(base + "/household.html")
+        p2.wait_for_selector("#offlineBanner", timeout=10000)
+        check("…opened offline: the banner says Household needs the server, and the page is hidden",
+              "Household needs the server" in p2.inner_text("#offlineBanner") and not p2.is_visible("main#household"), p2.inner_text("#offlineBanner"))
+        c2.close()
+    finally:
+        def tidy(what, f, *a):
+            try:
+                return f(*a)
+            except Exception as e:
+                print(f"  household_check: couldn't {what}: {e}")
+        for d in (tidy("list the doses", js, send, ["medications/doses", "GET", None]) or {}).get("doses", []):
+            if d["med"] in keys:
+                tidy(f"remove dose {d['id']}", js, send, [f"medications/doses/{d['id']}", "DELETE", None])
+        for r in made["rem"]:
+            tidy(f"remove schedule line {r}", js, send, [f"medications/reminders/{r}", "DELETE", None])
+        for i in made["own"]:
+            tidy(f"remove medication {i}", js, send, [f"medications/own/{i}", "DELETE", None])
+        for i in made["fu"]:
+            tidy(f"remove follow-up {i}", js, send, [f"followups/{i}", "DELETE", None])
+        if made["pid"] and sdb is not None:
+            tidy("put the membership back", lambda: (sdb.execute("UPDATE memberships SET role='owner' WHERE profile_id=?", (made["pid"],)), sdb.commit()))
+            tidy("delete the profile", js, "p => fetch('api/profiles/' + p, {method: 'DELETE', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({confirm_name: 'Viewer check 1669'})})", made["pid"])
+        ctx.close()
+    return errs
+
+
 def key_documents_check(check, browser, base, cookies):
     """(#1135) Key documents, as the owner whose cookies are given, on profile 1: a document's drawer marks it as an
     advance directive with where it's kept (its ⋯ menu's Mark as a key document…), said in the drawer; the Overview's
@@ -37626,6 +37789,8 @@ def main():
             check("…and no script fails there (#1361)", not errs1361, errs1361)
             errs1669 = dose_rows_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 2, #1669)", not errs1669, errs1669)
+            errs1669h = household_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (household 3, #1669)", not errs1669h, errs1669h)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
