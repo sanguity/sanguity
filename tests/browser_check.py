@@ -10309,6 +10309,16 @@ def main():
                   len(hm1731["bare"]["want"]) == 4 and hm1731["bare"]["grid"] == 4 and len(hm1731["bare"]["table"]) == 4
                   and all(any(t.startswith(w) for t in hm1731["bare"]["table"]) for w in hm1731["bare"]["want"])
                   and "none in these dates" not in hm1731["bare"]["label"], hm1731["bare"])
+            # (#1731's review) a visit's Vitals stay off it, as they're no lab draw's (store.js, timeline.js, palette.js): no
+            # row for one with a range (the demo's Respiratory rate), and no draw day that only a vital has (an empty column)
+            hmv1731 = js("""(() => { const was = [...state.tables]; state.tables.delete('#hm'); applyPreset('all'); renderHeatmap();
+                const vit = new Set(SERIES.filter(s => !s.watch && s.panel === 'Vitals' && s.pts.some(p => p[2] != null || p[3] != null)).map(s => s.name));
+                const cells = [...document.querySelectorAll('#hm rect.cell')], lab = new Set(cells.filter(c => !vit.has(c.dataset.s)).map(c => c.dataset.k));
+                const m = (document.getElementById('hm').getAttribute('aria-label').match(/on (\\d+) draw day/) || [])[1];
+                const out = {vitals: [...vit], rows: [...new Set(cells.map(c => c.dataset.s))].filter(n => vit.has(n)), days: +m, labDays: lab.size};
+                state.tables.clear(); was.forEach(t => state.tables.add(t)); renderHeatmap(); return out; })()""")
+            check("…and a visit's Vitals stay off it: no row for one, and no draw day only a vital has, its columns the labs' draw days",
+                  hmv1731["vitals"] and not hmv1731["rows"] and hmv1731["days"] == hmv1731["labDays"] > 0, hmv1731)
             # Body and activity: each card's charts, or one table; a chart steps from the keyboard
             js("state.tables.clear(); switchTab('health')")
             settle(500)
@@ -20786,8 +20796,8 @@ def main():
             check("…the saved views stay beside them", page.is_visible("#viewPick"))
             page.click("#labsView button[data-view=heatmap]")
             settle(400)
-            hm_all = js("SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null)).length")
-            hm_want = js("SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null) && labMatch(s)).length")
+            hm_all = js("SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.pts.some(p => p[2] != null || p[3] != null)).length")
+            hm_want = js("SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.pts.some(p => p[2] != null || p[3] != null) && labMatch(s)).length")
             hm_rows = lambda: js("document.querySelectorAll('#hm text.row').length")
             check("…the heatmap has the same filter in its header, its rows and count filtered by it",
                   page.input_value("#hmQ") == "hemo" and hm_rows() == hm_want > 0 and page.inner_text("#hmQn") == f"{hm_want} of {hm_all}",
@@ -21014,15 +21024,12 @@ def main():
             settle(400)
             hm279 = js("""(() => { const g = [...document.querySelectorAll('#hm text.grp')].map(t => [+t.getAttribute('y'), t.firstChild.textContent]);
               return [...document.querySelectorAll('#hm text.row')].map(t => [t.dataset.key, g.filter(x => x[0] < +t.getAttribute('y')).pop()?.[1]]); })()""")
-            # (#300: a panel with one row on the heatmap is in Other there, as since #1731 the demo's Respiratory rate, Vitals' only one with a range)
-            one279 = {p for p in {want279.get(n) for n, _ in hm279} if sum(1 for m, _ in hm279 if want279.get(m) == p) == 1}
-            hm_want279 = lambda n: "Other" if want279.get(n) in one279 else want279.get(n, "")
-            same279 = lambda n, g: hm_want279(n) == g or (g or "").endswith("…") and hm_want279(n).startswith(g[:-1])   # a long name cut short
+            same279 = lambda n, g: want279.get(n) == g or (g or "").endswith("…") and want279.get(n, "").startswith(g[:-1])   # a long name cut short
             check("…the heatmap's rows under the same panels", hm279 and all(same279(n, g) for n, g in hm279), hm279)
             page.click("#hmHd .view-seg button:text-is('Table')")
             settle(300)
             hmt279 = js("""[...document.querySelectorAll('#hmTable tbody')].map(b => [b.querySelector('tr.grp th').textContent, b.querySelectorAll('tr:not(.grp)').length])""")
-            check("…and its table's row groups too", [g for g, _ in hmt279] == list(dict.fromkeys(hm_want279(n) for n, _ in hm279))
+            check("…and its table's row groups too", [g for g, _ in hmt279] == list(dict.fromkeys(want279.get(n) for n, _ in hm279))
                   and sum(k for _, k in hmt279) == len(hm279), [hmt279, hm279])
             # #464: scrolled right, each panel's name still shows at the left of its row, as the labs' names do (its cell is
             # the row's width, so it scrolled away, leaving an empty band; on ten years the latest draws are 21,000 px right)
@@ -22520,7 +22527,7 @@ def main():
             open_tab("heatmap")
             settle(400)
             hm_tp = js("[...document.querySelectorAll('#hm g.hm-tq')].map(g => [g.querySelector('circle').dataset.tp, g.querySelector('title').textContent])")
-            hm_want = js("SERIES.filter(s => !s.watch && s.pts.some(p => p[2] != null || p[3] != null) && testPage(s.name)).length")
+            hm_want = js("SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.pts.some(p => p[2] != null || p[3] != null) && testPage(s.name)).length")
             js("window.__open = []; window.__realOpen = window.open; window.open = (...a) => { window.__open.push(a); return null; }; null")
             js("document.querySelector('#hm g.hm-tq circle').dispatchEvent(new MouseEvent('click', {bubbles: true}))")   # under its icon (#257)
             opened = js("window.__open")
@@ -22650,7 +22657,7 @@ def main():
             tpg.click("#labsView button[data-view=heatmap]")
             tpg.evaluate("state.tables.add('#hm'); renderHeatmap()")
             for width in (1400, 375):
-                tpg.set_viewport_size({"width": width, "height": 900 if width > 400 else 1400})   # a phone's names wrap (#469): its rows are taller (1400: the demo's 13 rows since #1731)
+                tpg.set_viewport_size({"width": width, "height": 900 if width > 400 else 1400})   # a phone's names wrap (#469): its rows are taller (1400: the demo's 12 rows since #1731)
                 tpg.wait_for_timeout(300)
                 hm379[width] = tpg.evaluate("""(w => w && [w.scrollHeight, w.clientHeight, w.querySelectorAll('tr:last-child .rename-btn').length,
                     parseFloat(getComputedStyle(w).maxHeight)])(document.querySelector('.tablewrap.hm-table'))""")
