@@ -107,8 +107,9 @@ function menuPlace(m) {
 /* what's waiting for you on a profile (#283), from its jobs in state "preview" (GET .../jobs?state=preview) and its
    connections (GET .../connections): each import left at its preview to save or cancel, {job, conn} (conn: the portal
    whose first pull it is, or null), newest first, then each portal that needs you, {conn}: its access ended, or it
-   stopped syncing. Add's count (below) and Sources' All sources (sources-overview.js) both read it; not an import with
-   nothing in it (sgNothing) */
+   stopped syncing; not an import with nothing in it (sgNothing). Kept for the getting-started guide (guide.js); Add's
+   count and Sources' Waiting for you read the server's list instead (GET .../look and .../look/count, server/look.py,
+   whose look.nothing is sgNothing's rule) */
 function sgWaiting(jobs, conns) {
   const cs = (conns && conns.connections || []).filter(c => c.state !== "disconnected");
   return [...(jobs || []).filter(j => j.state === "preview" && !sgNothing(j)).map(job => ({job, conn: cs.find(c => c.first_job === job.id) || null})),
@@ -670,10 +671,11 @@ const SgNav = (() => {
   new MutationObserver(sync).observe(add.list, {attributes: true, subtree: true, attributeFilter: ["data-none"]});
   sync();
 
-  /* ---- Waiting for you (#283), first under Add's Records while something is: imports left at their preview, to save
-     or cancel, and portals that need you (sgWaiting, below), with how many, opening Sources' All sources where they're
-     listed. Asked for the profile shown, by its owners and editors (the jobs are theirs), once the page is idle and
-     each time Add opens; Sources' All sources, which reads them itself, gives its count (SgNav.waited) */
+  /* ---- Waiting for you (#283), first under Add's Records while something is: how many things are waiting for you,
+     one request (GET .../look/count, needs-a-look 1: imports to review, portals that need you, possibly the same result
+     or payment, dates that can't be right), opening Sources' Waiting for you where they're listed. Asked for the
+     profile shown, by its owners and editors (the list is theirs), once the page is idle and each time Add opens;
+     Sources' Waiting for you and All sources, which read it themselves, give its count (SgNav.waited) */
   const waitLink = document.getElementById("waitingLink"), waitN = el("span", {class: "menu-n"});
   waitLink.append(" ", waitN);
   let waitFor = null, waitSeq = 0;
@@ -686,10 +688,9 @@ const SgNav = (() => {
     const p = known.find(x => String(x.id) === pick.value), mine = ++waitSeq;
     if (!p || locked || (p.role !== "owner" && p.role !== "editor") || (typeof OFFLINE !== "undefined" && OFFLINE.on)) return;
     try {
-      const cs = sgConnected(await meRead);   // (#1096) a profile's connections only while connected sources are on
-      const [jobs, conns] = await Promise.all([`profiles/${p.id}/jobs?state=preview`, cs && `profiles/${p.id}/connections`]
-        .map(path => path ? api(path, polled ? background() : {}).then(r => r.ok ? r.json() : null) : null));
-      if (mine === waitSeq && jobs) waited(p.id, sgWaiting(jobs, conns).length);
+      const r = await api(`profiles/${p.id}/look/count`, polled ? background() : {});   // (the server reads connections only while they're on)
+      const j = r.ok ? await r.json() : null;
+      if (mine === waitSeq && j) waited(p.id, j.total || 0);
     } catch (e) {}   // (offline, or the server away: nothing said)
   }
   function waitingFor(p) {   // the profile drawn (draw, above): asked again once it's another
@@ -759,11 +760,8 @@ const SgNav = (() => {
      profile menu. With no profile at all, no records tabs on any page, here for every one: those
      that fill the menu themselves may stop first (#505: Sources and the guide's New profile did) */
   const own = onRecords || header.hasAttribute("data-profile");
-  let meSaid;
-  const meRead = new Promise(r => { meSaid = r; });   // who's signed in, as asked below (null: not known)
   document.addEventListener("DOMContentLoaded", () => {
     api("me").then(r => r.ok ? r.json() : null).then(me => {
-      meSaid(me);
       if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util.js)
       if (me) {   // New profile where it's offered (sgMayNew)
         npSep.hidden = npLink.hidden = !sgMayNew(me);
@@ -795,7 +793,7 @@ const SgNav = (() => {
       if (me && me.user && me.user.is_admin && me.backups_late && !locked)
         document.getElementById("settingsLink").append(" ", el("span", {class: "badge bk-late"}, icon("triangle-alert"), " backups late"));
       if (me?.updated && !locked) updated(me.updated);
-    }).catch(() => meSaid(null));
+    }).catch(() => {});
   });
   /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" over the page, with its release notes, until
      an admin dismisses it (the server keeps that) */
