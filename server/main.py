@@ -109,6 +109,8 @@ def background_workers() -> list:
 async def lifespan(app):
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
+    if config.DEMO:
+        demo.check_serving(SERVES_PAGES)   # (#1176) first, before the data folder is touched: nginx mustn't serve pages around the policy
     with backup.app_running_lock():   # held while the app runs, so a restore can tell and refuse
         dbm.init()
         db = dbm.connect()
@@ -2393,7 +2395,15 @@ class Headed:
                 msg = {**msg, "headers": keep + [(k.lower().encode(), v.encode()) for k, v in self.headers.items()]}
             await send(msg)
         await self.inner(scope, receive, headed)
-if (os.environ.get("SANGUITY_SERVE_STATIC") == "1" or restart_settings.https_files()) and os.path.isdir(WWW):
+
+
+def serves_pages() -> bool:
+    """Whether the app serves www/ itself: SANGUITY_SERVE_STATIC exactly "1" or built-in HTTPS on, and www/ there."""
+    return bool((os.environ.get("SANGUITY_SERVE_STATIC") == "1" or restart_settings.https_files()) and os.path.isdir(WWW))
+
+
+SERVES_PAGES = serves_pages()   # (#1176) one test for "the pages are the app's": the mount below and demo mode's start check
+if SERVES_PAGES:
     import mimetypes
     from fastapi.staticfiles import StaticFiles
 

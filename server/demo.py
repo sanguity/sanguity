@@ -26,7 +26,8 @@ viewer of the demo profile) and the owner "demo-owner" (disabled, the demo profi
 "demo_visitor" and "demo_owner" (their ids), so a person's own account named the same is never taken for one. They are
 made in idempotent steps, not one transaction, as add can't run inside one: the accounts and their meta, then the demo
 profile (add), then the visitor's membership; each start makes only what's missing, and a start cut short leaves only
-the fictional built-ins, which the check accepts.
+the fictional built-ins, which the check accepts. It also starts only where the app serves its own pages
+(check_serving).
 """
 import logging, os, re, secrets, shutil, subprocess, sys, threading
 
@@ -44,6 +45,8 @@ log = logging.getLogger("sanguity")
 VISITOR, OWNER = "demo", "demo-owner"   # the built-ins' usernames (#1176)
 VISITOR_META, OWNER_META = "demo_visitor", "demo_owner"   # the meta rows naming them, by account id
 NOT_DEMO_ONLY_SAID = "Demo mode runs only on an install with no records of its own. Start it on an empty data folder."
+PAGES_SAID = ("Demo mode needs the app to serve its own pages: set SANGUITY_SERVE_STATIC=1 or turn on built-in HTTPS, "
+              "and publish the app's port, not nginx's.")
 STARTED_SAID = "Demo mode: read-only, fictional records only."
 VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
 
@@ -232,6 +235,13 @@ def check_install(db):
     """Stop the start (exit code 1) unless the install holds nothing but the demo."""
     if found(db):
         raise SystemExit(NOT_DEMO_ONLY_SAID)
+
+
+def check_serving(serves: bool) -> None:
+    """Stop the start (exit code 1) unless the app serves www/ itself: behind nginx's page serving, setup.html and
+    admin.html would answer around the route policy."""
+    if not serves:
+        raise SystemExit(PAGES_SAID)
 
 
 def start(db):
