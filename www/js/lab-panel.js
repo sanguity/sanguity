@@ -9,6 +9,17 @@
    away), or null. A lab kept in two units is two series, told apart by the unit (#438) */
 const labShown = () => drawer.classList.contains("open") && drawer.dataset.lab != null
   && SERIES.find(s => !s.watch && s.name === drawer.dataset.lab && s.unit === drawer.dataset.labUnit) || null;
+/* "About this test" (#1520) left open stays open as the panel's drawn again (the period changed), as Labs' "Other labs"
+   does (trends.js labOtherOpen) */
+let labAboutOpen = false;
+/* the lab's explanation in its panel (explain.js): a details, closed at first, "About this test" its summary (not a
+   heading: the panel's facts keep theirs), what it measures, why it's done, the credit and review line and Read more;
+   null for a lab with no entry. Nothing from the records in it but the lab's name */
+function labAbout(s) {
+  if (!explainLab(s.name)) return null;
+  return el("details", {class: "ex-about", open: labAboutOpen || null, ontoggle: ev => { labAboutOpen = ev.target.open; }},
+    el("summary", {text: EXPLAIN_SAYS.about}), ...explainBody(s.name, {title: false}));
+}
 /* a lab's name as the button that opens its panel: a chart's header's (cls "name"), a heatmap table row's; text, its
    words (the name, and the unit where the row gives it) */
 const labOpener = (s, cls, text = nice(s.name)) => el("button", {class: `cell-btn lab-open ${cls}`.trim(), type: "button", text,
@@ -80,6 +91,7 @@ function openLab(s) {
   const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to), st = labStats(pts), u = s.unit;
   const body = drawerHead("labitem", nice(s.name), `${labPeriod()} · ${u}`);
   drawer.dataset.lab = s.name; drawer.dataset.labUnit = s.unit;   // (labShown)
+  const about = labAbout(s); if (about) body.append(about);   // first under its heading (#1520)
   // a result and its day; the first and the latest, every result at their time, told apart (chartkit.js ckEach, ckOne):
   // "2 results: 5.6 mmol/L ▲ High (3.5–5.3); 5.0 mmol/L (3.5–5.1) · Oct 26, 2026" (#974: it said one of the two)
   const val = p => readText(s, p)[0], at = p => `${val(p)} · ${fmtD(p.ts)}`;

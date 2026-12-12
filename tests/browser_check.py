@@ -5352,6 +5352,36 @@ def explain_check(check, browser, base, cookies):
           document.querySelector('#charts .chart[data-lab="Hemoglobin"] .hd button.test-page').getAttribute('aria-expanded')]""")
         check("…the same ? again closes it", again == [False, "false"], again)
 
+        # ---- Task 5 of #1520: the lab's panel, "About this test", closed and first under its heading; open, the same words
+        # as the popover (no title: the panel's heading is the lab), and kept open as the period changes (Ruling 12)
+        page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"Hemoglobin\"] .hd .lab-open')", timeout=10000)
+        page.click('#charts .chart[data-lab="Hemoglobin"] .hd .lab-open')
+        page.wait_for_function("document.getElementById('dbody')?.querySelector('dl.lab-facts, .note')", timeout=10000)
+        ABOUT = """() => { const d = document.querySelector('#dbody details.ex-about'), b = document.getElementById('dbody');
+          return d && {first: b.firstElementChild === d, open: d.open, summary: d.querySelector(':scope > summary')?.textContent,
+            heads: d.querySelectorAll('h1, h2, h3, h4, h5, h6').length, text: [...d.children].filter(c => c.tagName !== 'SUMMARY').map(c => c.textContent).join('\\n'),
+            last: d.lastElementChild?.querySelector('a.ex-more')?.getAttribute('href') ?? null, keys: [...b.querySelectorAll('[data-k]')].map(x => x.dataset.k)}; }"""
+        ab0 = js(ABOUT)
+        page.click("#dbody details.ex-about > summary")
+        ab1 = js(ABOUT)
+        check("…a lab's panel opened by its name has “About this test”, closed, first under its heading; opened it says what it measures, why, the credit and review line, and Read more at its foot",
+              ab0 and ab0["first"] and not ab0["open"] and ab0["summary"] == says["about"] and ab0["heads"] == 0
+              and ab1["open"] and ab1["text"] == hgb_text.split("\n", 1)[1] and ab1["last"] == "https://medlineplus.gov/lab-tests/hemoglobin-test/", [ab0, ab1])
+        js("applyPreset('1y'); labAgain()")
+        page.wait_for_timeout(200)
+        ab2 = js(ABOUT)
+        js("applyPreset('all')")
+        check("…it stays open when the period changes", ab2 and ab2["open"] and ab2["first"], ab2)
+        keys_with = ab2["keys"] if ab2 else None
+        js("openLab(SERIES.find(s => s.name === 'WBC' && !s.watch))")
+        page.wait_for_function("document.getElementById('dtitle').textContent === nice('WBC')", timeout=10000)
+        wbc_about = js("!!document.querySelector('#dbody details.ex-about')")
+        check("…a lab with no entry (WBC) has none", wbc_about is False, wbc_about)
+        js("(() => { const e = EXPLAIN; EXPLAIN = null; try { openLab(SERIES.find(s => s.name === 'Hemoglobin')); window.__k1520 = [...document.querySelectorAll('#dbody [data-k]')].map(x => x.dataset.k); } finally { EXPLAIN = e; } })()")
+        keys_without = js("window.__k1520")
+        check("…the panel's figures are unchanged (no [data-k] added)", keys_with and keys_with == keys_without, [keys_with, keys_without])
+        js("closeDrawer(); labAboutOpen = false")   # (closed again, for what follows)
+
         js("window.__nick1520 = CFG.labNicknames; CFG.labNicknames = {...CFG.labNicknames, Hemoglobin: 'Hgb (mine)'}; renderLabs()")
         try:
             nm = js(f"({ROW_Q})('Hemoglobin')?.getAttribute('aria-label')")
