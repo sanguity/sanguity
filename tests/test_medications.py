@@ -110,8 +110,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(m["spans"][0]["prescriber"], "Dr. Rowan Vale")
         self.assertEqual(m["changes"], [{"t": "2025-05-12", "from": "Fictorin 5 mg tablet · Take 1 tablet daily",
                                          "to": "Fictorin 10 mg tablet · Take 1 tablet daily", "id": 2}])
-        self.assertEqual([(f["t"], f["id"], f["pharmacy"], f["supply"]) for f in m["fills"]],
-                         [("2025-02-05", 4, None, 30), ("2025-05-14", 5, "Corner Pharmacy", 90)])
+        self.assertEqual([(f["t"], f["id"], f["pharmacy"], f["supply"], f["quantity"], f["void"]) for f in m["fills"]],
+                         [("2025-02-05", 4, None, 30, None, None), ("2025-05-14", 5, "Corner Pharmacy", 90, None, None)])
 
     def test_a_supply_of_thousands_of_digits_is_none(self):
         """(#1186) a fill's supply written as 5,000 digits (in daysSupply, or its sub's "-day supply") made its profile's
@@ -127,6 +127,37 @@ class Rules(unittest.TestCase):
         (m,) = medications.history(data)
         self.assertEqual([(f["id"], f["supply"]) for f in m["fills"]], [(1, None), (2, 9999), (3, None), (4, None), (5, 30), (6, None)])
         self.assertIsNone(medications.SUPPLY.search("9" * 5000 + "-day supply"))   # the FHIR export's too
+
+    def test_a_fill_keeps_its_quantity(self):   # refill 1: the count reads "60 TAB" against the schedule's unit
+        rx = [fill(i, f"2025-0{i}-05T17:00:00", "FICTORIN 5MG TAB") for i in range(1, 7)]
+        data = records_of(med(9, "2025-01-01", "Fictorin 5 mg tablet", status="Active"), rx=rx)
+        data["details"].update({"1": {"type": "med", "quantity": "60 TAB", "daysSupply": 30}, "2": {"type": "med", "quantity": 60},
+                                "3": {"type": "med", "quantity": "9" * 5000}, "4": {"type": "med", "quantity": {"value": 60}},
+                                "5": {"type": "med", "quantity": ["60"]}})
+        (m,) = medications.history(data)
+        self.assertEqual([f["quantity"] for f in m["fills"]], ["60 TAB", "60", "9" * 40, None, None, None])
+
+    def test_a_denied_or_replaced_claim_is_void(self):   # refill 1: kept, marked, never the count's
+        said = {"Denied": "denied", "PROVIDER_DENIED": "denied", "DENIED - NOT COVERED": "denied", "Rejected": "denied",
+                "Not covered": "denied", "Replaced": "replaced", "Paid": None, "PROCESSED": None, "Pending": None, "": None}
+        rx = [fill(i, f"2025-02-{i:02d}T12:00:00", "FICTORIN 5MG TAB") for i in range(1, len(said) + 4)]
+        data = records_of(med(99, "2025-01-01", "Fictorin 5 mg tablet", status="Active"), rx=rx)
+        for i, status in enumerate(said, 1):
+            data["details"][str(i)] = {"type": "claim", "kind": "Pharmacy", "status": status}
+        n = len(said)
+        data["details"][str(n + 1)] = {"type": "claim", "kind": "Pharmacy", "status": "Paid", "denied": ["Quantity limit"]}   # paid: filled
+        data["details"][str(n + 2)] = {"type": "claim", "kind": "Pharmacy", "status": "Paid", "replacedBy": "fhir:EOB/2"}
+        data["details"][str(n + 3)] = {"type": "med", "status": "Denied"}   # a dispense, never a claim's verdict
+        (m,) = medications.history(data)
+        self.assertEqual([f["void"] for f in m["fills"]], [*said.values(), None, "replaced", None])
+        self.assertEqual(len(m["fills"]), n + 3, "every fill kept")
+
+    def test_a_hidden_replaced_claim_stays_out(self):   # the importer hides a replaced claim (_fhir_claims.py:319)
+        data = records_of(med(9, "2025-01-01", "Fictorin 5 mg tablet", status="Active"),
+                          rx=[fill(1, "2025-02-05T12:00:00", "FICTORIN 5MG TAB", hidden=1), fill(2, "2025-02-06T12:00:00", "FICTORIN 5MG TAB")])
+        data["details"]["1"] = {"type": "claim", "status": "Replaced", "replacedBy": "x"}
+        (m,) = medications.history(data)
+        self.assertEqual([(f["id"], f["void"]) for f in m["fills"]], [(2, None)])
 
     def test_no_end_in_the_records_is_open(self):
         (m,) = medications.history(records_of(med(1, "2026-01-10", "Examplomab 10 mg", instructions="Once daily", status="Active")))
