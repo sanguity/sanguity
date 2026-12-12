@@ -434,3 +434,81 @@ def other_writer(envelope, uid, now):
     seconds before now. An envelope dated after now counts too, so a skewed clock never permits deletes.
     envelope: open_envelope's checked output (writer a str, updated an int that isn't a bool), never raw JSON."""
     return envelope["writer"] != uid and now - envelope["updated"] < LEASE
+
+
+# ---------------------------------------------------------------- which data keys are kept
+
+KEYS_META = "offsite.keys"   # meta: older data keys a copy still needs, as crypto.enc of a JSON list of base64
+KEYS_UNREADABLE = "The older keys kept for off-site copies can't be read."
+
+
+def _check_needed(needed):
+    if not isinstance(needed, (set, frozenset)):   # (a str would match an id by substring)
+        raise TypeError("The ids needed are a set.") from None
+
+
+def envelope_keys(current, remembered, needed):
+    """(keys, missing) for the key envelope. keys: every key in current (keyring order, the current key first), then
+    each key in remembered not already listed whose outer key id is in needed, in remembered order; never a key twice.
+    missing: the ids in needed that none of those keys gives (the caller warns). ValueError for a key that isn't 32
+    bytes, without the key in the message."""
+    _check_needed(needed)
+    keys, ids = [], set()
+    for k in current:
+        k = bytes(k) if isinstance(k, (bytes, bytearray)) else k
+        kid = outer_key_id(k)
+        if k not in keys:
+            keys.append(k)
+            ids.add(kid)
+    for k in remembered:
+        k = bytes(k) if isinstance(k, (bytes, bytearray)) else k
+        kid = outer_key_id(k)
+        if kid in needed and k not in keys:
+            keys.append(k)
+            ids.add(kid)
+    return keys, set(needed) - ids
+
+
+def _remembered(value):
+    """The keys meta offsite.keys holds (None: none). crypto.KeyError_ for anything but crypto.enc of a JSON list of
+    32-byte keys in standard base64: a value not sealed is never taken as keys (crypto.dec would pass it through)."""
+    if value is None:
+        return []
+    if not isinstance(value, str) or not value.startswith(crypto.FIELD):
+        raise crypto.KeyError_(KEYS_UNREADABLE) from None
+    try:
+        text = crypto.dec(value)   # crypto.KeyError_ (a missing key, a failed check) propagates as itself
+    except (ValueError, binascii.Error):
+        raise crypto.KeyError_(KEYS_UNREADABLE) from None
+    try:
+        texts = json.loads(text, object_pairs_hook=_unique, parse_constant=_no_constant)
+        if not isinstance(texts, list):
+            raise ValueError("not a list")
+        keys = [_key_of(t) for t in texts]
+    except (ValueError, binascii.Error, RecursionError):
+        raise crypto.KeyError_(KEYS_UNREADABLE) from None
+    return keys
+
+
+def remember_keys(db, needed):
+    """Keep in meta offsite.keys every data key other than the current one, from the key file or already kept, whose
+    outer key id is in needed (the ids of copies still stored), newest first: keyring order, then the kept order. So
+    a copy stays openable after the admin deletes its key's old line. Sealed with crypto.enc under the current key;
+    written only when the list changed or was sealed under another key (a rotation: otherwise deleting that key's
+    line would make the list unreadable), and deleted when it is empty. Returns the list; logs nothing.
+    crypto.KeyError_ if the kept list or the key file can't be read, and then the meta is left as it was: losing a
+    kept key would make older copies unrecoverable."""
+    from . import db as dbm
+    _check_needed(needed)
+    stored = dbm.meta_get(db, KEYS_META)
+    old = _remembered(stored)
+    current, ring = crypto.keyring.load()
+    keep = []
+    for k in itertools.chain(ring.values(), old):
+        if k != current and k not in keep and outer_key_id(k) in needed:
+            keep.append(k)
+    stale = stored is not None and base64.b64decode(stored[len(crypto.FIELD):])[:4] != crypto.key_id(current)
+    if keep != old or (stored is not None and (not keep or stale)):
+        dbm.meta_set(db, KEYS_META, crypto.enc(json.dumps([base64.b64encode(k).decode("ascii") for k in keep]))
+                     if keep else None)
+    return keep

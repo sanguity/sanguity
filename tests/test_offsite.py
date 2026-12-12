@@ -769,5 +769,179 @@ class Envelope(unittest.TestCase):
                          "The key envelope at this target failed its integrity check.")
 
 
+KEY_FILE = config.KEY_FILE
+
+
+def drop_line(path, key):
+    """The key file without key's base64 line, as an admin deleting an old key would leave it."""
+    line = base64.b64encode(key).decode()
+    with open(path, encoding="ascii") as f:
+        lines = f.read().splitlines()
+    assert line in lines
+    with open(path, "w", encoding="ascii") as f:
+        f.write("\n".join(l for l in lines if l != line) + "\n")
+
+
+class Keys(unittest.TestCase):
+    """Which data keys are kept: envelope_keys (for the key envelope) and remember_keys (meta offsite.keys, sealed)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.backup = os.path.join(FOLDER, "sanguity-backup-20261211-040000.tar.gz")
+        fd = os.open(cls.backup, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(os.urandom(crypto.CHUNK + 777))
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(dir=TMP)
+        self.key_file = read(KEY_FILE)
+        crypto.keyring.reset()
+        dbm.init()
+        self.db = dbm.connect()
+        dbm.meta_set(self.db, offsite.KEYS_META, None)
+
+    def tearDown(self):
+        self.db.close()
+        write(KEY_FILE, self.key_file)
+        os.chmod(KEY_FILE, 0o600)
+        crypto.keyring.reset()
+
+    def out(self, name):
+        return os.path.join(self.dir, name)
+
+    def test_envelope_keys(self):
+        a, b, c = bytes(range(32)), bytes(range(32, 64)), b"\xff" * 32
+        keys, missing = offsite.envelope_keys([b], [a, c], {offsite.outer_key_id(a), offsite.outer_key_id(b), "deadbeef"})
+        self.assertEqual((keys, missing), ([b, a], {"deadbeef"}))           # c: no copy needs it, dropped
+
+    def test_rotation_then_old_line_deleted(self):
+        old = crypto.keyring.load()[0]
+        s = offsite.seal_file(self.backup, self.out("old.sge"))
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        self.assertEqual(offsite.remember_keys(self.db, {s.key_id}), [old])
+        drop_line(KEY_FILE, old); crypto.keyring.reset()                    # the admin deletes the old line
+        with self.assertRaises(offsite.Refused): offsite.unseal_file(self.out("old.sge"), self.out("x.tar.gz"))
+        kept = offsite.remember_keys(self.db, {s.key_id})
+        self.assertEqual(kept, [old])
+        offsite.unseal_file(self.out("old.sge"), self.out("old.tar.gz"), list(crypto.keyring.load()[1].values()) + kept)
+        keys, _ = offsite.envelope_keys([crypto.keyring.load()[0]], kept, {s.key_id})
+        E = bytes(range(16)); env = offsite.open_envelope(offsite.seal_envelope(E, keys, "u", 1), E)
+        offsite.unseal_file(self.out("old.sge"), self.out("env.tar.gz"), env["keys"])  # phrase alone suffices
+
+    def test_meta_is_sealed_and_dropped_when_unneeded(self):
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        old = list(crypto.keyring.load()[1].values())[1]
+        offsite.remember_keys(self.db, {offsite.outer_key_id(old)})
+        v = dbm.meta_get(self.db, "offsite.keys")
+        self.assertTrue(v.startswith(crypto.FIELD)); self.assertNotIn(base64.b64encode(old).decode(), v)
+        offsite.remember_keys(self.db, set())
+        self.assertIsNone(dbm.meta_get(self.db, "offsite.keys"))
+
+    def test_unreadable_meta_is_never_overwritten(self):
+        dbm.meta_set(self.db, "offsite.keys", crypto.enc("[]")[:-8] + "AAAAAAA=")   # damaged
+        before = dbm.meta_get(self.db, "offsite.keys")
+        with self.assertRaises(crypto.KeyError_): offsite.remember_keys(self.db, set())
+        self.assertEqual(dbm.meta_get(self.db, "offsite.keys"), before)
+
+    # ---- beyond the plan's four
+
+    def test_envelope_keys_order_and_no_repeats(self):
+        a, b, c = bytes(range(32)), bytes(range(32, 64)), b"\xff" * 32
+        ids = {offsite.outer_key_id(k) for k in (a, b, c)}
+        # current keys all kept, in keyring order, even when no copy needs them; a remembered key already listed or
+        # repeated is listed once, so seal_envelope never sees a repeat
+        keys, missing = offsite.envelope_keys([c, b], [b, a, a, c], ids)
+        self.assertEqual((keys, missing), ([c, b, a], set()))
+        keys, missing = offsite.envelope_keys([c], [b, a], set())
+        self.assertEqual((keys, missing), ([c], set()))
+        offsite.open_envelope(offsite.seal_envelope(bytes(16), offsite.envelope_keys([c, b], [b, a, a], ids)[0],
+                                                    "u", 1), bytes(16))
+        for needed in ("ac8a5c85", ["ac8a5c85"], None):             # a str would match by substring
+            with self.subTest(needed=needed), self.assertRaises(TypeError):
+                offsite.envelope_keys([a], [], needed)
+        with self.assertRaises(ValueError) as e:                     # never a key's bytes in the message
+            offsite.envelope_keys([a], [b"Zq7 not a key"], ids)
+        self.assertNotIn("Zq7", str(e.exception))
+
+    def test_remember_keys_order_newest_first_and_current_left_out(self):
+        crypto.add_key(KEY_FILE); crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        cur, mid, old = crypto.keyring.load()[1].values()
+        ids = {offsite.outer_key_id(k) for k in (cur, mid, old)}
+        self.assertEqual(offsite.remember_keys(self.db, ids), [mid, old])
+        drop_line(KEY_FILE, mid); crypto.keyring.reset()
+        self.assertEqual(offsite.remember_keys(self.db, ids), [old, mid])   # keyring first, then remembered
+        drop_line(KEY_FILE, old); crypto.keyring.reset()
+        self.assertEqual(offsite.remember_keys(self.db, ids), [old, mid])   # unchanged: remembered order kept
+        self.assertEqual(offsite.remember_keys(self.db, {offsite.outer_key_id(mid)}), [mid])
+        self.assertEqual(offsite.remember_keys(self.db, ids), [mid])        # a key dropped is gone for good
+
+    def test_written_only_when_changed(self):
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        old = list(crypto.keyring.load()[1].values())[1]
+        offsite.remember_keys(self.db, {offsite.outer_key_id(old)})
+        v = dbm.meta_get(self.db, offsite.KEYS_META)
+        with mock.patch.object(dbm, "meta_set", side_effect=AssertionError("written")):
+            self.assertEqual(offsite.remember_keys(self.db, {offsite.outer_key_id(old)}), [old])
+            self.assertEqual(offsite.remember_keys(self.db, {offsite.outer_key_id(old), "deadbeef"}), [old])
+        self.assertEqual(dbm.meta_get(self.db, offsite.KEYS_META), v)    # (enc's nonce is random: same text, no write)
+        self.assertEqual(offsite.remember_keys(self.db, set()), [])        # emptied: deleted
+        self.assertIsNone(dbm.meta_get(self.db, offsite.KEYS_META))
+        with mock.patch.object(dbm, "meta_set", side_effect=AssertionError("written")):
+            self.assertEqual(offsite.remember_keys(self.db, set()), [])    # nothing there: nothing to delete
+        self.assertEqual(json.loads(crypto.dec(v)), [base64.b64encode(old).decode()])
+        self.assertEqual(offsite.KEYS_META, "offsite.keys")
+
+    def test_resealed_under_the_current_key_after_a_rotation(self):
+        # The list is unchanged by a second rotation, but it was sealed under the key just rotated out: it is
+        # resealed under the new current key, so deleting that key's line never makes the kept keys unreadable.
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        k0 = list(crypto.keyring.load()[1].values())[1]
+        need = {offsite.outer_key_id(k0)}
+        self.assertEqual(offsite.remember_keys(self.db, need), [k0])
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        k2, k1, _ = crypto.keyring.load()[1].values()
+        self.assertEqual(offsite.remember_keys(self.db, need), [k0])
+        v = dbm.meta_get(self.db, offsite.KEYS_META)
+        self.assertEqual(base64.b64decode(v[len(crypto.FIELD):])[:4], crypto.key_id(k2))
+        drop_line(KEY_FILE, k1); drop_line(KEY_FILE, k0); crypto.keyring.reset()
+        self.assertEqual(offsite.remember_keys(self.db, need), [k0])
+
+    def test_odd_meta_is_unreadable_and_kept(self):
+        # Anything but a sealed JSON list of 32-byte keys in standard base64 is unreadable: never taken as keys
+        # (crypto.dec would pass plain text through), never overwritten, and its text is never in the message.
+        b = base64.b64encode(bytes(range(32))).decode()
+        odd = ['["%s"]' % b, crypto.enc("Zq7 not json"), crypto.enc('{"k": 1}'), crypto.enc('["Zq7"]'),
+               crypto.enc(json.dumps([b[:-1]])), crypto.enc(json.dumps([b + "\n"])), crypto.enc("[1]"),
+               crypto.enc(json.dumps([base64.b64encode(bytes(16)).decode()])), crypto.FIELD + "Zq7!!!",
+               crypto.enc("[NaN]")]
+        for v in odd:
+            with self.subTest(v=v[:20]):
+                dbm.meta_set(self.db, offsite.KEYS_META, v)
+                with self.assertRaises(crypto.KeyError_) as e:
+                    offsite.remember_keys(self.db, set())
+                self.assertEqual(str(e.exception), offsite.KEYS_UNREADABLE)
+                self.assertNotIn("Zq7", str(e.exception))
+                self.assertIsNone(e.exception.__cause__)
+                self.assertEqual(dbm.meta_get(self.db, offsite.KEYS_META), v)
+
+    def test_no_key_file_propagates_and_meta_is_kept(self):
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        old = list(crypto.keyring.load()[1].values())[1]
+        offsite.remember_keys(self.db, {offsite.outer_key_id(old)})
+        v = dbm.meta_get(self.db, offsite.KEYS_META)
+        os.remove(KEY_FILE); crypto.keyring.reset()
+        with self.assertRaises(crypto.KeyError_):
+            offsite.remember_keys(self.db, set())
+        self.assertEqual(dbm.meta_get(self.db, offsite.KEYS_META), v)
+
+    def test_logs_nothing(self):
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        old = list(crypto.keyring.load()[1].values())[1]
+        with self.assertNoLogs(level="DEBUG"):
+            offsite.remember_keys(self.db, {offsite.outer_key_id(old)})
+            offsite.envelope_keys([crypto.keyring.load()[0]], [old], {offsite.outer_key_id(old)})
+            offsite.remember_keys(self.db, set())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
