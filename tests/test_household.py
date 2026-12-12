@@ -8,7 +8,7 @@ activity as opened on Household, once a session. Fictional data only.
 
   python3 tests/test_household.py
 """
-import atexit, json, os, shutil, sys, tempfile, unittest
+import atexit, json, os, re, shutil, sys, tempfile, unittest
 from datetime import date
 from unittest import mock
 
@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, calendar, clock, crypto, db as dbm, household, main, med_reminders, profiles, records, watch_store   # noqa: E402
+from server import accounts, calendar, clock, config, crypto, db as dbm, demo, household, main, med_reminders, profiles, records, watch_store   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -162,7 +162,7 @@ def new_profile(name, owner, **others):
     db = dbm.connect()
     try:
         with dbm.transaction(db):
-            pid = profiles.create_profile(db, name, owner_id=UID[owner])
+            pid = profiles.create_profile(db, name, owner_id=UID[owner] if owner else None)
             for who, role in others.items():
                 db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (UID[who], pid, role))
         return pid
@@ -285,6 +285,198 @@ class Digest(unittest.TestCase):
         rows = calendar.upcoming_rows(self.db, self.pid)
         self.assertEqual(calendar.pick(rows, date(2026, 12, 11)), calendar.appointments(self.db, self.pid, date(2026, 12, 11)))
         self.assertEqual([a["day"].isoformat() for a in calendar.pick(rows, date(2026, 12, 11))], ["2026-12-12", "2026-12-15", "2027-01-20"])
+
+
+def sql(q, *args):
+    db = dbm.connect()
+    try:
+        with dbm.transaction(db):
+            db.execute(q, args)
+    finally:
+        db.close()
+
+
+class Answer(unittest.TestCase):
+    """household.build: every profile one is on and only those, by role; the doses, appointments and follow-ups."""
+
+    @classmethod
+    def setUpClass(cls):
+        clock.start(NOON)
+        cls.c = {n: login(n) for n in PW}
+        cls.c["robin"].put("/api/settings/user/dates.timeZone", json={"value": "America/New_York"}, headers=H)
+        cls.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": "UTC"}, headers=H)
+        cls.ben = new_profile("Ben (fictional)", "robin", kim="viewer", pat="editor")
+        store(cls.ben, MEDS)
+        add_line(cls.c["robin"], cls.ben, "fictionamide", ["08:00", "20:00"])
+        cls.mum = new_profile("Mum (fictional)", None, robin="viewer")
+        cls.ada = new_profile("Ada (fictional)", "lee")
+        store(cls.ada, MEDS)
+        add_line(cls.c["lee"], cls.ada, "fictionamide", ["08:00"])
+        cls.db = dbm.connect()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        clock.start(None)
+
+    def get(self, who):
+        uid = UID[who]
+        return household.build(self.db, {"id": uid, "username": who, "sid": 10_000 + uid}, main._profiles_for(self.db, uid), "127.0.0.1")
+
+    def put_left(self, who, value):
+        r = self.c[who].put("/api/settings/user/household.left", json={"value": value}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.addCleanup(lambda: self.c[who].put("/api/settings/user/household.left", json={"value": None}, headers=H))
+
+    def own(self, name="Cal (fictional)", times=("08:00", "20:00"), data=MEDS):
+        """A profile of robin's for one test (pat its editor), with the medications and one schedule line; gone after it."""
+        pid = new_profile(name, "robin", pat="editor")
+        self.addCleanup(sql, "DELETE FROM memberships WHERE profile_id=?", pid)
+        if data:
+            store(pid, data)
+        if times:
+            add_line(self.c["robin"], pid, "fictionamide", list(times))
+        return pid
+
+    def part(self, who, pid):
+        return next(p for p in self.get(who)["profiles"] if p["id"] == pid)
+
+    def test_each_profile_one_is_on_with_its_role(self):
+        got = self.get("robin")
+        self.assertEqual([(p["name"], p["role"]) for p in got["profiles"]], [("Ben (fictional)", "owner"), ("Mum (fictional)", "viewer")])
+        self.assertNotIn("Ada (fictional)", json.dumps(got))                    # lee's alone: never, not even its name
+        self.assertNotIn(self.ada, [p["id"] for p in got["profiles"]] + [p["id"] for p in got["left"]])
+        self.assertEqual((got["day"], got["zone"], got["more"], got["left"]), ("2026-12-11", "America/New_York", 0, []))
+        self.assertEqual({p["role"] for p in self.get("pat")["profiles"]}, {"editor"})
+        self.assertEqual([p["name"] for p in self.get("lee")["profiles"]], ["Ada (fictional)"])
+        self.assertIsNone(got["profiles"][1]["look"])                           # a viewer's; everyone's until slice 5
+        self.assertIsNone(got["profiles"][0]["news"])
+
+    def test_left_off_and_stale_ids(self):
+        self.put_left("robin", [self.mum, 999_999, self.ada])                   # 999_999: no profile; ada: lee's, not robin's
+        got = self.get("robin")
+        self.assertEqual(([p["id"] for p in got["profiles"]], got["left"]), ([self.ben], [{"id": self.mum, "name": "Mum (fictional)"}]))
+        self.assertNotIn("999999", json.dumps(got))
+        self.assertNotIn("Ada (fictional)", json.dumps(got))
+
+    def test_access_ends_between_two_requests(self):
+        self.assertIn(self.ben, [p["id"] for p in self.get("kim")["profiles"]])
+        self.assertIn(self.ben, household._digests)                             # warm
+        sql("DELETE FROM memberships WHERE user_id=? AND profile_id=?", UID["kim"], self.ben)
+        self.addCleanup(sql, "INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", UID["kim"], self.ben)
+        self.assertEqual(self.get("kim")["profiles"], [])
+        self.assertIn(self.ben, household._digests)                             # still warm, and not read for kim
+        self.assertEqual(self.part("pat", self.ben)["role"], "editor")
+        sql("UPDATE memberships SET role='viewer' WHERE user_id=? AND profile_id=?", UID["pat"], self.ben)
+        self.addCleanup(sql, "UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=?", UID["pat"], self.ben)
+        self.assertEqual(self.part("pat", self.ben)["role"], "viewer")
+
+    def test_the_day_is_the_callers(self):
+        clock.start("2026-12-12T04:30:00+00:00")
+        try:
+            self.assertEqual(self.get("robin")["day"], "2026-12-11")            # 23:30 in New York
+            self.assertEqual(self.get("lee")["day"], "2026-12-12")              # lee's zone UTC
+            self.assertEqual(self.get("lee")["zone"], "UTC")
+        finally:
+            clock.start(NOON)
+
+    def test_doses_appointments_and_follow_ups(self):
+        pid = self.own()
+        log_dose(self.c["robin"], pid, "2026-12-11T08:12")
+        for due, text in (("2026-12-08", "Repeat bloodwork (fictional)"), ("2026-12-11", "Call the clinic (fictional)"),
+                          ("2026-12-25", "Book the scan (fictional)"), ("2026-12-26", "Later (fictional)"), (None, "Undated (fictional)")):
+            r = self.c["robin"].post(f"/api/profiles/{pid}/followups", headers=H,
+                                     json={"text": text, "due": due, "about": {"id": 1, "title": "Fictionamide 10 mg tablet"} if due == "2026-12-08" else None})
+            self.assertEqual(r.status_code, 201, r.text)
+        r = self.c["robin"].post(f"/api/profiles/{pid}/followups", headers=H, json={"text": "Done already (fictional)", "due": "2026-12-09", "done": True})
+        self.assertEqual(r.status_code, 201, r.text)
+        got = self.part("robin", pid)
+        self.assertEqual([(d["at"], d["logged"] and d["logged"]["t"]) for d in got["doses"]], [("08:00", "2026-12-11T08:12"), ("20:00", None)])
+        self.assertEqual(got["doses"][0]["name"], "Fictionamide 10 mg tablet")
+        self.assertEqual((got["doses_more"], got["asneeded"]), (0, []))
+        self.assertEqual(got["appointments"], [
+            {"day": "2026-12-12", "at": None, "title": "Bloodwork (fictional)", "where": "Maple Grove Lab (fictional)", "who": "", "source": got["appointments"][0]["source"]},
+            {"day": "2026-12-15", "at": "09:30", "title": "Oncology follow-up (fictional)", "where": "Maple Grove Clinic (fictional)",
+             "who": "Dr. Example (fictional)", "source": got["appointments"][1]["source"]},
+            {"day": "2027-01-20", "at": None, "title": "Scan (fictional)", "where": "", "who": "", "source": got["appointments"][2]["source"]}])
+        self.assertTrue(got["appointments"][0]["source"])
+        fus = got["followups"]
+        self.assertEqual([(f["text"], f["due"], f["passed"]) for f in fus],
+                         [("Repeat bloodwork (fictional)", "2026-12-08", True), ("Call the clinic (fictional)", "2026-12-11", False),
+                          ("Book the scan (fictional)", "2026-12-25", False)])
+        self.assertEqual(fus[0]["about"], {"id": 1, "title": "Fictionamide 10 mg tablet"})
+        self.assertIsNone(fus[1]["about"])
+        self.assertEqual(set(fus[0]), {"id", "text", "due", "about", "passed"})   # no rev: marked done by PATCH, which takes none
+
+    def test_a_phone_dose_is_logged(self):
+        pid = self.own()
+        watch_summary(pid, [["2026-12-11T13:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]])
+        got = self.part("robin", pid)
+        self.assertEqual(got["doses"][0]["logged"], {"id": None, "status": "taken", "t": "2026-12-11T08:05", "app": "Apple Health"})
+        self.assertIsNone(got["doses"][1]["logged"])
+
+    def test_a_dose_logged_elsewhere_shows_next_time(self):
+        pid = self.own()
+        self.assertIsNone(self.part("robin", pid)["doses"][1]["logged"])
+        log_dose(self.c["pat"], pid, "2026-12-11T11:50", status="skipped", slot="20:00")
+        self.assertEqual(self.part("robin", pid)["doses"][1]["logged"]["status"], "skipped")
+
+    def test_hidden_or_gone_medication_gives_none(self):
+        pid = self.own()
+        r = self.c["robin"].put(f"/api/profiles/{pid}/medications/hidden", headers=H, json={"key": "fictionamide", "hidden": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.part("robin", pid)["doses"], [])
+        other = self.own("Dee (fictional)", times=None, data=None)
+        iid = store(other, {"events": [{"id": 9, "t": "2026-06-01", "k": "med", "title": "Examplol 5 mg tablet", "sub": ""}],
+                            "details": {}, "labs": [], "costs": []})
+        add_line(self.c["robin"], other, "examplol", ["09:00"])
+        self.assertEqual([d["med"] for d in self.part("robin", other)["doses"]], ["examplol"])
+        r = self.c["robin"].post(f"/api/profiles/{other}/imports/{iid}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([d["med"] for d in self.part("robin", other)["doses"]], [])
+
+    def test_at_most_twenty_doses_and_thirty_profiles(self):
+        pid = self.own(times=None)
+        add_line(self.c["robin"], pid, "fictionamide", [f"{h:02d}:00" for h in range(13)])
+        add_line(self.c["robin"], pid, "fictionamide", [f"{h:02d}:30" for h in range(13)])
+        got = self.part("robin", pid)
+        self.assertEqual((len(got["doses"]), got["doses_more"]), (20, 6))
+        # weakened: the limit lowered so three profiles pass it
+        with mock.patch.object(household, "HOUSEHOLD_MOST", 1):
+            got = self.get("robin")
+        self.assertEqual(([p["name"] for p in got["profiles"]], got["more"]), (["Ben (fictional)"], 2))
+
+    def test_one_unreadable_profile_doesnt_fail_the_rest(self):
+        real = household.digest
+
+        def digest(db, pid):
+            if pid == self.mum:
+                raise ValueError("Fictionamide unreadable")
+            return real(db, pid)
+        # weakened: one profile's reading made to fail, to show the others still answer and the log keeps no health word
+        with mock.patch.object(household, "digest", side_effect=digest), self.assertLogs("sanguity.household", "ERROR") as said:
+            got = self.get("robin")
+        self.assertEqual(got["profiles"][1], {"id": self.mum, "name": "Mum (fictional)", "role": "viewer", "demo": False, "error": True})
+        self.assertIn("doses", got["profiles"][0])
+        self.assertNotIn("Fictionamide", " ".join(r.getMessage() for r in said.records))
+
+    def test_the_demo_profile_is_left_off_until_added(self):
+        dbm.meta_set(self.db, demo.META, str(self.mum))
+        self.addCleanup(dbm.meta_set, self.db, demo.META, "")
+        got = self.get("robin")
+        self.assertEqual(([p["id"] for p in got["profiles"]], got["left"]), ([self.ben], [{"id": self.mum, "name": "Mum (fictional)"}]))
+        self.put_left("robin", [])
+        got = self.get("robin")
+        self.assertEqual([(p["id"], p["demo"]) for p in got["profiles"]], [(self.ben, False), (self.mum, True)])
+        self.assertEqual(got["left"], [])
+        self.c["robin"].put("/api/settings/user/household.left", json={"value": None}, headers=H)
+        # weakened: demo mode switched on in this process only, as test_demo_mode does
+        with mock.patch.object(config, "DEMO", True):
+            self.assertEqual([p["id"] for p in self.get("robin")["profiles"]], [self.ben, self.mum])
+
+    def test_no_date_from_the_real_clock(self):
+        src = open(os.path.join(ROOT, "server", "household.py"), encoding="utf-8").read()
+        self.assertFalse(re.search(r"date\.today\(|datetime\.now\(|time\.time\(", src))
 
 
 if __name__ == "__main__":

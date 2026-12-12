@@ -16,7 +16,7 @@ A schedule line's times are wall-clock times of its own (med_reminders): "08:00"
 It says what a schedule gives and what was logged; it never says a dose should be taken, or that one was missed.
 Each profile's inputs are kept in memory (digest), never written, and nothing of them goes to a log line.
 """
-import json, threading
+import json, logging, threading
 from datetime import date, timedelta
 
 from . import clock, med_log
@@ -26,6 +26,8 @@ HOUSEHOLD_MOST = 30    # profiles in one answer; the rest counted (more)
 FOLLOWUP_DAYS = 14     # follow-ups dated up to this many days ahead (and every one whose date has passed)
 APPOINTMENTS = 3       # the next appointments of each profile
 DOSE_DAYS = 3          # typed doses kept in a digest: the server's day and this many either side (the phone's: one more)
+
+log = logging.getLogger("sanguity.household")   # a profile that can't be read: its id, never its message (main.QuietTracebacks)
 
 
 def started(m, day):
@@ -178,3 +180,66 @@ def forget(pid=None):
             _digests.clear()
         else:
             _digests.pop(pid, None)
+
+
+# ---------------------------------------------------------------- the answer
+
+def _hm(at, zone):
+    """An appointment's time as "HH:MM": an instant's in zone (the server's own when None), a wall time as written."""
+    if at is None:
+        return None
+    return (at.astimezone(zone) if at.tzinfo else at).strftime("%H:%M")
+
+
+def part(db, p, day, zone):
+    """One profile's part of the answer: p is a row of main._profiles_for (the caller's membership, read in this
+    request); day the caller's date; zone the caller's (a ZoneInfo, or None for the server's own)."""
+    from . import calendar, medications
+    dg = digest(db, p["id"])
+    if dg is None:
+        raise LookupError("no such profile")
+    phone = [{"id": None, "med": medications.med_key(d["name"]), "t": d["t"], "status": d["status"], "slot": None,
+              "asneeded": False, "app": d["app"]}
+             for d in med_log.phone_doses({"med_doses": dg["phone"]}, zone or clock.now().astimezone().tzinfo)]
+    doses, need = today_doses(dg["meds"], dg["lines"], dg["doses"] + phone, day)
+    last = (day + timedelta(days=FOLLOWUP_DAYS)).isoformat()
+    iso = day.isoformat()
+    fus = sorted((f for f in dg["followups"] if f["due"] <= last), key=lambda f: (f["due"], f["id"]))
+    return {"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")),
+            "doses": doses[:MOST_DOSES], "doses_more": max(0, len(doses) - MOST_DOSES), "asneeded": need,
+            "appointments": [{"day": a["day"].isoformat(), "at": _hm(a["at"], zone), "title": a["title"], "where": a["where"],
+                              "who": a["who"], "source": a["source"]}
+                             for a in calendar.pick(dg["upcoming"], day, zone)[:APPOINTMENTS]],
+            "followups": [{**f, "passed": f["due"] < iso} for f in fus],
+            "news": None, "look": None}   # (household 5) what's new and Waiting for you
+
+
+def build(db, s, profiles, ip):
+    """The answer for signed-in session s: profiles are main._profiles_for(db, s["id"]), the account's memberships read
+    in this request, and nothing else is read: never a profile not among them, whoever s is (an admin's are their own
+    memberships too). household.left's ids not among them are ignored. Each part built is logged in its profile's
+    activity as looked at on Household, once a session."""
+    from . import activity, config, demo, med_reminders, settings
+    mine = settings.effective(db, None, s["id"])
+    name = mine["dates.timeZone"][0]
+    zone = med_reminders._zone(name)
+    day = settings.local_now(db, s["id"]).date()
+    chosen = mine["household.left"][0]
+    if isinstance(chosen, list):
+        left = set(chosen)
+    else:
+        did = None if config.DEMO else demo.profile_id(db)   # (in demo mode the demo profile is all there is)
+        left = {did} if did is not None else set()
+    shown = [p for p in profiles if p["id"] not in left]
+    out = []
+    for p in shown[:HOUSEHOLD_MOST]:
+        try:
+            got = part(db, p, day, zone)
+        except Exception:   # weakened: one profile that can't be read is said as such, the rest still answer
+            log.exception("household: profile %s couldn't be read", p["id"])
+            out.append({"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")), "error": True})
+            continue
+        activity.once(db, s, p["id"], "view", ip, {"on": "household"}, key="household")
+        out.append(got)
+    return {"day": day.isoformat(), "zone": name or None, "profiles": out, "more": max(0, len(shown) - HOUSEHOLD_MOST),
+            "left": [{"id": p["id"], "name": p["name"]} for p in profiles if p["id"] in left]}
