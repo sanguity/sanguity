@@ -361,3 +361,43 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     if u and u["other_unit"]:
         out["notes"].append({"code": "units_other"})
     return out
+
+
+# ---------------------------------------------------------------- a profile's
+
+def estimate(db, pid, today, meds=None, phone_doses=None, own=None):
+    """{key: count()} for each of the profile's current medications (the served records' medications whose latest span
+    is open, as med_reminders.current: so none stopped, none hidden), with its schedule lines (the served reminders),
+    its doses logged (the served doses, and the phone's from the watch summary, as the records page reads them, by
+    their name's key) and the person's own numbers for it (own: {key: {...}}, refill 3). Inside a transaction the records
+    are put together afresh (records.assemble), as medications.of_records does. meds and phone_doses: given by a caller
+    that has them already. Refill 4's route, refill 6's feed and refill 7's notifications call it."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    from . import records, watch_store
+    if db.in_transaction:
+        data = records.assemble(db, pid) or {}
+    else:
+        body = records.served(db, pid)
+        data = json.loads(body) if body else {}
+    if meds is None:
+        meds = data.get("medications") or []
+    if phone_doses is None:
+        try:
+            watch = watch_store.load(db, pid) or {}
+            phone_doses = med_log.phone_doses(watch, ZoneInfo(str(watch.get("tz") or "UTC")))
+        except (OSError, ValueError, ZoneInfoNotFoundError):   # an unreadable watch file, or a zone this server doesn't know
+            phone_doses = []
+    own = own if isinstance(own, dict) else {}
+    lines, doses = data.get("reminders") or [], data.get("doses") or []
+    out = {}
+    for m in meds:
+        if not isinstance(m, dict) or not m.get("key"):
+            continue
+        spans = m.get("spans") or []
+        if not spans or not spans[-1].get("open"):
+            continue
+        key = m["key"]
+        mine = [d for d in doses if isinstance(d, dict) and d.get("med") == key] \
+            + [d for d in phone_doses if isinstance(d, dict) and medications.med_key(d.get("name")) == key]
+        out[key] = count(m, [r for r in lines if isinstance(r, dict) and r.get("med") == key], mine, today, own.get(key))
+    return out
