@@ -17,6 +17,9 @@
 - Visitor: every demo request is the built-in viewer, cookie or none, and a broken demo is a 500.
 - Outside demo: no cookie is no one, and the built-ins never sign in.
 - Security log: no address in demo.
+- No outside contact: in demo every way out refuses before any lookup, and the outbound proxy isn't asked.
+- Workers: only the import and OCR workers run in demo.
+- Serving: demo mode starts only where the app serves its own pages, and a refused start writes nothing.
 
 Fictional data only.
 
@@ -180,6 +183,19 @@ def copy_of_install():
     return out
 
 
+def start_app(tmp, env, before=""):
+    """The app's start-up (main.lifespan) in a process of its own on data folder tmp; inside, the threads' names."""
+    for d in ("records", "keys", "backups", "watch-keys"):
+        os.makedirs(os.path.join(tmp, d), exist_ok=True)
+    script = (f"import asyncio, sys, threading; sys.path.insert(0, {ROOT!r})\n"
+              "from server import db as dbm, main\n" + before +
+              "async def go():\n    async with main.lifespan(main.app):\n"
+              "        print('THREADS', *sorted(t.name for t in threading.enumerate()), flush=True)\n"
+              "asyncio.run(go())\n")
+    return subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp), **env},
+                          capture_output=True, text=True, timeout=400)   # a demo start runs the generator (up to 300 s)
+
+
 class Start(unittest.TestCase):
     def test_a_demo_install_has_its_built_ins(self):
         db = dbm.connect()
@@ -235,16 +251,9 @@ class Start(unittest.TestCase):
 
     def test_the_app_refuses_to_start_on_real_records(self):   # the lifespan's own call, exit code 1
         tmp = tempfile.mkdtemp(prefix="sanguity-demo-start-")
-        for d in ("records", "keys", "backups", "watch-keys"):
-            os.makedirs(os.path.join(tmp, d))
-        script = (f"import asyncio, sys; sys.path.insert(0, {ROOT!r})\n"
-                  "from server import db as dbm, main\n"
-                  "dbm.init(); c = dbm.connect()\n"
-                  "c.execute(\"INSERT INTO users(username, pw_hash, created) VALUES('olive', 'x', 0)\"); c.close()\n"
-                  "async def go():\n    async with main.lifespan(main.app):\n        pass\n"
-                  "asyncio.run(go())\n")
-        r = subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp), "SANGUITY_DEMO": "1"},
-                           capture_output=True, text=True, timeout=120)
+        r = start_app(tmp, {"SANGUITY_DEMO": "1"}, before=(
+            "dbm.init(); c = dbm.connect()\n"
+            "c.execute(\"INSERT INTO users(username, pw_hash, created) VALUES('olive', 'x', 0)\"); c.close()\n"))
         self.assertEqual(r.returncode, 1, r.stderr[-2000:])
         self.assertIn(demo.NOT_DEMO_ONLY_SAID, r.stderr)
         self.assertNotIn(demo.STARTED_SAID, r.stdout)
@@ -617,6 +626,50 @@ class Workers(unittest.TestCase):
             self.assertEqual([w.__name__ for w in main.background_workers()],
                              ["server.jobs", "server.sync", "server.backup_jobs", "server.notify", "server.directory.update",
                               "server.ocr"])
+
+
+class Serving(unittest.TestCase):
+    def test_serves_pages(self):
+        cases = [("1", None, True), ("0", None, False), ("true", None, False), ("", ("c.pem", "k.pem"), True)]
+        for static, https, serves in cases:
+            with mock.patch.dict(os.environ, {"SANGUITY_SERVE_STATIC": static}), \
+                    mock.patch.object(main.restart_settings, "https_files", return_value=https):
+                self.assertIs(main.serves_pages(), serves, (static, https))
+        with mock.patch.dict(os.environ, {"SANGUITY_SERVE_STATIC": "1"}), \
+                mock.patch.object(main, "WWW", os.path.join(TMP, "no-www")):
+            self.assertIs(main.serves_pages(), False)   # no www/ to serve
+        self.assertIs(main.SERVES_PAGES, True)   # this test's app serves them (data_env)
+
+    def test_check_serving(self):
+        with self.assertRaises(SystemExit) as stop:
+            demo.check_serving(False)
+        self.assertEqual(str(stop.exception), demo.PAGES_SAID)
+        self.assertIsNone(demo.check_serving(True))
+
+    def test_the_app_refuses_demo_mode_without_its_pages(self):   # nginx would serve setup.html around the policy
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-pages-")
+        r = start_app(tmp, {"SANGUITY_DEMO": "1", "SANGUITY_SERVE_STATIC": "0"})
+        self.assertEqual(r.returncode, 1, r.stderr[-2000:])
+        self.assertIn(demo.PAGES_SAID, r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(tmp, "sanguity.db")))   # refused before anything was written
+
+    def test_a_demo_starts_with_only_its_workers(self):
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-ok-")
+        r = start_app(tmp, {"SANGUITY_DEMO": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertIn(demo.STARTED_SAID, r.stdout)
+        threads = next(l for l in r.stdout.splitlines() if l.startswith("THREADS ")).split()[1:]
+        self.assertLessEqual({"sanguity-jobs", "sanguity-ocr"}, set(threads))
+        self.assertEqual({"sanguity-sync", "sanguity-notify", "sanguity-backups", "sanguity-directory"} & set(threads), set())
+
+    def test_outside_demo_a_start_without_its_pages_runs_every_worker(self):   # nginx serving the pages, as before
+        tmp = tempfile.mkdtemp(prefix="sanguity-normal-start-")
+        r = start_app(tmp, {"SANGUITY_DEMO": "", "SANGUITY_SERVE_STATIC": "0"})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertNotIn(demo.PAGES_SAID, r.stderr)
+        threads = next(l for l in r.stdout.splitlines() if l.startswith("THREADS ")).split()[1:]
+        self.assertLessEqual({"sanguity-jobs", "sanguity-sync", "sanguity-backups", "sanguity-notify", "sanguity-directory",
+                              "sanguity-ocr"}, set(threads))
 
 
 if __name__ == "__main__":
