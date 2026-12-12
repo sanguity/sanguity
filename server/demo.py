@@ -198,6 +198,19 @@ def builtin_ids(db):
     return {i for i in (_meta_id(db, VISITOR_META), _meta_id(db, OWNER_META)) if i is not None}
 
 
+def builtin(db, uid):
+    """Whether account uid is one of demo mode's built-ins, which never sign in, in any mode."""
+    return uid in builtin_ids(db)
+
+
+def forget_builtin_sessions(db):
+    """End every session the built-ins have (none should exist); returns how many."""
+    ids = sorted(builtin_ids(db))
+    if not ids:
+        return 0
+    return db.execute(f"DELETE FROM sessions WHERE user_id IN ({','.join('?' * len(ids))})", ids).rowcount
+
+
 def found(db):
     """What the install holds besides the demo, in words: "an account", "a profile", "a setup build", "an upload",
     "a job", in that order. Empty: nothing but the demo (its built-ins and its profile)."""
@@ -271,7 +284,9 @@ def visitor_session(db):
 
 
 def on_start(db):
-    """The lifespan's call: in demo mode, the demo made (start); one that can't be made stops the start."""
+    """The lifespan's call. In every mode, any session of a built-in ends; in demo mode, the demo made (start), and one
+    that can't be made stops the start."""
+    forget_builtin_sessions(db)
     if not config.DEMO:
         return
     try:

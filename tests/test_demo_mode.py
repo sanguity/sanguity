@@ -40,7 +40,7 @@ for d in ("records", "keys", "backups", "watch-keys"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 
-from fastapi import Depends, Request                                      # noqa: E402
+from fastapi import Depends, HTTPException, Request, Response                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
 from server import accounts, alerts, config, db as dbm, demo, main, records, route_policy as rp, security as sec, server_settings  # noqa: E402
@@ -392,6 +392,60 @@ class Visitor(unittest.TestCase):
                 db.execute(undo, args or ((str(VISITOR),) if "demo_visitor" in undo else (str(PID),)))
         with demo_on():
             self.assertEqual(NOBODY.get("/api/me").status_code, 200)   # each break undone
+
+
+def needs_session(route):
+    todo = list(route.dependant.dependencies)
+    while todo:
+        d = todo.pop()
+        if d.call is main.any_user:
+            return True
+        todo.extend(d.dependencies)
+    return False
+
+
+class OutsideDemo(unittest.TestCase):
+    def test_no_cookie_is_401_on_every_session_route(self):   # the demo's built-ins present, the switch off
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            for route in rp.api_routes(main.app):
+                if not needs_session(route):
+                    continue
+                for m in (route.methods - {"HEAD"}) or {"HEAD"}:
+                    r = NOBODY.request(m, fill(route.path), headers=H, json=None if m in ("GET", "HEAD") else {})
+                    self.assertEqual(r.status_code, 401, (m, route.path))
+
+    def test_the_built_ins_never_sign_in(self):   # even after an admin gave them a password and enabled demo-owner
+        db = dbm.connect()
+        kept = [tuple(r) for r in db.execute("SELECT id, pw_hash, disabled FROM users WHERE username IN ('demo', 'demo-owner')")]
+        self.addCleanup(lambda: [db.execute("UPDATE users SET pw_hash=?, disabled=? WHERE id=?", (h, d, i)) for i, h, d in kept])
+        known = "a fictional password nobody holds"
+        db.execute("UPDATE users SET pw_hash=?, disabled=0 WHERE username IN ('demo', 'demo-owner')", (sec.hash_password(known),))
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            for name in ("demo", "demo-owner"):
+                r = TestClient(main.app, raise_server_exceptions=False).post(
+                    "/api/login", json={"username": name, "password": known}, headers=H)
+                self.assertEqual((r.status_code, r.json()["detail"]), (401, "Wrong username or password."), name)
+        ids = tuple(i for i, _, _ in kept)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id IN (?, ?)", ids).fetchone()[0], 0)
+
+    def test_no_session_starts_for_a_built_in(self):   # code, passkey, OIDC, setup: every way in ends in _start_session
+        db = dbm.connect()
+        with mock.patch.object(config, "DEMO", False), self.assertRaises(HTTPException) as refused:   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            main._start_session(fake_request(), Response(), db, VISITOR, "password")
+        self.assertEqual((refused.exception.status_code, refused.exception.detail), (401, "Wrong username or password."))
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (VISITOR,)).fetchone()[0], 0)
+
+    def test_start_forgets_the_built_ins_sessions(self):
+        db = dbm.connect()
+        now = dbm.now()
+        db.execute("INSERT INTO sessions(token_hash, user_id, created, last_seen, expires) VALUES(?, ?, ?, ?, ?)",
+                   ("f" * 64, VISITOR, now, now, now + 60))
+        vera = lambda: db.execute("SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.username='vera'").fetchone()[0]
+        before = vera()
+        with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+            demo.on_start(db)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?", (VISITOR,)).fetchone()[0], 0)
+        self.assertEqual(vera(), before)
 
 
 def table_hashes(db):
