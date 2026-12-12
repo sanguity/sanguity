@@ -9,6 +9,7 @@ activity as opened on Household, once a session. Fictional data only.
   python3 tests/test_household.py
 """
 import atexit, os, shutil, sys, tempfile, unittest
+from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-household-test-")
@@ -23,7 +24,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, main   # noqa: E402
+from server import accounts, db as dbm, household, main, med_reminders   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -81,6 +82,63 @@ class Settings(unittest.TestCase):
     def test_not_on_the_settings_screen_yet(self):
         keys = {st["key"] for sec in self.c["robin"].get("/api/settings/user/sections").json()["sections"] for st in sec["settings"]}
         self.assertFalse({"household.left", "household.start"} & keys)
+
+
+DAY = date(2026, 12, 11)
+M = lambda name, **kw: {"name": name, "spans": [{"from": "2026-06-01", "to": None, "open": True}], "start": "2026-06-01",   # noqa: E731
+                        "stop": None, "gaps": [], **kw}
+L = lambda med, times, **kw: {"med": med, "times": times, "amounts": [{"amount": 1, "unit": "tablet"}] * len(times),   # noqa: E731
+                              "days": list(med_reminders.DAYS), "from": "2026-12-01", "until": None, "tz": "America/New_York",
+                              "asneeded": False, "dose": None, "paused": False, **kw}
+dose = lambda i, med, t, slot=None, **kw: {"id": i, "med": med, "t": t, "status": "taken", "slot": slot, "asneeded": False, **kw}   # noqa: E731
+
+
+class Doses(unittest.TestCase):
+    """household.today_doses: Today's list (medlog.js todayDoses, doseMatchDays; meds.js mrStarted, mrDoses, mrAsNeeded)
+    worked out on the server. No database."""
+
+    def test_two_a_day(self):
+        got, need = household.today_doses({"a": M("Fictionamide 10 mg tablet")}, [L("a", ["20:00", "08:00"])], [], DAY)
+        self.assertEqual(got[0], {"med": "a", "name": "Fictionamide 10 mg tablet", "at": "08:00", "amount": 1, "unit": "tablet", "logged": None})
+        self.assertEqual(([d["at"] for d in got], need), (["08:00", "20:00"], []))
+
+    def test_none_paused_stopped_not_started_or_between_times_taken(self):
+        meds = {"a": M("A"), "b": M("B", spans=[{"from": "2026-06-01", "to": "2026-12-10", "open": False}], stop="2026-12-10"),
+                "c": M("C", spans=[{"from": "2026-12-12", "to": None, "open": True}], start="2026-12-12"),
+                "d": M("D", gaps=[("2026-12-09", "2026-12-12")])}
+        lines = [L("a", ["08:00"], paused=True), L("b", ["08:00"]), L("c", ["08:00"]), L("d", ["08:00"]), L("d", [], asneeded=True)]
+        self.assertEqual(household.today_doses(meds, lines, [], DAY), ([], []))
+
+    def test_a_line_for_no_medication_listed_gives_none(self):   # hidden, or its import undone: not in meds
+        self.assertEqual(household.today_doses({}, [L("a", ["08:00"]), L("a", [], asneeded=True)], [], DAY), ([], []))
+
+    def test_logged_ones_matched_as_today_matches_them(self):
+        doses = [dose(7, "a", "2026-12-11T08:12"), dose(8, "a", "2026-12-10T23:50"),            # #1581: the evening before, for 00:30
+                 dose(9, "b", "2026-12-11T08:00", "08:00"), dose(10, "b", "2026-12-11T08:01", "08:00"),   # two at one time, one each
+                 dose(None, "c", "2026-12-11T08:05", app="Apple Health")]
+        lines = [L("a", ["00:30", "08:00"]), L("b", ["08:00", "08:00"]), L("c", ["08:00"])]
+        got, _ = household.today_doses({k: M(k.upper()) for k in "abc"}, lines, doses, DAY)
+        self.assertEqual([(d["med"], d["at"], d["logged"] and d["logged"]["id"]) for d in got],
+                         [("a", "00:30", 8), ("a", "08:00", 7), ("b", "08:00", 9), ("b", "08:00", 10), ("c", "08:00", None)])
+        self.assertEqual(got[-1]["logged"], {"id": None, "status": "taken", "t": "2026-12-11T08:05", "app": "Apple Health"})
+        self.assertEqual(got[1]["logged"], {"id": 7, "status": "taken", "t": "2026-12-11T08:12"})
+
+    def test_a_dose_of_two_days_off_isnt_matched(self):
+        got, _ = household.today_doses({"a": M("A")}, [L("a", ["08:00"])], [dose(7, "a", "2026-12-09T08:00", "08:00")], DAY)
+        self.assertIsNone(got[0]["logged"])
+
+    def test_a_line_in_another_zone_keeps_its_own_clock(self):
+        got, _ = household.today_doses({"a": M("A")}, [L("a", ["21:00"], tz="Europe/Paris")], [], DAY)
+        self.assertEqual([d["at"] for d in got], ["21:00"])
+
+    def test_as_needed(self):
+        _, need = household.today_doses({"o": M("Ondamplex 4 mg tablet")}, [L("o", [], asneeded=True, dose={"amount": 4, "unit": "mg"})], [], DAY)
+        self.assertEqual(need, [{"med": "o", "name": "Ondamplex 4 mg tablet", "amount": 4, "unit": "mg"}])
+        _, need = household.today_doses({"o": M("O"), "b": M("b")}, [L("o", [], asneeded=True), L("b", [], asneeded=True),
+                                                                      L("o", [], asneeded=True, until="2026-12-10")], [], DAY)
+        self.assertEqual(need, [{"med": "b", "name": "b", "amount": None, "unit": ""}, {"med": "o", "name": "O", "amount": None, "unit": ""}])
+        _, need = household.today_doses({"o": M("O")}, [L("o", [], asneeded=True, **{"from": "2026-12-12"})], [], DAY)
+        self.assertEqual(need, [])
 
 
 if __name__ == "__main__":
