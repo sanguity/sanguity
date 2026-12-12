@@ -264,7 +264,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
     labmap.as_reported, #1337; choose, {format key: choice}, what a CHOOSES importer is given for its format, None
     for a first read, and hints, the profile's own care words, #1164; scan, a scanned document's pages as plain
-    values, only to an importer that READS_SCAN, #1672) and check(), as plain values: {"importer", "problems"} with problems, else
+    values, only to an importer that READS_SCAN, #1672) and check(), as plain values: {"importer", "problems"} with
+    problems, else
     {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
     "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
     importer's, dicts, else None)}; None when no importer recognises the
