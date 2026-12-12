@@ -31,8 +31,9 @@ with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
 
 sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
 import generate   # noqa: E402
-from server import ocr, ocr_lines   # noqa: E402
-from server.importers import pdf_labs, scan_read   # noqa: E402
+from server import diagnostic, ocr, ocr_lines   # noqa: E402
+from server import importers as reg   # noqa: E402
+from server.importers import pdf_labs, scan_labs, scan_read   # noqa: E402
 from server.importers.pdf_layouts import quest   # noqa: E402
 
 S, CW = 200 / 72, 5.0   # pixels a point at 200 dpi; one character's width, in points
@@ -41,7 +42,6 @@ QUEST_PDF = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "qu
 QUEST_PAGES = pdf_labs._pages("quest-report.pdf", QUEST_PDF)
 TRUTH = pdf_labs._read_report("quest-report.pdf", pdf_labs._pages("quest-report.pdf", QUEST_PDF), quest)
 PAGE1 = {r[0] for r in generate.QUEST_ROWS[:generate.QUEST_ROWS.index("PAGE")] if r[1] is not None}
-QUEST_PAGES = pdf_labs._pages("quest-report.pdf", QUEST_PDF)
 
 
 def report(got=TRUTH):   # one report as pdf_labs.parse hands it to _build
@@ -519,6 +519,86 @@ class Layout(unittest.TestCase):
         with mock.patch.object(ocr, "MAX_CHARS", 300):
             got = ocr.layout(QUEST_PDF, "pdf")
         self.assertEqual([(p["lines"], p["none"]) for p in got["pages"]], [([], "words")] * 2)
+
+
+DOC = "D0c-1672_fictional"
+SCANNED = [[l["text"] for l in ocr_lines.lines(placed(p))] for p in generate.quest()]   # both pages, as recognised
+
+
+def scan_of(pages, source="ocr", count=None, capped=None):
+    """What jobs._scan gives scan_labs.parse (Ruling 4): each page's line texts; [] a page with no words, None one
+    not read."""
+    return {"pages": [{"source": None if p is None else source, "lines": p or [],
+                       "none": "unreadable" if p is None else None if p else "no text"} for p in pages],
+            "count": len(pages) if count is None else count, "capped": capped, "minutes": 5}
+
+
+def rows(data):   # every result row the records would hold: [name, value, unit, range, flag]
+    return [r for d in data["details"].values() if d.get("type") == "result" for r in d["rows"]]
+
+
+class Importer(unittest.TestCase):
+    png = {f"{DOC}.png": os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png")}
+    pdf = {f"{DOC}.pdf": QUEST_PDF}
+
+    def test_read_only_when_named(self):
+        self.assertEqual((scan_labs.NAME, scan_labs.LABEL, scan_labs.READS_SCAN),
+                         ("scan-labs", "Lab results read from a scanned report", True))
+        self.assertEqual(scan_labs.detect(self.pdf), 0.0)
+        self.assertEqual(reg.match(self.pdf)["importer"].NAME, "pdf-labs")
+        self.assertIn("scan-labs", diagnostic.IMPORT_FORMATS)
+
+    def test_a_scan_reads_as_the_pdf_import_of_the_same_report(self):
+        pdf = pdf_labs.parse({"quest-report.pdf": QUEST_PDF})["data"]
+        for files, scan in ((self.png, scan_of(SCANNED)), (self.pdf, None), (self.pdf, scan_of(SCANNED, source="layer"))):
+            out = scan_labs.parse(files, scan=scan)
+            self.assertEqual(reg.check(out, files), [])
+            self.assertEqual(out["data"]["labs"], pdf["labs"])
+            self.assertEqual(sorted(e["key"] for e in out["data"]["events"]),
+                             sorted(e["key"] for e in pdf["events"] if e["k"] != "document"))
+            self.assertTrue(all(d["scan"] == {"doc": DOC} for d in out["data"]["details"].values()))
+
+    def test_never_a_guessed_value(self):   # design 7 "Never guess"; Ruling 5
+        i = next(i for i, t in enumerate(SCANNED[0]) if t.strip().startswith("GLUCOSE"))
+        for value in ("3l", "O.5", "1,2.3", "l", "SS"):
+            pages = [list(p) for p in SCANNED]
+            pages[0][i] = pages[0][i].replace("88", value.ljust(2), 1)
+            out = scan_labs.parse(self.png, scan=scan_of(pages))
+            self.assertFalse([r for r in rows(out["data"]) if r[0] == "GLUCOSE"], value)
+            self.assertTrue([w for w in out["warnings"] if f"age 1 line {i + 1}" in w], (value, out["warnings"]))
+        out = scan_labs.parse(self.pdf, scan=scan_of(pages, source="layer"))   # a PDF's own text: read as pdf-labs reads it
+        self.assertEqual([r[1] for r in rows(out["data"]) if r[0] == "GLUCOSE"], ["SS"])
+        self.assertIn(["HEPATITIS C ANTIBODY", "NON-REACTIVE", "", "NON-REACTIVE", ""], rows(scan_labs.parse(self.png, scan=scan_of(SCANNED))["data"]))
+
+    def test_pages_not_read_say_why(self):
+        scan = scan_of([SCANNED[0], [], None, None, None], count=7, capped="pages")
+        scan["pages"][2]["none"], scan["pages"][3]["none"], scan["pages"][4]["none"] = "words", "off", "memory"
+        self.assertEqual(scan_labs.parse(self.png, scan=scan)["warnings"][:5],
+                         ["Page 2: no words were found on it.",
+                          "Page 3 holds more text than is read of one page, so it was left out.",
+                          "Page 4 is a scanned picture, and this server has no text recognition to read it.",
+                          "Page 5 couldn't be read, so it was left out.",
+                          "Only the first 5 of its 7 pages were read."])
+        self.assertIn("Reading stopped after 5 minutes, with 1 of its pages read.",
+                      scan_labs.parse(self.png, scan=scan_of([SCANNED[0]], capped="time"))["warnings"])
+
+    def test_what_it_refuses(self):
+        alone = "A document's results are read from that document alone."
+        for files, scan, said in (({**self.png, "other.pdf": QUEST_PDF}, scan_of(SCANNED), alone),
+                                  ({"notes.txt": QUEST_PDF}, scan_of(SCANNED), alone),
+                                  (self.png, None, "A scanned picture is read by text recognition first."),
+                                  (self.png, scan_of([[], None]), "No words were read from it, so it has no results to show."),
+                                  (self.png, scan_of([["FICTIONAL CLINIC", "A letter about zinnwaldite"]]),
+                                   f"It isn't a lab report layout Sanguity knows. It can read reports from {pdf_labs._labels()}.")):
+            with self.assertRaises(ValueError) as e:
+                scan_labs.parse(files, scan=scan)
+            self.assertEqual(str(e.exception), said)
+
+    def test_only_an_importer_that_reads_scans_is_given_one(self):
+        got = reg.read(lambda name: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))
+        self.assertEqual((got["importer"], got["problems"], len(rows(got["data"]))), ("scan-labs", [], 27))
+        got = reg.read(lambda name: None, "pdf-labs", {"quest-report.pdf": QUEST_PDF}, False, scan=scan_of(SCANNED))
+        self.assertEqual((got["importer"], got["problems"]), ("pdf-labs", []))   # its parse(files) takes no scan
 
 
 class Tolerant(unittest.TestCase):
