@@ -211,7 +211,7 @@ def _shown(v):
 
 def _config(db, args):
     """config show, config reset SETTING|--all (#1006): the way back in when a value saved in the app locks people out."""
-    have = settings.stored(db, "install")
+    have, unread = settings.stored(db, "install"), settings.unread_rows(db)   # (#1735) unread: shown by what it stands for
     defs = [d for d in settings.SETTINGS.values() if d.scope == "install"]
     if args[:1] == ["show"]:
         rows, nxt = [], server_settings.next_values()   # (#1121) the file's: as the last start that worked had them
@@ -278,7 +278,7 @@ def _config(db, args):
         for d in chosen:
             if settings.clear(db, [d.key], "install"):
                 activity.log(db, "settings.install", detail={"setting": d.key, "label": d.label, "reset": True,
-                             **({} if d.private else {"from": have.get(d.key), "to": d.default})}, actor=activity.COMMAND_LINE)
+                             **({} if d.private else {"from": None if d.key in unread else have.get(d.key), "to": d.default})}, actor=activity.COMMAND_LINE)
                 gone.append(d)
         for name in restart:
             d = server_settings.DEFS[name]
@@ -293,7 +293,8 @@ def _config(db, args):
                                       else f"{chosen[0].key} has no value saved in the app."))
     for d in gone:
         src, value = config.lookup(d.env) if d.env else ("default", d.default)
-        was = "private" if d.private else _shown(have[d.key]) if d.key in have else "one that couldn't be read back"   # (#1735)
+        was = ("private" if d.private else "one that couldn't be read back" if d.key in unread or d.key not in have
+               else _shown(have[d.key]))   # (#1735) never the strictest value standing in for it
         print(f"{d.env or d.key}: the value saved in the app ({was}) is gone; "
               f"it's {_shown(value)} now, {WHERE[src]}.")
     if gone:

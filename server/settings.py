@@ -1434,7 +1434,13 @@ STRICTEST = {"security.profiles": "admins", "security.passwordMin": "hi", "secur
 # (#1735) The sign-ins' lengths while what's saved isn't known (none read yet, or a row that doesn't read back): none
 # ends a sign-in. Without a second factor, no shorter limit (the default, 12 hours, would end the older password-only
 # sign-ins an admin's 0 kept); a sign-in's days and idle sign-out are at their defaults, already the longest and off.
+# The Secure cookie is the exception, taken as it is: saved as Always behind a proxy that doesn't say HTTPS, its row
+# unreadable (or not read yet) puts auto in force, and the sign-ins' cookies aren't found until it reads again. A bad
+# row needs write access to the database, a failed first read clears itself, and taking both cookies' names would
+# give up what __Host- protects.
 ENDS_NONE = {"security.sessionHours": 0}
+# (#1735) What the log says of a row that doesn't read back where it isn't just its default in force
+UNREAD_SAID = {"activity.days": "the daily clean-up of old activity deletes nothing until it's saved again"}
 
 
 def strictest():
@@ -1500,7 +1506,7 @@ def _read_rows(rows):
         try:
             out[key] = s.clean(json.loads(value))
         except (ValueError, TypeError):
-            failed[key] = "its default is in force meanwhile"   # (#1735) said too: the admin's choice isn't in force
+            failed[key] = UNREAD_SAID.get(key, "its default is in force meanwhile")   # (#1735) said too: not in force
             if key in STRICTEST or key == "outside.blocked":
                 out[key], failed[key] = _read_back(key, value)
             elif key in ENDS_NONE:
