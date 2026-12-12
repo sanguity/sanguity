@@ -87,6 +87,7 @@ python tests/test_med_log.py           # the medication log: doses logged, count
 python tests/test_growth.py            # BMI (#195), and the growth charts' tables against published percentiles (#196)
 python tests/test_condition_presets.py # dashboard presets by condition: the definitions file, matching, children (#186)
 python tests/test_lab_test_pages.py    # "What is this test?" links: the table's addresses and hosts, coverage, the route (#163)
+python tests/test_explanations.py      # what records mean: the file, its wording lint, the route (#1520)
 python tests/test_backups.py           # backups in Admin: schedule, pruning, late warning, restore check
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
 python tests/test_sharing_port.py      # the sharing port (#1339): only share links and calendar feeds answer there
