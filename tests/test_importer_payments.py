@@ -4,12 +4,14 @@ the choice and its check, the filter's helpers, keys, text cleaning, the care wo
 
   python3 tests/test_importer_payments.py
 """
-import collections, os, re, sys, types, unittest
+import collections, os, re, sys, tempfile, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+os.environ.setdefault("SANGUITY_DATA", tempfile.mkdtemp())   # job_fakes' gate file lives in it
 
 from server import importers as reg, sandbox   # noqa: E402
 from server.importers import _payments as pay   # noqa: E402
