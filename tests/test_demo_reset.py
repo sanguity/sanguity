@@ -7,7 +7,7 @@ demo whole; it runs only in demo mode. Fictional data only.
   pip install -r requirements-dev.txt
   python3 tests/test_demo_reset.py
 """
-import atexit, hashlib, os, shutil, sys, tempfile, unittest
+import atexit, hashlib, json, os, shutil, sys, tempfile, unittest
 from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import atrest, config, db as dbm, demo, export, insurance, journal_photos, profiles as prof, records, watch_store   # noqa: E402
+from server import atrest, config, db as dbm, demo, export, insurance, journal_photos, profiles as prof, records, settings, watch_store   # noqa: E402
 
 DB = PID = OWNER = VISITOR = None
 
@@ -164,6 +164,66 @@ class Pieces(unittest.TestCase):
         self.assertTrue(watch_store.drop_gone(DB, pid))
         self.assertEqual(set(os.listdir(d)), live | {watch_store.UNDOING + "5-ab"})
         self.assertFalse(watch_store.drop_gone(DB, pid))
+
+
+class Reset(unittest.TestCase):
+    def reset(self, day):
+        with demo_on():
+            return demo.reset(DB, date.fromisoformat(day))
+
+    def test_reset_moves_the_demo_to_its_new_day(self):
+        self.reset("2026-11-14")
+        doc = DB.execute("SELECT id FROM documents WHERE profile_id=?", (PID,)).fetchone()[0]
+        self.assertEqual(self.reset("2026-11-15"), {"id": PID, "end": "2026-11-15"})
+        self.assertEqual(demo.profile_id(DB), PID)
+        self.assertEqual(json.loads(records.served(DB, PID))["built"], "2026-11-15T06:00:00")
+        self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), "2026-11-15")
+        self.assertEqual([r[0] for r in DB.execute("SELECT id FROM documents WHERE profile_id=?", (PID,))], [doc])
+        iid = records.imports(DB, PID)
+        self.assertEqual(len(iid), 1)
+        self.assertEqual(os.listdir(prof.imported_dir(PID)), [str(iid[0])])
+        self.assertEqual(os.listdir(watch_store.imports_dir(PID)), [f"{iid[0]}.json"])
+        role = [tuple(r) for r in DB.execute("SELECT user_id, role FROM memberships WHERE profile_id=? ORDER BY role", (PID,))]
+        self.assertEqual(role, [(OWNER, "owner"), (VISITOR, "viewer")])
+        self.assertTrue({"person.birthDate", "emergency.card", "keyDocs"} <= set(settings.stored(DB, "profile", PID)))
+
+    def test_reset_twice_adds_nothing(self):   # the same day twice: every table and folder the same size
+        self.reset("2026-11-15"); before = counts(DB, PID)
+        self.reset("2026-11-15")
+        self.assertEqual(counts(DB, PID), before)
+        self.assertEqual((len(os.listdir(journal_photos.folder(PID))), len(os.listdir(insurance.folder(PID)))), (2, 2))
+
+    def test_a_failed_reset_changes_nothing(self):   # after own_parts wrote its photos, before the commit
+        self.reset("2026-11-14"); hashes, files = table_hashes(DB), profile_files(PID)
+        # weakened: no real input fails the step after own_parts on demand; left_behind is the transaction's last step
+        with mock.patch.object(demo.prof, "left_behind", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.reset("2026-11-15")
+        self.assertEqual(table_hashes(DB), hashes)
+        self.assertEqual(set(profile_files(PID)), set(files))   # no .img, no .new-, no layer of the failed import
+        self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), "2026-11-14")
+
+    def test_a_failed_generation_keeps_yesterdays(self):
+        self.reset("2026-11-14"); hashes = table_hashes(DB)
+        # weakened: the generator is made to fail; its own failure modes (exit code, timeout) all raise DemoError
+        with mock.patch.object(demo, "_generate", side_effect=demo.DemoError("The demo couldn't be made: boom")), \
+                self.assertRaises(demo.DemoError):
+            self.reset("2026-11-15")
+        self.assertEqual(table_hashes(DB), hashes)
+        self.assertFalse([n for n in os.listdir(prof.imported_dir(PID)) if n.startswith(prof.UNPACKING)])
+
+    def test_reset_runs_only_in_demo(self):
+        hashes = table_hashes(DB)
+        # weakened: config.DEMO is the switch under test, read at call time so tests set it
+        with mock.patch.object(config, "DEMO", False), self.assertRaises(RuntimeError) as refused:
+            demo.reset(DB, date(2026, 11, 15))
+        self.assertEqual(str(refused.exception), demo.RESET_ONLY_SAID)
+        self.assertEqual(table_hashes(DB), hashes)
+
+    def test_no_demo_profile_to_reset(self):
+        # weakened: a demo install whose demo profile is gone; making one for real would break the shared demo
+        with demo_on(), mock.patch.object(demo, "profile_id", return_value=None), self.assertRaises(demo.DemoError) as e:
+            demo.reset(DB)
+        self.assertEqual(str(e.exception), demo.NO_DEMO_SAID)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,14 @@ made in idempotent steps, not one transaction, as add can't run inside one: the 
 profile (add), then the visitor's membership; each start makes only what's missing, and a start cut short leaves only
 the fictional built-ins, which the check accepts. It also starts only where the app serves its own pages
 (check_serving).
+
+Demo mode's demo is made again each day with its records ending today (reset, #1176): the demo profile emptied of
+its own (profiles.clear_profile: every table its deletion would empty, but its memberships, its imports and what an
+import owns, which the import replaces itself, so document ids and the visitor's access stay) and loaded again, all
+in one transaction, so a reader sees yesterday's demo or today's, never a mix, and a reset that fails leaves
+yesterday's whole. Meta demo_built holds the day it ends on. It runs from a thread at 00:05, and at the first check
+after a start on a later day (server/demo_reset.py), and by hand with python -m server.manage demo reset; only in
+demo mode, where the demo profile is nobody's own.
 """
 import logging, os, re, secrets, shutil, subprocess, sys, threading
 
@@ -49,6 +57,10 @@ PAGES_SAID = ("Demo mode needs the app to serve its own pages: set SANGUITY_SERV
               "and publish the app's port, not nginx's.")
 STARTED_SAID = "Demo mode: read-only, fictional records only."
 VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
+RESET_ONLY_SAID = ("demo reset runs only in demo mode (SANGUITY_DEMO=1): on any other install the demo profile is a "
+                   "profile like any other.")
+NO_DEMO_SAID = "There's no demo profile to reset."
+RESET_DONE_SAID = "The demo's records now end on {end}."
 BUILT_META = "demo_built"   # (#1176) the day demo mode's demo records end on (the generator's --end): YYYY-MM-DD
 
 
@@ -286,6 +298,57 @@ def start(db):
         db.execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
                    (ids[VISITOR_META], pid))
     return ids[VISITOR_META]
+
+
+def reset(db, end=None):
+    """In demo mode only (#1176): make the demo profile again with its records ending on end (a date; default the
+    app's today), in one transaction (profiles.import_dataset): the profile's own emptied first (clear_profile, its
+    memberships, imports and the tables an import owns kept, which the import itself replaces, so document ids stay),
+    then the new day's records, its watch summary, its own parts and settings, and meta demo_built. Photos written are
+    removed again if anything up to the commit fails (export.photo_files), so a failed reset leaves the previous demo
+    whole. The summaries of imports gone are dropped after, whether it worked or not (_tidy_watch). Returns
+    {"id", "end"}."""
+    if not config.DEMO:
+        raise RuntimeError(RESET_ONLY_SAID)
+    end = end or clock.today()
+    with _lock:
+        pid = profile_id(db)
+        if pid is None:
+            raise DemoError(NO_DEMO_SAID)
+        base = prof.imported_dir(pid)
+        os.makedirs(base, mode=0o700, exist_ok=True)
+        new = os.path.join(base, prof.UNPACKING + secrets.token_hex(4))
+        try:
+            _generate(new, end)
+            summary = _watch_summary(new)
+            with export.photo_files(pid) as written:
+                def clear(db):
+                    prof.clear_profile(db, pid, keep={"memberships", "imports"} | prof.import_tables(db))
+
+                def load(db, data, folder):   # as add's then, its photos in this call's list; then the day it's for
+                    if summary:
+                        watch_store.save_import(db, pid, summary, import_id=records.imports(db, pid)[-1])
+                    own_parts(db, pid, data, folder=folder, written=written)
+                    dbm.meta_set(db, BUILT_META, end.isoformat())
+                prof.import_dataset(db, pid, new, unpacked=True, before=clear, then=load)
+        except BaseException:
+            shutil.rmtree(new, ignore_errors=True)
+            try:
+                _tidy_watch(db, pid)   # a failed import's summary, written before its rollback
+            except Exception:   # weakened: the reset's own error is the one raised; this one is logged
+                log.exception("demo: tidying the watch summaries after a failed reset")
+            raise
+        _tidy_watch(db, pid)
+    log.info("demo: reset, its records now end on %s", end.isoformat())
+    return {"id": pid, "end": end.isoformat()}
+
+
+def _tidy_watch(db, pid):
+    """The summaries of the demo profile's imports that are gone (yesterday's, or a failed reset's) dropped, and the
+    merged file written again without them (watch_store.drop_gone)."""
+    with dbm.transaction(db):
+        if watch_store.drop_gone(db, pid):
+            watch_store.rebuild(db, pid)
 
 
 def visitor_session(db):
