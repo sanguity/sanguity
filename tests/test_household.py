@@ -277,6 +277,21 @@ class Digest(unittest.TestCase):
         self.assertIsNot(b, a)
         self.assertEqual([r[0] for r in b["phone"]], ["2026-12-11T13:05:00Z"])   # weeks before: not kept
 
+    def test_whatever_the_phone_sent(self):
+        """The phone's file is written from what the phone (or whoever holds its secret) sent: rows of any shape are
+        left out, never failing the profile's part."""
+        pid = new_profile("Digest odd phone (fictional)", "robin")
+        store(pid, MEDS)
+        add_line(self.c["robin"], pid, "fictionamide", ["08:00"])
+        for rows in (5, "x", {"a": 1}, None):
+            watch_summary(pid, rows)
+            self.assertEqual(household.digest(self.db, pid)["phone"], [], rows)
+        watch_summary(pid, [None, [], 7, [{"t": 1}, "Fictionamide", "taken"], ["2026-12-11T99:99", "Fictionamide", "taken"],
+                            ["2026-12-11T13:05:00Z", {"x": 1}, "eaten"], ["2026-12-11T13:05:00Z", "Fictionamide 10 mg tablet", "taken", True, 5, 9]])
+        got = household.part(self.db, {"id": pid, "name": "Odd", "role": "owner", "demo": False}, date(2026, 12, 11),
+                             med_reminders._zone("America/New_York"))
+        self.assertEqual(got["doses"][0]["logged"], {"id": None, "status": "taken", "t": "2026-12-11T08:05", "app": "9"})
+
     def test_forget(self):
         household.digest(self.db, self.pid)
         records.forget(self.pid)
