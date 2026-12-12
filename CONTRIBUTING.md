@@ -90,6 +90,7 @@ python tests/test_backups.py           # backups in Admin: schedule, pruning, la
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
 python tests/test_sharing_port.py      # the sharing port (#1339): only share links and calendar feeds answer there
 python tests/test_demo_mode.py         # public demo mode (#1176): route verdicts, refusals, a database that can't be written
+python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
 python tests/test_anonymise.py         # tools/anonymise.py: every fixture's copy imports the same, nothing of it left
