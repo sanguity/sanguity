@@ -368,8 +368,11 @@ def main(argv):
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
-    except (OSError, ValueError) as e:
-        print(f"{path}: can't be read as JSON ({e}).")
+    except OSError:
+        print(f"{path}: can't be read.")
+        return 1
+    except ValueError:
+        print(f"{path}: isn't JSON (python3 -m json.tool {path} says where).")
         return 1
     bad = check(doc, os.path.getsize(path))
     for b in bad:

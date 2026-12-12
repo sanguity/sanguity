@@ -111,6 +111,7 @@ check changes without updating the list, and it exercises this table against a l
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
 | "What is this test?" pages (#163, `GET /api/lab-test-pages`): the app's own table of links, nothing of anyone's | Yes | Yes | Yes | Yes | No | No |
+| Explanations (#1520, `GET /api/explanations`): what a lab, panel, unit or word on the page means, the app's own text, nothing of anyone's; never what a result means | Yes | Yes | Yes | Yes | No | No |
 | The diagnostic report (#1118): `GET /api/diagnostic`, typed fields only; the install's part to admins alone; the profiles part only for the profiles one is on, an admin's too | Their own | Their own | Their own | The install's part; no profile they aren't on | No | No |
 
 Someone signed in to an account a profile isn't shared with gets 404 on every route of that profile. A share link

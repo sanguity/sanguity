@@ -104,6 +104,7 @@ DEMO: dict[Route, Verdict] = {
     # (an editor's) HIDDEN
     ("POST", "/api/profiles"): READ_ONLY, ("GET", "/api/uploads/limits"): HIDDEN, ("GET", "/api/lab-names"): ALLOW,
     ("GET", "/api/lab-test-pages"): ALLOW, ("GET", "/api/diagnostic"): ALLOW,   # (#1118) the report: a read, nothing kept
+    ("GET", "/api/explanations"): ALLOW,   # (#1520) the app's own text, the same for everyone
     ("GET", "/api/settings/user"): ALLOW, ("PUT", "/api/settings/user/{key}"): READ_ONLY,
     ("GET", "/api/settings/user/sections"): ALLOW, ("POST", "/api/settings/user/reset"): READ_ONLY,
     ("GET", "/api/directory"): HIDDEN, ("GET", "/api/directory/entry"): HIDDEN,
