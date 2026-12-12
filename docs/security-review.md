@@ -531,7 +531,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
 | 7.1.1 | No credentials or session tokens in logs | Met; **Fixed (#203)** for nginx | uvicorn's access log is off, and since #203 so is nginx's, whose lines held a connected source's sign-in code. The security log leaves out passwords, codes, tokens and usernames that match no account (`test_security_log`). Share-link and feed tokens, upload secrets, Health Link keys and passcodes, and a source's tokens are never logged; outside contacts are logged by host only. |
-| 7.1.2 | No other sensitive data in logs | **Fixed (#203)** | Before: nginx logged uploaded file names, provider searches and documents' file names, and a failed import or pull logged its exception's message, which can name a file or quote a record. Now: no access log, and exceptions are logged by type and place only (`main.QuietTracebacks`; the watch receiver's by type and line, `receiver.quiet`, #592). Start-up and build messages name profiles by number. |
+| 7.1.2 | No other sensitive data in logs | **Fixed (#203)** | Before: nginx logged uploaded file names, provider searches and documents' file names, and a failed import or pull logged its exception's message, which can name a file or quote a record. Now: no access log, and exceptions are logged by type and place only (`main.QuietTracebacks`; the watch receiver's by type and line, `receiver.quiet`, #592). Start-up and build messages name profiles by number. The diagnostic report's recent errors (#1118) are kept in memory only, the last 20, each its class, route template or thread and `server/` frames, never a message or a line of code. |
 | 7.1.3 | Security events logged | **Fixed** | `main._audit` (see [Fixes made](#fixes-made)). Since Phase 1 also `share.refused`. |
 | 7.1.4 | Enough detail to investigate | **Fixed** | Each line has the time, event, address, account and reason. |
 | 7.2.1 | Authentication decisions logged | **Fixed** | `login.ok` (with method), `login.fail` (with step and reason), `login.throttled`, `setup.fail` and `reauth.fail`. |
@@ -550,7 +550,7 @@ share links made, revoked and every view of one (by "share link", with the viewe
 calendar feeds made, rotated, changed and revoked (fetches only as "last fetched"), the upload secret made or
 replaced, connected sources connected, changed, disconnected and stopping, and each outside contact. Account events,
 readable by admins: account changes, require-two-factor, lab-name matches, install settings, vendor setup, backups
-made, failed, checked and the schedule changed.
+made, failed, checked and the schedule changed, and diagnostic reports made (only whether recent errors were asked, never what a report said, #1118).
 
 ## V8 Data protection
 
@@ -567,7 +567,7 @@ made, failed, checked and the schedule changed.
 | 8.2.3 | Browser data cleared at sign-out | Met; see A5 | Session cookies are deleted; the offline copy is deleted at sign-out, on reaching the sign-in page, on a 401 and at the sign-in's end. A sign-out made without the server (offline) deletes the copy at once and ends the session once the server is reached; until then every page opens on the sign-in page, which says so (#422), and every tab already open goes there at once (a storage event), so none keeps the session alive; what the sign-in left waiting (a theme picked offline for the account) is deleted with the copy, so it never reaches the next account signed in on the device (#429), and so is the account's theme as the browser keeps it for the first frame (#433). Log out asks every open tab first (a BroadcastChannel question each answers from its own "Leave site?" guards), names those with changes not saved, and once it goes ahead sends them all to the sign-in page, online or not (#432). |
 | 8.3.1 | Sensitive data in bodies or headers, not URLs | Met | As 8.1.3. |
 | 8.3.2 | Users can export and delete their data | Met | Export everything (owners and editors), delete a profile (owners), remove an account (admins), leave a profile. Deleting a profile removes its uploads, documents, journal, share links, calendar feeds, connections and upload secret, and the watch receiver deletes what it kept for the profile (#588); no id of a deleted row is given to another (schema version 39). |
-| 8.3.3 | Clear language on what's collected | N/A | Self-hosted: the install's owner holds the data. The README says what's stored and where; the Sharing page says plainly what each share-link section and calendar feed setting shows. |
+| 8.3.3 | Clear language on what's collected | N/A | Self-hosted: the install's owner holds the data. The README says what's stored and where; the Sharing page says plainly what each share-link section and calendar feed setting shows. The diagnostic report (#1118) says at its top what it holds and doesn't, and is shown whole before it's downloaded or copied. |
 | 8.3.4 | Sensitive data identified | Met | `atrest.FIELDS` and the plain list in `tests/test_security_refresh.py`, `crypto.py`, `activity.py`, `backup.py`, and [database.md](database.md#what-is-encrypted). |
 | 8.3.5 | Access to sensitive data audited | Met | Views and document opens are logged once per session per profile (a session's id is never another's, and the account must match too, #588), share-link views every time, PDFs and exports each time, readable by owners (`activity.once`, `activity.log`). |
 | 8.3.6 | Sensitive data cleared from memory | N/A | Python offers no reliable way. |
@@ -1228,6 +1228,29 @@ plain on purpose (`AtRest`).
   the keys can't open is treated as none (#1529). Tests: `tests/test_oidc.py`
   `test_after_log_out_the_next_sign_in_at_the_provider_asks_who_it_is`, `test_a_session_that_ends_any_way_leaves_its_browser_marked`,
   `test_an_admin_sees_and_unlinks_an_identity_linked_at_an_earlier_provider`, `test_a_failed_discovery_is_remembered_for_a_while`.
+
+### The diagnostic report (#1118)
+- **Input:** none but `?errors=0|1` on `GET /api/diagnostic` (`server/routes_diagnostic.py`); anything else is a 422.
+  The report is built from `diagnostic.FIELDS` alone: bools, whole numbers, versions, days, sizes and words from fixed
+  lists, each value passed through `diagnostic.check` before it leaves; the page's half (`www/js/report.js`, this
+  browser) is made in the page from fixed lists, checked by `diagOk` the same way, and never sent to the server.
+- **Who:** anyone signed in, past the password-change and second-factor gates. The install's part, and recent errors
+  when asked, only for an admin with Install's access (`main.admin`, its refusal and audit line). Counts only for the
+  profiles the person is on, an admin's too, each unnamed ("Profile A") and in a random order; a profile whose records
+  can't be read is its role and `readable: no`.
+- **Limits:** every install and restart setting is in `SETTINGS_IN` or `SETTINGS_OUT` with why, so a new one can't
+  join unseen; event kinds, import formats and threads are fixed lists, an unknown one "other"; cycle records,
+  condition presets, key labs, targets and ranges are never counted.
+- **What's sent:** nothing. The page shows the whole report as one string, and Download and Copy use that string.
+  **Open an issue on GitHub** is a link the person follows, carrying the version and the browser's family and system.
+- **At rest:** nothing. Recent errors are `diagnostic.ERRORS`, the last 20 in memory, gone at restart: each its hour,
+  route template or thread, exception class and `server/` frames, never a message, a line of code or a path. Making a
+  report is an account event (`diagnostic`) holding only whether recent errors were asked.
+- **Review:** met (4.1.3, 7.1.2, 8.3.3, 8.3.4). No finding.
+- **Tests:** `tests/test_diagnostic.py` `test_nothing_identifying`, `test_the_rendered_text_too`,
+  `test_errors_hold_no_canary`, `test_every_install_setting_is_classified`, `test_only_memberships_even_for_an_admin`,
+  `test_errors_are_for_admins_alone`, `test_a_user_agent_never_reaches_it`,
+  `test_a_logged_error_is_noted_without_its_message`, `test_frames_outside_server_are_library`.
 
 ### The firm rules, held by tests
 - CONTRIBUTING's rules are checked, not only written: every route with its session dependency and least role
