@@ -92,12 +92,13 @@ def _counts(db, iid, typed=False):
     return out
 
 
-def _names(db, pid, upload_id):
+def _names(db, pid, upload_id, summary=None):
+    """The files an import came from: its upload's, else (a payments file's, deleted once saved, #1164) those its job kept."""
     try:
         names = uploads.manifest(db, pid, upload_id)
     except uploads.UploadError:
         names = []
-    return sorted(names)
+    return sorted(names or (summary or {}).get("files") or [])
 
 
 def _entry(db, pid, imp):
@@ -114,7 +115,7 @@ def _entry(db, pid, imp):
         by = a["username"] if a else None
     else:
         by = BY.get(origin, activity.COMMAND_LINE)
-    names = _names(db, pid, job["upload_id"]) if job else []
+    names = _names(db, pid, job["upload_id"], summary) if job else []
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()
