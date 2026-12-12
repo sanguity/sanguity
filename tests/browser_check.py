@@ -41313,7 +41313,7 @@ def main():
                     while ((t = w.nextNode())) {
                         if (n.contains(t) || !t.data.trim()) continue;
                         text += t.data.trim() + ' ';
-                        const re = /\S+/g; let m;
+                        const re = /\\S+/g; let m;
                         while ((m = re.exec(t.data))) {
                             const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);
                             const cr = [...r.getClientRects()].filter(q => q.width > 0);
