@@ -56,6 +56,7 @@ def bad(change, size=None):
 
 
 L0 = lambda d: d["labs"][0]   # noqa: E731
+P0, U0, T0 = (lambda d: d["panels"][0]), (lambda d: d["units"][0]), (lambda d: d["terms"][0])   # noqa: E731
 
 
 class LabKeys(unittest.TestCase):
@@ -124,6 +125,47 @@ class Check(unittest.TestCase):
             self.assertIn("plain letters and punctuation", m(v), v)
         for v in ("lower case start.", "No full stop"):
             self.assertIn("start with a capital and end with a full stop", m(v), v)
+
+    def test_panels(self):
+        self.assertIn("names must be lab-aliases.json panels", bad(lambda d: P0(d).update(names=["Thyroid"])))
+        self.assertIn("names must be lab-aliases.json panels", bad(lambda d: P0(d).update(names=[])))
+        self.assertIn("is also on panel cbc", bad(lambda d: d["panels"].append({**copy.deepcopy(P0(d)), "id": "cbc2", "names": ["Metabolic"], "aka": ["cbc w/ auto diff"]})))
+        self.assertIn("is also on panel cbc", bad(lambda d: d["panels"].append({**copy.deepcopy(P0(d)), "id": "cbc2", "aka": []})), "a name twice")
+        self.assertIn("page must be https on medlineplus.gov", bad(lambda d: P0(d).update(page="https://www.cdc.gov/x/")))
+        self.assertIn("page must be https on medlineplus.gov", bad(lambda d: P0(d).update(page="https://medlineplus.gov/x/?a=1")))
+        self.assertEqual(bad(lambda d: P0(d).pop("page")), "", "page is optional")
+        self.assertIn("id must be lower-case words joined by hyphens", bad(lambda d: P0(d).update(id="CBC")))
+        self.assertIn("more than 3 sentences", bad(lambda d: P0(d).update(text="One. Two. Three. Four.")))
+        self.assertIn("checked must be 1 to 3", bad(lambda d: P0(d).pop("checked")))
+        self.assertIn("reviewed must be true or false", bad(lambda d: P0(d).pop("reviewed")))
+
+    def test_units(self):
+        self.assertIn("unknown keys", bad(lambda d: U0(d).update(range="12-16")))
+        self.assertIn("the same unit as on unit g/dL", bad(lambda d: d["units"].append({**copy.deepcopy(U0(d)), "units": ["G/DL"]})))
+        self.assertIn("more than 1 sentence", bad(lambda d: U0(d).update(text="Grams. Per decilitre.")))
+        self.assertIn("says is how the unit is read aloud", bad(lambda d: U0(d).update(says="Grams per decilitre.")))
+        self.assertIn("says is how the unit is read aloud", bad(lambda d: U0(d).update(says="grams " * 11)))
+        self.assertIn("isn't a unit", bad(lambda d: U0(d).update(units=[" "])))
+        self.assertEqual(bad(lambda d: d["units"].append({"units": ["mEq/L"], "says": "milliequivalents per litre",
+                                                          "text": "Milliequivalents in each litre.", "source": "sanguity"})), "")
+
+    def test_terms(self):
+        self.assertIn("group must be one of results, costs, records", bad(lambda d: T0(d).update(group="money")))
+        self.assertIn("where must name places from", bad(lambda d: T0(d).update(where=["claims-page"])))
+        self.assertIn("where must name places from", bad(lambda d: T0(d).update(where=[])))
+        self.assertIn("where must name places from", bad(lambda d: T0(d).update(where=["claim", "claim"])))
+        self.assertIn("id plan-paid is listed twice", bad(lambda d: d["terms"].append(copy.deepcopy(T0(d)))))
+        self.assertIn("term must be the words the page shows", bad(lambda d: T0(d).update(term="<b>Plan</b>")))
+        self.assertIn("term must be the words the page shows", bad(lambda d: T0(d).update(term="Plan  paid")))
+        self.assertIn("unknown keys", bad(lambda d: T0(d).update(reviewed=False)))
+        self.assertEqual(bad(lambda d: T0(d).update(term="◆ Flagged")), "")
+        self.assertEqual(bad(lambda d: T0(d).pop("checked")), "", "checked is optional for a term")
+
+    def test_size(self):
+        self.assertIn("must stay under 250000", bad(lambda d: None, size=explanations.MAX_BYTES))
+        self.assertEqual(bad(lambda d: None, size=explanations.MAX_BYTES - 1), "")
+        self.assertIn("must stay under 250000", bad(lambda d: d["labs"].extend(
+            {**copy.deepcopy(L0(d)), "labs": [], "aka": [f"Fictional test {i}"]} for i in range(900))))
 
 
 class Lint(unittest.TestCase):
