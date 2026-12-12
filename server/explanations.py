@@ -79,9 +79,9 @@ NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "
                 "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "once",
                 "thrice", "percent", "per cent",
                 "quarter", "quarters", "halves", "halved", "halving", "doubled", "doubles", "doubling", "tripled",
-                "triples", "tripling", "quadruple", "tens", "dozens", "teens", "twenties", "thirties", "forties", "fifties",
-                "sixties", "seventies", "eighties", "nineties", "eleventh", "twelfth", "twentieth", "thirtieth",
-                "fortieth", "fiftieth", "hundredth", "thousandth")
+                "triples", "tripling", "quadruple", "tens", "dozens", "teens", "twenties", "thirties", "forties",
+                "fifties", "sixties", "seventies", "eighties", "nineties", "eleventh", "twelfth", "twentieth",
+                "thirtieth", "fortieth", "fiftieth", "hundredth", "thousandth")
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
 # a word shaped like a lab's name token: a capital letter, or two letters or more, then at most two digits, then
 # letters if any (B12, A1c, CD4, T3, HbA1c); a lone lower-case letter before a digit ("x5") isn't one
@@ -135,8 +135,8 @@ def _words(phrase):
 
 # the -ingly and -edly adverb of a refused verb that's only refused inside a phrase ("point to": pointedly), on its own;
 # a verb refused as a word of its own (exceed) is already matched in all its forms. Never passed by allow.
-_ADVERBS = re.compile(r"\b(?:" + "|".join(
-    f"(?:{f})" for v in sorted(_VERBS - {w.lower() for w in REFUSED + ADVICE}) for f in _forms(v)) + r")(?<=ly)\b", re.I)
+_ADVERBS = re.compile(r"\b(?:" + "|".join(f"(?:{f})" for v in sorted(_VERBS - {w.lower() for w in REFUSED + ADVICE})
+                                           for f in _forms(v)) + r")(?<=ly)\b", re.I)
 
 
 def lint(text, allow=(), exempt=()):
@@ -168,9 +168,16 @@ def lint(text, allow=(), exempt=()):
     return found
 
 
+# words that don't make a name: an allow phrase needs a word of three letters or more besides its verdict word, not one
+# of these ("of low" and "the high" sign the bare word)
+_FILLER = ("the", "and", "its", "for", "are", "was", "has", "had", "but", "not", "any", "all", "can", "may", "this",
+           "that", "with", "from", "into", "than", "then", "also", "very", "some", "such", "of", "a", "an", "to", "in",
+           "on", "at", "by", "or", "is", "it", "as", "be", "so")
+
+
 def _signs(phrase):
-    """Why an allow phrase isn't one a reviewer may sign, or None: it must hold one refused verdict word, and no advice
-    or number."""
+    """Why an allow phrase isn't one a reviewer may sign, or None: it must hold one refused verdict word, a word of
+    three letters or more besides it that isn't a filler (_FILLER), and no advice or number."""
     if any(_words(p).search(phrase) for p in ADVICE + NUMBER_WORDS) or re.search(r"\d", phrase):
         return "can't pass advice or a number."
     hits = [w for w in REFUSED if _words(w).search(phrase)]
@@ -178,7 +185,8 @@ def _signs(phrase):
         return "passes no word the lint refuses."
     if len(hits) > 1:
         return "passes more than one verdict word: sign each on its own, in the words round it."
-    if not re.search(r"[A-Za-z]{2,}", _words(hits[0]).sub(" ", phrase)):
+    rest = re.findall(r"[A-Za-z]+", _words(hits[0]).sub(" ", phrase))
+    if not any(len(w) >= 3 and w.lower() not in _FILLER for w in rest):
         return "passes no word besides the refused one: sign the words round it too."
     return None
 
