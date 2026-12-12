@@ -31,8 +31,13 @@ with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
 
 sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
 import generate   # noqa: E402
-from server import accounts, atrest, config, crypto, db as dbm, diagnostic, history, jobs, ocr, ocr_lines, profiles as prof, uploads   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, diagnostic, history, jobs, main, ocr, ocr_lines, profiles as prof, uploads   # noqa: E402
 from server import importers as reg   # noqa: E402
+try:
+    from fastapi.testclient import TestClient   # noqa: E402
+except (ImportError, RuntimeError):   # the image has no httpx: its Docker step runs RealTesseract alone
+    TestClient = None
+H = {"X-Sanguity": "1"}
 from server.importers import pdf_labs, scan_labs, scan_read   # noqa: E402
 from server.importers.pdf_layouts import quest   # noqa: E402
 
@@ -853,6 +858,67 @@ class Job(unittest.TestCase):
             run(self.pid, start(self.pid, doc, self.robin))
         self.assertTrue(seen)
         self.assertEqual([q for q in seen if "document_text" in q], [])
+
+
+@unittest.skipUnless(TestClient, "no httpx here: the image runs RealTesseract and RealTesseractJob alone")
+class Route(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.uid, _, cls.other = ready()
+        db = dbm.connect()
+        cls.pid = prof.create_profile(db, "Robin's route copy (fictional)", owner_id=cls.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (cls.uid["kim"], cls.pid))
+        db.close()
+        cls.ctx = TestClient(main.app, base_url="http://testserver").__enter__()   # lifespan: the worker
+        cls.robin, cls.kim, cls.lee = (cls.login(n) for n in ("robin", "kim", "lee"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    @staticmethod
+    def login(name):
+        c = TestClient(main.app, base_url="http://testserver")
+        r = c.post("/api/login", json={"username": name, "password": PW[name]}, headers=H)
+        assert r.status_code == 200, r.text
+        return c
+
+    def url(self, doc, pid=None):
+        return f"/api/profiles/{pid or self.pid}/documents/{doc}/read-results"
+
+    def wait(self, jid):
+        end = time.time() + 60
+        while time.time() < end:
+            j = self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()
+            if j["state"] not in ("queued", "running"):
+                return j
+            time.sleep(0.1)
+        self.fail("the read didn't reach its review")
+
+    def setUp(self):
+        control(tsv=tsv(placed(generate.quest()[0])))
+
+    def test_an_editor_starts_a_read_logged_as_opening_the_document(self):
+        doc = stored(self.pid, SCAN_PNG, "png")
+        opened = lambda: one("SELECT COUNT(*) FROM activity WHERE profile_id=? AND action='document'", self.pid)  # noqa: E731
+        before = opened()
+        r = self.robin.post(self.url(doc), headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(set(r.json()), {"id"})
+        j = self.wait(r.json()["id"])
+        self.assertEqual((j["state"], j["importer"], j["counts"]["results"]), ("preview", "scan-labs", 20), j)
+        self.assertEqual(opened(), before + 1)
+        again = self.robin.post(self.url(doc), headers=H)
+        self.assertEqual((again.status_code, again.json()["detail"]), (409, jobs.READING_ALREADY))
+
+    def test_who_may_start_one(self):
+        doc, page = stored(self.pid, SCAN_PNG, "png"), stored(self.pid, b"<p>A fictional letter</p>", "html")
+        self.assertEqual(self.kim.post(self.url(doc), headers=H).status_code, 403)               # a viewer
+        self.assertEqual(self.lee.post(self.url(doc), headers=H).status_code, 404)               # not shared with lee
+        self.assertEqual(self.lee.post(self.url(doc, self.other), headers=H).status_code, 404)   # robin's document under lee's profile
+        self.assertEqual(self.robin.post(self.url("no-such-document"), headers=H).status_code, 404)
+        self.assertEqual(self.robin.post(self.url(page), headers=H).status_code, 400)
+        self.assertEqual(self.robin.post(self.url(doc)).status_code, 403)                        # no X-Sanguity: main.guard
 
 
 class Tolerant(unittest.TestCase):
