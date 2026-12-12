@@ -26,7 +26,7 @@ FIXTURE = os.path.join(ROOT, "tests", "fixtures", "importers", "sanguity", "expo
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, db as dbm, importers as reg, jobs, main, records, uploads   # noqa: E402
+from server import accounts, activity, db as dbm, importers as reg, jobs, look, main, records, settings, uploads   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -747,6 +747,76 @@ class Jobs(unittest.TestCase):
         finally:
             for f in held:
                 f.close()
+
+    CHOOSING = os.path.join(ROOT, "tests", "fixtures", "payments-choose", "actual-budget.csv")
+    MINE = {"categories": ["Dental", "Medical", "Pharmacy"], "accounts": [], "deposits": True, "words": []}
+
+    def chooser(self):
+        with open(self.CHOOSING, "rb") as f:
+            return self.upload({"budget-1164.csv": f.read()})
+
+    def remember(self, value):
+        db = dbm.connect()
+        try:
+            settings.put(db, "costs.paymentChoices", value, pid=self.pid) if value else settings.clear(db, ["costs.paymentChoices"], "profile", self.pid)
+        finally:
+            db.close()
+
+    def discard(self, jid):
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/discard", headers=H).status_code, 200)
+
+    def test_1164_a_first_read_waits_with_its_choices_and_no_payments(self):
+        self.remember(None)
+        jid = self.start(self.chooser())
+        j = self.wait(jid, confirm=False)
+        self.assertEqual((j["state"], j["importer"], j["label"], j["choice"]), ("preview", "choosing-test", "Choosing test format", None))
+        self.assertEqual([x["key"] for x in j["choices"]["lists"]], ["categories", "accounts"])
+        held = json.loads(crypto.read_file(jobs.preview_path(self.pid, jid)))
+        self.assertEqual(held["data"]["outOfPocket"]["payments"], [])
+        db = dbm.connect()
+        try:
+            self.assertIn(jid, [x["id"] for x in look.imports(db, self.pid)], "Waiting for you lists it")
+        finally:
+            db.close()
+        self.discard(jid)
+        db = dbm.connect()
+        try:
+            self.assertNotIn("costs.paymentChoices", settings.stored(db, "profile", self.pid), "a discard remembers nothing")
+        finally:
+            db.close()
+
+    def test_1164_a_remembered_choice_reads_at_once_even_keeping_nothing(self):
+        self.remember({"actual": self.MINE})
+        j = self.wait(self.start(self.chooser()), confirm=False)
+        self.assertEqual((j["state"], j["counts"]["payments"], j["choice"]["read"], j["choice"]["kept"], j["choice"]["applied"]),
+                         ("preview", 4, 9, 4, self.MINE))
+        self.discard(j["id"])
+        self.remember({"actual": {"categories": ["Renamed since"]}})
+        j = self.wait(self.start(self.chooser()), confirm=False)
+        self.assertEqual((j["state"], j["choice"]["kept"], (j["counts"] or {}).get("payments")), ("preview", 0, None),
+                         "it waits with its form, never cancelled as holding nothing")
+        self.discard(j["id"])
+        self.remember(None)
+
+    def test_1164_a_review_read_again_keeps_its_choices(self):
+        self.remember(None)
+        jid = self.start(self.chooser())
+        before = self.wait(jid, confirm=False)
+        self.wait(self.start(self.upload({"withdoc.txt": "x", "notes/visit.txt": "1164: the profile changes"})))
+        after = self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()
+        self.assertEqual((after["choices"], after["choice"]), (before["choices"], None))
+        self.discard(jid)
+
+    def test_1164_hints_from_the_profiles_claims(self):
+        served = json.dumps({"costs": [{"prov": "Lakeside Clinic (fictional)"}] * 3 + [{"prov": "Northfield Dental Group (fictional)"}, {"title": "x"}]}).encode()
+        db = dbm.connect()
+        try:
+            with mock.patch.object(records, "served", return_value=served):
+                self.assertEqual(jobs._payee_words(db, self.pid), ["lakeside", "dental", "northfield"])
+            with mock.patch.object(records, "served", return_value=None):
+                self.assertEqual(jobs._payee_words(db, self.pid), [])
+        finally:
+            db.close()
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
