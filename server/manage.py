@@ -33,6 +33,7 @@
                                          Sanguity's list with the name Labs shows each by, most results first (#1336);
                                          no values, dates, sources or notes, and profiles by number (--names: their
                                          names too). Read-only, safe while the app runs
+  demo reset                             (demo mode only: SANGUITY_DEMO=1) make the demo again now, its records ending today, as its nightly reset does; safe while the app runs
   version                                the version this server runs, as the app's menu says it (read-only)
   verify ARCHIVE                         check a backup is complete and undamaged
   check ARCHIVE                          restore a backup into a temporary folder beside it, compare it with what it
@@ -68,7 +69,7 @@
 """
 import json, os, sys, zipfile
 
-from . import accounts, activity, atrest, backup, config, crypto, db as dbm, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
+from . import accounts, activity, atrest, backup, config, crypto, db as dbm, demo, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
 
 
 APPLE_HEALTH_MAX_BYTES = 16 * 2**30   # export.xml, unzipped: far above a decade of a watch's records
@@ -656,6 +657,14 @@ def _command(db, argv):
                                                          "from": was, "to": f"the {what} at its next use"},
                          actor=activity.COMMAND_LINE)
             print(f"{name}: no longer bound to {was}. It goes to the {what} at its next use, in the running app too.")
+    elif cmd == "demo" and args == ["reset"]:   # (#1176) the nightly reset by hand; never on a normal install
+        if not config.DEMO:
+            sys.exit(demo.RESET_ONLY_SAID)
+        try:
+            r = demo.reset(db)
+        except demo.DemoError as e:
+            sys.exit(str(e))
+        print(demo.RESET_DONE_SAID.format(end=r["end"]))
     elif cmd == "sync":
         failed = prof.sync_build(db)
         if failed:

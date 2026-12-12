@@ -7,7 +7,7 @@ demo whole; it runs only in demo mode. Fictional data only.
   pip install -r requirements-dev.txt
   python3 tests/test_demo_reset.py
 """
-import atexit, hashlib, json, os, shutil, sys, tempfile, threading, unittest
+import atexit, hashlib, json, os, shutil, subprocess, sys, tempfile, threading, unittest
 from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import atrest, config, db as dbm, demo, demo_reset, export, insurance, journal_photos, profiles as prof, records, settings, watch_store   # noqa: E402
+from server import atrest, clock, config, db as dbm, demo, demo_reset, export, insurance, journal_photos, profiles as prof, records, settings, watch_store   # noqa: E402
 
 DB = PID = OWNER = VISITOR = None
 
@@ -66,6 +66,7 @@ def setUpModule():   # the demo made by demo mode's start path; OWNER the built-
     dbm.init()
     DB = dbm.connect()
     atrest.check_key(DB); atrest.load_pepper(DB)
+    settings.keep_record_names(DB)   # once, as the app's start does: a manage command then finds it done (Command)
     with demo_on():
         VISITOR = demo.start(DB)
     PID, OWNER = demo.profile_id(DB), int(dbm.meta_get(DB, demo.OWNER_META))
@@ -271,6 +272,27 @@ class Nightly(unittest.TestCase):
             demo_reset.stop()
         self.assertNotIn("sanguity-demo-reset", [t.name for t in threading.enumerate()])
         self.assertGreaterEqual(tick.call_count, 1)   # its first check runs at once
+
+
+def manage(*args, demo_mode):
+    env = {**os.environ, "SANGUITY_DEMO": "1" if demo_mode else ""}
+    return subprocess.run([sys.executable, "-m", "server.manage", *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=400)
+
+
+class Command(unittest.TestCase):
+    def test_the_command_resets_in_demo(self):
+        r = manage("demo", "reset", demo_mode=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        today = clock.today().isoformat()
+        self.assertIn(demo.RESET_DONE_SAID.format(end=today), r.stdout)
+        self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), today)
+
+    def test_outside_demo_the_command_refuses(self):
+        hashes = table_hashes(DB)
+        r = manage("demo", "reset", demo_mode=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(demo.RESET_ONLY_SAID, r.stderr)
+        self.assertEqual(table_hashes(DB), hashes)
 
 
 if __name__ == "__main__":
