@@ -839,6 +839,58 @@ class Jobs(unittest.TestCase):
         return {os.path.relpath(os.path.join(d, n), FIXTURE).replace(os.sep, "/"): os.path.join(d, n)
                 for d, _, names in os.walk(FIXTURE) for n in names}
 
+    def until(self, jid, ok, timeout=20):
+        end = time.time() + timeout
+        while time.time() < end:
+            j = self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()
+            if ok(j):
+                return j
+            time.sleep(0.05)
+        self.fail(f"job {jid}: {j}")
+
+    def test_1164_read_again_with_a_choice_and_its_refusals(self):
+        self.remember(None)
+        jid = self.start(self.chooser())
+        self.wait(jid, confirm=False)
+        url = f"/api/profiles/{self.pid}/jobs/{jid}/reread"
+        for body in ({"choose": {"categories": ["Groceries!"]}}, {"choose": {"tags": []}}, {"choose": {"words": ["w"] * 61}},
+                     {"choose": {"words": ["x" * 41]}}, {"choose": []}, {"choose": "Medical"},
+                     {"choose": {"categories": ["Medical"]}, "money_out": {"budget-1164.csv": "positive"}}):
+            r = self.robin.post(url, json=body, headers=H)
+            self.assertEqual(r.status_code, 400, body)
+            self.assertEqual(r.json()["detail"], "Choose only from what this file's review offered.", "never the text sent")
+        self.assertEqual(self.kim.post(url, json={"choose": {"categories": ["Medical"]}}, headers=H).status_code, 403, "a viewer can't")
+        r = self.robin.post(url, json={"choose": {"categories": ["Medical", "Dental", "Pharmacy"]}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        j = self.until(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+        self.assertEqual((j["choice"]["read"], j["choice"]["kept"], j["counts"]["payments"], j["choice"]["applied"]), (9, 4, 4, self.MINE))
+        db = dbm.connect()
+        try:
+            row = db.execute("SELECT actor, detail FROM activity WHERE profile_id=? AND action='import' ORDER BY id DESC LIMIT 1", (self.pid,)).fetchone()
+            self.assertEqual((row["actor"], json.loads(crypto.dec(row["detail"]))),
+                             ("robin", {"action": "choose", "importer": "choosing-test", "job": jid, "read": 9, "kept": 4}))
+            self.assertNotIn("costs.paymentChoices", settings.stored(db, "profile", self.pid), "a reread alone isn't remembered")
+        finally:
+            db.close()
+        self.discard(jid)
+        self.assertEqual(self.robin.post(url, json={"choose": {"categories": ["Medical"]}}, headers=H).status_code, 409, "cancelled: not read again")
+
+    def test_1164_only_a_file_chosen_from_takes_a_choice(self):
+        jid = self.start(self.upload({"withdoc.txt": "x", "notes/visit.txt": "1164: not chosen from"}))
+        self.wait(jid, confirm=False)
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"categories": ["Medical"]}}, headers=H)
+        self.assertEqual(r.status_code, 400, r.text)
+        self.discard(jid)
+
+    def test_1164_a_review_with_nothing_chosen_is_not_saved(self):
+        self.remember(None)
+        jid = self.start(self.chooser())
+        self.wait(jid, confirm=False)
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/confirm", headers=H)
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()["state"], "preview", "still waiting")
+        self.discard(jid)
+
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
         try:
