@@ -73,8 +73,6 @@ def same_records(data):
     data.pop("oop", None)   # out-of-pocket costs worked out as they're served (#55, oop.py)
     data.pop("reminders", None)   # (#1286) the demo's schedule and logged doses: the profile's own, served from their
     data.pop("doses", None)       # tables in their own shape (records.SERVED; test_first_run checks the demo's)
-    for k in ("journal", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups", "requests"):
-        data.pop(k, None)   # (#1176) the demo's other own parts: the same, never stored from an import (test_demo_data)
     for x in data["events"] + data.get("labs", []):
         x.pop("imp", None)
         x.pop("conv", None)
@@ -3773,6 +3771,10 @@ class Api(unittest.TestCase):
         self.assertEqual(encounters.tidy(built["events"], built["details"]), 3)   # the demo's chart review, call and billed visit
         for e in built["events"]:
             e.pop("orig", None)
+        own = ("journal", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups", "requests")
+        self.assertFalse(any(k in got for k in own), [k for k in own if k in got])   # (#1176) the setup build serves no
+        for k in own:                                                                # own parts, only the demo profile
+            built.pop(k)
         for d in (got, built):
             for v in d["details"].values():
                 if v.get("type") == "file":
