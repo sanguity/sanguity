@@ -250,5 +250,137 @@ class Pictures(unittest.TestCase):
             self.assertIsNotNone(ocr_lines.picture("pgm", b"P5\n1 1\n255\n\0"))
 
 
+
+LOG = os.path.join(TMP, "runs.log")
+
+
+def control(**kw):
+    with open(CONTROL, "w", encoding="utf-8") as f:
+        json.dump({"log": LOG, **kw}, f)
+
+
+def runs():
+    with open(LOG, encoding="utf-8") as f:
+        return [json.loads(x) for x in f.read().splitlines()]
+
+
+def has(args, part):
+    return any(args[i:i + len(part)] == part for i in range(len(args)))
+
+
+def tiff_pages(n, w=520, h=60):   # tests/test_ocr.py:64-71's: a TIFF of n pages, headers only
+    out = bytearray(b"II*\x00" + struct.pack("<I", 8))
+    for k in range(n):
+        at = len(out)
+        nxt = at + 2 + 2 * 12 + 4 if k < n - 1 else 0
+        out += struct.pack("<H", 2) + struct.pack("<HHII", 256, 4, 1, w) + struct.pack("<HHII", 257, 4, 1, h) + struct.pack("<I", nxt)
+    return bytes(out)
+
+
+with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png"), "rb") as f:
+    SCAN_PNG = f.read()
+
+
+class Layout(unittest.TestCase):
+    def setUp(self):
+        open(LOG, "w").close()
+        control(tsv=tsv(placed(generate.quest()[0])))
+
+    def file(self, name, data):
+        path = os.path.join(TMP, name)
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+
+    def scanned_pdf(self, name="scan.pdf"):
+        w, h = 850, 1100   # 100 dpi across a letter page; a dark pixel in every 97, so the stand-in doesn't call it blank
+        path = os.path.join(TMP, name)
+        generate.write(path, [], image=(w, h, bytes(0 if i % 97 == 0 else 255 for i in range(w * h))))
+        return path
+
+    def test_a_picture_is_read_with_its_lines_places_and_picture(self):
+        got = ocr.layout(self.file("page.png", SCAN_PNG), "png")
+        self.assertEqual((got["state"], got["count"], got["capped"], len(got["pages"])), ("read", 1, None, 1))
+        page = got["pages"][0]
+        self.assertEqual((page["n"], page["source"], page["none"], page["size"], page["picture"]),
+                         (1, "ocr", None, list(ocr.dimensions(SCAN_PNG)[0]), ("image/png", SCAN_PNG)))
+        self.assertEqual(page["lines"], ocr_lines.lines(placed(generate.quest()[0])))
+        self.assertEqual(results([[l["text"] for l in page["lines"]]])[0], [r for r in TRUTH[0] if r["name"] in PAGE1])
+        args = runs()[-1]
+        for part in (["--psm", "6"], ["-c", "tessedit_create_tsv=1"], ["-c", "tessedit_create_txt=0"], ocr.NO_FILES):
+            self.assertTrue(has(args, part), part)
+
+    def test_a_text_pdf_is_read_from_its_own_layout_text(self):
+        got = ocr.layout(QUEST_PDF, "pdf")
+        self.assertEqual([(p["n"], p["source"], p["picture"], p["size"], p["none"]) for p in got["pages"]],
+                         [(1, "layer", None, None, None), (2, "layer", None, None, None)])
+        self.assertTrue(all(l["box"] is None and l["conf"] is None for p in got["pages"] for l in p["lines"]))
+        self.assertEqual(results([[l["text"] for l in p["lines"]] for p in got["pages"]])[:2], TRUTH[:2])
+        self.assertEqual(runs(), [], "no recognition for a PDF's own text")
+
+    def test_a_scanned_pdf_page_is_recognised_and_its_picture_made_a_png(self):
+        page = ocr.layout(self.scanned_pdf(), "pdf")["pages"][0]
+        self.assertEqual((page["source"], page["size"], page["picture"][0]), ("ocr", [850, 1100], "image/png"))
+        self.assertEqual(unpng(page["picture"][1])[:4], (850, 1100, 8, 0))
+        self.assertTrue(has(runs()[-1], ["--dpi", "100"]))
+
+    def test_every_line_is_one_the_layouts_number(self):
+        for p in ocr.layout(QUEST_PDF, "pdf")["pages"] + ocr.layout(self.file("page.png", SCAN_PNG), "png")["pages"]:
+            texts = [l["text"] for l in p["lines"]]
+            self.assertEqual(pdf_labs._lines("\n".join(texts)), texts)
+
+    def test_pages_without_words_or_with_too_many_say_why(self):
+        path = self.file("page.png", SCAN_PNG)
+        for kw, why in (({"tsv": HEAD + "\n"}, "no text"),
+                        ({"tsv": HEAD + "\n" + "\n".join(f"5\t1\t1\t1\t1\t{i}\t{i % 900}\t{i // 900 * 30}\t5\t20\t90\tw" for i in range(20_001))}, "words")):
+            control(**kw)
+            page = ocr.layout(path, "png")["pages"][0]
+            self.assertEqual((page["lines"], page["none"]), ([], why), why)
+        control(tsv=tsv(placed(generate.quest()[0])))
+        with mock.patch.object(ocr, "TSV_BYTES", 100):
+            self.assertEqual(ocr.layout(path, "png")["pages"][0]["none"], "words")
+
+    def test_without_tesseract_a_text_pdf_is_still_read(self):
+        with mock.patch.object(ocr, "TESSERACT", "off"):
+            self.assertEqual(ocr.layout(self.file("page.png", SCAN_PNG), "png"), {"state": "failed", "why": "off"})
+            self.assertEqual([p["source"] for p in ocr.layout(QUEST_PDF, "pdf")["pages"]], ["layer", "layer"])
+            self.assertEqual(ocr.layout(self.scanned_pdf(), "pdf")["pages"][0]["none"], "off")
+
+    def test_failures_as_read_says_them(self):
+        self.assertEqual(ocr.layout(os.path.join(TMP, "gone.png"), "png"), {"state": "failed", "why": "missing"})
+        self.assertEqual(ocr.layout(self.file("junk.png", b"not a picture"), "png"), {"state": "failed", "why": "unreadable"})
+
+    def test_a_documents_time_and_pages_are_capped(self):
+        path = self.file("three.tif", tiff_pages(3))
+        control(tsv=tsv(placed(generate.quest()[0])), sleep=1.2)
+        with mock.patch.object(ocr, "MAX_SECONDS", 2):
+            got = ocr.layout(path, "tif")
+        self.assertEqual((got["capped"], len(got["pages"]), got["pages"][0]["picture"]), ("time", 1, None))
+        control(tsv=tsv(placed(generate.quest()[0])))
+        with mock.patch.object(ocr, "MAX_PAGES", 1):
+            got = ocr.layout(path, "tif")
+        self.assertEqual((got["capped"], got["count"], len(got["pages"])), ("pages", None, 1))
+
+    def test_pictures_kept_to_the_documents_cap(self):
+        with mock.patch.object(ocr, "PICTURES_BYTES", len(SCAN_PNG) - 1):
+            self.assertIsNone(ocr.layout(self.file("page.png", SCAN_PNG), "png")["pages"][0]["picture"])
+
+    def test_one_read_at_a_time(self):
+        path, done = self.file("page.png", SCAN_PNG), threading.Event()
+        with ocr._results:
+            t = threading.Thread(target=lambda: (ocr.layout(path, "png"), done.set()))
+            t.start()
+            self.assertFalse(done.wait(0.5), "waits for the read before it")
+        self.assertTrue(done.wait(30))
+        t.join()
+
+    def test_nothing_is_left_on_disk(self):
+        mine = lambda: sorted(n for n in os.listdir(tempfile.gettempdir()) if n.startswith("sanguity-ocr-"))
+        before = mine()
+        ocr.layout(self.file("page.png", SCAN_PNG), "png")
+        ocr.layout(self.scanned_pdf(), "pdf")
+        self.assertEqual(mine(), before)
+
+
 if __name__ == "__main__":
     unittest.main()
