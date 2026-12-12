@@ -480,7 +480,7 @@ def _save(db, j):
         cancelled = None
         if isinstance(watch, dict) and watch.get("cycle") and not cycle_tracking.is_on(db, pid):
             watch = {k: v for k, v in watch.items() if k != "cycle"}
-            if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid):   # (#1164) a form to choose from isn't nothing
+            if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running", NOTHING)
         if not cancelled:
             # watch data: what the profile has already is counted as skipped (#497); all of it there, it isn't saved again
