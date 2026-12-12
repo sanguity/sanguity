@@ -637,7 +637,7 @@ class NoOutsideContact(unittest.TestCase):
 class Workers(unittest.TestCase):
     def test_demo_runs_only_its_own_workers(self):   # nobody uploads; nothing syncs, notifies, backs up or downloads lists
         with demo_on():
-            self.assertEqual([w.__name__ for w in main.background_workers()], ["server.jobs", "server.ocr"])
+            self.assertEqual([w.__name__ for w in main.background_workers()], ["server.jobs", "server.ocr", "server.demo_reset"])
 
     def test_outside_demo_every_worker_as_before(self):
         with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
@@ -677,7 +677,7 @@ class Serving(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         self.assertIn(demo.STARTED_SAID, r.stdout)
         threads = next(l for l in r.stdout.splitlines() if l.startswith("THREADS ")).split()[1:]
-        self.assertLessEqual({"sanguity-jobs", "sanguity-ocr"}, set(threads))
+        self.assertLessEqual({"sanguity-jobs", "sanguity-ocr", "sanguity-demo-reset"}, set(threads))
         self.assertEqual({"sanguity-sync", "sanguity-notify", "sanguity-backups", "sanguity-directory"} & set(threads), set())
 
     def test_outside_demo_a_start_without_its_pages_runs_every_worker(self):   # nginx serving the pages, as before
