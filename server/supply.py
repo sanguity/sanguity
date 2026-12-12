@@ -276,3 +276,88 @@ def units_basis(fills, lines, m, doses, today, usual_qty=None, counts=()):
             b -= use
             at += timedelta(days=1)
     return {"end": end.isoformat() if end else None, "left": left, "unit": unit, "from": source, "other_unit": other}
+
+
+# ---------------------------------------------------------------- one medication's count
+
+def _fill(f):
+    return {k: f[k] for k in ("t", "supply", "quantity", "ids", "pharmacies")} if f else None
+
+
+def _stamp_day(v):
+    """The day of a change's stamp (epoch seconds, db.now()) as a page on this clock reads it, or None."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+        return None
+    try:
+        return datetime.fromtimestamp(clock.shown(v)).date()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _changed(m, lines, after, today):
+    """The notes for a dose change after a fill's day (Ruling 9): the records' (a change in the listing) and the
+    schedule's (a line from after it, one ending between it and today, one changed after it), the earliest of each."""
+    notes = []
+    rec = sorted(c["t"] for c in m.get("changes") or [] if isinstance(c, dict) and (d := _date(c.get("t"))) and after < d <= today)
+    if rec:
+        notes.append({"code": "dose_changed", "t": rec[0], "by": "records"})
+    days = []
+    for r in lines:
+        frm, until = _date(r.get("from")), _date(r.get("until"))
+        if frm and after < frm <= today:
+            days.append(frm)
+        if until and after <= until < today:
+            days.append(until + timedelta(days=1))
+        if (d := _stamp_day(r.get("changed"))) and after < d <= today:
+            days.append(d)
+    if days:
+        notes.append({"code": "dose_changed", "t": min(days).isoformat(), "by": "schedule"})
+    return notes
+
+
+def count(m, lines, doses, today, own=None, lead=LEAD):
+    """One medication's estimate: {key, name, basis: "days" | "units" | "count" (units counted from a count) | "none",
+    end ("YYYY-MM-DD", the first day not covered) and days_left (to it from today), left and unit (from the units
+    basis whenever there is one), fill (the shown basis's latest fill), low (days_left at most lead), ended (end more than
+    ENDED_DAYS ago: the count ended), lead, other (the basis not shown: {basis, end, left, unit}), notes ([{code, t?,
+    by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown; an end
+    beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
+    doses: its doses logged ({t, status, amount, unit}, typed and the phone's); own: the person's own numbers for it
+    (refill 3: usual_days, usual_qty, counts, lead, remind, off), {} until then."""
+    own = own if isinstance(own, dict) else {}
+    lead = own.get("lead") if isinstance(own.get("lead"), int) and not isinstance(own.get("lead"), bool) and own["lead"] > 0 else lead
+    out = {"key": m.get("key"), "name": m.get("name"), "basis": "none", "end": None, "days_left": None, "left": None, "unit": None,
+           "fill": None, "low": False, "ended": False, "lead": lead, "other": None, "notes": [], "why_none": None,
+           "remind": bool(own.get("remind")), "off": bool(own.get("off"))}
+    if out["off"]:
+        return out
+    fills = merge_fills(kept_fills(m, today))
+    d = days_basis(fills, own.get("usual_days"))
+    u = units_basis(fills, lines, m, doses, today, own.get("usual_qty"), own.get("counts") or ())
+    if d is None and u is None:
+        out["why_none"] = WORDS["no_amount"] if fills else WORDS["no_fill"]
+        return out
+    dd = {"basis": "days", "end": d["end"], "left": None, "unit": None} if d else None
+    uu = {"basis": "count" if u["from"]["kind"] == "count" else "units", "end": u["end"], "left": u["left"], "unit": u["unit"]} if u else None
+    if dd is None or (uu is not None and uu["end"] is not None and uu["end"] < dd["end"]):
+        shown, other = uu, dd
+    else:
+        shown, other = dd, uu
+    if uu:
+        out["left"], out["unit"] = uu["left"], uu["unit"]
+    if shown is dd:
+        fill = d["fill"]
+    elif u["from"]["kind"] == "fill":
+        fill = next(f for f in fills if f["t"] == u["from"]["t"])
+    else:
+        fill = next((f for f in reversed(fills) if f["t"] <= u["from"]["t"]), None)
+    out.update(basis=shown["basis"], end=shown["end"], other=other, fill=_fill(fill))
+    if shown["end"]:
+        out["days_left"] = (_date(shown["end"]) - today).days
+        out["ended"] = out["days_left"] < -ENDED_DAYS
+        out["low"] = not out["ended"] and out["days_left"] <= lead
+    after = _date(fill["t"]) if fill else _date(u["from"]["t"])
+    out["notes"] = _changed(m, lines, after, today)
+    if u and u["other_unit"]:
+        out["notes"].append({"code": "units_other"})
+    return out
