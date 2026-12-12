@@ -72,7 +72,14 @@ def setUpModule():   # the demo made by demo mode's start path; OWNER the built-
     PID, OWNER = demo.profile_id(DB), int(dbm.meta_get(DB, demo.OWNER_META))
 
 
-class ClearProfile(unittest.TestCase):
+class Scratch(unittest.TestCase):
+    """Each test's own profiles go after it, so the install holds only the demo again, as a reset requires."""
+    def tearDown(self):
+        for (pid,) in DB.execute("SELECT id FROM profiles WHERE id != ?", (PID,)).fetchall():
+            prof.delete_profile(DB, pid)
+
+
+class ClearProfile(Scratch):
     def test_every_profile_table_goes_with_its_profile(self):   # the delete's cascade is clear_profile's list
         tables = prof.profile_tables(DB)
         self.assertEqual(len(tables), 38)   # dev 6e01a6dd; a new table with profile_id → profiles is cleared by construction
@@ -130,7 +137,7 @@ class ClearProfile(unittest.TestCase):
             prof.clear_profile(DB, prof.create_profile(DB, "clear5", owner_id=OWNER))
 
 
-class Pieces(unittest.TestCase):
+class Pieces(Scratch):
     def test_generate_ends_on_the_day_given(self):
         out = os.path.join(TMP, "gen"); demo._generate(out, date(2026, 11, 15))
         self.assertEqual(prof.read_json(os.path.join(out, "data.json"))["built"], "2026-11-15T06:00:00")
@@ -167,7 +174,7 @@ class Pieces(unittest.TestCase):
         self.assertFalse(watch_store.drop_gone(DB, pid))
 
 
-class Reset(unittest.TestCase):
+class Reset(Scratch):
     def reset(self, day):
         with demo_on():
             return demo.reset(DB, date.fromisoformat(day))
@@ -217,8 +224,28 @@ class Reset(unittest.TestCase):
         # weakened: config.DEMO is the switch under test, read at call time so tests set it
         with mock.patch.object(config, "DEMO", False), self.assertRaises(RuntimeError) as refused:
             demo.reset(DB, date(2026, 11, 15))
-        self.assertEqual(str(refused.exception), demo.RESET_ONLY_SAID)
+        self.assertEqual(str(refused.exception), demo.RESET_NOT_DEMO_SAID)
         self.assertEqual(table_hashes(DB), hashes)
+
+    def test_reset_refuses_a_normal_install_in_demo_mode(self):   # SANGUITY_DEMO=1 set on a person's install by mistake
+        prof.create_profile(DB, "Robin (fictional)", owner_id=OWNER)   # a profile besides the demo: not a demo install
+        hashes, files = table_hashes(DB), profile_files(PID)
+        with demo_on(), self.assertRaises(demo.DemoError) as refused:
+            demo.reset(DB, date(2026, 11, 15))
+        self.assertEqual(str(refused.exception), demo.NOT_DEMO_INSTALL_SAID)
+        self.assertEqual((table_hashes(DB), profile_files(PID)), (hashes, files))
+
+    def test_reset_refuses_a_demo_profile_demo_mode_doesnt_own(self):
+        was = dbm.meta_get(DB, demo.OWNER_META)
+        dbm.meta_set(DB, demo.OWNER_META, str(VISITOR))   # an account that isn't the demo profile's owner
+        try:
+            hashes = table_hashes(DB)
+            with demo_on(), self.assertRaises(demo.DemoError) as refused:
+                demo.reset(DB, date(2026, 11, 15))
+            self.assertEqual(str(refused.exception), demo.NOT_DEMO_INSTALL_SAID)
+            self.assertEqual(table_hashes(DB), hashes)
+        finally:
+            dbm.meta_set(DB, demo.OWNER_META, was)
 
     def test_no_demo_profile_to_reset(self):
         # weakened: a demo install whose demo profile is gone; making one for real would break the shared demo
@@ -291,7 +318,7 @@ class Command(unittest.TestCase):
         hashes = table_hashes(DB)
         r = manage("demo", "reset", demo_mode=False)
         self.assertEqual(r.returncode, 1)
-        self.assertIn(demo.RESET_ONLY_SAID, r.stderr)
+        self.assertEqual(r.stderr.strip(), demo.RESET_ONLY_SAID)   # the command's own refusal, not reset's (a traceback)
         self.assertEqual(table_hashes(DB), hashes)
 
 

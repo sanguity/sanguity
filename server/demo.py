@@ -59,6 +59,9 @@ STARTED_SAID = "Demo mode: read-only, fictional records only."
 VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
 RESET_ONLY_SAID = ("demo reset runs only in demo mode (SANGUITY_DEMO=1): on any other install the demo profile is a "
                    "profile like any other.")
+RESET_NOT_DEMO_SAID = "demo.reset runs only in demo mode"
+NOT_DEMO_INSTALL_SAID = ("There's more on this install than the demo, or its demo profile isn't demo mode's own, so "
+                         "the demo isn't reset. Demo mode resets only an install that holds nothing but the demo.")
 NO_DEMO_SAID = "There's no demo profile to reset."
 RESET_DONE_SAID = "The demo's records now end on {end}."
 BUILT_META = "demo_built"   # (#1176) the day demo mode's demo records end on (the generator's --end): YYYY-MM-DD
@@ -307,14 +310,22 @@ def reset(db, end=None):
     then the new day's records, its watch summary, its own parts and settings, and meta demo_built. Photos written are
     removed again if anything up to the commit fails (export.photo_files), so a failed reset leaves the previous demo
     whole. The summaries of imports gone are dropped after, whether it worked or not (_tidy_watch). Returns
-    {"id", "end"}."""
+    {"id", "end"}.
+
+    Not on any other install, even with SANGUITY_DEMO=1 set on it: the install must hold nothing but the demo (found,
+    as the app's start checks) and meta demo_owner must own the demo profile, else DemoError(NOT_DEMO_INSTALL_SAID)
+    and nothing changes. On a person's install the demo profile is theirs, with whatever they wrote in it."""
     if not config.DEMO:
-        raise RuntimeError(RESET_ONLY_SAID)
+        raise RuntimeError(RESET_NOT_DEMO_SAID)
     end = end or clock.today()
     with _lock:
         pid = profile_id(db)
         if pid is None:
             raise DemoError(NO_DEMO_SAID)
+        owner = _meta_id(db, OWNER_META)
+        if found(db) or owner is None or not db.execute(
+                "SELECT 1 FROM memberships WHERE profile_id=? AND user_id=? AND role='owner'", (pid, owner)).fetchone():
+            raise DemoError(NOT_DEMO_INSTALL_SAID)
         base = prof.imported_dir(pid)
         os.makedirs(base, mode=0o700, exist_ok=True)
         new = os.path.join(base, prof.UNPACKING + secrets.token_hex(4))
