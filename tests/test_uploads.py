@@ -478,7 +478,7 @@ class Uploads(unittest.TestCase):
                 path = os.path.dirname(path)
             return next(p for p in PLAIN if os.path.basename(path).startswith(p)), in_use(path)
         seen, real = [], crypto.decrypt_to
-        with mock.patch.object(crypto, "decrypt_to", lambda src, dst: (real(src, dst), seen.append(held(dst)))):
+        with mock.patch.object(crypto, "decrypt_to", lambda src, dst: (real(src, dst), seen.append(held(dst)))):   # weakened: wraps the real decrypt_to to note the folder; decrypting still runs
             u, r = self.upload({"records.zip": zip_bytes({"labs.csv": LAB_CSV})})   # unpacked in a sanguity-unzip-
             self.assertEqual(r.status_code, 200, r.text)
             with uploads.open_plain(self.db, self.pid, u):
@@ -510,7 +510,7 @@ class Uploads(unittest.TestCase):
             folder = os.path.dirname(files["apple_health_export/export.xml"])
             seen.append((os.path.basename(folder).startswith("sanguity-apple-health-"), in_use(folder)))
             return {"data": {"watch": {}}, "warnings": []}
-        with mock.patch.object(apple_health, "parse", parse), mock.patch.object(manage.watch_store, "save_import", lambda *a: 0):
+        with mock.patch.object(apple_health, "parse", parse), mock.patch.object(manage.watch_store, "save_import", lambda *a: 0):   # weakened: a stand-in parse notes the folder; parsing isn't under test
             manage.import_apple_health(self.db, self.pid, src)
         self.assertEqual(seen, [(True, True)])
         named, real = [], os.rename

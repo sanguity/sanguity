@@ -1157,7 +1157,8 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         port = free_port()
         # weakened: a 1 s body timeout instead of 60 s and a cap of 2 instead of 1024 so the test runs fast; the timer
         # and the count are what is tested
-        with mock.patch.object(entry, "BODY_SECONDS", 1), mock.patch.object(entry, "MOST_CONNECTIONS", 2):   # weakened: a 1 s body timeout and a cap of 2 so the test reaches both quickly; the server code runs unmocked
+        with (mock.patch.object(entry, "BODY_SECONDS", 1),   # weakened: 1 s so the test reaches it quickly; server code unmocked
+              mock.patch.object(entry, "MOST_CONNECTIONS", 2)):   # weakened: a cap of 2 so the test reaches it quickly
             https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
             t = threading.Thread(target=https.run, daemon=True)
             t.start()
