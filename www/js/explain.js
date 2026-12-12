@@ -143,7 +143,8 @@ explainOpen.moving = false;
 const explainExpanded = (x, on) => { if (x.hasAttribute("aria-controls")) x.setAttribute("aria-expanded", on ? "true" : "false"); };
 /* the ? that opened it was drawn again while it's open (renderLabs, the heatmap, the drawer): it follows the one drawn
    in its place, the same lab's ? in the same part of the page, focus on to it where it was on the old one; with none
-   (or more than one) in its place, it closes, focus on the part of the page it was in where focus would be lost */
+   (or more than one) in its place, it closes; where focus was in its words or is lost, it goes to the part of the page
+   the ? was in (that part, where it takes focus, else the first thing in it that does), else the dialog it's in */
 function explainRetie() {
   const p = document.getElementById("explainPop"), from = explainOpen.from, at = explainOpen.at;
   if (!p || !from || from.isConnected || !at || !p.matches(":popover-open")) return;
@@ -151,7 +152,7 @@ function explainRetie() {
   const now = [...near.querySelectorAll(svg ? "g.hm-tq circle[data-ex]" : "[aria-controls=explainPop]")]
     .filter(x => svg ? x.dataset.ex === at.name : x.getAttribute("aria-label") === at.label)
     .map(x => svg ? x.closest("g") : x).filter(x => x && x.getClientRects().length);
-  const a = document.activeElement, lost = !a || a === document.body || !a.isConnected;
+  const a = document.activeElement, lost = !a || a === document.body || !a.isConnected || p.contains(a);
   if (now.length === 1) {
     explainOpen.from = now[0];
     explainExpanded(now[0], true);
@@ -159,9 +160,14 @@ function explainRetie() {
     explainPlace();
     return;
   }
+  const box = p.parentElement?.closest("dialog");
   explainOpen.from = null;
   p.hidePopover();
-  if (lost && near !== document && near.matches?.("dialog, [tabindex]")) near.focus({preventScroll: true});
+  if (!lost) return;
+  const takes = "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+  const to = [near !== document && near.matches?.("dialog, [tabindex]") ? near : null,
+    near !== document ? [...near.querySelectorAll(takes)].find(x => x.getClientRects().length) : null, box].find(x => x && x.isConnected);
+  to?.focus({preventScroll: true});
 }
 /* where it shows: under its opener (6 px from it), or over it when there's more room there, as tall as that room at
    most (8 px from the screen's edge), scrolling inside if it must; its left edge on the opener's, 8 px inside the

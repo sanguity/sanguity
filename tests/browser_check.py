@@ -5379,6 +5379,17 @@ def explain_check(check, browser, base, cookies):
         page.keyboard.press("Escape")
         esc_l = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === ({ROW_Q})('Hemoglobin')]")
         check("…and Escape then gives focus back to the new ?", esc_l == [False, True], esc_l)
+        # its ? gone with nothing drawn in its place while focus is in the words (Read more): it closes, and focus goes
+        # somewhere near, not to the page
+        page.click("label[for=s_Hemoglobin] button.test-page")
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        page.keyboard.press("Tab")
+        js(f"({ROW_Q})('Hemoglobin').remove()")
+        page.wait_for_timeout(50)
+        gone = js("[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.body || !document.activeElement, document.activeElement?.isConnected]")
+        js("renderLabs()")
+        check("…its ? removed with none in its place while focus is on Read more: the popover closes and focus isn't left on the page",
+              gone == [False, False, True], gone)
         tab_click(page, "#tab-labs")
         page.click("#labsView button[data-view=heatmap]")
         page.wait_for_function("!!document.querySelector('#hm g.hm-tq')", timeout=10000)
@@ -23350,7 +23361,7 @@ def main():
                 went = went and js("document.getElementById('explainPop').matches(':popover-open')")
                 js("explainPop().hidePopover()")
             check("…following it (or opening its explanation) leaves the drawer open where it was (the row's Show trend isn't made)",
-                  went and js("document.getElementById('drawer').classList.contains('open')") and js("state.tab") == "overview", [went, dr[:1], drb[:2]])
+                  went and js("document.getElementById('drawer').classList.contains('open')") and js("state.tab") == "overview", [went, (dr or [])[:1], drb[:2]])
             # #355, #373: each ? and ✎ in the drawer's results, and the ✎ beside a Labs chart's name, sits on a line of its
             # text, its middle within 1 px of that text's (one on a line of its own fails); in the drawer it overlaps neither
             # the name's button nor the other, and a name's cell is whole 24 px lines, as many as its text has (an icon makes
