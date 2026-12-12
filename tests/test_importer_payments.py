@@ -94,6 +94,23 @@ class Shared(unittest.TestCase):
         self.assertEqual(pay.CARE_WORDS, ("pharmacy", "dental", "dentist", "medical", "clinic", "hospital", "optometr",
                                           "urgent care", "lab", "physical therapy", "orthodont"))
 
+    def test_a_value_that_is_neither_text_nor_a_list_is_nothing(self):   # a missing column gives None
+        c = {"categories": ["Medical"], "words": ["clinic"]}
+        self.assertFalse(pay.picked(c, {"categories": None}, "Corner Market"))
+        self.assertFalse(pay.picked(c, {"categories": 5}, "Corner Market"))
+        self.assertTrue(pay.picked(c, {"categories": None}, "Lakeside Clinic"))
+        self.assertTrue(pay.picked(c, {"categories": ["Medical"]}, "x"))
+
+    def test_suggest_folds_each_word_once(self):
+        calls = []
+        real = pay.even
+        pay.even = lambda t: calls.append(t) or real(t)
+        try:
+            pay.suggest(["a clinic"] * 5, hints=())
+        finally:
+            pay.even = real
+        self.assertEqual(len(calls), len(pay.CARE_WORDS) + 5, "each word folded once, each text once")
+
     def test_no_advice_and_nothing_that_contacts_anything(self):
         bad = re.compile(r"\bshould\b|\bmust\b|need to|\brecommend", re.I)
         self.assertEqual([s for s in (pay.REFUSED, pay.WORDS_LABEL) if bad.search(s)], [])
