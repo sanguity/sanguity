@@ -509,8 +509,9 @@ class LintGaps2(unittest.TestCase):
     """What the review of the gap fixes found the lint still let through (#1520), each text passing before its fix."""
 
     def test_advice_with_words_between(self):   # an inserted word broke "get care", "call a doctor", "ought to"
-        for text in ("Ought not to.", "Ought really to.", "Need urgent care.", "Seek medical care.", "Get emergency care.",
-                     "Call the doctor.", "Calling a physician.", "Got care.", "Gotten care.", "Sought care.",
+        for text in ("Ought not to.", "Ought really to.", "Need urgent care.", "Seek medical care.",
+                     "Get emergency care.", "Call the doctor.", "Calling a physician.", "Got care.", "Gotten care.",
+                     "Sought care.",
                      "Saw a doctor.", "Spoke to a nurse.", "Spoke to."):
             self.assertTrue(explanations.lint(text), text)
         for text in ("Doctors follow it.", "It is done at a checkup.", "Results get sent to the lab.",
@@ -543,7 +544,8 @@ class LintGaps2(unittest.TestCase):
                   "tenths", "hundredths", "thousandths", "fortyish", "tenish", "twentysomething", "fortysomething",
                   "percentage", "percentages", "percentile", "percentiles", "quartile", "decile", "quintuple"):
             self.assertTrue(explanations.lint(f"A {w} here."), w)
-        for text in ("Some seconds later.", "Tenderness here.", "Fortunately so."):   # a time unit, words that only begin so
+        # a time unit, and words that only begin like a number word
+        for text in ("Some seconds later.", "Tenderness here.", "Fortunately so."):
             self.assertEqual(explanations.lint(text), [], text)
 
     def test_derived_forms(self):   # a refused adjective's derived forms, and "toward" for "to", passed
