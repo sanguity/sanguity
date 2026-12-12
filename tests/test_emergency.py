@@ -502,6 +502,33 @@ class Problems(unittest.TestCase):
         self.assertEqual([(r["name"], r["criticality"], r["src"], r["date"]) for r in rows], [("Peanut", "High", "Clinic B", "2021-05-05")],
                          "merged; the first criticality given, as severity; the newest record's source")
 
+    def test_conditions(self):
+        got = problems.conditions({"problems": [
+            {**COND, "name": "Hodgkin lymphoma", "status": "Active", "date": "2015-04-02", "src": "Clinic A"},
+            {**COND, "name": "hodgkin  lymphoma", "status": "In remission", "date": "2019-06-01", "src": "Clinic B"},
+            {**COND, "name": "Hypothyroidism", "status": None, "date": "2018", "src": "Clinic A"},
+            {**COND, "name": "Asthma", "status": "Recurrence", "src": "Clinic A"},
+            {**COND, "name": "Gout", "status": "Entered-in-error", "src": "Clinic A"},
+            {**COND, "name": "Lupus", "status": "REFUTED", "src": "Clinic A"},
+            {**ALLERGY, "name": "Allergy: Latex", "substance": "Latex"},
+            "not a row", {**COND, "name": "   ", "status": "Active"}]})
+        self.assertEqual([(c["name"], c["status"], c["since"], c["source"], c["active"]) for c in got], [
+            ("Asthma", "Recurrence", "", "Clinic A", True),
+            ("Hypothyroidism", "", "2018", "Clinic A", True),
+            ("Hodgkin lymphoma", "In remission", "2015-04-02", "Clinic A, Clinic B", False)],
+            "merged by name; the newest record's status; since the earliest; entered in error, refuted, allergies and junk out; current first")
+
+    def test_conditions_status_ties_and_dates(self):
+        got = problems.conditions({"problems": [
+            {**COND, "name": "Anemia", "status": "Resolved", "date": "2020-01-01", "src": "Clinic A"},
+            {**COND, "name": "Anemia", "status": " active ", "date": "2020-01-01", "src": "clinic a"},
+            {**COND, "name": "Migraine", "status": "Active", "src": "Clinic A"},
+            {**COND, "name": "Migraine", "status": "Resolved", "date": "2010", "src": "Clinic B"}]})
+        self.assertEqual([(c["name"], c["active"], c["source"]) for c in got], [("Anemia", True, "Clinic A"), ("Migraine", False, "Clinic A, Clinic B")],
+                         "a tie goes to the current status; a dated record beats an undated one; a source once, case aside")
+        self.assertEqual(problems.conditions(None), [])
+        self.assertEqual(problems.conditions({"problems": None}), [])
+
 
 class Api(unittest.TestCase):
     @classmethod

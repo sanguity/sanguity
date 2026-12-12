@@ -46,3 +46,43 @@ def allergies(data):
             a["date"], a["src"] = d, src
         a["src"] = a["src"] or src
     return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, nka_src
+
+
+_LEFT_OUT = ("entered in error", "refuted")
+_CURRENT = ("active", "recurrence", "relapse", "")
+
+
+def _status(p):
+    """A status compared after normalising: case, hyphens and spaces aside; None, a number or junk never raises."""
+    return _text(p.get("status")).replace("-", " ").casefold()
+
+
+def conditions(data):
+    """Every condition the records list [{name, status, since, source, active}], current ones first, then by name.
+
+    Merged by name (case and spacing aside, the first spelling kept). `status` is the words of the newest record's
+    status as recorded ("" when it gave none); a tie in date goes to a current status, a dated record beats an
+    undated one. `since` is the earliest date given (YYYY, YYYY-MM or YYYY-MM-DD, as recorded), `source` the distinct
+    sources in the order seen, joined ", ". A record entered in error or refuted, an allergy and a row with no name
+    are left out. An empty status counts as current (the designer's call): the words are the record's, never a
+    label of ours."""
+    rows = (data or {}).get("problems") if isinstance(data, dict) else None
+    seen = {}
+    for p in rows if isinstance(rows, list) else []:
+        if not isinstance(p, dict) or p.get("type") == "Allergy" or not _text(p.get("name")):
+            continue
+        state = _status(p)
+        if state in _LEFT_OUT:
+            continue
+        name, date, now = _text(p.get("name")), str(p.get("date") or "")[:10], state in _CURRENT
+        c = seen.setdefault(name.casefold(), {"name": name, "status": _text(p.get("status")), "since": date, "source": [], "active": now,
+                                              "_date": date})
+        if c["_date"] < date or (c["_date"] == date and now and not c["active"]):
+            c.update(status=_text(p.get("status")), active=now, _date=date)
+        if date and (not c["since"] or date < c["since"]):
+            c["since"] = date
+        src = _text(p.get("src"))
+        if src and src.casefold() not in (s.casefold() for s in c["source"]):
+            c["source"].append(src)
+    out = [{**{k: v for k, v in c.items() if k != "_date"}, "source": ", ".join(c["source"])} for c in seen.values()]
+    return sorted(out, key=lambda c: (not c["active"], c["name"].casefold()))
