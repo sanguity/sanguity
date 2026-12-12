@@ -199,7 +199,7 @@ def _import(db, j, options=None):
             files = stack.enter_context(uploads.open_plain(db, pid, upload_id))
         except uploads.UploadError as e:   # not finished, or discarded since
             raise Failed(str(e)) from None
-        mod, data, warnings, mark, signs = _read(db, jid, j["importer"], files, pid, options)
+        mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options)
         names = sorted(files)
 
     for d in data["details"].values():   # stored under a random name, so the type comes from the path in the upload
@@ -214,15 +214,17 @@ def _import(db, j, options=None):
     with preview_lock(jid):
         from . import cycle_tracking
         dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
-        if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):
+        if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid):   # (#1164) a form to choose from isn't nothing
             who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
             _cancel(db, pid, jid, who, state="running", message=NOTHING)
             return
         report = _report(db, pid, mod.NAME, data, watch, labs)
-        if signs:   # how a payments spreadsheet's signs were read, which the review offers to flip (#1199)
-            report["signs"] = signs
+        for k in ("signs", "choices", "choice"):   # how a payments spreadsheet's signs were read, which the review offers to flip
+            if extra.get(k):   # (#1199); what a payments file offers to choose from, and what was chosen (#1164)
+                report[k] = extra[k]
         try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
-            sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs},
+            sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs,
+                                 "choice": extra.get("choice")},
                                 separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
         except ValueError:
             raise Failed(NOT_FINITE) from None
@@ -402,7 +404,8 @@ def _freshen(db, pid, jid):
         held = json.loads(crypto.read_file(path))
         # the lab names to match planned again too (#497), what was asked still asked (a choice may be typed in it)
         labs = labmap.plan(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = _report(db, pid, held["importer"], held["data"], held.get("watch"), labs)
+        report = {**{k: old[k] for k in ("signs", "choices", "choice") if old.get(k)},
+                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs)}
         if labs != held.get("labs") and not rewrite_preview(db, jid, path, {**held, "labs": labs}):   # what confirm (_save) reads the choices against
             return
     except Exception:   # gone (saved or cancelled meanwhile), or an importer since removed
@@ -477,7 +480,7 @@ def _save(db, j):
         cancelled = None
         if isinstance(watch, dict) and watch.get("cycle") and not cycle_tracking.is_on(db, pid):
             watch = {k: v for k, v in watch.items() if k != "cycle"}
-            if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):
+            if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid):   # (#1164) a form to choose from isn't nothing
                 cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running", NOTHING)
         if not cancelled:
             # watch data: what the profile has already is counted as skipped (#497); all of it there, it isn't saved again
@@ -720,8 +723,28 @@ def _refuse_not_preview(db, pid, jid):
                    "failed": "This import failed; start it again."}.get(r["state"], "This import can't be changed now."))
 
 
+def _remembered(db, pid):
+    """(#1164) What the profile last chose for each kind of payments file, {format key: choice}; {} for none."""
+    from . import settings
+    return (settings.stored(db, "profile", pid).get("costs.paymentChoices") or {}) if pid else {}
+
+
+def _payee_words(db, pid):
+    """(#1164) The words the profile's own claims' providers go by, the 30 commonest, ties by word: what a payments
+    file's payee words are suggested from, besides the care words."""
+    from . import oop
+    body = records.served(db, pid) if pid else None
+    try:
+        costs = (json.loads(body).get("costs") or []) if body else []
+    except ValueError:
+        return []
+    n = collections.Counter(w for c in costs if isinstance(c, dict) for w in oop.words(c.get("prov")))
+    return [w for w, _ in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:30]]
+
+
 def _read(db, jid, name, files, pid=None, options=None):
-    """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, signs). An importer
+    """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
+    holding "signs", "choices" and "choice" where set (#1199, #1164). An importer
     that can read menstrual cycle records (READS_CYCLE: Apple Health's, #223) is asked to only for a profile with cycle
     tracking on; otherwise it never reads them. mark: how tracking stood when it was asked (cycle_tracking.mark), or
     None when it wasn't (#539: asked again before the preview is written). The files are read in a child process
@@ -735,7 +758,8 @@ def _read(db, jid, name, files, pid=None, options=None):
     mark = mark if mark and mark[0] else None
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
     reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
-    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported,
+    choose = (options or {}).get("choose") or _remembered(db, pid)   # (#1164) the review's reread, or what was chosen last
+    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose, _payee_words(db, pid),
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
@@ -747,7 +771,8 @@ def _read(db, jid, name, files, pid=None, options=None):
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
-    return mod, out["data"], warnings, mark if out["cycle"] else None, signs or None
+    extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice")}
+    return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
 
 def summarise(data):
@@ -795,6 +820,7 @@ def describe(r, stamp=None, uid=None):
             "labs": summary.get("labs"), "lab_targets": summary.get("lab_targets"), "lab_names": summary.get("lab_names"),
             "labs_first": bool(summary.get("labs_first")),   # (#1103)
             "signs": summary.get("signs"),   # (#1199) a payments spreadsheet's signs, as read
+            "choices": summary.get("choices"), "choice": summary.get("choice"),   # (#1164) a payments file's to choose from, chosen
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),
             "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],
             "message": crypto.dec(r["message"]) if r["message"] else None, "import_id": r["import_id"],
