@@ -41,6 +41,8 @@ _PANEL = {"id", "names", "aka", "text", "source", "checked", "page", "reviewed",
 _UNIT = {"units", "says", "text", "source", "checked", "allow"}
 _TERM = {"id", "group", "term", "where", "text", "source", "checked", "allow"}
 _PLAIN = re.compile(r"[A-Za-z0-9 .,;:'()/%-]+")
+# a term is the page's words: the same plain characters, after one of FLAG_SAYS' marks (www/js/ranges.js) if it has one
+_TERM_PLAIN = re.compile(r"(?:[▲▼◆] )?[A-Za-z0-9 .,;:'()/%-]+")
 _MARKUP = re.compile(r"[<>&\"]|http|www\.", re.I)
 
 
@@ -61,25 +63,47 @@ REFUSED = ("normal", "abnormal", "high", "low", "elevated", "raised", "decreased
            "points to", "pointing to", "good", "bad", "better", "worse", "best", "worst", "typical", "typically",
            "atypical", "increasing", "decreasing", "falling", "fall", "fell", "fallen", "drop", "drops", "dropped",
            "dropping", "reduced", "reduce", "reduces", "risk", "exceed", "exceeds", "exceeding", "out of range", "within",
-           "more than", "less than", "over", "under", "between", "outside", "too", "past", "fewer")
+           "more than", "less than", "over", "under", "between", "outside", "too", "past", "fewer",
+           "fine", "worrisome", "critical", "greater than", "exceeded", "go up", "go down", "went up", "went down",
+           "gone up", "gone down", "lowish", "highish", "normalish")
 # Words that speak to the reader, or tell anyone what to do: entries are in the third person. Never passed by allow.
 ADVICE = ("you", "your", "yours", "yourself", "you're", "you've", "you'll", "you'd", "should", "ask", "asks",
-          "get care", "seek care")
-# Numbers: a value, a range or a cut-off is written with one. Never passed by allow. Digits count unless a letter is
-# right before them, as in a lab's name (B12, A1c); units in words ("grams per decilitre") pass.
+          "get care", "seek care", "call a doctor", "consult", "must", "need care", "ought to")
+# Numbers: a value, a range or a cut-off is written with one. Never passed by allow. Digits count unless they sit in
+# a lab's name token (_NAME: B12, A1c, CD4, T3); units in words ("grams per decilitre") pass, but percent never does.
 NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
                 "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
                 "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "hundreds", "thousand",
-                "thousands", "million", "millions", "billion", "half", "twice", "double", "triple", "dozen")
-_DIGITS = re.compile(r"(?<![A-Za-z0-9])\d[\d.,]*")
+                "thousands", "million", "millions", "billion", "half", "twice", "double", "triple", "dozen",
+                "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "once",
+                "thrice", "percent", "per cent")
+_DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
+# a lab's name token: a capital letter, or two letters or more, then at most two digits, then letters if any (B12,
+# A1c, CD4, T3, HbA1c); a lone lower-case letter before a digit ("x5") isn't one
+_NAME = re.compile(r"\b(?:[A-Z]|[A-Za-z]{2,})\d{1,2}[A-Za-z]*\b")
+# other ways to write a number: a Roman numeral II to XX as a word of its own, in capitals (never the pronoun I; an
+# X-ray's X is joined to its word), anything -fold, and a percent sign
+_ROMAN = ("II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII",
+          "XVIII", "XIX", "XX")
+_OTHER_NUMBERS = re.compile(r"(?<![\w-])(?:" + "|".join(sorted(_ROMAN, key=len, reverse=True)) + r")(?![\w-])"
+                            r"|\b\w+-?fold\b|%")
 # The words FLAG_SAYS (www/js/ranges.js) shows for a flag ("▲ High", "▼ Low", "Above range", "Below range"): a results
 # term may say the one its own name shows, and no other word.
 FLAG_WORDS = ("high", "low", "above", "below")
 
 
+# verbs matched with their endings too (shouldn't, asked, needs, goes, lowered), so a contraction or a tense can't
+# get a refused verb past the lint
+_VERBS = {"should", "must", "ask", "consult", "need", "ought", "mean", "suggest", "point", "indicate", "increase",
+          "decrease", "fall", "drop", "reduce", "exceed", "lower", "call", "get", "seek", "go"}
+_ENDINGS = r"(?:s|es|ed|d|ing|n['’]?t|['’](?:s|d|ll|ve|re))?"
+
+
 def _words(phrase):
-    """A phrase as whole words in any case, any run of spaces between its words."""
-    return re.compile(r"\b" + r"\s+".join(map(re.escape, phrase.split())) + r"\b", re.I)
+    """A phrase as whole words in any case, spaces or hyphens between its words ("out-of-range"), a verb with its
+    endings."""
+    parts = [re.escape(w) + (_ENDINGS if w.lower() in _VERBS else "") for w in re.split(r"[\s-]+", phrase.strip())]
+    return re.compile(r"\b" + r"(?:\s*-\s*|\s+)".join(parts) + r"\b", re.I)
 
 
 def lint(text, allow=(), exempt=()):
@@ -91,7 +115,11 @@ def lint(text, allow=(), exempt=()):
     for p in ADVICE:
         if _words(p).search(text):
             found.append(f"says “{p}”, which speaks to the reader or tells them what to do.")
+    names = [m.span() for m in _NAME.finditer(text)]
     for m in _DIGITS.finditer(text):
+        if not any(a <= m.start() and m.end() <= b for a, b in names):
+            found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
+    for m in _OTHER_NUMBERS.finditer(text):
         found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
     for w in NUMBER_WORDS:
         if _words(w).search(text):
@@ -110,11 +138,13 @@ def _signs(phrase):
     or number."""
     if any(_words(p).search(phrase) for p in ADVICE + NUMBER_WORDS) or re.search(r"\d", phrase):
         return "can't pass advice or a number."
-    verdicts = sum(1 for w in REFUSED if _words(w).search(phrase))
-    if not verdicts:
+    hits = [w for w in REFUSED if _words(w).search(phrase)]
+    if not hits:
         return "passes no word the lint refuses."
-    if verdicts > 1:
+    if len(hits) > 1:
         return "passes more than one verdict word: sign each on its own, in the words round it."
+    if not re.search(r"[A-Za-z]{2,}", _words(hits[0]).sub(" ", phrase)):
+        return "passes no word besides the refused one: sign the words round it too."
     return None
 
 
@@ -323,9 +353,9 @@ def check(doc, size=None):
         if e.get("group") not in GROUPS:
             bad.append(f"{where}: group must be one of {', '.join(GROUPS)}.")
         term = e.get("term")
-        if not isinstance(term, str) or not lab_pages._text(term) or re.search(r"[<>&]", term) or len(term) > 60:
-            bad.append(f"{where}: term must be the words the page shows: no <, > or &, no doubled or outer spaces, at "
-                       f"most 60 characters.")
+        if not isinstance(term, str) or not lab_pages._text(term) or not _TERM_PLAIN.fullmatch(term) or len(term) > 60:
+            bad.append(f"{where}: term must be the words the page shows: plain letters and punctuation after a flag's "
+                       f"mark (▲, ▼ or ◆) if any, no doubled or outer spaces, at most 60 characters.")
             term = ""
         places = e.get("where")
         if not isinstance(places, list) or not places or not all(isinstance(p, str) and p in PLACES for p in places) \
