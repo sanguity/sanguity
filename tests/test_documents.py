@@ -201,6 +201,24 @@ class Listing(unittest.TestCase):
         got = {d["doc"]: d for d in documents.listing(self.db, self.pid)["docs"]}
         self.assertIsNone(got[self.docs["gone.pdf"]]["size"])
 
+    def opened(self):
+        return self.db.execute("SELECT COUNT(*) FROM activity WHERE action='document' AND profile_id=?", (self.pid,)).fetchone()[0]
+
+    def test_roles(self):
+        url = f"/api/profiles/{self.pid}/documents"
+        self.assertEqual(self.c["robin"].get(url).status_code, 200)
+        r = self.c["kim"].get(url)
+        self.assertEqual(r.status_code, 200)        # a viewer browses
+        self.assertEqual(set(r.json()), {"rev", "docs"})
+        self.assertIn(self.docs["letter.pdf"], [d["doc"] for d in r.json()["docs"]])
+        self.assertEqual(self.c["lee"].get(url).status_code, 404)        # another profile's: not told it exists
+        self.assertEqual(TestClient(main.app).get(url).status_code, 401)
+
+    def test_not_logged(self):
+        before = self.opened()
+        self.assertEqual(self.c["kim"].get(f"/api/profiles/{self.pid}/documents").status_code, 200)
+        self.assertEqual(self.opened(), before, "listing documents opens none")
+
     def test_plain_size(self):
         for n in (0, 1, 999, 1000, 1001, 5000):
             p = os.path.join(TMP, f"s{n}")

@@ -99,6 +99,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/details"): (USER, "viewer"),   # records' details, as the page opens them (#217)
     ("GET", "/api/profiles/{pid}/visit-workouts"): (USER, "viewer"),   # the visits workout rules count, matched here (#1468)
     ("GET", "/api/profiles/{pid}/watch/ecg/{name}"): (USER, "viewer"),   # an ECG recording's samples (#182)
+    ("GET", "/api/profiles/{pid}/documents"): (USER, "viewer"),   # the Documents tab's list (#1399)
     ("GET", "/api/profiles/{pid}/documents/{doc}"): (USER, "viewer"),
     ("HEAD", "/api/profiles/{pid}/documents/{doc}"): (USER, "viewer"),   # its size (#1113)
     ("GET", "/api/profiles/{pid}/documents/{doc}/{part:path}"): (USER, "viewer"),
@@ -361,7 +362,7 @@ class Reach(unittest.TestCase):
         table = [
             (V, [p + "/data", p + "/details?ids=1", p + "/watch", p + "/members", p + "/imports", p + "/settings", p + "/settings/sections",
                 p + "/connections", p + "/connections/warnings", p + "/calendar", p + "/journal", p + "/summary", p + "/person",
-                p + "/latest/seen", p + "/visit-workouts"]),
+                p + "/latest/seen", p + "/visit-workouts", p + "/documents"]),
             (E, [p + "/export", p + "/jobs", p + "/edits", p + "/watch/receiver", p + "/cycle", p + "/condition-presets",
                 p + "/look", p + "/look/count"]),
             (O, [p + "/activity", p + "/links"]),
