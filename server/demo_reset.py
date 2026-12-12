@@ -39,11 +39,14 @@ def tick(db, now):
         return None
     try:
         demo.reset(db, now.date())
-    except Exception as e:
-        _failed_on = now.date()
-        log.error("demo: the nightly reset failed, yesterday's demo stays until tomorrow's: %s", e)
-        return "failed"
-    return "reset"
+        return "reset"
+    except demo.DemoError as e:   # its words: the demo generator's last line (fictional), or that there's no demo
+        why = str(e)
+    except Exception as e:   # weakened: any other failure keeps yesterday's demo; (#1065) only its type is logged
+        why = type(e).__name__
+    _failed_on = now.date()
+    log.error("demo: the nightly reset failed, yesterday's demo stays until tomorrow's: %s", why)
+    return "failed"
 
 
 def start():
