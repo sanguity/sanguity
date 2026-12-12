@@ -2936,7 +2936,15 @@ class Api(unittest.TestCase):
             j = c.get("/api/me").json()   # the person: use, so the whole length again
             self.assertLessEqual(abs(j["session_left"] - 300), 2, j["session_left"])
             self.assertLessEqual(abs(j["session_ends"] - (dbm.now() + 300)), 2)
+            # (box #90) with the test clock started, the end goes out on the page's clock, the same length from its now
+            from server import clock
+            clock.start("2026-11-15T12:00:00+00:00")
+            j = c.get("/api/me").json()
+            self.assertLessEqual(abs(j["session_ends"] - clock.time() - j["session_left"]), 2, j)
+            self.assertLessEqual(abs(j["session_left"] - 300), 2, j["session_left"])
         finally:
+            from server import clock
+            clock.start(None)
             env.__exit__(None, None, None)
             db.execute(f"DELETE FROM sessions WHERE {who}")
             db.close()
