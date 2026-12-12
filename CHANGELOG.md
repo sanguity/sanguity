@@ -9,6 +9,12 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Added
+- `tools/app_test_accounts.py DATA_DIR` makes, on a development install after the demo seed, what testing roles and
+  sharing needs: an admin, a member and a viewer with one-time passwords, a second profile, a share link and a phone
+  secret, and prints them all. It takes the other `SANGUITY_*` paths from the data folder; run again, it says what's
+  there and makes nothing twice. See CONTRIBUTING.md, Set up with the demo data.
+
 ## [0.3.7] - 2026-12-12
 
 ### Added
