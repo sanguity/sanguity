@@ -41,6 +41,36 @@ QUEST_PDF = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "qu
 QUEST_PAGES = pdf_labs._pages("quest-report.pdf", QUEST_PDF)
 TRUTH = pdf_labs._read_report("quest-report.pdf", pdf_labs._pages("quest-report.pdf", QUEST_PDF), quest)
 PAGE1 = {r[0] for r in generate.QUEST_ROWS[:generate.QUEST_ROWS.index("PAGE")] if r[1] is not None}
+QUEST_PAGES = pdf_labs._pages("quest-report.pdf", QUEST_PDF)
+
+
+def report(got=TRUTH):   # one report as pdf_labs.parse hands it to _build
+    return [{"rel": "quest-report.pdf", "layout": quest, "results": got[0], "meta": got[1], "digest": "0" * 16}]
+
+
+class Refactor(unittest.TestCase):
+    def test_each_result_says_where_it_was_read(self):
+        at = []
+        self.assertEqual(pdf_labs._read_report("quest-report.pdf", QUEST_PAGES, quest, at=at), TRUTH)
+        self.assertEqual(len(at), len(TRUTH[0]))
+        for (p, n), r in zip(at, TRUTH[0]):
+            self.assertTrue(pdf_labs._lines(QUEST_PAGES[p - 1])[n - 1].strip().startswith(r["name"]), (p, n, r["name"]))
+
+    def test_without_the_document_the_same_keys_and_labs(self):
+        whole = pdf_labs._build(report(), [])
+        part = pdf_labs._build(report(), [], document=False, scan={"doc": "D0c-1672"})
+        self.assertEqual([e for e in part["events"] if e["k"] == "document"], [])
+        self.assertEqual(sorted(e["key"] for e in part["events"]),
+                         sorted(e["key"] for e in whole["events"] if e["k"] != "document"))
+        self.assertEqual(part["labs"], whole["labs"])
+        self.assertTrue(part["details"] and all(d.get("scan") == {"doc": "D0c-1672"} for d in part["details"].values()))
+        self.assertFalse(any("scan" in d for d in whole["details"].values()))
+
+    def test_where_to_check_is_said(self):
+        problems = {"unmatched": [(1, 3, "GLUC0SE  8B  AMD")], "undated": 0, "bad_pages": []}
+        self.assertTrue(pdf_labs._report_warnings("quest-report.pdf", quest, problems)[0].endswith("Check them in the PDF."))
+        self.assertTrue(pdf_labs._report_warnings("The report", quest, problems, where="the document")[0]
+                        .endswith("Check them in the document."))
 
 
 def placed(page, turn=0.0):

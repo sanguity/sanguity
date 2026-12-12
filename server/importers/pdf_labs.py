@@ -13,7 +13,8 @@ portal's documents folder) is left to that export's importer.
 PDFs are hostile input: each is read by pypdf in a separate Python process, with a byte and page cap, a time limit,
 and (where the system allows) a memory limit. Nothing is rendered and nothing in the file is run.
 
-Records: per report, one `document` event with the PDF itself; one hidden `labitem` per panel (or lone test) with
+Records: per report, one `document` event with the PDF itself (left out when built for a scanned read, whose lab
+details carry `"scan": {"doc": <the document's id>}` instead); one hidden `labitem` per panel (or lone test) with
 the panel's rows; one `lab` event per collection day; a `labs` series per test. Keys: "pdf-labs:<layout>:<specimen
 number>|<panel lower case>" for a labitem (a hash of layout, collection time and panel when the report shows no
 specimen number), "pdf-labs:labday:<YYYY-MM-DD>" for a day, "pdf-labs:file:<16 hex of the file's SHA-256>" for the
@@ -275,14 +276,14 @@ def _quote(s):
     return '"' + (s if len(s) <= 60 else s[:57] + "...") + '"'
 
 
-def _report_warnings(rel, lay, problems):
+def _report_warnings(rel, lay, problems, where="the PDF"):
     out = []
     um = problems["unmatched"]
     if um:
         shown = ", ".join(f"page {p} line {n} ({_quote(s)})" for p, n, s in um[:5]) + \
             (f" and {len(um) - 5} more" if len(um) > 5 else "")
         out.append(f"{rel}: {len(um)} line{'s' if len(um) != 1 else ''} in the results table didn't match the "
-                   f"{lay.LABEL} layout and {'were' if len(um) != 1 else 'was'} left out: {shown}. Check them in the PDF.")
+                   f"{lay.LABEL} layout and {'were' if len(um) != 1 else 'was'} left out: {shown}. Check them in {where}.")
     if problems["undated"]:
         out.append(f"{rel}: {problems['undated']} result{'s' if problems['undated'] != 1 else ''} came before any "
                    f"collection date and {'were' if problems['undated'] != 1 else 'was'} left out.")
@@ -366,7 +367,8 @@ def _unit_key(u):
     return (u or "").strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u")
 
 
-def _build(reports, warnings):
+def _build(reports, warnings, document=True, scan=None):
+    """document=False leaves out each report's `document` event; scan, a dict, is copied into each lab detail."""
     events, details = [], {}
 
     def add(t, kind, title, sub, detail, **extra):
@@ -410,7 +412,7 @@ def _build(reports, warnings):
                 warnings.append(f"{rep['rel']}: {kept[part](len(unread))}: " + ", ".join(f"{n} ({v!r})" for n, v in unread[:5])
                                 + (f" and {len(unread) - 5} more" if len(unread) > 5 else "") + ".")
 
-    for rep in reports:   # the report itself, to open beside its results
+    for rep in (reports if document else []):   # the report itself, to open beside its results
         ts = sorted(r["t"] for r in rows if r["rep"] is rep)
         lay = rep["layout"]
         add(ts[0] if ts else rep["results"][0]["t"], "document", f"{lay.LABEL} lab report", rep["meta"]["provider"] or lay.LABEL,
@@ -429,6 +431,8 @@ def _build(reports, warnings):
                "lab": lay.LABEL, "specimen": meta["specimen"] or None, "status": "Final", "dx": [],
                "rows": [[r["name"], r["value"], r["unit"], r["range"], r["flag"]] for r in rs],
                "report": [], "comments": [], "src": lay.SOURCE}
+        if scan is not None:
+            det["scan"] = dict(scan)
         sub = " · ".join(x for x in (lay.LABEL, meta["provider"]) if x)
         eid = add(t, "labitem", order, sub, det, key=key, abn=sum(1 for r in rs if r["flag"]), hidden=1, src=lay.SOURCE)
         days.setdefault(t[:10], []).append((eid, rs))
@@ -438,7 +442,7 @@ def _build(reports, warnings):
         orders = sorted({ev["title"] for ev in events if ev["id"] in ids})
         tags = sorted({r["rep"]["layout"].SOURCE for r in rs})
         add(min(r["t"] for r in rs), "lab", lab_day_title(len(rs)), lab_day_sub(orders),
-            {"type": "labday", "ids": ids}, key=f"{NAME}:labday:{day}", abn=sum(1 for r in rs if r["flag"]),
+            {"type": "labday", "ids": ids, **({"scan": dict(scan)} if scan is not None else {})}, key=f"{NAME}:labday:{day}", abn=sum(1 for r in rs if r["flag"]),
             src=tags[0] if len(tags) == 1 else None)
 
     # series: the canonical name when lab-aliases.json knows the test, else the name as printed; a test reported in
