@@ -16,7 +16,25 @@ const fmtDay = d => d ? fmtD(dayTs(d)) : "";   // a day, in this person's date f
 function chosen() {
   const a = $("#appt").value, s = $("#since").value;
   return {appointment: a === "" ? null : +a, since: s || null, labs: PICKED,
-    sections: [...document.querySelectorAll("#sumSections input:checked")].map(i => i.value), questions: $("#questions").value};
+    sections: [...document.querySelectorAll("#sumSections input:checked")].map(i => i.value), questions: $("#questions").value,
+    leave_out: [...document.querySelectorAll("#sumConds input:not(:checked)")].map(i => i.value)};   // (#1373) by name, never kept
+}
+
+/* (#1373) each condition the records list, ticked, under What to include while Conditions is ticked: one unticked is
+   left out of this summary only (sent as leave_out; never kept, so loading again ticks it again). More than 6 fold
+   away under "Choose which (N)". Its own fieldset, so a name never reads as a section's id */
+function drawConds() {
+  const cs = OPTS.conditions || [];
+  const set = el("fieldset", {class: "sum-conds"}, el("legend", {text: "Conditions to include"}),
+    ...cs.map(c => el("label", {class: "check"}, el("input", {type: "checkbox", value: c.name, checked: true}),
+      c.status ? `${c.name} · ${c.status}` : c.name)),
+    el("p", {class: "hint", text: "Untick any you'd rather leave out of this summary. Not saved."}));
+  $("#sumConds").replaceChildren(...(!cs.length ? [] : cs.length > 6
+    ? [el("details", {class: "sum-conds-more"}, el("summary", {text: `Choose which (${cs.length})`}), set)] : [set]));
+  syncConds();
+}
+function syncConds() {
+  $("#sumConds").hidden = !(OPTS.conditions || []).length || !document.querySelector("#sumSections input[value=conditions]")?.checked;
 }
 
 function drawPicked() {
@@ -95,6 +113,7 @@ async function summaryLoad() {
   $("#sumSections").replaceChildren(...OPTS.sections.map(s => el("label", {class: "check"},
     el("input", {type: "checkbox", value: s.id, checked: !(s.ask || s.off) || null}), s.label,   // off: a measure, unticked (#225)
     s.ask ? el("span", {class: "muted", text: " (only if you tick it, each time)"}) : null)));   // cycle records (#183)
+  drawConds();
   $("#keyHint").textContent = OPTS.keyLabs.length
     ? "Your key labs are trended; add others here."   // (one line in the pane, #280, #288)
     : "No key labs have results; add labs here.";
@@ -188,7 +207,9 @@ function sumFind(s, since, labels) {
   const has = [];
   for (const id of s.sections) {
     if (id === "out_of_range" || (id === "trends" && none && !s.trends.length)) continue;   // (#1567) not shown then
-    const n = id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(s.medications.length, "current medication")
+    const n = id === "allergies" ? nOf(s.allergies.rows.length, "allergy listed", "allergies listed")   // (#1373)
+      : id === "conditions" ? nOf(s.conditions.current.length + s.conditions.other.length + s.conditions.more, "condition")
+      : id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(s.medications.length, "current medication")
       : id === "family" ? (s.family.length ? `family history of ${nOf(s.family.length, "relative")}` : "no family history") : id === "appointments" ? nOf(s.appointments.length, "upcoming appointment")
       : id === "questions" ? nOf(s.questions.length, "question") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
       : (ex => ex ? `${midLabel(labels[id] || id)} (${ex.rows.length})` : null)(s.extra?.find(x => x.id === id));
@@ -198,6 +219,8 @@ function sumFind(s, since, labels) {
     el("p", {class: "sum-next", text: has.length ? `With ${andList(has)}.` : `Nothing else is ticked.`})];
 }
 /* a measures block's cell (#225): a day, or a local wall time, in this person's format; else its text */
+/* (#1373) a condition's since as recorded: a whole day in this person's format, "2018" or "2019-06" as written */
+const sinceDay = d => /^\d{4}-\d{2}-\d{2}/.test(d || "") ? fmtDay(d) : (d || "");
 const measureCell = (kind, v) => !v ? v : kind === "day" ? fmtDay(v) : kind === "time" ? fmtDT(zParse(v)) : v;
 function renderPreview(s) {
   unitsSaid(s);   // every unit as people write it (util.js, #1103)
@@ -216,7 +239,22 @@ function renderPreview(s) {
   const said = k => s.notes?.[k] ? el("p", {class: "hint sum-said", text: s.notes[k]}) : null;
   for (const id of s.sections) {
     if ((id === "out_of_range" || id === "trends") && sumNone(s, since) && !s[id].length) continue;   // said first (#1567), as the PDF leaves them out
-    if (id === "out_of_range") {
+    if (id === "allergies") {   // (#1373) as recorded, as the PDF draws them; with none listed, what the records say
+      const a = s.allergies;
+      parts.push(el("h3", {text: `Allergies (${a.rows.length})`}));
+      parts.push(a.rows.length ? table(["Substance", "Reactions", "Severity", "Source"], a.rows.map(r => el("tr", {},
+        cell(r.name, "wrap"), cell(r.reactions.join(", "), "wrap"), cell(r.level), cell(r.src)))) : none(a.empty), said("allergies"));
+    } else if (id === "conditions") {   // (#1373) current first, then those not active under their own heading (an h4)
+      const c = s.conditions, n = c.current.length + c.other.length + c.more;
+      const rows = xs => table(["Condition", "Status", "Since", "Source"], xs.map(r => el("tr", {},
+        cell(r.name, "wrap"), cell(r.status || "not given"), cell(sinceDay(r.since)), cell(r.source))));
+      parts.push(el("h3", {text: `Conditions (${n})`}));
+      if (!n) { parts.push(none("No conditions in the records.")); continue; }
+      if (c.current.length) parts.push(rows(c.current));
+      if (c.other.length) parts.push(el("h4", {text: "Not active, as recorded"}), rows(c.other));
+      if (c.more) parts.push(el("p", {class: "hint", text: `and ${c.more} more in the records`}));
+      parts.push(said("conditions"));
+    } else if (id === "out_of_range") {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(s.out_of_range.map(r => r.flag), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
         cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
@@ -298,7 +336,7 @@ function previewSoon(wait = 300) {
     finally { if (n === pvSeq) $("#preview").removeAttribute("aria-busy"); }
   }, wait);
 }
-$("#build").addEventListener("change", ev => { if (!["labIn", "questions"].includes(ev.target.id)) previewSoon(); });
+$("#build").addEventListener("change", ev => { if (!["labIn", "questions"].includes(ev.target.id)) { syncConds(); previewSoon(); } });
 $("#build").addEventListener("input", ev => { if (ev.target.id === "questions") previewSoon(700); });
 
 /* ---------------------------------------------------------------- download: the PDF is fetched, then saved from memory */

@@ -216,8 +216,8 @@
     <h2>Make a visit summary</h2>
     <p class="hint">One or two pages to print or bring to an appointment, made from the records you see here.</p>
     <div class="about-words" hidden>
-      <p>It can hold results out of range since the last visit, trends of your key labs, current medications, upcoming
-        appointments and your own questions. It's made each time you ask, and isn't kept. Anyone the profile is shared
+      <p>It can hold your allergies and conditions, results out of range since the last visit, trends of your key
+        labs, current medications, upcoming appointments and your own questions. It's made each time you ask, and isn't kept. Anyone the profile is shared
         with can make one.</p>
     </div>
     <span class="msg" id="loadMsg" role="status"></span>
@@ -239,6 +239,8 @@
     <section class="card">
       <h2>What to include</h2>
       <div class="sum-sections" id="sumSections"></div>
+      <!-- (#1373) each condition the records list, to leave some out of this summary (summary.js drawConds) -->
+      <div id="sumConds" hidden></div>
       <h3 class="sub">Labs to trend</h3>
       <p class="hint" id="keyHint"></p>
       <ul class="sum-picked chips" id="picked"></ul>
