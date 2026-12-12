@@ -8,6 +8,7 @@ The contract (docs/importers.md has the full version, with an example):
         def detect(files) -> float   0.0 (not this format) to 1.0 (certain); read only what you need
         def parse(files) -> {"data": <data.json shape>, "warnings": [str, ...]}
                                      raise ValueError("plain-language reason") for input it can't read
+        CHOOSES = "actual"           optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
 
 `files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it.
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same
@@ -249,13 +250,18 @@ def check(out, files=None):
 
 # ------------------------------------------------------------------ read in a child process (server.sandbox, #1186)
 
-def read(found, name, files, cycle, money_out=None, reported=None):
+CHOSE_NOTHING = "it returned payments before anything was chosen"
+
+
+def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
-    labmap.as_reported, #1337) and check(), as plain values: {"importer", "problems"} with problems, else
+    labmap.as_reported, #1337; choose, {format key: choice}, what a CHOOSES importer is given for its format, None
+    for a first read, and hints, the profile's own care words, #1164) and check(), as plain values: {"importer", "problems"} with problems, else
     {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
-    "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None)}; None when no importer recognises the
+    "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
+    importer's, dicts, else None)}; None when no importer recognises the
     files."""
     tied = []
     if name:
@@ -272,14 +278,22 @@ def read(found, name, files, cycle, money_out=None, reported=None):
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
     from .common import as_reported
     with as_reported((reported or {}).get(mod.NAME)):
-        out = mod.parse(files, cycle=True) if reads else mod.parse(files, money_out=money) if money else mod.parse(files)
+        kw = {"cycle": True} if reads else {"money_out": money} if money else {}
+        chooses = getattr(mod, "CHOOSES", None)
+        if chooses:
+            kw.update(choose=(choose or {}).get(chooses), hints=list(hints or []))
+        out = mod.parse(files, **kw)
     problems = check(out, files)
+    if chooses and kw["choose"] is None and ((out.get("data") or {}).get("outOfPocket") or {}).get("payments"):
+        return {"importer": mod.NAME, "problems": [CHOSE_NOTHING]}
     if problems:
         return {"importer": mod.NAME, "problems": problems[:5]}
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
-            "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None}
+            "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None,
+            "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
+            "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None}
 
 
 def parse_with(found, name, files, reported=None):

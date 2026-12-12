@@ -26,6 +26,11 @@ def parse(files) -> dict:      # {"data": {...}, "warnings": ["...", ...]}
 keys, in the fixture folder, in `get(name)`. The file name is free (`csv_labs.py` can have `NAME = "csv"`). Two
 modules with the same `NAME` are both left out, and the error is logged.
 
+`CHOOSES = "actual"` (optional): the importer's rows are chosen from (#1164). `parse(files, choose=None, hints=())`
+returns, beside `data`, `"choices"` (what the review offers: `server/importers/_payments.py`); with no choice it
+returns no payments, and with one only the chosen rows, plus `"choice"` (what was applied, read and kept). The value
+is the format's key in the profile's remembered choices.
+
 ### `files`
 
 What was uploaded, unpacked: a dict of **relative POSIX path inside the upload → absolute path on disk**.
@@ -471,6 +476,7 @@ python -c "from server import importers as i; print(i.run(i.files_in('tests/fixt
 
 | Function | |
 |---|---|
+| `read(found, name, files, cycle, money_out, reported, choose, hints)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. |
 | `importers()` | Every importer module, by `NAME`. A module that fails to import or lacks `NAME`, `LABEL`, `detect` or `parse` is logged and left out, as is one whose `NAME` doesn't match the pattern or is shared with another module. Modules starting with `_`, and `common`, aren't importers. |
 | `get(name)` | One importer by `NAME`. |
 | `files_in(folder)` | The `files` dict for an unpacked upload. |
