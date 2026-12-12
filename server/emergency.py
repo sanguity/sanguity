@@ -8,7 +8,8 @@ suggestions(db, pid, uid) are what the records and About this person offer, each
 with Add in the editor: the allergies with their reactions (or a record's own words that there are none), the blood
 type from a lab result (blood_from_labs: LOINC 882-1 ABO and Rh group, or 883-9 ABO with 10331-7 Rh, or a series named
 so) and the one typed under About this person, the emergency contacts typed there, the current medications with their
-strength typed in and dose (summary._medications: Sanguity's own list, #1091), the active problems as conditions, the care team (the
+strength typed in and dose (summary._medications: Sanguity's own list, #1091), the current conditions (problems.conditions: active,
+recurrence, relapse or no status, the newest record's status), the care team (the
 providers and clinics of the visits and appointments), the insurance plans (#1137, insurance.card_lines) and the key
 documents on file (#1135, keydocs.on_card); the birth date and the latest clinic weight for Personal details. A
 suggestion's key is its section and words hashed: a dose changed is a new suggestion. One already on the card (added
@@ -113,13 +114,9 @@ def blood_from_labs(data):
     return {"type": typ, "said": said, "date": t[:10], "reported": words}
 
 
-def _problems(data):
-    seen = {}
-    for p in (data or {}).get("problems") or []:
-        if isinstance(p, dict) and p.get("type") != "Allergy" and _text(p.get("status")).lower() == "active" and _text(p.get("name")):
-            q = seen.setdefault(_text(p["name"]).lower(), {"name": _text(p["name"]), "date": ""})
-            q["date"] = max(q["date"], str(p.get("date") or "")[:10])
-    return sorted(seen.values(), key=lambda p: p["name"].lower())
+def condition_lines(data):
+    """The names of the current conditions (problems.conditions: active, recurrence, relapse or no status)."""
+    return [c["name"] for c in problems.conditions(data) if c["active"]]
 
 
 def allergy_line(a):
@@ -195,8 +192,8 @@ def suggestions(db, pid, uid):
         add("contacts", contact_line(c), "about")
     for m in summary._medications(data, today):
         add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records")   # name: with its strength
-    for p in _problems(data):
-        add("conditions", p["name"], "records")
+    for line in condition_lines(data):
+        add("conditions", line, "records")
     for line in _providers(data):
         add("careteam", line, "records")
     for i in PARTS["insurance"](db, pid, data):

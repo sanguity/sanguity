@@ -9,6 +9,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
+### Changed
+- Emergency card: the conditions it suggests now include those the records call a recurrence or relapse, or give no status, and
+  leave out one a newer record says has resolved (#1373).
+
 ## [0.3.7] - 2026-12-12
 
 ### Added
