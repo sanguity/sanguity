@@ -239,6 +239,20 @@ class Count(unittest.TestCase):
         self.assertEqual((e["basis"], e["end"]), ("count", "2026-12-11"))
         self.assertEqual(e["fill"]["t"], "2026-11-20", "the latest fill before the count")
 
+    def test_two_strengths_filled_the_same_day_are_one_fill(self):   # Ruling 6: errs early, never 60 days from 30
+        got = supply.merge_fills([rx(1, "2026-11-01", 30, "60 TAB"), rx(2, "2026-11-01", 30, "30 TAB")])
+        self.assertEqual([(f["ids"], f["supply"], f["quantity"], f["qty"]) for f in got], [([1, 2], 30, "30 TAB", (30.0, "tablet"))],
+                         "the smaller quantity kept")
+        self.assertEqual(self.days(rx(1, "2026-11-01", 30, "30 TAB"), rx(2, "2026-11-01", 30, "60 TAB")), ("2026-12-01", 0))
+        mixed = supply.merge_fills([rx(1, "2026-11-01", 30, "30 TAB"), rx(2, "2026-11-01", 30, "150 mL")])
+        self.assertEqual([(f["ids"], f["qty"]) for f in mixed], [([1, 2], None)], "units not comparable: no quantity")
+        self.assertEqual(len(supply.merge_fills([rx(1, "2026-11-01", 30, "30 TAB"), rx(2, "2026-11-02", 30, "60 TAB")])), 2,
+                         "another day: a fill of its own")
+
+    def test_the_shown_fill_is_the_one_the_balance_ends_on(self):   # two fills the same day, supplies apart
+        e = supply.count(med([rx(1, "2026-11-20", 30, "30 TAB"), rx(2, "2026-11-20", 90, "60 TAB")]), self.TWICE, [], T)
+        self.assertEqual((e["basis"], e["end"], e["fill"]["ids"]), ("units", "2027-01-04", [2]))
+
     def test_no_words_of_advice(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
         self.assertEqual([w for w in supply.WORDS.values() if bad.search(w)], [])

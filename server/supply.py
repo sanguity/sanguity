@@ -103,7 +103,9 @@ def _agree(a, b):
 def merge_fills(fills):
     """Fills (kept_fills') as the count goes by them, oldest first: a fill within MERGE_DAYS after the one before it
     (as merged), whose days' supply and quantity each agree with it or one is missing, is that fill (a dispense and its
-    claim; two sources' copies), on the earlier day, each field the first given. Each {t, supply (whole days, or
+    claim; two sources' copies), on the earlier day, each field the first given. Two fills the same day with the same
+    days' supply and different quantities (two strengths, Ruling 6) are one too, with the smaller quantity (none when
+    their units differ): the count errs early. Each {t, supply (whole days, or
     None), quantity (as the records say it), qty ((amount, unit) or None), ids, pharmacies}."""
     out = []
     for f in sorted(fills, key=lambda f: (str(f.get("t")), str(f.get("id")))):
@@ -113,10 +115,16 @@ def merge_fills(fills):
         x = {"t": f["t"], "supply": _days(f.get("supply")), "quantity": quantity, "qty": parse_qty(quantity),
              "ids": [f.get("id")], "pharmacies": [f["pharmacy"]] if isinstance(f.get("pharmacy"), str) and f["pharmacy"] else []}
         prev = out[-1] if out else None
-        if prev and 0 <= (_date(x["t"]) - _date(prev["t"])).days <= MERGE_DAYS \
-                and _agree(prev["supply"], x["supply"]) and _agree(prev["qty"], x["qty"]):
+        gap = (_date(x["t"]) - _date(prev["t"])).days if prev else None
+        strengths = gap == 0 and prev["supply"] is not None and prev["supply"] == x["supply"] and not _agree(prev["qty"], x["qty"])
+        if prev and 0 <= gap <= MERGE_DAYS and _agree(prev["supply"], x["supply"]) and (strengths or _agree(prev["qty"], x["qty"])):
+            if strengths:   # two strengths the same day (Ruling 6): the smaller quantity, none when units differ
+                if prev["qty"][1] != x["qty"][1]:
+                    prev["quantity"] = prev["qty"] = None
+                elif x["qty"][0] < prev["qty"][0]:
+                    prev["quantity"], prev["qty"] = x["quantity"], x["qty"]
             for k in ("supply", "quantity", "qty"):
-                if prev[k] is None:
+                if prev[k] is None and not strengths:
                     prev[k] = x[k]
             prev["ids"] += x["ids"]
             prev["pharmacies"] += [p for p in x["pharmacies"] if p not in prev["pharmacies"]]
@@ -348,7 +356,7 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     if shown is dd:
         fill = d["fill"]
     elif u["from"]["kind"] == "fill":
-        fill = next(f for f in fills if f["t"] == u["from"]["t"])
+        fill = next(f for f in reversed(fills) if f["t"] == u["from"]["t"])   # the last one the balance took in
     else:
         fill = next((f for f in reversed(fills) if f["t"] <= u["from"]["t"]), None)
     out.update(basis=shown["basis"], end=shown["end"], other=other, fill=_fill(fill))
