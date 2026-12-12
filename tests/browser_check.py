@@ -6434,7 +6434,7 @@ def household_check(check, browser, base, cookies):
     page = ctx.new_page()
     page.on("pageerror", lambda e: errs.append(str(e)))
     js = page.evaluate
-    made = {"own": [], "rem": [], "fu": [], "pid": None}
+    made = {"own": [], "rem": [], "fu": [], "pid": None, "pid4": None}
     keys = []
     send = """([path, method, body]) => fetch('api/profiles/1/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
       body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
@@ -6458,6 +6458,8 @@ def household_check(check, browser, base, cookies):
         made["fu"] = [f["id"] for f in js(send, ["data", "GET", None])["followups"] if f["text"] == fu_text]
         vp = js("fetch('api/profiles', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Viewer check 1669'})}).then(r => r.json())")
         made["pid"] = vp["id"]
+        fp = js("fetch('api/profiles', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Fourth check 1669'})}).then(r => r.json())")
+        made["pid4"] = fp["id"]
         sdb = dbm.connect()
         sdb.execute("UPDATE memberships SET role='viewer' WHERE profile_id=?", (made["pid"],))
         sdb.commit()
@@ -6475,7 +6477,7 @@ def household_check(check, browser, base, cookies):
         page.wait_for_selector("#hh-1 .doselist", timeout=20000)
         secs = js("[...document.querySelectorAll('#hhList > section')].map(s => [s.id, s.querySelector('h2').textContent])")
         check("Household (household 3): a section per profile, each headed by its name and your role",
-              any(i == "hh-1" and t.endswith("(you're an owner)") for i, t in secs) and any(t.startswith("Viewer check 1669 (you can view)") for _, t in secs), secs)
+              ["hh-1", "My records (you're an owner)"] in secs and any(t.startswith("Viewer check 1669 (you can view)") for _, t in secs), secs)
         vid = next(i for i, t in secs if t.startswith("Viewer check 1669"))
         v = js("id => { const s = document.getElementById(id); return [s.textContent, s.querySelectorAll('.dose-quick, button[aria-label^=\"Mark done\"]').length]; }", vid)
         check("…the viewer's section: no Log or Mark done, and says why", "so its owners and editors log its doses" in v[0] and v[1] == 0, v)
@@ -6483,14 +6485,16 @@ def household_check(check, browser, base, cookies):
         check("…agreement: Household's doses for today are Today's", hh == today and len(hh) >= 1, [hh, today])
         page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Taken')")
         page.wait_for_selector(f"#hh-1 [data-dose-row='{k0}'].logged", timeout=10000)
+        hh_got = js("k => document.querySelector(`#hh-1 [data-dose-row=\"${k}\"] .dose-got`).textContent", k0)
         got = js("k => ({focus: document.activeElement.matches(`#hh-1 [data-dose-row=\"${k}\"] .dose-med`), toast: [...document.querySelectorAll('.sg-toast')].map(t => t.textContent).join(' ')})", k0)
         check("…Taken there: the row says so, focus on its medication, the toast naming whose dose it was",
-              got["focus"] and "Household 1669 for " in got["toast"], got)
+              got["focus"] and "Household 1669 for My records" in got["toast"], got)
         page.goto(base + "/?profile=1")
         page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
         js("switchTab('medications')")
-        page.wait_for_selector(f"#medToday [data-dose-row='{k0}'].logged", timeout=10000)
-        check("…and Medications → Today shows it logged", True)
+        page.wait_for_selector("#medToday li.dose-today", timeout=10000)
+        td_got = js("k => document.querySelector(`#medToday [data-dose-row=\"${k}\"].logged .dose-got`)?.textContent || null", k0)
+        check("…and Medications → Today shows it logged, as Household does", td_got is not None and td_got == hh_got, [td_got, hh_got])
         # As needed: Log a dose in a dialog, a double submit logging one
         page.goto(base + "/household.html")
         page.wait_for_selector("#hh-1 .doselist", timeout=20000)
@@ -6498,7 +6502,7 @@ def household_check(check, browser, base, cookies):
         page.wait_for_selector("dialog[open] form.jform", timeout=5000)
         page.dblclick("dialog[open] form.jform button[type=submit]")
         page.wait_for_selector("dialog[open]", state="detached", timeout=10000)
-        page.wait_for_selector(f"#hh-1 [data-dose-row='{ko}'] .dose-got", timeout=10000)
+        page.wait_for_function("k => document.querySelector(`#hh-1 [data-dose-row=\"${k}\"] .dose-got`)?.textContent.includes('4 mg')", arg=ko, timeout=10000)
         n = len([d for d in js(send, ["medications/doses", "GET", None])["doses"] if d["med"] == o])
         said = js("k => document.querySelector(`#hh-1 [data-dose-row=\"${k}\"] .dose-got`).textContent", ko)
         check("…a double submit logs one dose, and the row says what was logged", n == 1 and "4 mg" in said, [n, said])
@@ -6524,7 +6528,7 @@ def household_check(check, browser, base, cookies):
         page.on("request", lambda r: reqs.append((r.method, r.url)) if "/api/" in r.url and r.method != "GET" else None)
         js("hhDraw({...HH.answer, day: '2000-01-01'})")
         off = js("[!!document.querySelector('.hh-offday'), !document.querySelector('#hh-1 .dose-quick')]")
-        js("""() => { const s = hhSection(HH.answer.profiles[0], {day: '2000-01-01'}); document.body.append(s);
+        js("""() => { const s = hhSection(HH.answer.profiles.find(p => p.id === 1), {day: '2000-01-01'}); document.body.append(s);
             s.querySelector('.dose-quick button').click(); }""")
         page.wait_for_function("[...document.querySelectorAll('.sg-toast')].some(t => t.textContent.includes('It\\'s a new day'))", timeout=10000)
         check("…a list whose day ended logs nothing, and Household is drawn again for today",
@@ -6534,7 +6538,14 @@ def household_check(check, browser, base, cookies):
         # the keyboard
         page.reload()
         page.wait_for_selector("#hh-1 .doselist", timeout=20000)
-        js("document.getElementById('hh-1').querySelector('.hh-toggle').focus()")
+        js("document.activeElement.blur()")
+        reached = False
+        for _ in range(80):   # Tab from the top of the page to the first section's heading button
+            page.keyboard.press("Tab")
+            if js("document.activeElement.matches('#hh-1 .hh-toggle')"):
+                reached = True
+                break
+        check("…the keyboard: Tab from the top of the page reaches the first section's heading button", reached)
         page.keyboard.press("Enter")
         closed = js("[document.querySelector('#hh-1 .hh-toggle').getAttribute('aria-expanded'), document.querySelector('#hh-1 .hh-body').hidden]")
         page.keyboard.press("Enter")
@@ -6547,8 +6558,19 @@ def household_check(check, browser, base, cookies):
         check("…axe, dark: no serious finding", not serious, serious)
         js("delete document.documentElement.dataset.theme")
         page.set_viewport_size({"width": 390, "height": 844})
+        page.reload()   # a phone's first draw: the 4th section closed
+        page.wait_for_selector("#hh-1 .doselist", timeout=20000)
         wide = js("document.documentElement.scrollWidth <= innerWidth")
         check("…at 390 px nothing scrolls sideways", wide, js("[document.documentElement.scrollWidth, innerWidth]"))
+        n_sec = js("document.querySelectorAll('#hhList > section').length")
+        s4 = "#hhList > section:nth-of-type(4) .hh-toggle"
+        shut = n_sec >= 4 and js(f"document.querySelector('{s4}').getAttribute('aria-expanded')") == "false"
+        check("…on a phone the 4th section starts closed", shut, n_sec)
+        page.click(s4)
+        js("hhLoad()")
+        page.wait_for_timeout(500)
+        check("…and one the person opened stays open when the page is drawn again",
+              js(f"document.querySelector('{s4}').getAttribute('aria-expanded')") == "true")
         page.set_viewport_size({"width": 1400, "height": 900})
         # offline
         c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
@@ -6576,6 +6598,8 @@ def household_check(check, browser, base, cookies):
             tidy(f"remove medication {i}", js, send, [f"medications/own/{i}", "DELETE", None])
         for i in made["fu"]:
             tidy(f"remove follow-up {i}", js, send, [f"followups/{i}", "DELETE", None])
+        if made["pid4"]:
+            tidy("delete the fourth profile", js, "p => fetch('api/profiles/' + p, {method: 'DELETE', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({confirm_name: 'Fourth check 1669'})})", made["pid4"])
         if made["pid"] and sdb is not None:
             tidy("put the membership back", lambda: (sdb.execute("UPDATE memberships SET role='owner' WHERE profile_id=?", (made["pid"],)), sdb.commit()))
             tidy("delete the profile", js, "p => fetch('api/profiles/' + p, {method: 'DELETE', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({confirm_name: 'Viewer check 1669'})})", made["pid"])

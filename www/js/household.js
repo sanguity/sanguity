@@ -4,7 +4,7 @@
    answer made into the inputs doseList draws. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
-const HH = {answer: null, seen: null, closed: new Set()};
+const HH = {answer: null, seen: null, closed: new Set(), seeded: false, marking: new Set()};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 
 const hhRole = role => role === "owner" ? "you're an owner" : role === "editor" ? "you're an editor" : role === "viewer" ? "you can view" : role;
@@ -99,14 +99,19 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
 
 // a follow-up marked done: PATCH with done alone (no version, #1563); the answer drawn again without it
 async function hhMark(p, f, msg) {
-  sayIn(msg, "Saving…");
-  let r, j;
-  try { r = await api(`profiles/${p.id}/followups/${f.id}`, {method: "PATCH", body: JSON.stringify({done: true})}); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't mark it done (${r.status}).`, true); return; }
-  sayIn(msg, "");
-  announce("Marked done: " + f.text + ".");
-  hhLoad();
+  const key = `${p.id}/${f.id}`;
+  if (HH.marking.has(key)) return;   // a second click while the first is on its way sends nothing
+  HH.marking.add(key);
+  try {
+    sayIn(msg, "Saving…");
+    let r, j;
+    try { r = await api(`profiles/${p.id}/followups/${f.id}`, {method: "PATCH", body: JSON.stringify({done: true})}); j = await r.json().catch(() => ({})); }
+    catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't mark it done (${r.status}).`, true); return; }
+    sayIn(msg, "");
+    announce("Marked done: " + f.text + ".");
+    hhLoad();
+  } finally { HH.marking.delete(key); }
 }
 
 // the log form for As needed's Log a dose, in a dialog (nav.js phoneSheet's look); a second submit is held (hhSender)
@@ -128,6 +133,14 @@ function hhSheet(p, med, preset) {
 const HH_OFF_DAY = "This device's day isn't the one Household is drawn for, so doses are logged on each profile's own page for now. Your time zone is under Settings → You → Display.";
 const HH_MOST = 30;
 
+/* the first draw only: on a phone the 4th and later profiles' sections start closed, as HH.closed (closed ones stay
+   closed across redraws, and one the person opened stays open) */
+function hhSeed(profiles) {
+  if (HH.seeded) return;
+  HH.seeded = true;
+  if (PHONE.matches) profiles.slice(3).forEach(p => HH.closed.add(p.id));
+}
+
 function hhDraw(answer) {
   const list = document.getElementById("hhList"), was = document.activeElement;
   // focus kept across the redraw: the element with the same name in the same section, else the row's medication, else the heading's button
@@ -138,7 +151,8 @@ function hhDraw(answer) {
   const kids = [];
   if (!same) kids.push(el("p", {class: "hint hh-offday", role: "status", text: HH_OFF_DAY}));
   if (profiles.length === 1) kids.push(el("p", {class: "hint", text: "Household lists every profile you look after; you have one."}));
-  profiles.forEach((p, i) => kids.push(hhSection(p, {day: answer.day, away: OFFLINE.on, write: same, open: !HH.closed.has(p.id) && !(PHONE.matches && i >= 3)})));
+  hhSeed(profiles);
+  profiles.forEach(p => kids.push(hhSection(p, {day: answer.day, away: OFFLINE.on, write: same, open: !HH.closed.has(p.id)})));
   if (answer.more > 0) kids.push(el("p", {class: "hint", text: `${answer.more} more profiles aren't shown: Household lists ${HH_MOST} at most.`}));
   list.replaceChildren(...kids);
   if (!keep) return;
