@@ -196,7 +196,7 @@ async function hhStart() {
   { const w = plainHttpWarning(); if (w) { const b = document.getElementById("insecure"); b.textContent = w; b.hidden = false; } }
   SgNav.profiles(me.profiles);
   const pick = document.getElementById("profile");
-  if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + pick.value; });
+  if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + encodeURIComponent(pick.value); });
   await hhLoad();
   setInterval(() => { if (HH.seen && zToday() !== HH.seen) hhLoad(); }, 30000);
 }
