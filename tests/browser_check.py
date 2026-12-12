@@ -31343,7 +31343,7 @@ def main():
                   and {"Log a dose", "Upload files", "New share link"} <= {t for g, t in empty if g == "Actions"}
                   and bool({"Dark mode", "Light mode"} & {t for g, t in empty if g == "Actions"})
                   and [t for g, t in empty if g == "Records tabs"] == ["Overview", "Body and activity", "Medications", "Timeline", "Documents", "Labs", "Costs"]
-                  and [t for g, t in empty if g == "Pages"] == ["Sources", "My records' profile", "Settings", "Getting started"], [js(pal_aria), empty])   # (Account and Admin in Settings, #991; the profile's page, Sharing before, #1166, by its one name, #1273)
+                  and [t for g, t in empty if g == "Pages"] == ["Sources", "My records' profile", "Settings", "Household", "Getting started"], [js(pal_aria), empty])   # (Household's page, #1669, for an account on two or more profiles, as this one is; Account and Admin in Settings, #991; the profile's page, Sharing before, #1166, by its one name, #1273)
             page.keyboard.press("Escape")
             check("…Escape closes it, focus back where it was", not js("document.querySelector('dialog.palette').open") and js("document.activeElement.id") == "tab-overview")
             pal_theme = {}
