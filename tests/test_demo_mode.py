@@ -109,14 +109,16 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 266)
+        self.assertEqual(len(rp.DEMO), 268)   # 266, and Waiting for you's two (needs-a-look 1)
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
         self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 36
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 19
-        self.assertEqual(len(by(rp.HIDDEN)), 204)
+        self.assertEqual(len(by(rp.HIDDEN)), 206)
+        self.assertLessEqual({("GET", "/api/profiles/{pid}/look"), ("GET", "/api/profiles/{pid}/look/count")}, by(rp.HIDDEN),
+                             "Waiting for you is an editor's (demo-mode §5.3)")
 
     def test_route_of_finds_each_route(self):
         for m, t in rp.api_pairs(main.app):

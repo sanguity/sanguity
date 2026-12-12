@@ -157,6 +157,7 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/jobs"): HIDDEN, ("GET", "/api/profiles/{pid}/jobs/{jid}"): HIDDEN,
     ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): HIDDEN, ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): HIDDEN,
     ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/look"): HIDDEN, ("GET", "/api/profiles/{pid}/look/count"): HIDDEN,   # Waiting for you: editors'
     ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): HIDDEN, ("PUT", "/api/profiles/{pid}/imports/{iid}/name"): HIDDEN,
     ("GET", "/api/profiles/{pid}/edits"): HIDDEN, ("POST", "/api/profiles/{pid}/edits"): HIDDEN,
     ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): HIDDEN, ("GET", "/api/profiles/{pid}/edits/similar"): HIDDEN,
