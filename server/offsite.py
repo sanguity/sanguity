@@ -13,13 +13,18 @@ Keys (derived when needed, never stored):
           copy and a copy's key id (crypto.key_id(K_out)) says nothing about the data key's own id.
 What is stored: nothing here. Data keys stay in the key file, as today.
 
+Recovery phrase: 16 random bytes (128 bits) written as 10 words of EFF's large wordlist (server/wordlist/, CC BY 3.0),
+a base-7776 number, most significant word first, as in diceware: an encoding, not cryptography. Ten words could hold
+about 129.25 bits, so a 10-word value of 2^128 or more is refused as not a phrase, which catches many typos.
+PhraseError names a word's position, never the word.
+
 Names: a copy of sanguity-backup-YYYYMMDD-HHMMSS.tar.gz is stored as the same name plus ".sge"; check_name binds that
 name to the backup's manifest, so a copy renamed or swapped at the provider is refused.
 
 Unsealing fails closed: the plaintext goes to dest + ".part" (mode 600, made new), which becomes dest only after the
 last chunk authenticates; on any failure nothing is left behind and Refused is raised.
 """
-import datetime, hashlib, os, re
+import datetime, functools, hashlib, itertools, os, re, secrets
 from collections import namedtuple
 
 from cryptography.exceptions import InvalidTag
@@ -34,6 +39,10 @@ NAME = re.compile(r"^sanguity-backup-\d{8}-\d{6}\.tar\.gz\.sge$")
 SUFFIX = ".sge"
 _HEAD = 19   # SGS1: magic (4), key id (4), nonce prefix (7), chunk size (4)
 _STAMP = re.compile(r"^sanguity-backup-(\d{8}-\d{6})\.tar\.gz(?:\.sge)?$")
+PHRASE_BYTES, PHRASE_WORDS, BASE = 16, 10, 7776
+_WORDLIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wordlist", "eff-large.txt")
+_LINE = re.compile(r"(\d{5})\t([a-z]+(?:-[a-z]+)*)")
+_NUMBER = re.compile(r"\d+\.?")   # "1", "3.": a sheet's numbering, dropped
 
 Sealed = namedtuple("Sealed", "size sha256 key_id")   # the sealed file's size, SHA-256 (hex), outer key id (8 hex)
 
@@ -190,3 +199,81 @@ def unseal_file(src, dest, data_keys=None):
                 raise
             return head[4:8].hex()
     raise Refused(Refused.DAMAGED) from None
+
+
+# ---------------------------------------------------------------- the recovery phrase
+
+class PhraseError(ValueError):
+    """Words that aren't a recovery phrase. The message names a word's position, never the word."""
+
+
+@functools.cache
+def words():
+    """The 7,776 recovery words, in the list's order (EFF's large wordlist, as published)."""
+    try:
+        with open(_WORDLIST, "rb") as f:
+            text = f.read().decode("ascii")
+    except (OSError, UnicodeDecodeError):
+        raise RuntimeError("the recovery wordlist is damaged") from None
+    lines = text.split("\n")
+    dice = ("".join(d) for d in itertools.product("123456", repeat=5))
+    out = []
+    if lines[-1] == "":
+        lines.pop()
+        for line, want in zip(lines, dice):
+            m = _LINE.fullmatch(line)
+            if m is None or m.group(1) != want:
+                break
+            out.append(m.group(2))
+    if len(lines) != BASE or len(out) != BASE or len(set(out)) != BASE:
+        raise RuntimeError("the recovery wordlist is damaged") from None
+    return tuple(out)
+
+
+@functools.cache
+def _index():
+    return {w: i for i, w in enumerate(words())}
+
+
+def words_of(entropy):
+    """The 10 words for 16 bytes: the bytes as one big-endian number, written in base 7776, most significant first."""
+    if not isinstance(entropy, (bytes, bytearray)) or len(entropy) != PHRASE_BYTES:
+        raise ValueError("A recovery phrase is made from 16 bytes.") from None
+    n, w, out = int.from_bytes(entropy, "big"), words(), []
+    for _ in range(PHRASE_WORDS):
+        n, d = divmod(n, BASE)
+        out.append(w[d])
+    return out[::-1]
+
+
+def entropy_of(text):
+    """The 16 bytes a recovery phrase stands for. text: the phrase as typed (any case; words split by spaces, line
+    breaks or commas; a sheet's numbers such as "1" or "3." left out) or a sequence of words. PhraseError otherwise."""
+    if not isinstance(text, str):
+        text = list(text)
+        if not all(isinstance(x, str) for x in text):
+            raise TypeError("A recovery phrase is words.") from None
+        text = " ".join(text)
+    tokens = [t for t in re.split(r"[\s,]+", text.casefold()) if t and not _NUMBER.fullmatch(t)]
+    if len(tokens) != PHRASE_WORDS:
+        raise PhraseError(f"A recovery phrase is 10 words; that was {len(tokens)}.") from None
+    index, n = _index(), 0
+    for k, t in enumerate(tokens, 1):
+        d = index.get(t)
+        if d is None:
+            raise PhraseError(f"Word {k} isn't one of the recovery words.") from None
+        n = n * BASE + d
+    if n >= 1 << (8 * PHRASE_BYTES):
+        raise PhraseError("Those words aren't a recovery phrase: check them against the sheet.") from None
+    return n.to_bytes(PHRASE_BYTES, "big")
+
+
+def new_phrase():
+    """(16 random bytes, their 10 words)."""
+    entropy = secrets.token_bytes(PHRASE_BYTES)
+    return entropy, words_of(entropy)
+
+
+def positions():
+    """Two different word positions (1-10), sorted, to ask for back when the phrase is confirmed."""
+    return tuple(sorted(secrets.SystemRandom().sample(range(1, PHRASE_WORDS + 1), 2)))
