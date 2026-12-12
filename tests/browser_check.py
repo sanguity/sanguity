@@ -1827,6 +1827,41 @@ def profile_page_check(browser, base, cookies, check):
     return errs
 
 
+def sidebar_foot_check(browser, base, cookies, check):
+    """(#1807) The sidebar at 1400 x 900 with text at 200%: its last Manage link, scrolled to or focused, is clear of the
+    sticky foot (Add and your menu) that sat over it, light and dark. Returns script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs, got = ctx.new_page(), [], {}
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    geo = """() => { const h = document.querySelector('header.topbar'), a = [...h.querySelectorAll('.side-manage>a')].filter(x => x.checkVisibility()).at(-1),
+        f = h.querySelector('.bar-menus').getBoundingClientRect(), r = a.getBoundingClientRect();
+        return {link: a.textContent.trim(), linkBottom: Math.round(r.bottom), footTop: Math.round(f.top), clear: r.bottom <= f.top + 0.5 && r.top >= 0}; }"""
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+        pg.evaluate("document.documentElement.style.fontSize = '200%'")
+        for theme in ("light", "dark"):
+            pg.evaluate("t => { document.documentElement.dataset.theme = t }", theme)
+            pg.wait_for_timeout(300)
+            pg.evaluate("document.activeElement.blur(); document.querySelector('header.topbar').scrollTop = 0")
+            pg.evaluate("[...document.querySelectorAll('header.topbar .side-manage>a')].filter(x => x.checkVisibility()).at(-1).focus()")
+            pg.wait_for_timeout(300)
+            got[theme + " focused"] = pg.evaluate(geo)
+            pg.evaluate("document.querySelector('header.topbar').scrollTop = 0")
+            pg.evaluate("[...document.querySelectorAll('header.topbar .side-manage>a')].filter(x => x.checkVisibility()).at(-1).scrollIntoView({block: 'nearest'})")
+            pg.wait_for_timeout(300)
+            got[theme + " scrolled"] = pg.evaluate(geo)
+            got[theme + " axe"] = [a for a in axe_check(pg, f"sidebar at 200%, {theme}")[0] if "target-size" in a or "obscured" in a]
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        ctx.close()
+    check("(#1807) the sidebar's last Manage link, scrolled to or focused at 200% text, is clear of its foot, light and dark, and axe finds none obscured",
+          "stopped" not in got and all(v["clear"] if isinstance(v, dict) else not v for v in got.values()), got)
+    return errs
+
+
 def meds_stopped_check(browser, base, cookies, check):
     """Stopped taking (#1161, medmine.js mmTakingForm), as an owner whose sign-in cookies are given, on profile 1: a
     current medication of the records, its drawer's Stopped taking opens the form (focus on the day, today; each field
@@ -7679,6 +7714,8 @@ def main():
             check("…nor on the profile's own page, from its old addresses and the palette (#1166)", not errs1166, errs1166)
             errs_pal = palette_before_profile_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
             check("…nor in the palette opened before the page knew its profile", not errs_pal, errs_pal)
+            errs1807 = sidebar_foot_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+            check("…nor in the sidebar's foot over its last link at 200% text (#1807)", not errs1807, errs1807)
             # the Sharing page (#168): its sidebar, each part drawn by its own script
             strict.goto(base + "/sharing.html#summary")   # the visit summary (#48)
             strict.wait_for_selector("#build:not([hidden]) #sumSections input", timeout=10000)
