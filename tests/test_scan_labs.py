@@ -7,7 +7,7 @@ only.
   python3 tests/test_scan_labs.py
   python3 tests/test_scan_labs.py Lines.test_the_quest_table_read_exactly
 """
-import json, math, os, re, struct, sys, tempfile, threading, time, unittest, zlib
+import json, math, os, re, secrets, struct, sys, tempfile, threading, time, unittest, zlib
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +31,7 @@ with open(os.path.join(FAKE_DATA, "eng.traineddata"), "wb") as f:
 
 sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
 import generate   # noqa: E402
-from server import diagnostic, ocr, ocr_lines   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, diagnostic, history, jobs, ocr, ocr_lines, profiles as prof, uploads   # noqa: E402
 from server import importers as reg   # noqa: E402
 from server.importers import pdf_labs, scan_labs, scan_read   # noqa: E402
 from server.importers.pdf_layouts import quest   # noqa: E402
@@ -599,6 +599,254 @@ class Importer(unittest.TestCase):
         self.assertEqual((got["importer"], got["problems"], len(rows(got["data"]))), ("scan-labs", [], 27))
         got = reg.read(lambda name: None, "pdf-labs", {"quest-report.pdf": QUEST_PDF}, False, scan=scan_of(SCANNED))
         self.assertEqual((got["importer"], got["problems"]), ("pdf-labs", []))   # its parse(files) takes no scan
+
+
+PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle"}
+_ready = {}
+
+
+def ready():
+    """The key, the database, three fictional accounts and two profiles, once: (uids, robin's profile, lee's); kim
+    views robin's."""
+    if not _ready:
+        crypto.make_key_file(os.environ["SANGUITY_KEY_FILE"])
+        dbm.init()
+        db = dbm.connect()
+        atrest.load_pepper(db)
+        uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
+        pid = prof.create_profile(db, "Robin (fictional)", owner_id=uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uid["kim"], pid))
+        _ready.update(uid=uid, pid=pid, other=prof.create_profile(db, "Lee (fictional)", owner_id=uid["lee"]))
+        db.close()
+    return _ready["uid"], _ready["pid"], _ready["other"]
+
+
+def one(sql, *args):
+    db = dbm.connect()
+    try:
+        r = db.execute(sql, args).fetchone()
+        return r[0] if r else None
+    finally:
+        db.close()
+
+
+def stored(pid, data, ext):
+    """A document of pid's as an import keeps one: its file sealed in the profile's folder, its row in documents."""
+    doc = secrets.token_urlsafe(16)
+    path = os.path.join(config.DATA_DIR, "profiles", str(pid), "documents-test", f"{doc}.{ext}")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    crypto.write_file(path, data)
+    db = dbm.connect()
+    db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, ?)", (doc, pid, crypto.enc(path), ext))
+    db.close()
+    return doc
+
+
+def run(pid, jid):   # the worker's turn, taken here (jobs._q is None in these tests)
+    jobs.run(jid)
+    db = dbm.connect()
+    try:
+        return jobs.get(db, pid, jid)
+    finally:
+        db.close()
+
+
+def save(pid, jid, uid):
+    db = dbm.connect()
+    try:
+        jobs.confirm(db, pid, jid, uid)
+    finally:
+        db.close()
+    return run(pid, jid)
+
+
+def start(pid, doc, uid):
+    db = dbm.connect()
+    try:
+        return jobs.read_results(db, pid, doc, uid)
+    finally:
+        db.close()
+
+
+def held(pid, jid):   # the results a preview holds, as (name, value, unit, range, flag)
+    data = json.loads(crypto.read_file(jobs.preview_path(pid, jid)))["data"]
+    return sorted(tuple(r) for r in rows(data))
+
+
+def want(names):
+    return sorted((r["name"], r["value"], r["unit"], r["range"], r["flag"]) for r in TRUTH[0] if r["name"] in names)
+
+
+def pdf_imported(pid, uid):   # the fictional Quest PDF imported as pdf-labs: its document's id
+    db = dbm.connect()
+    up = uploads.create(db, pid, uid)
+    with open(QUEST_PDF, "rb") as f:
+        uploads.add_file(db, pid, up, "quest-report.pdf", f)
+    uploads.finish(db, pid, up)
+    jid = jobs.submit(db, pid, up, uid, "pdf-labs")
+    db.close()
+    run(pid, jid)
+    save(pid, jid, uid)
+    return one("SELECT id FROM documents WHERE profile_id=? AND ext='pdf' ORDER BY rowid DESC LIMIT 1", pid)
+
+
+class Job(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.uid, _, cls.other = ready()
+        cls.robin = cls.uid["robin"]
+
+    def setUp(self):
+        db = dbm.connect()   # a profile of its own for each test: what one saves is no duplicate for the next
+        self.pid = prof.create_profile(db, "Robin's copy (fictional)", owner_id=self.robin)
+        db.close()
+        p = mock.patch.object(jobs, "_q", None)   # each job run here, in turn (run)
+        p.start()
+        self.addCleanup(p.stop)
+        open(LOG, "w").close()
+        control(tsv=tsv(placed(generate.quest()[0])))   # the stand-in reads page 1 of the fictional report
+
+    def test_a_scanned_page_reaches_its_review_and_is_saved(self):
+        doc, docs = stored(self.pid, SCAN_PNG, "png"), one("SELECT COUNT(*) FROM documents WHERE profile_id=?", self.pid)
+        jid = start(self.pid, doc, self.robin)
+        j = run(self.pid, jid)
+        self.assertEqual((j["state"], j["importer"], j["label"], j["counts"]["results"]),
+                         ("preview", "scan-labs", "Lab results read from a scanned report", 20), j)
+        self.assertNotIn("document", j["counts"]["kinds"])
+        self.assertEqual(held(self.pid, jid), want(PAGE1))
+        results = one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid)
+        j = save(self.pid, jid, self.robin)
+        self.assertEqual(j["state"], "done", j)
+        self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid) - results, 20)
+        self.assertEqual(one("SELECT format || '/' || origin FROM imports WHERE id=?", j["import_id"]), "scan-labs/upload")
+        self.assertEqual(one("SELECT COUNT(*) FROM documents WHERE profile_id=?", self.pid), docs, "no second copy")
+
+    def test_a_text_pdf_is_read_without_text_recognition(self):
+        doc = stored(self.other, open(QUEST_PDF, "rb").read(), "pdf")
+        with mock.patch.object(ocr, "TESSERACT", "off"):
+            jid = start(self.other, doc, self.uid["lee"])
+            j = run(self.other, jid)
+        self.assertEqual((j["state"], j["counts"]["results"]), ("preview", 27), j)
+        self.assertEqual(held(self.other, jid), want({r["name"] for r in TRUTH[0]}))
+        self.assertEqual(runs(), [], "no recognition for a PDF's own text")
+
+    def test_a_report_read_again_is_all_duplicates(self):   # design 2: "a scan read twice making doubled results"
+        doc = pdf_imported(self.pid, self.robin)
+        j = run(self.pid, start(self.pid, doc, self.robin))
+        self.assertEqual((j["state"], j["new"]), ("preview", False), j)
+
+    def test_why_a_read_failed(self):
+        before = one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid)
+        for data, patch, why in ((SCAN_PNG, mock.patch.object(ocr, "TESSERACT", "off"), "off"),
+                                 (b"\x89PNG not a picture", mock.patch.object(ocr, "LAYER_CHARS", ocr.LAYER_CHARS), "unreadable")):
+            if why == "off":   # the job is started while text recognition is there, and runs without it
+                jid = start(self.pid, stored(self.pid, data, "png"), self.robin)
+            else:
+                jid = start(self.pid, stored(self.pid, data, "png"), self.robin)
+            with patch:
+                j = run(self.pid, jid)
+            self.assertEqual((j["state"], j["message"]), ("failed", scan_labs.NOT_READ[why] + " Nothing was saved."), why)
+        self.assertEqual(one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid), before, "a failed read's upload goes")
+
+    def test_what_a_read_refuses(self):
+        def refused(pid, doc, uid=self.robin):
+            with self.assertRaises(jobs.Refused) as e:
+                start(pid, doc, uid)
+            return e.exception.status, str(e.exception)
+        page, doc = stored(self.pid, b"<p>A fictional letter</p>", "html"), stored(self.pid, SCAN_PNG, "png")
+        self.assertEqual(refused(self.pid, "no-such-document")[0], 404)
+        self.assertEqual(refused(self.other, doc, self.uid["lee"])[0], 404)   # another profile's document
+        self.assertEqual(refused(self.pid, page)[0], 400)
+        with mock.patch.object(ocr, "TESSERACT", "off"):
+            self.assertEqual(refused(self.pid, doc), (409, "This server has no text recognition, so it can't read a scanned picture."))
+        with mock.patch.object(ocr, "MAX_BYTES", 10):   # weakened: the 200 MB cap, met by a small file
+            self.assertEqual(refused(self.pid, doc)[0], 400)
+        uploads_before = one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid)
+        with mock.patch.object(uploads, "max_file", lambda: 10):   # weakened: the upload limit, met by a small file
+            self.assertEqual(refused(self.pid, doc)[0], 413)
+        self.assertEqual(one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid), uploads_before)
+        jid = start(self.pid, doc, self.robin)
+        self.assertEqual(refused(self.pid, doc), (409, jobs.READING_ALREADY))   # queued
+        run(self.pid, jid)
+        self.assertEqual(refused(self.pid, doc), (409, jobs.READING_ALREADY))   # in its review
+        db = dbm.connect()
+        jobs.discard(db, self.pid, jid, None)
+        db.close()
+        self.assertIsInstance(start(self.pid, doc, self.robin), int, "cancelled, it can be read again")
+
+    def test_a_second_press_inside_the_transaction_makes_no_second_job(self):
+        doc = stored(self.pid, SCAN_PNG, "png")
+        real, calls = jobs.reading_job, []
+        def racing(db, pid, d):   # the first check sees nothing; by the second, another press has made its job
+            calls.append(1)
+            return None if len(calls) == 1 else 999
+        before = one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid)
+        jobs_before = one("SELECT COUNT(*) FROM jobs WHERE profile_id=?", self.pid)
+        with mock.patch.object(jobs, "reading_job", racing):
+            with self.assertRaises(jobs.Refused) as e:
+                start(self.pid, doc, self.robin)
+        self.assertEqual((e.exception.status, str(e.exception)), (409, jobs.READING_ALREADY))
+        self.assertEqual(one("SELECT COUNT(*) FROM jobs WHERE profile_id=?", self.pid), jobs_before)
+        self.assertEqual(one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid), before)
+
+    def test_the_copy_is_sealed(self):
+        jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin)
+        db = dbm.connect()
+        up = db.execute("SELECT upload_id FROM jobs WHERE id=?", (jid,)).fetchone()[0]
+        folder = uploads.folder(self.pid, up)
+        db.close()
+        files = [os.path.join(folder, f) for f in os.listdir(folder)]
+        self.assertTrue(files)
+        for f in files:
+            with open(f, "rb") as h:
+                self.assertNotIn(b"\x89PNG", h.read(64), "no plain picture on disk")
+
+    def test_the_stage_while_it_reads(self):
+        jid, seen, real = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin), [], ocr.layout
+        def spy(*a):
+            db = dbm.connect()
+            seen.append(jobs.get(db, self.pid, jid)["stage"])
+            db.close()
+            return real(*a)
+        with mock.patch.object(ocr, "layout", spy):
+            run(self.pid, jid)
+        self.assertEqual(seen, ["reading"])
+
+    def test_the_copy_is_read_though_the_document_goes(self):
+        doc = stored(self.pid, SCAN_PNG, "png")
+        jid = start(self.pid, doc, self.robin)
+        path = crypto.dec(one("SELECT path FROM documents WHERE id=?", doc))
+        db = dbm.connect()
+        db.execute("DELETE FROM documents WHERE id=?", (doc,))
+        db.close()
+        os.remove(path)
+        self.assertEqual(run(self.pid, jid)["state"], "preview")
+
+    def test_undo_keeps_the_document(self):
+        doc = stored(self.pid, SCAN_PNG, "png")
+        jid = start(self.pid, doc, self.robin)
+        results = one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid)
+        run(self.pid, jid)
+        j = save(self.pid, jid, self.robin)
+        up = one("SELECT upload_id FROM jobs WHERE id=?", jid)
+        db = dbm.connect()
+        history.undo(db, self.pid, j["import_id"], db.execute("SELECT * FROM users WHERE id=?", (self.robin,)).fetchone())
+        db.close()
+        self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid), results)
+        self.assertEqual(one("SELECT state FROM uploads WHERE id=?", up), "discarded", "its copy goes with it (#1533)")
+        self.assertTrue(os.path.isfile(crypto.dec(one("SELECT path FROM documents WHERE id=?", doc))), "the document stays")
+
+    def test_the_stored_text_is_never_read(self):   # design 6's last row: document_text isn't selected (a query spy)
+        seen, real = [], dbm.connect
+        def spied(*a, **k):
+            c = real(*a, **k)
+            c.set_trace_callback(seen.append)
+            return c
+        doc = stored(self.pid, SCAN_PNG, "png")
+        with mock.patch.object(dbm, "connect", spied):
+            run(self.pid, start(self.pid, doc, self.robin))
+        self.assertTrue(seen)
+        self.assertEqual([q for q in seen if "document_text" in q], [])
 
 
 class Tolerant(unittest.TestCase):
