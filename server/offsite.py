@@ -42,7 +42,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
-from . import crypto
+from . import clock, crypto
 
 INFO = b"sanguity offsite v1"
 _BACKUP = re.compile(r"^sanguity-backup-\d{8}-\d{6}\.tar\.gz$")   # backup.NAME (a test pins that they agree)
@@ -512,3 +512,50 @@ def remember_keys(db, needed):
         dbm.meta_set(db, KEYS_META, crypto.enc(json.dumps([base64.b64encode(k).decode("ascii") for k in keep]))
                      if keep else None)
     return keep
+
+
+def keep(names, today=None, daily=7, weekly=4, monthly=12, protect=()):
+    """The names of copies to keep, grandfather-father-son, by each backup's own time (its name's stamp). Pure, and it
+    errs toward keeping: names are backup names (backup.NAME), and any other raises ValueError, so a stray object can
+    never fall into "delete the rest". Kept: every copy dated after today (a clock that ran ahead), the newest one
+    on or before today, every name in protect that is in names, the newest of each of the last `daily` days, of each
+    of the last `weekly` ISO weeks (Monday to Sunday) and of each of the last `monthly` calendar months, today's
+    day, week and month counting as the first. today defaults to clock.today()."""
+    for n in (daily, weekly, monthly):
+        if type(n) is not int or n < 0:
+            raise ValueError("A retention count must be a whole number, 0 or more.")
+    today = clock.today() if today is None else today
+    stamped = {}
+    for name in names:
+        m = _BACKUP.match(name) if isinstance(name, str) else None
+        if not m:
+            raise ValueError("Not a backup name.")
+        stamp = _STAMP.match(name).group(1)
+        try:
+            day = datetime.datetime.strptime(stamp, "%Y%m%d-%H%M%S").date()
+        except ValueError:
+            raise ValueError("Not a backup name.") from None
+        stamped[name] = (stamp, day)
+    kept = {n for n, (_, d) in stamped.items() if d > today}
+    kept |= {n for n in protect if n in stamped}
+    past = {n: v for n, v in stamped.items() if v[1] <= today}
+
+    def newest(lo, hi):   # the newest copy dated lo <= day < hi
+        found = [(v[0], n) for n, v in past.items() if lo <= v[1] < hi]
+        return {max(found)[1]} if found else set()
+
+    one = datetime.timedelta(days=1)
+    if past:
+        kept.add(max((v[0], n) for n, v in past.items())[1])
+    for i in range(daily):
+        d = today - i * one
+        kept |= newest(d, d + one)
+    monday = today - datetime.timedelta(days=today.weekday())
+    for i in range(weekly):
+        d = monday - datetime.timedelta(days=7 * i)
+        kept |= newest(d, d + datetime.timedelta(days=7))
+    for i in range(monthly):
+        y, mo = divmod(today.year * 12 + today.month - 1 - i, 12)
+        lo = datetime.date(y, mo + 1, 1)
+        kept |= newest(lo, datetime.date(y + (mo == 11), (mo + 1) % 12 + 1, 1))
+    return kept
