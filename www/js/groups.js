@@ -31,7 +31,7 @@
    nothing of theirs is offered (the cs groups, Add's Connect, the guide's way, the Overview's and Sources' notes) */
 const sgConnected = me => !!(me && me.connected_sources);
 const SG_ICON = {
-  overview: "layout-grid", health: "activity", medications: "pill-bottle", timeline: "chart-gantt", labs: "test-tube-diagonal", costs: "banknote",
+  overview: "layout-grid", health: "activity", medications: "pill-bottle", timeline: "chart-gantt", documents: "files", labs: "test-tube-diagonal", costs: "banknote",
   more: "ellipsis",
   search: "search", add: "plus", you: "circle-user", guide: "compass", theme: "sun-moon", logout: "log-out",
   dose: "pill", medadd: "clipboard", journal: "notebook", reading: "gauge", fuadd: "list-todo", rqadd: "mail",   // Add's Today (#1092: Add a medication its own; #1138: a follow-up its own, check is a menu's tick)
