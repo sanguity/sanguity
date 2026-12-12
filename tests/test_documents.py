@@ -116,6 +116,7 @@ class Pure(unittest.TestCase):
 class Listing(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # weakened: the text-recognition worker isn't started; these tests read stored text, never the worker
         with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(ocr, "start"):   # the tests read, not the thread
             cls.ctx = TestClient(main.app).__enter__()
         db = dbm.connect()
@@ -192,8 +193,9 @@ class Listing(unittest.TestCase):
             self.unedit(ren)
 
     def test_listing_reads_no_file(self):
+        # weakened: the file readers are made to fail, which proves the listing never calls them
         with mock.patch.object(crypto, "read_file", side_effect=AssertionError("read a file")), \
-                mock.patch.object(crypto, "iter_file", side_effect=AssertionError("read a file")):
+                mock.patch.object(crypto, "iter_file", side_effect=AssertionError("read a file")):   # weakened: as above, a tripwire
             self.assertTrue(documents.listing(self.db, self.pid)["docs"])
 
     def test_a_missing_file_is_listed_without_a_size(self):
