@@ -44,7 +44,7 @@ person's records appear in this repository.
 | Timeline | Every visit, stay, lab draw, report, immunization, message, document and claim on one zoomable timeline, with a searchable list; each medication as spans from its start through dose changes to its stop, with pharmacy fills marked |
 | Documents | Every document in the records (letters, scans, reports), by kind, year and source, found by a word in its title or in the text read from a scan; each opens beside the list and downloads named by its date and title |
 | Medications | Every medication in the records and those you add yourself, current and past, with its doses, dose changes and pharmacy fills; Stopped taking (a day and, if you like, why) moves one to Past with its history and ends its schedule, and Started again takes it up again; a schedule for each (times and amounts on the days you choose, or as needed), Today's doses to log, and a log of the doses taken, taken late or skipped |
-| Labs | Lab results against reference ranges: first each lab's latest result (Latest, where Labs opens till you pick another view; its Show picks Everything, with results new since you last looked tagged New, only what's new since you last looked, or the latest draw day with a link to that day's results, kept for your account); as charts over time (each with a table of its values), with procedures, imaging and your milestones marked, and saved views of the labs you chart together; or as a heatmap of every draw, one row per lab; a name filter beside the list of labs narrows either; "What is this test?" beside a lab links to a plain-language page about the test (MedlinePlus) |
+| Labs | Lab results against reference ranges: first each lab's latest result (Latest, where Labs opens till you pick another view; its Show picks Everything, with results new since you last looked tagged New, only what's new since you last looked, or the latest draw day with a link to that day's results, kept for your account); as charts over time (each with a table of its values), with procedures, imaging and your milestones marked, and saved views of the labs you chart together; or as a heatmap of every draw, one row per lab; a name filter beside the list of labs narrows either; a "?" beside a lab opens a short explanation of what the test measures and why it's done, or links to a plain-language page about it (MedlinePlus) |
 | Costs | A summary of one plan or calendar year (your share of claims, what you paid for care, premiums on a line of their own, what's not yet paid, the deductible and out-of-pocket max, HSA and FSA totals); insurance claims by month or year, type of care and provider; payments and bills, matched to claims and counted once, with a tax-year report. Payments are typed in or uploaded as a spreadsheet: Sanguity doesn't connect to banks, cards or HSA accounts |
 
 ![Labs: blood counts dipping through treatment cycles, with milestone markers](docs/screenshots/trends.png)
@@ -704,8 +704,9 @@ too. With none set, every name works, as before.
 ## Privacy and security
 
 - **Self-hosted only.** Your data stays on your server; Sanguity makes no outside requests and has no telemetry.
-  (A "What is this test?" link beside a lab is opened by your browser, in a new tab, only when you follow it, and is
-  the page's own address alone: nothing about the result or the person goes with it.)
+  (A "?" beside a lab opens a short explanation of the test inside the app. Its "Read more" link, and a lab's "What is
+  this test?" link, is opened by your browser, in a new tab, only when you follow it, and is the page's own address
+  alone: nothing about the result or the person goes with it.)
   Outside contact happens only when you ask for it: importing a pasted SMART Health Link (experimental) fetches it from its host
   (and, for a Health Card, the issuer's public keys) after you confirm, HTTPS only, and any other server the link
   names (its files elsewhere, a card's issuer) only once the page has named it and you've confirmed that too (#919);

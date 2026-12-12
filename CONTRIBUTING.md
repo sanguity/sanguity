@@ -222,9 +222,9 @@ imports group results:
 
 ### Adding a "What is this test?" page
 
-The link beside a lab on Labs, the heatmap, the Overview's tiles and the drawer comes from
-[`lab-test-pages.json`](lab-test-pages.json) (#163): reviewed pages, each with the labs it's about. To add a page or a
-lab to one:
+The link beside a lab on Labs, the heatmap, the Overview's tiles and the drawer (and the "Read more" in a lab's
+explanation, explanations.json) comes from [`lab-test-pages.json`](lab-test-pages.json) (#163): reviewed pages, each
+with the labs it's about. To add a page or a lab to one:
 
 - Find the test's page on [MedlinePlus](https://medlineplus.gov/lab-tests/) first: its lab test pages
   (`https://medlineplus.gov/lab-tests/<slug>/`), else its Medical Encyclopedia's article about that test
