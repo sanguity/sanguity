@@ -282,12 +282,14 @@ def _foreign_host(request, origins=None):
 def _audit(event, request=None, user=None, warn=True, **fields):
     """Log a security event. user: an account row (or {"id", "username"}), or None."""
     line = {"at": dbm.now(), "event": event}
-    if request is not None:
+    if request is not None and not config.DEMO:   # (#1176) nothing kept about a demo's visitors
         line["ip"] = _client_ip(request)
     if user is not None:
         line["user"], line["uid"] = user["username"], user["id"]
     line.update(fields)
     audit.log(logging.WARNING if warn else logging.INFO, "security %s", json.dumps(line, separators=(",", ":")))
+    if config.DEMO:
+        return   # (#1176) no admin reads it, and it would be a visitor's trace written past the read-only wall
     if event == "login.fail":   # also kept, so admins see bursts (alerts.py)
         alerts.record(line.get("ip"), line.get("uid"), fields.get("step"))
     elif event == "reauth.fail" and fields.get("step") != "passkey":   # a signed-in session's wrong password or code (#931)
