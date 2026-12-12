@@ -167,12 +167,14 @@ function hhDraw(answer) {
 
 async function hhLoad() {
   const msg = document.getElementById("hhMsg");
-  const seq = ++HH.seq;   // loads can answer out of order: only the latest one's answer is drawn
-  let r;
-  try { r = await api("household"); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-  if (r.status === 401) { location.replace("login.html"); return; }
-  if (!r.ok) { sayIn(msg, `Couldn't load Household (${r.status}).`, true); return; }
-  const answer = await r.json();
+  const seq = ++HH.seq;   // loads can answer out of order: only the latest one's answer, or failure, is said or drawn
+  let r, answer;
+  try {
+    r = await api("household");
+    if (r.status === 401) { if (seq === HH.seq) location.replace("login.html"); return; }
+    if (!r.ok) { if (seq === HH.seq) sayIn(msg, `Couldn't load Household (${r.status}).`, true); return; }
+    answer = await r.json();
+  } catch (err) { if (seq === HH.seq) sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
   if (seq !== HH.seq) return;
   sayIn(msg, "");
   HH.answer = answer;
