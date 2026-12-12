@@ -45,8 +45,11 @@ class QuietTracebacks(logging.Filter):
 if not log.handlers:   # in place of Python's last-resort handler: the same stderr and plain format, quieter
     _h = logging.StreamHandler()
     _h.setFormatter(logging.Formatter("%(message)s"))
-    _h.addFilter(QuietTracebacks())
     log.addHandler(_h)
+# (#1118) on every handler "sanguity" has, one set up before this too: each quiet, and each error noted in the ring
+for _h in log.handlers:
+    if not any(isinstance(f, QuietTracebacks) for f in _h.filters):
+        _h.addFilter(QuietTracebacks())
 logging.getLogger("uvicorn.error").addFilter(QuietTracebacks())
 # (#1159) the app's own log at Info, Debug or Trace (LOG_LEVEL, Logging's, applied after a restart). Debug adds each request's method,
 # route (its pattern, /api/profiles/{pid}/labs, never the path itself, which can name a lab) and status; Trace also the
