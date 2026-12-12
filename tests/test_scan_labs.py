@@ -83,7 +83,7 @@ class Lines(unittest.TestCase):
         self.assertEqual((problems["unmatched"], len(got)), ([], 27))
 
     def test_a_turned_page_still_reads_exactly(self):
-        for turn in (1.5, -1.5, 2.0):
+        for turn in (1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5):
             self.assertEqual(self.read(turn)[0], TRUTH[0], turn)
 
     def test_a_page_turned_too_far_reads_nothing_wrong(self):
@@ -102,6 +102,11 @@ class Lines(unittest.TestCase):
             got, _, problems = self.read(change=change)
             self.assertEqual(got, [r for r in TRUTH[0] if r["name"] != name], name)
             self.assertEqual(len(problems["unmatched"]), 1, name)
+
+    def test_a_gap_of_exactly_half_the_height_stays_one_row(self):   # the split is a strict ">"
+        w = lambda text, left, top: {"text": text, "left": left, "top": top, "width": 10, "height": 20, "conf": 90}
+        self.assertEqual(len(ocr_lines.lines([w("A", 0, 100), w("B", 20, 110)])), 1)
+        self.assertEqual(len(ocr_lines.lines([w("A", 0, 100), w("B", 20, 111)])), 2)
 
     def test_gaps_and_indents_in_characters(self):
         w = lambda text, col, top: {"text": text, "left": col * 10, "top": top, "width": len(text) * 10, "height": 20, "conf": 90}
