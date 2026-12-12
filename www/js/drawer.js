@@ -434,6 +434,14 @@ const pdfInline = () => navigator.pdfViewerEnabled !== false && !onAndroid();
 const fileSize = n => n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " bytes";
 /* a PDF the drawer can't show (pdfInline): its name, "PDF" and its size (asked of the server without its bytes, not
    logged as opened), and "Open the PDF", which opens it in a tab of its own only when it's pressed */
+// (documents 1, #1227) a document's Download: the document's own address with ?download=1, so the server names it by
+// its record's day and title ("2026-10-26 Letter from Dr. Lin.pdf"); an HTML record's page in its folder downloads
+// its own file, as before (the document's id is the folder's)
+function docDownload(url) {
+  const m = /(^|\/)api\/profiles\/(\d+)\/documents\/([^/#?]+)/.exec(url || "");
+  return m ? url.slice(0, m.index) + m[1] + `api/profiles/${m[2]}/documents/${m[3]}?download=1` : url;
+}
+
 function pdfCard(url, title) {
   const what = el("span", {class: "muted", text: "PDF"});
   fetch(url.split("#")[0], {method: "HEAD"}).then(r => { const n = r.ok && +r.headers.get("content-length"); if (n) what.textContent = `PDF, ${fileSize(n)}`; }).catch(() => {});
@@ -703,7 +711,7 @@ function openEvent(e) {
     // a PDF where the browser can't show one in a page (pdfInline): no frame, but a card with "Open the PDF", its name
     // and size, opening it in a tab of its own (where the device hands it to its PDF app) only when it's pressed
     const noPdf = d.ext === "pdf" && !pdfInline();
-    go.push(noPdf ? null : el("a", {class: "btn", href: d.url, target: "_blank", rel: "noopener", text: "Open in new tab"}), el("a", {class: "btn", href: d.url, download: "", text: "Download"}));
+    go.push(noPdf ? null : el("a", {class: "btn", href: d.url, target: "_blank", rel: "noopener", text: "Open in new tab"}), el("a", {class: "btn", href: docDownload(d.url), download: "", text: "Download"}));
     // documents fill the panel's remaining height so the viewer's own scrollbar and toolbar stay on screen
     // HTML records: no scripts (the sandbox has no allow-scripts, and the server sends script-src 'none'), but
     // same-origin, so the record can load the pictures and stylesheet saved beside it (an opaque origin can't)

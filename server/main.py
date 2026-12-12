@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_reset, diagnostic, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_reset, diagnostic, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -2031,7 +2031,9 @@ DOC_TYPES = {"pdf": "application/pdf", "html": "text/html; charset=utf-8", "htm"
 PART_TYPES = prof.PART_TYPES
 
 
-def _serve(path, ext, types):
+def _serve(path, ext, types, name=None):
+    """A document's file as its response; with name (documents.file_name, made from the records, never the request),
+    downloaded as that name (documents 1, #1227) rather than shown, its type the same."""
     media = types.get(ext) or "application/octet-stream"   # unknown types download instead of rendering
     disposition = "inline" if ext in types else "attachment"
     if crypto.file_is_encrypted(path):   # imported into the profile's folder: decrypted here, whole
@@ -2039,6 +2041,8 @@ def _serve(path, ext, types):
                         headers={"Content-Disposition": f'{disposition}; filename="{urllib.parse.quote(os.path.basename(path))}"'})
     else:   # an original export: streamed as it is
         resp = FileResponse(path, media_type=media, content_disposition_type=disposition, filename=os.path.basename(path))
+    if name:
+        resp.headers["Content-Disposition"] = documents.disposition(name)
     # shown in the app's own frame; no scripts, plugins or base URL inside records, and nothing fetched from
     # anywhere else (a remote image in a portal message would tell its sender when the record was read)
     resp.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -2065,10 +2069,17 @@ def _opened(db, s, pid, doc, r, request):
 
 
 @app.get("/api/profiles/{pid}/documents/{doc}")
-def document(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(get_db)):
+def document(pid: int, doc: str, request: Request, download: int = 0, s=Depends(user), db=Depends(get_db)):
+    """A document, shown; with ?download=1 downloaded, named by its record's day and title as the page shows them
+    ("2026-10-26 Letter from Dr. Lin.pdf", documents.file_name; documents 1, #1227). Logged as opened either way."""
     r = _document(db, s, pid, doc)
     _opened(db, s, pid, doc, r, request)
-    return _serve(r["path"], r["ext"], DOC_TYPES)
+    name = None
+    if download:
+        got = records.document_list(db, pid)
+        x = (got[1] if got else {}).get(doc[:64]) or {}
+        name = documents.file_name(x.get("title"), x.get("t"), r["ext"])
+    return _serve(r["path"], r["ext"], DOC_TYPES, name)
 
 
 @app.head("/api/profiles/{pid}/documents/{doc}")
