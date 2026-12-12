@@ -122,6 +122,20 @@ MEASURED = {"built": day(0), "source": "fictional", "labs": [], "costs": [], "up
                        {"id": 3, "t": day(-60), "k": "immunization", "title": "Influenza vaccine (fictional)"}],
             "details": {"3": {"dose": "0.5 mL", "where": "Maple Street Clinic"}}}
 
+COND = {"type": "Diagnosis"}
+# #1373: a profile with problems, and one result so the out-of-range section has a row
+PROBLEMS = {"built": day(0), "source": "fictional", "events": [], "details": {}, "costs": [], "upcoming": [],
+            "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "Iron", "n": 1, "txt": [], "pts": [[day(-5), 250, 20, 200, "H", "250"]]}],
+            "problems": [
+                {**COND, "name": "Hodgkin lymphoma", "status": "Active", "date": "2015-04-02", "src": "Maple Street Clinic"},
+                {**COND, "name": "hodgkin lymphoma", "status": "In remission", "date": "2019-06-01", "src": "Riverside Oncology"},
+                {**COND, "name": "Hypothyroidism", "status": "Active", "date": "2018", "src": "Maple Street Clinic"},
+                {**COND, "name": "Psoriasis", "status": "", "src": "Maple Street Clinic"},
+                {**COND, "name": "Gout", "status": "Entered in error", "src": "Maple Street Clinic"},
+                {"type": "Allergy", "name": "Allergy: Penicillin (Hives)", "substance": "Penicillin", "reactions": ["Hives"], "severity": "Severe",
+                 "criticality": "High", "status": "Active", "date": "2016-01-01", "src": "Maple Street Clinic"},
+                {"type": "Allergy", "name": "Allergy: Latex", "substance": "Latex", "status": "Resolved", "src": "Maple Street Clinic"}]}
+
 
 def client():
     return TestClient(main.app, base_url="http://testserver")
@@ -982,6 +996,68 @@ class Summary(unittest.TestCase):
         self.assertEqual(b["bmi"]["lead"][1:], ["1 weight from the smart scale left out: more than 12% from the median of the weights within 90 days of it."])
         self.assertEqual(next(r for r in b["targets"]["rows"] if r[0] == "Weight")[4], "1 of 59 weights above it; 1 left out", "205 lb typed in, above it")
         self.assertIn("weight, the smart scale's and those typed in;", b["targets"]["note"])
+
+    def problems_profile(self, name, problems):
+        db = dbm.connect()
+        pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {**PROBLEMS, "problems": problems}, "upload", fmt="fhir")
+        db.close()
+        return pid
+
+    def preview_of(self, pid, **kw):
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json=self.opts(appointment=None, **kw), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_allergies_and_conditions_first_and_ticked(self):   # #1373
+        self.assertEqual(ALL[:2], ["allergies", "conditions"])
+        o = self.c["robin"].get(f"/api/profiles/{self.pid}/summary").json()
+        self.assertEqual([(x["id"], x.get("off")) for x in o["sections"][:2]], [("allergies", None), ("conditions", None)])
+        self.assertEqual(o["conditions"], [], "the main fixture lists none")
+        pid = self.problems_profile("Problems (fictional)", PROBLEMS["problems"])
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/summary").json()["conditions"],
+                         [{"name": "Hypothyroidism", "status": "Active"}, {"name": "Psoriasis", "status": ""},
+                          {"name": "Hodgkin lymphoma", "status": "In remission"}])
+
+    def test_allergies_and_conditions_built(self):   # #1373
+        pid = self.problems_profile("Problems built (fictional)", PROBLEMS["problems"])
+        s = self.preview_of(pid, sections=["allergies", "conditions"])
+        a, c = s["allergies"], s["conditions"]
+        self.assertEqual([(r["name"], r["reactions"], r["level"], r["src"]) for r in a["rows"]],
+                         [("Penicillin", ["Hives"], "Severe · Criticality: High", "Maple Street Clinic")], "a resolved one left out")
+        self.assertEqual((a["nka"], a["empty"]), ("", ""))
+        self.assertEqual([(x["name"], x["status"], x["since"]) for x in c["current"]], [("Hypothyroidism", "Active", "2018"), ("Psoriasis", "", "")])
+        self.assertEqual([(x["name"], x["status"], x["since"], x["source"]) for x in c["other"]],
+                         [("Hodgkin lymphoma", "In remission", "2015-04-02", "Maple Street Clinic, Riverside Oncology")])
+        self.assertEqual((c["more"], c["unticked"]), (0, 0))
+        self.assertEqual(s["notes"]["conditions"], "As the records list them, with the status each gives.")
+        self.assertNotIn("allergies", s["notes"])
+        self.assertNotIn("Gout", json.dumps(s), "entered in error: nowhere")
+
+    def test_a_condition_left_out(self):   # #1373: case and spacing aside; an unknown name ignored
+        pid = self.problems_profile("Left out (fictional)", PROBLEMS["problems"])
+        s = self.preview_of(pid, sections=["allergies", "conditions"], leave_out=["  HODGKIN   lymphoma ", "psoriasis", "Not a condition here"])
+        self.assertEqual([x["name"] for x in s["conditions"]["current"] + s["conditions"]["other"]], ["Hypothyroidism"])
+        self.assertEqual(s["conditions"]["unticked"], 2)
+        self.assertNotIn("odgkin", json.dumps(s))
+        self.assertNotIn("soriasis", json.dumps(s))
+
+    def test_no_allergies_and_none_known(self):   # #1373
+        s = self.preview_of(self.problems_profile("No problems (fictional)", []), sections=["allergies", "conditions"])
+        self.assertEqual(s["allergies"], {"rows": [], "nka": "", "nka_src": "", "empty": "No allergies in the records."})
+        self.assertEqual(s["notes"]["allergies"], "As recorded; none listed doesn't mean none.")
+        self.assertEqual((s["conditions"]["current"], s["conditions"]["other"]), ([], []))
+        nka = [{"type": "Allergy", "name": "Allergy: NKDA", "substance": "NKDA", "src": "Maple Street Clinic"}]
+        s = self.preview_of(self.problems_profile("None known (fictional)", nka), sections=["allergies"])
+        self.assertEqual((s["allergies"]["nka"], s["allergies"]["empty"]), ("NKDA", "NKDA (as recorded by Maple Street Clinic)"))
+        self.assertNotIn("allergies", s["notes"])
+
+    def test_other_conditions_capped(self):   # #1373: 16 not active, 15 listed and a count
+        rows = [{**COND, "name": f"Fictional condition {i:02d}", "status": "Resolved", "src": "Maple Street Clinic"} for i in range(1, 17)]
+        c = self.preview_of(self.problems_profile("Many (fictional)", rows), sections=["conditions"])["conditions"]
+        self.assertEqual((len(c["other"]), c["more"], c["other"][-1]["name"]), (15, 1, "Fictional condition 15"))
+
 
 
 class PreviewHeadline(unittest.TestCase):

@@ -7,6 +7,9 @@ else the records' own: importers.common.display_name, #1332); the page previews 
 library only). The PDF is made in memory for each request and streamed: it is never written to disk or kept.
 
 Sections, each optional (SECTIONS):
+  allergies      the records' allergies (problems.allergies), as recorded, or the record of none known
+  conditions     every condition the records list (problems.conditions), current first, then those not active under
+                 their own heading, each left out on request (#1373)
   out_of_range   results since the "since" date that are out of range, each judged against the reference range
                  printed on its own report (the result's own low and high, or the lab's own flag): never one range
                  across results or labs. A result whose report gives no range and no flag is judged against the
@@ -48,10 +51,10 @@ notice on every page.
 """
 import contextlib, contextvars, datetime, json, math, re
 
-from . import clock, crypto, db as dbm, family, measures, pdfdoc, ranges, records, settings, units
+from . import clock, crypto, db as dbm, family, measures, pdfdoc, problems, ranges, records, settings, units
 from .importers import common
 
-SECTIONS = [("out_of_range", "Out-of-range results"), ("trends", "Trends since the last visit"),
+SECTIONS = [("allergies", "Allergies"), ("conditions", "Conditions"), ("out_of_range", "Out-of-range results"), ("trends", "Trends since the last visit"),
             ("medications", "Current medications"), ("family", "Family history"), ("appointments", "Upcoming appointments"),
             ("questions", "My questions")]
 NOTICE = ("Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and "
@@ -62,6 +65,11 @@ SETTINGS_NOTE = "(settings): a range from settings, set by you for results whose
 QUESTIONS_KEY = "summary.questions"
 MAX_QUESTIONS, MAX_QUESTION_TEXT, MAX_PICKED = 30, 4000, 20
 MAX_PAGES = 2
+# (#1373) the conditions the person leaves out of one summary (never kept): at most so many names, each so long; the
+# not-active conditions listed at most so many, the rest counted
+MAX_LEAVE_OUT, MAX_LEAVE_OUT_NAME, MAX_OTHER_CONDITIONS = 200, 300, 15
+CONDITIONS_NOTE = "As the records list them, with the status each gives."
+ALLERGIES_NOTE = "As recorded; none listed doesn't mean none."
 DEFAULT_DAYS = 90   # the "since" point with no past visit
 ACTIVE = {"active", "current", "taking", "ongoing", "in progress"}
 
@@ -462,13 +470,16 @@ def options(db, pid, uid):
     return {"today": now, "upcoming": _upcoming(data, now), "visits": _visits(data, now)[:40],
             "labs": sorted(({"name": n, "label": common.display_name(n, nick, shown)} for n in series), key=lambda x: x["label"].lower()),
             "keyLabs": key_labs, "questions": questions(db, pid, uid), "sections": secs,
+            # (#1373) each condition the records list, for the page's list to leave some out of one summary
+            "conditions": [{"name": c["name"], "status": c["status"]} for c in problems.conditions(data)],
             "notice": NOTICE, "has_records": bool(data.get("events") or data.get("labs"))}
 
 
 def build(db, pid, uid, profile_name, opts):
     """The summary as a plain object (what the page previews and render() prints). opts: appointment (index into the
     upcoming appointments, or None for none), since (a past day, YYYY-MM-DD, or None for the last visit), sections
-    (ids), labs (more lab names for the trends), questions (text)."""
+    (ids), labs (more lab names for the trends), questions (text), leave_out (names of conditions to leave out of this
+    summary, #1373: case and spacing aside, filtered before anything else; a name that matches none is ignored)."""
     now_d = today(db, uid)
     now = now_d.isoformat()
     data = records.assemble(db, pid) or {"events": [], "labs": []}
@@ -504,6 +515,18 @@ def build(db, pid, uid, profile_name, opts):
            "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE,
            # (#1567) how many lab results since then, and in all: with none since, both files say so first
            "results": {"since": sum(p["d"] > since for s in each(series) for p in s["pts"]), "all": sum(len(s["pts"]) for s in each(series))}}
+    # (#1373) a condition left out appears nowhere in this summary: filtered here, before the preview, the PDF and the log
+    drop = {" ".join(n.split()).casefold() for n in opts.get("leave_out") or [] if isinstance(n, str)}
+    if "allergies" in wanted:
+        rows, nka, nka_src = problems.allergies(data)
+        a = {"rows": [{**r, "level": allergy_level(r)} for r in rows], "nka": nka, "nka_src": nka_src}
+        out["allergies"] = {**a, "empty": allergy_none(a)}
+    if "conditions" in wanted:
+        every = problems.conditions(data)
+        kept = [c for c in every if c["name"].casefold() not in drop]
+        other = [c for c in kept if not c["active"]]
+        out["conditions"] = {"current": [c for c in kept if c["active"]], "other": other[:MAX_OTHER_CONDITIONS],
+                             "more": max(0, len(other) - MAX_OTHER_CONDITIONS), "unticked": len(every) - len(kept)}
     if "out_of_range" in wanted:
         rows = []
         for s in each(series):   # a lab in two units: each its own row (#781)
@@ -570,6 +593,23 @@ def build(db, pid, uid, profile_name, opts):
     return out
 
 
+def allergy_level(r):
+    """(#1373) An allergy's severity and criticality in one cell, as recorded ("Severe · Criticality: High"), the
+    Overview's words; an empty one is left out, so never a label with nothing after it."""
+    return " · ".join(x for x in (r.get("severity") or "", f"Criticality: {r['criticality']}" if r.get("criticality") else "") if x)
+
+
+def allergy_none(a):
+    """(#1373) What the Allergies section says with no allergy listed: the record of none known in its own words and
+    its source, else "No allergies in the records."; "" when there are allergies (a "none known" record beside a
+    listed allergy isn't printed)."""
+    if a["rows"]:
+        return ""
+    if a["nka"]:
+        return f"{a['nka']} (as recorded by {a['nka_src']})" if a["nka_src"] else f"{a['nka']} (as recorded)"
+    return "No allergies in the records."
+
+
 def no_results(s):
     """(#1567) What a summary with no lab results since its "since" day says first, the preview's (summary.js sumFind)
     words too: "No results in the records yet." or "No results since <date>."; "" with results since then, or with
@@ -592,10 +632,16 @@ FLAGGED_NOTE = " Flagged: flagged on its own report without saying high or low, 
 
 def notes(s):
     """What the tables' and the charts' flags are judged against, said under each (#717, #752), in the preview and the
-    PDF alike: {"out_of_range", "trends", "charts"} (each only with its section). A range from settings, a cell judged
+    PDF alike: {"out_of_range", "trends", "charts", "conditions", "allergies"} (each only with its section; the
+    allergies' only with no allergy listed and no record of none known, #1373). A range from settings, a cell judged
     against a range other than its row's, a value given as a bound and a result flagged on its report without saying
     which way (#819, ranges.flagged_words) are said only where there's one."""
     out, oor, tr = {}, s.get("out_of_range"), s.get("trends")
+    if "conditions" in s:   # (#1373) whenever the section is there
+        out["conditions"] = CONDITIONS_NOTE
+    a = s.get("allergies")
+    if a is not None and not a["rows"] and not a["nka"]:
+        out["allergies"] = ALLERGIES_NOTE
     if oor:
         flags = [r["flag"] for r in oor]
         out["out_of_range"] = (f"(2 of 3): how many of the results since then were {ranges.flagged_words(flags, 'short')}. Each is "
@@ -987,7 +1033,9 @@ def _render(s, charts):
         if lead and sid in ("out_of_range", "trends") and not s[sid]:
             continue
         try:
-            if sid == "out_of_range":
+            if sid in ("allergies", "conditions"):   # (#1373) drawn in the PDF in the next step
+                continue
+            elif sid == "out_of_range":
                 rows = s["out_of_range"]
                 flagged = ranges.flagged_words([r["flag"] for r in rows], "short")   # "Out of range or flagged" with a ◆ (#819)
                 lay.heading(f"{flagged[0].upper()}{flagged[1:]} since {fmt_date(since['date'])}", len(rows))
