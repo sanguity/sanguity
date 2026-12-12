@@ -8,7 +8,8 @@ delayed by the generator: visitors see yesterday's demo for those seconds. A res
 yesterday's demo whole (it is one transaction); it isn't tried again until the next day (python -m server.manage demo
 reset is the way to try at once). Sleeping CHECK_SECONDS at a time, not until 00:05, survives a clock jump, a DST
 change and a suspend. Only in demo mode: main.background_workers() lists it there alone, and tick does nothing
-outside it. Its log lines carry a date or the generator's last line, never a request or an address.
+outside it. Its log lines carry a date, or what a DemoError says before its first ":" (#1065), never a request, an
+address or a path.
 """
 import datetime, logging, threading
 
@@ -40,8 +41,8 @@ def tick(db, now):
     try:
         demo.reset(db, now.date())
         return "reset"
-    except demo.DemoError as e:   # its words: the demo generator's last line (fictional), or that there's no demo
-        why = str(e)
+    except demo.DemoError as e:   # (#1065) only what it says before its first ":": what follows may name a path
+        why = str(e).split(":", 1)[0]
     except Exception as e:   # weakened: any other failure keeps yesterday's demo; (#1065) only its type is logged
         why = type(e).__name__
     _failed_on = now.date()

@@ -274,14 +274,16 @@ class Nightly(unittest.TestCase):
         self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), "2026-11-16")
 
     def test_a_failed_tick_waits_for_the_next_day(self):
-        boom = demo.DemoError("The demo couldn't be made: boom")
+        boom = demo.DemoError("The demo couldn't be made: FileNotFoundError: /data/profiles/1/imported/.new-ab/boom")
         # weakened: the generator is made to fail; its own failure modes all raise DemoError
         with demo_on(), mock.patch.object(demo, "_generate", side_effect=boom) as gen, self.assertLogs("sanguity.demo", "ERROR") as said:
             self.assertEqual(demo_reset.tick(DB, datetime(2026, 11, 17, 0, 5)), "failed")
             self.assertIsNone(demo_reset.tick(DB, datetime(2026, 11, 17, 0, 10)))
             self.assertEqual(gen.call_count, 1)
             self.assertEqual(demo_reset.tick(DB, datetime(2026, 11, 18, 0, 5)), "failed")
-        self.assertIn("boom", said.output[0])
+        self.assertIn("The demo couldn't be made", said.output[0])
+        self.assertNotIn("boom", "\n".join(said.output))   # (#1065) what follows the first ":" may be a path
+        self.assertNotIn("/data", "\n".join(said.output))
         self.assertNotRegex("\n".join(said.output), r"\d+\.\d+\.\d+\.\d+")   # no address in a demo log line
 
     def test_a_tidy_that_fails_after_the_commit_isnt_a_failed_reset(self):
