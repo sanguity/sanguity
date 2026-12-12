@@ -303,10 +303,7 @@ function numberEditor(value, changed, ro, setting) {
   const input = el("input", {type: "number", step: 1, min: 1, value, disabled: ro, oninput: changed, class: "set-num", "aria-label": "Value", id: setting.key});
   return {node: input, get: () => input.value === "" ? null : +input.value};
 }
-function toggleEditor(value, changed, ro, setting) {   // a switch (#259), named by the setting's heading above it
-  const input = el("input", {type: "checkbox", role: "switch", id: setting.key, "aria-label": setting.label, checked: value ? "" : null, disabled: ro, onchange: changed});
-  return {node: el("label", {class: "check switch"}, input), get: () => input.checked};
-}
+/* (household 4, #1669) toggleEditor, a switch, is in settings.js now (SYNC_EDITORS below finds it, that being loaded first) */
 function syncChoicesEditor(value, changed, ro, setting) {
   const boxes = Object.entries(setting.choices || {}).map(([id, label]) => el("label", {class: "check"},
     el("input", {type: "checkbox", id: `${setting.key}-${id}`, value: id, checked: value.includes(id) ? "" : null, disabled: ro, onchange: changed}), label));

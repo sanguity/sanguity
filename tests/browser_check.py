@@ -6840,6 +6840,64 @@ def household_menu_check(check, browser, base, cookies):
     return errs
 
 
+def household_settings_check(check, browser, base, cookies):
+    """(household 4, #1669) Settings → You → Display's Household, as the owner whose cookies are given (two profiles): Profiles on Household, each of the account's profiles ticked, and Start on Household, a switch, off, neither marked changed as drawn; unticking one saves it at once with an Undo, and Household no longer lists it, after a reload too; Reset to defaults lists it again; axe in light and dark. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        page.goto(base + "/settings.html#display")
+        me = js("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => [p.id, p.name, p.demo]))")
+        own = [(i, n) for i, n, d in me if not d]
+        page.wait_for_selector("#sec-household [data-key='household.left'] input[type=checkbox]", timeout=20000)
+        got = js("""[[...document.querySelectorAll('#sec-household [data-key]')].map(n => n.dataset.key),
+            [...document.querySelectorAll('#sec-household [data-key="household.left"] input[type=checkbox]')].map(i => [+i.value, i.labels[0].textContent.trim(), i.checked]),
+            (s => s && [s.getAttribute('role'), s.checked])(document.getElementById('household.start')),
+            document.getElementById('sec-household').hasAttribute('data-dirty')]""")
+        check("Household 4: Display's Household, Profiles on Household ticked for each of your profiles, Start on Household a switch, off, nothing marked changed",
+              got[0] == ["household.left", "household.start"] and [x[:2] for x in got[1]] == [[i, n] for i, n, _ in me]
+              and all(x[2] == (not d) for x, (_, _, d) in zip(got[1], me)) and got[2] == ["switch", False] and got[3] is False, got)
+        two = own[1][0]
+        page.click(f"#sec-household label:has(#household-left-{two})")
+        page.wait_for_function("(document.querySelector('#sec-household .set-msg')?.textContent || '').startsWith('Saved')", timeout=10000)
+        page.wait_for_selector("#sgToasts .sg-toast", timeout=10000)
+        said = js("[...document.querySelectorAll('#sgToasts .sg-toast')].at(-1).textContent")
+        check("…unticking one saves it at once, with an Undo", "Saved" in said and "Undo" in said, said)
+        for after in ("goto", "reload"):
+            if after == "goto":
+                page.goto(base + "/household.html")
+            else:
+                page.reload()
+            page.wait_for_selector(f"#hh-{own[0][0]}", timeout=20000)
+            gone = js(f"!document.getElementById('hh-{two}')")
+            check("…and Household no longer lists it" + (", after a reload too" if after == "reload" else ""), gone)
+        page.goto(base + "/settings.html#display")
+        page.wait_for_selector("#sec-household [data-key='household.left'] input[type=checkbox]", timeout=20000)
+        serious = axe_check(page, "Settings → Display with Household, light")[0]
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious += axe_check(page, "Settings → Display with Household, dark")[0]
+        js("delete document.documentElement.dataset.theme")
+        check("…no serious accessibility finding there, light or dark", not serious, serious)
+        page.click("#sec-household button:text-is('Reset to defaults')")
+        for _ in range(40):
+            if js("fetch('api/settings/user').then(r => r.json()).then(j => j['household.left'] === null)"):
+                break
+            page.wait_for_timeout(250)
+        page.goto(base + "/household.html")
+        page.wait_for_selector(f"#hh-{own[0][0]}", timeout=20000)
+        check("…Reset to defaults lists it again", js(f"!!document.getElementById('hh-{two}')"))
+    finally:
+        try:
+            js("""Promise.all([['household.left', null], ['household.start', false]].map(([k, v]) => fetch('api/settings/user/' + k, {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: v})})))""")
+        except Exception as e:
+            print(f"  household_settings_check: couldn't put the settings back: {e}")
+        ctx.close()
+    return errs
+
+
 def key_documents_check(check, browser, base, cookies):
     """(#1135) Key documents, as the owner whose cookies are given, on profile 1: a document's drawer marks it as an
     advance directive with where it's kept (its ⋯ menu's Mark as a key document…), said in the drawer; the Overview's
@@ -38016,6 +38074,8 @@ def main():
             check("…and no script fails there (household 3, #1669)", not errs1669h, errs1669h)
             errs1669m = household_menu_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3's way in, #1669)", not errs1669m, errs1669m)
+            errs1669s = household_settings_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (household 4's settings, #1669)", not errs1669s, errs1669s)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked

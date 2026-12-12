@@ -3833,6 +3833,7 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
 .doc-check>input{flex:none}
 .doc-check .muted{color:var(--muted)}
+.sets .set-profiles{border:0;margin:var(--sp-1) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
 .doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-list{list-style:none;margin:0;padding:0;display:grid}
 .doc-list>li+li{border-top:1px solid var(--grid)}

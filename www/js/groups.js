@@ -30,6 +30,8 @@
    #1153). The one rule every page asks, from /api/me (its connected_sources, a plain true or false): off,
    nothing of theirs is offered (the cs groups, Add's Connect, the guide's way, the Overview's and Sources' notes) */
 const sgConnected = me => !!(me && me.connected_sources);
+/* (household 4, #1669) the profiles left off Household, from its stored household.left: a list as it is; null (not chosen) the demo profile, which Household leaves off till it's ticked, and none in demo mode (household.build's rule) */
+const sgHouseholdLeft = (value, me) => Array.isArray(value) ? value : me && me.demo ? [] : ((me && me.profiles) || []).filter(p => p.demo).map(p => p.id);
 const SG_ICON = {
   overview: "layout-grid", health: "activity", medications: "pill-bottle", timeline: "chart-gantt", documents: "files", labs: "test-tube-diagonal", costs: "banknote",
   more: "ellipsis",
@@ -126,9 +128,10 @@ const SG_PAGES = {
     // (#1130) shown once the server has a notification server: this person's, per profile they can see
     {id: "notifications", title: "Notifications", icon: "bell", part: "You", hint: "new results and dose reminders, sent to this server's own notification server.",
      has: ["notify"], words: "notify push ntfy alert new results dose reminders medication turn on off topic subscribe make a new test"},
-    {id: "display", title: "Display", icon: "monitor", part: "You", has: ["sec-appearance", "sec-dates", "sec-units"],
+    {id: "display", title: "Display", icon: "monitor", part: "You", has: ["sec-appearance", "sec-dates", "sec-household", "sec-units"],
       finds: [["Appearance", "sec-appearance", "default use browser tone warm cool neutrals in range results blue wash band grey gray green"],   // (not "theme": the theme is your menu's Dark or Light mode, #410; In-range results, #1108; the tone, #1316)
         ["Dates and times", "sec-dates", "time zone date format"],
+        ["Start on Household", "sec-household", "household family everyone today profiles left off choose shown listed sign in open first page"],
         ["Units", "sec-units", "metric imperial mmol mg kg lb pounds kilograms weight temperature celsius fahrenheit height cm inches lab tests"],
         // (#1166) its rows' own, found here before what the profile's page holds of them (Lab name matches, a height)
         ["Units of lab tests", "sec-units", "lab results"], ["Units of height", "sec-units", "tall"]]},
