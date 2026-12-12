@@ -9,7 +9,7 @@
 
 ## What beta means
 
-- First public beta. One person has used it day to day.
+- Public beta. A few people now use and test it day to day.
 - The newest features (the emergency card, Costs, insurance cards, notifications) have had the least use.
 - Check your emergency card against your records before relying on it.
 - Keep your original exports: Sanguity shouldn't be your only copy.
