@@ -1112,6 +1112,16 @@ class TesseractLines(unittest.TestCase):
         layer = page1(edit, "layer")[0]
         self.assertEqual((layer["results"], layer["unread"]), ([], []))
 
+    def test_a_note_ending_in_a_colon_is_no_section(self):   # as labcorp.PANEL says: "Please Note:" isn't a panel
+        for note in ("Please Note:", "Comment:", "Fasting:", "Please Note:."):
+            def edit(lines):
+                lines.insert(at(lines, "SODIUM"), note)
+            got, _ = page1(edit)
+            self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("SODIUM", "ALT")}, {""}, note)
+            self.assertEqual([(u["why"]["code"], u["text"]) for u in got["unread"]], [("not_result", note)], note)
+            self.assertEqual({r["panel"] for r in page1(edit, "layer")[0]["results"] if r["name"] in ("SODIUM", "ALT")},
+                             {"COMPREHENSIVE METABOLIC PANEL"}, note)
+
     def test_lines_the_layout_reads_for_itself_keep_their_specks(self):   # END, COLLECTED, PROVIDER are read as printed
         def edit(lines):
             lines[at(lines, "Ordering Physician")] = "Ordering Physician: LIN, AVERY."
