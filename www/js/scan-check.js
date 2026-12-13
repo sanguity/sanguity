@@ -116,7 +116,7 @@ const SgScanCheck = (() => {
     if (x.state === "left out") return "Left out";
     if (x.state === "added") return `Typed in by ${by}: ${[t.name, t.value + (t.flag ? " " + t.flag : ""), t.unit, t.range].filter(Boolean).join(" ")}`;
     if (isHead) {   // (#1839) the header shows what was typed; here, what was read where it differs
-      const days = t.dates || {}, was = [t.provider !== x.provider ? `provider ${x.provider || "none"}` : "", t.specimen !== x.specimen ? `specimen ${x.specimen || "none"}` : "",
+      const days = t.dates || {}, was = [(t.provider || "") !== (x.provider || "") ? `provider ${x.provider || "none"}` : "", (t.specimen || "") !== (x.specimen || "") ? `specimen ${x.specimen || "none"}` : "",
         ...(x.dates || []).filter(d => d in days && days[d] !== day(d)).map(d => `date ${day(d)}`)].filter(Boolean);
       return was.length ? `Changed from ${was.join(", ")} by ${by}` : `Changed by ${by}`;
     }
