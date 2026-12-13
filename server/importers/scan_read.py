@@ -259,18 +259,20 @@ def _heading(text, lay):
     """A recognised line as the table's headings or a section heading are matched: without the specks glued to its
     words' edges (":", ";", "‘", "'", "|", "."), when that makes it match the layout's HEADER, or its PANEL as one cell
     with no digit in it; any other line as it is, and a line the layout's END, IGNORE, COLLECTED, PROVIDER or SPECIMEN
-    reads as it is. A result's characters never change: a row is neither, and a
-    section heading changed here holds no digit."""
+    reads as it is. For PANEL a word's trailing ":" is kept, so "Please Note:" or "Fasting:" is no section. A result's
+    characters never change: a row is neither, and a section heading changed here holds no digit."""
     bare = _EDGE_SPECK.sub("", text)
     said = [getattr(lay, k, None) for k in ("END", "COLLECTED", "PROVIDER", "SPECIMEN")] + list(getattr(lay, "IGNORE", None) or [])
     if bare == text or any(rx is not None and rx.search(text) for rx in said):
         return text   # a line the layout reads for itself ("Performing Site:", "Collected:") keeps its marks
     if lay.HEADER.match(bare.rstrip()) and not lay.HEADER.match(text.rstrip()):
         return bare
-    one = bare.strip()
+    panel = _EDGE_SPECK.sub(lambda m: m.group() if ":" in m.group() and m.start() and not text[m.start() - 1].isspace() else "",
+                            text)   # a word's trailing colon kept: "Please Note:" is no section
+    one = panel.strip()
     if one and not any(c in _DIGITS for c in one) and not re.search(r"\s{2,}", one) and lay.PANEL.fullmatch(one) \
             and not lay.PANEL.fullmatch(text.strip()):
-        return bare
+        return panel
     return text
 
 
