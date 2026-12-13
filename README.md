@@ -368,11 +368,15 @@ services:
     ports:
       - "8000:8000"   # the app's plain port
     volumes:
-      - ./auth:/run/secrets/sanguity   # the app makes its key here on the first start: writable by that user
+      - ./auth:/run/secrets/sanguity   # the app makes its key here on the first start
       - ./data:/data                   # empty to begin with
 ```
 
-`SANGUITY_DEMO=1` turns demo mode on, and `SANGUITY_SERVE_STATIC=1` makes the app serve its own pages (built-in HTTPS does too, but see the proxy note below).
+Make both folders before the first start, owned by the app's user (`mkdir auth data && sudo chown 1000:1000 auth data`):
+a folder Docker makes for you is root's, and the app can't write to it.
+
+`SANGUITY_DEMO=1` turns demo mode on, and `SANGUITY_SERVE_STATIC=1` makes the app serve its own pages (built-in HTTPS
+does too, but see the proxy note below).
 The start log says "Demo mode: read-only, fictional records only."
 
 On a data folder that holds anything but the demo, or without the app serving its own pages, the app refuses to start
