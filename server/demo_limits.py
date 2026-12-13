@@ -9,7 +9,7 @@ counted, so the window frees up when the oldest admitted request ages out.
 
 No address is kept: the table is keyed by sha256(salt + address), the salt made per process and never stored, and it
 holds at most MAX_ADDRESSES keys (the least recently seen goes first). An IPv6 address is keyed by its /64 prefix (an
-IPv4 address stays whole; anything unparsable is its own key), so rotating addresses inside one /64 doesn't evict
+IPv4 address, or an IPv4-mapped IPv6 one, stays whole as IPv4; anything unparsable is its own key), so rotating addresses inside one /64 doesn't evict
 others. Past the cap, a flood from more than MAX_ADDRESSES different networks still evicts the least recently seen
 addresses, whose counts then start again. Times are time.monotonic() seconds.
 
@@ -42,7 +42,9 @@ class Limits:
     def key(self, address: str) -> str:
         try:
             ip = ipaddress.ip_address(address)
-            if ip.version == 6:
+            if ip.version == 6 and ip.ipv4_mapped:
+                address = str(ip.ipv4_mapped)
+            elif ip.version == 6:
                 address = str(ipaddress.ip_network(f"{address}/64", strict=False))
         except ValueError:
             pass
