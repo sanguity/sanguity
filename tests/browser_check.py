@@ -6782,6 +6782,36 @@ def milestones_reset_check(check, browser, base, cookies):
     return errs
 
 
+def med_longname_check(check, browser, base, cookies):
+    """(#1743) A medication named with 200 letters and no space (the form's longest name) at 375 and 412 px: the Medications
+    page doesn't scroll sideways, and its Add a medication is the element at its centre (not covered by the Today list).
+    The name is put into MEDS for the page's drawing only (nothing saved). Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 375, "height": 800}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        page.goto(base + "/?profile=1#medications")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+        js("""() => { const m = MEDS.find(mrCurrent), long = 'x'.repeat(200);
+          MEDS.push({...m, name: long, key: m.key + '-long1743'}); renderMedications(); }""")
+        for width in (375, 412):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.wait_for_timeout(300)
+            bad = phone_fits(page, f"Medications with a 200-letter name, {width} px")
+            wide = js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            top = js("""() => { const b = [...document.querySelectorAll('#view-medications button')].find(b => b.textContent === 'Add a medication');
+              if (!b) return 'no button'; b.scrollIntoView({block: 'center'}); const r = b.getBoundingClientRect(),
+              e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === b || b.contains(e) ? 'ok' : (e ? e.tagName + '.' + e.className : 'nothing'); }""")
+            check(f"A 200-letter medication name at {width} px: the page doesn't scroll sideways, Add a medication can be tapped (#1743)",
+                  not bad and wide <= 0 and top == "ok", [bad, wide, top])
+    finally:
+        ctx.close()
+    return errs
+
+
 def med_start_check(check, browser, base, cookies):
     """(#1359) Add a medication with a start after today: asked first (Change the date adds nothing, focus on the date),
     then added, and not listed in Today's doses; a start before 1900 typed in is asked about too, kept as given when said
@@ -18960,6 +18990,9 @@ def main():
                 # ---- #1161: Stopped taking and Started again (meds_stopped_check)
                 errs1161 = meds_stopped_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
                 check("…no script errors on the Medications tab", not errs1161, errs1161)
+                # ---- #1743: a 200-letter medication name (med_longname_check)
+                errs1743 = med_longname_check(check, browser, base, page.context.cookies())
+                check("…no script errors with a 200-letter medication name", not errs1743, errs1743)
                 # ---- #1134: family history on the Overview, added, changed, removed and hidden (family_check)
                 errs1134 = family_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
                 check("…no script errors on the family history page", not errs1134, errs1134)
