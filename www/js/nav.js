@@ -537,7 +537,8 @@ const SgNav = (() => {
   ]);
   /* its foot (#1405): the version this server runs, to anyone signed in (from /api/me, below), and the details a bug report
      needs, put together on the click and copied: nothing is sent anywhere */
-  const verText = el("div", {class: "menu-ver"});
+  // (#1740) the version line is no menu item, so the arrows pass it by: it's Copy details' description, heard with it
+  const verText = el("div", {class: "menu-ver", id: "menuVer"});
   const verBox = el("div", {role: "group", "aria-label": "This version", hidden: true}, sep(), verText,
     el("div", {class: "menu-ver"}, copyBtn(() => bugDetails(verBox.dataset.label, verBox.dataset.stage), {what: "details for a bug report"})));
   const copy = verBox.querySelector(".copy-btn");
@@ -545,6 +546,7 @@ const SgNav = (() => {
   wording();
   user.onOpen = wording;
   copy.setAttribute("role", "menuitem");
+  copy.setAttribute("aria-describedby", "menuVer");
   copy.tabIndex = -1;
   user.list.append(verBox);
   // its name starts with what it shows, "demo, your menu" (#400: speech input says what it sees, WCAG 2.5.3), as one text
