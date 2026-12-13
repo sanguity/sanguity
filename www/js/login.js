@@ -1,5 +1,8 @@
 const f = document.getElementById("f"), btn = document.getElementById("b"), err = document.getElementById("e");
-api("setup").then(r => r.json()).then(s => { if (s.needed) location.replace("setup.html"); else { stayNote(s.session); originsNote(s.origins_unread); } }).catch(() => {});
+/* (demo mode) /api/setup isn't served there (404): ask who's here, and a demo goes to the Overview. Outside demo /api/setup
+   answers, so nothing else is asked. */
+api("setup").then(r => r.status === 404 ? api("me").then(m => m.ok ? m.json() : null).then(m => { if (m?.demo) location.replace("index.html"); }) :
+  r.json().then(s => { if (s.needed) location.replace("setup.html"); else { stayNote(s.session); originsNote(s.origins_unread); } })).catch(() => {});
 function stayNote(t) {   // how long a sign-in lasts, as this server is set up (util.js)
   if (t) document.getElementById("stay").textContent = signInLasts(t, "Private medical records. You'll stay signed in on this device until you log out");
 }
