@@ -13,12 +13,16 @@
 # 2. check:   every check of check.yml, on the tagged commit, including the upgrade from the previous release
 # 3. draft:   the GitHub release, as a draft (nobody sees it, and releases/latest doesn't point at it), named after the
 #             tag, with those notes and compose.release.yaml attached with this version as its default image tag
-# 4. image:   ghcr.io/sanguity/sanguity, built for linux/amd64, linux/arm64 and linux/arm/v7 (docker/app.Dockerfile,
-#             stage "release"), tagged MAJOR.MINOR.PATCH and, unless it's a prerelease, MAJOR.MINOR and latest
-# 5. release: the draft published, once GHCR lets anyone pull the image (the package is public, #1195)
+# 4. image:   ghcr.io/sanguity/sanguity and, beside it, ghcr.io/sanguity/sanguity-updater (docker/updater.Dockerfile,
+#             #1598), each with a build attestation, built for linux/amd64, linux/arm64 and linux/arm/v7
+#             (docker/app.Dockerfile, stage "release"), tagged MAJOR.MINOR.PATCH and, unless it's a prerelease,
+#             MAJOR.MINOR and latest; each platform run, and both digests checked against the registry
+# 5. release: once GHCR lets anyone pull both images (the packages are public, #1195), both images' digests written as
+#             the notes' last line (changelog.py digests), then the draft published
 #
-# So nothing about the release can fail once the images are pushed but publishing a draft that's already made (#1179).
-# If that fails, re-run the failed job: it only publishes. Each job can be re-run: the draft is updated in place.
+# So nothing about the release can fail once the images are pushed but writing the digests line and publishing, both
+# re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it only checks, writes
+# the line (replacing any earlier one) and publishes. Each job can be re-run: the draft is updated in place.
 #
 # Nothing else runs this workflow: no schedule, no branch pushes, no manual trigger.
 name: release
@@ -36,6 +40,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/sanguity/sanguity
+  UPDATER_IMAGE: ghcr.io/sanguity/sanguity-updater
 
 jobs:
   version:
@@ -116,6 +121,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write       # (#1598) the build attestations: OIDC, this job only
+      attestations: write
+    outputs:
+      app_digest: ${{ steps.app.outputs.digest }}
+      updater_digest: ${{ steps.updater.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -145,9 +155,17 @@ jobs:
               echo "$IMAGE:latest"
             fi
             echo "EOF"
+            echo "updater_tags<<EOF"
+            echo "$UPDATER_IMAGE:$VERSION"
+            if [ "$PRERELEASE" = false ]; then
+              echo "$UPDATER_IMAGE:${VERSION%.*}"
+              echo "$UPDATER_IMAGE:latest"
+            fi
+            echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
       - name: Build and publish (linux/amd64, linux/arm64, linux/arm/v7)
+        id: app
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -163,14 +181,64 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Each platform of the published image starts and knows its version
+      - name: (#1598) Build and publish the updater image, beside the app's (same platforms and tags)
+        id: updater
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/updater.Dockerfile
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          build-args: VERSION=${{ needs.version.outputs.version }}
+          pull: true
+          push: true
+          tags: ${{ steps.tags.outputs.updater_tags }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=updater
+          cache-to: type=gha,scope=updater,mode=max
+
+      - name: (#1598) The app image's build attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.app.outputs.digest }}
+          push-to-registry: true
+
+      - name: (#1598) The updater image's build attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.UPDATER_IMAGE }}
+          subject-digest: ${{ steps.updater.outputs.digest }}
+          push-to-registry: true
+
+      - name: Each platform of both published images starts and knows its version; the registry serves the digests built
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          APP_DIGEST: ${{ steps.app.outputs.digest }}
+          UPDATER_DIGEST: ${{ steps.updater.outputs.digest }}
         run: |
           for p in linux/amd64 linux/arm64 linux/arm/v7; do
             docker run --rm --platform "$p" "$IMAGE:$VERSION" python3 -c \
               "import os, platform, cryptography, webauthn, argon2; v = os.environ['SANGUITY_IMAGE_VERSION']; print('$p', platform.machine(), v); assert v == '$VERSION'"
             docker run --rm --platform "$p" "$IMAGE:$VERSION" python3 -m server.ocr check   # (#1129) its Tesseract and English
+            # (#1598) the image's own compose file names this version, and its one-click policy was set for this release
+            compose=$(docker run --rm --platform "$p" "$IMAGE:$VERSION" cat /app/compose.release.yaml)
+            grep -qF "\${SANGUITY_VERSION:-$VERSION}" <<< "$compose" \
+              || { echo "::error::$p: the image's /app/compose.release.yaml doesn't default to $VERSION"; exit 1; }
+            policy=$(docker run --rm --platform "$p" "$IMAGE:$VERSION" python3 -I -c "import json; print(json.load(open('/app/docker/update.json'))['release'])")
+            [ "$policy" = "${VERSION%%-*}" ] \
+              || { echo "::error::$p: the image's /app/docker/update.json names release $policy, not ${VERSION%%-*}"; exit 1; }
+            # (#1598) the updater: its version, and Docker's command line and Compose
+            said=$(docker run --rm --platform "$p" "$UPDATER_IMAGE:$VERSION" python3 -I /app/updater.py version)
+            [ "$said" = "$VERSION" ] || { echo "::error::$p: the updater image says version '$said', not $VERSION"; exit 1; }
+            docker run --rm --platform "$p" "$UPDATER_IMAGE:$VERSION" python3 -I /app/updater.py tools
+          done
+          # (#1598) each digest the build reported is the multi-platform index the registry serves for this version's tag
+          for pair in "$IMAGE=$APP_DIGEST" "$UPDATER_IMAGE=$UPDATER_DIGEST"; do
+            image="${pair%%=*}"; digest="${pair#*=}"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::$image's build reported digest '$digest', not sha256: and 64 hex digits"; exit 1; }
+            served=$(docker buildx imagetools inspect "$image:$VERSION" --format '{{.Manifest.Digest}}')
+            [ "$served" = "$digest" ] || { echo "::error::$image:$VERSION is $served at the registry, not the $digest built"; exit 1; }
           done
 
   release:
@@ -180,15 +248,34 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: (#1195) Anyone can pull the image, without signing in to GHCR (the package is public)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # gh below has its own token; nothing here pushes to the repository
+
+      - name: (#1195) Anyone can pull both images, without signing in to GHCR (the packages are public)
         run: |
-          repo="${IMAGE#ghcr.io/}"
-          token=$(curl -sf "https://ghcr.io/token?scope=repository:$repo:pull&service=ghcr.io" | jq -r '.token // empty' || true)
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repo/tags/list")
-          [ -n "$token" ] && [ "$code" = 200 ] || {
-            echo "::error::GHCR refuses an anonymous pull of $IMAGE ($code): the package is private, so no install can pull it. Make it public (the organisation's Packages, sanguity, Package settings, Change visibility), then re-run this job (it only checks and publishes)"
-            exit 1
-          }
+          for image in "$IMAGE" "$UPDATER_IMAGE"; do
+            repo="${image#ghcr.io/}"
+            token=$(curl -sf "https://ghcr.io/token?scope=repository:$repo:pull&service=ghcr.io" | jq -r '.token // empty' || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repo/tags/list")
+            [ -n "$token" ] && [ "$code" = 200 ] || {
+              echo "::error::GHCR refuses an anonymous pull of $image ($code): the package is private, so no install can pull it. Make it public (the organisation's Packages, ${repo#*/}, Package settings, Change visibility), then re-run this job (it only checks, writes the digests line and publishes)"
+              exit 1
+            }
+          done
+
+      - name: (#1598) Both images' digests as the draft's last line, for one-click updates, before it's published (releases/latest serves only a published release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          APP: ${{ needs.image.outputs.app_digest }}
+          UPDATER: ${{ needs.image.outputs.updater_digest }}
+        run: |
+          gh release view "$TAG" --json body --jq .body > body.md
+          python3 -I .github/scripts/changelog.py digests --app "$APP" --updater "$UPDATER" < body.md > notes.md
+          gh release edit "$TAG" --notes-file notes.md
+          gh release view "$TAG" --json body --jq .body | grep -qxF "Image digests (one-click update): app $APP  updater $UPDATER"
 
       - name: The draft published (the images are pushed)
         env:

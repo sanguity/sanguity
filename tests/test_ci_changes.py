@@ -630,7 +630,48 @@ class TestFilesInCI(unittest.TestCase):
         self.assertEqual(unlisted(["test_planted.py"], wf), [])
 
 
+def release_workflow():
+    """.github/workflows/release.yml as YAML, read as workflow() reads check.yml."""
+    if yaml is None:
+        raise AssertionError("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+    with open(os.path.join(changelog.ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+        wf = yaml.safe_load(f)
+    wf["on"] = wf.pop(True, wf.get("on"))
+    return wf
+
+
 class ReleaseWorkflow(unittest.TestCase):
+    """(#1598) release.yml builds both images, attests them, and writes their digests into the notes before publishing;
+    a tag (the owner's) still starts it, and nothing else. check.yml's release-image job is its dry run."""
+
+    def test_only_a_tag_starts_it(self):
+        self.assertEqual(release_workflow()["on"], {"push": {"tags": ["v*"]}})
+
+    def test_both_images_built_and_attested(self):
+        job = release_workflow()["jobs"]["image"]
+        steps = {s.get("id"): s for s in job["steps"] if s.get("id")}
+        self.assertEqual((steps["app"]["with"]["file"], steps["updater"]["with"]["file"]), ("docker/app.Dockerfile", "docker/updater.Dockerfile"))
+        self.assertEqual(steps["app"]["with"]["platforms"], steps["updater"]["with"]["platforms"])
+        self.assertEqual(job["outputs"], {"app_digest": "${{ steps.app.outputs.digest }}", "updater_digest": "${{ steps.updater.outputs.digest }}"})
+        attests = [s["with"]["subject-digest"] for s in job["steps"] if "attest-build-provenance" in s.get("uses", "")]
+        self.assertEqual(sorted(attests), ["${{ steps.app.outputs.digest }}", "${{ steps.updater.outputs.digest }}"])
+        self.assertEqual({job["permissions"].get(k) for k in ("id-token", "attestations")}, {"write"})
+        self.assertEqual(release_workflow()["env"]["UPDATER_IMAGE"], "ghcr.io/sanguity/sanguity-updater")
+
+    def test_the_line_is_written_before_publishing(self):
+        steps = release_workflow()["jobs"]["release"]["steps"]
+        runs = [str(s.get("run", "")) for s in steps]
+        line = next(i for i, r in enumerate(runs) if "changelog.py digests" in r)
+        publish = next(i for i, r in enumerate(runs) if "--draft=false" in r)
+        self.assertLess(line, publish)
+        self.assertIn('"$IMAGE" "$UPDATER_IMAGE"', runs[next(i for i, r in enumerate(runs) if "ghcr.io/token" in r)])
+        self.assertTrue(any("actions/checkout" in s.get("uses", "") for s in steps[:line]))
+
+    def test_other_jobs_hold_no_new_permission(self):
+        for name, job in release_workflow()["jobs"].items():
+            if name != "image":
+                self.assertNotIn("id-token", job.get("permissions", {}), name)
+
     def test_check_yml_dry_runs_the_release_plumbing(self):
         steps = workflow()["jobs"]["release-image"]["steps"]
         run = "\n".join(str(s.get("run", "")) for s in steps)
