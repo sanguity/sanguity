@@ -821,7 +821,8 @@ const announce = (() => {
     wait[k] = setTimeout(() => { box[k].textContent = next[k].join(" "); next[k] = []; }, 60);
   };
   // announce.unsay(text): words no longer true taken out of the status line, said or still to be (#1075: "Loading…")
-  say.unsay = text => { next.status = (next.status || []).filter(t => t !== text); if (box.status?.textContent === text) box.status.textContent = ""; };
+  // (#1744: and out of the alert line too, an error a later success followed was heard with it)
+  say.unsay = text => { for (const k of ["status", "alert"]) { next[k] = (next[k] || []).filter(t => t !== text); if (box[k]?.textContent === text) box[k].textContent = ""; } };
   return say;
 })();
 /* sayIn(m, text, bad): a page's message line (a .msg beside its Save button, a form's hint): shows the text (or
@@ -837,7 +838,7 @@ function sayIn(m, text, bad = false, {repeat = true, say = true} = {}) {
   m.replaceChildren(...[].concat(text == null ? [] : text));
   m.classList.toggle("bad", !!bad);
   if (say && m.textContent && (repeat || m.textContent !== was)) announce(m.textContent, {error: !!bad});
-  else if (!m.textContent && was) announce.unsay(was);
+  if (was && m.textContent !== was) announce.unsay(was);   // (#1744: the old words, an error say, aren't left to be heard beside the new)
 }
 /* viewTitle(title, say): the browser tab's title for what's shown ("Labs · Ben" → "Labs · Ben · Sanguity"), and,
    when say is given, those words said politely: for a view changed by a link (the records tabs' too, #1075) or a

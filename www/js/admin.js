@@ -157,6 +157,7 @@ async function confirmIdentity(box = $("#reauth"), what = "", seq = null) {
     const done = (ok, err = null) => {
       if (settled) return;
       settled = true;
+      sayIn(msg, "");
       if (REAUTH?.seq === seq) REAUTH = null;
       box.hidden = true;
       box.removeAttribute("role");
@@ -186,6 +187,7 @@ async function confirmIdentity(box = $("#reauth"), what = "", seq = null) {
         `(it then isn't asked again for ${ME.reauth_minutes} minutes).`),
       el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
         pwSent(ev.target);
+        sayIn(msg, "");   // (#1744: the last try's refusal, not left said beside what follows)
         try { await call("me/reauth", "POST", {secret: secret.value}); done(true); } catch (e) { if (!settled) failed(e); } }},
         ...(!only ? [pwField(secret, {name: app ? "password or code" : "password"}).box, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})]
           : app ? [secret, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})] : []),
