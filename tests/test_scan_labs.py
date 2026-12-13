@@ -779,6 +779,60 @@ class FixRound1(unittest.TestCase):
         self.assertEqual((layer["unread"], layer["problems"]["undated"]), ([], 20))
 
 
+
+class FixRound4(unittest.TestCase):
+    """The review's probes of round 3 (2026-12-13): a heading line holding a number by any reading is listed, and page 1
+    with its table headings misread loses no line."""
+
+    def heading(self, probe):   # probe inserted after GLUCOSE's row, where it is read as a heading
+        def edit(lines):
+            lines.insert(at(lines, "GLUCOSE") + 1, probe)
+        got, lines = page1(edit)
+        self.assertEqual(why(got), [("panel_digits", probe)], probe)
+        self.assertEqual(got["unread"][0]["line"], lines.index(probe) + 1, probe)
+        self.assertEqual(len(got["results"]), 20, probe)
+        self.assertEqual(page1(edit, "layer")[0]["unread"], [], probe)
+        return {r["panel"] for r in got["results"] if r["name"] in ("UREA NITROGEN (BUN)", "ALT")}
+
+    def test_a_decimal_or_a_range_glued_in_a_token_is_listed_and_names_no_panel(self):
+        for probe in ("A1C 5.7%", "GLUCOSE 65-99mg/dL", "GLUCOSE 88.", "GLUCOSE 88-", "TSH 2.1E"):
+            self.assertEqual(self.heading(probe), {"COMPREHENSIVE METABOLIC PANEL"}, probe)
+
+    def test_a_misread_zero_lists_the_line(self):   # "1O.4": an O read for a zero counts as a digit
+        self.assertEqual(self.heading("GLUCOSE 1O.4"), {"COMPREHENSIVE METABOLIC PANEL"})
+
+    def test_a_whole_number_glued_in_a_token_is_listed_and_names_its_panel(self):
+        for probe in ("GLUCOSE 88mg/dL", "GLUCOSE 88H", "GLUCOSE (88)", "Na 140/"):
+            self.assertEqual(self.heading(probe), {probe}, probe)
+
+    def test_digits_inside_a_word_still_name_the_panel_unlisted(self):
+        def edit(lines):
+            lines.insert(at(lines, "GLUCOSE") + 1, "CMP14+eGFR")
+        got, _ = page1(edit)
+        self.assertEqual(got["unread"], [])
+        self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("UREA NITROGEN (BUN)", "ALT")}, {"CMP14+eGFR"})
+
+    def test_page_1_without_its_table_headings_lists_each_line_after_the_patient_block(self):
+        def edit(lines):
+            i = at(lines, "Test Name")
+            lines[i] = lines[i].replace("Test Name", "Tesl Name")
+        got, lines = page1(edit)
+        first = at(lines, "Tesl Name")
+        self.assertEqual(got["results"], [])
+        self.assertEqual([(u["page"], u["line"], u["why"]["code"]) for u in got["unread"]],
+                         [(1, i + 1, "no_table") for i in range(first, len(lines)) if lines[i].strip()])
+        self.assertEqual([u["text"] for u in got["unread"]], [t.strip() for t in lines[first:] if t.strip()])
+        self.assertEqual(sum(1 for u in got["unread"] if u["text"].endswith("AMD")), 20)
+        self.assertEqual(got["unread"][0]["why"]["words"],
+                         "The results table's headings weren't read on this page, so this line wasn't read as a result.")
+        self.assertNotIn("Ordering Physician: LIN, AVERY", [u["text"] for u in got["unread"]])
+        p2 = [l["text"] for l in ocr_lines.lines(placed(generate.quest()[1]))]
+        two = scan_read.read([lines, p2], ["ocr", "ocr"], [None, None], quest)
+        self.assertEqual([u["line"] for u in two["unread"] if u["page"] == 1], [u["line"] for u in got["unread"]])
+        layer = page1(edit, "layer")[0]
+        self.assertEqual((layer["results"], layer["unread"]), ([], []))
+
+
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
 class RealTesseract(unittest.TestCase):
     """The fictional scanned Quest page read by a real Tesseract with the image's English: every result of page 1."""
