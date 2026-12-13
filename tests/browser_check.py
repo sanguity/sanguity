@@ -3217,6 +3217,233 @@ def insurance_check(browser, base, cookies, check):
     return errs
 
 
+def scan_confirm_check(browser, base, cookies, check):
+    """(scanned lab results 3, #1672) A scanned read's review, as an owner on a fictional profile of its own: the card
+    "Check each value against the page" in Sources' Waiting for you, each value beside its crop and its marks in words;
+    Add disabled with its reason until each table, the header and each line not read is decided; Change… (a bad value
+    answered in words, focus on it), Type it in…, a confirm per table, by keyboard; saved, and the lab day's drawer says
+    where it was read from and what was typed at import. 1400 and 412 px, light and dark, axe; a viewer's drawer has no
+    Read lab results. The app has no text recognition here (start_app), so the read is made in this process, the app's
+    own, with ocr.layout standing in for it: slice 1's recognised page with POTASSIUM's 4.3 read as 43 and ALBUMIN's as
+    4:3, on the fixture's picture. Removes the profile after. Returns the pages' script errors."""
+    from unittest import mock
+    sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
+    import generate
+    from server import db as dbm1672, jobs as jobs1672, ocr as ocr1672, ocr_lines as lines1672, profiles as prof1672
+    db = dbm1672.connect()
+    uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+    pid = prof1672.create_profile(db, "Scanned confirm 1672 (fictional)", owner_id=uid)
+    db.close()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs, h = ctx.new_page(), [], {"X-Sanguity": "1"}
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    rq = lambda m, path, **kw: getattr(ctx.request, m)(f"{base}/api/profiles/{pid}/{path}", headers=kw.pop("headers", h), **kw)  # noqa: E731
+    with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png"), "rb") as f:
+        picture = f.read()
+    S, CW = 200 / 72, 5.0   # (tests/test_scan_labs.py's placed: every character CW points wide, at 200 dpi)
+
+    def placed(page):
+        out = []
+        for x, y, text, size, _bold in page:
+            at = 0
+            for w in text.split(" "):
+                if w:
+                    width, height = len(w) * CW * S, size * 0.7 * S
+                    out.append({"text": w, "left": round((x + at * CW) * S), "top": round((792 - y - size * 0.7) * S),
+                                "width": round(width), "height": round(height), "conf": 95})
+                at += len(w) + 1
+        return out
+
+    def fake(path, ext, codes=("eng",)):   # the report's first page, recognised
+        ws = placed(generate.quest(collected="03/15/2026 / 08:32 EDT")[0])   # (a day of its own: the PDF read above has 03/14)
+        y = next(w["top"] for w in ws if w["text"] == "POTASSIUM")
+        next(w for w in ws if w["text"] == "4.3" and abs(w["top"] - y) < 10).update(text="43")
+        y = next(w["top"] for w in ws if w["text"] == "ALBUMIN")
+        next(w for w in ws if w["text"] == "4.3" and abs(w["top"] - y) < 10).update(text="4:3")
+        next(w for w in ws if w["text"] == "ZX918273A").update(text="ZX918273B")   # (its own specimen: no duplicate of the PDF read below)
+        return {"state": "read", "why": None, "count": 1, "capped": None,
+                "pages": [{"n": 1, "source": "ocr", "lines": lines1672.lines(ws), "size": [1700, 2200], "picture": ("image/png", picture), "none": None}]}
+    try:
+        up = rq("post", "uploads").json()["id"]   # the fictional PDF imported, so its document is in the profile
+        with open(os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest", "quest-report.pdf"), "rb") as f:
+            rq("put", f"uploads/{up}/files?path=quest-report.pdf", data=f.read())
+        rq("post", f"uploads/{up}/finish")
+        jid = rq("post", f"uploads/{up}/import", data=json.dumps({"importer": "pdf-labs"}), headers={**h, "Content-Type": "application/json"}).json()["id"]
+        for state in ("preview", "done"):
+            for _ in range(200):
+                if rq("get", f"jobs/{jid}").json()["state"] == state:
+                    break
+                time.sleep(0.1)
+            if state == "preview":
+                rq("post", f"jobs/{jid}/confirm")
+        db = dbm1672.connect()
+        doc = db.execute("SELECT id FROM documents WHERE profile_id=? AND ext='pdf'", (pid,)).fetchone()["id"]
+        with mock.patch.object(ocr1672, "layout", fake):   # (the app and this are one process: its worker reads it here, else this does)
+            sid = jobs1672.read_results(db, pid, doc, uid)
+            db.close()
+            if jobs1672._q is None:
+                jobs1672.run(sid)
+            for _ in range(300):
+                if rq("get", f"jobs/{sid}").json()["state"] == "preview":
+                    break
+                time.sleep(0.1)
+        got = rq("get", f"jobs/{sid}").json()
+        check("a scanned read is at its review with every value of the picture to check (#1672)",
+              got["state"] == "preview" and len(got["scan"]["rows"]) == 19 and len(got["scan"]["unread"]) == 1
+              and got["scan"]["report"]["state"] == "to check", {k: got.get(k) for k in ("state", "message")})
+
+        def open_review(width=1400):
+            pg.set_viewport_size({"width": width, "height": 900})
+            pg.goto("about:blank")
+            pg.goto(base + f"/sources.html?profile={pid}#waiting")
+            pg.wait_for_selector(f"[data-key='review{sid}']", timeout=20000)
+            pg.click(f"[data-key='review{sid}']")
+            pg.wait_for_selector(".scan-check .scan-row", timeout=20000)
+            pg.wait_for_function("[...document.querySelectorAll('.scan-check canvas')].every(c => c.dataset.drawn === '1')", timeout=20000)
+
+        open_review()
+        rows = pg.evaluate("""[...document.querySelectorAll('.scan-check .scan-row')].map(li => ({
+            text: li.querySelector('.scan-text').textContent, checks: [...li.querySelectorAll('.check')].map(c => c.textContent),
+            state: li.querySelector('.scan-state').textContent, buttons: [...li.querySelectorAll('button')].map(b => b.textContent + '|' + b.getAttribute('aria-label')),
+            canvases: li.querySelectorAll('canvas[role=img]').length, label: li.querySelector('canvas')?.getAttribute('aria-label') }))""")
+        card = pg.evaluate("""({h3: document.querySelector('.scan-check h3').textContent, lead: document.querySelector('.scan-lead').textContent,
+            count: document.querySelector('.scan-count').textContent, live: document.querySelector('.scan-count').getAttribute('aria-live'),
+            heads: [...document.querySelectorAll('.scan-check h4')].map(x => x.textContent),
+            confirms: [...document.querySelectorAll('.scan-sec-head button')].map(b => b.textContent),
+            add: (() => { const b = [...document.querySelectorAll('.imp-actions button')].find(x => x.classList.contains('primary')); const d = document.getElementById(b.getAttribute('aria-describedby'));
+              return [b.disabled, d && d.textContent]; })(),
+            howto: document.querySelector('.howto')?.textContent, hint: document.querySelector('.import-job .hint')?.textContent})""")
+        pot = next(r for r in rows if r["text"].startswith("POTASSIUM"))
+        glu = next(r for r in rows if r["text"].startswith("GLUCOSE"))
+        words = ['Check this: Read as "43", about ten times the printed range (3.5-5.3). A lost decimal point reads this way.',
+                 'Check this: Read as "43" with no decimal places, where the printed range (3.5-5.3) has 1.',
+                 'Check this: Read with no flag, though "43" is outside the printed range (3.5-5.3).']
+        check("the review's card (#1672): its heading, its lead in the addendum's words, a count said politely, each table headed with a button to confirm its "
+              "unmarked values, 19 values and a line not read, POTASSIUM's three marks in words with its three buttons named for it, a crop with the page and "
+              "line in its label, the lines not read headed and the header; Add disabled with the reason beside it",
+              card["h3"] == "Check each value against the page"
+              and card["lead"] == ("These were read from a picture of the report by text recognition, which can misread. Compare each value with its picture. "
+                                   "Confirm it, change it to what the page shows, or leave it out. Nothing is saved until every value is done.")
+              and card["count"] == "0 of 21 done" and card["live"] == "polite" and len(rows) == 20
+              and card["heads"] == ["Report details", "COMPREHENSIVE METABOLIC PANEL", "CBC (INCLUDES DIFF/PLT)", "Lines that couldn't be read as results (1)"]
+              and card["confirms"][:2] == ["Confirm the 12 values with no mark", "Confirm the 6 values with no mark"]
+              and pot["text"] == "POTASSIUM  43  mmol/L  3.5-5.3" and pot["checks"] == words and pot["state"] == "To check"
+              and pot["buttons"] == ["Confirm as read|Confirm POTASSIUM 43 mmol/L as read", "Change…|Change POTASSIUM 43 mmol/L", "Leave out|Leave out POTASSIUM 43 mmol/L"]
+              and glu["canvases"] == 1 and re.fullmatch(r"Picture of page 1, line \d+, as scanned", glu["label"] or "")
+              and card["add"] == [True, "21 values and lines still to check."]
+              and "Nothing in this upload" not in (card["hint"] or ""), [card, pot, glu])
+        unread = pg.evaluate("""(() => { const li = document.querySelector('.scan-sec:last-child .scan-row'); return [li.querySelector('.scan-text').textContent,
+            li.querySelector('.check').textContent, [...li.querySelectorAll('button')].map(b => b.textContent)]; })()""")
+        check("…the unread ALBUMIN line is quoted with the reason it couldn't be read and Type it in… and Leave out",
+              unread[0].startswith('"ALBUMIN') and "4:3" in unread[0] and unread[1].startswith("This line is in the results table, but it couldn't be read as a result.")
+              and unread[2] == ["Type it in…", "Leave out"], unread)
+        check("…every crop is painted (a pixel that isn't white) and the review's own line is the new one (#1672)",
+              pg.evaluate("""[...document.querySelectorAll('.scan-check canvas')].every(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                for (let i = 0; i < d.length; i += 4) if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) return true; return false; })""")
+              and pg.evaluate("document.querySelector('.howto').textContent") == "Read by text recognition: confirm or change each value against its picture below.", None)
+
+        # by keyboard: the header, then CMP's unmarked values, POTASSIUM changed, CBC's, ALBUMIN typed in, Add
+        bt = lambda t: f".scan-check button:text-is('{t}')"   # noqa: E731
+        pg.focus(bt("Confirm the 12 values with no mark"))
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.activeElement?.closest('li.scan-row')?.querySelector('.scan-text')?.textContent.startsWith('POTASSIUM')", timeout=10000)
+        said = pg.evaluate("[document.querySelector('.scan-count').textContent, document.activeElement.className, document.activeElement.textContent]")
+        check("a table's Confirm moves focus to the first value marked for a look in it, and the count says 12 of 21 done",
+              said[0] == "12 of 21 done" and said[1] == "scan-state" and said[2] == "To check", said)
+        pg.click("li.scan-row:has(.scan-text:text-matches('^POTASSIUM')) button:text-is('Change…')")
+        pg.fill("li.scan-row:has(.scan-text:text-matches('^POTASSIUM')) input[id$='value']", "4..3")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.querySelector('.scan-form .scan-err')?.textContent", timeout=10000)
+        bad = pg.evaluate("""(() => { const a = document.querySelector('.scan-form .scan-err'), v = document.activeElement; return [a.textContent, a.getAttribute('role'), v.id.endsWith('value'),
+            v.getAttribute('aria-describedby') === a.id]; })()""")
+        check("Change… with a value that isn't a result as a lab prints one: the alert says so in words, tied to Value, and focus is on it",
+              bad == ['The value "4..3" isn\'t a result as a lab prints one.', "alert", True, True], bad)
+        pg.fill("li.scan-row:has(.scan-text:text-matches('^POTASSIUM')) input[id$='value']", "4.3")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("(document.querySelector('p.scan-state:focus') || {}).textContent === 'Changed from 43 to 4.3 by you'", timeout=10000)
+        pg.focus(bt("Confirm the 6 values with no mark"))
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.querySelector('.scan-count').textContent === '19 of 21 done'", timeout=10000)
+        # the header and the line not read still wait: Add is disabled with its reason
+        mid = pg.evaluate("""(() => { const b = [...document.querySelectorAll('.imp-actions button')].find(x => x.classList.contains('primary'));
+            return [b.disabled, document.getElementById(b.getAttribute('aria-describedby'))?.textContent]; })()""")
+        check("with both tables confirmed, the header and the line not read still wait: Add stays disabled, saying 2 values and lines are still to check",
+              mid == [True, "2 values and lines still to check."], mid)
+        pg.click(".scan-sec:has(h4:text-is('Report details')) button:text-is('Confirm')")
+        pg.wait_for_function("document.querySelector('.scan-count').textContent === '20 of 21 done'", timeout=10000)
+        pg.click("button:text-is('Type it in…')")
+        for key, value in (("name", "ALBUMIN"), ("value", "4.3"), ("unit", "g/dL"), ("range", "3.6-5.1")):
+            pg.fill(f".scan-form input[id$='{key}']", value)
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.querySelector('.scan-count').textContent === '21 of 21 done'", timeout=10000)
+        end = pg.evaluate("""(() => { const b = [...document.querySelectorAll('.imp-actions button')].find(x => x.classList.contains('primary'));
+            return [b.disabled, b.hasAttribute('aria-describedby'), document.querySelector('.scan-sec:last-child .scan-state').textContent]; })()""")
+        check("every value, the header and the line typed in decided: Add is enabled, and the line says what was typed and by whom",
+              end[0] is False and end[1] is False and end[2].startswith("Typed in by you: ALBUMIN 4.3 g/dL 3.6-5.1"), end)
+
+        # axe and layout, 1400 and 412 px, light and dark
+        axe, wide = [], []
+        for width in (1400, 412):
+            for theme in ("light", "dark"):
+                pg.set_viewport_size({"width": width, "height": 900})
+                pg.emulate_media(color_scheme=theme)
+                axe += axe_check(pg, f"the scanned read's check card, {width} px, {theme}")[0]
+            if width == 412:
+                wide = pg.evaluate("""[...document.querySelectorAll('.scan-check *')].filter(e => !e.closest('.crop-scroll') && e.getBoundingClientRect().right > innerWidth + 1)
+                    .map(e => e.tagName + '.' + e.className)""")
+        pg.emulate_media(color_scheme="light")
+        check("…the card passes axe at 1400 and 412 px, light and dark, and at 412 px nothing runs past the screen outside a line's scrolling box",
+              not axe and not wide, [axe[:3], wide[:5]])
+        # on a phone: the value large, the whole line in a box that scrolls sideways
+        open_review(412)
+        phone = pg.evaluate("""[...document.querySelectorAll('.scan-row')].slice(0, 3).map(li => [li.querySelectorAll('canvas').length, !!li.querySelector('.crop-scroll[tabindex="0"][aria-label="Whole line, scrolls sideways"] canvas'),
+            [...li.querySelectorAll('button')].every(b => b.getBoundingClientRect().height >= 44)])""")
+        check("on a phone each value is drawn large above its whole line in a box that scrolls sideways, and the buttons are 44 px high",
+              all(p == [2, True, True] for p in phone), phone)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.goto("about:blank")
+        pg.goto(base + f"/sources.html?profile={pid}#waiting")
+        pg.wait_for_selector(f"[data-key='review{sid}']", timeout=20000)
+        pg.click(f"[data-key='review{sid}']")
+        pg.wait_for_selector(".scan-check .scan-row", timeout=20000)
+        pg.focus(".imp-actions button.primary")
+        pg.keyboard.press("Enter")
+        for _ in range(300):
+            if rq("get", f"jobs/{sid}").json()["state"] == "done":
+                break
+            time.sleep(0.1)
+        check("Add saves it once everything is decided: the job is done", rq("get", f"jobs/{sid}").json()["state"] == "done", rq("get", f"jobs/{sid}").json())
+
+        # the lab day's drawer
+        pg.goto("about:blank")
+        pg.goto(base + f"/?profile={pid}")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && EV.some(e => e.k === 'lab' && e.title.includes('results'))", timeout=20000)
+        drawer = pg.evaluate("""(async () => { const labs = EV.filter(x => x.k === 'lab'); await loadDetails(labs.map(x => x.id));
+            const e = labs.find(x => DATA.details[x.id]?.scan); await loadDetails(DATA.details[e.id].ids); openEvent(e); await new Promise(r => setTimeout(r, 500));
+            return [[...document.querySelectorAll('#dbody .scan-from')].map(x => x.textContent), [...document.querySelectorAll('#dbody .scan-fixed')].map(x => x.textContent)]; })()""")
+        check("the saved lab day's drawer says it was read by text recognition from a scanned report, with a button to open the document, and what was "
+              "typed at import: POTASSIUM's 4.3 and ALBUMIN's, by the one who typed them; nothing says the header was typed",
+              drawer[0] == ["Read by text recognition from a scanned report · Open the document"]
+              and sorted(drawer[1]) == [f"ALBUMIN: 4.3 typed at import by {USER}", f"POTASSIUM: 4.3 typed at import by {USER}"], drawer)
+        opened = pg.evaluate("""(async () => { [...document.querySelectorAll('#dbody .scan-from button')][0].click(); await new Promise(r => setTimeout(r, 1000));
+            return [...document.querySelectorAll('#dbody .dgo button, #dbody .dgo a')].map(b => b.textContent); })()""")
+        check("…its Open the document opens the document's own drawer: its Open in new tab and Read lab results from this…",
+              "Open in new tab" in opened and "Read lab results from this…" in opened, opened)
+        viewer = pg.evaluate("""(async () => { const e = EV.find(x => x.k === 'document'), role = PROFILE.role; PROFILE.role = 'viewer';
+            await loadDetails([e.id]); openEvent(e); await new Promise(r => setTimeout(r, 300)); const got = [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent);
+            PROFILE.role = role; return got; })()""")
+        check("a viewer's drawer has no Read lab results (#1672)", not any(t.startswith("Read lab results") for t in viewer), viewer)
+    except Exception as e:
+        check("the check of each scanned value (#1672) ran", False, stopped(e))
+    finally:
+        ctx.close()
+        db = dbm1672.connect()
+        prof1672.delete_profile(db, pid)
+        db.close()
+    return errs
+
+
 # (#1165) where a control is on the screen, the page's scroll, and focus: before and after each edit in Dashboard
 HOLD1165 = """e => { const r = e.getBoundingClientRect(), a = document.activeElement, q = a.getBoundingClientRect();
   return {y: scrollY, top: r.top, focus: a.getAttribute('aria-label') || a.value || a.id || a.tagName, ftop: q.top, fin: q.bottom > 0 && q.top < innerHeight}; }"""
@@ -3280,12 +3507,13 @@ def scan_labs_check(browser, base, cookies, check):
             document.querySelector('#dbody .scan-read .howto')?.textContent,
             document.querySelector('#dbody .scan-read .imp-title')?.nextElementSibling?.nextElementSibling?.textContent,
             [...document.querySelectorAll('#dbody .edit-msg')].map(m => m.textContent).join(' ')]""")
-        check("Read lab results from this… (#1672): an owner's document drawer asks first, its words promising the review and saying a value can be "
-              "misread; Escape is back on the button; the read follows to its review in the drawer, labelled a scanned read and experimental, "
-              "every result already in the profile, and says it waits under Sources → Waiting for you",
-              asked[0] == "Read lab results from this report?" and "Text recognition can misread a value" in asked[1] and back
+        check("Read lab results from this… (#1672): an owner's document drawer asks first, its words promising every value beside where it was read "
+              "before anything is saved; Escape is back on the button; the read follows to its review in the drawer, labelled a scanned read, "
+              "told to confirm or change each value against its picture, every result already in the profile, and says it waits under Sources → Waiting for you",
+              asked[0] == "Read lab results from this report?"
+              and "It reads the page again for its results table and shows you every value beside where it was read, before anything is saved." in asked[1] and back
               and (card[0] or "").startswith("Lab results read from a scanned report")
-              and card[1] == "Experimental: read by text recognition. Check each value against the report before adding."
+              and card[1] == "Read by text recognition: confirm or change each value against its picture below."
               and (card[2] or "").startswith("Everything in this upload is in this profile already")
               and "You can leave this page: it waits for you under Sources → Waiting for you." in card[3], [asked, back, card])
         axe = []
@@ -40364,6 +40592,9 @@ def main():
             # #1672: Read lab results from this…, in a document's drawer, to its review
             errs1672 = scan_labs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1672)", not errs1672, errs1672)
+            # #1672 (scanned lab results 3): each scanned value checked beside its picture, decided, saved
+            errs1672c = scan_confirm_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1672, the check of each value)", not errs1672c, errs1672c)
             # #1165: Settings → Dashboard by tab, every lab to tick, each edit keeping its place
             errs1165 = dashboard_edit_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1165)", not errs1165, errs1165)

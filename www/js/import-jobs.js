@@ -22,7 +22,7 @@
   const STAGES = {queued: "Waiting for another import to finish…", detecting: "Recognising the files…",
                   parsing: "Reading the records…", reading: "Reading the scanned page…", saving: "Saving the records…"};
   const HOWTO = {"pdf-labs": "Experimental: check each value against the PDF before adding.",   // (#1122)
-                 "scan-labs": "Experimental: read by text recognition. Check each value against the report before adding."};   // (#1672)
+                 "scan-labs": "Read by text recognition: confirm or change each value against its picture below."};   // (#1672)
   const STEPS = {send: "Sending", unpack: "Unpacking", find: "Recognising", review: "Review", saved: "Saved"};
   const KIND = {visit: ["visit", "visits"], lab: ["lab draw", "lab draws"], imaging: ["imaging study", "imaging studies"],
                 procedure: ["procedure", "procedures"], study: ["report", "reports"], message: ["message", "messages"],
@@ -577,6 +577,7 @@
     const pid = job.profile_id, base = `profiles/${encodeURIComponent(pid)}/jobs/${job.id}`, f = FRAMES.get(card);
     return new Promise(done => {
       let shown = null;   // the choices drawn: kept when it's drawn again (#497)
+      let sc = null;   // a scanned read's card drawn (scan-check.js): its focus put once it's on the page
       let changing = false;   // (#1164) a payments file's choice asked again, after it was read with one
       function draw(j, again) {
         const range = j.range ? (j.range.from === j.range.to ? day(j.range.from) : `${day(j.range.from)} – ${day(j.range.to)}`) : "";
@@ -585,6 +586,13 @@
         shown = {labs, same, dups, changes};
         const msg = node("span", {class: "msg", role: "status"});
         const add = node("button", {class: "btn primary", type: "button"});
+        // (#1672, scanned lab results 3) a scanned read's values are checked in a card of their own, and Add waits for
+        // them: the words beside it say how many are still to check
+        const scanned = j.importer === "scan-labs" && j.scan && typeof SgScanCheck !== "undefined";
+        const slot = scanned ? node("div", {class: "scan-slot"}) : null;
+        const still = scanned ? SgScanCheck.left(j) : 0;
+        const why = node("span", {class: "scan-why", id: `scanWhy${j.id}`, text: still ? `${still} values and lines still to check.` : ""});
+        sc = scanned ? SgScanCheck.draw(j, slot, nj => { draw({profile_id: pid, ...nj}, true); sc?.settle(); }) : null;
         const cancel = node("button", {class: "btn", type: "button", text: "Cancel"});
         // the button follows the duplicates ticked: each adds its results, or one of its kind
         const words = () => {
@@ -597,7 +605,8 @@
           // (#589: its journal... only; #869: results here updated in place, only)
           const w = addWords(c) || (j.restores ? "Add from the export" : updateWords(j, changes.picked().length));
           add.textContent = w || "Nothing to add";
-          add.disabled = !w;
+          add.disabled = !w || still > 0;
+          if (still) add.setAttribute("aria-describedby", why.id); else add.removeAttribute("aria-describedby");
         };
         words();
         if (dups.part) dups.part.addEventListener("change", words);
@@ -712,14 +721,16 @@
           node("p", {class: "imp-from"}, keepDates([j.label || j.importer, range].filter(Boolean).join(" · "))),
           node("p", {class: "hint", text: j.new ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot.`
             : sgNothing(j) ? "Nothing in this upload is left to add to this profile. Cancel it to remove the upload."
+            : still ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot, once every value below is checked.`
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j),
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
-            node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg),
+            node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));
         sgFoot();   // (its room at the foot, util.js: #489, #544)
+        if (sc) { sc.settle(); if (again) return; }
         if (again) return;
         // the stage line says Review (#281); its "Ready to import" is said by focus on it, or else here, unless the
         // card is put away for another profile (Sources, #497): nothing is said of a card no one sees
@@ -747,7 +758,8 @@
   }
   // what a review says it is: one with nothing in it (#534: its cycle records left out once tracking was turned off)
   // isn't all duplicates
-  const stateWords = j => j.choices && !j.choice ? "Choose what counts as care" : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import" : "All duplicates";
+  const stateWords = j => j.choices && !j.choice ? "Choose what counts as care" : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import"
+    : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.left(j) ? "Waiting for your check" : "All duplicates";
   // a review drawn again (f.fresh, above): one opened again (Sources' Waiting for you), or each other one of the
   // profile on the page once an import of it is saved
   const fresh = card => FRAMES.get(card)?.fresh?.();

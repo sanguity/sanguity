@@ -184,7 +184,9 @@ def nothing(job):
     """A preview with nothing in it, new or already here (#534; nav.js sgNothing's rule): it isn't waiting for anyone."""
     dup = job.get("duplicates") if isinstance(job.get("duplicates"), dict) else {}
     watch = dup.get("watch") if isinstance(dup.get("watch"), dict) else {}
+    scan = job.get("scan") if isinstance(job.get("scan"), dict) else {}
     return (job.get("new") is False and not job.get("stale") and not job.get("choices") and not job.get("possible")
+            and not scan.get("rows") and not scan.get("unread")   # (#1672) a scanned read's values and lines not read are to check
             and not any(dup.get(k) for k in ("events", "results", "other"))
             and not any(isinstance(n, (int, float)) and n > 0 for n in watch.values()))
 

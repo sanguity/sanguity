@@ -104,12 +104,12 @@ const SgDrop = (() => {
       here.target.zone.scrollIntoView({block: "nearest", behavior: smoothly()});
       return here.target.take(items);
     }
-    try { for (const s of ["js/chartkit.js", "js/import-jobs.js", "js/import.js"]) await script(s); }   // (the kit: the review's split, #1307)
+    try { for (const s of ["js/chartkit.js", "js/import-jobs.js", "js/scan-check.js", "js/import.js"]) await script(s); }   // (the kit: the review's split, #1307)
     catch (err) { toast("Couldn't open the upload: " + err.message); return; }
     open().take(items);
   }
   const script = src => typeof dropTarget !== "undefined" && src === "js/import.js" || typeof sanguityImport !== "undefined" && src === "js/import-jobs.js"
-    || typeof ckStack !== "undefined" && src === "js/chartkit.js"
+    || typeof ckStack !== "undefined" && src === "js/chartkit.js" || typeof SgScanCheck !== "undefined" && src === "js/scan-check.js"
     ? Promise.resolve() : new Promise((ok, fail) => document.head.append(el("script", {src, onload: ok, onerror: () => fail(new Error("the page's files didn't load"))})));
 
   /* the dialog: one per profile, its cards kept while the page is open (another drop adds to them) */
@@ -162,7 +162,7 @@ const SgDrop = (() => {
 
   /* the scripts of an import's card (the review's split, the card itself), for a page that draws one where it isn't
      a drop: the document drawer's Read lab results from this… (drawer.js, #1672) */
-  const load = async () => { for (const s of ["js/chartkit.js", "js/import-jobs.js"]) await script(s); };
+  const load = async () => { for (const s of ["js/chartkit.js", "js/import-jobs.js", "js/scan-check.js"]) await script(s); };
 
   return {here(target, show) { here = {target, show}; }, load};
 })();
