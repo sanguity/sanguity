@@ -523,9 +523,9 @@ adds to the profile's records and never replaces them.
   picture that the server keeps sealed while the review waits; never stored), the marks it carries in plain words after
   "Check this:", and what was decided of it. For each value the person can Confirm as read, Change… (a form prefilled
   with the value as read) or Leave out; a table's unmarked values can be confirmed together, and a value with a mark
-  only on its own. Each line not read is typed in (Type it in…) or left out, and the report's date, ordering provider
+  only on its own. Each line not read is typed in (Type it in…) or left out (a table's lines can be left out together, after a question), and the report's date, ordering provider
   and specimen are confirmed or changed. Each decision is `POST /api/profiles/{pid}/jobs/{id}/scan`
-  (`{"confirm", "change", "leave", "add", "undo"}`, at most 500 refs; an editor of the profile only), rebuilt by the
+  (`{"confirm", "change", "leave", "add", "undo"}`, at most 10,000 refs (64 KB a request at nginx); an editor of the profile only), rebuilt by the
   pure `scan_labs.rebuild`; the page pictures are `GET …/jobs/{id}/scan/page/{n}`, served only while the job is in
   preview (`Cache-Control: no-store`). A character read changes only through a `change` or `add` the person typed, which
   is checked as a result is (value, range, unit, flag, name). The review's Add stays disabled while anything is "to
@@ -553,8 +553,7 @@ adds to the profile's records and never replaces them.
   table's headings weren't read on that page), `panel_digits` (looks like a section heading but holds numbers),
   `panel_empty` (nothing was read under a heading), `undated` (when the results were collected wasn't read) and
   `outside_table` (outside the results table). No sentence says what a value means: each says what was read and why
-  to look. (The design's addendum §2 lists only the first six marks and three reasons; the code also has `norange`
-  and the last three reasons, and the code is what this describes.)
+  to look.
 - A `ValueError` from `parse()` is shown to the person as it is, so word it for them. Anything else they see as "the
   importer stopped with an error", and its traceback goes to the app's log.
 - A failure at any point rolls the transaction back. A failed import leaves no records and no documents behind, and

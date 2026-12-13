@@ -3902,6 +3902,7 @@ main.sets.with-nav>.demo-banner{grid-column:1 / -1}
 .scan-field input,.scan-field select{max-width:100%}
 .scan-why{color:var(--ink2);font-size:var(--fs-3)}
 .scan-from,.scan-fixed{margin:var(--sp-2) 0 0}
+.scan-from .hint{margin-left:var(--sp-2)}
 @media (min-width:900px){ .scan-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start} }
 }   /* end of @layer pages */
 

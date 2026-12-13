@@ -721,6 +721,7 @@
           node("p", {class: "imp-from"}, keepDates([j.label || j.importer, range].filter(Boolean).join(" · "))),
           node("p", {class: "hint", text: j.new ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot.`
             : sgNothing(j) ? "Nothing in this upload is left to add to this profile. Cancel it to remove the upload."
+            : typeof SgScanCheck !== "undefined" && j.scan && !still && SgScanCheck.out(j) ? "Every value was left out: nothing to add. Cancel to remove it."
             : still ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot, once every value below is checked.`
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
@@ -759,7 +760,8 @@
   // what a review says it is: one with nothing in it (#534: its cycle records left out once tracking was turned off)
   // isn't all duplicates
   const stateWords = j => j.choices && !j.choice ? "Choose what counts as care" : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import"
-    : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.left(j) ? "Waiting for your check" : "All duplicates";
+    : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.left(j) ? "Waiting for your check"
+    : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.out(j) ? "Every value left out" : "All duplicates";
   // a review drawn again (f.fresh, above): one opened again (Sources' Waiting for you), or each other one of the
   // profile on the page once an import of it is saved
   const fresh = card => FRAMES.get(card)?.fresh?.();

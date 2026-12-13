@@ -976,6 +976,30 @@ class Job(unittest.TestCase):
                              ("failed", "The Lab results read from a scanned report importer returned records Sanguity "
                                         "can't load: The scan's rows weren't in the expected shape. Nothing was saved."), k)
 
+    def test_a_text_pages_row_must_hold_its_value_and_name_where_the_page_says(self):   # final review: a forged "as read" row
+        def pdf_job(change):
+            real = reg.in_child
+
+            def child(*a, **k):
+                out = real(*a, **k)
+                change(out)
+                return out
+            doc = stored(self.other, open(QUEST_PDF, "rb").read(), "pdf")
+            with mock.patch.object(reg, "in_child", child), mock.patch.object(ocr, "TESSERACT", "off"):   # weakened: a forged child, its answer changed after its own check
+                return run(self.other, start(self.other, doc, self.uid["lee"]))
+        self.assertEqual(pdf_job(lambda o: None)["state"], "preview", "the child's own answer, untouched, is let through")
+        for k, change in enumerate((lambda o: o["scan"]["rows"][0].update(value="999"),   # a value the line doesn't hold
+                                    lambda o: o["scan"]["rows"][0].update(name="NOT ON THIS LINE"),
+                                    lambda o: o["scan"]["rows"][0].update(line=500))):
+            j = pdf_job(change)
+            self.assertEqual(j["state"], "failed", k)
+            self.assertIn("returned records Sanguity can't load", j["message"], k)
+        row = {"page": 1, "line": 2, "name": "GLUCOSE", "value": "88", "span": [10, 12], "source": "layer"}
+        scan, lines = {"rows": [row], "unread": []}, [["", "GLUCOSE   88"]]
+        self.assertTrue(jobs._sources_read(scan, ["layer"], lines))
+        for bad in ({"value": "89"}, {"name": "SODIUM"}, {"line": 3}, {"span": [10, 99]}):   # the page never had this row
+            self.assertFalse(jobs._sources_read({"rows": [{**row, **bad}], "unread": []}, ["layer"], lines), bad)
+
     def test_a_result_never_listed_to_check_is_refused(self):   # requirement 2: a forged child's values
         def details(o):
             return [d for d in o["data"]["details"].values() if d.get("type") == "result"]
