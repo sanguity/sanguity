@@ -416,7 +416,7 @@ class ScanLabsRealTesseract(unittest.TestCase):
 
     def test_the_step_and_its_message(self):
         steps = [st for job in workflow()["jobs"].values() for st in job.get("steps", [])
-                 if "tests/test_scan_labs.py -v RealTesseract >" in str(st.get("run", ""))]
+                 if 'tests/test_scan_labs.py -v RealTesseract > "$out"' in str(st.get("run", ""))]
         self.assertEqual(len(steps), 1)
         run = steps[0]["run"]
         self.assertIn('grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out"', run)
@@ -425,6 +425,19 @@ class ScanLabsRealTesseract(unittest.TestCase):
         self.assertIn("didn't run", echo.group(1))
         self.assertIn("unexpected success", echo.group(1))
         self.assertIn("expected-failure mark", echo.group(1))
+
+
+class ScanLabsRealTesseractJob(unittest.TestCase):
+    """The scanned lab reports job step (#1672) passes only when RealTesseractJob's one test ran and passed: "Ran 1 test"
+    and a plain OK (a skipped run prints "OK (skipped=1)", which fails ^OK$)."""
+
+    def test_the_step_needs_the_one_test_to_run_and_pass(self):
+        steps = [st for job in workflow()["jobs"].values() for st in job.get("steps", [])
+                 if 'tests/test_scan_labs.py -v RealTesseractJob > "$out"' in str(st.get("run", ""))]
+        self.assertEqual(len(steps), 1)
+        run = steps[0]["run"]
+        self.assertIn('grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out"', run)
+        self.assertRegex(run, r'\|\| \{ echo "RealTesseractJob didn\'t run or didn\'t pass"; exit 1; \}\s*$')
 
 
 class BrowserParts(unittest.TestCase):
