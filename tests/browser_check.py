@@ -7787,6 +7787,49 @@ def closing_1197_check(check, browser, base, cookies):
     return errs
 
 
+def status_on_load_1745_check(check, browser, base, cookies):
+    """(#1745) As the owner whose cookies are given, on profile 1: opening the profile page's People section and Share
+    links says nothing about another section through the shared status line (#sgStatus) or alert (#sgAlert) or any
+    other live region (role=status, role=alert, aria-live), a MutationObserver from page start collecting every word they receive; the reference ranges' sentence (Every lab
+    result here has a range...) is never said unless the person opened that section, and is shown, as plain text, in
+    its own section when opened. Saves nothing. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    ctx.add_init_script("""(() => { window.said1745 = [];
+      new MutationObserver(recs => { for (const r of recs) { const box = (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest('#sgStatus, #sgAlert, [role=status], [role=alert], [aria-live]');
+        if (box && box.textContent) window.said1745.push(box.textContent); } })
+        .observe(document, {childList: true, characterData: true, subtree: true}); })()""")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    sentence = "none of these would be used yet"
+
+    def no_labs(route):   # the profile's data with no lab results without a range (none at all): the ranges' sentence is the one drawn
+        r = route.fetch()
+        route.fulfill(response=r, json={**r.json(), "labs": []})
+    try:
+        page.route(re.compile(r"/api/profiles/1/data(\?.*)?$"), no_labs)
+        for part in ("people", "links"):
+            page.goto(base + f"/sharing.html?profile=1#{part}")
+            page.wait_for_selector(f"#{part}:not([hidden])", timeout=20000)
+            page.wait_for_timeout(1500)
+            said = js("window.said1745")
+            check(f"…(#1745) opening the profile page's {part} section says nothing about the reference ranges through the status line or alert",
+                  not any(sentence in t for t in said), said)
+        page.goto(base + "/sharing.html?profile=1#labs")
+        page.wait_for_selector("#rangesPreview", state="attached", timeout=20000)
+        page.wait_for_timeout(500)
+        shown = js("(p => [p.textContent, p.getAttribute('role'), p.closest('#sec-ranges') !== null])(document.getElementById('rangesPreview'))")
+        check("…(#1745) the ranges' own section shows its sentence as plain text, not a live region",
+              sentence in shown[0] and shown[1] is None and shown[2], shown)
+    except Exception as e:
+        check("The status line on load (#1745) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -38476,6 +38519,10 @@ def main():
             # at 200%, the Key labs rows' names, placeholders' contrast, a selected option under the pointer in forced colours
             errs1197 = closing_1197_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1197)", not errs1197, errs1197)
+
+            # ---- #1745: the status line says nothing on load about a section that isn't open
+            errs1745 = status_on_load_1745_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1745)", not errs1745, errs1745)
 
             # ---- #246: the Timeline list's row is .tl-row, so the pages' rows of buttons (.row) have no divider under them
             # and no pointer, and what's typed into a field isn't its label's semibold; every group of each page
