@@ -898,7 +898,8 @@ function saveNow(it, card) {
       live();
       if (e.code === "demo_read_only") {   // the demo saves nothing: put back to what's stored, never held for the bar (api() toasts)
         sayIn(now.msg, `Not saved: ${e.message}`, true); now.put(now.st.value, false);
-        if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
+        if (it.st.kind === "theme") { if (mine) { try { localStorage.setItem("ht-theme", mine); } catch (x) {} } applyTheme(it.st.value); }   // (this browser's own light/dark stays)
+        if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
         if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value); return;
       }
       if (e.status === 409 && "was" in read && typeof e.detail === "string") {   // (#1563) changed since: read again, shown as it is now
@@ -961,7 +962,7 @@ async function saveSections(cards, msg, had) {
         if (done.length && PID === pid) load();
         return false;
       }
-      if (e.code === "demo_read_only") {   // the demo saves nothing: every change of these sections put back, said in the bar
+      if (e.code === "demo_read_only") {   // (unlike saveNow, no theme/tone re-apply or "Not saved: ": this bar saves only the sections' own text and number settings, none of which is drawn at once, and the bar's own message says it) the demo saves nothing: every change of these sections put back, said in the bar
         for (const c of cards) for (const x of c.sgItems.filter(y => y.counts())) x.put(x.st.value, false);
         for (const c of cards) c.sgChanged();
         sayIn(msg, e.message, true);

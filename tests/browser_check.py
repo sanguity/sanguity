@@ -981,7 +981,7 @@ def demo_banner_check(browser, base, cookies, check):
     np_ = ctx.new_page()
     np_.goto(base + "/")
     np_.wait_for_function("typeof booted !== 'undefined' && booted")
-    np_.wait_for_timeout(500)   # nav.js's /api/me answered
+    np_.wait_for_function('document.querySelector(\'[aria-label="This version"]\')?.dataset.label !== undefined', timeout=15000)   # nav.js's /api/me answered
     check("outside demo mode there's no banner and no demo hint", np_.evaluate("[!!document.getElementById('demoBanner'), localStorage.getItem('sg-demo')]") == [False, None])
     ctx.close()
 
@@ -998,9 +998,11 @@ def demo_settings_check(browser, base, cookies, check):
     note = pg.evaluate("(n => [n.hidden, n.textContent])(document.getElementById('demoNote'))")
     check("demo: Settings says it can't be changed in the demo, and that the light/dark switch works in this browser",
           note == [False, "Settings can't be changed in the demo. The light/dark switch works in this browser."], note)
-    stored = lambda: pg.evaluate("api('settings/user/units').then(r => r.text())")
+    # (GET /api/settings/user lists the user's settings; there's no GET of one key)
+    stored = lambda: pg.evaluate("fetch('api/settings/user').then(r => r.json()).then(j => JSON.stringify(j.units))")
     shown_js = "[...document.querySelectorAll('[data-key=\"units\"] input[type=radio]')].map(r => r.checked)"
     was, shown = stored(), pg.evaluate(shown_js)
+    check("demo: the stored Units read back is a real value, not an error body", bool(was) and "demo_read_only" not in was and "detail" not in was, was)
     pg.evaluate("""(() => { const r = [...document.querySelectorAll('[data-key="units"] input[type=radio]')].find(x => !x.checked); r.click(); })()""")
     demo_until(pg, "document.querySelectorAll('#sgToasts .sg-toast').length > 0")
     pg.wait_for_timeout(500)
@@ -1011,6 +1013,12 @@ def demo_settings_check(browser, base, cookies, check):
     check("demo: a refused Display change is said under it, put back to what's stored, never held for the Save bar, and not saved",
           got == ["Not saved: This is a read-only demo: nothing you change is saved.", False, False] and again == shown and stored() == was,
           [got, again, shown])
+    # this browser's own theme survives a refused Default theme change
+    pg.evaluate("localStorage.setItem('ht-theme', 'dark'); applyTheme('dark')")
+    other = pg.evaluate("""(() => { const rs = [...document.querySelectorAll('[data-key="theme"] input[type=radio]')]; const r = rs.find(x => !x.checked && x.value !== 'dark') || rs.find(x => !x.checked); r.click(); return !!r; })()""")
+    demo_until(pg, "document.querySelector('[data-key=\"theme\"] .msg')?.textContent.startsWith('Not saved')")
+    mine = pg.evaluate("[localStorage.getItem('ht-theme'), document.documentElement.dataset.theme]")
+    check("demo: a refused Default theme change leaves this browser's own Dark in place", other and mine == ["dark", "dark"], [other, mine])
     groups = pg.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.textContent.trim())")
     who = pg.evaluate("document.getElementById('who').textContent")
     check("demo: Settings → You has no Sign-in and security group, and the name shown is \u201cdemo\u201d",
@@ -1024,7 +1032,7 @@ def demo_toast_check(browser, base, cookies, check):
     """(demo-mode 6) A refused change shows the server's words in a polite toast, once in 10 s however many are refused;
     a background change refused shows none; leaving Labs → Latest shows none. axe on the toast, light and dark."""
     demo = demo_app()
-    pg, seen = demo_page(browser)
+    pg, _ = demo_page(browser)
     pg.goto(demo + "/")
     demo_until(pg, "typeof booted !== 'undefined' && booted && !!document.getElementById('demoBanner')")
     count = "document.querySelectorAll('#sgToasts .sg-toast').length"
@@ -1072,24 +1080,42 @@ def demo_quiet_pages_check(browser, base, cookies, check):
     demo_until(pg, "typeof booted !== 'undefined' && booted")
     for t in pg.evaluate("shownTabs()"):
         pg.evaluate(f"switchTab({json.dumps(t)})")
-        pg.wait_for_timeout(400)
+        demo_until(pg, f"(v => !!v && !v.hidden && v.children.length > 0)(document.getElementById('view-{t}'))")
         toasts["#" + t] = pg.evaluate("document.querySelectorAll('#sgToasts .sg-toast').length")
     check("demo: opening every page and records tab shows no toast", not any(toasts.values()), toasts)
     check("demo: …and no script error", not seen["errors"], seen["errors"])
+    dates = {k: seen["http"].count(("PUT", f"/api/settings/user/dates.{k}", 403)) for k in ("timeZone", "format")}
+    check("demo: …and each first-sign-in dates PUT went out at most once in all (datesReady skips it with the demo hint)",
+          all(n <= 1 for n in dates.values()), dates)
     check("demo: …and no refused or missing /api/ answer but the expected ones", set(seen["http"]) <= DEMO_EXPECTED_HTTP, sorted(set(seen["http"]) - DEMO_EXPECTED_HTTP))
     pg.context.close()
 
 
-def demo_palette_titles(pg, q):
-    """The command palette's result titles for q on a demo page: opened by its shortcut, typed into, closed again."""
-    pg.keyboard.press("Control+k")
-    pg.wait_for_selector("dialog.palette[open]", timeout=5000)
-    pg.wait_for_timeout(600)   # (who's signed in, asked as it opens)
+def demo_palette_parts(pg, q):
+    """The command palette's results for q on a demo page, as (title, context) from each option's own parts: opened by its
+    shortcut, typed into, polled until it lists something or says "Nothing matches", closed again."""
+    first = not getattr(pg, "palette_asked_me", False)   # (the palette asks who's signed in once, as it first opens: its results change when that answers)
+    pg.palette_asked_me = True
+    try:
+        with pg.expect_response(lambda r: r.url.endswith("/api/me"), timeout=3000 if first else 1) as asked:
+            pg.keyboard.press("Control+k")
+            pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+        asked.value.finished()
+        pg.evaluate("new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))")   # (its answer read, the palette drawn again)
+    except Exception:
+        if not pg.evaluate("!!document.querySelector('dialog.palette[open]')"):
+            raise
     pg.fill("#palQ", q)
-    pg.wait_for_timeout(300)
-    out = pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim())")
+    demo_until(pg, """!!document.querySelector('dialog.palette [role=option]') || /^Nothing matches/.test(document.querySelector('dialog.palette .pal-note')?.textContent || '')""", 10000)
+    out = pg.evaluate("""[...document.querySelectorAll('dialog.palette [role=option]')].map(o =>
+        [o.querySelector('.pal-t')?.textContent.trim() || '', (o.querySelector('.pal-c')?.textContent || '').replace(/^, /, '').trim()])""")
     pg.keyboard.press("Escape")
     return out
+
+
+def demo_palette_titles(pg, q):
+    """The command palette's result titles for q (demo_palette_parts)."""
+    return [t for t, _ in demo_palette_parts(pg, q)]
 
 
 def demo_menus_check(browser, base, cookies, check):
@@ -1102,7 +1128,8 @@ def demo_menus_check(browser, base, cookies, check):
     demo_until(pg, "typeof booted !== 'undefined' && booted && localStorage.getItem('sg-demo') === '1'")
     puts = []
     pg.on("request", lambda r: r.method == "PUT" and "/api/settings/user/theme" in r.url and puts.append(r.url))
-    # (starts light: the context is light-scheme and the demo's visitor has no saved theme, so the one click makes it dark)
+    start = pg.evaluate("[document.documentElement.dataset.theme || '', localStorage.getItem('ht-theme')]")   # (light: no saved theme, a light-scheme context)
+    check("demo: the menus' check starts from the light theme", start[0] == "" and start[1] is None, start)
     menu_click(pg, "#theme")
     pg.wait_for_timeout(500)
     theme = pg.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('ht-theme'), document.querySelectorAll('#sgToasts .sg-toast').length]")
@@ -1127,10 +1154,10 @@ def demo_menus_check(browser, base, cookies, check):
         .concat(Object.values(SG_PAGES).filter(P => P.demo === false).flatMap(P => P.groups.flatMap(g => [[g.title, P.title, null], ...(g.finds || []).map(f => [f[0], P.title, null])])))""")
     offered = {}
     for q, page_title, group_title in left_out:
-        for t in demo_palette_titles(pg, q):
-            # an option reads "<title>, <ctx>": the page ("Sources, Page"), its group ("All sources, Sources") or a part ("x, Sources › All sources")
-            if f", {page_title}" in t and (group_title is None or f", {page_title}" in t) and (t.startswith(q) or "›" in t):
-                offered.setdefault(q, []).append(t)
+        for title, ctx in demo_palette_parts(pg, q):
+            # an option's context is the page ("Sources" or "Page"), its group ("Sources") or a part ("Sources › All sources")
+            if page_title in ctx and (group_title is None or group_title in ctx or title == group_title) and (title.startswith(q) or "›" in ctx):
+                offered.setdefault(q, []).append(f"{title}, {ctx}")
     check("demo: the command palette offers no page, group or part marked demo: false",
           len(left_out) > 5 and not offered, [offered, len(left_out)])
     check("demo: …and no script error", not seen["errors"], seen["errors"])
@@ -1176,7 +1203,10 @@ def demo_walk_check(browser, base, cookies, check):
     drawn = {}
     for t in pg.evaluate("shownTabs()"):
         pg.evaluate(f"switchTab({json.dumps(t)})")
-        pg.wait_for_timeout(400)
+        try:
+            demo_until(pg, f"(v => !!v && !v.hidden && v.children.length > 0)(document.getElementById('view-{t}'))", 10000)
+        except TimeoutError:
+            pass   # drawn[t] below says False
         drawn[t] = pg.evaluate(f"(v => !!v && !v.hidden && v.children.length > 0)(document.getElementById('view-{t}'))")
     check("demo: every records tab draws", bool(drawn) and all(drawn.values()), drawn)
     pg.evaluate("switchTab('labs', 'chart')")
@@ -10855,7 +10885,7 @@ def main():
         try:
             start_part("demo")   # demo-mode 6 (#1176): --part demo, an app of its own with SANGUITY_DEMO=1: the banner, the refusals, Settings, links, the theme
             demo_cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
-            errs_demo = demo_banner_check(browser, base, demo_cookies, check)
+            demo_banner_check(browser, base, demo_cookies, check)
             demo_toast_check(browser, base, demo_cookies, check)
             demo_quiet_pages_check(browser, base, demo_cookies, check)
             demo_settings_check(browser, base, demo_cookies, check)
