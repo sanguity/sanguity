@@ -12,8 +12,11 @@ function insurerSpans(rows) {   // [[insurer, first date, last date]] in order o
 }
 /* a tile's sparkline (chartkit.js ckSpark, #299): a lab's latest in its colour, the watch's and scale's a measure (#301) */
 /* (labSpark, lab-ledger.js: a lab's sparkline in its colour) */
-/* a tile or row to its lab's chart on Labs, over the last 6 months (the records bar's "6m") */
-function goSeries(name) { state.sel.add(name); state.labsView = "chart"; setPeriod("6m"); pickTab("labs"); }
+/* a tile or row to its lab's chart on Labs, over the Overview's period (#1681: it opened at 6 months whatever the page
+   showed): ovSpan's 6 months, 1 year, 2 years and All are the records bar's presets of the same keys, its Since <the
+   primary milestone> the bar's Since for that milestone (msKey) */
+const ovSpanPeriod = () => { const k = ovSpanOf(ovLastDraw())[0]; return k === "ms" ? msKey(primaryMs()) : k; };
+function goSeries(name) { state.sel.add(name); state.labsView = "chart"; setPeriod(ovSpanPeriod()); pickTab("labs"); }
 // beside every out-of-range colouring (Labs has the same line in index.html)
 const RANGE_NOTE = "Out-of-range values are flagged against the reference ranges in your own lab reports. This isn't medical advice.";
 
@@ -253,7 +256,7 @@ function ovHeadline(lastDraw) {
 /* ---- the Overview's period (#1316): one for the page, in its top bar (#pageTools): 6 months to All, or since the
    first milestone (only where it's before the latest draw), the featured trend drawn over it and Key labs' sparklines
    ("Trend in period") each up to its own latest result. Its own, not the records bar's (which the Overview hides):
-   a lab opened from here still opens on Labs at 6 months (goSeries) */
+   a lab opened from here opens on Labs at the same period (goSeries, #1681) */
 let ovSpan = "2y";
 const OV_SPANS = [["6m", "6 months", 182], ["1y", "1 year", 365], ["2y", "2 years", 730], ["all", "All", null]];
 const ovSpans = end => { const pm = primaryMs(); return [...OV_SPANS, ...(pm && end && dayTs(pm.date) < end ? [["ms", "Since " + lcLabel(pm.label), null]] : [])]; };
