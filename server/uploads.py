@@ -21,6 +21,8 @@ in upload_files; once ready, the upload's manifest. So the folder says nothing a
                                                                            at the next start after a hard stop, #1537)
   discard(db, pid, upload_id)
   drop_files(db, pid, upload_id, relpaths)                             some of a ready upload's files taken out (#918)
+  take_out(db, pid, upload_id, relpaths)                               the same in the caller's transaction, discarded
+                                                                       once none is left (#1164)
 
 Limits (config.UPLOAD_*): bytes per file, bytes and files per upload (counted after unpacking), and how much a
 file unpacked from a zip may be bigger than it was compressed.
@@ -743,6 +745,27 @@ def drop_files(db, pid, upload_id, rels):
     for e in gone:
         _remove(os.path.join(folder(pid, upload_id), e["f"]))
     return len(gone)
+
+
+def take_out(db, pid, upload_id, rels):
+    """(#1164) drop_files, and discard once no file is left, in the caller's transaction (dbm.transaction): the rows
+    change with what it commits (a payments file's save: out of Export everything as the job is done, never after), and
+    the sealed files are removed once it has committed (dbm.after_commit), never if it rolls back."""
+    r = _row(db, pid, upload_id)
+    if r["state"] != "ready":
+        return
+    rels = set(rels)
+    entries = json.loads(crypto.dec(r["manifest"])) if r["manifest"] else []
+    gone, kept = [e for e in entries if e["p"] in rels], [e for e in entries if e["p"] not in rels]
+    where = folder(pid, upload_id)
+    if not kept:
+        db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (upload_id,))
+        db.execute("DELETE FROM upload_files WHERE upload_id=?", (upload_id,))
+        dbm.after_commit(db, lambda: _rmtree(where))
+    elif gone:
+        db.execute("UPDATE uploads SET files=?, bytes=?, manifest=? WHERE id=?",
+                   (len(kept), sum(e["n"] for e in kept), crypto.enc(json.dumps(kept, separators=(",", ":"))), upload_id))
+        dbm.after_commit(db, lambda: [_remove(os.path.join(where, e["f"])) for e in gone])
 
 
 def orphaned(db, now=None):
