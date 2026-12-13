@@ -2155,6 +2155,50 @@ def signin_moved_check(browser, base, cookies, check):
     return errs
 
 
+def activity_words_check(browser, base, cookies, check):
+    """(#1687) A profile's activity log says what happened: a dose log removed reads "removed a dose log", never just
+    "medication" (nor the medication's name, which the log doesn't keep); its kind filter comes in a few groups, each
+    led by a choice of the whole group, and choosing one shows only that group's entries (Medications: the dose log's;
+    Settings and the profile: the setting's, not the dose log's). Returns script errors."""
+    from server import activity as act1687, db as dbm1687
+    db = dbm1687.connect()
+    u = db.execute("SELECT id, username FROM users WHERE username=?", (USER,)).fetchone()
+    first = db.execute("SELECT IFNULL(MAX(id), 0) FROM activity").fetchone()[0]
+    act1687.log(db, "medication", {"id": u["id"], "username": u["username"]}, 1, {"change": "dose.delete", "status": "taken"})
+    act1687.log(db, "settings", {"id": u["id"], "username": u["username"]}, 1, {"setting": "units", "label": "Units (fictional 1687)"})
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    whats = "[...document.querySelectorAll('#actBody .activity tbody tr td:nth-child(3)')].map(td => td.textContent)"
+    sel = "#actBody select[aria-label='Kind of activity']"
+    try:
+        pg.goto(base + "/sharing.html?profile=1#activity")
+        pg.wait_for_selector("#actBody .activity tbody tr td:nth-child(3)", timeout=20000)
+        said = pg.evaluate(whats)
+        check("Activity (#1687): a dose log removed reads “removed a dose log”, and no entry reads just “medication”",
+              "removed a dose log" in said and "medication" not in said, said[:8])
+        groups = pg.evaluate(f"""[[...document.querySelector("{sel}").children].map(c => c.tagName === 'OPTGROUP' ? c.label : c.value),
+          [...document.querySelectorAll("{sel} optgroup")].map(g => g.children[0].value)]""")
+        check("…its kinds come in five groups (Records, Imports and downloads, Medications, Settings and the profile, Sharing and "
+              "connections) after Everything, each led by a choice of the whole group",
+              groups == [["", "Records", "Imports and downloads", "Medications", "Settings and the profile", "Sharing and connections"],
+                         ["group:records", "group:imports", "group:medications", "group:settings", "group:sharing"]], groups)
+        pg.select_option(sel, "group:medications")
+        pg.wait_for_function(f"(ws => ws.length > 0 && ws.every(w => /medication|dose/.test(w)))({whats})", timeout=10000)
+        meds = pg.evaluate(whats)
+        check("…Medications shows only medication entries, the dose log's among them", "removed a dose log" in meds, meds[:8])
+        pg.select_option(sel, "group:settings")
+        pg.wait_for_function(f"(ws => ws.some(w => w.includes('fictional 1687')))({whats})", timeout=10000)
+        sets = pg.evaluate(whats)
+        check("…Settings and the profile shows the setting changed, and not the dose log", "removed a dose log" not in sets, sets[:8])
+    finally:
+        ctx.close()
+        db.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action IN ('medication', 'settings') AND actor=?", (first, USER))
+        db.close()
+    return errs
+
+
 def install_moved_check(browser, base, cookies, check):
     """(#1153, the owner's decision) Install in order: General keeps its install-wide setup alone; Backups holds Folder
     and key, Logs and activity Logging and Install activity, one Connected sources (experimental) group its switch
@@ -10154,6 +10198,8 @@ def main():
             check("…nor in Accounts and sign-in (#1119)", not errs1119m, errs1119m)
             errs1744 = stale_error_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check, os.path.join(TMP, "sanguity.db"))
             check("…nor where a success follows a failure (#1744)", not errs1744, errs1744)
+            errs1687 = activity_words_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1687)
+            check("…nor in a profile's activity log, its words and grouped kinds (#1687)", not errs1687, errs1687)
             errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
             check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
             errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page

@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""A profile's activity log says what happened, and its kinds come in a few groups (#1687): every kind a profile's log
+holds has words of its own on the page (a medication entry reads "removed a dose log", never just "medication"), and
+never the medication's name, which the log doesn't keep; the kinds are filtered by group (Records, Imports and
+downloads, Medications, Settings and the profile, Sharing and connections), the server's groups and the page's the
+same, each kind in exactly one. Fictional people only.
+
+  python3 tests/test_activity_words.py
+"""
+import os, shutil, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TMP = tempfile.mkdtemp(prefix="sanguity-activity-words-test-")
+os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
+                  SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
+                  SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
+os.makedirs(os.path.join(TMP, "records"))
+os.makedirs(os.path.join(TMP, "keys"))
+sys.path.insert(0, ROOT)
+
+from fastapi.testclient import TestClient   # noqa: E402
+
+from server import accounts, activity, atrest, db as dbm, main, profiles as prof   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
+
+H = {"X-Sanguity": "1"}
+PW = "a fictional owner's long passphrase"
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+
+
+def words(entries):
+    """What the page's activity.js says for each {action, detail} entry."""
+    import json
+    return page_js(f"{json.dumps(entries)}.map(e => describe(e))", ["activity.js"])
+
+
+class Groups(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        dbm.init()
+        db = dbm.connect()
+        atrest.check_key(db); atrest.load_pepper(db); prof.bootstrap(db)
+        cls.uid = accounts.create(db, "tom", is_admin=False, password=PW)[0]
+        cls.pid = prof.create_profile(db, "Ben (fictional)", owner_id=cls.uid)
+        who = {"id": cls.uid, "username": "tom"}
+        for action, detail in (("medication", {"change": "dose.delete", "status": "taken"}), ("settings", {"setting": "units", "label": "Units"}),
+                               ("view", None), ("share", {"username": "kim", "role": "viewer"}), ("export", None),
+                               ("journal", {"action": "add", "kind": "note"})):
+            activity.log(db, action, who, cls.pid, detail)
+        db.close()
+
+    def test_every_kind_of_a_profiles_log_is_in_exactly_one_group(self):
+        seen = [a for actions in activity.FILTER_GROUPS.values() for a in actions]
+        self.assertEqual(sorted(seen), sorted(set(seen)), "a kind in two groups")
+        self.assertEqual(set(seen), set(activity.PROFILE_ACTIONS))
+        self.assertEqual(list(activity.FILTER_GROUPS), ["records", "imports", "medications", "settings", "sharing"])
+
+    def test_a_group_filters_to_its_kinds(self):
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        got = {g: sorted(e["action"] for e in activity.for_profile(db, self.pid, group=g)) for g in activity.FILTER_GROUPS}
+        self.assertEqual(got, {"records": ["journal", "view"], "imports": ["export"], "medications": ["medication"],
+                               "settings": ["settings"], "sharing": ["share"]})
+
+    def test_the_route_takes_a_group_and_refuses_one_it_doesnt_know(self):
+        c = TestClient(main.app, base_url="http://testserver")
+        self.assertEqual(c.post("/api/login", json={"username": "tom", "password": PW}, headers=H).status_code, 200)
+        r = c.get(f"/api/profiles/{self.pid}/activity?group=medications", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([(e["action"], e["detail"]) for e in r.json()], [("medication", {"change": "dose.delete", "status": "taken"})])
+        self.assertEqual(c.get(f"/api/profiles/{self.pid}/activity?group=nonsense", headers=H).status_code, 400)
+        r = c.get(f"/api/profiles/{self.pid}/activity?action=view", headers=H)   # a single kind, as before
+        self.assertEqual([e["action"] for e in r.json()], ["view"])
+
+    @NEEDS_NODE
+    def test_the_pages_groups_are_the_servers(self):
+        got = page_js("ACT_GROUPS.map(([g, label, kinds]) => [g, kinds])", ["activity.js"])
+        self.assertEqual({g: sorted(k) for g, k in got}, {g: sorted(a) for g, a in activity.FILTER_GROUPS.items()})
+        self.assertEqual([g for g, _ in got], list(activity.FILTER_GROUPS))
+
+
+@NEEDS_NODE
+class Words(unittest.TestCase):
+    def test_a_medication_entry_says_what_happened(self):
+        m = lambda change, **d: {"action": "medication", "detail": {"change": change, **d}}
+        self.assertEqual(words([m("dose.delete", status="taken"), m("dose.add", status="skipped"), m("dose.add", status="taken"),
+                                m("dose.change", status="late"), m("reminder.add", times=2), m("reminder.pause"),
+                                m("reminder.delete"), m("own.add"), m("listed.hide"), m("taking.stop"), m("taking.back"),
+                                m("something.new")]), [
+            "removed a dose log", "logged a dose as skipped", "logged a dose as taken", "corrected a dose log",
+            "set a medication reminder", "paused a medication reminder", "removed a medication reminder",
+            "added a medication", "hid a medication of the records", "marked a medication stopped",
+            "undid marking a medication stopped or started", "changed a medication"])
+
+    def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
+        bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
+                if said == a]
+        self.assertEqual(bare, [])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

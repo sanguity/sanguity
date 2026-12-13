@@ -218,14 +218,26 @@ def _rows(db, where, args, before, limit):
 
 # (#1556) a filter's own action, and those shown with it: the clearing of a profile's outside entries with them
 FILTER_ALSO = {"outside": ("outside.cleared",)}
+# (#1687) the log's filter by group, each of PROFILE_ACTIONS in exactly one (www/js/activity.js's ACT_GROUPS name them)
+FILTER_GROUPS = {
+    "records": ("view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request"),
+    "imports": ("import", "reload", "upload", "discard", "undo", "source", "export", "summary", "emergency"),
+    "medications": ("medication",),
+    "settings": ("create", "rename", "settings", "notify", "watch.secret"),
+    "sharing": ("share", "unshare", "link", "calendar", "outside", "outside.cleared", "connect", "disconnect"),
+}
 
 
-def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100, also=True):
+def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100, also=True, group=None):
     """The profile's entries, newest first; action: that action's (as the log's filter, with FILTER_ALSO's unless
-    also is False)."""
+    also is False); group: a FILTER_GROUPS group's (ValueError for one it doesn't know)."""
     where, args = "profile_id=?", (pid,)
     if actor_id is not None:
         where, args = where + " AND actor_id=?", (*args, actor_id)
+    if group:
+        if group not in FILTER_GROUPS:
+            raise ValueError(group)
+        where, args = where + f" AND action IN ({', '.join('?' * len(FILTER_GROUPS[group]))})", (*args, *FILTER_GROUPS[group])
     if action:
         actions = (action, *(FILTER_ALSO.get(action, ()) if also else ()))
         where, args = where + f" AND action IN ({', '.join('?' * len(actions))})", (*args, *actions)

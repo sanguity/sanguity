@@ -1950,10 +1950,13 @@ def unshare(pid: int, uid: int, request: Request, s=Depends(user), db=Depends(ge
 
 @app.get("/api/profiles/{pid}/activity")
 def profile_activity(pid: int, actor: Optional[int] = None, action: Optional[str] = None, before: Optional[int] = None,
-                     limit: int = 100, s=Depends(user), db=Depends(get_db)):
-    """The profile's activity log, newest first (owners only). actor: an account id; before: an entry id."""
+                     limit: int = 100, group: Optional[str] = None, s=Depends(user), db=Depends(get_db)):
+    """The profile's activity log, newest first (owners only). actor: an account id; before: an entry id; group: a kind
+    of activity's group (activity.FILTER_GROUPS, #1687)."""
     need(db, s, pid, "owner")
-    return activity.for_profile(db, pid, actor, action, before, limit)
+    if group and group not in activity.FILTER_GROUPS:
+        raise HTTPException(400, "That isn't a kind of activity.")
+    return activity.for_profile(db, pid, actor, action, before, limit, group=group)
 
 
 # ---------------------------------------------------------------- a profile's records

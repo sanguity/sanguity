@@ -31,6 +31,18 @@ const WHAT = {
   // family history (#1134), never who or what
   family: d => ({add: "added a family history entry", back: "put back a family history entry", change: "changed a family history entry",
     delete: "removed a family history entry", hide: "hid a family history entry of the records", show: "showed a family history entry of the records again"}[d.change] || "changed the family history"),
+  // a medication's reminders, its doses and the medications of its own or the records' (#162, #235, #1091, #1161; words #1687),
+  // never which medication: the log doesn't keep it
+  medication: d => ({"reminder.add": "set a medication reminder", "reminder.change": "changed a medication reminder",
+    "reminder.on": "turned on a medication reminder", "reminder.off": "turned off a medication reminder",
+    "reminder.pause": "paused a medication reminder", "reminder.resume": "resumed a medication reminder", "reminder.delete": "removed a medication reminder",
+    "dose.add": `logged a dose${({taken: " as taken", late: " as taken late", skipped: " as skipped"})[d.status] || ""}`,
+    "dose.change": "corrected a dose log", "dose.delete": "removed a dose log",
+    "own.add": "added a medication", "own.back": "put back a medication", "own.change": "changed a medication", "own.delete": "deleted a medication",
+    "listed.change": "changed a medication of the records", "listed.back": "put a medication of the records back as listed",
+    "listed.hide": "hid a medication of the records", "listed.show": "showed a medication of the records again",
+    "taking.stop": "marked a medication stopped", "taking.again": "marked a medication as taken again",
+    "taking.back": "undid marking a medication stopped or started"})[d.change] || "changed a medication",
   // a lab name match of the profile's own (#1097), never its names
   labmap: d => ({add: "matched a lab name to a test", keep: "kept a lab name as its own test", change: "changed a lab name match", check: "kept a lab name match to check",
     remove: "removed a lab name match", undo: "undid a change to a lab name match"}[d.change] || "changed a lab name match") + (d.moved ? `, moving ${d.moved} saved result${d.moved === 1 ? "" : "s"}` : ""),
@@ -144,6 +156,13 @@ const FILTERS = [["", "Everything"], ["view", "Opened the records"], ["document"
   ["export", "Exports"], ["upload", "Uploads"], ["discard", "Cancelled imports"], ["undo", "Undone imports"], ["edit", "Edits"],
   ["outside", "Outside connections"], ["settings", "Settings"], ["connect", "Connected sources"], ["calendar", "Calendar feeds"],
   ["journal", "Journal"], ["summary", "Visit summaries"], ["emergency", "Emergency cards"], ["source", "Renamed imports"], ["link", "Share links"], ["insurance", "Insurance cards"]];
+/* (#1687) the kinds in a few groups, each chosen whole (GET …/activity?group=) or by one of its kinds above; the same
+   groups as the server's activity.FILTER_GROUPS, each of a profile's kinds in one */
+const ACT_GROUPS = [["records", "Records", ["view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request"]],
+  ["imports", "Imports and downloads", ["import", "reload", "upload", "discard", "undo", "source", "export", "summary", "emergency"]],
+  ["medications", "Medications", ["medication"]],
+  ["settings", "Settings and the profile", ["create", "rename", "settings", "notify", "watch.secret"]],
+  ["sharing", "Sharing and connections", ["share", "unshare", "link", "calendar", "outside", "outside.cleared", "connect", "disconnect"]]];
 const describe = e => (WHAT[e.action] || (() => e.action))(e.detail || {}, e);
 function activityRows(list) {
   return list.map(e => el("tr", {},
@@ -162,13 +181,16 @@ function activityPanel(path, members, {open = false, cs = false} = {}) {   // cs
   const box = el("div", {class: "activity", hidden: true});
   const who = members ? el("select", {"aria-label": "Person"}, el("option", {value: "", text: "Everyone"}),
     ...members.map(m => el("option", {value: m.user_id, text: m.username}))) : null;
-  const what = members ? el("select", {"aria-label": "Kind of activity"}, ...FILTERS.filter(([v]) => cs || v !== "connect").map(([v, t]) => el("option", {value: v, text: t}))) : null;
+  const kinds = FILTERS.filter(([v]) => v && (cs || v !== "connect"));
+  const what = members ? el("select", {"aria-label": "Kind of activity"}, el("option", {value: "", text: FILTERS[0][1]}),
+    ...ACT_GROUPS.map(([g, label, of]) => el("optgroup", {label}, el("option", {value: `group:${g}`, text: `${label} (all)`}),
+      ...kinds.filter(([v]) => of.includes(v)).map(([v, t]) => el("option", {value: v, text: t}))))) : null;
   const tbody = el("tbody"), more = el("button", {class: "btn small", type: "button", text: "Show older", hidden: true});
   let oldest = null;
   async function load(reset) {
     const q = new URLSearchParams({limit: 50});
     if (who && who.value) q.set("actor", who.value);
-    if (what && what.value) q.set("action", what.value);
+    if (what && what.value) q.set(what.value.startsWith("group:") ? "group" : "action", what.value.replace(/^group:/, ""));
     if (!reset && oldest) q.set("before", oldest);
     const list = await call(`${path}?${q}`);
     if (reset) tbody.replaceChildren();
