@@ -42,11 +42,13 @@ function labRangeWords(p, only = null) {
   return range ? `within its range, ${range}${src}` : "no reference range";
 }
 /* a series' trend over the results pts (its sparkline, aria-hidden) said for a screen reader (#1532): "trend in the
-   period: from 12.1 to 13.4, 6 results" from its first and last figures, "one result in the period" for a lone one */
-function labTrendWords(pts) {
-  const v = pts.filter(p => Number.isFinite(p[1]));
-  return v.length > 1 ? `trend in the period: from ${fmtNum(v[0][1])} to ${fmtNum(v.at(-1)[1])}, ${nResults(v.length)}`
-    : v.length ? "one result in the period" : "no figures in the period";
+   period: from 12.1 to 13.4, 6 results" from its first and last figures, "one result in the period" for a lone one.
+   six: pts are the 6 months up to the result, not the period shown (Latest, #1737): "trend over the 6 months up to it:
+   …", "one result in the 6 months up to it" */
+function labTrendWords(pts, six = false) {
+  const v = pts.filter(p => Number.isFinite(p[1])), span = six ? "the 6 months up to it" : "the period";
+  return v.length > 1 ? `trend ${six ? "over" : "in"} ${span}: from ${fmtNum(v[0][1])} to ${fmtNum(v.at(-1)[1])}, ${nResults(v.length)}`
+    : v.length ? `one result in ${span}` : `no figures in ${span}`;
 }
 /* a change in labChgWords' words as a signed figure, as the ledger's Change column says it: "+0.4", "−15", "±0" */
 const labChgSigned = w => w === "no change" ? "\u00b10" : w.replace(/^↑ /, "+").replace(/^↓ /, "\u2212");
@@ -54,7 +56,8 @@ const labChgSigned = w => w === "no change" ? "\u00b10" : w.replace(/^↑ /, "+"
 /* ---- a ledger row's cells for a lab's result `last` in its series s, against the result before it, prev (null for
    none): -> {pos, posWords, posBare, posFigures, trendWords, val, orig, spark, chg, sure}
    - pos: the result's place in its own range (chartkit.js ckPosStrip), in red when it's outside it; posWords and
-     trendWords: what the strip and the sparkline say, in words for a screen reader (labRangeWords, labTrendWords, #1532);
+     trendWords: what the strip and the sparkline say, in words for a screen reader (labRangeWords, labTrendWords, #1532)
+     the trend said over the 6 months up to it where no from is given, as the sparkline draws it (#1737);
    - val: the value as the report gave it ("<5" too), its unit beside it; orig: "Reported 5.2 mmol/L" where it was
      converted (#41), else null;
    - spark: the 6 months up to it (chartkit.js ckSpark), or up to upTo (a time) where given, as a visit summary would
@@ -71,7 +74,7 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
   const recent = s.pts.filter(p => p.ts >= (from ?? end - 182 * DAY) && p.ts <= end);
   return {
     pos: labPosStrip(last, !!st && st.cls !== "ok"),
-    posWords: labRangeWords(last), posBare: labRangeWords(last, "bare"), posFigures: labRangeWords(last, "figures"), trendWords: labTrendWords(recent),   // (#1532) for a screen reader, beside the strip and the sparkline, which are aria-hidden
+    posWords: labRangeWords(last), posBare: labRangeWords(last, "bare"), posFigures: labRangeWords(last, "figures"), trendWords: labTrendWords(recent, from == null),   // (#1532) for a screen reader, beside the strip and the sparkline, which are aria-hidden
     val: el("span", {class: "val"}, last[5] || fmtNum(last[1]), el("small", {text: s.unit})),
     orig: ucOrig(s, last) ? el("span", {class: "orig", text: "Reported " + ucOrig(s, last)}) : null,
     spark: labSpark(s, recent.filter(p => Number.isFinite(p[1])).length < 2 ? [] : recent, {flags}),
