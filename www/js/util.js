@@ -2,19 +2,25 @@
    Plain script, loaded first; all files share one global scope. */
 "use strict";
 const $ = s => document.querySelector(s);
+/* text without direction controls (#1747, server/bidi.py's): a right-to-left override (U+202E) turns the letters after
+   it round, so a name stored with one would show other than as typed. el() leaves them out of every text it puts in
+   and of the words of a title, label, alt or placeholder; right-to-left letters themselves are kept */
+const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const plainText = s => String(s).replace(BIDI_CONTROLS, "");
+const SAID_ATTRS = new Set(["title", "aria-label", "alt", "placeholder"]);
 const el = (tag, attrs = {}, ...kids) => {
   const e = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     // an ARIA state is "true" or "false", never left out: CSS and screen readers read [aria-pressed="false"] as off
     if (k.startsWith("aria-") && typeof v === "boolean") { e.setAttribute(k, String(v)); continue; }
     if (v == null || v === false) continue;
-    if (k === "text") e.textContent = v;
+    if (k === "text") e.textContent = plainText(v);
     else if (k === "class") e.setAttribute("class", v);
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else if (k === "style" && typeof v === "object") Object.assign(e.style, v);
-    else e.setAttribute(k, v);
+    else e.setAttribute(k, SAID_ATTRS.has(k) ? plainText(v) : v);
   }
-  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(plainText(c)));
   return e;
 };
 /* the parts given that are there: Element.append, .prepend and .replaceChildren write a null out as the text "null"
@@ -837,7 +843,7 @@ function sayIn(m, text, bad = false, {repeat = true, say = true} = {}) {
    when say is given, those words said politely: for a view changed by a link (the records tabs' too, #1075) or a
    button elsewhere, which a screen reader wouldn't otherwise (reliably) mention */
 function viewTitle(title, say) {
-  document.title = title ? `${title} · ${sgBrand()}` : sgBrand();
+  document.title = title ? `${plainText(title)} · ${sgBrand()}` : sgBrand();
   if (say) announce(say);
 }
 /* (#1159) this server's name (Settings → General → This server), from /api/me (nav.js): after "Sanguity" in the

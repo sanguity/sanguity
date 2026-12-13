@@ -48,6 +48,8 @@ left out. records._assemble adds the result as "medications", only when the prof
 """
 import json, math, re
 
+from . import bidi
+
 MED_KINDS = ("med", "rx")
 STOPPED = {"stopped", "completed", "discontinued", "inactive", "ended", "cancelled", "canceled", "aborted",
            "entered in error", "not taken", "held", "on hold", "suspended"}
@@ -475,6 +477,7 @@ def check(fields, own):
             continue
         if not isinstance(v, str):
             raise EntryError(f"The {k} must be text.")
+        v = bidi.strip(v)   # (#1747) a right-to-left override would show the name other than as typed
         v = v.strip() if k in ("note", "reason") else " ".join(v.split())
         if k in ("start", "stop"):
             if v and not _DAY.match(v):
