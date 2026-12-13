@@ -1532,11 +1532,11 @@ const wordsOnly = (labs, at) => { const when = new Set(at); return (labs || []).
 function guideBar(says, after) {
   const q = new URLSearchParams(location.search), step = q.get("guide");
   if (!step || !Object.hasOwn(says, step)) return null;
-  const pick = document.getElementById("profile"), words = el("span", {text: says[step]}),
-    back = el("a", {class: "btn primary small", id: "guideBack", text: "Back to the guide"});
-  const to = () => { back.href = `guide.html?profile=${encodeURIComponent(pick?.value || q.get("profile") || "")}#${step}`; };
+  // (a live region: its words changed, "Backups are on", are heard)
+  const words = el("span", {role: "status", text: says[step]}), back = el("a", {class: "btn primary small", id: "guideBack", text: "Back to the guide"});
+  const to = () => { back.href = `guide.html?profile=${encodeURIComponent(document.getElementById("profile")?.value || q.get("profile") || "")}#${step}`; };
   to();
-  pick?.addEventListener("change", to);
+  document.getElementById("profile")?.addEventListener("change", to);
   after.after(el("p", {class: "guide-back", id: "guideBar"}, words, back));
   return {step, again: to, say: t => { words.textContent = t; }};
 }
