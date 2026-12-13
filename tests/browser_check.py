@@ -1694,9 +1694,9 @@ def guide_ways_back_check(browser, base, cookies, check):
             pg.fill("#bkReauth input[type=password]", PW)
             pg.click("#bkReauth button[type=submit]")
         pg.wait_for_function("document.getElementById('guideBar').textContent.includes('Backups are on')", timeout=10000)
-        bar = pg.evaluate("[document.getElementById('guideBar').innerText, document.getElementById('guideBack').getAttribute('href')]")
-        check("…and once backups are turned on there, the bar says “Backups are on” beside the way back",
-              "Backups are on" in bar[0] and "Back to the guide" in bar[0] and bar[1] == "guide.html?profile=1#backups", bar)
+        bar = pg.evaluate("[document.getElementById('guideBar').innerText, document.getElementById('guideBack').getAttribute('href'), document.querySelector('#guideBar span').getAttribute('role')]")
+        check("…and once backups are turned on there, the bar says “Backups are on” beside the way back, in a live region (heard)",
+              "Backups are on" in bar[0] and "Back to the guide" in bar[0] and bar[1] == "guide.html?profile=1#backups" and bar[2] == "status", bar)
         pg.goto(base + "/guide.html?profile=1#signin")
         pg.wait_for_selector("#step-signin:not([hidden])", timeout=15000)
         pg.click("#step-signin a.guide-way")
