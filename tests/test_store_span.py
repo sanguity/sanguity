@@ -1,0 +1,47 @@
+"""The records' span (www/js/store.js storeSpan: state.min/max/last), which All and the overview strip on Labs and the
+Timeline run across (#1742): a medication of your own that started long before every lab and record doesn't pull the
+span's start back to its date.
+
+  python3 -m pytest tests/test_store_span.py
+"""
+import os, re, sys, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+from pagejs import page_js   # noqa: E402
+
+with open(os.path.join(ROOT, "www", "js", "store.js"), encoding="utf-8") as f:
+    STORE_SPAN = re.search(r"^function storeSpan\(\) \{.*?^\}\n", f.read(), re.S | re.M).group(0)   # store.js declares globals the stub scope has, so just this function
+
+
+def span(ev, meds):
+    """[state.min, state.max] as storeSpan works them out for these events (days as Date.UTC arguments) and own medications
+    (their spans' starts and stops)."""
+    ms = ",".join("{own: 1, spans: [{ts: Date.UTC(%s), te: %s}]}" % (s, f"Date.UTC({e})" if e else "undefined") for s, e in meds)
+    evs = ",".join("{ts: Date.UTC(%s), k: 'lab'}" % d for d in ev)
+    pre = (f"var EV = [{evs}], SERIES = [], MEDS = [{ms}], state = {{}}, DATA = {{}}, zToday = () => '2026-12-13',"
+           " dayTs = s => Date.parse(s + 'T00:00:00Z'), DAY = 864e5, WATCH = null;" + STORE_SPAN)
+    return page_js("(storeSpan(), [state.min, state.max])", [], pre)
+
+
+def utc(y, m, d):
+    import calendar
+    return calendar.timegm((y, m, d, 0, 0, 0)) * 1000
+
+
+class StoreSpan(unittest.TestCase):
+    def test_a_medication_started_before_the_records_leaves_the_start_at_the_earliest_record(self):   # #1742
+        self.assertEqual(span(["2020,0,5", "2024,2,1"], [("1850,5,1", None)])[0], utc(2020, 1, 5))
+        self.assertEqual(span(["2020,0,5"], [("1850,5,1", "1851,0,1")])[0], utc(2020, 1, 5), "started and stopped long before")
+
+    def test_a_medication_inside_the_records_span_counts_as_before(self):
+        got = span(["2020,0,5", "2024,2,1"], [("2021,5,1", "2022,0,1")])
+        self.assertEqual(got[0], utc(2020, 1, 5))
+        self.assertEqual(got[1], utc(2024, 3, 1), "its dates inside change nothing; the span stays the records'")
+
+    def test_with_no_records_the_medication_still_gives_the_span(self):
+        self.assertEqual(span([], [("1850,5,1", None)])[0], utc(1850, 6, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

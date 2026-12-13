@@ -442,6 +442,30 @@ class InTheRecords(unittest.TestCase):
         got = export.check_parts({"medEntries": raw["medEntries"]})["medEntries"]
         self.assertEqual(sorted(b.get("start") for _, b in got), ["1899-06-01", "1899-12-30"], "they load back")
 
+    def test_a_date_after_2200_is_refused_and_2200_is_kept(self):   # #1742
+        """The calendar's last day is the upper end of a start or stop (a year like 9999 went past it); the lower end is the
+        form's question (#1359, above), so the same message names neither 1900 nor a refusal of old dates."""
+        from server import profiles
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()
+        pid = profiles.create_profile(db, "Far start (fictional)", owner_id=uid["id"])
+        db.close()
+        p = f"/api/profiles/{pid}/medications/own"
+        for body in ({"start": "2201-01-01"}, {"start": "9999-06-01"}, {"start": "2020-01-01", "stop": "2201-01-01"}, {"start": "2020-01-01", "stop": "9999-12-31"}):
+            r = self.c.post(p, headers=H, json={"name": "Farmed", **body})
+            self.assertEqual(r.status_code, 400, body)
+            self.assertIn("2200", r.json()["detail"])
+            self.assertIn("start" if "stop" not in body else "stop", r.json()["detail"])
+        r = self.c.post(p, headers=H, json={"name": "Farmed", "start": "2200-12-31", "stop": "2200-12-31"})
+        self.assertEqual(r.status_code, 201, "the last day is kept: " + r.text)
+        eid = r.json()["id"]
+        self.assertEqual(self.c.delete(f"{p}/{eid}", headers=H).status_code, 200)
+        r = self.c.post(p, headers=H, json={"name": "Farmed", "start": "2020-01-01"})
+        self.assertEqual(r.status_code, 201, r.text)
+        r = self.c.put(f"{p}/{r.json()['id']}", headers=H, json={"name": "Farmed", "start": "2020-01-01", "stop": "2201-01-01"})
+        self.assertEqual(r.status_code, 400, "an edit too")
+        self.assertIn("2200", r.json()["detail"])
+
     def test_one_list_for_the_summary_share_links_and_fhir(self):   # #1091
         """The visit summary (preview and PDF), a share link and the FHIR export read the medications the page shows:
         one hidden is in none of them; your own entry is, and one you changed is, as changed. A profile with nothing
