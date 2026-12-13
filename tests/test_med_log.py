@@ -684,7 +684,7 @@ class TodayRows(unittest.TestCase):
         Undo removes it; As needed's Log a dose opens the form with its usual amount"""
         expr = "(async () => {" + SCENE + """
           const card = todayDoses();
-          find(card, x => x.attrs && x.attrs["aria-label"] === "Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0PM").attrs.onclick();
+          find(card, x => x.attrs && x.attrs["aria-label"] === "Mark taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0PM").attrs.onclick();
           for (let i = 0; i < 9; i++) await null;
           const said = TOAST && TOAST.t; await TOAST.o.onAction();
           let sheet = null; doseForm = (...a) => { sheet = a; };
@@ -702,7 +702,7 @@ class TodayRows(unittest.TestCase):
         """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
         expr = "(async () => {" + SCENE + """
           let answer; api = (p, o) => (CALLS.push([p, o.method]), new Promise(r => { answer = r; }));
-          find(todayDoses(), x => x.attrs && x.attrs["aria-label"] === "Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0PM").attrs.onclick();
+          find(todayDoses(), x => x.attrs && x.attrs["aria-label"] === "Mark taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0PM").attrs.onclick();
           PROFILE.id = 2;
           answer({ok: true, status: 201, json: async () => ({id: 55, doses: []})});
           for (let i = 0; i < 9; i++) await null;
@@ -714,7 +714,7 @@ class TodayRows(unittest.TestCase):
         """With no profile (PROFILE null, as drawer.js canEdit allows): no role, so no buttons, and drawing doesn't fail"""
         expr = "(() => {" + SCENE + """
           PROFILE = null; const card = todayDoses();
-          return [!!card, !!find(card, x => x.attrs && x.attrs.text === "Taken")]; })()"""
+          return [!!card, !!find(card, x => x.attrs && x.attrs.text === "Mark taken")]; })()"""
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [True, False])
 
 
@@ -729,7 +729,7 @@ ROWS = """
   const med = {key: "a", name: "Fictionamide 10 mg tablet"}, s = {at: "08:00", amount: 1, unit: "tablet"};
   const list = kw => doseList({pid: 2, role: "editor", day: "2026-12-11", open: m => el("button", {class: "cell-btn dose-med", text: m.name}),
     sheet: (m, p) => SHEETS.push([m.key, p]), saved: j => SAVED.push(j), newDay: () => NEWDAY.push(1), ...kw});
-  const TAKEN = "Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0AM";
+  const TAKEN = "Mark taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0AM";
 """
 
 
@@ -767,7 +767,7 @@ class DoseRows(unittest.TestCase):
         got = page_js(expr, ROW_FILES, ROW_PAGE)
         self.assertEqual(got["write"], [True, True, False])
         self.assertIn("Nothing logged", got["viewer"]); self.assertFalse(got["buttons"])
-        self.assertEqual(got["logged"], ["dose-today logged", "Taken \u00b7 8:12\u00a0AM \u00b7 5 mg \u00b7 from Apple Health"])
+        self.assertEqual(got["logged"], ["dose-today logged", "✓ Taken \u00b7 8:12\u00a0AM \u00b7 5 mg \u00b7 from Apple Health"])
 
     def test_offline_rows_say_why_and_send_nothing(self):
         expr = "(() => {" + ROWS + """

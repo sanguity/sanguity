@@ -7613,9 +7613,9 @@ def dose_time_check(check, browser, base, cookies):
         page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
         js("switchTab('medications')")
         row = lambda at: f"#medToday [data-dose-row='{key} {at}']"
-        page.click(f"{row('00:00')} .dose-quick button:text-is('Taken')")
+        page.click(f"{row('00:00')} .dose-quick button:text-is('Mark taken')")
         page.wait_for_selector(f"{row('00:00')}.logged", timeout=10000)
-        page.click(f"{row('00:01')} .dose-quick button:text-is('Taken late')")
+        page.click(f"{row('00:01')} .dose-quick button:text-is('Mark taken late')")
         page.wait_for_selector(f"{row('00:01')}.logged", timeout=10000)
         doses = [d for d in js(send, ["doses", "GET", None])["doses"] if d["med"] == key]
         made["doses"] = [d["id"] for d in doses]
@@ -7678,9 +7678,9 @@ def dose_rows_check(check, browser, base, cookies):
         labels = lambda k: js("""k => { const r = document.querySelector(`#medToday [data-dose-row="${k}"]`);
             return r && [...r.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent.trim()); }""", k)
         check("Today's rows keyed and named as before doserow.js (household 2): Taken, Taken late, As needed's Log a dose",
-              f"Taken: Rowcheck 1669, 1 tablet at {t0}" in (labels(k0) or []) and f"Taken late: Rowcheck 1669, 1 tablet at {t1}" in (labels(k1) or [])
+              f"Mark taken: Rowcheck 1669, 1 tablet at {t0}" in (labels(k0) or []) and f"Mark taken late: Rowcheck 1669, 1 tablet at {t1}" in (labels(k1) or [])
               and "Log a dose: Rowcheck as needed 1669, as needed" in (labels(kn) or []), [labels(k0), labels(k1), labels(kn)])
-        page.click(f"#medToday [data-dose-row='{k0}'] .dose-quick button:text-is('Taken')")
+        page.click(f"#medToday [data-dose-row='{k0}'] .dose-quick button:text-is('Mark taken')")
         page.wait_for_selector(f"#medToday [data-dose-row='{k0}'].logged", timeout=10000)
         page.wait_for_selector(".sg-toast", timeout=5000)
         got = js("""k => ({focus: document.activeElement.matches(`[data-dose-row="${k}"] .dose-med`),
@@ -7861,7 +7861,7 @@ def household_check(check, browser, base, cookies):
         check("…the viewer's section: no Log or Mark done, and says why", "so its owners and editors log its doses" in v[0] and v[1] == 0, v)
         hh = js(rows, "#hh-1")
         check("…agreement: Household's doses for today are Today's", hh == today and len(hh) >= 1, [hh, today])
-        page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Taken')")
+        page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Mark taken')")
         page.wait_for_selector(f"#hh-1 [data-dose-row='{k0}'].logged", timeout=10000)
         hh_got = js("k => document.querySelector(`#hh-1 [data-dose-row=\"${k}\"] .dose-got`).textContent", k0)
         got = js("k => ({focus: document.activeElement.matches(`#hh-1 [data-dose-row=\"${k}\"] .dose-med`), toast: [...document.querySelectorAll('.sg-toast')].map(t => t.textContent).join(' ')})", k0)
@@ -7896,7 +7896,7 @@ def household_check(check, browser, base, cookies):
         page.reload()
         page.wait_for_selector("#hh-1 .doselist", timeout=20000)
         page.route("**/api/profiles/1/medications/doses", lambda r: r.fulfill(status=403, content_type="application/json", body='{"detail": "You can only view this profile."}'))
-        page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Taken')")
+        page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Mark taken')")
         page.wait_for_function("() => document.querySelector('#hh-1 .edit-msg').textContent.includes('You can only view this profile.')", timeout=10000)
         check("…a refusal said in its section, the row not logged",
               js("k => !document.querySelector(`#hh-1 [data-dose-row=\"${k}\"]`).classList.contains('logged')", k0))
@@ -11881,7 +11881,7 @@ def main():
             check("…with twice-daily reminders on every current medication (#440): at 390 px the next three doses, one line each with Taken and its ⋯, "
                   "“N more on Medications” and the header's next appointment on the first screen",
                   rows440["n"] == 3 and rows440["all"] >= 6 and rows440["more"] == str(rows440["all"] - 3) and rows440["link"] == f"{rows440['all'] - 3} more on Medications"
-                  and rows440["one"] and all(b == ["Taken", "Taken late or skipped"] for b in rows440["btns"])
+                  and rows440["one"] and all(b == ["Mark taken", "Mark taken late or skipped"] for b in rows440["btns"])
                   and first440["doses"] and (first440["headNext"] or not first440["ahead"]), [rows440, first440])
             page.set_viewport_size({"width": 1400, "height": 900})
             js("switchTab('overview')")
@@ -18915,8 +18915,8 @@ def main():
                 row.locator(".dose-quick button.dose-more").click()
                 page.wait_for_selector("#ovDoses .menu-list:popover-open", timeout=5000)
                 menu440 = js("[...document.querySelectorAll('#ovDoses .menu-list:popover-open [role=menuitem]')].map(b => b.textContent)")
-                check("…on the Overview, a row's ⋯ opens a menu of Taken late and Skipped (#440)", menu440 == ["Taken late", "Skipped"], menu440)
-                page.locator("#ovDoses .menu-list:popover-open [role=menuitem]:text-is('Skipped')").click()
+                check("…on the Overview, a row's ⋯ opens a menu of Taken late and Skipped (#440)", menu440 == ["Mark taken late", "Mark skipped"], menu440)
+                page.locator("#ovDoses .menu-list:popover-open [role=menuitem]:text-is('Mark skipped')").click()
                 # (the dose logged, "Skipped · <time>": a row's ⋯ menu, in its .dose-got, says "Skipped" before it is. The
                 # check went on before the dose was saved, and the Overview, drawn again then, took the rows from under it)
                 page.wait_for_function("w => [...document.querySelectorAll('#ovDoses .dose-today')].some(r => r.querySelector('.dose-med').textContent === w && /Skipped · /.test(r.querySelector('.dose-got')?.textContent || ''))",
@@ -18977,7 +18977,7 @@ def main():
                     return {top: Math.round(b.scrollTop), whole: b.querySelector('[data-whole]')?.dataset.whole, items: b.querySelectorAll('.dose-item').length,
                             title: document.getElementById('dtitle').textContent}; })()"""
                 before404 = js(kept404)
-                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Taken')").click()
+                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Mark taken')").click()
                 page.wait_for_function("n => document.querySelectorAll('#dbody .dose-item').length === n + 1", arg=before404["items"], timeout=20000)
                 settle(200)
                 after404 = js(kept404)
@@ -18993,7 +18993,7 @@ def main():
                 settle(300)
                 head417 = "[document.getElementById('dtitle').textContent, document.getElementById('dsub').textContent]"
                 was417, ids417 = js(head417), js("(DATA.doses || []).map(d => d.id)")
-                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Taken')").click()
+                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Mark taken')").click()
                 page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=len(ids417), timeout=20000)
                 settle(300)
                 now417 = js(head417)
@@ -19011,7 +19011,7 @@ def main():
                 slow1206 = lambda r: (page.wait_for_timeout(400), r.continue_())
                 page.route("**/medications/doses", slow1206)
                 n1206 = js("(DATA.doses || []).length")
-                tap1206 = page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Taken')")
+                tap1206 = page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Mark taken')")
                 tap1206.click()
                 held1206 = js("[...document.querySelectorAll('#ovDoses .dose-quick button[data-sending]')].map(b => b.getAttribute('aria-disabled'))")
                 tap1206.click(force=True, no_wait_after=True)
@@ -19022,7 +19022,7 @@ def main():
                       held1206 == ["true"] and len(posts1206) == 1 and posts1206[0] and js("(DATA.doses || []).length") == n1206 + 1, [held1206, posts1206])
                 posts1206.clear()
                 js("window.sgNow1206 = Date.now; Date.now = () => window.sgNow1206() + 86400000")   # the person's next day, the list still drawn
-                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).first.locator(".dose-quick button:text-is('Taken')").click()
+                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).first.locator(".dose-quick button:text-is('Mark taken')").click()
                 settle(400)
                 day1206 = js("""(() => ({toast: [...document.querySelectorAll('.sg-toast')].map(t => t.textContent).join(' '), day: DOSE_DAY, today: zToday(),
                     n: (DATA.doses || []).length}))()""")
@@ -19144,7 +19144,7 @@ def main():
                 ids275 = js("(DATA.doses || []).map(d => d.id)")
                 js("window.sg275 = 1")
                 row = page.locator("#medToday .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last
-                row.locator(".dose-quick button:text-is('Taken')").click()
+                row.locator(".dose-quick button:text-is('Mark taken')").click()
                 page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=len(ids275), timeout=20000)
                 settle(300)
                 logged275 = js("""w => { const a = document.activeElement, r = a.closest('#medToday .dose-today');
@@ -19160,7 +19160,7 @@ def main():
                 any455 = page.locator("#medToday .dose-today", has=page.locator(".dose-quick")).filter(has=page.locator(".dose-slot", has_text=re.compile("^Any time$"))).first
                 if any455.count():
                     n455, name455, row455 = len(js("(DATA.doses || []).map(d => d.id)")), any455.locator(".dose-med").inner_text(), any455.get_attribute("data-dose-row")
-                    any455.locator(".dose-quick button:text-is('Taken')").focus()
+                    any455.locator(".dose-quick button:text-is('Mark taken')").focus()
                     page.keyboard.press("Enter")
                     page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=n455, timeout=20000)
                     settle(300)
@@ -19184,7 +19184,7 @@ def main():
                         const r = await api(`profiles/${PROFILE.id}/medications/doses/${d.id}`, {method: 'DELETE'}); storePut('doses', await r.json()); } }""", ids275)
                     settle(300)
                     n1547 = js("(DATA.doses || []).length")
-                    page.locator(f'#medToday .dose-today[data-dose-row="{row455}"] .dose-quick > button:text-is("Skipped")').focus()
+                    page.locator(f'#medToday .dose-today[data-dose-row="{row455}"] .dose-quick > button:text-is("Mark skipped")').focus()
                     page.keyboard.press("Enter")
                     page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=n1547, timeout=20000)
                     settle(300)
@@ -19240,7 +19240,7 @@ def main():
                 # lane says its period (#1289: its own, in its sentence). The dose is removed after
                 open439 = [js("document.querySelector('#view-medications .med-past').open")]
                 ids439 = js("(DATA.doses || []).map(d => d.id)")
-                page.locator("#medToday .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Taken')").click()
+                page.locator("#medToday .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Mark taken')").click()
                 page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=len(ids439), timeout=20000)
                 settle(300)
                 open439.append(js("document.querySelector('#view-medications .med-past').open"))
@@ -19398,7 +19398,7 @@ def main():
                                                         [f"{k1095} 20:00", "8:00 PM 2 tablets", 3], [f"{k1095} ", "As needed 2 puffs", 0]], rows1095)
                     # the dose just logged is the newest by id: a Taken dose is kept at its own time (#1361), so not always the last
                     NEWEST1095 = "(d => [d.slot, d.amount, d.unit])(DATA.doses.reduce((a, b) => b.id > a.id ? b : a))"
-                    first = page.locator(f"#medToday .dose-today[data-dose-row='{k1095} 08:00'] .dose-quick button:text-is('Taken')")
+                    first = page.locator(f"#medToday .dose-today[data-dose-row='{k1095} 08:00'] .dose-quick button:text-is('Mark taken')")
                     label1095 = first.get_attribute("aria-label")
                     first.click()
                     page.wait_for_function("k => document.querySelector(`#medToday .dose-today[data-dose-row=\"${k} 08:00\"]`)?.classList.contains('logged')", arg=k1095, timeout=20000)
@@ -19406,7 +19406,7 @@ def main():
                     one1095 = [js(ROWS1095, k1095), js("document.activeElement.closest('.dose-today')?.dataset.doseRow + ' ' + document.activeElement.className"),
                                js("[...document.querySelectorAll('#sgToasts .sg-toast')].at(-1)?.querySelector('.sg-toast-text').textContent || ''"),
                                js(NEWEST1095)]
-                    second1095 = page.locator(f"#medToday .dose-today[data-dose-row='{k1095} 08:00 2'] .dose-quick button:text-is('Taken')")
+                    second1095 = page.locator(f"#medToday .dose-today[data-dose-row='{k1095} 08:00 2'] .dose-quick button:text-is('Mark taken')")
                     label1095b = second1095.get_attribute("aria-label")
                     second1095.click()
                     page.wait_for_function("k => document.querySelector(`#medToday .dose-today[data-dose-row=\"${k} 08:00 2\"]`)?.classList.contains('logged')", arg=k1095, timeout=20000)
@@ -19416,12 +19416,12 @@ def main():
                                js("document.getElementById('sgStatus').textContent")]
                     check("…two at one time logged one by one: Taken on the first logs it alone (the second keeps its buttons), focus on its "
                           "medication, said with what and how much in a toast with Undo (#1291), which the next dose's replaces, nothing left saying “Saving…”; then the second, each with its amount, each named first or second of 2",
-                          label1095 == f"Taken: {med1095['name']}, 1 tablet at 8:00\xa0AM, first of 2" and one1095[0][0][2] == 0 and "Taken · " in one1095[0][0][3]
+                          label1095 == f"Mark taken: {med1095['name']}, 1 tablet at 8:00\xa0AM, first of 2" and one1095[0][0][2] == 0 and "Taken · " in one1095[0][0][3]
                           and "1 tablet" in one1095[0][0][3] and one1095[0][1][2] == 3 and one1095[1].startswith(f"{k1095} 08:00 ") and "dose-med" in one1095[1]
                           and f"Logged. Taken: {med1095['name']}, 1 tablet at 8:00\xa0AM, first of 2." in one1095[2] and one1095[3] == ["08:00", 1, "tablet"]
                           and two1095[0][1][2] == 0 and "5 ml" in two1095[0][1][3] and two1095[1] == ["08:00", 5, "ml"]
                           and two1095[2] == [f"Logged. Taken: {med1095['name']}, 5 ml at 8:00\xa0AM, second of 2."] and "Saving" not in two1095[3]
-                          and label1095b == f"Taken: {med1095['name']}, 5 ml at 8:00\xa0AM, second of 2", [label1095, label1095b, one1095, two1095])
+                          and label1095b == f"Mark taken: {med1095['name']}, 5 ml at 8:00\xa0AM, second of 2", [label1095, label1095b, one1095, two1095])
                     page.locator(f"#medToday .dose-today[data-dose-row='{k1095} '] button:text-is('Log a dose')").click()
                     settle(300)
                     need1095 = js("""[document.getElementById('dtitle').textContent, document.querySelector('#dbody input[id^=dose-amt]').value,
