@@ -1090,6 +1090,68 @@ class Jobs(unittest.TestCase):
         self.assertEqual(seen, [("done", "discarded", [])], "the job done, its file already out of what Export takes")
         self.remember(None)
 
+    def seen_at_commit(self, up, act):
+        """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the
+        job: what the rows said then, (the job's state, its upload's, the upload's files Export everything would take)."""
+        seen, remove, looked = [], jobs._remove, threading.Event()
+        folder = os.path.dirname(jobs.preview_path(self.pid, 1))
+
+        def look_then_remove(path):
+            if os.path.dirname(path) == folder and not looked.is_set():
+                db = dbm.connect()
+                try:
+                    r = db.execute("SELECT state, upload_id FROM jobs WHERE id=?", (int(os.path.basename(path)),)).fetchone()
+                    if r and r["upload_id"] == up:
+                        seen.append((r["state"], self.upload_state(up),
+                                     [rel for u, rel, _ in uploads.stored_files(db, self.pid) if u == up]))
+                        looked.set()
+                finally:
+                    db.close()
+            remove(path)
+
+        # weakened: a spy: it calls the real _remove; the test reads the rows at the moment the job's end has committed
+        with mock.patch.object(jobs, "_remove", side_effect=look_then_remove):
+            act()
+            self.assertTrue(looked.wait(20), "the job removed its preview")
+        return seen
+
+    def test_1826_an_upload_goes_with_the_job_that_ends_it(self):
+        """(#1826) A job ended without an import (Discard, the 7-day sweep, a save that finds nothing new, a read that
+        failed) takes its upload out in the transaction that ends it, not after it: once the job is over Export everything
+        no longer holds the upload back, so one taken in between would carry the whole file (a payments file's rows not
+        chosen too), and a reader polling the job could find it over with the upload still there."""
+        self.remember(None)
+        self.addCleanup(self.remember, None)
+        with self.subTest("Discard of a payments file's review"):
+            up = self.chooser()
+            jid = self.chosen_review(up)
+            seen = self.seen_at_commit(up, lambda: self.discard(jid))
+            self.assertEqual(seen, [("discarded", "discarded", [])], "the job discarded, its file already out")
+        with self.subTest("a save that finds nothing new"):
+            files = {"withdoc.txt": "x", "notes/visit.txt": "Seen as its save commits (#1826)."}
+            first, second = self.upload(files), self.upload(files)
+            a, b = self.start(first), self.start(second)
+            for jid in (a, b):
+                self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+            done = self.wait(a)
+            self.assertEqual(done["state"], "done", done)
+            self.addCleanup(self.robin.post, f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H)
+            got = {}
+
+            def save_again():
+                self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{b}/confirm", headers=H).status_code, 202)
+                got.update(self.until(b, ("done", "failed", "discarded")))
+
+            seen = self.seen_at_commit(second, save_again)
+            self.assertEqual((got["state"], got["message"]), ("discarded", jobs.NOTHING_NEW), got)
+            self.assertEqual(seen, [("discarded", "discarded", [])], "the job discarded, its upload already out")
+        with self.subTest("a read that failed"):
+            up = self.upload({"boom.txt": "x"})
+            got = {}
+            seen = self.seen_at_commit(up, lambda: got.update(self.wait(self.start(up))))
+            self.assertEqual(got["state"], "failed", got)
+            self.assertEqual(seen, [("failed", "discarded", [])], "the job failed, its upload already out")
+
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
         try:
